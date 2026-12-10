@@ -1,6 +1,7 @@
 //! `test-rules`: each rule's `examples` are its tests. Every invalid snippet must give a finding of the rule, at each
 //! `/*^*/` marker when it has any, and every valid snippet none. The snippets run as files through the same passes
-//! as a project's files, with the rule's `files` globs left out.
+//! as a project's files, with the rule's `files` globs left out. A plugin rule's examples run through its plugin, and
+//! a plugin that stops on an example fails that example with the plugin's message.
 use super::language::Language;
 use super::rule::Rule;
 use crate::engine::Language as _;
@@ -90,6 +91,7 @@ fn extension(language: Language, snippet: &str) -> &'static str {
         Language::TypeScript => "tsx",
         Language::JavaScript => "js",
         Language::Java => "java",
+        Language::Rust => "rs",
     }
 }
 
@@ -148,6 +150,17 @@ fn rows_of_java(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
     result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
 }
 
+fn rows_of_rust(examples: &[&Example], rules: Vec<Rule>) -> Vec<Row> {
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    super::rust::activate(rules);
+    let files: Vec<PathBuf> = examples.iter().map(|example| example.path.clone()).collect();
+    let result = crate::engine::runner::run(&files, &crate::rust::Rust, None, 0, &crate::engine::Options::default());
+    let broken = result.broken_files.into_iter().map(|file| (file, "!parse".to_string(), 0, 0, "the Rust grammar cannot read it".to_string()));
+    result.findings.into_iter().map(|found| (found.file, found.rule, found.line, found.column, found.message)).chain(broken).collect()
+}
+
 /// What is wrong with one example, if anything.
 fn verdict(example: &Example, id: &str, rows: &[Row]) -> Option<String> {
     let path = example.path.display().to_string();
@@ -188,7 +201,10 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     let load = || {
         let loaded = super::load(paths);
         match loaded.problems.is_empty() {
-            true => Ok(loaded.rules),
+            true => {
+                loaded.rules.iter().filter_map(|(_, rule)| rule.loaded.as_deref()).for_each(super::plugin::Plugin::keep_starting);
+                Ok(loaded.rules)
+            }
             false => Err(loaded.problems.iter().map(ToString::to_string).collect::<Vec<_>>()),
         }
     };
@@ -216,18 +232,22 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
             examples.push(Example { rule: number, valid, index, path, text });
         }
     }
-    let unfiltered = |rules: Vec<(String, Rule)>, java: bool| {
-        let keep = |rule: &Rule| (rule.language == Language::Java) == java && !untested(rule);
+    let family = |language: Language| match language {
+        Language::Java | Language::Rust => language,
+        _ => Language::TypeScript,
+    };
+    let unfiltered = |rules: Vec<(String, Rule)>, wanted: Language| {
+        let keep = |rule: &Rule| family(rule.language) == wanted && !untested(rule);
         rules.into_iter().map(|(_, mut rule)| {
             rule.include.clear();
             rule.exclude.clear();
             rule
         }).filter(keep).collect::<Vec<_>>()
     };
-    let java = |example: &&Example| rules[example.rule].1.language == Language::Java;
-    let (on_java, on_typescript): (Vec<&Example>, Vec<&Example>) = examples.iter().partition(java);
-    let mut rows = rows_of_typescript(&on_typescript, unfiltered(load()?, false), compiler, scratch)?;
-    rows.extend(rows_of_java(&on_java, unfiltered(load()?, true)));
+    let on = |wanted: Language| examples.iter().filter(|example| family(rules[example.rule].1.language) == wanted).collect::<Vec<_>>();
+    let mut rows = rows_of_typescript(&on(Language::TypeScript), unfiltered(load()?, Language::TypeScript), compiler, scratch)?;
+    rows.extend(rows_of_java(&on(Language::Java), unfiltered(load()?, Language::Java)));
+    rows.extend(rows_of_rust(&on(Language::Rust), unfiltered(load()?, Language::Rust)));
     let failures = examples
         .iter()
         .filter_map(|example| {

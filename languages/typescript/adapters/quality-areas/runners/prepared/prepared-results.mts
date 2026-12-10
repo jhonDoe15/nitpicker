@@ -5,6 +5,7 @@ import type { QualityAreaOptions } from '../../typed/area-types.mts';
 import type { TestReport } from '../../../test-runners/typed/runner-types.mts';
 import { COVERAGE_REPORT_PATH } from '../../reporting/source-files/coverage-report.mts';
 import { toolErrorFinding } from '../../reporting/test-report.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import {
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_FAILED_RULE,
@@ -85,7 +86,7 @@ export function hasBaseResults(options: QualityAreaOptions): boolean {
 
 function sourceOf(options: QualityAreaOptions, directory: string): Source {
   return options.snapshot === 'base'
-    ? { directory: options.preparedBaseTestResults ?? '', variable: BASE_TEST_RESULTS_VARIABLE }
+    ? { directory: textOf(options.preparedBaseTestResults), variable: BASE_TEST_RESULTS_VARIABLE }
     : { directory, variable: TEST_RESULTS_VARIABLE };
 }
 

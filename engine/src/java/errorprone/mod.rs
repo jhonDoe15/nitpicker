@@ -427,9 +427,16 @@ pub struct Context<'a> {
     /// asks about both sides of every operator of a chain.
     pub token_counts: std::cell::RefCell<std::collections::HashMap<usize, usize>>,
     pub constant_nodes: std::cell::RefCell<std::collections::HashMap<usize, bool>>,
+    /// The file's local declarations by name, built once: checks ask for the symbol of many names.
+    scopes: crate::java::javac::locals::Scopes<'a>,
 }
 
-impl Context<'_> {
+impl<'a> Context<'a> {
+    /// The local variables and pattern variables of the whole file, shared by every check.
+    pub fn scopes(&self) -> &crate::java::javac::locals::Scopes<'a> {
+        &self.scopes
+    }
+
     /// Reports at a byte offset. The column is javac's: UTF-16 units, a tab moves to the next multiple of eight.
     pub fn report(&self, check: &'static str, matched: Node, offset: usize, message: &str) {
         if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) {
@@ -1238,7 +1245,16 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 const ONLY_WHEN_SELECTED: &[&str] = &["JSpecifyUnrecognizedAnnotationLocation", "RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
-const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
+const ALT_NAMES: &[(&str, &str)] = &[
+    ("MissingFail", "missing-fail"),
+    ("FallThrough", "fallthrough"),
+    ("Finally", "finally"),
+    ("StaticQualifiedUsingExpression", "static"),
+    ("CheckReturnValue", "ResultOfMethodCallIgnored"),
+    ("CheckReturnValue", "ReturnValueIgnored"),
+    ("ReturnValueIgnored", "ResultOfMethodCallIgnored"),
+    ("ReturnValueIgnored", "CheckReturnValue"),
+];
 
 pub struct ErrorProne;
 
@@ -1320,7 +1336,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default() };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()) };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
@@ -1413,3 +1429,5 @@ impl ErrorProne {
 
 #[cfg(test)]
 mod selection_tests;
+#[cfg(test)]
+mod scopes_tests;

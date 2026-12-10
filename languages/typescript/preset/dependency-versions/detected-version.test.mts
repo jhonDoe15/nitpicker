@@ -193,4 +193,63 @@ describe('the detected dependency version', () => {
     expect(detectedVersion(root, 'react')).toBeUndefined();
     expect(detectedMajor(root, 'react')).toBeUndefined();
   });
+
+  it('reads a legacy lockfile that lists dependencies without packages', () => {
+    const legacy = JSON.stringify({
+      lockfileVersion: 1,
+      dependencies: { react: { version: '17.0.2' } },
+    });
+    const root = project({
+      'package.json': manifest({ react: '^17.0.0' }),
+      'package-lock.json': legacy,
+    });
+
+    expect(detectedVersion(root, 'react')?.version).toBe('17.0.2');
+  });
+
+  it('prefers the nested install of a workspace package in the lockfile above it', () => {
+    const nestedLock = JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        'node_modules/react': { version: '18.3.1' },
+        'packages/web/node_modules/react': { version: '17.0.2' },
+      },
+    });
+    const root = project({
+      'package.json': manifest({}, { workspaces: ['packages/*'] }),
+      'package-lock.json': nestedLock,
+      'packages/web/package.json': manifest({ react: '^17.0.0' }),
+    });
+
+    expect(detectedVersion(path.join(root, 'packages/web'), 'react')?.version).toBe('17.0.2');
+  });
+
+  it('takes the only locked version of a yarn package when no entry matches the range', () => {
+    const root = project({
+      'package.json': manifest({ react: '^17.0.5' }),
+      'yarn.lock': yarnClassicLock.slice(0, yarnClassicLock.indexOf('react@^18')),
+    });
+
+    expect(detectedVersion(root, 'react')?.version).toBe('17.0.2');
+  });
+
+  it('accepts a locked version for a range without a number', () => {
+    const root = project({
+      'package.json': manifest({ react: '*' }),
+      'package-lock.json': packageLock,
+    });
+
+    expect(detectedVersion(root, 'react')).toEqual({
+      name: 'react',
+      version: '18.3.1',
+      source: 'lockfile',
+    });
+  });
+
+  it('reports nothing for a specifier that resolves outside any package', () => {
+    const root = project({ 'package.json': manifest({}) });
+    const loose = project({ 'lib/index.js': 'x' });
+
+    expect(detectedVersion(root, path.join(loose, 'lib/index.js'))).toBeUndefined();
+  });
 });

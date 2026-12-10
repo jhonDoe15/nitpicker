@@ -101,6 +101,11 @@ impl<'a> Entities<'a> {
         entities
     }
 
+    /// Whether any entity of the view has a lazy relation.
+    pub fn any_relation(&self) -> bool {
+        self.relations.values().any(|known| !known.is_empty())
+    }
+
     pub fn relation(&self, owner: &str, getter: &str, desc: &str) -> Option<&Relation> {
         if descriptor::argument_count(desc) > 0 {
             return None;

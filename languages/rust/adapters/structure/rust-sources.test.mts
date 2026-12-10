@@ -84,6 +84,16 @@ describe('testSpans', () => {
     expect(testSpans('#[cfg(test)]\nmod tests;\n')).toEqual([]);
     expect(testSpans('#[cfg(test)]\nmod tests {\n    fn x() {}\n')).toEqual([]);
   });
+
+  it('skips a test attribute that ends the file with no item after it', () => {
+    expect(testSpans('fn a() {}\n#[test]\n// nothing follows')).toEqual([]);
+  });
+
+  it('reads past lines indented less than a nested module', () => {
+    const text = ['mod outer {', '    #[cfg(test)]', '    mod tests {', '  // odd', '    }', '}'];
+
+    expect(testSpans(text.join('\n'))).toEqual([[2, 5]]);
+  });
 });
 
 describe('readRustSources', () => {

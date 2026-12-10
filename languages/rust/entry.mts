@@ -5,7 +5,13 @@ import { configuredRunnerAnalyzer } from '../java/adapters/configured-analyzer.m
 import { createRustAnalyzers } from './adapters/rust-analyzer.mts';
 import { runRustCli } from './adapters/rust-runner.mts';
 import { fixRust } from './fix/rust-fix.mts';
-import { RUST_ANALYZER_COMMAND, RUST_ANALYZER_NAME } from './catalog/rust-config.mts';
+import {
+  RUST_ANALYZER_COMMAND,
+  RUST_ANALYZER_NAME,
+  RUST_DEPENDENCIES_ANALYZER_NAME,
+  RUST_MUTATION_ANALYZER_NAME,
+  RUST_TESTS_ANALYZER_NAME,
+} from './catalog/rust-config.mts';
 
 const STYLE_FILES = [
   'rustfmt.toml',
@@ -26,7 +32,8 @@ export const entry: LanguageEntry = {
   analyzers: () => analyzersOf(createRustAnalyzers()),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {
-      names: [RUST_ANALYZER_NAME],
+      names: [RUST_ANALYZER_NAME, RUST_TESTS_ANALYZER_NAME, RUST_DEPENDENCIES_ANALYZER_NAME],
+      mutationName: RUST_MUTATION_ANALYZER_NAME,
       styleFiles: () => styleFiles,
     }),
   fix: fixRust,

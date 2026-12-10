@@ -28,6 +28,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--jdk", "NITPICKER_JDK", Some("<folder>"), "the JDK whose classes Java types come from (default JAVA_HOME)"),
     setting("--slow-files", "", Some("<ms>"), "name on stderr each pass over a file that took longer"),
     setting("--nullaway-packages", "NP_NULLAWAY_PACKAGES", Some("<a,b>"), "NullAway's annotated packages"),
+    setting("--checkreturnvalue-packages", "", Some("<a,b>"), "CheckReturnValue's Packages (default: the packages of the sources)"),
     setting("--errorprone-may-report", "NP_EP_MAY_REPORT", Some("<a,b>"), "Error Prone checks to ask, per file, whether they may report there"),
     setting("--errorprone-quiet-generated", "NP_EP_QUIET_GENERATED", Some("<a,b>"), "-XepDisableWarningsInGeneratedCode; the checks at error level"),
     setting("--errorprone-context-roots", "NP_EP_CONTEXT_ROOTS", Some("<paths>"), "source folders Error Prone reads but does not check (generated code)"),
@@ -67,6 +68,7 @@ pub const DEBUG: &[Debug] = &[
     debug("spotbugs-calls", "NP_SB_CALLS", "=<file>: the call edges SpotBugs' summaries use"),
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
     debug("estree-view", "", "=json|compare: build the ESTree view from oxc's JSON text as before, or both and name differences"),
+    debug("effects-view", "", "=consumer: effects analyses each module of a build on its own, as the Java pass does"),
 ];
 
 #[derive(Default)]

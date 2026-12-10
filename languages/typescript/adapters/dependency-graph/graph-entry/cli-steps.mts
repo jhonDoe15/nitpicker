@@ -44,20 +44,8 @@ export function present(value: unknown): boolean {
   return Boolean(value);
 }
 
-async function withKnownViolations(options: Options, cruiser: Cruiser): Promise<Options> {
-  const file = options['knownViolationsFile'];
-  if (!present(file)) {
-    return options;
-  }
-  const extract = await cruiser.exported('config-utl/extract-known-violations.mjs');
-  const knownViolations = await call(extract, [file]);
-  const cloned = structuredClone(options);
-  call(await cruiser.exported('utl/object-util.mjs', 'set'), [
-    cloned,
-    'ruleSet.options.knownViolations',
-    knownViolations,
-  ]);
-  return cloned;
+export function fields(value: unknown): Options {
+  return isPlainObject(value) ? value : {};
 }
 
 function joined(baseDir: unknown, pattern: string): unknown {
@@ -101,7 +89,7 @@ async function configOptions(options: Options, cruiser: Cruiser, kind: string): 
 export async function cliSettings(request: GraphRequest, cruiser: Cruiser): Promise<CliSettings> {
   const normalize = await cruiser.exported('cli/normalize-cli-options.mjs');
   const normalized = await call(normalize, [commanderOptions(request)]);
-  const options = await withKnownViolations(isPlainObject(normalized) ? normalized : {}, cruiser);
+  const options = fields(normalized);
   await assertInputsExist(request.patterns, options, cruiser);
   const [resolveOptions, tsConfig, babelConfig] = await Promise.all([
     webpackResolveOptions(options, cruiser),

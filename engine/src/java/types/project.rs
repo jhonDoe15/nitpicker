@@ -268,8 +268,9 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
-    index.checked_packages =
-        packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect();
+    index.checked_packages = crate::engine::settings::names("--checkreturnvalue-packages").unwrap_or_else(|| {
+        packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect()
+    });
     eprintln!(
         "type index: {} binary classes from {} entries in {binaries_ms:.0} ms, {} source classes in {:.0} ms",
         index.binary_classes,

@@ -1,6 +1,6 @@
 import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
 
-const ES_NEXT_MODULE = 99;
+const ES_MODULES: ReadonlySet<unknown> = new Set([6, 7, 99]);
 const COMMON_JS_MODULES: ReadonlySet<unknown> = new Set([100, 101, 102, 199]);
 const CLASSIC_JSX: ReadonlySet<unknown> = new Set([1, 2, 3]);
 const AUTOMATIC_JSX: ReadonlyMap<unknown, string> = new Map([
@@ -22,7 +22,7 @@ const UNSUPPORTED_OPTIONS = [
 ];
 
 function formatParts(module: unknown): string[] | undefined {
-  if (module === ES_NEXT_MODULE) {
+  if (ES_MODULES.has(module)) {
     return [];
   }
   return COMMON_JS_MODULES.has(module) ? ['cjs'] : undefined;
@@ -69,12 +69,16 @@ function fieldParts(target: unknown): string[] | undefined {
   return target >= ES2022_TARGET ? ['fields'] : [];
 }
 
+function isSet(value: unknown): boolean {
+  return value !== undefined && value !== false;
+}
+
 export function transpileProfile(transpileOptions: unknown): string | undefined {
   const babel = fieldOf(transpileOptions, 'babelConfig');
   const options = fieldsOf(fieldOf(fieldOf(transpileOptions, 'tsConfig'), 'options'));
   if (
     Object.keys(fieldsOf(babel)).length > 0 ||
-    UNSUPPORTED_OPTIONS.some((option) => Object.hasOwn(options, option)) ||
+    UNSUPPORTED_OPTIONS.some((option) => isSet(options[option])) ||
     (options['rewriteRelativeImportExtensions'] !== undefined &&
       options['rewriteRelativeImportExtensions'] !== false)
   ) {

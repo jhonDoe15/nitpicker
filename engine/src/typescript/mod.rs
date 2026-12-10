@@ -7,6 +7,7 @@ pub mod knip;
 pub mod lines;
 pub mod resolve;
 pub mod rules;
+pub mod sibling_files;
 pub mod strings;
 pub mod tokens;
 pub mod structure;

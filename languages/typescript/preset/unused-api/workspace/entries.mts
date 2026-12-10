@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { EntryLayout, PackageEntry } from './workspace-types.mts';
 import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
 import { depthFirst } from './entry-views.mts';
-import { codeExtensionNames } from '../../layout.mts';
+import { codeExtensionNames, toPosix } from '../../layout.mts';
+import { literalPrefix } from '../../../../../shared/paths/glob.mts';
 
 const MANIFEST_ENTRY_FIELDS = ['source', 'types', 'typings', 'module', 'main'];
 const FALLBACK_ROOTS = ['src', '.'];
@@ -59,6 +60,28 @@ export function publicEntryGlobs(entry: PackageEntry, layout: EntryLayout): stri
   return sources.length > 0
     ? sources
     : [sourceEntryOf(entry, layout)].filter((file) => file !== undefined);
+}
+
+function mayReach(candidate: string, root: string): boolean {
+  const prefix = literalPrefix(toPosix(candidate));
+  const inside = `${toPosix(path.resolve(root)).replace(/\/$/u, '')}/`;
+  return prefix.startsWith(inside) || inside.startsWith(prefix);
+}
+
+export function publicEntryGlobsUnder(
+  entry: PackageEntry,
+  layout: EntryLayout,
+  root: string,
+): string[] {
+  const candidates = [
+    ...manifestTargets(entry.manifest, { includeSubpaths: true }).map((target) =>
+      path.join(entry.dir, target),
+    ),
+    ...indexFiles(entry.dir, [...layout.sourceRoots, ...FALLBACK_ROOTS]),
+  ];
+  return candidates.some((candidate) => mayReach(candidate, root))
+    ? publicEntryGlobs(entry, layout)
+    : [];
 }
 
 export function workspacePaths(

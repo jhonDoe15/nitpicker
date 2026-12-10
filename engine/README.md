@@ -14,6 +14,7 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
   sources, and expression and call resolution.
 - `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
   "Class files with method bodies").
+- `src/rust/`: Rust on tree-sitter-rust (see "Rust").
 - `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
@@ -45,7 +46,7 @@ type question the resolver gave up on.
 ### Run settings and debug switches
 
 What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
-`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`,
+`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
 `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
@@ -212,14 +213,32 @@ outside it is a problem when the rule is read, since there is no PMD to hand the
 the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
 file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
 
+### Rust
+
+`nitpicker-engine rust <folders or --files> --custom-rules <file or folder>` (repeatable) runs the `rust` rules on
+the tree of `src/rust/tree.rs`: tree-sitter-rust's named nodes, so `kind` and `field` take tree-sitter-rust's kind
+and field names (`call_expression`, `function: ...`), without comments and empty statements. The arguments of a macro
+called with `(..)` or `[..]` are read as expressions when they parse as a comma-separated list of them (`format!`,
+`println!`, `vec!`, `assert_eq!`, also inside one another), so a pattern or a `has` sees the calls inside; other
+macro arguments (`m! { .. }`, `matches!(x, Some(1) | None)`, `log!(target: "a", ..)`) stay tokens, and nothing
+inside a `macro_rules!` definition is in the tree. A pattern is
+tried as statements in a function body, then an expression statement, an `impl` member, an item, a type and a match
+arm; `$X` is any node, `$$$X` a run of list items (arguments, statements). A metavariable alone in braces also
+stands for the items, fields, variants or match arms there (`impl $T { $$$B }`, `struct $S { $$$F }`,
+`match $X { $$$A }`); next to other items it is not read. It compares kinds, the
+operators and keywords a node holds and, for a node without children, its text; it ignores the visibility, function
+modifiers, generic parameters, `where` clause, return type, `let` type and attributes it does not write. Custom Rust
+rules have no `type`, `subtypeOf`, `annotated`, `imports` or `xpath`.
+
 ### Tree printer and cookbook
 
-`nitpicker-engine tree [--language typescript|javascript|java] <file>` (`src/custom/printer.rs`) prints the tree
+`nitpicker-engine tree [--language typescript|javascript|java|rust] <file>` (`src/custom/printer.rs`) prints the tree
 custom rules match against, one node per line indented by depth: the field it sits in (`callee: `, `arguments[0]: `),
 its kind, where it starts (line:column, UTF-16 columns from 1, as findings give them), its scalar fields (ESTree) or
-the attributes a Java pattern compares (PMD 7), and the text of a node with no child nodes. The language comes from
+the attributes a Java pattern compares (PMD 7) or the operators and keywords of a Rust node, and the text of a node
+with no child nodes. The language comes from
 the extension when `--language` is left out. `docs/custom-rules.md` is the rule author's guide, and
-`docs/custom-rules/cookbook/` holds ten rules whose examples `tests/custom_rule_cookbook.rs` runs.
+`docs/custom-rules/cookbook/` holds twelve rules whose examples `tests/custom_rule_cookbook.rs` runs.
 
 ### Examples: `test-rules`
 
@@ -339,7 +358,9 @@ the checks of `ENGINE_CHECKS` (`languages/java/gradle/errorprone/engine-checks.j
 a precondition in `src/java/errorprone/may_report.rs` may report only in a file where it holds, any other check in
 every file. A file the engine cannot answer for exactly gets a `_HandBack` row for the check. NullAway runs on main
 sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
-`AnnotatedPackages`. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+`AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
+its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
+without the flag the engine checks the packages of the sources it reads. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
 same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
 counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
 `package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from
@@ -669,6 +690,38 @@ names in the units keep their module specifier; nitpicker resolves them to modul
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
+
+## Rust
+
+`src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
+with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
+
+- `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above), each function's metrics
+  (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
+  and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
+  A file the grammar cannot read is handed back as `unparsed`.
+- `rust-structure`: per `fn` (free functions, methods of `impl` and `trait` blocks, a `fn` inside another named
+  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (`self`
+  included), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
+  `if`'s depth), cyclomatic complexity (one per branch, loop, `&&`/`||`, match arm past the first and guard) and
+  cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
+  of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.
+  Branches inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as
+  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `test` is set inside `#[cfg(test)]` modules
+  and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
+  `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
+  name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
+  or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
+  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read (Rust 2024's `unsafe extern` blocks
+  with `safe fn` among them, with the grammar of tree-sitter-rust 0.24) is unparsed.
+  `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
+- `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,
+  `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
+  `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
+  children; a block's last expression is a `return` in a function body.
+
+On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
+--duplicates 100` about 1.7 s (release build, 4 cores).
 
 ## TypeScript checks that need types
 

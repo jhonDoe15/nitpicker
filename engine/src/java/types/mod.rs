@@ -9,6 +9,7 @@ pub mod folding;
 pub mod guards;
 pub mod index;
 pub(crate) mod jimage;
+mod manifest;
 pub mod model;
 pub mod project;
 pub mod scope;
@@ -21,3 +22,5 @@ pub mod typemarks;
 mod order_tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod wildcard_lock_tests;

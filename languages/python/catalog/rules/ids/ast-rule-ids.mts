@@ -2,6 +2,7 @@ export const CANCELLATION_NOT_PROPAGATED = 'cancellation-not-propagated';
 export const UNMAPPED_EXCEPTION = 'unmapped-exception';
 export const SWALLOWED_EXCEPTION = 'swallowed-exception';
 export const CATCH_LOG_WITHOUT_EXCEPTION = 'catch-log-without-exception';
+export const LOG_AND_RETHROW = 'log-and-rethrow';
 export const BLIND_SUPPRESS = 'blind-suppress';
 export const FROZEN_DATACLASS = 'frozen-dataclass';
 export const ENUM_STRING_CONSTANTS = 'enum-string-constants';

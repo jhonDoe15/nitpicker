@@ -426,6 +426,12 @@ describe('module walk with stubbed dependency-cruiser parts', () => {
     ]);
   });
 
+  it('walks a listed source once when an earlier source already reached it', () => {
+    const { modules } = stubWalk(['b.ts', 'a.ts'], {});
+
+    expect(sourcesOf(modules)).toEqual(['b.ts', 'fs', 'a.ts']);
+  });
+
   it('leaves the walk to dependency-cruiser when it runs under plug and play', () => {
     const extract = vi.fn<CruiserExtract>(() => ['fallback']);
     const run = withEngine(extract, stubParts(true), stubEngine);

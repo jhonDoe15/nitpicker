@@ -64,7 +64,7 @@ $ npx nitpicker
 Quality gate summary
 ✖ 4 new enforceable violations
   by area: lint 3 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.
+  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
     src/main/features/greeting/adapters/load-names.ts:8:5
     If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   eslint-lint/nitpicker/no-handwritten-boundary-guard: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.
@@ -127,7 +127,7 @@ on one kind of finding. The summary says so, and the exit code is not a pass:
 $ npx nitpicker --analyzer eslint-errors
 Quality gate summary
 ✖ 1 new enforceable violation
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.
+  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
     src/main/features/greeting/adapters/load-names.ts:8:5
     If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
 Ran only: eslint-errors. Run nitpicker without --analyzer before you finish.
@@ -150,7 +150,7 @@ $ npx nitpicker --rule no-silent-catch
 Quality gate summary
 ✖ 2 new enforceable violations
   by area: lint 1 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.
+  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
     src/main/features/greeting/adapters/load-names.ts:8:5
     If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   mutation/mutant-survived: Survived ArrayDeclaration at column 12: replacing `[]` with `["Stryker was here"]` fails no test. Add an assertion that would. If no input can tell the two apart, simplify the code so this mutant disappears.
@@ -161,7 +161,7 @@ Full diagnostics: reports/quality/diff/combined/report.txt
 Findings matching --rule no-silent-catch:
 
   New:
-eslint-errors/nitpicker/no-silent-catch src/main/features/greeting/adapters/load-names.ts:8 This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended. If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+eslint-errors/nitpicker/no-silent-catch src/main/features/greeting/adapters/load-names.ts:8 This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
 ```
 
 `--details` prints every finding with its full message, one entry per place, instead of grouping them
@@ -175,7 +175,7 @@ Quality gate summary
 ✖ 4 new enforceable violations
   by area: lint 3 · mutation 1
   eslint-errors/nitpicker/no-silent-catch src/main/features/greeting/adapters/load-names.ts:8
-    This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended. If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
+    This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   eslint-lint/nitpicker/no-handwritten-boundary-guard src/main/features/greeting/adapters/load-names.ts:6
     Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed. If this is intended, add {"rule":"nitpicker/no-handwritten-boundary-guard","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   mutation/mutant-survived src/main/features/greeting/adapters/load-names.ts:9

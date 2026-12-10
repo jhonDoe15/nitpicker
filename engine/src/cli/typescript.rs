@@ -152,7 +152,7 @@ pub fn lint(rest: &[String]) {
         args::fail(&format!("unknown rules: {}", unknown.join(", ")));
     }
     if !custom_paths.is_empty() || only.iter().flatten().any(|name| name.starts_with("custom/")) {
-        crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| language != crate::custom::language::Language::Java));
+        crate::custom::typescript::activate(super::java::custom_rules(&custom_paths, only.as_deref(), |language| matches!(language, crate::custom::language::Language::TypeScript | crate::custom::language::Language::JavaScript)));
     }
     let rules = typescript::rules::selected(only.as_deref());
     let types = match (compiler, project) {

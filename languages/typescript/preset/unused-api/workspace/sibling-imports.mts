@@ -90,16 +90,28 @@ function stringOption(options: TypeScript.CompilerOptions, name: string): string
   return typeof value === 'string' ? value : undefined;
 }
 
-function resolutionOf({ projectRoot, packages, options }: SiblingRequest): Resolution {
+/** The `paths` patterns in order, each with its targets made absolute, as the sibling scan matches them. */
+export function aliasEntries(
+  projectRoot: string,
+  options: TypeScript.CompilerOptions,
+): [string, string[]][] {
   const base = stringOption(options, 'pathsBasePath') ?? projectRoot;
+  return Object.entries(options.paths ?? {}).map(([pattern, targets]) => [
+    pattern,
+    targets.map((target) => path.resolve(base, target)),
+  ]);
+}
+
+export function baseUrlOf(options: TypeScript.CompilerOptions): string | undefined {
+  return stringOption(options, 'baseUrl');
+}
+
+function resolutionOf({ projectRoot, packages, options }: SiblingRequest): Resolution {
   return {
     owner: ownerLookup([projectRoot, ...packages.map(({ dir }) => dir)]),
     byName: nameLookup(packages),
-    aliases: Object.entries(options.paths ?? {}).map(([pattern, targets]) => [
-      pattern,
-      targets.map((target) => path.resolve(base, target)),
-    ]),
-    baseUrl: stringOption(options, 'baseUrl'),
+    aliases: aliasEntries(projectRoot, options),
+    baseUrl: baseUrlOf(options),
   };
 }
 

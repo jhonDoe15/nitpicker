@@ -1450,7 +1450,7 @@ The built-in set: `eslint-lint`, `eslint-errors`, `eslint-logging`, `eslint-modu
 `entry-points`, `prettier-format`, `typescript-typecheck`, `dependency-architecture`,
 `coding-standards`, `coupling`, `test-runtime`, `structure`, `duplicates`, `dead-code`, `coverage`,
 `test-console`, `crap` and `mutation`. The Java and Kotlin presets have one analyzer each (`java`, `kotlin`), which `disable` also lets you run without PIT through the name `mutation`; the Python preset has
-two, `python` and `mutation`, the Go preset two, `go` and `mutation`, and the Rust preset one, `rust`. Every preset also runs `repository-hygiene`, and `change-history` once `history.coChange` is on.
+two, `python` and `mutation`, the Go preset two, `go` and `mutation`, and the Rust preset four, `rust`, `rust-tests`, `mutation` and `rust-dependencies`. Every preset also runs `repository-hygiene`, and `change-history` once `history.coChange` is on.
 
 `eslint-errors`, `eslint-logging` and `eslint-module-effects` are small rule sets for production
 source. When `eslint-lint` is part of the same run it carries their rules in its own lint pass, so a
@@ -3258,9 +3258,16 @@ pick one way (`unwrap_used` and `expect_used` outside tests, `let_underscore_mus
 `dbg_macro`, `todo`, `print_stdout` and `print_stderr` outside entry points, `mem_forget`,
 `allow_attributes_without_reason`). The shared file, line and folder limits apply; lines of
 `#[cfg(test)]` modules and `#[test]` functions do not count toward a file's 300 production lines.
+A second analyzer, `rust-tests`, runs the tests once under cargo-llvm-cov (with cargo-nextest
+when it is installed, which also times each test): failing tests, the coverage gate (branches on
+a nightly toolchain, code regions on stable) and CRAP. `mutation` runs `cargo mutants --in-diff`
+on the changed lines, and `rust-dependencies` runs cargo-deny (advisories, yanked crates, git and
+unknown registry sources, duplicate versions; the project's own `deny.toml` wins) and
+cargo-machete (`dependencies/unused-dependency`). These cargo tools are not bundled; a missing one
+is a tool error that names its install command.
 Exceptions name a finding as printed, `{ "rule": "clippy/unwrap_used", "paths": ["src/cli.rs"],
-"reason": "..." }`, or a shared rule. Details, the lint list with a reason for each and the
-remaining slices: [rust-preset.md](rust-preset.md).
+"reason": "..." }` or `cargo-deny/<code>`, or a shared rule. Details, the lint list with a reason
+for each and the remaining slices: [rust-preset.md](rust-preset.md).
 
 ## JavaScript preset
 

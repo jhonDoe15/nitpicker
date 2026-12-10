@@ -65,7 +65,7 @@ describe('exceptions with "preset": "java"', () => {
         'jacoco.xml': jacoco,
       });
       commit(root, 'add a wide method');
-      return run(root, [], { subprocess: true });
+      return run(root);
     };
 
     it('names the entry that accepts a method over the parameter limit', () => {

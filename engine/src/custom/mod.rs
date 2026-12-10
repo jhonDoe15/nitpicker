@@ -7,6 +7,7 @@ pub mod printer;
 pub mod rule;
 mod tree;
 pub mod java;
+pub mod rust;
 pub mod typescript;
 
 use rule::Rule;
@@ -44,6 +45,18 @@ pub(crate) fn glob(pattern: &str) -> regex::Regex {
     }
     source.push('$');
     regex::Regex::new(&source).unwrap_or_else(|_| regex::Regex::new(&format!("^{}$", regex::escape(pattern))).expect("escaped glob"))
+}
+
+/// The path a `files` glob is matched against: forward slashes, relative to the working folder when inside it.
+pub(crate) fn shown(path: &str) -> String {
+    static HERE: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_dir().ok());
+    let relative = HERE.as_ref().and_then(|here| Path::new(path).strip_prefix(here).ok().map(|inside| inside.display().to_string()));
+    relative.unwrap_or_else(|| path.to_string()).replace('\\', "/").trim_start_matches("./").to_string()
+}
+
+/// Whether a rule with these `files` globs runs on the path `shown` gave.
+pub(crate) fn applies(include: &[regex::Regex], exclude: &[regex::Regex], path: &str) -> bool {
+    (include.is_empty() || include.iter().any(|pattern| pattern.is_match(path))) && !exclude.iter().any(|pattern| pattern.is_match(path))
 }
 
 /// A problem with a rule file, shown as `file:line:column: message`.
@@ -196,12 +209,33 @@ fn described(file: &str, rule: &Rule) -> serde_json::Value {
         "severity": severity,
         "labels": rule.labels,
         "types": rule.language == language::Language::TypeScript && rule.needs_types(),
+        "plugin": plugin_shown(file, rule),
+        "interface": rule.loaded.as_deref().map(plugin::Plugin::interface),
     })
+}
+
+/// The plugin a plugin rule names, as a path from where the run started.
+fn plugin_shown(file: &str, rule: &Rule) -> Option<String> {
+    let (written, _) = rule.plugin.as_ref()?;
+    let joined = Path::new(file).parent().unwrap_or(Path::new("")).join(written);
+    let mut parts: Vec<std::path::Component> = Vec::new();
+    for part in joined.components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir if matches!(parts.last(), Some(std::path::Component::Normal(_))) => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    Some(parts.iter().collect::<PathBuf>().display().to_string())
 }
 
 /// `check-rules [--json] <file or folder>...`: prints each problem as `file:line:column: message` and exits 2 when
 /// there is one, else prints how many rules it read and exits 0. With `--json` it also prints, when there is no
-/// problem, one JSON array of the rules: file, id, language, severity and labels.
+/// problem, one JSON array of the rules: file, id, language, severity, labels, whether it asks for types, and for a
+/// plugin rule its plugin and the interface version the plugin is built for (both `null` for other rules). Without
+/// `--json`, each plugin rule gets a line on stderr naming its plugin and interface version.
 pub fn check_rules(args: &[String]) {
     let json = args.first().is_some_and(|arg| arg == "--json");
     let args = if json { &args[1..] } else { args };
@@ -220,6 +254,13 @@ pub fn check_rules(args: &[String]) {
     }
     if !loaded.problems.is_empty() {
         std::process::exit(crate::cli::args::USAGE);
+    }
+    if !json {
+        for (file, rule) in &loaded.rules {
+            if let (Some(shown), Some(plugin)) = (plugin_shown(file, rule), rule.loaded.as_deref()) {
+                eprintln!("{file}: {}: plugin {shown}, interface {}", rule.id, plugin.interface());
+            }
+        }
     }
     let files = loaded.rules.iter().map(|(file, _)| file).collect::<std::collections::BTreeSet<_>>().len();
     eprintln!("{} rules in {files} files, no problems", loaded.rules.len());

@@ -3,7 +3,7 @@ tests/fixtures/custom-rules/broken/bad-json.json:1:98: not valid JSON: trailing 
 tests/fixtures/custom-rules/broken/bad-pattern.yaml:5:12: the pattern does not parse as typescript: Expected `)` but found `EOF`
 tests/fixtures/custom-rules/broken/bad-regex.yaml:5:10: the regular expression does not compile: regex parse error: (unclosed ^ error: unclosed group
 tests/fixtures/custom-rules/broken/bad-shapes.yaml:1:5: `id` is lower-case letters, digits and single dashes, like `no-axios-without-timeout`
-tests/fixtures/custom-rules/broken/bad-shapes.yaml:2:11: `language` is typescript, javascript or java, not `python`
+tests/fixtures/custom-rules/broken/bad-shapes.yaml:2:11: `language` is typescript, javascript, java or rust, not `python`
 tests/fixtures/custom-rules/broken/bad-shapes.yaml:4:11: `severity` is error or warning
 tests/fixtures/custom-rules/broken/bad-shapes.yaml:5:9: `labels` must be a list of texts, not a text
 tests/fixtures/custom-rules/broken/bad-xpath.yaml:5:10: in the XPath query: unexpected End at token 6

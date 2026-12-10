@@ -1,6 +1,6 @@
 import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { type FixLoop, loopStep, newFixLoop } from './fix-loop.mts';
+import { fixerFrom, type FixLoop, loopedFile, loopStep, newFixLoop } from './fix-loop.mts';
 
 function replacing(from: RegExp, to: (found: string) => string): Rule.RuleModule {
   return {
@@ -105,5 +105,41 @@ describe('loopStep', () => {
     const result = looped(`let ${'a'.repeat(14)} = 1;\n`, ['step']);
     expect(result.lints).toBe(11);
     expect(result.messages).toEqual([{ ruleId: 'test/step', line: 1 }]);
+  });
+});
+
+describe('fixerFrom', () => {
+  it('refuses a fixer module without applyFixes', () => {
+    expect(() => fixerFrom({ applyFixes: () => undefined })).toThrow(
+      'ESLint no longer ships its source code fixer',
+    );
+    expect(() => fixerFrom(() => undefined)).toThrow(
+      'ESLint no longer ships its source code fixer',
+    );
+  });
+});
+
+describe('loopedFile', () => {
+  it('fixes a file from its text before the pass and hands on its loop', () => {
+    const file = {
+      name: 'a.js',
+      output: undefined,
+      fatal: false,
+      messages: [{ ruleId: 'no-var', line: 1, fix: { range: [0, 3], text: 'let' } }],
+    };
+
+    const fixed = loopedFile(undefined, Buffer.from('var a = 1;\n'), file);
+    const settled = loopedFile(fixed.step.loop, undefined, { ...file, messages: [] });
+
+    expect([fixed.reported.output, fixed.step.again, fixed.step.loop.passes]).toEqual([
+      'let a = 1;\n',
+      true,
+      1,
+    ]);
+    expect([settled.reported.output, settled.step.again, settled.step.loop.passes]).toEqual([
+      undefined,
+      false,
+      1,
+    ]);
   });
 });

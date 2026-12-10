@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf, isNode } from '../../typed/node-views.mts';
+import { ancestorsOf, childrenExcept } from '../../typed/node-views.mts';
 import { isFunction, type FunctionNode } from '../../typed/syntax-views.mts';
 
 function isNameSlot(node: TSESTree.Node, key: string): boolean {
@@ -9,43 +9,30 @@ function isNameSlot(node: TSESTree.Node, key: string): boolean {
   );
 }
 
-function childrenOf(node: TSESTree.Node): TSESTree.Node[] {
-  return Object.entries(node)
-    .filter(([key]) => key !== 'parent' && !isNameSlot(node, key))
-    .flatMap(([, value]): unknown[] => (Array.isArray(value) ? value : [value]))
-    .filter(isNode);
-}
-
-export function nodesUnder(root: TSESTree.Node, intoFunctions: boolean): TSESTree.Node[] {
-  const found: TSESTree.Node[] = [];
-  const pending: TSESTree.Node[] = [root];
-  for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
-    found.push(current);
-    if (current === root || intoFunctions || !isFunction(current)) {
-      pending.push(...childrenOf(current).reverse());
+function walked(root: TSESTree.Node, descends: (node: TSESTree.Node) => boolean): TSESTree.Node[] {
+  const found: TSESTree.Node[] = [root];
+  for (const current of found) {
+    const children =
+      current === root || descends(current) ? childrenExcept(current, isNameSlot) : [];
+    for (const child of children) {
+      found.push(child);
     }
   }
   return found;
 }
 
-export function stripped(node: TSESTree.Node): TSESTree.Node {
-  switch (node.type) {
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSNonNullExpression:
-    case AST_NODE_TYPES.TSSatisfiesExpression:
-    case AST_NODE_TYPES.TSTypeAssertion:
-      return stripped(node.expression);
-    default:
-      return node;
-  }
+export function nodesUnder(root: TSESTree.Node): TSESTree.Node[] {
+  return walked(root, () => true);
 }
 
-export function isName(node: TSESTree.Node | null | undefined, name: string): boolean {
-  return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
+export function nodesOutsideFunctions(root: TSESTree.Node): TSESTree.Node[] {
+  return walked(root, (node) => !isFunction(node));
 }
 
-export function calleeName(call: TSESTree.CallExpression): string | undefined {
+function namedCallee(
+  call: TSESTree.CallExpression,
+  memberName: (callee: TSESTree.MemberExpression, property: string) => string | undefined,
+): string | undefined {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return callee.name;
@@ -53,8 +40,12 @@ export function calleeName(call: TSESTree.CallExpression): string | undefined {
   return callee.type === AST_NODE_TYPES.MemberExpression &&
     !callee.computed &&
     callee.property.type === AST_NODE_TYPES.Identifier
-    ? callee.property.name
+    ? memberName(callee, callee.property.name)
     : undefined;
+}
+
+export function calleeName(call: TSESTree.CallExpression): string | undefined {
+  return namedCallee(call, (_callee, property) => property);
 }
 
 function classStart(node: TSESTree.Node): number | undefined {
@@ -70,16 +61,11 @@ export function shownName(name: string): string {
 }
 
 export function calledName(call: TSESTree.CallExpression): string | undefined {
-  const { callee } = call;
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return callee.name;
-  }
-  return callee.type === AST_NODE_TYPES.MemberExpression &&
-    !callee.computed &&
-    callee.object.type === AST_NODE_TYPES.ThisExpression &&
-    callee.property.type === AST_NODE_TYPES.Identifier
-    ? `this.${callee.property.name}@${String(classStart(call))}`
-    : undefined;
+  return namedCallee(call, (callee, property) =>
+    callee.object.type === AST_NODE_TYPES.ThisExpression
+      ? `this.${property}@${String(classStart(call))}`
+      : undefined,
+  );
 }
 
 export function methodName(fn: FunctionNode): string | undefined {

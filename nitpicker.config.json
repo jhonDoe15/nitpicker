@@ -85,6 +85,20 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "languages/java/adapters/kotlin/detekt/detekt-lists.mts",
+        "languages/java/maven/security/spotbugs-engine-plan.mts",
+        "languages/typescript/adapters/dependency-graph/local-packages.mts",
+        "languages/typescript/adapters/quality-areas/knip/package-entries.mts",
+        "languages/typescript/preset/dependency-versions/detected-version.mts",
+        "languages/typescript/preset/dependency-versions/lockfile-versions.mts",
+        "languages/typescript/preset/eslint-config/scope-support.mts",
+        "languages/typescript/preset/unused-api/workspace/packages.mts"
+      ],
+      "reason": "Each catch reads a file of the analysed project (a manifest, a lockfile, a source file or a tool config) that may be absent or malformed, and a file that cannot be read is the same as no file: the read returns its empty default and the tool that owns the file reports the real problem."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
@@ -284,6 +298,19 @@
       "rule": "nitpicker/no-production-console",
       "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
       "reason": "Entry point inside the knip process: it captures what knip's own JSON reporter writes to stdout, so the report reaches the adapter through a file the project's code cannot write to."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["shared/project-files/listing-cache.mts"],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/run-listings/run-listings.mts",
+        "shared/project-files/listing-cache.mts"
+      ],
+      "reason": "The repository listing of a run is shared through the environment: the command line sets the variable once so every child process inherits it, and the listing cache of each process reads it because file listing is called from every analyzer with no run settings to pass along."
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",

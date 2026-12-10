@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { listedFilePlan, ruleDefinition } from '../../adapters/oxlint/oxlint-plan.mts';
 import { configResolver } from '../../adapters/oxlint/plan/configs/config-resolver.mts';
@@ -7,24 +5,28 @@ import { type OxlintPlan, planOf } from '../../adapters/oxlint/plan/oxlint-shape
 
 type ConfigOf = (file: string) => Promise<unknown>;
 
-const wrapperConfigPath = fileURLToPath(
-  checkoutModuleUrl(new URL('../../adapters/eslint-wrapper.config.mjs', import.meta.url)),
-);
+export type FixOffer = 'code' | 'suggestions';
 
-function offersFixes(config: unknown, ruleId: string): boolean {
+type Fixing = Map<string, FixOffer>;
+
+function offeredFixes(config: unknown, ruleId: string): FixOffer | undefined {
   const meta = fieldOf(ruleDefinition(config, ruleId), 'meta');
-  return fieldOf(meta, 'fixable') !== undefined || fieldOf(meta, 'hasSuggestions') === true;
+  if (typeof fieldOf(meta, 'fixable') === 'string') {
+    return 'code';
+  }
+  return fieldOf(meta, 'hasSuggestions') === true ? 'suggestions' : undefined;
 }
 
-function noteFixing(config: unknown, fixing: Set<string>): void {
+function noteFixing(config: unknown, fixing: Fixing): void {
   for (const ruleId of Object.keys(fieldsOf(fieldOf(config, 'rules')))) {
-    if (offersFixes(config, ruleId)) {
-      fixing.add(ruleId);
+    const offer = offeredFixes(config, ruleId);
+    if (offer !== undefined && fixing.get(ruleId) !== 'code') {
+      fixing.set(ruleId, offer);
     }
   }
 }
 
-function noting(configOf: ConfigOf, fixing: Set<string>): ConfigOf {
+function noting(configOf: ConfigOf, fixing: Fixing): ConfigOf {
   const seen = new WeakSet<object>();
   return async (file) => {
     const config = await configOf(file);
@@ -36,18 +38,30 @@ function noting(configOf: ConfigOf, fixing: Set<string>): ConfigOf {
   };
 }
 
-async function notingResolver(projectRoot: string, fixing: Set<string>): Promise<ConfigOf> {
-  return noting(await configResolver(projectRoot, wrapperConfigPath), fixing);
+async function notingResolver(
+  projectRoot: string,
+  configPath: string,
+  fixing: Fixing,
+): Promise<ConfigOf> {
+  return noting(await configResolver(projectRoot, configPath), fixing);
 }
 
-export function fixPlanner(
-  projectRoot: string,
-  onEngine: (ruleId: string) => boolean,
-): (files: readonly string[]) => Promise<OxlintPlan> {
-  const fixing = new Set<string>();
-  const resolver = notingResolver(projectRoot, fixing);
+export type FixPlanSource = {
+  readonly projectRoot: string;
+  readonly configPath: string;
+  readonly inJavaScript: (ruleId: string, offer: FixOffer) => boolean;
+};
+
+export function fixPlanner({
+  projectRoot,
+  configPath,
+  inJavaScript,
+}: FixPlanSource): (files: readonly string[]) => Promise<OxlintPlan> {
+  const fixing: Fixing = new Map();
+  const resolver = notingResolver(projectRoot, configPath, fixing);
   function kept(ruleId: string): boolean {
-    return !fixing.has(ruleId) || onEngine(ruleId);
+    const offer = fixing.get(ruleId);
+    return offer === undefined || !inJavaScript(ruleId, offer);
   }
   return async (files) => {
     const planned = await listedFilePlan(projectRoot, files, () => resolver);

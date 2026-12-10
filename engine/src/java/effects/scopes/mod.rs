@@ -132,7 +132,7 @@ impl<'a> Scopes<'a> {
 
     pub fn transactions(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             if annotated(&flow.owner.class, flow.def(), TRANSACTIONAL).is_some_and(active) {
                 found.push(Scope::whole("@Transactional", flow.clone()));
             }
@@ -158,7 +158,7 @@ impl<'a> Scopes<'a> {
 
     pub fn retries(&self) -> Vec<Scope> {
         let mut found = Vec::new();
-        for flow in self.program.all() {
+        for flow in self.program.summarised() {
             if let Some(annotation) = annotated(&flow.owner.class, flow.def(), RETRYABLE) {
                 let desc = &annotation.desc;
                 let label = format!("@{}", desc[desc.rfind('/').map_or(0, |slash| slash + 1)..].replace(';', ""));

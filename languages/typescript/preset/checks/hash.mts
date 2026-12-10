@@ -38,6 +38,8 @@ function closureContents(
   return packageClosure(relativePaths.join('\0'), () => read(relativePaths, root));
 }
 
+const packageHashes = onceByKey<string>();
+
 export function hashFiles(
   relativePaths: readonly string[],
   configurationValues: readonly string[] = [],
@@ -46,8 +48,20 @@ export function hashFiles(
     closureOf = importClosureOf,
   }: { root?: string; closureOf?: ClosureOf } = {},
 ): string {
+  if (root !== packageRoot || closureOf !== importClosureOf) {
+    return hashContents(closureContents(relativePaths, root, closureOf), configurationValues);
+  }
+  const key = JSON.stringify([relativePaths, configurationValues]);
+  return packageHashes(key, () =>
+    hashContents(closureContents(relativePaths, root, closureOf), configurationValues),
+  );
+}
+
+function hashContents(
+  contents: ReadonlyMap<string, string>,
+  configurationValues: readonly string[],
+): string {
   const hash = createHash('sha256');
-  const contents = closureContents(relativePaths, root, closureOf);
   for (const relativePath of [...contents.keys()].sort()) {
     hash.update(relativePath);
     hash.update('\0');

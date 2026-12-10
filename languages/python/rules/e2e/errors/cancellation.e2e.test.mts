@@ -7,7 +7,7 @@ import { createRuleChecker } from '../../test-support/python-rule-harness.mts';
 import { ingestRulesReport } from '../../../ingest/rules-report.mts';
 import { applyPythonExceptions } from '../../../adapters/configuration/python-exceptions.mts';
 import { applyRuleHints } from '../../typed/rule-hint-views.mts';
-import { handler, lost } from '../../test-support/cancellation-handlers.mts';
+import { handler, lost } from '../../test-support/exception-handlers.mts';
 
 const { outcomes, single, describeRules, itOutcomes } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',

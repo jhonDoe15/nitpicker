@@ -1,3 +1,5 @@
+import type { ProcessResult, RustContext } from '../rust-types.mts';
+
 type Span = {
   readonly file: string;
   readonly line: number;
@@ -70,4 +72,24 @@ export function metadataJson(workspaceRoot: string, edition = '2021'): string {
       },
     ],
   });
+}
+
+/** A context whose cargo always answers with `result`, recording the arguments of each call. */
+export function replyingContext(
+  projectRoot: string,
+  result: ProcessResult,
+): { context: RustContext; calls: (readonly string[])[] } {
+  const calls: (readonly string[])[] = [];
+  const context: RustContext = {
+    projectRoot,
+    environment: {},
+    spawn: (_program, args) => {
+      calls.push(args);
+      return result;
+    },
+    timeoutMs: 1000,
+    targetDirectory: '/cache/head',
+    snapshot: 'head',
+  };
+  return { context, calls };
 }

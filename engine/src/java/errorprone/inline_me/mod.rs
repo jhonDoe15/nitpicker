@@ -13,7 +13,6 @@ use super::Context;
 use super::fixes::Fix;
 use super::nodes::name_position;
 use crate::engine::source::parent;
-use crate::java::javac::locals::Scopes;
 use tree_sitter::Node;
 
 const CHECK: &str = "InlineMeValidator";
@@ -55,15 +54,15 @@ pub fn inline_me_validator(context: &Context, method: Node) {
     if disabled(context, method) {
         return;
     }
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
+    let scopes = context.scopes();
     let at = name_position(method);
-    match inlinability::for_method(context, &scopes, method) {
+    match inlinability::for_method(context, scopes, method) {
         Err(failure) => {
             let fix = Fix::new().delete(annotation.start_byte(), annotation.end_byte());
             context.report_always_fixed(CHECK, at, &failure.message(), &[fix]);
         }
         Ok(body) => {
-            let inferred = data::expected(context, &scopes, method, body);
+            let inferred = data::expected(context, scopes, method, body);
             if let Some(message) = mismatch(&inferred, &written) {
                 let fix = Fix::replace(annotation.start_byte(), annotation.end_byte(), inferred.annotation());
                 context.report_always_fixed(CHECK, at, &message, &[fix]);

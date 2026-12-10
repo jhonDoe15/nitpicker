@@ -2514,6 +2514,7 @@
                             "kotlin-source/ShellCommand",
                             "kotlin-source/StandardStreamOutsideEntryPoint",
                             "kotlin-source/CatchOnlyLogsOrReturnsDefault",
+                            "kotlin-source/LogAndRethrow",
                             "kotlin-source/BooleanFlagParameter",
                             "kotlin-source/MutableModuleState",
                             "kotlin-source/GenericTypeName",
@@ -3345,7 +3346,9 @@
                             "disjoint-consumer-groups",
                             "data-clump",
                             "repeated-policy-decision",
-                            "foreign-state-decision"
+                            "foreign-state-decision",
+                            "unused-dependency",
+                            "dead-code/unused-dependency"
                           ]
                         },
                         { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }

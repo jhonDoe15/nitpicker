@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/jhonDoe15/nitpicker/blob/main/spec/engine-report.schema.json",
   "title": "nitpicker-engine findings report",
-  "description": "What `nitpicker-engine java` and `nitpicker-engine typescript-lint` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
+  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
   "type": "object",
   "required": ["schemaVersion", "engine", "command", "findings", "handBacks"],
   "properties": {
@@ -19,7 +19,7 @@
       },
       "additionalProperties": false
     },
-    "command": { "enum": ["java", "typescript-lint"] },
+    "command": { "enum": ["java", "typescript-lint", "rust"] },
     "findings": {
       "type": "array",
       "items": { "$ref": "#/definitions/finding" }
@@ -29,17 +29,17 @@
       "description": "Files, or rules on files, the engine did not check: the caller runs another tool on them or reports them as not checked.",
       "items": { "$ref": "#/definitions/handBack" }
     },
-    "language": { "const": "java", "description": "Java runs: the language of the run." },
-    "files": { "type": "integer", "minimum": 0, "description": "Java runs: files read." },
-    "lines": { "type": "integer", "minimum": 0, "description": "Java runs: lines read." },
+    "language": { "enum": ["java", "rust"], "description": "Java and Rust runs: the language of the run." },
+    "files": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: files read." },
+    "lines": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: lines read." },
     "functions": {
       "type": "array",
-      "description": "Java runs: size and complexity of each method.",
+      "description": "Java and Rust runs: size and complexity of each method or fn.",
       "items": { "type": "object" }
     },
     "duplicates": {
       "type": "array",
-      "description": "Java runs with --duplicates: token duplicates.",
+      "description": "Java and Rust runs with --duplicates: token duplicates.",
       "items": { "type": "object" }
     },
     "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }

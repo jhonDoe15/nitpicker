@@ -1,11 +1,16 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { temporaryRootMaker, writeFiles } from '../../java/__tests__/temporary-roots.mts';
 import { analyzeRustSnapshot, runRustCli } from './rust-runner.mts';
 import { compilerMessage, metadataJson } from './test-support/cargo-messages.mts';
+import { fieldOf } from '../../../shared/values/readers.mts';
 import type { ProcessResult, Spawn } from './rust-types.mts';
 
 const temporaryRoot = temporaryRootMaker('rust-runner-');
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function project(): string {
   const root = temporaryRoot();
@@ -147,7 +152,7 @@ describe('analyzeRustSnapshot', () => {
     const { findings } = analyzeRustSnapshot({
       projectRoot: root,
       spawn: missing,
-      environment: {},
+      environment: { XDG_CACHE_HOME: path.join(root, '.cache') },
     });
 
     expect(findings.map(({ rule, message }) => `${rule}: ${message.slice(0, 31)}`)).toEqual([
@@ -156,7 +161,115 @@ describe('analyzeRustSnapshot', () => {
   });
 });
 
+describe('the Rust steps', () => {
+  it('reports a step that threw something other than an Error as a rust-failed tool error', () => {
+    const root = project();
+    const throwing: Spawn = () => {
+      const value: unknown = 'cargo vanished';
+      throw value;
+    };
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      spawn: throwing,
+      environment: { XDG_CACHE_HOME: path.join(root, '.cache') },
+    });
+
+    expect(findings.map(({ rule, message }) => [rule, message])).toEqual([
+      ['rust-failed', 'cargo vanished'],
+    ]);
+  });
+
+  it('builds in the cache folder of the home directory when the project sets no cache folder', () => {
+    const root = project();
+    vi.stubEnv('HOME', root);
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    analyzeRustSnapshot({ projectRoot: root, spawn: cargo.spawn, environment: {} });
+
+    expect(fieldOf(cargo.calls[0]?.env, 'CARGO_TARGET_DIR')).toMatch(
+      new RegExp(`^${root}/\\.cache/nitpicker/cargo-target/[0-9a-f]{16}/head$`, 'u'),
+    );
+  });
+
+  it('refuses a snapshot name that is not lower-case letters', () => {
+    const root = project();
+
+    expect(() => analyzeRustSnapshot({ projectRoot: root, policy: { snapshot: '../x' } })).toThrow(
+      new Error('snapshot name ../x is not lower-case letters'),
+    );
+  });
+
+  it('reads the legacy inventory and the baseline root of the policy', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      policy: {
+        legacyInventory: path.join(root, 'missing-inventory.json'),
+        baselineRoot: root,
+        snapshot: 'base',
+      },
+    });
+
+    expect(findings).toEqual([]);
+    expect(JSON.stringify(cargo.calls[0]?.env)).toContain(path.join('nitpicker', 'cargo-target'));
+  });
+});
+
+describe('analyzeRustSnapshot parts', () => {
+  it('names the part in its tool errors, so a missing tool fails only that part', () => {
+    const root = project();
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      deny: result('', 101, 'error: no such command: `deny`\n'),
+    });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      part: 'rust-dependencies',
+    });
+
+    expect(findings.map(({ tool, rule }) => `${tool}/${rule}`)).toEqual([
+      'rust-dependencies/cargo-deny-failed',
+    ]);
+  });
+
+  it('mutates nothing in the base snapshot', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      part: 'mutation',
+      policy: { snapshot: 'base' },
+    });
+
+    expect(findings).toEqual([]);
+    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata']);
+  });
+});
+
 describe('runRustCli', () => {
+  it('refuses a part it does not know', () => {
+    const errors: string[] = [];
+    const code = runRustCli({
+      commandArguments: ['--project-root', project(), '--part', 'lint'],
+      stdout: { write: () => true },
+      stderr: { write: (text) => errors.push(text) },
+      environment: {},
+    });
+
+    expect(code).toBe(2);
+    expect(errors.join('')).toContain(
+      '--part must be one of: rust, rust-tests, mutation, rust-dependencies',
+    );
+  });
+
   it('needs a project root', () => {
     const errors: string[] = [];
     const code = runRustCli({

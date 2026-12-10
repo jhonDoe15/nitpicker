@@ -63,22 +63,23 @@ fn offer(run: &mut Run, tree: &dyn Tree, nodes: impl Iterator<Item = u32>) -> Ve
     out
 }
 
-fn typescript(run: &mut Run, (path, text): (&str, &str), kinds: &[String]) -> Vec<String> {
+/// Builds the ESTree view of a TypeScript or JavaScript file as plugins see it, and hands it over with the view.
+pub fn with_estree<R>(path: &str, text: &str, then: impl FnOnce(&super::typescript::Estree, &crate::typescript::rules::support::view::View) -> R) -> R {
     use crate::typescript::rules::support::{scope::Scopes, view::View};
     crate::typescript::with_parsed(path, text, |file| {
         let built = oxc_semantic::SemanticBuilder::new().with_build_nodes(true).build(file.program);
         let view = View::of(file.program, file.halves);
         let scopes = Scopes::of(&built.semantic, &view);
         let typed = !path.ends_with(".js") && !path.ends_with(".jsx") && !path.ends_with(".mjs") && !path.ends_with(".cjs");
-        let tree = super::typescript::Estree { view: &view, scopes: &scopes, text, path, typed };
-        let nodes = view.nodes().filter(|node| kinds.iter().any(|kind| kind == node.kind())).map(|node| node.index);
-        offer(run, &tree, nodes.collect::<Vec<_>>().into_iter())
+        then(&super::typescript::Estree { view: &view, scopes: &scopes, text, path, typed }, &view)
     })
 }
 
-fn java(run: &mut Run, (path, text): (&str, &str), kinds: &[String]) -> Vec<String> {
+/// Builds the PMD-shaped tree of a Java file as plugins see it, without the project's types, and hands it over
+/// with the tree; none when the grammar cannot read the file.
+pub fn with_pmd<R>(path: &str, text: &str, then: impl FnOnce(&super::java::Pmd, &crate::java::pmd::tree::PmdTree) -> R) -> Option<R> {
     use crate::java::pmd::tree::PmdTree;
-    let Some(tree) = crate::engine::runner::parse_text(text, &crate::java::Java) else { return vec![format!("{path}:0:0: the Java grammar cannot read the file")] };
+    let tree = crate::engine::runner::parse_text(text, &crate::java::Java)?;
     let names = crate::java::grammar::names::escaped(text, &tree);
     let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names, lone_returns: Vec::new() };
     let index = crate::java::types::index::TypeIndex::default();
@@ -86,8 +87,22 @@ fn java(run: &mut Run, (path, text): (&str, &str), kinds: &[String]) -> Vec<Stri
     let resolver = crate::java::types::scope::Resolver::new(&index, &file, &scope);
     let built = PmdTree::build(&file, file.tree.root_node(), &resolver);
     let machine = crate::java::pmd::xpath::eval::Machine::new(&built, &file, &resolver);
-    let nodes: Vec<u32> = kinds.iter().filter_map(|kind| built.named.get(kind.as_str())).flatten().copied().collect();
-    offer(run, &super::java::Pmd { machine: &machine }, nodes.into_iter())
+    Some(then(&super::java::Pmd { machine: &machine }, &built))
+}
+
+fn typescript(run: &mut Run, (path, text): (&str, &str), kinds: &[String]) -> Vec<String> {
+    with_estree(path, text, |tree, view| {
+        let nodes = view.nodes().filter(|node| kinds.iter().any(|kind| kind == node.kind())).map(|node| node.index);
+        offer(run, tree, nodes.collect::<Vec<_>>().into_iter())
+    })
+}
+
+fn java(run: &mut Run, (path, text): (&str, &str), kinds: &[String]) -> Vec<String> {
+    let offered = with_pmd(path, text, |tree, built| {
+        let nodes: Vec<u32> = kinds.iter().filter_map(|kind| built.named.get(kind.as_str())).flatten().copied().collect();
+        offer(run, tree, nodes.into_iter())
+    });
+    offered.unwrap_or_else(|| vec![format!("{path}:0:0: the Java grammar cannot read the file")])
 }
 
 pub fn run_plugin(args: &[String]) {

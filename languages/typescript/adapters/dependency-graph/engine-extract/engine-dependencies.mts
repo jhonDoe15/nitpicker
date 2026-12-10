@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
-import type { Environment } from '../../../../../shared/processes/environment.mts';
+import {
+  requiredSwitchCheck,
+  type Environment,
+} from '../../../../../shared/processes/environment.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type ExtractedDependency = {
@@ -93,11 +96,7 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
   return files;
 }
 
-function checkNotRequired(environment: Environment, reason: string): void {
-  if (environment[ENGINE_SWITCH] === 'required') {
-    throw new Error(`${ENGINE_SWITCH}=required, but ${reason}`);
-  }
-}
+const checkNotRequired = requiredSwitchCheck(ENGINE_SWITCH);
 
 type Extraction = {
   readonly baseDirectory: string;
@@ -166,7 +165,7 @@ export function engineExtraction(
   try {
     return readExtraction(runIn(folder, binary, request));
   } catch (error) {
-    checkNotRequired(environment, String(error));
+    checkNotRequired(environment, String(error), error);
     return new Map();
   } finally {
     rmSync(folder, { recursive: true, force: true });

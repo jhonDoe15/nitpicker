@@ -3,6 +3,7 @@ mod custom;
 mod engine;
 mod java;
 mod near;
+mod rust;
 #[cfg_attr(not(test), allow(dead_code))]
 mod solver;
 mod typescript;
@@ -25,6 +26,9 @@ fn main() {
 fn run(command: &str, rest: &[String]) {
     match command {
         "java" => cli::java::run(rest),
+        "rust" => rust::cli::run(rest),
+        "rust-structure" => rust::cli::structure(rest),
+        "rust-reuse" => rust::cli::reuse(rest),
         "typescript-lint" => cli::typescript::lint(rest),
         "check-rules" => custom::check_rules(rest),
         "test-rules" => custom::examples::test_rules(rest),
@@ -36,6 +40,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-imports" => cli::typescript::imports(rest),
         "typescript-import-extract" => typescript::imports::run(rest),
         "typescript-import-scan" => typescript::import_scan::run(rest),
+        "typescript-sibling-files" => typescript::sibling_files::run(rest),
         "typescript-typed" => cli::typescript::typed(rest),
         "typescript-typed-serve" => cli::typescript::typed_serve(rest),
         "cpd" => java::cpd::run(rest),

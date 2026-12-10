@@ -1,6 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 
+type ExecuteOptions = {
+  readonly cwd?: string | undefined;
+  readonly input?: string | undefined;
+  readonly ownTargetDirectory?: boolean | undefined;
+};
+
 type RunOptions = {
   readonly accepted?: readonly number[];
   readonly rule: string;
@@ -20,6 +26,12 @@ const COMPONENT_HINTS: Readonly<Record<string, string>> = {
   clippy: 'rustup component add clippy',
   fmt: 'rustup component add rustfmt',
 };
+const TOOL_HINTS: Readonly<Record<string, string>> = {
+  'llvm-cov': 'cargo install cargo-llvm-cov --locked',
+  mutants: 'cargo install cargo-mutants --locked',
+  deny: 'cargo install cargo-deny --locked',
+  machete: 'cargo install cargo-machete --locked',
+};
 
 function launch(context: RustContext): Spawn {
   return context.spawn ?? spawnSync;
@@ -28,16 +40,18 @@ function launch(context: RustContext): Spawn {
 export function execute(
   context: RustContext,
   command: readonly string[],
-  { cwd, input }: Pick<RunOptions, 'cwd' | 'input'> = {},
+  { cwd, input, ownTargetDirectory = false }: ExecuteOptions = {},
 ): ProcessResult {
   const [program = '', ...args] = command;
+  const { CARGO_TARGET_DIR: _projectTarget, ...environment } = context.environment;
   return launch(context)(program, args, {
     cwd: cwd ?? context.projectRoot,
     ...(input === undefined ? {} : { input }),
     env: {
-      ...context.environment,
-      CARGO_TARGET_DIR: context.targetDirectory,
+      ...environment,
+      ...(ownTargetDirectory ? {} : { CARGO_TARGET_DIR: context.targetDirectory }),
       CARGO_TERM_COLOR: 'never',
+      RUST_BACKTRACE: '0',
     },
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
@@ -54,10 +68,38 @@ function outputTail({ stdout, stderr }: ProcessResult): string {
 }
 
 function missingComponent(command: readonly string[], result: ProcessResult): string | undefined {
-  const hint = COMPONENT_HINTS[command[1] ?? ''];
-  return hint !== undefined && MISSING_COMPONENT.test(result.stderr)
-    ? `cargo ${command[1] ?? ''} is not installed for this toolchain: run \`${hint}\``
-    : undefined;
+  const [, subcommand = ''] = command;
+  if (!MISSING_COMPONENT.test(result.stderr)) {
+    return undefined;
+  }
+  const component = COMPONENT_HINTS[subcommand];
+  if (component !== undefined) {
+    return `cargo ${subcommand} is not installed for this toolchain: run \`${component}\``;
+  }
+  const tool = TOOL_HINTS[subcommand];
+  return tool === undefined || !result.stderr.includes(`no such command: \`${subcommand}\``)
+    ? undefined
+    : `cargo ${subcommand} is not installed: run \`${tool}\` (nitpicker does not bundle it)`;
+}
+
+function labelOf([program = '', subcommand = '']: readonly string[]): string {
+  return subcommand === '' || subcommand.startsWith('-') ? program : `${program} ${subcommand}`;
+}
+
+function spawnErrorMessage(
+  context: RustContext,
+  command: readonly string[],
+  error: NonNullable<ProcessResult['error']>,
+): string {
+  const [program = ''] = command;
+  if (error.code === 'ENOENT') {
+    return program === 'cargo' ? CARGO_NOT_FOUND : `${program} was not found`;
+  }
+  if (error.code === 'ETIMEDOUT') {
+    const minutes = String(context.timeoutMs / MILLISECONDS_PER_MINUTE);
+    return `${labelOf(command)} timed out after ${minutes} minutes`;
+  }
+  return [`${labelOf(command)} could not run:`, error.message].join(' ');
 }
 
 function describeFailure(
@@ -65,22 +107,12 @@ function describeFailure(
   command: readonly string[],
   result: ProcessResult,
 ): string {
-  const [program = '', subcommand = ''] = command;
-  const label =
-    subcommand === '' || subcommand.startsWith('-') ? program : `${program} ${subcommand}`;
-  if (result.error !== undefined && 'code' in result.error && result.error.code === 'ENOENT') {
-    return program === 'cargo' ? CARGO_NOT_FOUND : `${program} was not found`;
-  }
-  if (result.error !== undefined && 'code' in result.error && result.error.code === 'ETIMEDOUT') {
-    const minutes = String(context.timeoutMs / MILLISECONDS_PER_MINUTE);
-    return `${label} timed out after ${minutes} minutes`;
-  }
   if (result.error !== undefined) {
-    return `${label} could not run: ${result.error.message}`;
+    return spawnErrorMessage(context, command, result.error);
   }
   return (
     missingComponent(command, result) ??
-    `${label} exited ${String(result.status)}:\n${outputTail(result)}`
+    `${labelOf(command)} exited ${String(result.status)}:\n${outputTail(result)}`
   );
 }
 

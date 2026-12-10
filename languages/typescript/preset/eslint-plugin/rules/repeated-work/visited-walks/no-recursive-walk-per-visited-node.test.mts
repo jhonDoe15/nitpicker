@@ -26,7 +26,8 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
       const known = sizes.get(node); if (known !== undefined) return known;
       let total = 1; for (const child of node.children) total += size(child);
       sizes.set(node, total); return total; }
-    export function visit(node: Tree): void { use(size(node)); ts.forEachChild(node, visit); }`,
+    export function visit(node: Tree): void {
+        use(size(node)); ts.forEachChild(node, visit); }`,
     `${TYPES}\nfunction label(node: Tree): string { return node.text.trim(); }
     export function visit(node: Tree): void { use(label(node)); ts.forEachChild(node, visit); }`,
     `${TYPES}\n${SIZE}\nexport function report(node: Tree): void { use(size(node)); }`,
@@ -62,7 +63,8 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
       errors: [WALK],
     },
     {
-      code: `${TYPES}\nfunction size(node: Tree): number { const first = node.children[0]; return first ? 1 + size(first) : 1; }
+      code: `${TYPES}\nfunction size(node: Tree): number {
+        const first = node.children[0]; return first ? 1 + size(first) : 1; }
       declare class TreeVisitor {}
       export class Printer extends TreeVisitor { leave(node: Tree): void { use(size(node)); } }`,
       errors: [WALK],
@@ -74,7 +76,8 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
       errors: [{ messageId: 'walkPerNode', data: { helper: 'this.size' } }],
     },
     {
-      code: `${TYPES}\n${SIZE}\nexport function visit(node: Tree): void { use(size(node)); ts.forEachChild(node, visit); }`,
+      code: `${TYPES}\n${SIZE}\nexport function visit(node: Tree): void {
+        use(size(node)); ts.forEachChild(node, visit); }`,
       errors: [WALK],
     },
     {
@@ -89,7 +92,8 @@ tester.run('no-recursive-walk-per-visited-node', rule, {
     },
     {
       code: `${TYPES}\n${SIZE}\ndeclare function traverse(ast: Tree, visitor: object): void;
-      export function run(ast: Tree): void { traverse(ast, { enter(path: { node: Tree }) { use(size(path.node)); } }); }`,
+      export function run(ast: Tree): void {
+        traverse(ast, { enter(path: { node: Tree }) { use(size(path.node)); } }); }`,
       errors: [WALK],
     },
     {

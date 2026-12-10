@@ -117,7 +117,7 @@ fn list_rules_names_every_rule_with_its_language_group_and_needs() {
     assert!(text.lines().any(|line| line == "NeedBraces\tjava\tengine\t\tNeed braces."), "{text}");
     assert_eq!(entry(&all, "ArrayEquals", "_ErrorProne")["description"], "Reference equality used to compare arrays.");
     assert_eq!(entry(&all, "no-weak-hash", "typescript-lint")["description"], "Disallow MD5 and SHA-1 hashing.");
-    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java or typescript"));
+    assert!(refused(&["list-rules", "--language", "go"]).contains("--language is java, typescript or rust"));
 }
 
 #[test]
