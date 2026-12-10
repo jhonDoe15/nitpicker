@@ -9,6 +9,8 @@ use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::children;
 use tree_sitter::Node;
 mod rejected;
+mod refusals;
+pub use refusals::{Guard, Kept};
 
 const STRING: &str = "java.lang.String";
 
@@ -915,7 +917,7 @@ impl<'a> Resolver<'a> {
     fn plain_body(&self, lambda: Node) -> Option<Type> {
         let empty = lambda.field("parameters").is_some_and(|list| list.kind() != "identifier" && list.named_child_count() == 0);
         let body = lambda.field("body").filter(|body| empty && body.kind() != "block")?;
-        if !self.busy.borrow_mut().insert(lambda.id()) {
+        if !self.claim(lambda) {
             return None;
         }
         let kind = if body.kind() == "method_invocation" {
@@ -968,7 +970,9 @@ impl<'a> Resolver<'a> {
                         argument.field(*branch).is_some_and(|part| FUNCTIONS.contains(&unwrap(part).kind()))
                     }) => Shape::Function(Vec::new(), true, true, false),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
-                    _ if nested => self.settled(argument).map_or(Shape::Unknown, Shape::Typed),
+                    _ if nested => {
+                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, Shape::Typed)
+                    }
                     _ => self.type_of(argument).map_or(Shape::Unknown, Shape::Typed),
                 }
             })
@@ -1518,7 +1522,7 @@ impl<'a> Resolver<'a> {
         if !call_arguments(creation).into_iter().any(|argument| self.is_busy(unwrap(argument)) || self.type_of(argument).is_none()) {
             return None;
         }
-        if !self.busy.borrow_mut().insert(creation.id()) {
+        if !self.claim(creation) {
             return None;
         }
         let wanted = self.target(creation, true);
@@ -1752,7 +1756,7 @@ impl<'a> Resolver<'a> {
     fn is_busy(&self, node: Node) -> bool {
         let busy = self.busy.borrow().contains(&node.id());
         if busy {
-            self.skipped.set(self.skipped.get() + 1);
+            self.refuse(Guard::Busy(node.id()));
         }
         busy
     }
@@ -1771,8 +1775,8 @@ impl<'a> Resolver<'a> {
     }
 
     /// The type of an argument as first worked out while its call was already being looked at.
-    fn settled(&self, argument: Node) -> Option<Type> {
-        self.skipped.set(self.skipped.get() + 1);
+    fn settled(&self, argument: Node, guard: Guard) -> Option<Type> {
+        self.refuse(guard);
         if let Some(known) = self.loose.borrow().get(&argument.id()) {
             return known.clone();
         }
@@ -1837,7 +1841,7 @@ impl<'a> Resolver<'a> {
                 // A compiler-made constructor can name the anonymous class of an argument.
                 Some(anonymous)
             } else if nested {
-                self.settled(argument)
+                self.settled(argument, Guard::Mapped(call.id()))
             } else {
                 self.type_of(argument)
             };
@@ -1905,7 +1909,7 @@ impl<'a> Resolver<'a> {
         }
         // An argument whose own type waits for its context can leave a variable at `Object`: the context then knows better.
         let loose = |kind: &Type| matches!(kind, Type::Class(name, _) if name == OBJECT);
-        if (inferred.len() < method.type_parameters.len() || inferred.values().any(loose)) && self.busy.borrow_mut().insert(call.id()) {
+        if (inferred.len() < method.type_parameters.len() || inferred.values().any(loose)) && self.claim(call) {
             if let Some(wanted) = self.target(call, true) {
                 let mut wider = HashMap::new();
                 let made = match self.index.get(&resolved.declaring) {
@@ -2112,7 +2116,7 @@ impl<'a> Resolver<'a> {
     fn in_turn(&self, call: Node, pick: impl FnOnce() -> Option<Call>) -> Option<Call> {
         let turns = *self.resolving.borrow().get(&call.id()).unwrap_or(&0u8);
         if turns >= 2 {
-            self.skipped.set(self.skipped.get() + 1);
+            self.refuse(Guard::Picked(call.id()));
             return None;
         }
         self.resolving.borrow_mut().insert(call.id(), turns + 1);
@@ -2267,7 +2271,7 @@ impl<'a> Resolver<'a> {
             (Some(a), Some(b)) => Some(self.shared(&a.boxed(), &b.boxed())),
             _ => None,
         };
-        if !in_lambda && self.busy.borrow_mut().insert(expression.id()) {
+        if !in_lambda && self.claim(expression) {
             let cast = holder.is_some_and(|node| node.kind() == "cast_expression");
             let wanted = if cast || self.fills_type_variable(expression) { None } else { self.target(expression, true) };
             self.busy.borrow_mut().remove(&expression.id());
@@ -2344,6 +2348,9 @@ impl<'a> Resolver<'a> {
         if let Some(known) = self.cache.borrow().get(&expression.id()) {
             return known.clone();
         }
+        if let Some(known) = self.exact.then(|| self.guarded_answer(expression.id())).flatten() {
+            return known;
+        }
         if self.depth.get() > 40 {
             return None;
         }
@@ -2356,6 +2363,7 @@ impl<'a> Resolver<'a> {
         self.work.set(self.work.get() + 1);
         self.depth.set(self.depth.get() + 1);
         let before = self.skipped.get();
+        let mark = self.mark_refusals();
         let kind = self.compute_type(expression);
         self.depth.set(self.depth.get() - 1);
         if self.work.get() > WORK_LIMIT {
@@ -2371,6 +2379,8 @@ impl<'a> Resolver<'a> {
         }
         if self.skipped.get() == before || (!self.exact && self.busy.borrow().is_empty()) {
             self.cache.borrow_mut().insert(expression.id(), kind.clone());
+        } else if self.exact {
+            self.keep_guarded(expression.id(), mark, &kind);
         }
         kind
     }
