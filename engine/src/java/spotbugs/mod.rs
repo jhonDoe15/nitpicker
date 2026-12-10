@@ -22,6 +22,7 @@ mod fields;
 mod handlers;
 mod held;
 mod idioms;
+mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
@@ -279,6 +280,7 @@ pub struct SpotBugs {
     effects: returns::Effects,
     floats: floats::Floats,
     crypto: crypto::summary::Fields,
+    sync: inconsistent::Sync,
 }
 
 impl FileRule for SpotBugs {
@@ -330,6 +332,7 @@ impl FileRule for SpotBugs {
         tls::tls(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
+        inconsistent::gather(&context, &self.sync);
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
@@ -350,6 +353,7 @@ impl FileRule for SpotBugs {
             self.effects.settle(project, out);
             self.floats.settle(out);
             self.crypto.settle(out);
+            self.sync.settle(&self.known.visits(&project.index), out);
         }
     }
 }
