@@ -110,6 +110,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
+  XssServletDetector: ['XSS_SERVLET'],
+  HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',

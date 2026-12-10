@@ -2046,6 +2046,32 @@ the build makes, and finds most sinks by name). Known differences (#2632 for the
   only, a `for` over some JDK collections made in the method (`HashSet`, `ArrayDeque`, `LinkedList`, a `keySet()`)
   is safe for FindSecBugs and unknown for the engine.
 
+#### Servlet XSS and response splitting (#2986)
+
+`XSS_SERVLET` and `HTTP_RESPONSE_SPLITTING` use the same layer and waiting rules (fixture `taint_xss_splitting`,
+labs on servlet stubs, the OWASP encoder, ESAPI, Commons Text and Lang, Spring and Guava escapers). What was
+measured:
+
+- XSS sinks: `PrintWriter`'s `print`, `println`, `write`, `append`, `printf` and `format` with text, `char` or
+  `Object` values, `ServletOutputStream.print` and `println(String)`, and the message of `sendError(int, String)`
+  and `setStatus(int, String)`, for `javax` only. `PrintStream`, `Writer`, `JspWriter` and primitive values are no
+  sinks. Priority 1 for a tainted value, 2 for an unknown one.
+- XSS is checked only in classes that declare a field, a parameter or a local variable (a lambda's, a pattern's or
+  a `for` loop's too) of a servlet response type, `javax` or `jakarta`: `ServletResponse`, `HttpServletResponse`
+  and their wrappers, by name. A cast, a class literal, a returned type, an array, a type argument, a subclass, an
+  abstract method's parameter and a nested class's variables do not count. A value that comes from a parameter is
+  raised to priority 1 only by calls made in such classes.
+- Splitting sinks: the name and the value of `setHeader` and `addHeader`, the `Cookie` constructor and
+  `Cookie.setValue`. Only tainted values are reported, at priority 2, in any class.
+- Encoders tag the value they return: an XSS encoder makes no XSS finding, a URL encoder neither XSS nor splitting
+  (rows in `taint/jdk-taint.tsv`), and `replace` of a line break (`"\r"`, `"\n"` or the `char`) or a `replaceAll`
+  pattern holding one makes no splitting finding. A tagged value handed to a parameter counts as safe for the
+  waiting rule.
+
+Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (release jars, sources jars) give the
+same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
+(#3614).
+
 ### Crypto patterns (FindSecBugs)
 
 Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in

@@ -1,7 +1,7 @@
 //! What a call gives back and does to what it is handed: a row of the measured table for JDK and servlet
 //! methods, the body of a method of the run, or nothing known.
 use super::flow::{Flow, Mode, Shared, State};
-use super::{Value, jdk};
+use super::{CRLF, Value, jdk};
 use crate::engine::source::{ancestor, children, named_children};
 use crate::java::spotbugs::Context;
 use crate::java::types::expr::Call;
@@ -92,6 +92,25 @@ pub fn mutates(flow: &Flow, node: Node) -> bool {
     jdk::row(flow.context().resolver.index, &owner, &name, &parameters).is_some_and(|row| row.mutates)
 }
 
+/// Whether a `String` call takes out carriage returns or line feeds, as FindSecBugs sees it: `replace` of exactly
+/// `"\r"`, `"\n"`, `'\r'` or `'\n'`, or `replaceAll` of a constant pattern that holds a raw carriage return or line
+/// feed (an escaped `\\r` in the pattern does not count), whatever the replacement is.
+fn takes_out_line_breaks(flow: &Flow, call: &Call, given: &[Node]) -> bool {
+    if call.declaring != "java.lang.String" || !matches!(call.method.name.as_str(), "replace" | "replaceAll") {
+        return false;
+    }
+    let Some(target) = given.first() else { return false };
+    let context = flow.context();
+    let text = match crate::java::spotbugs::crypto::values::held(context, *target) {
+        crate::java::spotbugs::crypto::values::Held::Text(text) => text,
+        _ => match context.resolver.constant_number(*target) {
+            Some(crate::java::types::constant::Constant::Char(code)) => char::from_u32(u32::from(code)).map(String::from).unwrap_or_default(),
+            _ => return false,
+        },
+    };
+    if call.method.name == "replace" { text == "\r" || text == "\n" } else { text.contains(['\r', '\n']) }
+}
+
 fn in_run(context: &Context, declaring: &str) -> bool {
     context.classes.contains_key(declaring) || context.project.sources.contains_key(declaring)
 }
@@ -121,6 +140,7 @@ pub fn invoke<'a>(flow: &mut Flow<'_, '_, 'a>, node: Node<'a>, copy: usize, stat
             }
         }
         let result = row.result.at(this, &values);
+        let result = if takes_out_line_breaks(flow, &call, &given) { result.tagged(CRLF) } else { result };
         if row.mutates
             && let Some(target) = object.and_then(|object| flow.target(object))
         {

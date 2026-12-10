@@ -100,6 +100,7 @@ HE_EQUALS_USE_HASHCODE	spotbugs/HE_EQUALS_USE_HASHCODE	Class defines equals and 
 HE_INHERITS_EQUALS_USE_HASHCODE	spotbugs/HE_INHERITS_EQUALS_USE_HASHCODE	Class inherits equals and uses object hashcode
 HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
 HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
+HTTP_RESPONSE_SPLITTING	own	A response header or cookie set from a value the code does not control, which can carry line breaks.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
 ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
 ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	spotbugs/ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	Integral value cast to double and then passed to math ceil
@@ -264,6 +265,7 @@ WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
 WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
 WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
 XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
+XSS_SERVLET	own	Servlet output (a response writer, stream or error message) written from a value the code does not control.
 XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
 XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.
 XXE_SAXPARSER	own	A SAXParser that resolves external entities.

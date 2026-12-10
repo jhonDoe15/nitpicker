@@ -1,6 +1,10 @@
 # What FindSecBugs 1.14.0 makes of the results of JDK and servlet methods, measured by lab runs.
 # owner, method, erased parameter types, result (safe, tainted, or what it comes from: this, argN), flags:
-# mutates (a local the call is made on takes the result), spoils (mutable arguments become unknown).
+# mutates (a local the call is made on takes the result), spoils (mutable arguments become unknown), xss and crlf
+# (the result is encoded so that XSS or response splitting sinks do not report it; see mod.rs).
+# The rows of encoding libraries (OWASP Encoder, ESAPI, Commons Lang and Text, Spring, Guava) were measured by lab runs
+# that hand a tainted value to each public String method of theirs and read what an SQL, an XSS and a header sink
+# report; methods all three report as unknown have no row.
 # Methods not listed return unknown values and make mutable arguments unknown.
 java.lang.String	toString		this	
 java.lang.String	valueOf	long	safe	
@@ -25,6 +29,7 @@ java.lang.String	toLowerCase	java.util.Locale	this
 java.lang.String	toUpperCase		this	
 java.lang.String	toUpperCase	java.util.Locale	this	
 java.lang.String	trim		this	
+java.lang.String	toCharArray		this	
 java.lang.String	format	java.util.Locale,java.lang.String,java.lang.Object[]	arg2	
 java.lang.String	format	java.lang.String,java.lang.Object[]	arg1	
 java.lang.String	subSequence	int,int	this	
@@ -135,8 +140,8 @@ java.lang.System	lineSeparator		safe
 java.lang.System	setProperty	java.lang.String,java.lang.String	safe	
 java.lang.System	getenv	java.lang.String	arg0	
 java.lang.System	clearProperty	java.lang.String	safe	
-java.net.URLEncoder	encode	java.lang.String	arg0	
-java.net.URLEncoder	encode	java.lang.String,java.lang.String	arg0	
+java.net.URLEncoder	encode	java.lang.String	arg0	xss,crlf
+java.net.URLEncoder	encode	java.lang.String,java.lang.String	arg0	xss,crlf
 java.net.URLDecoder	decode	java.lang.String	arg0	
 java.net.URLDecoder	decode	java.lang.String,java.lang.String	arg0	
 java.lang.Object	toString		this	
@@ -190,3 +195,78 @@ java.net.URI	toURL		this
 java.net.URI	<init>	java.lang.String	arg0	
 java.net.URI	create	java.lang.String	arg0	
 java.util.Iterator	next		this	
+org.owasp.encoder.Encode	forHtml	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forHtmlContent	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forHtmlAttribute	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forHtmlUnquotedAttribute	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forCssString	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forCssUrl	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forUri	java.lang.String	arg0	xss,crlf
+org.owasp.encoder.Encode	forUriComponent	java.lang.String	arg0	xss,crlf
+org.owasp.encoder.Encode	forXml	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forXmlContent	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forXmlAttribute	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forXmlComment	java.lang.String	arg0	
+org.owasp.encoder.Encode	forCDATA	java.lang.String	arg0	
+org.owasp.encoder.Encode	forJava	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forJavaScript	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forJavaScriptAttribute	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forJavaScriptBlock	java.lang.String	arg0	xss
+org.owasp.encoder.Encode	forJavaScriptSource	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	canonicalize	java.lang.String	arg0	
+org.owasp.esapi.Encoder	canonicalize	java.lang.String,boolean	arg0	
+org.owasp.esapi.Encoder	canonicalize	java.lang.String,boolean,boolean	arg0	
+org.owasp.esapi.Encoder	encodeForCSS	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForHTML	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	decodeForHTML	java.lang.String	arg0	
+org.owasp.esapi.Encoder	encodeForHTMLAttribute	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForJavaScript	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForVBScript	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForOS	org.owasp.esapi.codecs.Codec,java.lang.String	arg1	
+org.owasp.esapi.Encoder	encodeForLDAP	java.lang.String	arg0	
+org.owasp.esapi.Encoder	encodeForDN	java.lang.String	arg0	
+org.owasp.esapi.Encoder	encodeForXPath	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForXML	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForXMLAttribute	java.lang.String	arg0	xss
+org.owasp.esapi.Encoder	encodeForURL	java.lang.String	arg0	xss,crlf
+org.owasp.esapi.Encoder	decodeFromURL	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	escapeJava	java.lang.String	arg0	xss
+org.apache.commons.lang.StringEscapeUtils	escapeJavaScript	java.lang.String	arg0	xss
+org.apache.commons.lang.StringEscapeUtils	unescapeJava	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	unescapeJavaScript	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	escapeHtml	java.lang.String	arg0	xss
+org.apache.commons.lang.StringEscapeUtils	unescapeHtml	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	escapeXml	java.lang.String	arg0	xss
+org.apache.commons.lang.StringEscapeUtils	unescapeXml	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	escapeCsv	java.lang.String	arg0	
+org.apache.commons.lang.StringEscapeUtils	unescapeCsv	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	escapeCsv	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	escapeEcmaScript	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeHtml3	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeHtml4	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeJava	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeJson	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeXml	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeXml10	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	escapeXml11	java.lang.String	arg0	xss
+org.apache.commons.lang3.StringEscapeUtils	unescapeCsv	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeEcmaScript	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeHtml3	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeHtml4	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeJava	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeJson	java.lang.String	arg0	
+org.apache.commons.lang3.StringEscapeUtils	unescapeXml	java.lang.String	arg0	
+org.apache.commons.text.StringEscapeUtils	escapeEcmaScript	java.lang.String	arg0	xss
+org.apache.commons.text.StringEscapeUtils	escapeHtml3	java.lang.String	arg0	xss
+org.apache.commons.text.StringEscapeUtils	escapeHtml4	java.lang.String	arg0	xss
+org.apache.commons.text.StringEscapeUtils	escapeXml10	java.lang.String	arg0	xss
+org.apache.commons.text.StringEscapeUtils	escapeXml11	java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscape	java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscape	java.lang.String,java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscapeDecimal	java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscapeDecimal	java.lang.String,java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscapeHex	java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlEscapeHex	java.lang.String,java.lang.String	arg0	xss
+org.springframework.web.util.HtmlUtils	htmlUnescape	java.lang.String	arg0	
+org.springframework.web.util.JavaScriptUtils	javaScriptEscape	java.lang.String	arg0	xss
+com.google.common.escape.Escaper	escape	java.lang.String	arg0	xss,crlf
