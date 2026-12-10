@@ -36,9 +36,9 @@ fn exported_declarations(analysis: &mut Analysis, path: &str, table: &NodeTable)
 /// several members of a union keeps the declaration that comes first by file name and position, so the answer
 /// does not depend on the order the compiler lists the members in.
 fn owned_members(analysis: &mut Analysis, kind: &Type) -> Result<Vec<(String, String)>, String> {
-    let bare: Option<Type> = analysis.session.ask("getNonNullableType", json!({ "type": kind.id }))?;
+    let bare: Option<Type> = analysis.session.ask("getNonNullableType", json!({ "objectId": kind.id }))?;
     let Some(bare) = bare else { return Ok(Vec::new()) };
-    let apparent: Option<Type> = analysis.session.ask("getApparentType", json!({ "type": bare.id }))?;
+    let apparent: Option<Type> = analysis.session.ask("getApparentType", json!({ "objectId": bare.id }))?;
     let Some(apparent) = apparent else { return Ok(Vec::new()) };
     let parts: Vec<Type> = if apparent.flags & type_flags::UNION != 0 {
         analysis.session.ask::<Option<Vec<Type>>>("getTypesOfType", json!({ "objectId": apparent.id }))?.unwrap_or_default()

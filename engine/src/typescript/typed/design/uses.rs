@@ -48,7 +48,7 @@ fn entry_of_type_node(cx: &mut Cx, at: At) -> Found<Option<usize>> {
 }
 
 fn entry_of_type(cx: &mut Cx, kind: &Type) -> Found<Option<usize>> {
-    let Some(plain): Option<Type> = cx.session.ask("getNonNullableType", json!({ "type": kind.id }))? else { return Ok(None) };
+    let Some(plain): Option<Type> = cx.session.ask("getNonNullableType", json!({ "objectId": kind.id }))? else { return Ok(None) };
     if plain.alias_symbol.is_some() {
         let alias: Option<Symbol> = cx.session.ask("getAliasSymbolOfType", json!({ "objectId": plain.id }))?;
         if let Some(entry) = entry_of_symbol(cx, alias.map(Rc::new))? {

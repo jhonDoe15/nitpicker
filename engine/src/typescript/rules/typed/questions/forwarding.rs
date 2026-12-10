@@ -24,7 +24,7 @@ impl Types {
     }
 
     pub fn return_type(&mut self, signature: &Signature) -> Option<Type> {
-        let found: Result<Option<Type>, String> = self.session.ask("getReturnTypeOfSignature", json!({ "signature": signature.id }));
+        let found: Result<Option<Type>, String> = self.session.ask("getReturnTypeOfSignature", json!({ "objectId": signature.id }));
         self.answered(found)
     }
 

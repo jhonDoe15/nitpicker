@@ -249,7 +249,7 @@ fn heritage_entries(cx: &mut Cx, index: usize, keep: impl Fn(bool) -> bool) -> F
             continue;
         }
         for clause in types {
-            let Some(target) = expression(&table, clause) else { continue };
+            let Some(target) = expression(&table, clause).or_else(|| type_name(&table, clause)) else { continue };
             let symbol = cx.symbol(At { file: node.file, node: target })?;
             if let Some(entry) = entry_of_symbol(cx, symbol)?.filter(|entry| *entry != index) {
                 found.push(entry);

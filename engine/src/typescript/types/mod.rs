@@ -3,6 +3,7 @@
 pub mod channel;
 pub mod compiler;
 pub mod nodes;
+pub mod protocol;
 pub mod server;
 pub mod session;
 pub mod tables;

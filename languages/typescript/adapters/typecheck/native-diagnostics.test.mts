@@ -7,8 +7,8 @@ import { resolveTool } from '../../../../core/tooling/tool-resolution.mts';
 import { apiEntry, nativeDiagnostics, ownNativeDiagnostics } from './native-diagnostics.mts';
 import { formatDiagnostic, loadTypeScript } from './typescript-program.mts';
 
-const SYNC = 'typescript/unstable/sync';
-const ASYNC = 'typescript/unstable/async';
+const SYNC = 'typescript/sync';
+const ASYNC = 'typescript/async';
 const STRICT = { strict: true, noEmit: true, skipLibCheck: true, lib: ['ES2022'] };
 
 let root: string;
