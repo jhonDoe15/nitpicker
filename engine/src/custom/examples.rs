@@ -1,6 +1,7 @@
 //! `test-rules`: each rule's `examples` are its tests. Every invalid snippet must give a finding of the rule, at each
 //! `/*^*/` marker when it has any, and every valid snippet none. The snippets run as files through the same passes
-//! as a project's files, with the rule's `files` globs left out.
+//! as a project's files, with the rule's `files` globs left out. A plugin rule's examples run through its plugin, and
+//! a plugin that stops on an example fails that example with the plugin's message.
 use super::language::Language;
 use super::rule::Rule;
 use crate::engine::Language as _;
@@ -188,7 +189,10 @@ pub fn run(paths: &[PathBuf], scratch: &Path, compiler: Option<&Path>) -> Result
     let load = || {
         let loaded = super::load(paths);
         match loaded.problems.is_empty() {
-            true => Ok(loaded.rules),
+            true => {
+                loaded.rules.iter().filter_map(|(_, rule)| rule.loaded.as_deref()).for_each(super::plugin::Plugin::keep_starting);
+                Ok(loaded.rules)
+            }
             false => Err(loaded.problems.iter().map(ToString::to_string).collect::<Vec<_>>()),
         }
     };

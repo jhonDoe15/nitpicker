@@ -30,6 +30,8 @@ pub const FUEL_PER_FILE: u64 = 1_000_000_000;
 pub struct Plugin {
     /// How many files the plugin stopped on in this run, of every rule that names it.
     stops: std::sync::atomic::AtomicUsize,
+    /// Whether the plugin is started again however often it stopped, as `test-rules` wants for each example.
+    patient: std::sync::atomic::AtomicBool,
     engine: Engine,
     module: Module,
     linker: Linker<Host>,
@@ -129,11 +131,27 @@ impl Plugin {
         versions.sort();
         versions.dedup();
         let linker = abi::linker(&engine, &versions).map_err(|error| error.to_string())?;
-        Ok(Plugin { stops: Default::default(), engine, module, linker, check })
+        Ok(Plugin { stops: Default::default(), patient: Default::default(), engine, module, linker, check })
     }
 
-    /// A fresh instance for one thread, its memory and tables capped; its start function, if any, runs on one
-    /// call's fuel.
+    /// The interface version the plugin's `check` export names, such as `1.0.0`.
+    pub fn interface(&self) -> &str {
+        version(self.check.trim_end_matches("#check")).map_or("", |(written, ..)| written)
+    }
+
+    /// Starts the plugin on every file however many it stopped on.
+    pub fn keep_starting(&self) {
+        self.patient.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the plugin stopped on too many files of this run to be started again.
+    pub fn retired(&self, most: usize) -> bool {
+        !self.patient.load(std::sync::atomic::Ordering::Relaxed) && self.stops.load(std::sync::atomic::Ordering::Relaxed) >= most
+    }
+
+    /// A fresh instance for one thread, its memory and tables capped; its start function and then its
+    /// `_initialize` export (how reactor modules such as TinyGo's run their initialisers), if any, run on one call's
+    /// fuel.
     pub fn instance(&self) -> Result<Instance, String> {
         let limits = StoreLimitsBuilder::new().memory_size(MOST_MEMORY).table_elements(MOST_TABLE_ENTRIES).instances(1).memories(1).tables(1).build();
         let mut store = Store::new(&self.engine, Host { limits, ..Host::default() });
@@ -148,6 +166,13 @@ impl Plugin {
         let memory = instance.get_memory(&store, "memory").ok_or("the plugin exports no memory")?;
         let realloc = instance.get_typed_func::<(i32, i32, i32, i32), i32>(&store, "cabi_realloc").map_err(|error| error.to_string())?;
         (store.data_mut().memory, store.data_mut().realloc) = (Some(memory), Some(realloc));
+        if let Some(initialize) = instance.get_func(&store, "_initialize") {
+            let initialize = initialize.typed::<(), ()>(&store).map_err(|_| "its `_initialize` export takes or returns values; it must take none".to_string())?;
+            initialize.call(&mut store, ()).map_err(|error| match out_of_fuel(&error) {
+                true => format!("its `_initialize` ran out of fuel ({FUEL_PER_CALL} units, with the start function)"),
+                false => format!("its `_initialize` stopped: {error}"),
+            })?;
+        }
         let started = FUEL_PER_CALL - store.get_fuel().unwrap_or(0).min(FUEL_PER_CALL);
         Ok(Instance { store, check, post, memory, started })
     }

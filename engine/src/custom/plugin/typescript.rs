@@ -89,6 +89,11 @@ impl Tree for Estree<'_> {
         self.at(node).map(|node| scalar(self.view, node.get(key)))
     }
 
+    fn attribute_keys(&self, node: u32) -> Option<Vec<String>> {
+        let node = self.at(node)?;
+        Some(node.fields().filter(|(_, value)| scalar(self.view, *value).is_some()).map(|(key, _)| key.to_string()).collect())
+    }
+
     fn imported_as(&self, node: u32) -> Option<(String, String)> {
         crate::custom::typescript::imports::stands_for(self.scopes, self.at(node)?)
     }

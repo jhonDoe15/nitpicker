@@ -39,8 +39,9 @@ JavaScript files. Plain YAML numbers, `true`, `false` and `null` are not text: q
 
 A rule that needs counting, loops or other logic stays a rule file and adds `plugin: ./checks/x.wasm`, a
 WebAssembly plugin offered each node its `match` accepts (the `match` must name kinds). The plugin decides and
-reports; it runs sandboxed, with no files, network or clock and with capped memory and time. The interface and
-limits are in [the rule plugin spec](../spec/rule-plugin.md).
+reports; it runs sandboxed, with no files, network or clock and with capped memory and time.
+[Plugin rules](custom-rules/plugins.md) shows how to write, build and test one, with examples in Rust and Go; the
+interface and limits are in [the rule plugin spec](../spec/rule-plugin.md).
 
 ## Matchers
 

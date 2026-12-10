@@ -75,6 +75,15 @@ fn every_offered_node_of_the_kinds_is_reported() {
     assert_eq!(stdout(&output), "Shapes.java:4:5:\nShapes.java:8:5:\n");
 }
 
+#[test]
+fn an_initialize_export_runs_before_the_first_check() {
+    let initialize = r#"(global $ready (mut i32) (i32.const 0)) (func (export "_initialize") (global.set $ready (i32.const 1)))"#;
+    let output = run(&module("initialized", &reporting(initialize, "global.get $ready")), "MethodDeclaration", "Shapes.java");
+    assert_eq!(stdout(&output), "Shapes.java:4:5:\nShapes.java:8:5:\n");
+    let trapping = r#"(func (export "_initialize") unreachable)"#;
+    assert!(refused("initialize-traps", &reporting(trapping, "i32.const 1")).contains("its `_initialize` stopped"));
+}
+
 fn refused(name: &str, text: &str) -> String {
     let output = run(&module(name, text), "MethodDeclaration", "Shapes.java");
     assert_eq!(output.status.code(), Some(2));
