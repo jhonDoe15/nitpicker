@@ -89,6 +89,9 @@ describe('public entry globs', () => {
 
     expect(publicEntryGlobsUnder(own, layout, own.dir)).toEqual(publicEntryGlobs(own, layout));
     expect(publicEntryGlobsUnder(own, layout, root)).toEqual(publicEntryGlobs(own, layout));
+    expect(publicEntryGlobsUnder(own, layout, `${own.dir}/./`)).toEqual(
+      publicEntryGlobs(own, layout),
+    );
     expect(publicEntryGlobsUnder(other, layout, own.dir)).toEqual([]);
     expect(publicEntryGlobsUnder(pointing, layout, own.dir)).toEqual([
       path.join(own.dir, 'src/*.ts'),

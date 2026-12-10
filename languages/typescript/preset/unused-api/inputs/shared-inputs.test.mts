@@ -57,4 +57,28 @@ describe('inputs shared within one analysis', () => {
       expect(build()).toBe('built');
     });
   });
+
+  it('restores the outer scope after a nested one and never keeps an empty result', () => {
+    const { calls, build } = counted();
+    const owner = {};
+    let empty = 0;
+    const nothing = sharedWithin(
+      () => {
+        empty += 1;
+        return undefined;
+      },
+      () => [],
+    );
+
+    withSharedInputs(() => {
+      const outer = build('a', owner);
+      withSharedInputs(() => build('a', owner));
+      expect(build('a', owner)).toBe(outer);
+      nothing();
+      nothing();
+    });
+
+    expect(calls).toEqual(['a', 'a']);
+    expect(empty).toBe(2);
+  });
 });

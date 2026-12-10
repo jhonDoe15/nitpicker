@@ -64,7 +64,7 @@ export function publicEntryGlobs(entry: PackageEntry, layout: EntryLayout): stri
 
 function mayReach(candidate: string, root: string): boolean {
   const prefix = literalPrefix(toPosix(candidate));
-  const inside = `${toPosix(root)}/`;
+  const inside = `${toPosix(path.resolve(root)).replace(/\/$/u, '')}/`;
   return prefix.startsWith(inside) || inside.startsWith(prefix);
 }
 

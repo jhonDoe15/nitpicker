@@ -109,7 +109,12 @@ describe('projectFilePaths in a Git checkout', () => {
   });
 
   it('keeps only the files asked for, before the folder rules see them', () => {
-    const root = gitProject({ ...SOURCES, 'src/deep/skip/e.mjs': '', 'src/c.json': '' });
+    const root = gitProject({
+      ...SOURCES,
+      'src/deep/skip/e.mjs': '',
+      'src/c.json': '',
+      'data/d.json': '',
+    });
     const seen: string[] = [];
     const options = {
       skipDirectory: (absolute: string, entry: { readonly name: string }) => {
