@@ -2074,12 +2074,20 @@ same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not 
 
 ### Untrusted input patterns (FindSecBugs)
 
-`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), measured on lab code and left to
-the engine; fixture `objectdeserializationdetector_deserializ`. Real code (the projects above) gives the same rows.
+`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
+`src/java/spotbugs/taint/redos.rs`) and `SAML_IGNORE_COMMENTS` (#2991, `src/java/spotbugs/xml/saml.rs`), measured
+on lab code and left to the engine; fixtures `objectdeserializationdetector_deserializ` and
+`redosdetector_samlignorecommentsdetector`. Real code (the projects above) gives the same rows.
 
 - OBJECT_DESERIALIZATION (priority 1): each `readObject()` or `readUnshared()` call on an `ObjectInput`, once per
   line and method, except in a method named `readObject` of a serializable class. Method references and other
   readers (`XMLDecoder`) are no finding.
+- REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
+  check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
+  character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
+  braces after a bracket (#3613).
+- SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
+  `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
 - `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
 
 ### Crypto patterns (FindSecBugs)

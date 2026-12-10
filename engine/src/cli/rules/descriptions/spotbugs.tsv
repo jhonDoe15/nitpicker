@@ -186,6 +186,7 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_W
 RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
+REDOS	own	A regular expression with nested repetition that can take exponential time on some inputs.
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
@@ -197,6 +198,7 @@ RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed ra
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
 RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
 RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
+SAML_IGNORE_COMMENTS	own	A SAML parser pool told to keep XML comments, which can let a signed assertion be read differently.
 SA_FIELD_DOUBLE_ASSIGNMENT	spotbugs/SA_FIELD_DOUBLE_ASSIGNMENT	Double assignment of field
 SA_FIELD_SELF_ASSIGNMENT	spotbugs/SA_FIELD_SELF_ASSIGNMENT	Self assignment of field
 SA_FIELD_SELF_COMPARISON	spotbugs/SA_FIELD_SELF_COMPARISON	Self comparison of field with itself

@@ -113,6 +113,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   XssServletDetector: ['XSS_SERVLET'],
   HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
   ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
+  ReDosDetector: ['REDOS'],
+  SamlIgnoreCommentsDetector: ['SAML_IGNORE_COMMENTS'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
