@@ -194,8 +194,10 @@ RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padd
 RV_01_TO_INT	spotbugs/RV_01_TO_INT	Random value from 0 to 1 is coerced to the integer 0
 RV_ABSOLUTE_VALUE_OF_HASHCODE	spotbugs/RV_ABSOLUTE_VALUE_OF_HASHCODE	Bad attempt to compute absolute value of signed 32 bit hashcode
 RV_ABSOLUTE_VALUE_OF_RANDOM_INT	spotbugs/RV_ABSOLUTE_VALUE_OF_RANDOM_INT	Bad attempt to compute absolute value of signed random integer
+RV_EXCEPTION_NOT_THROWN	spotbugs/RV_EXCEPTION_NOT_THROWN	Exception created and dropped rather than thrown
 RV_REM_OF_HASHCODE	spotbugs/RV_REM_OF_HASHCODE	Remainder of hashcode could be negative
 RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed random integer
+RV_RETURN_VALUE_IGNORED	spotbugs/RV_RETURN_VALUE_IGNORED	Method ignores return value
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
 RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
 RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
@@ -259,6 +261,7 @@ URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIE
 URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a value the code does not control, which can reach internal hosts or local files.
 URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
 UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
+VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use %n rather than \n
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop

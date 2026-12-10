@@ -35,6 +35,7 @@ import {
   FLOAT_PATTERNS,
   SELF_COMPARISON_PATTERNS,
 } from './tail/spotbugs-tail-logic-placed.mts';
+import { CHECKED_RETURNS, FORMAT_NEWLINE } from './returns/spotbugs-returns-placed.mts';
 import { VALUE_DETECTORS } from './values/spotbugs-values-placed.mts';
 import { XML_PATTERNS } from './xml/spotbugs-xml-placed.mts';
 import { UNTRUSTED_INPUT_PATTERNS } from './untrusted/spotbugs-untrusted-placed.mts';
@@ -181,6 +182,8 @@ export const ON_ENGINE: readonly string[] = [
   'RV_RETURN_VALUE_IGNORED_BAD_PRACTICE',
   'RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT',
   'BX_UNBOXING_IMMEDIATELY_REBOXED',
+  ...CHECKED_RETURNS,
+  FORMAT_NEWLINE,
   'REC_CATCH_EXCEPTION',
   ...URL_PATTERNS,
   ...BOXING_PATTERNS,

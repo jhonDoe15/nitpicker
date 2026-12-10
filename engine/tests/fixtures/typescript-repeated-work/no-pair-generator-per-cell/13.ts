@@ -1,0 +1,2 @@
+const cells = function* (rows: number[], columns: number[]) { for (let i = 0; i < rows.length; i++) { for (let j = 0; j < columns.length; j++) { yield [i, j]; } } };
+for (const [i, j] of cells(rows, columns)) { counts[i][j] += 1; }

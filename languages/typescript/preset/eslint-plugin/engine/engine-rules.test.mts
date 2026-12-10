@@ -77,6 +77,7 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=',
       'no-process-access-outside-composition-root.allow-bundler-env=',
+      'no-managed-resource-construction-outside-composition-roots.composition-root=false',
       'no-service-locator.root-file=false',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
       'no-test-helpers-in-source.path=src/a.ts',

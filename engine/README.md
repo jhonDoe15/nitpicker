@@ -3046,6 +3046,41 @@ labs (`no_side_effect` and the lab notes):
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
+### Checked return values and format strings
+
+Three patterns, labs in `tests/fixtures/spotbugs/return_checked` and `format_newline`.
+
+RV_RETURN_VALUE_IGNORED and RV_EXCEPTION_NOT_THROWN (`src/java/spotbugs/returns/checked.rs`), level `error`, take
+the dropped calls of "Ignored results, reboxing and caught exceptions":
+- RV_RETURN_VALUE_IGNORED: a JDK method of `jdk-checked.tsv`, at the priority there (1 or 2). The table was
+  measured by calling every public method and constructor of the JDK's `java.*` modules on a value typed as the
+  class the call is made on. A method of the run or of a library marked with an annotation named
+  `CheckReturnValue`, from any package, is priority 2; a mark on its class or package, or on a method it overrides,
+  makes it priority 3 (not reported); `@CanIgnoreReturnValue` on the method wins.
+- RV_EXCEPTION_NOT_THROWN: a dropped `new` of a `Throwable`, priority 1.
+- A handler that covers code all on the call's line adds one, and one more when the code right after the covered
+  range is on that line too (the next statement, the jump past a `try`'s handlers, the copy of a `finally`). In a
+  `try`-with-resources or `synchronized` body the lines on the line of the resources or the lock do not count, and
+  the closing of the resources or the monitor exit is on the line of the body's `}`. A `finally` holding only
+  comments is no handler.
+- The table rows of `ReentrantLock` and the `ReentrantReadWriteLock` locks count only when the code of the run names
+  `Lock`; a call on a class of the run that inherits a JDK method is looked up on the JDK class.
+- A call either pattern takes at any priority is not RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT.
+- One finding per method, called method and priority, on the first call's line. The SARIF place is the called
+  method; the message arguments are the called method and the method around.
+- RV_RETURN_VALUE_IGNORED_INFERRED (a method whose result SpotBugs infers must be used) is not rebuilt yet
+  (#3620), so MethodReturnCheck still runs on SpotBugs.
+
+VA_FORMAT_STRING_USES_NEWLINE (`src/java/spotbugs/formats/`), level `note`, priority 2: a call of
+`String.format`, `String.formatted`, `printf` or `format` of `PrintStream`, `PrintWriter` or `Formatter`, made on
+that class (not a subclass, not `Console`), whose format string has a `\n`. The format string must be known: a
+constant, `intern()` or `toString()` of one, a local with the same value on every path, or a field every store of
+the run gives the same constant (not public or volatile; an instance field without an initializer needs every
+constructor to set it). The arguments must be made in the call (varargs, `new Object[]{…}` or `new Object[n]` with
+a constant `n`). A format call inside the arguments hides the outer one. One finding per method, called method,
+format string and line; the line is that of the call's `(`. SpotBugs reports no other FormatStringChecker pattern:
+its release leaves out the library that checks format strings, so FormatStringChecker no longer runs on SpotBugs.
+
 ### URLs in maps and sets
 
 URLProblems' two patterns of #2532 (`src/java/spotbugs/dumb/urls.rs`), labs in

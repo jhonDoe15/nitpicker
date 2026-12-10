@@ -26,6 +26,7 @@ mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
+mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -315,6 +316,7 @@ impl FileRule for SpotBugs {
         }
         compare::ref_comparisons(&context);
         returns::returns(&context, &self.effects);
+        formats::formats(&context);
         assign::comparisons(&context, &declared, &self.effects);
         catches::catches(&context);
         resources::resources(&context);

@@ -130,7 +130,6 @@
   "HugeSharedStringConstants",
   "InconsistentAnnotations",
   "RepeatedConditionals",
-  "FormatStringChecker",
   "DateFormatStringChecker",
   "DroppedException",
   "NumberConstructor",

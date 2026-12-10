@@ -1,0 +1,2 @@
+function* cells<R, C>(rows: Iterable<R>, columns: Iterable<C>): Generator<[R, C]> { for (const i of rows) { for (const j of columns) { yield [i, j]; } } }
+for (const pair of cells(rows, columns)) { table[pair[0]] = 0; }

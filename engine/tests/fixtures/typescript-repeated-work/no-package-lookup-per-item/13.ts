@@ -1,0 +1,1 @@
+export function names(files: string[]) { return files.map((file) => require.resolve('typescript/package.json') + file); }

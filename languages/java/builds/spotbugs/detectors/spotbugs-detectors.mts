@@ -16,6 +16,7 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
@@ -90,6 +91,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
   ...VALUE_DETECTORS,
+  ...RETURN_DETECTORS,
   StringConcatenation: [STRING_CONCATENATION],
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
