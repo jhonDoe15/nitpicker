@@ -116,8 +116,7 @@ function writtenFileList(
 function ruleReport(
   context: RustContext,
   checked: readonly RustSource[],
-  binary: string,
-  run: EngineRun,
+  { binary, run }: { readonly binary: string; readonly run: EngineRun },
 ): unknown {
   const folder = path.join(context.targetDirectory, RULES_FOLDER);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -155,7 +154,7 @@ export function rustRuleFindings(
     return [];
   }
   return rows(
-    engineFindings(ruleReport(context, checked, binary, run)),
+    engineFindings(ruleReport(context, checked, { binary, run })),
     new Map(sources.map((source) => [source.path, source])),
   );
 }

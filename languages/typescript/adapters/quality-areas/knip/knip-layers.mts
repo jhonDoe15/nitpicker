@@ -10,6 +10,9 @@ const picked: (source: KnipConfig, keys: readonly string[]) => KnipConfig = unty
 const precedenceLayers: (precedence: string[] | undefined) => { readonly nitpickerFirst: boolean } =
   untypedPrecedenceLayers;
 
+const ENTRY = 'entry';
+const PROJECT = 'project';
+const WORKSPACES = 'workspaces';
 const ADDED_LISTS = [
   'ignore',
   'ignoreFiles',
@@ -29,8 +32,8 @@ const RANKED_KEYS = [
   'tags',
 ];
 const WORKSPACE_KEYS = [
-  'entry',
-  'project',
+  ENTRY,
+  PROJECT,
   'paths',
   'ignore',
   'ignoreFiles',
@@ -47,7 +50,7 @@ const ROOT_KEYS = new Set([
   ...RANKED_KEYS,
   ...WORKSPACE_KEYS,
   '$schema',
-  'workspaces',
+  WORKSPACES,
   'compilers',
   'syncCompilers',
   'asyncCompilers',
@@ -69,7 +72,7 @@ function projectRootConfig({ workspaces, ...root }: KnipConfig): KnipConfig {
 }
 
 function nestedWorkspaces(config: KnipConfig): KnipConfig {
-  const nested = Object.entries(fieldsOf(fieldOf(config, 'workspaces'))).filter(
+  const nested = Object.entries(fieldsOf(fieldOf(config, WORKSPACES))).filter(
     ([key]) => key !== ROOT_WORKSPACE,
   );
   return nested.length === 0 ? {} : { workspaces: Object.fromEntries(nested) };
@@ -142,12 +145,12 @@ export function layeredKnipConfig(nitpicker: KnipConfig, layer: KnipLayer | unde
     ),
     ...ignoredIssues(fieldOf(nitpicker, 'ignoreIssues'), fieldOf(project, 'ignoreIssues')),
     entry: [
-      ...listOf(fieldOf(nitpicker, 'entry')),
-      ...listOf(fieldOf(project, 'entry')).filter((item) => !isNegated(item)),
+      ...listOf(fieldOf(nitpicker, ENTRY)),
+      ...listOf(fieldOf(project, ENTRY)).filter((item) => !isNegated(item)),
     ],
     project: [
-      ...listOf(fieldOf(nitpicker, 'project')),
-      ...listOf(fieldOf(project, 'project')).filter(isNegated),
+      ...listOf(fieldOf(nitpicker, PROJECT)),
+      ...listOf(fieldOf(project, PROJECT)).filter(isNegated),
     ],
     ...nestedWorkspaces(layer.config),
   };
@@ -158,20 +161,20 @@ function addedList(key: string, nitpicker: KnipConfig, project: KnipConfig): [st
 }
 
 export function writtenKnipConfig(config: KnipConfig): KnipConfig {
-  if (fieldOf(config, 'workspaces') === undefined) {
+  if (fieldOf(config, WORKSPACES) === undefined) {
     return config;
   }
   const root = { ...picked(config, WORKSPACE_KEYS), ...pluginsOf(config) };
   return {
     ...config,
-    workspaces: { [ROOT_WORKSPACE]: root, ...fieldsOf(fieldOf(config, 'workspaces')) },
+    workspaces: { [ROOT_WORKSPACE]: root, ...fieldsOf(fieldOf(config, WORKSPACES)) },
   };
 }
 
 const TEMPORARY_FILES = '!**/.nitpicker-*';
 
 function withoutTemporaryFilesIn(config: KnipConfig): KnipConfig {
-  const lists = ['entry', 'project'].flatMap((key) => {
+  const lists = [ENTRY, PROJECT].flatMap((key): [string, unknown[]][] => {
     const list = listOf(fieldOf(config, key));
     return list.length === 0 ? [] : [[key, [...list, TEMPORARY_FILES]]];
   });
@@ -179,7 +182,7 @@ function withoutTemporaryFilesIn(config: KnipConfig): KnipConfig {
 }
 
 export function withoutTemporaryFiles(config: KnipConfig): KnipConfig {
-  const workspaces = fieldOf(config, 'workspaces');
+  const workspaces = fieldOf(config, WORKSPACES);
   const scoped = withoutTemporaryFilesIn(config);
   return workspaces === undefined
     ? scoped
