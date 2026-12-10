@@ -16,9 +16,17 @@ const UNSHIPPED_DIRECTORIES = new Set(['fixtures', 'test-support', '__tests__', 
 const TEST_MODULE = /\.test\.m[jt]s$/u;
 const MODULE = /\.m[jt]s$/u;
 
-export function nitpickerCodeFingerprint(): string {
-  return fingerprintPackageCode(PACKAGE_ROOT);
+function onceComputed(compute: () => string): () => string {
+  const known: string[] = [];
+  return () => {
+    known[0] ??= compute();
+    return known[0];
+  };
 }
+
+export const nitpickerCodeFingerprint: () => string = onceComputed(() =>
+  fingerprintPackageCode(PACKAGE_ROOT),
+);
 
 export function fingerprintPackageCode(packageRoot: string): string {
   const hash = createHash('sha256');
