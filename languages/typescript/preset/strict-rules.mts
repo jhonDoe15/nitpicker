@@ -1,7 +1,7 @@
-import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { textsOf } from '../../../shared/values/readers.mts';
 import { isJavaTouchedRule } from '../../java/catalog/touched-rules.mts';
 import { isPythonTouchedRule } from '../../python/catalog/rules/touched-rules.mts';
-import { strictBoundaryRules } from './architecture/strict-boundary-rules.mts';
+import { STRICT_BOUNDARY_RULE_NAMES } from './architecture/strict-boundary-rules.mts';
 import { i18nRuleIds } from './eslint-config/i18n/i18n-rules.mts';
 import { strictEslintRuleIds } from './eslint-config/policy/strict-rule-ids.mts';
 import { isUnusedParameterFinding } from './eslint-config/policy/unused-parameters.mts';
@@ -23,7 +23,7 @@ const strictRuleIds = new Set([
   ...textsOf(reactTestRuleIds),
   ...textsOf(i18nRuleIds),
   ...textsOf(serverRuleIds),
-  ...listOf(strictBoundaryRules).map((rule) => textOf(fieldOf(rule, 'name'))),
+  ...STRICT_BOUNDARY_RULE_NAMES,
 ]);
 
 export function isStrictRule(rule: string, finding?: FindingFacts): boolean {

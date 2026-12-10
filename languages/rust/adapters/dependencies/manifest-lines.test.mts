@@ -59,6 +59,6 @@ describe('lockedPackages', () => {
   it('lists each locked package version with the line of its name', () => {
     const lock = '# generated\nversion = 4\n\n[[package]]\nname = "time"\nversion = "0.1.40"\n';
 
-    expect(Object.fromEntries(lockedPackages(lock))).toEqual({ 'time@0.1.40': 5 });
+    expect(lockedPackages(lock)).toEqual(new Map([['time', new Map([['0.1.40', 5]])]]));
   });
 });

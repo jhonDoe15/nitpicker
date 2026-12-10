@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
+import { useScripts } from '../../test-support/python-rule-scripts.mts';
 import {
   LOGURU_LOGGER,
   STDLIB_LOGGER,
   STRUCTLOG_LOGGER,
 } from '../../test-support/exception-handlers.mts';
-import { useScripts } from '../../test-support/python-rule-scripts.mts';
 
 const { single, describeRules } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',

@@ -1,0 +1,174 @@
+//! The engine's own solver for `shared/logic`: do the conditions before a test already decide it?
+//!
+//! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
+//! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
+//! proofs, and "open" means a counterexample exists or the step budget ran out.
+pub mod facts;
+pub mod formula;
+pub mod numbers;
+mod search;
+pub mod table;
+pub mod theory;
+
+use crate::typescript::rules::logic_terms::Term;
+use formula::encode::Encoding;
+use formula::lower::{Definition, Lowering, Nnf};
+use formula::{Bool, Refusal};
+use numbers::Rational;
+use search::Search;
+use std::collections::HashSet;
+use std::rc::Rc;
+use theory::{Constraint, Linear, Outcome};
+
+const STEP_BUDGET: u64 = 200_000;
+const PRODUCT_ROUNDS: usize = 12;
+const PRODUCT_BUDGET: u64 = 20_000;
+
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Options {
+    pub same_calls: bool,
+    pub integers: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Verdict {
+    True,
+    False,
+    Open,
+    Unreachable,
+}
+
+impl Verdict {
+    pub fn name(self) -> &'static str {
+        match self {
+            Verdict::True => "true",
+            Verdict::False => "false",
+            Verdict::Open => "open",
+            Verdict::Unreachable => "unreachable",
+        }
+    }
+}
+
+pub struct Budget {
+    left: u64,
+}
+
+impl Budget {
+    pub fn spend(&mut self) -> bool {
+        self.left = self.left.saturating_sub(1);
+        self.left > 0
+    }
+}
+
+fn broken(definitions: &[Definition], model: &[Rational], used: &HashSet<usize>) -> Vec<Definition> {
+    let mut needed: HashSet<usize> = used.clone();
+    for definition in definitions.iter().rev() {
+        if needed.contains(&definition.product) {
+            needed.insert(definition.left);
+        }
+    }
+    let product = |definition: &Definition| model[definition.left].mul(&model[definition.right]);
+    let wrong = |definition: &&Definition| needed.contains(&definition.product) && model[definition.product] != product(definition);
+    definitions.iter().filter(wrong).copied().collect()
+}
+
+fn holds_with_true_products(definitions: &[Definition], mut model: Vec<Rational>, constraints: &[Constraint], apart: &[Linear]) -> bool {
+    for definition in definitions {
+        model[definition.product] = model[definition.left].mul(&model[definition.right]);
+    }
+    let at_model = |form: &Linear| Linear { constant: form.value_at(&model), ..Linear::default() };
+    let met = |constraint: &Constraint| Constraint { form: at_model(&constraint.form), relation: constraint.relation }.holds_for_constant();
+    constraints.iter().all(met) && apart.iter().all(|form| !form.value_at(&model).is_zero())
+}
+
+type Seen = HashSet<(Definition, Rational, Rational)>;
+
+fn tangents(lowering: &mut Lowering, definition: Definition, point: (Rational, Rational), seen: &mut Seen) -> Vec<Nnf> {
+    if seen.insert((definition, point.0.clone(), point.1.clone())) { lowering.tangent_lemmas(definition, &point.0, &point.1) } else { Vec::new() }
+}
+
+/// What every product obeys whatever the numbers: its sign, and for whole factors that it is at least as far from zero.
+fn standing(lowering: &mut Lowering, seen: &mut Seen) -> Vec<Nnf> {
+    let mut lemmas = Vec::new();
+    for definition in lowering.definitions.clone() {
+        lemmas.extend(lowering.sign_lemmas(definition));
+        if lowering.whole[definition.left] && lowering.whole[definition.right] {
+            let (zero, one) = (Rational::zero(), Rational::one());
+            for point in [(zero.clone(), one.clone()), (zero.clone(), one.neg()), (one.clone(), zero.clone()), (one.neg(), zero)] {
+                lemmas.extend(tangents(lowering, definition, point, seen));
+            }
+        }
+    }
+    lemmas
+}
+
+/// What rules out the numbers just found for a product that is not the product of its factors.
+fn refined(lowering: &mut Lowering, definition: Definition, model: &[Rational], seen: &mut Seen) -> Vec<Nnf> {
+    let mut lemmas = Vec::new();
+    for (factor, other) in [(definition.left, definition.right), (definition.right, definition.left)] {
+        if lowering.whole[factor] && model[factor].is_integer() {
+            lemmas.push(lowering.value_lemma(definition.product, factor, other, &model[factor]));
+        }
+    }
+    lemmas.extend(tangents(lowering, definition, (model[definition.left].clone(), model[definition.right].clone()), seen));
+    lemmas
+}
+
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Outcome, Refusal> {
+    let mut lowering = Lowering::new(&encoding.whole);
+    let mut roots = Vec::new();
+    for fact in facts {
+        roots.push(lowering.lowered(fact, true)?);
+    }
+    roots.push(lowering.lowered(asked, holds)?);
+    let mut budget = Budget { left: STEP_BUDGET };
+    let mut seen = HashSet::new();
+    for round in 0..PRODUCT_ROUNDS {
+        if round == 1 {
+            budget.left = budget.left.min(PRODUCT_BUDGET);
+        }
+        let assigned = vec![None; lowering.atoms.len()];
+        let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
+        let mut search = Search { atoms, whole, roots: all, assigned, trail: Vec::new(), budget: &mut budget, model: None };
+        let outcome = search.run();
+        let Some(model) = search.model.take().filter(|_| outcome == Outcome::Satisfiable) else { return Ok(outcome) };
+        let (constraints, apart) = search.numbers();
+        let used: HashSet<usize> = constraints.iter().map(|constraint| &constraint.form).chain(&apart).flat_map(|form| form.terms.keys().copied()).collect();
+        let wrong = broken(&lowering.definitions, &model, &used);
+        if wrong.is_empty() || holds_with_true_products(&lowering.definitions, model.clone(), &constraints, &apart) {
+            return Ok(Outcome::Satisfiable);
+        }
+        if round == 0 {
+            roots.extend(standing(&mut lowering, &mut seen));
+        }
+        for definition in wrong {
+            roots.extend(refined(&mut lowering, definition, &model, &mut seen));
+        }
+    }
+    Ok(Outcome::Unknown)
+}
+
+fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
+    let mut encoding = Encoding::new(options);
+    let path = conditions.iter().map(|condition| encoding.truth(condition)).collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
+    let asked = encoding.truth(query)?;
+    let facts: Vec<Rc<Bool>> = encoding.distinct_literals().into_iter().chain(encoding.facts.iter().cloned()).chain(path).collect();
+    let can_hold = satisfiable(&encoding, &facts, &asked, true)?;
+    let can_fail = satisfiable(&encoding, &facts, &asked, false)?;
+    Ok(match (can_hold, can_fail) {
+        (Outcome::Unsatisfiable, Outcome::Unsatisfiable) => Verdict::Unreachable,
+        (_, Outcome::Unsatisfiable) => Verdict::True,
+        (Outcome::Unsatisfiable, _) => Verdict::False,
+        _ => Verdict::Open,
+    })
+}
+
+/// `decide` of `shared/logic/decide.mts`: what the conditions say about the query.
+pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
+    decided(conditions, query, options).unwrap_or(Verdict::Open)
+}
+
+#[cfg(test)]
+mod replay;
+#[cfg(test)]
+mod tests;

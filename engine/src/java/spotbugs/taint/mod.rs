@@ -34,12 +34,15 @@ mod hashes;
 mod injection;
 pub(crate) mod jdk;
 pub mod lines;
+mod redos;
+mod servlet;
 mod sinks;
 mod statics;
 
 pub use calls::Summaries;
 pub use derived::Derived;
 pub use hashes::hashes;
+pub use redos::redos;
 pub use sinks::injections;
 
 /// How bad a value is, worst last.
@@ -51,29 +54,55 @@ pub enum Level {
     Tainted,
 }
 
-/// What a value is: its own level, and the parameters of the method being worked out that it also comes from.
+/// What a value is: its own level, the parameters of the method being worked out that it also comes from, and the
+/// encodings every part of it went through.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Value {
     pub level: Level,
     /// A bit per parameter by position; `THIS` for the object the method runs on.
     pub params: u64,
+    /// `XSS` and `CRLF`: the value went through an encoder that makes it safe for the sinks of that kind.
+    pub tags: u8,
 }
+
+/// The tag of values encoded for HTML, JavaScript, XML or URLs: no XSS finding.
+pub const XSS: u8 = 1;
+/// The tag of values with carriage returns or line feeds taken out: no response splitting finding.
+pub const CRLF: u8 = 2;
 
 /// The bit of `Value::params` for `this`.
 pub const THIS: u64 = 1 << 63;
 
 impl Value {
-    pub const SAFE: Value = Value { level: Level::Safe, params: 0 };
-    pub const UNKNOWN: Value = Value { level: Level::Unknown, params: 0 };
-    pub const TAINTED: Value = Value { level: Level::Tainted, params: 0 };
+    pub const SAFE: Value = Value { level: Level::Safe, params: 0, tags: 0 };
+    pub const UNKNOWN: Value = Value { level: Level::Unknown, params: 0, tags: 0 };
+    pub const TAINTED: Value = Value { level: Level::Tainted, params: 0, tags: 0 };
 
+    /// A value from no parameter that is safe anyway: it keeps no tags, and merging it changes no tags.
+    fn plain(self) -> bool {
+        self.level == Level::Safe && self.params == 0
+    }
+
+    /// The value with tags added; a plain safe value stays `SAFE`.
+    pub fn tagged(self, tags: u8) -> Value {
+        if self.plain() { Value::SAFE } else { Value { tags: self.tags | tags, ..self } }
+    }
+
+    /// Both values: the worse level, the parameters of either, and the tags both have.
     pub fn merge(self, other: Value) -> Value {
-        Value { level: self.level.max(other.level), params: self.params | other.params }
+        let tags = if self.plain() {
+            other.tags
+        } else if other.plain() {
+            self.tags
+        } else {
+            self.tags & other.tags
+        };
+        Value { level: self.level.max(other.level), params: self.params | other.params, tags }
     }
 
     /// The value at a call site of a method whose result or parameter is `self`, given what the call hands over.
     pub fn at(self, this: Value, arguments: &[Value]) -> Value {
-        let mut found = Value { level: self.level, params: 0 };
+        let mut found = Value { level: self.level, params: 0, tags: 0 };
         if self.params & THIS != 0 {
             found = found.merge(this);
         }
@@ -82,6 +111,6 @@ impl Value {
                 found = found.merge(*argument);
             }
         }
-        found
+        found.tagged(self.tags)
     }
 }

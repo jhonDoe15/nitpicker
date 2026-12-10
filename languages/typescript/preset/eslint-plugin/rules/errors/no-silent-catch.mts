@@ -89,7 +89,7 @@ function scopeVisitors(open: Entry[]): TSESLint.RuleListener {
     'ClassDeclaration:exit': exitBoundary,
     'ClassExpression:exit': exitBoundary,
     VariableDeclarator(node) {
-      declare(open, patternNames(node.id ?? undefined));
+      declare(open, patternNames(node.id));
     },
   };
 }

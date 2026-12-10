@@ -7,10 +7,10 @@ import (
 	"go.bytecodealliance.org/cm"
 )
 
-// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.0.0".
+// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.1.0".
 
-//go:wasmexport nitpicker:rule/rule@1.0.0#check
-//export nitpicker:rule/rule@1.0.0#check
+//go:wasmexport nitpicker:rule/rule@1.1.0#check
+//export nitpicker:rule/rule@1.1.0#check
 func wasmexport_Check(n0 uint32) (result *cm.Result[cm.List[Report], cm.List[Report], string]) {
 	n := (tree.Node)((uint32)(n0))
 	result_ := Exports.Check(n)

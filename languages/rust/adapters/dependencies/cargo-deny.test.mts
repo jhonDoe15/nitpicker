@@ -168,6 +168,8 @@ describe('cargo-deny', () => {
     const mention = diagnosticLine({ code: 'x', severity: 'error', message: '"type":"summary"' });
     const { context } = replyingContext(root, { status: 1, stdout: '', stderr: mention });
 
-    expect(() => cargoDeny({ ...context, targetDirectory: root }, workspaceOf(root))).toThrow();
+    expect(() => cargoDeny({ ...context, targetDirectory: root }, workspaceOf(root))).toThrow(
+      'cargo deny exited 1:',
+    );
   });
 });

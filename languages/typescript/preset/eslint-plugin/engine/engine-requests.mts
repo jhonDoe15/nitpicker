@@ -41,6 +41,7 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
   'nitpicker/preserve-error-cause',
   'nitpicker/require-readable-spacing',
   'nitpicker/require-test-process-timeout',
+  'nitpicker/simpler-boolean-logic',
   'nitpicker/strict-boolean-expressions',
   'nitpicker/structured-catch-logging',
   'nitpicker/test-tsconfig-pins-lib-and-types',

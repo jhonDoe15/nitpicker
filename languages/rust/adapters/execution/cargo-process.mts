@@ -4,7 +4,7 @@ import type { ProcessResult, RustContext, Spawn } from '../rust-types.mts';
 type ExecuteOptions = {
   readonly cwd?: string | undefined;
   readonly input?: string | undefined;
-  readonly ownTargetDirectory?: boolean | undefined;
+  readonly targetDirectory?: 'shared' | 'own' | undefined;
 };
 
 type RunOptions = {
@@ -40,7 +40,7 @@ function launch(context: RustContext): Spawn {
 export function execute(
   context: RustContext,
   command: readonly string[],
-  { cwd, input, ownTargetDirectory = false }: ExecuteOptions = {},
+  { cwd, input, targetDirectory = 'shared' }: ExecuteOptions = {},
 ): ProcessResult {
   const [program = '', ...args] = command;
   const { CARGO_TARGET_DIR: _projectTarget, ...environment } = context.environment;
@@ -49,7 +49,7 @@ export function execute(
     ...(input === undefined ? {} : { input }),
     env: {
       ...environment,
-      ...(ownTargetDirectory ? {} : { CARGO_TARGET_DIR: context.targetDirectory }),
+      ...(targetDirectory === 'own' ? {} : { CARGO_TARGET_DIR: context.targetDirectory }),
       CARGO_TERM_COLOR: 'never',
       RUST_BACKTRACE: '0',
     },

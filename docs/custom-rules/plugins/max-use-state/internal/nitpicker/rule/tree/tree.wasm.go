@@ -6,64 +6,68 @@ import (
 	"go.bytecodealliance.org/cm"
 )
 
-// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.0.0".
+// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.1.0".
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 name-of
+//go:wasmimport nitpicker:rule/tree@1.1.0 name-of
 //go:noescape
 func wasmimport_NameOf(text0 *uint8, text1 uint32) (result0 uint32)
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 name-text
+//go:wasmimport nitpicker:rule/tree@1.1.0 name-text
 //go:noescape
 func wasmimport_NameText(id0 uint32, result *string)
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 kind
+//go:wasmimport nitpicker:rule/tree@1.1.0 kind
 //go:noescape
 func wasmimport_Kind(n0 uint32) (result0 uint32)
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 place
+//go:wasmimport nitpicker:rule/tree@1.1.0 place
 //go:noescape
 func wasmimport_Place(n0 uint32, result *Span)
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 text
+//go:wasmimport nitpicker:rule/tree@1.1.0 text
 //go:noescape
 func wasmimport_Text(n0 uint32, result *string)
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 parent
+//go:wasmimport nitpicker:rule/tree@1.1.0 parent
 //go:noescape
 func wasmimport_Parent(n0 uint32, result *cm.Option[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 children
+//go:wasmimport nitpicker:rule/tree@1.1.0 children
 //go:noescape
 func wasmimport_Children(n0 uint32, result *cm.List[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 next-sibling
+//go:wasmimport nitpicker:rule/tree@1.1.0 descendants
+//go:noescape
+func wasmimport_Descendants(n0 uint32, kinds0 *Name, kinds1 uint32, stopAt0 *Name, stopAt1 uint32, result *cm.List[cm.Tuple[Node, Name]])
+
+//go:wasmimport nitpicker:rule/tree@1.1.0 next-sibling
 //go:noescape
 func wasmimport_NextSibling(n0 uint32, result *cm.Option[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 previous-sibling
+//go:wasmimport nitpicker:rule/tree@1.1.0 previous-sibling
 //go:noescape
 func wasmimport_PreviousSibling(n0 uint32, result *cm.Option[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 child
+//go:wasmimport nitpicker:rule/tree@1.1.0 child
 //go:noescape
 func wasmimport_Child(n0 uint32, field0 uint32, result *cm.Option[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 field
+//go:wasmimport nitpicker:rule/tree@1.1.0 field
 //go:noescape
 func wasmimport_Field(n0 uint32, field0 uint32, result *cm.List[Node])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 fields
+//go:wasmimport nitpicker:rule/tree@1.1.0 fields
 //go:noescape
 func wasmimport_Fields(n0 uint32, result *cm.List[Name])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 field-of
+//go:wasmimport nitpicker:rule/tree@1.1.0 field-of
 //go:noescape
 func wasmimport_FieldOf(n0 uint32, result *cm.Option[Name])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 attribute
+//go:wasmimport nitpicker:rule/tree@1.1.0 attribute
 //go:noescape
 func wasmimport_Attribute(n0 uint32, key0 uint32, result *cm.Option[string])
 
-//go:wasmimport nitpicker:rule/tree@1.0.0 is-named
+//go:wasmimport nitpicker:rule/tree@1.1.0 is-named
 //go:noescape
 func wasmimport_IsNamed(n0 uint32) (result0 uint32)

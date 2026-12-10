@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execute, failure } from '../execution/cargo-process.mts';
-import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import type { CargoWorkspace, RustContext } from '../rust-types.mts';
 
 export type DenyDiagnostic = {
@@ -17,12 +17,7 @@ const PROJECT_CONFIGS = ['deny.toml', '.deny.toml', '.cargo/deny.toml'];
 const DEFAULT_CHECKS = ['advisories', 'bans', 'sources'];
 const DEFAULT_CONFIG_FILE = 'nitpicker-deny.toml';
 
-/**
- * The preset's cargo-deny config for a project without one: known advisories and yanked crates,
- * git and unknown registry sources, and two versions of one crate fail. Licenses are left to the
- * project's own config.
- */
-export const DEFAULT_DENY_CONFIG = `[graph]
+const DEFAULT_DENY_CONFIG = `[graph]
 all-features = true
 
 [advisories]
@@ -38,8 +33,7 @@ unknown-registry = "deny"
 unknown-git = "deny"
 `;
 
-/** The project's own cargo-deny config, in the project folder or at the workspace root. */
-export function projectDenyConfig(
+function projectDenyConfig(
   context: Pick<RustContext, 'projectRoot'>,
   workspace: Pick<CargoWorkspace, 'workspaceRoot'>,
 ): string | undefined {
@@ -78,11 +72,7 @@ function advisoryOf(fields: unknown): string | undefined {
 }
 
 function jsonOf(line: string): unknown {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return undefined;
-  }
+  return line.trimStart().startsWith('{') ? parseJson(line) : undefined;
 }
 
 function diagnosticOf(line: string): DenyDiagnostic | undefined {

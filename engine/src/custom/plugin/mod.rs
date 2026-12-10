@@ -13,7 +13,7 @@ use abi::Host;
 use host::{Lines, Offered, Tree};
 use wasmi::{Config, EnforcedLimits, Engine, Linker, Memory, Module, Store, StoreLimitsBuilder, TrapCode, TypedFunc};
 
-pub const VERSION: (u32, u32) = (1, 0);
+pub const VERSION: (u32, u32) = (1, 1);
 const RULE: &str = "nitpicker:rule/rule@";
 /// The most reports one call may return, and the most capture text they may carry, each capture counting 16 bytes
 /// more for its two lengths and places.

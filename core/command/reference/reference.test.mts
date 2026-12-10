@@ -15,7 +15,7 @@ const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE =
-  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python>] [--tool <name>] [--label <label>]... [--fixable]\n';
+  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
 const ENTRIES = readReferenceEntries();
 const SAMPLES = [
   'crap/crap-score-limit',
@@ -403,7 +403,7 @@ describe('nitpicker rules', () => {
     expect(run(['rules', '--preset', 'cobol'])).toEqual({
       exitCode: 2,
       stdout: '',
-      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python.\n${RULES_USAGE}`,
+      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, rust.\n${RULES_USAGE}`,
     });
     expect(listedIds(run(['rules', '--preset=java']).stdout)).toEqual(idsReportedBy('java'));
     expect(run(['rules', '--preset='])).toEqual({

@@ -796,6 +796,67 @@ members or properties in the type text, or in the escaping of names that start w
 (0.08%) differ in substance (index-signature symbols, the declaration node of a property assigned onto a
 function, standard library versions).
 
+## The solver (`src/solver/`)
+
+`nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript
+check puts that question to Z3 (`shared/logic/decide.mts`); the engine answers it with its own solver, so no
+foreign solver has to be built for, or shipped with, the five engine targets. No check calls it yet: the rule
+moves to the engine in a later change.
+
+`solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
+`shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives
+"true", "false", "open" or "unreachable", and works in four steps:
+
+1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
+   `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
+   whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
+   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are not read yet.
+2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
+   inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
+3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
+   assigned first, and a branch stops as soon as its numbers cannot be met.
+4. `theory/` decides whether numbers exist for the assigned facts, with fractions of big integers, so nothing
+   rounds or overflows. Equalities are solved first, between whole numbers the way Euclid finds a common
+   divisor (`equalities.rs`); the bounds that are left go to the simplex method, strict bounds as an infinitely
+   small step (`simplex.rs`); whole numbers are sharpened to the nearest whole bound and split when the answer
+   is a fraction, and "not equal" facts are split to one side (`split.rs`, `integers.rs`).
+
+A product of two unknowns is only known through rules the search adds when the numbers it found break it
+(`formula/products.rs`): the sign of the product, the planes through the found point it must lie above or
+below, and, for a whole factor, that the product is that many times the other factor.
+
+"true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
+as when Z3 runs out of its resource limit.
+
+### Compared with Z3
+
+`cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
+and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
+JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
+table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+
+| Questions | Count | Different |
+| --- | --- | --- |
+| The rule's tests | 58 | 0 |
+| What the rule asks on Grafana `public/app`, novu `apps/api` and twenty `packages/twenty-server` | 6,029 | 0 |
+| Random: real numbers, mixed, many conditions (profiles `real`, `mixed`, `many`; seed 7) | 10,000 | 0 |
+| Random: whole-number sums (`whole`, seed 7) | 4,000 | 1 |
+| Random: one product of two unknowns per question (`product`, seed 7) | 4,000 | 0 |
+| Random: several nested products per question (`products`, seed 2026) | 3,000 | 44 |
+
+The answers differ in three kinds of question, and none of the three projects asks any of them.
+
+- Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
+  Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
+  question, four to six seconds, and leaves it open. The engine reports such a condition and says nothing
+  when the facts before it cannot hold together. `two_sizes_that_differ_are_at_least_one_apart` pins this.
+- Nine or more `? :` choices inside one comparison. The engine reads a comparison once for every way its
+  choices can fall and stops at 256 ways, leaving the question open; Z3 still answers.
+- Several products of unknowns. All 44 are questions Z3 proves and the engine leaves open: products of three
+  and four unknowns, or a product whose factors an equality ties together. Z3 is not steady on such questions
+  either: it answered one of them differently in two calls in a row, and gave up on another after 31 seconds
+  that the engine proves from its sums alone.
+
 ## Error Prone checks
 
 `--rules _ErrorProne` runs checks written after Error Prone 2.50.0 (`src/java/errorprone/`): `OperatorPrecedence`,
@@ -2045,6 +2106,50 @@ the build makes, and finds most sinks by name). Known differences (#2632 for the
   calls other code; the engine takes the element from the value of the iterable. In the other direction, in a lab
   only, a `for` over some JDK collections made in the method (`HashSet`, `ArrayDeque`, `LinkedList`, a `keySet()`)
   is safe for FindSecBugs and unknown for the engine.
+
+#### Servlet XSS and response splitting (#2986)
+
+`XSS_SERVLET` and `HTTP_RESPONSE_SPLITTING` use the same layer and waiting rules (fixture `taint_xss_splitting`,
+labs on servlet stubs, the OWASP encoder, ESAPI, Commons Text and Lang, Spring and Guava escapers). What was
+measured:
+
+- XSS sinks: `PrintWriter`'s `print`, `println`, `write`, `append`, `printf` and `format` with text, `char` or
+  `Object` values, `ServletOutputStream.print` and `println(String)`, and the message of `sendError(int, String)`
+  and `setStatus(int, String)`, for `javax` only. `PrintStream`, `Writer`, `JspWriter` and primitive values are no
+  sinks. Priority 1 for a tainted value, 2 for an unknown one.
+- XSS is checked only in classes that declare a field, a parameter or a local variable (a lambda's, a pattern's or
+  a `for` loop's too) of a servlet response type, `javax` or `jakarta`: `ServletResponse`, `HttpServletResponse`
+  and their wrappers, by name. A cast, a class literal, a returned type, an array, a type argument, a subclass, an
+  abstract method's parameter and a nested class's variables do not count. A value that comes from a parameter is
+  raised to priority 1 only by calls made in such classes.
+- Splitting sinks: the name and the value of `setHeader` and `addHeader`, the `Cookie` constructor and
+  `Cookie.setValue`. Only tainted values are reported, at priority 2, in any class.
+- Encoders tag the value they return: an XSS encoder makes no XSS finding, a URL encoder neither XSS nor splitting
+  (rows in `taint/jdk-taint.tsv`), and `replace` of a line break (`"\r"`, `"\n"` or the `char`) or a `replaceAll`
+  pattern holding one makes no splitting finding. A tagged value handed to a parameter counts as safe for the
+  waiting rule.
+
+Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (release jars, sources jars) give the
+same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
+(#3614).
+
+### Untrusted input patterns (FindSecBugs)
+
+`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
+`src/java/spotbugs/taint/redos.rs`) and `SAML_IGNORE_COMMENTS` (#2991, `src/java/spotbugs/xml/saml.rs`), measured
+on lab code and left to the engine; fixtures `objectdeserializationdetector_deserializ` and
+`redosdetector_samlignorecommentsdetector`. Real code (the projects above) gives the same rows.
+
+- OBJECT_DESERIALIZATION (priority 1): each `readObject()` or `readUnshared()` call on an `ObjectInput`, once per
+  line and method, except in a method named `readObject` of a serializable class. Method references and other
+  readers (`XMLDecoder`) are no finding.
+- REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
+  check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
+  character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
+  braces after a bracket (#3613).
+- SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
+  `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
+- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
 
 ### Crypto patterns (FindSecBugs)
 

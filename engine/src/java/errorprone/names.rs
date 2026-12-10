@@ -423,6 +423,64 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
     Some((written, class))
 }
 
+/// The qualified name javac prints for a class: a local class and the classes inside it are named from the local
+/// class's simple name.
+fn javac_qualified_name(class: &str) -> String {
+    let parts: Vec<&str> = class.split('.').collect();
+    match parts.iter().rposition(|part| part.starts_with(|first: char| first.is_ascii_digit())) {
+        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())).chain(parts[at + 1..].iter().copied()).filter(|part| !part.is_empty()).collect::<Vec<_>>().join("."),
+        None => class.to_string(),
+    }
+}
+
+/// Whether a use names a class that the class around it could also see by that name: a qualified use always does,
+/// a simple name does when it is found from that class's own scope, which does not see the method-local classes inside.
+fn shadows(context: &Context, at: Node, written: &str) -> bool {
+    if CHAINS.contains(&at.kind()) {
+        return true;
+    }
+    const CLASSES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+    let mut holder = crate::engine::source::parent(at);
+    let body = loop {
+        let Some(node) = holder else { return false };
+        if CLASSES.contains(&node.kind()) {
+            break node.child_by_field_name("body");
+        }
+        if node.kind() == "class_body" && crate::engine::source::parent(node).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) {
+            break Some(node);
+        }
+        holder = crate::engine::source::parent(node);
+    };
+    let Some(body) = body else { return false };
+    let resolver = context.resolver;
+    let found = |body: Node| {
+        let brace = children(body).into_iter().next()?;
+        let class = resolver.class_name(brace, written).filter(|class| resolver.index.has(class));
+        Some((class, resolver.is_variable(brace, written)))
+    };
+    let own = body.parent().and_then(|class| resolver.scope.names.get(&class.id())).cloned().unwrap_or_default();
+    match found(body) {
+        Some((_, true)) => true,
+        Some((Some(class), _)) if javac_qualified_name(&class) == class || class == own || class.starts_with(&format!("{own}.")) => true,
+        Some((Some(_), _)) => outer_body(context, body).and_then(found).is_some_and(|(class, variable)| class.is_some() || variable),
+        _ => false,
+    }
+}
+
+/// The body of the nearest class around a body that is not a local or anonymous class: the scope a class's own scope
+/// falls back to when the method-local classes around it are left out.
+fn outer_body<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
+    let mut at = body.parent()?.parent();
+    while let Some(node) = at {
+        let named = context.resolver.scope.names.get(&node.id());
+        if node.kind() != "object_creation_expression" && named.is_some_and(|name| javac_qualified_name(name) == *name) {
+            return node.child_by_field_name("body");
+        }
+        at = node.parent();
+    }
+    None
+}
+
 pub fn same_name_but_different(context: &Context, node: Node) {
     if node.kind() != "program" {
         return;
@@ -479,13 +537,11 @@ pub fn same_name_but_different(context: &Context, node: Node) {
         if table[&written].len() < 2 {
             continue;
         }
-        let local = |class: &str| class.rsplit('.').next().is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
-        let row: Vec<&(String, Vec<Node>)> =
-            table[&written].iter().filter(|(class, uses)| !local(class) || uses.iter().any(|at| CHAINS.contains(&at.kind()))).collect();
+        let row: Vec<&(String, Vec<Node>)> = table[&written].iter().filter(|(_, uses)| uses.iter().any(|at| shadows(context, *at, &written))).collect();
         if row.len() < 2 {
             continue;
         }
-        let classes: Vec<&str> = row.iter().map(|(class, _)| class.as_str()).collect();
+        let classes: Vec<String> = row.iter().map(|(class, _)| javac_qualified_name(class)).collect();
         let message = format!(
             "The name `{written}` refers to [{}] within this file. It may be confusing to have the same name refer to multiple types. Consider qualifying them for clarity.",
             classes.join(", ")

@@ -6,7 +6,7 @@ import (
 	"go.bytecodealliance.org/cm"
 )
 
-// Exports represents the caller-defined exports from "nitpicker:rule/rule@1.0.0".
+// Exports represents the caller-defined exports from "nitpicker:rule/rule@1.1.0".
 var Exports struct {
 	// Check represents the caller-defined, exported function "check".
 	//

@@ -1,6 +1,7 @@
 //! Rust on the engine: tree-sitter-rust, the structure facts of each `fn`, token duplicates, near-duplicate units
 //! and custom rules with `language: rust`. Types stay with clippy.
 pub mod cli;
+pub mod rules;
 pub mod structure;
 pub mod tree;
 pub mod units;
@@ -40,7 +41,9 @@ impl Language for Rust {
         tree_sitter_rust::LANGUAGE.into()
     }
     fn rules(&self) -> Vec<Box<dyn FileRule>> {
-        vec![Box::new(CustomRules)]
+        let mut rules: Vec<Box<dyn FileRule>> = vec![Box::new(CustomRules)];
+        rules.extend(rules::all());
+        rules
     }
     fn facts(&self, file: &SourceFile) -> FileFacts {
         let functions = structure::functions(file).into_iter().map(|function| metric(file, function)).collect();

@@ -14,8 +14,7 @@ const DONE = /^Done!$/mu;
 const MANIFEST = /^\S+ -- (?<manifest>.+Cargo\.toml):$/u;
 const LISTED = /^\t(?<dependency>\S+)$/u;
 
-/** The unused dependencies cargo-machete lists, by the manifest it names (relative to `cwd`). */
-export function parseMacheteOutput(output: string): Unused[] {
+function parseMacheteOutput(output: string): Unused[] {
   const unused: Unused[] = [];
   let manifest: string | undefined;
   for (const line of output.split(/\r?\n/u)) {

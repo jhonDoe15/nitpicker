@@ -4,17 +4,50 @@ pub mod estree;
 pub mod normalize;
 pub mod print;
 pub mod purity;
-mod rewrites;
+pub mod rewrites;
 
 use std::cmp::Ordering;
 
-#[derive(Clone, PartialEq, Debug)]
+/// A term of `shared/logic`. Two terms are equal when they read the same; where in the source they came from
+/// (`range`, as byte offsets) does not count.
+#[derive(Clone, Debug)]
 pub struct Term {
     pub kind: &'static str,
     pub value: Option<String>,
     pub children: Vec<Term>,
+    pub range: Option<(u32, u32)>,
     pub loose: bool,
     pub assignment: bool,
+    pub boolean: bool,
+    pub integer: bool,
+    pub model: Option<ValueModel>,
+}
+
+impl PartialEq for Term {
+    fn eq(&self, other: &Term) -> bool {
+        self.kind == other.kind
+            && self.value == other.value
+            && self.children == other.children
+            && (self.loose, self.assignment, self.boolean, self.integer, self.model)
+                == (other.loose, other.assignment, other.boolean, other.integer, other.model)
+    }
+}
+
+/// What is known about the value a call or property read gives, whatever its operands are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub enum ValueModel {
+    Size,
+    Index,
+    Absolute,
+    Random,
+    Stable,
+}
+
+impl ValueModel {
+    pub fn is_stable(self) -> bool {
+        self != ValueModel::Random
+    }
 }
 
 const EQUALITIES: [&str; 4] = ["==", "!=", "===", "!=="];
@@ -22,7 +55,13 @@ const COMPARISONS: [&str; 4] = ["<", "<=", ">", ">="];
 
 impl Term {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Term>) -> Term {
-        Term { kind, value: value.map(str::to_string), children, loose: false, assignment: false }
+        Term { kind, value: value.map(str::to_string), children, range: None, loose: false, assignment: false, boolean: false, integer: false, model: None }
+    }
+
+    /// `withRange`: the same term, placed at `range`.
+    pub fn placed(mut self, range: Option<(u32, u32)>) -> Term {
+        self.range = range;
+        self
     }
 
     pub fn value(&self) -> Option<&str> {
@@ -75,12 +114,16 @@ pub fn flipped_equality(operator: &str) -> Option<&'static str> {
     }
 }
 
+/// `not`: placed where its operand is, as the shared module does when no range is given.
 pub fn not(operand: Term) -> Term {
-    Term::new("unary", Some("!"), vec![operand])
+    let range = operand.range;
+    Term::new("unary", Some("!"), vec![operand]).placed(range)
 }
 
+/// `logical`: placed where its first operand is, as the shared module does when no range is given.
 pub fn logical(operator: Option<&str>, operands: Vec<Term>) -> Term {
-    Term::new("logical", operator, operands)
+    let range = operands.first().and_then(|first| first.range);
+    Term::new("logical", operator, operands).placed(range)
 }
 
 /// `JSON.stringify` of a string given as UTF-16 code units: lone surrogates become `\udxxx`.
@@ -127,7 +170,7 @@ pub fn key(term: &Term) -> String {
 }
 
 pub fn is_boolean_valued(term: &Term) -> bool {
-    if term.is_boolean_literal() || term.is_not() || term.is_comparison() || term.is_equality() {
+    if term.boolean || term.is_boolean_literal() || term.is_not() || term.is_comparison() || term.is_equality() {
         return true;
     }
     if term.is_logical("&&") || term.is_logical("||") {

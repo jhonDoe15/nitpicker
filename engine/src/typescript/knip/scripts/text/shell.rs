@@ -1,10 +1,10 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
 //! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, redirections with their target (which knip ignores: file and
 //! descriptor redirections with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body
-//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)` and
-//! line breaks, with
+//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)`,
+//! `&` and line breaks, with
 //! comments and line continuations; and simple commands of those words with leading `NAME=value` assignments.
-//! Everything else (arithmetic, process substitutions, `{name}` descriptors, background jobs) is refused, so the
+//! Everything else (arithmetic, process substitutions, `{name}` descriptors, `|&`) is refused, so the
 //! caller leaves the script to knip.
 use super::word;
 
@@ -33,7 +33,7 @@ pub(super) enum Token {
     Redirect,
 }
 
-const RESERVED: [&str; 22] = [
+pub(super) const RESERVED: [&str; 22] = [
     "if", "then", "else", "elif", "fi", "do", "done", "case", "esac", "while", "until", "for", "in", "function",
     "select", "time", "coproc", "!", "{", "}", "[[", "]]",
 ];
@@ -148,7 +148,11 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 index = redirect_target(&chars, index + length)?;
                 tokens.push(Token::Redirect);
             }
-            '&' | '|' => return None,
+            '&' => {
+                tokens.push(Token::Operator("&"));
+                index += 1;
+            }
+            '|' => return None,
             '(' if next == Some('(') => return None,
             '(' | ')' => {
                 tokens.push(Token::Operator(if c == '(' { "(" } else { ")" }));

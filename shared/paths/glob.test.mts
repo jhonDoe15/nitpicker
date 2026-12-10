@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { containedPath } from './contained-path.mts';
-import { globMatcher, globToRegExpSource } from './glob.mts';
+import { globMatcher, globToRegExpSource, literalPrefix } from './glob.mts';
 
 const CASES = [
   {
@@ -100,5 +100,38 @@ describe('containedPath', () => {
     expect(() => containedPath(root, '..', { outside, includeRoot: true })).toThrow(
       '.. is outside the project',
     );
+  });
+});
+
+describe('literal glob prefixes', () => {
+  it('stops at the first character with a glob meaning', () => {
+    expect(literalPrefix('/repo/src/index.ts')).toBe('/repo/src/index.ts');
+    expect(literalPrefix('/repo/src/**/*.ts')).toBe('/repo/src/');
+    expect(literalPrefix('/repo/a?b')).toBe('/repo/a');
+    expect(literalPrefix('/repo/{a,b}/x')).toBe('/repo/');
+    expect(literalPrefix('/repo/a\\*b')).toBe('/repo/a');
+    expect(literalPrefix('/repo/a,b')).toBe('/repo/a');
+    expect(literalPrefix('*.ts')).toBe('');
+  });
+
+  it('is the start of every value the glob matches', () => {
+    const globs = ['/r/src/**/*.ts', '/r/{a,b}/c', '/r/x?y/z', '/r/a\\*b', 'lib/*', '/r/plain.ts'];
+    const values = [
+      '/r/src/a/b.ts',
+      '/r/a/c',
+      '/r/b/c',
+      '/r/xzy/z',
+      '/r/a*b',
+      'lib/x',
+      '/r/plain.ts',
+    ];
+    const misses = globs.flatMap((glob) =>
+      values
+        .filter((value) => globMatcher(glob).test(value) && !value.startsWith(literalPrefix(glob)))
+        .map((value) => [glob, value]),
+    );
+
+    expect(misses).toEqual([]);
+    expect(values.every((value) => globs.some((glob) => globMatcher(glob).test(value)))).toBe(true);
   });
 });

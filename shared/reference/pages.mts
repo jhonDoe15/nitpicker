@@ -106,6 +106,13 @@ export const PAGES: readonly PageDescription[] = [
     guide: 'docs/python-preset.md',
   },
   {
+    id: 'rust-nitpicker',
+    title: 'Rust: nitpicker rules',
+    summary:
+      "The Rust rules nitpicker's own engine checks (`rust-rules/*`): forms of the shared design rules and rules from bugs fixed in the engine.",
+    guide: 'docs/rust-preset.md',
+  },
+  {
     id: 'python-nitpicker',
     title: 'Python: nitpicker rules',
     summary:

@@ -15,6 +15,7 @@ handler-entity-type	eslint/nitpicker/handler-entity-type	Keep ORM entities out o
 hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.
 hover-test-needs-keyboard	eslint/nitpicker/hover-test-needs-keyboard	Require a keyboard test in every component test file that hovers.
 integration-test-uses-approved-harness	eslint/nitpicker/integration-test-uses-approved-harness	Require integration tests to execute an approved production harness.
+naming-convention	eslint/nitpicker/naming-convention	Enforce naming conventions for everything across a codebase.
 no-accumulating-group-spread	eslint/nitpicker/no-accumulating-group-spread	Disallow copying a whole group of a Map or object into a new array on every step of a loop.
 no-accumulating-spread	eslint/nitpicker/no-accumulating-spread	Disallow spreading a reduce accumulator or a loop accumulator into its own next value.
 no-accumulator-concat	eslint/nitpicker/no-accumulator-concat	Do not concatenate onto or copy an accumulator on every step of reduce or a loop.
@@ -107,6 +108,7 @@ no-lookup-per-element	eslint/nitpicker/no-lookup-per-element	Do not look up a da
 no-loop-invariant-copy	eslint/nitpicker/no-loop-invariant-copy	Disallow storing a full copy of a value that does not change in a loop on every pass of it.
 no-lossy-json-stringify	eslint/nitpicker/no-lossy-json-stringify	Report JSON.stringify of a value whose type holds a bigint, Map, Set or RegExp.
 no-lossy-utf8-decode	eslint/nitpicker/no-lossy-utf8-decode	Disallow decoding bytes to text with silent replacement where the text is parsed, compared or written back.
+no-magic-numbers	eslint/nitpicker/no-magic-numbers	Disallow magic numbers.
 no-malformed-query-text	eslint/nitpicker/no-malformed-query-text	Report query text that is malformed once its literal parts are joined.
 no-many-to-many-cascade-remove	eslint/nitpicker/no-many-to-many-cascade-remove	Disallow cascading removes on many-to-many relations (TypeORM and MikroORM).
 no-mapped-copy-for-single-pass	eslint/nitpicker/no-mapped-copy-for-single-pass	Disallow mapping a list that grows with the input into a new array that is only walked once.
@@ -295,6 +297,7 @@ react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-ren
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.
+require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can race with an await or yield because they are based on an outdated value.
 require-client-timeout	eslint/nitpicker/require-client-timeout	Require a timeout on database and AWS SDK clients.
 require-compiler-file-name	eslint/nitpicker/require-compiler-file-name	Require the TypeScript compiler API to be given the real file name of its input.
 require-error-listener	eslint/nitpicker/require-error-listener	Require an 'error' listener on streams, sockets, child processes and clients.
@@ -310,6 +313,7 @@ require-test-process-timeout	eslint/nitpicker/require-test-process-timeout	Requi
 require-tree-sitter-error-check	eslint/nitpicker/require-tree-sitter-error-check	Require tree-sitter walkers to decide what happens with parser error nodes.
 reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter or an Ajv instance with fixed options on every call.
 settle-pending-on-close	eslint/nitpicker/settle-pending-on-close	Require a close function to settle the pending requests a scope keeps in a map before it clears them.
+simpler-boolean-logic	eslint/nitpicker/simpler-boolean-logic	Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect.
 strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow testing a number for truthiness, where 0 reads as false or missing.
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.
 test-must-use-production-runtime	eslint/nitpicker/test-must-use-production-runtime	Require tests to execute a production runtime dependency.

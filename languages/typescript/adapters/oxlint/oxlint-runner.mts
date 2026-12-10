@@ -26,6 +26,7 @@ import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
   messageIdResolver,
   nativeRuleIndex,
+  OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
   rejectedRuleIds,
   translatePlan,
@@ -161,7 +162,7 @@ async function lintUntilAccepted({
     environment,
     ...run,
     native: { nativeRules: nativeRuleIndex(plan.nativeRules) },
-    bridgedRules: new Set(PARITY_BRIDGED_RULES),
+    bridgedRules: new Set([...PARITY_BRIDGED_RULES, ...OXLINT_REJECTED_DEFAULT_RULES]),
     residualRuns: new Map(),
   };
   const attempts = Array.from({ length: MAX_CONFIGURATION_ATTEMPTS }, () => context);

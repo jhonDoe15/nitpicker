@@ -20,6 +20,12 @@ const PAGES: Readonly<Record<PageKey, CounterpartPage>> = {
   spring: { label: 'Spring', path: SPRING_PAGE, tool: 'spring', prefix: 'spring/' },
   python: { label: 'Python', path: 'docs/rules/python-nitpicker.md', tool: 'python-rules' },
   go: { label: 'Go', path: 'docs/go-preset.md', anchor: 'own-rules' },
+  rust: {
+    label: 'Rust',
+    path: 'docs/rules/rust-nitpicker.md',
+    tool: 'rust-rules',
+    prefix: 'rust-rules/',
+  },
 };
 
 function isPageKey(key: string): key is PageKey {

@@ -1,0 +1,93 @@
+import { counterpartsOf } from '../../../shared/reference/counterparts.mts';
+import { ruleEntry } from '../../../shared/reference/entry.mts';
+import { RUST_ANALYZER_NAME, RUST_RULES_TOOL } from '../catalog/rust-config.mts';
+import type { RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
+
+type RuleText = {
+  readonly rule: string;
+  readonly summary: string;
+  readonly why: string;
+  readonly allowed: string;
+};
+
+const RULES: readonly RuleText[] = [
+  {
+    rule: 'no-unchecked-byte-slice',
+    summary:
+      'A string sliced at a byte offset that is not known to be a char boundary: an offset passed in, stored in a field, taken from a different string, or moved by arithmetic.',
+    why: 'Slicing a `str` panics when an end falls inside a multi-byte character. Offsets found in the same string (`find`, `char_indices`, `len`) are boundaries; offsets from elsewhere work on ASCII and panic on the first multi-byte text.',
+    allowed: '`text.get(a..b)`, `char_indices`, or `floor_char_boundary`.',
+  },
+  {
+    rule: 'no-skipped-pool-settings',
+    summary:
+      'Parallel work (`par_iter`, `rayon::join`) that runs outside the worker pool configured with `stack_size` or `num_threads`, or before `build_global()` sets up the global pool.',
+    why: 'Work outside `pool.install(..)` runs on the global pool, and work before `build_global()` starts the global pool with default settings, so the larger stack or the thread count silently does not apply.',
+    allowed:
+      'Run the work inside `pool.install(..)`, and build the global pool before any parallel work.',
+  },
+  {
+    rule: 'no-ignored-global-init',
+    summary:
+      'The result of a one-shot process-wide initialiser (`build_global`, `set_logger`, `set_global_default`, `try_init`) thrown away by `let _ =`, `.ok()`, a default or `drop`.',
+    why: 'These calls fail when the process-wide instance was already set, and then the settings they carry never apply. Dropping the error hides that.',
+    allowed: 'Handle or report the error.',
+  },
+  {
+    rule: 'no-work-before-early-exit',
+    summary:
+      'In a loop body or a per-element callback, an expensive call (file read, parse, lookup, collect) stored right before a cheap test that leaves the element without reading it.',
+    why: 'The expensive call is paid for every element the cheap test throws away.',
+    allowed: 'Make the cheap test first, then do the work.',
+  },
+  {
+    rule: 'no-repeated-keyed-scan',
+    summary:
+      'Inside a loop over one collection, a scan of another (`find`, `position`, `any`, `filter`) for the entry whose key equals a key of the element.',
+    why: 'The scan runs once per element, so the loop is quadratic where one map lookup would do.',
+    allowed: 'Build a `HashMap` from the key once before the loop and look it up.',
+  },
+  {
+    rule: 'no-filtered-positional-pairing',
+    summary:
+      'A list that was filtered (`filter(..).collect()`, `retain`) paired by position with one that was not: zipped, read with one index, or read at a position found in the other.',
+    why: 'Filtering drops elements, so the positions of the two lists no longer line up and each item is paired with the wrong partner.',
+    allowed: 'Pair the lists before filtering, or filter the pairs.',
+  },
+  {
+    rule: 'no-replacing-collection-merge',
+    summary:
+      'A map whose values are collections (`HashMap<K, Vec<V>>`) merged with `extend`, or by an unguarded `insert` of the values of another map.',
+    why: 'A key both maps hold keeps only the collection of the other map, so the values it had are lost.',
+    allowed: '`into.entry(key).or_default().extend(values)`.',
+  },
+  {
+    rule: 'no-shrinking-worklist-join',
+    summary:
+      "A work-list loop that queues a successor when its stored state changed, where the stored state is replaced by one predecessor's output, or joined while the transfer removes facts from a copy of the state depending on what it holds.",
+    why: 'The loop stops on "nothing changed", so a later, smaller contribution overwrites a larger one from another predecessor, and the loop can stop early or never.',
+    allowed:
+      'Join each contribution with the stored state, or keep the last output per edge and recompute the input of a node from all of them.',
+  },
+];
+
+export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);
+
+export function rustRuleEntries(): RuleEntry[] {
+  return RULES.map(({ rule, summary, why, allowed }) =>
+    ruleEntry({
+      tool: RUST_RULES_TOOL,
+      rule,
+      page: 'rust-nitpicker',
+      analyzers: { rust: [RUST_ANALYZER_NAME] },
+      summary,
+      why,
+      allowed,
+      exception: { key: 'exceptions', rule: `${RUST_RULES_TOOL}/${rule}` },
+      docs: [
+        { label: 'Rust preset guide', path: 'docs/rust-preset.md', anchor: 'rules-of-its-own' },
+        ...counterpartsOf(`${RUST_RULES_TOOL}/${rule}`),
+      ],
+    }),
+  );
+}

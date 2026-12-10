@@ -4,6 +4,7 @@ import { runTypedCheckParts } from '../../adapters/typed-engine/typed-checks.mts
 import type { TypedPlan } from '../unused-api/engine/typed-plans.mts';
 import { unusedApiPlan } from '../unused-api/analyze.mts';
 import { designPlan } from './analyze.mts';
+import { withSharedInputs } from '../unused-api/inputs/shared-inputs.mts';
 
 type Request = {
   readonly projectRoot: string;
@@ -36,10 +37,12 @@ function isFailed<T>(outcome: Outcome<T>): outcome is Failed {
 export function analyzeTypedStructure(
   request: Request,
 ): Readonly<Record<string, Outcome<Finding[]>>> {
-  const plans = ANALYSES.map(([rule, plan]) => ({
-    rule,
-    plan: attempt((): TypedPlan<Finding[]> => plan(request)),
-  }));
+  const plans = withSharedInputs(() =>
+    ANALYSES.map(([rule, plan]) => ({
+      rule,
+      plan: attempt((): TypedPlan<Finding[]> => plan(request)),
+    })),
+  );
   const asked = plans.flatMap(({ plan }) =>
     isFailed(plan) || plan.part === undefined ? [] : [{ plan, part: plan.part }],
   );

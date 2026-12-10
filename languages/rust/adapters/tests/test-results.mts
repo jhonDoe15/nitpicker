@@ -5,7 +5,7 @@ import {
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
 
-export type TestOutcome = 'passed' | 'failed' | 'ignored';
+type TestOutcome = 'passed' | 'failed' | 'ignored';
 
 export type TestResult = {
   readonly name: string;
@@ -18,9 +18,10 @@ export type TestResult = {
 const RESULT_LINE = /^test (?<name>\S+)(?: - should panic)? \.\.\. (?<status>ok|FAILED|ignored)\b/u;
 const OUTPUT_HEADER = /^---- (?<name>\S+) std(?:out|err) ----$/u;
 const SECTION_END = /^(?:failures:|successes:|test result:)/u;
+const FAILED: TestOutcome = 'failed';
 const OUTCOMES: Readonly<Record<string, TestOutcome>> = {
   ok: 'passed',
-  FAILED: 'failed',
+  FAILED,
   ignored: 'ignored',
 };
 
@@ -52,21 +53,29 @@ export function parseLibtestOutput(stdout: string): TestResult[] {
     if (name === undefined || outcome === undefined) {
       return [];
     }
-    return [
-      { name, outcome, ...(outcome === 'failed' ? { output: outputs.get(name) ?? '' } : {}) },
-    ];
+    return [{ name, outcome, ...(outcome === FAILED ? { output: outputs.get(name) ?? '' } : {}) }];
   });
+}
+
+function caseOutcome(testCase: XmlElement, failed: boolean): TestOutcome {
+  if (failed) {
+    return FAILED;
+  }
+  return childrenNamed(testCase, 'skipped').length > 0 ? 'ignored' : 'passed';
+}
+
+function secondsOf(time: string | undefined): number {
+  return time === undefined || time.trim() === '' ? Number.NaN : Number(time);
 }
 
 function caseResult(testCase: XmlElement): TestResult {
   const problem = testCaseProblem(testCase)?.problem;
-  const skipped = childrenNamed(testCase, 'skipped').length > 0;
-  const seconds = Number(testCase.attrs['time']);
+  const seconds = secondsOf(testCase.attrs['time']);
   const binary = testCase.attrs['classname'];
   return {
     name: testCase.attrs['name'] ?? '',
     ...(binary === undefined ? {} : { binary }),
-    outcome: problem === undefined ? (skipped ? 'ignored' : 'passed') : 'failed',
+    outcome: caseOutcome(testCase, problem !== undefined),
     ...(Number.isFinite(seconds) ? { seconds } : {}),
     ...(problem === undefined ? {} : { output: problem.text ?? problem.attrs['message'] ?? '' }),
   };

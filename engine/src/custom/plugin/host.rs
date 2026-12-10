@@ -1,6 +1,6 @@
 //! What a plugin can ask about the file it is offered, whatever the language: the tree of node handles, the file,
 //! and the semantic answers the declarative matchers use. A handle is the node's index in the file's tree.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 pub struct Span {
     pub start: u32,
@@ -38,6 +38,11 @@ pub trait Tree {
     fn range(&self, node: u32) -> Option<(u32, u32)>;
     fn parent(&self, node: u32) -> Option<Option<u32>>;
     fn children(&self, node: u32) -> Option<Vec<u32>>;
+    /// Adds the node's children to `out`, as `children` gives them.
+    fn children_into(&self, node: u32, out: &mut Vec<u32>) -> Option<()> {
+        out.extend(self.children(node)?);
+        Some(())
+    }
     /// The nodes in a field: one for a node field, the items for a list field, none when the field holds no node.
     fn field(&self, node: u32, field: &str) -> Option<Vec<u32>>;
     fn fields(&self, node: u32) -> Option<Vec<String>>;
@@ -46,6 +51,27 @@ pub trait Tree {
     fn attribute(&self, node: u32, key: &str) -> Option<Option<String>>;
     /// The keys `attribute` answers for the node, for `tree --plugin-view`; plugins ask by key.
     fn attribute_keys(&self, node: u32) -> Option<Vec<String>>;
+    /// The nodes under `node` of the `kinds` asked for (any kind when none is), each with its kind, in source
+    /// order, not entering nodes of the kinds in `stop` (which are listed themselves when asked for); and how many
+    /// nodes the walk looked at: the work it took. None when the handle names no node.
+    fn descendants(&self, node: u32, kinds: &BTreeSet<String>, stop: &BTreeSet<String>) -> Option<(Vec<(u32, &str)>, usize)> {
+        let (mut found, mut pending, mut scanned, mut scratch) = (Vec::new(), Vec::new(), 0, Vec::new());
+        self.children_into(node, &mut scratch)?;
+        pending.extend(scratch.drain(..).rev());
+        while let Some(next) = pending.pop() {
+            let kind = self.kind(next)?;
+            scanned += 1;
+            if kinds.is_empty() || kinds.contains(kind) {
+                found.push((next, kind));
+            }
+            if !stop.contains(kind) {
+                self.children_into(next, &mut scratch)?;
+                pending.extend(scratch.drain(..).rev());
+            }
+        }
+        Some((found, scanned))
+    }
+
     fn imported_as(&self, _node: u32) -> Option<(String, String)> {
         None
     }

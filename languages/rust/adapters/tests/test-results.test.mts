@@ -58,21 +58,22 @@ describe('parseLibtestOutput', () => {
 
 describe('parseNextestJunit', () => {
   it('reads each test outcome with its time', () => {
-    expect(parseNextestJunit(JUNIT)).toEqual([
-      {
-        name: 'price::tests::takes_the_discount_off',
-        binary: 'shop',
-        outcome: 'passed',
-        seconds: 0.012,
-      },
+    const outcomes = parseNextestJunit(JUNIT);
+
+    expect(
+      outcomes.map(({ name, binary, outcome, output }) => ({ name, binary, outcome, output })),
+    ).toEqual([
+      { name: 'price::tests::takes_the_discount_off', binary: 'shop', outcome: 'passed' },
       {
         name: 'price::tests::fails',
         binary: 'shop',
         outcome: 'failed',
-        seconds: 7.5,
         output: "thread 'price::tests::fails' panicked at src/price.rs:21:9:\nwrong price",
       },
-      { name: 'price::tests::slow', binary: 'shop', outcome: 'ignored', seconds: 0 },
+      { name: 'price::tests::slow', binary: 'shop', outcome: 'ignored' },
     ]);
+    expect(outcomes[0]?.seconds).toBeCloseTo(0.012);
+    expect(outcomes[1]?.seconds).toBeCloseTo(7.5);
+    expect(outcomes[2]?.seconds).toBe(0);
   });
 });

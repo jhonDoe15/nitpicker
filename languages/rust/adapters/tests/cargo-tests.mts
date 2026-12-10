@@ -13,6 +13,8 @@ export type TestRun = {
   readonly coverage?: string | undefined;
 };
 
+const CARGO = 'cargo';
+const NEXTEST = 'nextest';
 const TEST_RULE = 'cargo-llvm-cov-failed';
 const PROFILE = 'default-nitpicker';
 const JUNIT_FILE = 'nextest-junit.xml';
@@ -26,10 +28,9 @@ function succeeded(result: ProcessResult): boolean {
 }
 
 function hasNextest(context: RustContext): boolean {
-  return succeeded(execute(context, ['cargo', 'nextest', '--version']));
+  return succeeded(execute(context, [CARGO, NEXTEST, '--version']));
 }
 
-/** Branch coverage needs a nightly toolchain today; on stable the report has regions only. */
 function hasBranchCoverage(context: RustContext): boolean {
   const result = execute(context, ['rustc', '--version']);
   return succeeded(result) && NIGHTLY.test(result.stdout);
@@ -39,7 +40,6 @@ function junitFile(context: RustContext): string {
   return path.join(context.targetDirectory, JUNIT_FILE);
 }
 
-/** A nextest profile of nitpicker's own: no fail-fast, and a JUnit report in the build folder. */
 function toolConfig(context: RustContext): string {
   return [
     `[profile.${PROFILE}]`,
@@ -64,9 +64,9 @@ function testCommand(
   const wholeWorkspace =
     path.resolve(workspace.workspaceRoot) === path.resolve(context.projectRoot);
   return [
-    'cargo',
+    CARGO,
     'llvm-cov',
-    nextest ? 'nextest' : 'test',
+    nextest ? NEXTEST : 'test',
     '--no-report',
     ...(wholeWorkspace ? ['--workspace'] : []),
     ...(branch ? ['--branch'] : []),
@@ -90,10 +90,10 @@ function testsOf(
 function coverageReport(context: RustContext, branch: boolean): string {
   const file = path.join(context.targetDirectory, COVERAGE_FILE);
   rmSync(file, { force: true });
-  const base = ['cargo', 'llvm-cov', 'report', '--json', '--output-path', file];
+  const base = [CARGO, 'llvm-cov', 'report', '--json', '--output-path', file];
   const command = branch ? [...base, '--branch'] : base;
   const result = execute(context, command);
-  if (!succeeded(result) || !existsSync(file)) {
+  if (!(succeeded(result) && existsSync(file))) {
     throw failure(context, { command, result, rule: TEST_RULE });
   }
   return readFileSync(file, 'utf8');
@@ -118,8 +118,12 @@ export function runTests(context: RustContext, workspace: CargoWorkspace): TestR
   const command = testCommand(context, { workspace, nextest, branch });
   const result = execute(context, command);
   const tests = testsOf(context, result, nextest);
-  const runner = nextest ? 'nextest' : 'cargo test';
-  if (result.error === undefined && COMPILE_FAILED.test(result.stderr) && !tests?.length) {
+  const runner = nextest ? NEXTEST : 'cargo test';
+  if (
+    result.error === undefined &&
+    COMPILE_FAILED.test(result.stderr) &&
+    (tests === undefined || tests.length === 0)
+  ) {
     return { runner, tests: [], built: false, branchCoverage: branch };
   }
   if (tests === undefined || unexplained(result, tests)) {

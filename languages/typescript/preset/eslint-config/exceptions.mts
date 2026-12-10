@@ -11,7 +11,7 @@ import {
   TYPESCRIPT_PROJECT_EXCEPTION_RULES as untypedProjectExceptionRules,
 } from '../../../../shared/policy.mts';
 import { PACKAGE_EXCEPTION_RULES as untypedPackageExceptionRules } from '../../../../shared/project-rules/hygiene-rules.mts';
-import { strictBoundaryRules } from '../architecture/strict-boundary-rules.mts';
+import { STRICT_BOUNDARY_RULE_NAMES } from '../architecture/strict-boundary-rules.mts';
 
 export type ExceptionRule = {
   readonly rule: string;
@@ -26,7 +26,7 @@ const PACKAGE_EXCEPTION_RULES: readonly string[] = untypedPackageExceptionRules;
 
 export const RULE_EXCEPTION_ENTRY = 'nitpicker/rule-exception';
 
-const boundaryRuleNames = strictBoundaryRules.map(({ name }) => name);
+const boundaryRuleNames = STRICT_BOUNDARY_RULE_NAMES;
 
 const NON_ESLINT_EXCEPTION_RULES = [
   ...SHARED_EXCEPTION_RULES,

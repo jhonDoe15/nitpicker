@@ -108,6 +108,30 @@ describe('projectFilePaths in a Git checkout', () => {
     ]);
   });
 
+  it('keeps only the files asked for, before the folder rules see them', () => {
+    const root = gitProject({
+      ...SOURCES,
+      'src/deep/skip/e.mjs': '',
+      'src/c.json': '',
+      'data/d.json': '',
+    });
+    const seen: string[] = [];
+    const options = {
+      skipDirectory: (absolute: string, entry: { readonly name: string }) => {
+        seen.push(path.relative(root, absolute));
+        return entry.name === 'skip';
+      },
+      keepFile: (file: string) => file.endsWith('.mjs'),
+    };
+
+    expect(projectFilePaths(root, options)).toEqual(['src/a.mjs', 'src/deep/b.mjs']);
+    expect(seen.toSorted()).toEqual(['src', 'src/deep', 'src/deep/skip']);
+    expect(projectFilePaths(root, { ...options, includeIgnored: true })).toEqual([
+      'src/a.mjs',
+      'src/deep/b.mjs',
+    ]);
+  });
+
   it('keeps symbolic links out unless they are asked for', () => {
     const root = gitProject(SOURCES);
     symlinkSync(path.join(root, 'README.md'), path.join(root, 'link.md'));

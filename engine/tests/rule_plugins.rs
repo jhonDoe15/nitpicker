@@ -93,7 +93,7 @@ fn refused(name: &str, text: &str) -> String {
 #[test]
 fn newer_interface_version_is_refused() {
     let newer = r#"(import "nitpicker:rule/tree@2.0.0" "kind" (func (param i32) (result i32)))"#;
-    assert!(refused("newer", &reporting(newer, "i32.const 1")).contains("it is built for interface 2.0, and this engine has interface 1.0"));
+    assert!(refused("newer", &reporting(newer, "i32.const 1")).contains("it is built for interface 2.0, and this engine has interface 1.1"));
 }
 
 #[test]
@@ -101,23 +101,25 @@ fn probe_sees_every_host_function_answer() {
     let typescript = run_with("probe.wasm", "Identifier", &["guards.ts"], &["--capture", "SELF"]);
     let java = run_with("probe.wasm", "MethodDeclaration,Annotation", &["Shapes.java"], &["--capture", "SELF"]);
     let expected = std::fs::read_to_string(format!("{FIXTURES}/probe.txt")).expect("probe.txt");
-    assert_eq!(stdout(&typescript) + &stdout(&java), expected);
+    let seen = stdout(&typescript) + &stdout(&java);
+    assert!(seen.matches("agrees=true").count() > 10 && !seen.contains("agrees=false"), "{seen}");
+    assert_eq!(seen, expected);
 }
 
 #[test]
 fn major_version_of_the_export_alone_is_checked() {
     let problem = refused("export-only", &reporting_as("2.0.0", "", "i32.const 1"));
-    assert!(problem.contains("it is built for interface 2.0, and this engine has interface 1.0"), "{problem}");
+    assert!(problem.contains("it is built for interface 2.0, and this engine has interface 1.1"), "{problem}");
 }
 
 #[test]
 fn newer_minor_version_runs_when_it_needs_nothing_new() {
-    let minor = r#"(import "nitpicker:rule/tree@1.1.0" "kind" (func (param i32) (result i32)))"#;
-    let output = run(&module("minor", &reporting_as("1.1.0", minor, "i32.const 1")), "MethodDeclaration", "Shapes.java");
+    let minor = r#"(import "nitpicker:rule/tree@1.2.0" "kind" (func (param i32) (result i32)))"#;
+    let output = run(&module("minor", &reporting_as("1.2.0", minor, "i32.const 1")), "MethodDeclaration", "Shapes.java");
     assert_eq!(stdout(&output), "Shapes.java:4:5:\nShapes.java:8:5:\n");
-    let newer = r#"(import "nitpicker:rule/tree@1.1.0" "siblings" (func (param i32) (result i32)))"#;
-    let problem = refused("minor-new", &reporting_as("1.1.0", newer, "i32.const 1"));
-    assert!(problem.contains("it needs `siblings` of `nitpicker:rule/tree@1.1.0`, which interface 1.0 of this engine does not have"), "{problem}");
+    let newer = r#"(import "nitpicker:rule/tree@1.2.0" "siblings" (func (param i32) (result i32)))"#;
+    let problem = refused("minor-new", &reporting_as("1.2.0", newer, "i32.const 1"));
+    assert!(problem.contains("it needs `siblings` of `nitpicker:rule/tree@1.2.0`, which interface 1.1 of this engine does not have"), "{problem}");
 }
 
 #[test]
@@ -140,7 +142,7 @@ fn unknown_function_of_a_known_version_is_refused() {
 #[test]
 fn missing_exports_are_refused() {
     let problem = refused("empty", r#"(module (memory (export "memory") 1))"#);
-    assert!(problem.contains("it does not export nitpicker:rule/rule@1.0.0#check, cabi_realloc"), "{problem}");
+    assert!(problem.contains("it does not export nitpicker:rule/rule@1.1.0#check, cabi_realloc"), "{problem}");
     let problem = refused("odd-version", &reporting(r#"(import "nitpicker:rule/tree@01.0.0" "kind" (func (param i32) (result i32)))"#, "i32.const 1"));
     assert!(problem.contains("`nitpicker:rule/tree@01.0.0` names no interface version this engine reads"), "{problem}");
 }

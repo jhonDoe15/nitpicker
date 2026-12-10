@@ -40,7 +40,10 @@ function packages(): { dir: string; name: string; manifest: unknown }[] {
 }
 
 function optionsWithBaseUrl(): EngineSiblingRequest['options'] {
-  const options: EngineSiblingRequest['options'] = { paths: { '~app/*': ['app/src/*'] }, pathsBasePath: root };
+  const options: EngineSiblingRequest['options'] = {
+    paths: { '~app/*': ['app/src/*'] },
+    pathsBasePath: root,
+  };
   Reflect.set(options, 'baseUrl', root);
   return options;
 }
@@ -91,9 +94,13 @@ describe('engineSiblingFiles', () => {
   });
 
   it('leaves the pick to Node when the engine hands it back, is off or fails', () => {
-    expect(engineSiblingFiles(request(echoEngine({ handBack: 'nested repository' })))).toBeUndefined();
     expect(
-      engineSiblingFiles(request({ ...echoEngine({ files: [] }), NITPICKER_STRUCTURE_ENGINE: 'off' })),
+      engineSiblingFiles(request(echoEngine({ handBack: 'nested repository' }))),
+    ).toBeUndefined();
+    expect(
+      engineSiblingFiles(
+        request({ ...echoEngine({ files: [] }), NITPICKER_STRUCTURE_ENGINE: 'off' }),
+      ),
     ).toBeUndefined();
     expect(engineSiblingFiles(request(echoEngine({ files: [] }, 1)))).toBeUndefined();
   });
@@ -126,8 +133,16 @@ describe.runIf(hasEngine)('sibling files from the engine', () => {
     const given = request({ NITPICKER_IMPORT_SCANS: path.join(root, 'scans') });
     const { projectRoot, roots, packages: all, options, environment } = given;
     const files = codeFilesUnder(roots, { excludedGlobs: GLOBS }, projectRoot);
-    const expected = relevantSiblingFiles({ projectRoot, files, packages: all, options, environment });
+    const expected = relevantSiblingFiles({
+      projectRoot,
+      files,
+      packages: all,
+      options,
+      environment,
+    });
     expect(expected.length).toBeGreaterThan(3);
-    expect(engineSiblingFiles({ ...given, environment: { ...process.env, ...environment } })).toEqual(expected);
+    expect(
+      engineSiblingFiles({ ...given, environment: { ...process.env, ...environment } }),
+    ).toEqual(expected);
   });
 });

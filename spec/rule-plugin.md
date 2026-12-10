@@ -1,4 +1,4 @@
-# Rule plugin interface 1.0
+# Rule plugin interface 1.1
 
 A rule plugin is a WebAssembly module that holds the logic of one custom rule: counting, loops over siblings or
 members, arithmetic, anything the declarative rule format leaves out on purpose. The rule file still decides which
@@ -15,7 +15,7 @@ between the engine and a plugin. The interface itself, with a line on each funct
   and with Go through TinyGo's `wasm-unknown` target and `wit-bindgen-go`; see
   [the plugin guide](../docs/custom-rules/plugins.md) and `engine/tests/fixtures/plugins/`. Components
   (`wasm-tools component new` output) and toolchains that only emit components or WASI programs are not accepted
-  in 1.0.
+  in 1.x.
 - It **imports** only functions of the interface, from modules named `nitpicker:rule/<interface>@<version>`
   (`tree`, `source`, `typescript`, `java`). Any other import, WASI included, is refused at load, so a plugin has
   no files, network, clock, randomness or environment.
@@ -31,6 +31,11 @@ The version is in every import module and in the export name, as `wit-bindgen` w
 plugin built for another major version, naming both versions. A plugin built for a newer minor version loads as
 long as it only calls functions this engine has; otherwise the load error names the first missing function. Within
 a major version functions are only added, never changed or removed.
+
+| Version | Added |
+| --- | --- |
+| 1.0 | The interface. |
+| 1.1 | `tree.descendants`: a subtree in one call. |
 
 ## Calls
 
@@ -48,6 +53,13 @@ fill `$NAME` in the rule's message, or an error text, which stops the plugin on 
   typescript-eslint ESTree shape for TypeScript and JavaScript (`child` and `field` read node fields, `attribute`
   reads scalar fields such as `operator` or `computed`), and PMD 7's Java tree for Java (no fields; `attribute`
   reads PMD attributes such as `Name` or `Static`). `children` and the sibling functions go in source order.
+- `descendants(n, kinds, stop-at)` (1.1) finds the nodes under `n` of the `kinds` asked for (every kind when the
+  list is empty), each with its kind, in one call, in source order with each node before the nodes under it. It
+  does not enter nodes of the `stop-at` kinds (they are listed when their kind is asked for), so "the `return`
+  statements of this function, not of functions nested in it" is one host call instead of a `children` and a
+  `kind` call per node, and the plugin does not loop over the nodes it does not want. It costs 32 units of fuel
+  per node it looks at, besides the bytes it reads and writes and the length of
+  the names it is given.
 - `place` gives byte offsets, and lines and columns from 1 with columns in UTF-16 units, as custom rule findings
   give them.
 - `typescript.imported-as` and `typescript.declaration` give the answers the `imports:` matcher uses: the module
@@ -62,7 +74,8 @@ fill `$NAME` in the rule's message, or an error text, which stops the plugin on 
 It cannot change the file, report on another file, or see another file. The engine may reuse an instance for
 many calls on one file, so a plugin must not let one call's result depend on an earlier call; caching name numbers
 is fine. One call returns at most 10,000 reports and 1 MiB of capture text (each capture counting 16 bytes more),
-and a string passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are outside 1.0.
+and a string or list passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are
+outside 1.x.
 
 ## Rule files and limits
 
@@ -74,16 +87,18 @@ message first, then one the `match` captured. A plugin rule has no `report:` key
 every plugin a rule names and gives a problem at the `plugin:` key when the file is missing, larger than 32 MiB,
 not a module, or built for another major version.
 
-Each plugin is compiled once per run, and each rule gets a fresh instance of it for each file it runs on, so
-nothing a plugin keeps from one file reaches another. Every call gets at most 100,000,000 units of fuel (about one
+Each plugin is compiled once per run, and each rule gets a fresh instance of it for each file it runs on, so nothing
+a plugin keeps from one file reaches another. (Resetting a kept instance instead was measured in
+[#3483](https://github.com/jhonDoe15/nitpicker/issues/3483) and was slower: allocators grow memory on each file, and
+copying a whole memory back costs more than a new one.) Every call gets at most 100,000,000 units of fuel (about one
 per WebAssembly instruction; a host call costs 64 units plus one per byte or node it reads, scans or writes), and
-all calls of one rule on one file together get 1,000,000,000, of which the start function and `_initialize`
-together may burn one call's fuel. An instance may grow
-its memory to 64 MiB and its tables to 100,000 entries, and modules past wasmi's strict limits (such as more than
-10,000 functions) do not load. A plugin that traps, runs out of fuel or memory, or does not start stops on that
-file: its findings there are taken back and the file gets one `!custom/<id>` row that says why. The other files
-still run; once a plugin has stopped on 5 files of a run it is not started again, and each later file gets a row
-that says so. The `plugin:` path is relative to the rule file; an absolute path is a problem.
+all calls of one rule on one file together get 1,000,000,000, of which the start function and `_initialize` together
+may burn one call's fuel. An instance may grow its memory to 64 MiB and its tables to 100,000 entries, and modules
+past wasmi's strict limits (such as more than 10,000 functions) do not load. A plugin that traps, runs out of fuel
+or memory, or does not start stops on that file: its findings there are taken back and the file gets one
+`!custom/<id>` row that says why. The other files still run; once a plugin has stopped on 5 files of a run it is not
+started again, and each later file gets a row that says so. The `plugin:` path is relative to the rule file; an
+absolute path is a problem.
 
 ## Engine side
 

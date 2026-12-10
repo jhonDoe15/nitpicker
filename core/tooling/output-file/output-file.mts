@@ -26,6 +26,7 @@ type CaptureOptions = {
 };
 type OutputFile = {
   readonly directory: string;
+  readonly file: string;
   readonly descriptor: number;
   readonly size: () => number;
   readonly read: (encoding?: ReadEncoding, limit?: number) => Buffer | string;
@@ -63,15 +64,17 @@ function readDescriptor(descriptor: number, limit: number): Buffer {
   return buffer.subarray(0, read);
 }
 
-export function openOutputFile(): OutputFile {
+export function openOutputFile(sharing: 'shared' | 'private' = 'private'): OutputFile {
   const directory = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-output-')));
-  const descriptor = openSync(path.join(directory, 'stdout'), 'w+');
+  const file = path.join(directory, 'stdout');
+  const descriptor = openSync(file, 'w+');
   const state = { open: true };
-  if (process.platform !== 'win32') {
+  if (process.platform !== 'win32' && sharing === 'private') {
     removeDirectory(directory);
   }
   return {
     directory,
+    file,
     descriptor,
     size: () => fstatSync(descriptor).size,
     read(encoding, limit = Number.POSITIVE_INFINITY) {

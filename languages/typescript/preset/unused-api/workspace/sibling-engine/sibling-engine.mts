@@ -52,7 +52,11 @@ function filesOf(answer: unknown): string[] | undefined {
   return texts.every((file) => file !== undefined) ? texts : undefined;
 }
 
-function answerIn(folder: string, binary: string, request: EngineSiblingRequest): string[] | undefined {
+function answerIn(
+  folder: string,
+  binary: string,
+  request: EngineSiblingRequest,
+): string[] | undefined {
   const requestFile = path.join(folder, 'request.json');
   const out = path.join(folder, 'out.json');
   writeFileSync(requestFile, requestText(request));
@@ -61,7 +65,10 @@ function answerIn(folder: string, binary: string, request: EngineSiblingRequest)
     timeoutMs: TIME_LIMIT_MS,
   });
   if (status !== 0) {
-    checkNotRequired(request.environment, `${COMMAND} ended with status ${String(status)}: ${stderr.trim()}`);
+    checkNotRequired(
+      request.environment,
+      `${COMMAND} ended with status ${String(status)}: ${stderr.trim()}`,
+    );
     return undefined;
   }
   return readAnswer(out, request.environment);

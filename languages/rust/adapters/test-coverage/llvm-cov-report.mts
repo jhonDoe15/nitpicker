@@ -42,7 +42,14 @@ function regionOf([line = 0, column = 0, endLine = 0, endColumn = 0, count = 0]:
   return { line, column, endLine, endColumn, count };
 }
 
-function branchOf([line = 0, column = 0, endLine = 0, endColumn = 0, trueCount = 0, falseCount = 0]: number[]): BranchRegion {
+function branchOf([
+  line = 0,
+  column = 0,
+  endLine = 0,
+  endColumn = 0,
+  trueCount = 0,
+  falseCount = 0,
+]: number[]): BranchRegion {
   return { line, column, endLine, endColumn, trueCount, falseCount };
 }
 
@@ -63,8 +70,8 @@ function recordOf(projectRoot: string, entry: unknown): Record | undefined {
   const count = fieldOf(entry, 'count');
   return {
     file,
-    start: Math.min(...regions.map(({ line }) => line)),
-    end: Math.max(...regions.map(({ endLine }) => endLine)),
+    start: regions.reduce((least, { line }) => Math.min(least, line), Infinity),
+    end: regions.reduce((most, { endLine }) => Math.max(most, endLine), -Infinity),
     count: typeof count === 'number' ? count : 0,
     regions,
     branches,
@@ -89,24 +96,51 @@ function summed<Entry extends Omit<Region, 'count'>>(
 }
 
 function mergedRecords(records: readonly Record[]): Record[] {
-  const groups = Map.groupBy(records, ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`);
-  return [...groups.values()].map((group) => {
+  const groups = Map.groupBy(
+    records,
+    ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`,
+  );
+  return [...groups.values()].flatMap((group) => {
     const [first] = group;
+    if (first === undefined) {
+      return [];
+    }
     return {
-      ...(first as Record),
+      ...first,
       count: group.reduce((sum, { count }) => sum + count, 0),
-      regions: summed(group.flatMap(({ regions }) => regions), (left, right) => ({ ...left, count: left.count + right.count })),
-      branches: summed(group.flatMap(({ branches }) => branches), (left, right) => ({
-        ...left,
-        trueCount: left.trueCount + right.trueCount,
-        falseCount: left.falseCount + right.falseCount,
-      })),
+      regions: summed(
+        group.flatMap(({ regions }) => regions),
+        (left, right) => ({ ...left, count: left.count + right.count }),
+      ),
+      branches: summed(
+        group.flatMap(({ branches }) => branches),
+        (left, right) => ({
+          ...left,
+          trueCount: left.trueCount + right.trueCount,
+          falseCount: left.falseCount + right.falseCount,
+        }),
+      ),
     };
   });
 }
 
 function contains(outer: Record, inner: Record): boolean {
-  return outer !== inner && outer.file === inner.file && outer.start <= inner.start && inner.end <= outer.end;
+  return (
+    outer !== inner &&
+    outer.file === inner.file &&
+    outer.start <= inner.start &&
+    inner.end <= outer.end
+  );
+}
+
+function holderOf(named: readonly Record[], record: Record): Record | undefined {
+  return named.reduce<Record | undefined>(
+    (innermost, fn) =>
+      contains(fn, record) && (innermost === undefined || fn.start >= innermost.start)
+        ? fn
+        : innermost,
+    undefined,
+  );
 }
 
 /**
@@ -131,14 +165,9 @@ export function coveredFunctions(
     ]),
   );
   const named = records.filter((record) => names.get(record) !== undefined);
-  const holder = (record: Record) =>
-    named
-      .filter((fn) => contains(fn, record))
-      .toSorted((left, right) => left.start - right.start)
-      .at(-1);
   const folded = records.filter((record) => names.get(record) === undefined);
   return named.map((fn) => {
-    const inner = folded.filter((record) => holder(record) === fn);
+    const inner = folded.filter((record) => holderOf(named, record) === fn);
     return {
       ...fn,
       name: names.get(fn) ?? '',

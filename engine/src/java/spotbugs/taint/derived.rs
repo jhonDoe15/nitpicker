@@ -5,7 +5,9 @@
 use crate::engine::source::Up;
 use super::calls::{Key, Site};
 use super::flow::{Flow, Mode, Shared};
-use super::{Level, THIS};
+use super::injection;
+use super::servlet;
+use super::{Level, THIS, Value};
 use crate::engine::finding::Finding;
 use crate::java::types::project::JavaProject;
 use crate::java::spotbugs::nulls::Elsewhere;
@@ -16,6 +18,7 @@ use tree_sitter::Node;
 /// A finding whose value comes from parameters of its method, waiting for the calls of the run.
 pub struct Waiting {
     pub method: Key,
+    pub pattern: &'static str,
     pub params: u64,
     pub level: Level,
     pub finding: Finding,
@@ -31,12 +34,12 @@ pub struct Body {
     pub parameters: Option<(usize, usize, u16)>,
 }
 
-/// Findings that parameters reach, and the calls of the run with the method making each. Calls made in
-/// anonymous classes are not kept: they do not count.
+/// Findings that parameters reach, and the calls of the run with the method making each and whether its class
+/// holds a servlet response (`servlet.rs`). Calls made in anonymous classes are not kept: they do not count.
 #[derive(Default)]
 pub struct Derived {
     pub waiting: Mutex<Vec<Waiting>>,
-    pub sites: Mutex<Vec<(Option<Key>, Site)>>,
+    pub sites: Mutex<Vec<(Option<Key>, Site, bool)>>,
     pub bodies: Mutex<Vec<Body>>,
     /// The bodies not worked out yet that call each method of the run.
     pub callers: Mutex<HashMap<Key, Vec<usize>>>,
@@ -46,13 +49,19 @@ pub struct Derived {
 /// nothing is known about (`None`), then safe, unknown and tainted values.
 type Handed = Option<Level>;
 
-/// What each parameter is handed by the calls of the run, worked out until nothing changes.
-fn parameters(sites: &[(Option<Key>, Site)]) -> HashMap<(Key, usize), Handed> {
+/// What each parameter is handed by the calls of the run, worked out until nothing changes. A value with a tag in
+/// `guard` counts as safe, though it still comes from the parameters it comes from. With `answering`, only the calls
+/// made in classes that hold a servlet response count.
+fn parameters(sites: &[(Option<Key>, Site, bool)], guard: u8, answering: bool) -> HashMap<(Key, usize), Handed> {
     let mut levels: HashMap<(Key, usize), Handed> = HashMap::new();
     loop {
         let mut next: HashMap<(Key, usize), Handed> = HashMap::new();
-        for (caller, site) in sites {
+        for (caller, site, answers) in sites {
+            if answering && !answers {
+                continue;
+            }
             for (position, argument) in site.arguments.iter().enumerate() {
+                let argument = if argument.tags & guard != 0 { Value { level: Level::Safe, ..*argument } } else { *argument };
                 let params = argument.params & !THIS;
                 let mut handed = if params == 0 || argument.level > Level::Safe { Some(argument.level) } else { None };
                 if argument.params & THIS != 0 {
@@ -83,17 +92,20 @@ fn find<'a>(root: Node<'a>, (start, end, kind): (usize, usize, u16)) -> Option<N
 
 impl Derived {
     /// Works out a body noted earlier and keeps the calls it makes.
-    fn work(&self, project: &JavaProject, elsewhere: &Elsewhere, body: &Body) {
+    fn work(&self, project: &JavaProject, elsewhere: &Elsewhere, body: &Body, answering: &mut HashMap<String, bool>) {
+        let known = answering.get(&body.own).copied();
         let found = elsewhere.within(project, &body.file, |other| {
             let root = other.file.tree.root_node();
             let node = find(root, body.at)?;
             let parameters = body.parameters.and_then(|at| find(root, at));
             let shared = Shared::new(other);
             let flow = Flow::new(&shared, &body.own, node, parameters, Mode::Report).run();
-            Some(flow.sites)
+            let answers = known.unwrap_or_else(|| other.classes.get(&body.own).is_some_and(|class| servlet::answers(other, *class)));
+            Some((flow.sites, answers))
         });
-        if let (Some(Some(sites)), Ok(mut known)) = (found, self.sites.lock()) {
-            known.extend(sites.into_iter().map(|site| (body.method.clone(), site)));
+        if let (Some(Some((sites, answers))), Ok(mut known)) = (found, self.sites.lock()) {
+            answering.insert(body.own.clone(), answers);
+            known.extend(sites.into_iter().map(|site| (body.method.clone(), site, answers)));
         }
     }
 
@@ -104,17 +116,18 @@ impl Derived {
         let mut pending: Vec<Key> = waiting.iter().map(|waiting| waiting.method.clone()).collect();
         let mut asked: HashSet<Key> = HashSet::new();
         let mut worked: HashSet<usize> = HashSet::new();
+        let mut answering: HashMap<String, bool> = HashMap::new();
         while let Some(method) = pending.pop() {
             if !asked.insert(method.clone()) {
                 continue;
             }
             for body in callers.get(&method).into_iter().flatten().copied() {
                 if worked.insert(body) {
-                    self.work(project, elsewhere, &bodies[body]);
+                    self.work(project, elsewhere, &bodies[body], &mut answering);
                 }
             }
             let Ok(sites) = self.sites.lock() else { return };
-            for (caller, site) in sites.iter() {
+            for (caller, site, _) in sites.iter() {
                 let passes = site.callee == method && site.arguments.iter().any(|argument| argument.params & !THIS != 0);
                 pending.extend(caller.iter().filter(|_| passes).cloned());
             }
@@ -128,12 +141,13 @@ impl Derived {
         }
         self.reach(project, elsewhere, &waiting);
         let Ok(sites) = self.sites.lock() else { return };
-        let levels = parameters(&sites);
-        for Waiting { method, params, level, mut finding } in waiting.drain(..) {
-            let handed = (0..63).filter(|bit| params & (1 << bit) != 0).map(|bit| levels.get(&(method.clone(), bit)).copied().flatten().unwrap_or(Level::Unknown));
-            let level = handed.fold(level, Level::max);
-            if level != Level::Safe {
-                finding.priority = Some(if level == Level::Tainted { 1 } else { 2 });
+        let mut levels: HashMap<(u8, bool), HashMap<(Key, usize), Handed>> = HashMap::new();
+        for Waiting { method, pattern, params, level, mut finding } in waiting.drain(..) {
+            let (guard, answering) = (injection::guard(pattern), injection::answering(pattern));
+            let known = levels.entry((guard, answering)).or_insert_with(|| parameters(&sites, guard, answering));
+            let handed = (0..63).filter(|bit| params & (1 << bit) != 0).map(|bit| known.get(&(method.clone(), bit)).copied().flatten().unwrap_or(Level::Unknown));
+            if let Some(priority) = injection::priority(pattern, handed.fold(level, Level::max)) {
+                finding.priority = Some(priority);
                 out.push(finding);
             }
         }

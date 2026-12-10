@@ -1,5 +1,5 @@
 /// The interface between the nitpicker engine and a WebAssembly rule plugin. See spec/rule-plugin.md.
-package nitpicker:rule@1.0.0;
+package nitpicker:rule@1.1.0;
 
 /// The tree of the file being checked, read through node handles. A handle that names no node of the file, or a
 /// name number `name-of` never gave, stops the plugin on that file.
@@ -31,6 +31,10 @@ interface tree {
   parent: func(n: node) -> option<node>;
   /// The nodes directly under this one, in source order.
   children: func(n: node) -> list<node>;
+  /// The nodes under this one of the kinds asked for (any kind when the list is empty), each with its kind, in
+  /// source order (each node before the nodes under it), in one call. Nodes of the `stop-at` kinds are not entered;
+  /// they are listed themselves when their kind is asked for. Since 1.1.
+  descendants: func(n: node, kinds: list<name>, stop-at: list<name>) -> list<tuple<node, name>>;
   /// The next child of the parent in source order.
   next-sibling: func(n: node) -> option<node>;
   /// The previous child of the parent in source order.

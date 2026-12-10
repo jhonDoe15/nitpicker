@@ -25,17 +25,9 @@ fn names() -> &'static Names {
     })
 }
 
-/// The `return` statements under `node`, leaving out nested functions.
-fn returns(names: &Names, node: Node, found: &mut Vec<Node>) {
-    for child in tree::children(node) {
-        let kind = tree::kind(child);
-        if kind == names.return_statement {
-            found.push(child);
-        }
-        if !names.functions.contains(&kind) {
-            returns(names, child, found);
-        }
-    }
+/// The `return` statements under `node`, leaving out nested functions: one host call finds them all.
+fn returns(names: &Names, node: Node) -> Vec<Node> {
+    tree::descendants(node, &[names.return_statement], &names.functions).into_iter().map(|(statement, _)| statement).collect()
 }
 
 struct Plugin;
@@ -44,8 +36,10 @@ impl Guest for Plugin {
     fn check(function: Node) -> Result<Vec<Report>, String> {
         let names = names();
         let Some(body) = tree::child(function, names.body) else { return Ok(Vec::new()) };
-        let mut found = Vec::new();
-        returns(names, body, &mut found);
+        let found = returns(names, body);
+        if found.len() <= MOST {
+            return Ok(Vec::new());
+        }
         let last = tree::field(body, names.body).last().copied();
         let early = found.iter().filter(|statement| Some(**statement) != last).count();
         if early <= MOST {
