@@ -14,4 +14,4 @@ def report(run):
         run()
     except ValueError:
         logger.exception("Failed", exc_info=False)
-        raise
+        return run.fallback()
