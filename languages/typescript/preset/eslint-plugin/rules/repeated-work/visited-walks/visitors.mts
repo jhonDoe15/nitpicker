@@ -56,7 +56,7 @@ function isVisitorObject(object: TSESTree.ObjectExpression): boolean {
   );
 }
 
-function typeName(node: TSESTree.Node | null | undefined): string | undefined {
+function typeName(node: TSESTree.Node | undefined): string | undefined {
   if (node?.type === AST_NODE_TYPES.Identifier) {
     return node.name;
   }
@@ -78,7 +78,10 @@ function isVisitorClassMethod(fn: FunctionNode): boolean {
   ) {
     return false;
   }
-  const types = [owner.superClass, ...owner.implements.map((clause) => clause.expression)];
+  const types = [
+    owner.superClass ?? undefined,
+    ...owner.implements.map((clause) => clause.expression),
+  ];
   return types.some((type) => VISITOR_TYPE.test(typeName(type) ?? ''));
 }
 

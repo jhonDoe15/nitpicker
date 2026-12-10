@@ -27,6 +27,10 @@ function project() {
   return { root, directory };
 }
 
+function unexpectedWarning(text: string): void {
+  throw new Error(`unexpected warning: ${text}`);
+}
+
 function realEslint(root: string): ESLint {
   return new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'eslint.config.mjs') });
 }
@@ -62,6 +66,7 @@ describe('serve', () => {
       },
       replay: (files, pass) =>
         Promise.resolve(files.length > 1 ? path.join(pass, 'replay.jsonl') : undefined),
+      warn: unexpectedWarning,
     };
     const served = serve(worker);
 
@@ -82,7 +87,7 @@ describe('serve', () => {
 
   it('runs the pass in JavaScript when the replay fails, and reports a lint crash', async () => {
     const { root, directory } = project();
-    const written = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const warnings: string[] = [];
     const bare = new Error('bare');
     Reflect.deleteProperty(bare, 'stack');
     const failures: (() => Promise<ESLint.LintResult[]>)[] = [
@@ -105,6 +110,9 @@ describe('serve', () => {
         },
       },
       replay: () => Promise.reject(new Error('engine crashed')),
+      warn: (text) => {
+        warnings.push(text);
+      },
     };
     const served = serve(worker);
 
@@ -128,8 +136,11 @@ describe('serve', () => {
       ['Oops! Something went wrong! :(', '', 'not an error'],
     ]);
     expect([linted.status, ruleIdsOf(linted.stdout)]).toEqual([1, [['no-var']]]);
-    expect(written).toHaveBeenCalledWith(
-      'The engine replay failed, so this pass runs every rule in JavaScript: Error: engine crashed\n',
+    expect(warnings).toEqual(
+      [...crashes, linted].map(
+        () =>
+          'The engine replay failed, so this pass runs every rule in JavaScript: Error: engine crashed\n',
+      ),
     );
   });
 
@@ -143,6 +154,7 @@ describe('serve', () => {
         rmSync(directory, { recursive: true });
         return Promise.resolve(undefined);
       },
+      warn: unexpectedWarning,
     };
     writeAtomically(requestPath(directory, 'gone'), { files: ['a.js'] });
 
@@ -154,16 +166,23 @@ describe('serve', () => {
 describe('workerOf', () => {
   it('reads the folder, the config and the owner from the command line', () => {
     const root = scratchTree({ 'eslint.config.mjs': CONFIG });
-    const worker = workerOf(['folder', 'eslint.config.mjs', '42'], root, {
-      NITPICKER_ENGINE: 'off',
-    });
+    const worker = workerOf(
+      ['folder', 'eslint.config.mjs', '42'],
+      root,
+      { NITPICKER_ENGINE: 'off' },
+      unexpectedWarning,
+    );
 
-    expect([worker.directory, worker.owner]).toEqual(['folder', 42]);
+    expect([worker.directory, worker.owner, worker.warn]).toEqual([
+      'folder',
+      42,
+      unexpectedWarning,
+    ]);
   });
   it('refuses an empty command line, which names no config', () => {
     const root = scratchTree({ 'eslint.config.mjs': CONFIG });
 
-    expect(() => workerOf([], root, { NITPICKER_ENGINE: 'off' })).toThrow(
+    expect(() => workerOf([], root, { NITPICKER_ENGINE: 'off' }, unexpectedWarning)).toThrow(
       "'overrideConfigFile' must be a non-empty string, null, or true.",
     );
   });

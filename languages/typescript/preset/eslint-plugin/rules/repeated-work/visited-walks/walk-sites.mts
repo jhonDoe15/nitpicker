@@ -9,32 +9,56 @@ function isNameSlot(node: TSESTree.Node, key: string): boolean {
   );
 }
 
-export function nodesUnder(root: TSESTree.Node, intoFunctions: boolean): TSESTree.Node[] {
-  const found: TSESTree.Node[] = [];
-  const pending: TSESTree.Node[] = [root];
-  for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
-    found.push(current);
-    if (current === root || intoFunctions || !isFunction(current)) {
-      pending.push(...childrenExcept(current, isNameSlot).reverse());
+function walked(root: TSESTree.Node, descends: (node: TSESTree.Node) => boolean): TSESTree.Node[] {
+  const found: TSESTree.Node[] = [root];
+  for (const current of found) {
+    const children =
+      current === root || descends(current) ? childrenExcept(current, isNameSlot) : [];
+    for (const child of children) {
+      found.push(child);
     }
   }
   return found;
 }
 
-export function stripped(node: TSESTree.Node): TSESTree.Node {
-  switch (node.type) {
-    case AST_NODE_TYPES.ChainExpression:
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSNonNullExpression:
-    case AST_NODE_TYPES.TSSatisfiesExpression:
-    case AST_NODE_TYPES.TSTypeAssertion:
-      return stripped(node.expression);
-    default:
-      return node;
-  }
+export function nodesUnder(root: TSESTree.Node): TSESTree.Node[] {
+  return walked(root, () => true);
 }
 
-export function isName(node: TSESTree.Node | null | undefined, name: string): boolean {
+export function nodesOutsideFunctions(root: TSESTree.Node): TSESTree.Node[] {
+  return walked(root, (node) => !isFunction(node));
+}
+
+const WRAPPERS: ReadonlySet<string> = new Set([
+  AST_NODE_TYPES.ChainExpression,
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSTypeAssertion,
+]);
+
+type Wrapper =
+  | TSESTree.ChainExpression
+  | TSESTree.TSAsExpression
+  | TSESTree.TSNonNullExpression
+  | TSESTree.TSSatisfiesExpression
+  | TSESTree.TSTypeAssertion;
+
+function isWrapper(node: TSESTree.Node): node is Wrapper {
+  return WRAPPERS.has(node.type);
+}
+
+export function stripped(node: TSESTree.Node): TSESTree.Node {
+  const layers: TSESTree.Node[] = [node];
+  for (const layer of layers) {
+    if (isWrapper(layer)) {
+      layers.push(layer.expression);
+    }
+  }
+  return layers.at(-1) ?? node;
+}
+
+export function isName(node: TSESTree.Node | undefined, name: string): boolean {
   return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
 }
 

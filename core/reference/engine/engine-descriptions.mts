@@ -77,7 +77,7 @@ function oneLine(summary: string): string {
 }
 
 function ownLanguage(table: EngineDescriptionTable): string {
-  return table === 'typescript' ? 'typescript' : 'java';
+  return table === 'typescript' ? table : 'java';
 }
 
 export function describe(
@@ -128,7 +128,8 @@ export function refreshedTable(
 export function writeEngineDescriptions(sources: DescriptionSources): void {
   for (const table of ENGINE_DESCRIPTION_TABLES) {
     const file = tableFile(table);
-    writeFileSync(file, refreshedTable(table, readFileSync(file, 'utf8'), sources));
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
+    writeFileSync(file, refreshedTable(table, text, sources));
   }
 }
 

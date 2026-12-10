@@ -224,9 +224,13 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.allow-bundler-env=false',
       'no-service-locator.root-file=true',
     ]);
-    expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toContain(
+    expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toEqual([
+      'no-branch-in-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
       'no-service-locator.root-file=false',
-    );
+    ]);
     expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
       'no-branch-in-composition-root.composition-root=true',
       'no-process-access-outside-composition-root.composition-root=true',

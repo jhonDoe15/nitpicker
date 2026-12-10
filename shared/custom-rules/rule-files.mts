@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { parse } from 'yaml';
+import { parseDocument } from 'yaml';
 import { appendAll } from '../lists/lists.mts';
 import { fieldOf } from '../values/readers.mts';
 import { containedPath } from '../paths/contained-path.mts';
@@ -90,17 +90,16 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
-/** The text of a rule file's top-level `plugin` key, read as the engine reads it; none when it has none. */
 function writtenPlugin(text: string): string {
-  try {
-    const plugin: unknown = fieldOf(parse(text), 'plugin');
-    return typeof plugin === 'string' ? plugin.trim() : '';
-  } catch {
+  const document = parseDocument(text);
+  if (document.errors.length > 0) {
     return '';
   }
+  const value: unknown = document.toJS();
+  const plugin = fieldOf(value, 'plugin');
+  return typeof plugin === 'string' ? plugin.trim() : '';
 }
 
-/** The plugin a rule file names with its top-level `plugin:` key, as a project path, if it names one. */
 function pluginOf(projectRoot: string, ruleFile: string): string | undefined {
   const absolute = inside(projectRoot, ruleFile);
   if (!existsSync(absolute)) {

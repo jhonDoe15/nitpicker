@@ -62,12 +62,14 @@ export function rootFileMatcher(
   };
 }
 
+function optionOf(options: unknown, key: string): unknown {
+  return typeof options === 'object' && options !== null ? Reflect.get(options, key) : undefined;
+}
+
 export function isRootFile(fileName: string, options: readonly unknown[]): boolean {
   const [first] = options;
-  const read = (key: string): unknown =>
-    typeof first === 'object' && first !== null ? Reflect.get(first, key) : undefined;
-  const pattern = read('compositionRootPattern');
-  const entryPoints = read('entryPoints');
+  const pattern = optionOf(first, 'compositionRootPattern');
+  const entryPoints = optionOf(first, 'entryPoints');
   return rootFileMatcher({
     ...(typeof pattern === 'string' ? { compositionRootPattern: pattern } : {}),
     ...(Array.isArray(entryPoints)
