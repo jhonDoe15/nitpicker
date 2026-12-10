@@ -32,7 +32,7 @@ const bareRule: Rule.RuleModule = {
   create: (context) => ({
     Program(node) {
       const descriptor: object = { node };
-      Reflect.apply(context.report, context, [descriptor]);
+      Reflect.apply(context.report.bind(context), undefined, [descriptor]);
     },
   }),
 };

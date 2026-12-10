@@ -15,6 +15,8 @@ const CRUISER_ROOT = path.join(PACKAGE_ROOT, 'node_modules', 'dependency-cruiser
 const cruiser = cruiserAt(CRUISER_ROOT);
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-steps-')));
 const startDirectory = process.cwd();
+const checkout = path.join(root, 'checkout');
+const HERMETIC = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 const NO_CALL = 'dependency-cruiser no longer exports a function the graph entry calls';
 const WEBPACK_FILE = 'webpack.config.cjs';
 const RULES =
@@ -30,7 +32,7 @@ writeFileTree(root, {
   '.babelrc.json': '{}\n',
   [WEBPACK_FILE]: [
     'module.exports = (env, args) => ({',
-    '  resolve: { alias: { shown: `${String(env)}-${String(args)}` } },',
+    "  resolve: { alias: { shown: String(env) + '-' + String(args) } },",
     '});',
   ],
   'src/a.ts': "import { b } from './b';\nexport const a = b;\n",
@@ -51,6 +53,9 @@ writeFileTree(root, {
 
 beforeAll(() => {
   process.chdir(root);
+  writeFileTree(checkout, { 'src/a.ts': 'export const a = 1;\n' });
+  execFileSync('git', ['init', '--quiet'], { cwd: checkout, env: HERMETIC, timeout: 10_000 });
+  execFileSync('git', ['add', '.'], { cwd: checkout, env: HERMETIC, timeout: 10_000 });
 });
 
 afterAll(() => {
@@ -162,10 +167,6 @@ describe('graph entry steps', () => {
   });
 
   it('hands the entry a tree seed only for a project in a git checkout', () => {
-    const checkout = path.join(root, 'checkout');
-    writeFileTree(checkout, { 'src/a.ts': 'export const a = 1;\n' });
-    execFileSync('git', ['init', '--quiet'], { cwd: checkout });
-    execFileSync('git', ['add', '.'], { cwd: checkout });
     const seedOf = (projectRoot: string) =>
       withGraphRequest({ ...request('base.mjs', ['src']), projectRoot }, (spawnArguments) => {
         const sent: unknown = JSON.parse(readFileSync(String(spawnArguments.at(-1)), 'utf8'));

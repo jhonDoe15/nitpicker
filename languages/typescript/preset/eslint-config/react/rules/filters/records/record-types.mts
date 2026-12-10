@@ -4,6 +4,7 @@ import { lastOf } from '../../../../../../../../shared/lists/lists.mts';
 import { chainOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
 
 type Node = TSESTree.Node;
+type Callback = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
 type TypeNode = TSESTree.TypeNode;
 type Program = TSESTree.Program;
 type Declaration = TSESTree.TSTypeAliasDeclaration | TSESTree.TSInterfaceDeclaration;
@@ -226,10 +227,10 @@ export function callbackOf(array: TSESTree.ArrayExpression): Node | undefined {
   return body?.type === AST_NODE_TYPES.BlockStatement ? body.parent : undefined;
 }
 
-function isCallbackArgument(
-  callback: TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression,
-): boolean {
+function isCallbackArgument(callback: Node | undefined): callback is Callback {
   return (
+    (callback?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+      callback?.type === AST_NODE_TYPES.FunctionExpression) &&
     callback.parent.type === AST_NODE_TYPES.CallExpression &&
     callback.parent.arguments.includes(callback) &&
     !isJsxChild(callback.parent)
@@ -238,12 +239,7 @@ function isCallbackArgument(
 
 function returnsTuples(program: Program, array: TSESTree.ArrayExpression): boolean {
   const callback = callbackOf(array);
-  return (
-    (callback?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-      callback?.type === AST_NODE_TYPES.FunctionExpression) &&
-    isCallbackArgument(callback) &&
-    isTupleType(program, callback.returnType?.typeAnnotation)
-  );
+  return isCallbackArgument(callback) && isTupleType(program, callback.returnType?.typeAnnotation);
 }
 
 function programNode(program: unknown): Program {
