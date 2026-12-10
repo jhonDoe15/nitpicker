@@ -15,6 +15,7 @@ handler-entity-type	eslint/nitpicker/handler-entity-type	Keep ORM entities out o
 hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.
 hover-test-needs-keyboard	eslint/nitpicker/hover-test-needs-keyboard	Require a keyboard test in every component test file that hovers.
 integration-test-uses-approved-harness	eslint/nitpicker/integration-test-uses-approved-harness	Require integration tests to execute an approved production harness.
+naming-convention	eslint/nitpicker/naming-convention	Enforce the naming formats of variables, functions, parameters, types and members.
 no-accumulating-group-spread	eslint/nitpicker/no-accumulating-group-spread	Disallow copying a whole group of a Map or object into a new array on every step of a loop.
 no-accumulating-spread	eslint/nitpicker/no-accumulating-spread	Disallow spreading a reduce accumulator or a loop accumulator into its own next value.
 no-accumulator-concat	eslint/nitpicker/no-accumulator-concat	Do not concatenate onto or copy an accumulator on every step of reduce or a loop.
@@ -107,6 +108,7 @@ no-lookup-per-element	eslint/nitpicker/no-lookup-per-element	Do not look up a da
 no-loop-invariant-copy	eslint/nitpicker/no-loop-invariant-copy	Disallow storing a full copy of a value that does not change in a loop on every pass of it.
 no-lossy-json-stringify	eslint/nitpicker/no-lossy-json-stringify	Report JSON.stringify of a value whose type holds a bigint, Map, Set or RegExp.
 no-lossy-utf8-decode	eslint/nitpicker/no-lossy-utf8-decode	Disallow decoding bytes to text with silent replacement where the text is parsed, compared or written back.
+no-magic-numbers	eslint/nitpicker/no-magic-numbers	Name numbers with a module-level constant instead of writing them inline.
 no-malformed-query-text	eslint/nitpicker/no-malformed-query-text	Report query text that is malformed once its literal parts are joined.
 no-many-to-many-cascade-remove	eslint/nitpicker/no-many-to-many-cascade-remove	Disallow cascading removes on many-to-many relations (TypeORM and MikroORM).
 no-mapped-copy-for-single-pass	eslint/nitpicker/no-mapped-copy-for-single-pass	Disallow mapping a list that grows with the input into a new array that is only walked once.
