@@ -3,6 +3,9 @@
 //! substitutions `$(…)` and `` `…` ``. An expansion's value is its own text; a substitution's script is kept with the
 //! word, as knip reads it after the commands. Anything else is refused, so the caller leaves the script to knip.
 use super::shell::Word;
+use substitution::substitution_end;
+
+mod substitution;
 
 /// Far below unbash's nesting limit (256) for `${` inside `${`.
 const MAX_PARAMETER_DEPTH: usize = 16;
@@ -95,7 +98,7 @@ pub(super) fn plain(c: char) -> bool {
 }
 
 /// A character kept as written inside quotes: a plain one, a line break or a tab.
-fn quoted_plain(c: char) -> bool {
+pub(super) fn quoted_plain(c: char) -> bool {
     plain(c) || c == '\n' || c == '\t'
 }
 
@@ -245,55 +248,4 @@ fn parameter_end(chars: &[char]) -> Option<usize> {
 
 fn name_start(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_'
-}
-
-/// Where the `)` closing a command substitution is in `chars` (its text after `$(`): quotes and `\` pairs are
-/// followed, so a `)` inside them does not close it; parentheses outside quotes, `#`, `$(`, `$\`, backquotes and line
-/// breaks outside quotes are refused.
-fn substitution_end(chars: &[char]) -> Option<usize> {
-    let mut at = 0;
-    while let Some(&c) = chars.get(at) {
-        match c {
-            ')' => return Some(at),
-            '(' | '#' | '`' => return None,
-            '\\' => {
-                chars.get(at + 1).copied().filter(|c| plain(*c))?;
-                at += 1;
-            }
-            '$' if matches!(chars.get(at + 1), Some('(' | '\\')) => return None,
-            '\'' => {
-                let close = chars[at + 1..].iter().position(|&c| c == '\'')?;
-                if !chars[at + 1..at + 1 + close].iter().copied().all(quoted_plain) {
-                    return None;
-                }
-                at += close + 1;
-            }
-            '"' => at += quoted_end(&chars[at + 1..])? + 1,
-            _ if !plain(c) => return None,
-            _ => {}
-        }
-        at += 1;
-    }
-    None
-}
-
-/// Where the closing `"` is in `chars` inside a command substitution: `\` pairs are skipped; `$(`, `${` and backquotes
-/// are refused.
-fn quoted_end(chars: &[char]) -> Option<usize> {
-    let mut at = 0;
-    while let Some(&c) = chars.get(at) {
-        match c {
-            '"' => return Some(at),
-            '\\' => {
-                chars.get(at + 1).copied().filter(|c| plain(*c))?;
-                at += 1;
-            }
-            '$' if matches!(chars.get(at + 1), Some('(' | '{')) => return None,
-            '`' => return None,
-            _ if !quoted_plain(c) => return None,
-            _ => {}
-        }
-        at += 1;
-    }
-    None
 }

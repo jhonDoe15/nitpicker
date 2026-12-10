@@ -211,8 +211,8 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
     );
     for refused in [
         "a\n;b",
-        "echo \"$(a \"$(b)\")\"",
-        "echo $(a $(b))",
+        "echo \"$(a \"${X}\")\"",
+        "echo $(a $((b)))",
         "echo ${X:-$(a)}",
         "echo $((1))",
         "x\\\ny",
@@ -395,6 +395,23 @@ fn reads_case_blocks_without_walking_them_like_knip() {
         "case x in ) a;; esac",
         "case x in a) if b; then c;; fi;; esac",
     ] {
+        assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
+    }
+}
+
+#[test]
+fn reads_multi_line_and_nested_command_substitutions_like_knip() {
+    let script = concat!(
+        "X=$(dirname $(which node)) tsx a.ts; echo \"$(\n  # a comment )\n  eslint \"(x)\" && ",
+        "(cd y && c8) )\" $(\nmocha\n)",
+    );
+    let answer = scripts(json!({ "a": script }), false);
+    assert_eq!(answer["pending"], json!([]));
+    let names = ["tsx", "echo", "dirname", "which", "eslint", "cd", "c8", "mocha"];
+    let mut expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
+    expected.insert(1, "deferResolveEntry:\"a.ts\"".to_string());
+    assert_eq!(specifiers(&answer, "inputs"), expected);
+    for refused in ["echo $(a <<E\nE\n)", "echo $((1))", "echo $(a <(b))", "echo $(a # b)", "echo $(a ((b)))"] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }
