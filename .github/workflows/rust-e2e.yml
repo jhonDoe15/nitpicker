@@ -84,11 +84,12 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt,llvm-tools-preview
           rustup default stable
+      # install-action's own latest cargo-llvm-cov and cargo-deny are too old for the preset: pin them.
       - name: Install cargo-llvm-cov, cargo-nextest, cargo-mutants, cargo-deny and cargo-machete
         if: env.SHARD_RUNS == 'true'
         uses: taiki-e/install-action@v2.77.0
         with:
-          tool: cargo-llvm-cov,cargo-nextest,cargo-mutants,cargo-deny,cargo-machete
+          tool: cargo-llvm-cov@0.9.4,cargo-nextest,cargo-mutants,cargo-deny@0.22.3,cargo-machete
       - run: npm ci
         if: env.SHARD_RUNS == 'true'
       - name: Write the test selection
