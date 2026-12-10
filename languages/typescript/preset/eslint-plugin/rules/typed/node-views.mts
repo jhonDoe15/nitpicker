@@ -85,6 +85,16 @@ export function nodeChildren(node: unknown): TSESTree.Node[] {
   return objectChildren(node).filter(isNode);
 }
 
+export function childrenExcept(
+  node: TSESTree.Node,
+  skipped: (node: TSESTree.Node, key: string) => boolean,
+): TSESTree.Node[] {
+  return Object.entries(node)
+    .filter(([key]) => key !== 'parent' && !skipped(node, key))
+    .flatMap(([, value]): unknown[] => (Array.isArray(value) ? value : [value]))
+    .filter(isNode);
+}
+
 export function nodesWithoutNested(
   root: TSESTree.Node,
   nested: ReadonlySet<string>,
