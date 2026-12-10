@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { nitpickerRules } from '../index.mts';
 import {
+  ENGINE_FIX_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
+  fixesOnEngine,
   isReactXRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
@@ -45,6 +48,18 @@ describe('requests for plugin rules on the engine', () => {
     expect(isReactXRuleOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+  });
+
+  it('fixes on the engine only engine rules whose JavaScript module offers fixes', () => {
+    for (const ruleId of ENGINE_FIX_RULES) {
+      const meta = nitpickerRules.rules[ruleId.replace('nitpicker/', '')]?.meta;
+
+      expect(runsOnEngine([ruleId, 'error']), ruleId).toBe(true);
+      expect(meta?.fixable !== undefined || meta?.hasSuggestions === true, ruleId).toBe(true);
+    }
+    expect(fixesOnEngine('nitpicker/no-comments')).toBe(true);
+    expect(fixesOnEngine('nitpicker/no-wasted-collection-step')).toBe(false);
+    expect(fixesOnEngine('nitpicker/require-http-timeout')).toBe(false);
   });
 
   it('knows which engine rules need types', () => {
