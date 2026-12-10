@@ -1,11 +1,16 @@
-//! `Report.java`: the rows of one module's `effects.json`, with the same members in the same order.
+//! `Report.java`: the rows of one module's `effects.json`, with the same members in the same order, after the header
+//! every engine output starts with and the class files handed back.
 use super::flow::method::MethodFlow;
+use crate::engine::report;
 use super::flow::origins::{self, Origins};
 use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
 use std::fmt::Write;
 
 type Row = Vec<(&'static str, Value)>;
+
+/// The detail of the hand-back of a project class file the engine cannot read.
+pub const UNREAD: &str = "unreadable class file";
 
 #[derive(Default)]
 pub struct Report {
@@ -14,6 +19,8 @@ pub struct Report {
     seen: HashSet<String>,
     pub classes: u32,
     pub skipped: u32,
+    /// The project class files that could not be read, which `skipped` counts.
+    pub unread: Vec<String>,
     pub unreadable_libraries: u32,
     notes: Vec<(&'static str, Row)>,
 }
@@ -139,9 +146,11 @@ impl Report {
     }
 
     pub fn to_json(&self) -> String {
+        let hand_backs = self.unread.iter().map(|file| report::fact_hand_back(file, report::Reason::Unparsed, Some(UNREAD))).collect();
+        let header = report::facts("effects", hand_backs, Value::Null).to_string();
         let mut out = format!(
-            "{{\"classes\":{},\"skipped\":{},\"unreadableLibraries\":{}",
-            self.classes, self.skipped, self.unreadable_libraries
+            "{},\"classes\":{},\"skipped\":{},\"unreadableLibraries\":{}",
+            &header[..header.len() - 1], self.classes, self.skipped, self.unreadable_libraries
         );
         for (key, members) in &self.notes {
             write!(out, ",\"{key}\":").expect("writing to a string");

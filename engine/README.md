@@ -86,7 +86,11 @@ Exit statuses, for every command:
 `nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
 language, the group it runs in (`engine`, `_ErrorProne`, `_SpotBugs`, `_XPath`, `typescript-lint`,
 `typescript-typed`, `custom`, `development`), what it needs besides the source (`classpath`, `types`) and a
-description where the engine has one. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
+one-line description. The descriptions of built-in rules live in one table per kind of rule
+(`src/cli/rules/descriptions/*.tsv`: name, source, text); the text comes from nitpicker's rule reference, or from
+`core/reference/engine/own-descriptions.json` for a rule the reference does not list. A new rule needs a line there
+(the `list-rules` tests fail without one), and `node core/reference/engine/engine-descriptions.mts --write` refreshes
+the texts; a test fails when they drift from the reference. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
 <file>` the rules of that file. `--rules` on a Java run takes these names: an Error Prone check, a SpotBugs pattern or
 an XPath rule runs its group narrowed to the names given, a group named whole runs whole, and a name that is no rule
 exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
@@ -109,7 +113,23 @@ or `not-answered` (the tool the engine replaces runs these rules on this file).
 notifications, lines and columns at least 1, absolute paths as `file://` URIs). `--format legacy` writes the output
 from before `schemaVersion` 1 (the Java report object with `syntaxErrorFiles` and `_HandBack` rows, the positional
 rows of `typescript-lint` with `!parse` and `!types` markers) for one release. nitpicker reads the report through
-`shared/engine/report/engine-report.mts`. The other commands write facts, not findings, and keep their formats.
+`shared/engine/report/engine-report.mts`.
+
+### Fact outputs
+
+The commands that write facts rather than findings start their JSON with the same header (`schemaVersion`, `engine`,
+`command`; `report::header`) and hand files back in one form, `{file, reason, detail}` with the reasons above
+(schema `../spec/engine-facts.schema.json`, one definition per command, checked against each command's output by
+`tests/fact_schemas.rs`):
+
+- one JSON document (`typescript-structure`, `typescript-typed`, both files of `java-structure`, `effects`,
+  `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
+  entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
+  back the project class files it cannot read.
+- JSON lines (`typescript-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the first line;
+  a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+
+`cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 
 ## Custom rules
 
@@ -646,7 +666,7 @@ interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-du
 The TypeScript structure analyzer asks the engine for the function and class metrics (`typescript-structure`) and
 for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
 names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
-cannot read the way the TypeScript compiler does is marked `unparsed`, and nitpicker reads that file, and any file
+cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
 

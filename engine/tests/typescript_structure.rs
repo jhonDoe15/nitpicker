@@ -28,8 +28,12 @@ fn metrics_match_the_node_analyzer() {
         serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-structure.json")).expect("expected")).expect("json");
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
-    for key in ["summary", "functions", "classes", "unparsed"] {
+    for key in ["summary", "functions", "classes"] {
         assert_eq!(found[key], expected[key], "{key} differ");
     }
+    let handed_back: Vec<_> = found["handBacks"].as_array().expect("handBacks").iter().map(|hand_back| (hand_back["file"].clone(), hand_back["detail"].clone())).collect();
+    let unparsed: Vec<_> = expected["unparsed"].as_array().expect("unparsed").iter().map(|file| (file["file"].clone(), file["reason"].clone())).collect();
+    assert_eq!(handed_back, unparsed);
+    assert_eq!(found["command"], "typescript-structure");
     assert!(expected["functions"].as_array().is_some_and(|functions| functions.len() > 50));
 }

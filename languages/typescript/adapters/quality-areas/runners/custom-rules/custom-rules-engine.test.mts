@@ -133,6 +133,23 @@ describe('running the custom rules through the engine', () => {
     expect(runCustomRules(optionsFor())).toEqual([]);
   });
 
+  it('gives the typescript pass the compiler when the project has a tsconfig and a rule asks for types', () => {
+    const tsconfig = path.join(project, 'tsconfig.json');
+    writeFileSync(tsconfig, '{}');
+    policy({ sources: ['rules'] });
+    engine({
+      check: { stdout: `${JSON.stringify([{ ...TS_RULE, types: true }])}\n` },
+      typescript: { out: [] },
+    });
+    runCustomRules(optionsFor());
+    rmSync(tsconfig);
+    expect(
+      calls()
+        .filter((call) => call.startsWith('typescript-lint'))
+        .map((call) => call.split(' ').includes('--compiler')),
+    ).toEqual([true]);
+  });
+
   it('explains that the engine is missing', () => {
     policy({ sources: ['rules'] });
     expect(() =>

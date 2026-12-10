@@ -1,0 +1,589 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jhonDoe15/nitpicker/blob/main/spec/engine-facts.schema.json",
+  "title": "nitpicker-engine fact outputs",
+  "description": "What the engine commands that write facts rather than findings write, one definition per command (`#/definitions/<command>`). A command that writes one JSON document starts it with `schemaVersion`, `engine`, `command` and `handBacks`; a command that writes JSON lines writes those first three as its first line, and a file it cannot read as a line `{\"handBack\": ...}`. `cpd` keeps PMD CPD's XML report and `java` and `typescript-lint` write `engine-report.schema.json`.",
+  "definitions": {
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "const": "nitpicker-engine"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "handBack": {
+      "type": "object",
+      "required": ["file", "reason"],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "reason": {
+          "enum": ["unparsed", "no-types", "not-answered"],
+          "description": "unparsed: the engine cannot read or parse the file, or a rule failed on it; no-types: the file needs the compiler's types, which are not available; not-answered: the tool the engine replaces answers for this file."
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A file the command did not read; the caller reads it with another tool or reports it as not read."
+    },
+    "handBackLine": {
+      "type": "object",
+      "required": ["handBack"],
+      "properties": {
+        "handBack": {
+          "$ref": "#/definitions/handBack"
+        }
+      },
+      "additionalProperties": false
+    },
+    "typescript-structure": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "summary",
+        "functions",
+        "classes"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "typescript-structure"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "summary": {
+          "type": "object",
+          "required": ["files", "lines", "functions", "classes"],
+          "properties": {
+            "files": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "functions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "classes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "function",
+              "start",
+              "end",
+              "lines",
+              "parameters",
+              "statements",
+              "maxControlNesting"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "function": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parameters": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "statements": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "maxControlNesting": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["source", "class", "start", "end", "lines", "members", "methods"],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "class": {
+                "type": "string"
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lines": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "members": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "methods": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "`typescript-structure`: function and class metrics of the listed files."
+    },
+    "typescript-reuse": {
+      "description": "One line of `typescript-reuse`: the header, a hand-back, or the facts of one file.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "typescript-reuse"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/definitions/handBackLine"
+        },
+        {
+          "type": "object",
+          "required": [
+            "path",
+            "definitions",
+            "imports",
+            "dynamicImports",
+            "exports",
+            "jsxTags",
+            "nearDuplicateUnits"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "definitions": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "imports": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "dynamicImports": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "exports": {
+              "type": "object"
+            },
+            "jsxTags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "nearDuplicateUnits": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "typescript-imports": {
+      "description": "One line of `typescript-imports`: the header, a hand-back, or the modules one file names.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "typescript-imports"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/definitions/handBackLine"
+        },
+        {
+          "type": "object",
+          "required": ["file", "imports"],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "imports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["source", "path", "file"],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": ["string", "null"]
+                  },
+                  "file": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "typescript-import-extract": {
+      "description": "One line of `typescript-import-extract`: the header, a hand-back, or dependency-cruiser's extraction of one file.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schemaVersion", "engine", "command"],
+          "properties": {
+            "schemaVersion": {
+              "const": 1,
+              "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+            },
+            "engine": {
+              "$ref": "#/definitions/engine"
+            },
+            "command": {
+              "const": "typescript-import-extract"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/definitions/handBackLine"
+        },
+        {
+          "type": "object",
+          "required": ["file", "dependencies", "kept"],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "dependencies": {
+              "type": "array",
+              "items": {
+                "type": "array"
+              }
+            },
+            "kept": {
+              "type": "array",
+              "items": {
+                "type": "array"
+              }
+            },
+            "resolved": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "typescript-typed": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "compiler",
+        "project",
+        "sourceRoot",
+        "session",
+        "checks"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "typescript-typed"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "compiler": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "sourceRoot": {
+          "type": "string"
+        },
+        "session": {
+          "type": "object"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "`typescript-typed`: the answers of the named checks, by check name."
+    },
+    "java-structure": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "functions"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "java-structure"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "The `--structure` file of `java-structure`: one entry per method, constructor, initializer block, field initializer and lambda."
+    },
+    "java-structure-classes": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "files", "classes"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "java-structure"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "The `--classes` file of `java-structure`: the facts of each file and its classes."
+    },
+    "effects": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "engine",
+        "command",
+        "handBacks",
+        "classes",
+        "skipped",
+        "unreadableLibraries",
+        "covered",
+        "violations"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "effects"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "classes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadableLibraries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "covered": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": "object"
+      },
+      "description": "One module's `effects.json`: what its methods do. The other members are notes, each a row of facts; `handBacks` lists the project class files the engine could not read."
+    },
+    "spring-arch": {
+      "type": "object",
+      "required": ["schemaVersion", "engine", "command", "handBacks", "root", "violations"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1,
+          "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+        },
+        "engine": {
+          "$ref": "#/definitions/engine"
+        },
+        "command": {
+          "const": "spring-arch"
+        },
+        "handBacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/handBack"
+          }
+        },
+        "root": {
+          "type": ["string", "null"]
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "`spring-arch`: the Spring architecture rows of the classes."
+    }
+  }
+}

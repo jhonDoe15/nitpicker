@@ -285,6 +285,7 @@ const REVIEW_RULES = new Set([
   'WorkBeforeEarlyExit',
   'RepeatedCall',
   'SubtreeSearchPerAncestor',
+  'RecursiveWalkPerVisitedNode',
   'ConstantLookupInLoop',
   'PerItemCacheGrowth',
   'JvmHeapWithoutGoal',

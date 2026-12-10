@@ -77,6 +77,7 @@ function runEslint(settings: EslintSettings, { files, linked, workerDirectory }:
       checkoutModulePath(path.join(PACKAGE_ROOT, CLIENT_SCRIPT)),
       workerDirectory,
       checkoutModulePath(path.join(PACKAGE_ROOT, WRAPPER_CONFIG)),
+      '--',
       ...files.map(({ path: name }) => `./${name}`),
     ],
     cwd: projectRoot,
@@ -110,7 +111,7 @@ function parseReport(stdout: string): readonly unknown[] {
   }
   if (!Array.isArray(results)) {
     throw new Error(
-      `ESLint returned an unexpected report: ${stdout.slice(0, REPORT_EXCERPT_LENGTH)}`,
+      `ESLint returned an unexpected report: ${stdout.slice(-REPORT_EXCERPT_LENGTH)}`,
     );
   }
   return results;

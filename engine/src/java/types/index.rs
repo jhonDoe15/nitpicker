@@ -908,21 +908,18 @@ impl TypeIndex {
 
     /// The first ask comes from a file's checks on a worker of the global pool, which must not steal another file's
     /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
-    /// of their own, from a thread outside both pools.
+    /// of their own, from a thread outside both pools. Both get the workers' stack, since the read walks the signatures
+    /// of class files. When a thread or the pool cannot start, every file goes back to Error Prone.
     fn class_wildcard_names(&self) -> Option<&std::sync::Arc<HashSet<String>>> {
         self.class_super_wildcards
             .get_or_init(|| {
                 let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
                 let threads = rayon::current_num_threads();
+                let stack = crate::engine::guard::STACK;
                 std::thread::scope(|scope| {
-                    scope
-                        .spawn(|| match rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
-                            Ok(pool) => pool.install(read),
-                            Err(_) => None,
-                        })
-                        .join()
-                        .ok()
-                        .flatten()
+                    let pool = || rayon::ThreadPoolBuilder::new().num_threads(threads).stack_size(stack).build().ok();
+                    let reader = std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, move || pool()?.install(read));
+                    reader.ok()?.join().ok().flatten()
                 })
             })
             .as_ref()

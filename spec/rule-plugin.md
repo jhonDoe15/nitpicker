@@ -53,11 +53,30 @@ fill `$NAME` in the rule's message, or an error text, which stops the plugin on 
 
 ## What a plugin cannot do
 
-It cannot change the file, report on another file, or see another file. The engine may reuse an instance for many
-files on one thread and starts a new one after a plugin stops, so a plugin must not let one call's result depend
-on an earlier call; caching name numbers is fine. One call returns at most 10,000 reports and 1 MiB of capture
-text, and a string passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are outside
-1.0.
+It cannot change the file, report on another file, or see another file. The engine may reuse an instance for
+many calls on one file, so a plugin must not let one call's result depend on an earlier call; caching name numbers
+is fine. One call returns at most 10,000 reports and 1 MiB of capture text (each capture counting 16 bytes more),
+and a string passed to the host is at most 64 KiB. Fixes, cross-file facts and plugin registries are outside 1.0.
+
+## Rule files and limits
+
+A plugin rule is a rule file with a `plugin:` key, a path relative to the rule file. Its `match` stays declarative
+and must name the kinds of node it accepts (`kind`, a pattern, or `any`/`all` of those), so the plugin is offered
+only nodes of those kinds, and only those the whole `match` and `where` accept. The plugin's reports become
+`custom/<id>` findings at the nodes they name, with the rule's message; a `$NAME` the report captures fills the
+message first, then one the `match` captured. A plugin rule has no `report:` key. `check-rules` reads and compiles
+every plugin a rule names and gives a problem at the `plugin:` key when the file is missing, larger than 32 MiB,
+not a module, or built for another major version.
+
+Each plugin is compiled once per run, and each rule gets a fresh instance of it for each file it runs on, so
+nothing a plugin keeps from one file reaches another. Every call gets at most 100,000,000 units of fuel (about one
+per WebAssembly instruction; a host call costs 64 units plus one per byte or node it reads, scans or writes), and
+all calls of one rule on one file together, the start function included, get 1,000,000,000. An instance may grow
+its memory to 64 MiB and its tables to 100,000 entries, and modules past wasmi's strict limits (such as more than
+10,000 functions) do not load. A plugin that traps, runs out of fuel or memory, or does not start stops on that
+file: its findings there are taken back and the file gets one `!custom/<id>` row that says why. The other files
+still run; once a plugin has stopped on 5 files of a run it is not started again, and each later file gets a row
+that says so. The `plugin:` path is relative to the rule file; an absolute path is a problem.
 
 ## Engine side
 

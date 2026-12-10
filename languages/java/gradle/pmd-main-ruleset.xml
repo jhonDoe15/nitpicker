@@ -7236,6 +7236,79 @@ return
       </property>
     </properties>
   </rule>
+  <rule name="RecursiveWalkPerVisitedNode" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This visitor method runs for every node of the tree and walks the whole subtree under the node (a recursive method) or climbs every ancestor up to the root, so every level repeats the work of the levels below or above it. The cost grows with the square of the tree's depth: it stays small on ordinary code and can take minutes on one deep chain, such as a long a + b + c + ... expression. Do the cheap check first and act only at the outermost node (is the parent part of the same chain?), keep the answer per node in a map, or pass what the walk already knows down to the children.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $up := ('getParent', 'getParentNode', 'parent', 'getParentElement', 'getEnclosingElement', 'getParentPath'),
+    $memo := ('computeIfAbsent', 'containsKey', 'putIfAbsent', 'getOrDefault'),
+    $strip := function($e) { if ($e[self::CastExpression]) then $e/*[last()] else $e },
+    $part := function($e, $first) {
+      let $x := $strip($e)
+      return exists($x[self::MethodCall or self::FieldAccess or self::ArrayAccess])
+        and exists(($x/descendant-or-self::*[empty(*)])[1][self::VariableAccess][@Name = $first])
+    },
+    $partOrWhole := function($e, $first) {
+      exists($strip($e)[self::VariableAccess][@Name = $first]) or $part($e, $first)
+    },
+    $memoized := function($code) {
+      exists($code//MethodCall[@MethodName = $memo])
+      or exists($code//MethodCall[@MethodName = 'get'][*[1][not(self::ArgumentList)][pmd-java:typeIs('java.util.Map')]])
+    },
+    $visitors := //MethodDeclaration[Block][FormalParameters/FormalParameter]
+      [matches(@Name, '^(visit|enter|exit|preVisit|postVisit|endVisit|leave)([A-Z_$]|$)')]
+      [let $type := parent::ClassBody/parent::*
+       return exists(($type[self::ClassDeclaration]/(ExtendsList | ImplementsList)/ClassType
+                      | $type[self::AnonymousClassDeclaration]/parent::ConstructorCall/ClassType)
+                     [matches(@SimpleName, '(Visitor|Scanner|Walker|BaseListener|TreeListener)')])]
+      [empty(Block//ReturnStatement[ancestor::*[self::LambdaExpression or self::MethodDeclaration][1][self::MethodDeclaration]]
+         /BooleanLiteral[@True = false()])]
+      [empty(Block//MethodCall[@MethodName = 'getCurrentPath'])],
+    $walks := function($method) {
+      let $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+          $body := $method/parent::ClassBody
+      return
+      if (exists($method/Block//MethodCall[@MethodName = $up][*[1][self::VariableAccess][@Name = $params]]) or $memoized($method/Block))
+      then ()
+      else
+        let $helpers := $body/MethodDeclaration[not(. is $method)][Block][not($memoized(Block))]
+          [let $name := @Name, $own := FormalParameters/FormalParameter/VariableId/@Name, $first := $own[1], $class := $body,
+               $children := (.//ForeachStatement[$partOrWhole(*[2], $first)]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
+                             .//VariableDeclarator[*[2][$part(., $first)]]/VariableId/@Name,
+                             .//LambdaExpression[parent::ArgumentList/parent::MethodCall[$part(., $first)]]
+                               /LambdaParameterList//VariableId/@Name)
+           return exists($first) and exists(Block//MethodCall[@MethodName = $name]
+                           [empty(*[1][not(self::ArgumentList)]) or *[1][self::ThisExpression]]
+                           [ArgumentList/@Size = count($own)]
+                           [ancestor::ClassBody[1] is $class]
+                           [let $head := $strip(ArgumentList/*[1])
+                            return $part($head, $first) or exists($head[self::VariableAccess][@Name = $children])])]
+        return $method/Block//MethodCall[@MethodName = $helpers/@Name]
+          [empty(*[1][not(self::ArgumentList)]) or *[1][self::ThisExpression]]
+          [ancestor::ClassBody[1] is $body]
+          [ArgumentList/*[self::VariableAccess or self::CastExpression/VariableAccess]
+             /descendant-or-self::VariableAccess[@Name = $params]]
+    },
+    $climbs := function($method) {
+      let $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+          $starts := ($params, $method/Block//VariableDeclarator[*[2]/descendant-or-self::VariableAccess[@Name = $params]]/VariableId/@Name)
+      return $method/Block//(WhileStatement | ForStatement)
+        [let $test := (self::WhileStatement/*[1] | self::ForStatement/*[not(self::ForInit or self::ForUpdate)][1]),
+             $name := $test[self::InfixExpression][@Operator = '!='][NullLiteral]/VariableAccess/@Name
+         return exists($name) and $name = $starts
+           and exists(.//AssignmentExpression[@Operator = '=']
+                [*[1][self::VariableAccess][@Name = $name]]
+                [*[2][self::MethodCall][@MethodName = $up][ArgumentList/@Size = 0]
+                   /*[1][self::VariableAccess][@Name = $name]])
+           and empty(.//BreakStatement | .//ReturnStatement | .//ThrowStatement | .//YieldStatement)]
+    }
+return for $method in $visitors return ($walks($method) | $climbs($method))
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="RepeatedCall" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This call runs again with the same arguments: once to test the result and once more to use it, or twice in one expression of a recursive method, with nothing in between that could change the answer. Keep the first result in a local and use that (var found = resolve(key); if (found.isPresent()) ...).">
     <priority>3</priority>

@@ -71,10 +71,6 @@ function freshScans(stale: ReadonlyMap<string, Stamp>, environment: Environment)
   });
 }
 
-/**
- * The import scan of each file that exists, as `scannedText` reads it. Scans are kept per run: a file is scanned
- * again only when its size or modification time changed, and new scans come from the engine when it is there.
- */
 function sortedByStamp(
   files: readonly string[],
   known: ReadonlyMap<string, ScanEntry>,
@@ -96,6 +92,10 @@ function sortedByStamp(
   return { current, stale };
 }
 
+/**
+ * The import scan of each file that exists, as `scannedText` reads it. Scans are kept per run: a file is scanned
+ * again only when its size or modification time changed, and new scans come from the engine when it is there.
+ */
 export function importScans(files: readonly string[], given: Environment | undefined): Scans {
   const environment = given ?? {};
   const folder = environment[IMPORT_SCANS_VARIABLE];

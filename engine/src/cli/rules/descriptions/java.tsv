@@ -1,0 +1,31 @@
+ArrayTypeStyle	checkstyle/ArrayTypeStyle	Array type style.
+AvoidStarImport	checkstyle/AvoidStarImport	Avoid star import.
+BacktrackingRegex	pmd/BacktrackingRegex	In main sources: the same literal patterns with nested or overlapping quantifiers that backtrack super-linearly (`"(\\s*\\w+)*x"`).
+CatchParameterName	checkstyle/CatchParameterName	Catch parameter name.
+Checkstyle	own	The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.
+CompatibilityShim	pmd/CompatibilityShim	In main sources: a `@Deprecated` annotation on a class, method, field or constructor.
+ConstantName	checkstyle/ConstantName	A constant named in a form other than UPPER_SNAKE_CASE.
+GeneratedOnHandWrittenCode	pmd/GeneratedOnHandWrittenCode	Remove the annotation from hand-written code: JaCoCo skips code carrying an annotation whose name contains Generated, and PIT skips @Generated, so this is not measured.
+GenericPackageName	pmd/GenericPackageName	In main sources: a package with a segment `util`, `utils`, `utility`, `utilities`, `helper`, `helpers`, `manager`, `managers`, `common`, `commons`, `misc` or `miscellaneous`.
+LambdaParameterName	checkstyle/LambdaParameterName	Lambda parameter name.
+ListUsedAsSet	pmd/ListUsedAsSet	In main sources: a local `List` made with `new ArrayList<>(...)` or `new LinkedList<>(...)` that gets a one-argument `add` and is tested with `contains` inside a loop, or a lambda passed to `forEach`, `map`, `filter` and similar on a stream, `Iterable` or `Map`, that starts after the declaration.
+LocalVariableName	checkstyle/LocalVariableName	Local variable name.
+MagicNumber	checkstyle/MagicNumber	A number written inline that has no name.
+MethodName	checkstyle/MethodName	Method name.
+MissingSwitchDefault	checkstyle/MissingSwitchDefault	Missing switch default.
+ModifierOrder	checkstyle/ModifierOrder	Modifier order.
+MultipleVariableDeclarations	checkstyle/MultipleVariableDeclarations	Multiple variable declarations.
+MutableStaticCollection	pmd/MutableStaticCollection	Do not mutate a static collection or expose a mutable one.
+NeedBraces	checkstyle/NeedBraces	Need braces.
+NegatedOperands	pmd/NegatedOperands	Negate once: !a && !b is !(a || b), and !a || !b is !(a && b).
+NoFinalizer	checkstyle/NoFinalizer	No finalizer.
+OneTopLevelClass	checkstyle/OneTopLevelClass	One top level class.
+ParameterMutation	pmd/ParameterMutation	In public methods and constructors: a change to a parameter in place: a mutating call on a `Collection` or `Map` parameter (`add`, `addAll`, `remove`, `removeIf`, `clear`, `put`, `putAll`, `merge`, `compute*`, `replaceAll`, `sort`, `set`, `push`, `pop`, `poll`, `offer` and the other mutators), `Arrays.sort`, `fill`, `setAll` or `Collections.sort`, `shuffle`, `reverse`, `swap`, `rotate`, `addAll` on a parameter, or a write to an element of an array parameter, also a multi-dimensional one (`counts[0] = 0`, `counts[1]++`, `grid[0][1] = 3`).
+ParameterName	checkstyle/ParameterName	Parameter name.
+PlainTextRegex	pmd/PlainTextRegex	In main sources: `String.replaceAll` with a pattern that has no regex metacharacters: a literal (`content.replaceAll("\r", "")`) or a `static final` field of the class set to one or to literals joined with `+`.
+PlainTextRegexLocal	own	String.replaceAll with a pattern that has no regex metacharacters, found with file-local type lookup (a sample of the local-rule API).
+RegexPartDefect	pmd/RegexPartDefect	In main sources: a string literal pattern of `Pattern.compile` (no flags, `0`, or `CASE_INSENSITIVE`, `UNICODE_CASE`, `MULTILINE`, `DOTALL`), `Pattern.matches`, `String.matches`, `replaceAll`, `replaceFirst`, `split` or `splitWithDelimiters` with a part that never changes what it matches (`"a|b|a"`, `"[\\w_]"`), that does not do what it looks like (`"a\\bb"`), or that has a shorter form with the same meaning (`"x{1}"`).
+TypeName	checkstyle/TypeName	Type name.
+UnboundedWait	pmd/UnboundedWait	In main sources: `get()` or `join()` with no arguments on a `Future`, `CompletableFuture`, `FutureTask`, `ScheduledFuture` or `ForkJoinTask`, `Thread.join()` (also `join(0)`, which waits forever) and `CountDownLatch.await()`.
+UpperEll	checkstyle/UpperEll	Upper ell.
+VisibilityModifier	checkstyle/VisibilityModifier	A field that is not private.

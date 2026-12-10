@@ -20,7 +20,8 @@ fn reuse_facts_match_the_node_analyzer() {
     let read = |path: &Path| -> Vec<serde_json::Value> {
         std::fs::read_to_string(path).expect("report").replace("\\\\", "<backslash>").replace("\\ud", "<half>").lines().map(|line| serde_json::from_str(line).expect("json")).collect()
     };
-    let found = read(&out);
+    let mut found = read(&out);
+    assert_eq!(found.remove(0)["command"], "typescript-reuse", "the first line is the header");
     let expected = read(&root.join("expected").join("typescript-reuse.jsonl"));
     let _ = std::fs::remove_file(&list);
     let _ = std::fs::remove_file(&out);
@@ -50,8 +51,9 @@ fn files_the_engine_cannot_read_like_the_compiler_are_marked() {
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("typescript-reuse").arg("--files").arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
-    let facts: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout).lines().map(|line| serde_json::from_str(line).expect("json")).collect();
-    let marked: Vec<bool> = facts.iter().map(|file| file["unparsed"].is_string()).collect();
-    assert_eq!(marked, [true, true, false]);
+    let facts: Vec<serde_json::Value> = String::from_utf8_lossy(&output.stdout).lines().skip(1).map(|line| serde_json::from_str(line).expect("json")).collect();
+    let handed_back: Vec<Option<&str>> = facts.iter().map(|line| line["handBack"]["file"].as_str()).collect();
+    assert_eq!(handed_back, [Some("broken.ts"), Some("html.js"), None]);
+    assert!(facts[..2].iter().all(|line| line["handBack"]["reason"] == "unparsed" && line["handBack"]["detail"].is_string()));
     assert_eq!(facts[2]["definitions"].as_array().map(Vec::len), Some(1));
 }

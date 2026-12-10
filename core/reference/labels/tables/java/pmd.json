@@ -191,6 +191,7 @@
   "pmd/RealClockInTest": ["tests"],
   "pmd/ReceiverPassedAsArgument": ["bug"],
   "pmd/RecursiveMapUpdate": ["bug"],
+  "pmd/RecursiveWalkPerVisitedNode": ["performance"],
   "pmd/RedundantFieldInitializer": ["simplification"],
   "pmd/RedundantStreamStep": ["simplification"],
   "pmd/RegexCompiledInLoop": ["performance"],
