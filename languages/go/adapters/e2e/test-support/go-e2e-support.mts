@@ -128,6 +128,7 @@ export function gate(root: string, branch: string): GateResult {
       location: { line: numberOr(fieldOf(fieldOf(entry, 'location'), 'line'), 0) },
     }));
   }
+  void Promise.resolve(exitCode).then((code) => { process.stderr.write(`GATE-OUT ${String(code)}\n${output.text}\n`); });
   return { exitCode, json, findings, text: output.text };
 }
 
