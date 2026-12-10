@@ -162,6 +162,15 @@
   67
  ],
  [
+  "no-package-lookup-per-item/17.ts",
+  "nitpicker/no-package-lookup-per-item",
+  5,
+  10,
+  "`require.resolve` runs again for every item, with the same inputs. Look it up once (per process or per folder) and keep the result.",
+  5,
+  30
+ ],
+ [
   "no-pair-generator-per-cell/12.ts",
   "nitpicker/no-pair-generator-per-cell",
   2,
