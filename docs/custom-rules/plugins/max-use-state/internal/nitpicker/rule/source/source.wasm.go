@@ -6,20 +6,20 @@ import (
 	"go.bytecodealliance.org/cm"
 )
 
-// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.0.0".
+// This file contains wasmimport and wasmexport declarations for "nitpicker:rule@1.1.0".
 
-//go:wasmimport nitpicker:rule/source@1.0.0 path
+//go:wasmimport nitpicker:rule/source@1.1.0 path
 //go:noescape
 func wasmimport_Path(result *string)
 
-//go:wasmimport nitpicker:rule/source@1.0.0 language
+//go:wasmimport nitpicker:rule/source@1.1.0 language
 //go:noescape
 func wasmimport_Language(result *string)
 
-//go:wasmimport nitpicker:rule/source@1.0.0 line
+//go:wasmimport nitpicker:rule/source@1.1.0 line
 //go:noescape
 func wasmimport_Line(number0 uint32, result *cm.Option[string])
 
-//go:wasmimport nitpicker:rule/source@1.0.0 capture
+//go:wasmimport nitpicker:rule/source@1.1.0 capture
 //go:noescape
 func wasmimport_Capture(name0 *uint8, name1 uint32, result *cm.List[Node])

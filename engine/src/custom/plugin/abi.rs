@@ -6,8 +6,10 @@ use wasmi::{Caller, Engine, Error, Linker, Memory, StoreLimits, TrapCode, TypedF
 
 /// The longest string a plugin may pass to a host function.
 const LONGEST_ARGUMENT: usize = 64 * 1024;
-/// The fuel every host call costs; each byte or node it reads or writes costs one more.
+/// The fuel every host call costs; each byte or node it reads or writes costs one more, each node `descendants`
+/// looks at 32.
 const CALL_FUEL: u64 = 64;
+const SCANNED_NODE_FUEL: usize = 32;
 
 #[derive(Default)]
 pub struct Host {
@@ -56,15 +58,26 @@ fn memory(caller: &Call) -> Result<Memory, Error> {
     caller.data().memory.ok_or_else(|| trap("the plugin exports no memory".into()))
 }
 
-fn text(caller: &mut Call, at: i32, len: i32) -> Result<String, Error> {
-    let (at, len) = (at as u32 as usize, len as u32 as usize);
+/// The bytes of a string or list argument, at most `LONGEST_ARGUMENT` of them.
+fn argument(caller: &mut Call, at: i32, len: usize) -> Result<Vec<u8>, Error> {
     if len > LONGEST_ARGUMENT {
-        return Err(trap(format!("a string of {len} bytes, longer than {LONGEST_ARGUMENT}")));
+        return Err(trap(format!("an argument of {len} bytes, longer than {LONGEST_ARGUMENT}")));
     }
     charge(caller, len)?;
-    let end = at.checked_add(len).ok_or_else(|| trap("a pointer outside the plugin's memory".into()))?;
-    let bytes = memory(caller)?.data(caller).get(at..end).ok_or_else(|| trap("a pointer outside the plugin's memory".into()))?;
-    std::str::from_utf8(bytes).map(str::to_string).map_err(|_| trap("a string that is not UTF-8".into()))
+    let bytes = memory(caller)?.data(&*caller).get(at as u32 as usize..(at as u32 as usize).saturating_add(len)).map(<[u8]>::to_vec);
+    bytes.ok_or_else(|| trap("a pointer outside the plugin's memory".into()))
+}
+
+fn text(caller: &mut Call, at: i32, len: i32) -> Result<String, Error> {
+    String::from_utf8(argument(caller, at, len as u32 as usize)?).map_err(|_| trap("a string that is not UTF-8".into()))
+}
+
+/// A `list<name>` argument as the texts of its names, each name charged for its length once.
+fn names_at(caller: &mut Call, at: i32, len: i32) -> Result<std::collections::BTreeSet<String>, Error> {
+    let bytes = argument(caller, at, (len as u32 as usize).saturating_mul(4))?;
+    let ids: std::collections::BTreeSet<i32> = bytes.chunks(4).map(|word| i32::from_le_bytes([word[0], word[1], word[2], word[3]])).collect();
+    let names = ids.into_iter().map(|id| name_text(caller, id)).collect::<Result<std::collections::BTreeSet<String>, Error>>()?;
+    charge(caller, names.iter().map(String::len).sum()).map(|()| names)
 }
 
 fn write(caller: &mut Call, at: i32, bytes: &[u8]) -> Result<(), Error> {
@@ -85,8 +98,7 @@ fn alloc(caller: &mut Call, bytes: &[u8], align: i32) -> Result<i32, Error> {
     let at = realloc.call(&mut *caller, (0, 0, align, bytes.len() as i32));
     caller.data_mut().in_realloc = false;
     let at = at?;
-    write(caller, at, bytes)?;
-    Ok(at)
+    write(caller, at, bytes).map(|()| at)
 }
 
 fn put_text(caller: &mut Call, text: &str) -> Result<(u32, u32), Error> {
@@ -108,10 +120,7 @@ fn ret_option(caller: &mut Call, out: i32, value: Option<u32>) -> Result<(), Err
 }
 
 fn ret_option_text(caller: &mut Call, out: i32, value: Option<&str>) -> Result<(), Error> {
-    let (at, len) = match value {
-        Some(value) => put_text(caller, value)?,
-        None => (0, 0),
-    };
+    let (at, len) = value.map_or(Ok((0, 0)), |value| put_text(caller, value))?;
     write(caller, out, &words(&[u32::from(value.is_some()), at, len]))
 }
 
@@ -203,6 +212,15 @@ fn tree(linker: &mut Linker<Host>, tree: &str) -> Result<(), Error> {
         let key = name_text(&caller, key)?;
         let value = node(offered(&caller)?.tree.attribute(at as u32, &key), at)?;
         ret_option_text(&mut caller, out, value.as_deref())
+    })?;
+    linker.func_wrap(tree, "descendants", |mut caller: Call, at: i32, kinds: i32, kinds_len: i32, stop: i32, stop_len: i32, out: i32| -> Result<(), Error> {
+        enter(&mut caller)?;
+        let (kinds, stop) = (names_at(&mut caller, kinds, kinds_len)?, names_at(&mut caller, stop, stop_len)?);
+        let (found, scanned) = node(offered(&caller)?.tree.descendants(at as u32, &kinds, &stop), at)?;
+        charge(&mut caller, scanned.saturating_mul(SCANNED_NODE_FUEL))?;
+        let pairs = found.into_iter().map(|(child, kind)| Ok([child, name_id(&mut caller, kind)?])).collect::<Result<Vec<[u32; 2]>, Error>>()?.concat();
+        let at = alloc(&mut caller, &words(&pairs), 4)? as u32;
+        write(&mut caller, out, &words(&[at, (pairs.len() / 2) as u32]))
     })?;
     linker.func_wrap(tree, "is-named", |mut caller: Call, at: i32| -> Result<i32, Error> {
         enter(&mut caller)?;

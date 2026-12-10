@@ -64,9 +64,22 @@ impl Tree for Estree<'_> {
     }
 
     fn children(&self, node: u32) -> Option<Vec<u32>> {
-        let mut children = self.at(node)?.children();
-        children.sort_by_key(|child| (child.start(), child.index));
-        Some(children.iter().map(|child| child.index).collect())
+        let mut children = Vec::new();
+        self.children_into(node, &mut children).map(|()| children)
+    }
+
+    fn children_into(&self, node: u32, out: &mut Vec<u32>) -> Option<()> {
+        let (view, first) = (self.view, out.len());
+        let typed = |index: &u32| !view.at(*index).kind().is_empty();
+        for (_, value) in self.at(node)?.fields() {
+            match value {
+                Value::Node(index) => out.extend(Some(index).filter(typed)),
+                Value::List(..) => out.extend(view.items(value).iter().filter_map(|item| if let Value::Node(index) = item { Some(*index) } else { None }).filter(typed)),
+                _ => {}
+            }
+        }
+        out[first..].sort_by_key(|index| (view.at(*index).start(), *index));
+        Some(())
     }
 
     fn field(&self, node: u32, field: &str) -> Option<Vec<u32>> {
