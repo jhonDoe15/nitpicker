@@ -48,7 +48,7 @@ export function replayHook({
         return [];
       }
       const bytes = readFileSync(full);
-      const source = { bytes, text: bytes.toString('utf8') };
+      const source = { file, bytes, text: bytes.toString('utf8') };
       return [
         {
           filePath: file,

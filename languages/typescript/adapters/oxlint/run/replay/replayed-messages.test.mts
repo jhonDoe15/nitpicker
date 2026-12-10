@@ -51,6 +51,14 @@ const SOURCES: Readonly<Record<string, string>> = {
   ].join('\n'),
   'text.ts':
     '﻿const s = "héllo \u{1F600}";\r\n// eslint-disable-next-line js-nitpicker/first\r\nfoo(s);\r\n',
+  'generic.ts': [
+    'export const f = <T>(x: T) => x;',
+    '// eslint-disable-next-line js-nitpicker/first',
+    'foo();',
+    'export const a = <unknown>f; // eslint-disable-line js-nitpicker/second',
+    '',
+  ].join('\n'),
+  'view.tsx': 'export const v = <div>// eslint-disable-line js-nitpicker/first\n</div>;\n',
   'unused.ts': '// eslint-disable-next-line js-nitpicker/first, js-nitpicker/second\nfoo();\n',
 };
 
@@ -96,6 +104,9 @@ const ROWS: readonly EngineFinding[] = [
     end: { line: 1, column: 20 },
   },
   { file: 'text.ts', rule: 'nitpicker/first', line: 3, column: 1, message: 'eleven' },
+  { file: 'generic.ts', rule: 'nitpicker/first', line: 3, column: 1, message: 'thirteen' },
+  { file: 'generic.ts', rule: 'nitpicker/second', line: 4, column: 8, message: 'fourteen' },
+  { file: 'view.tsx', rule: 'nitpicker/first', line: 1, column: 8, message: 'fifteen' },
   { file: 'unused.ts', rule: 'nitpicker/second', line: 2, column: 1, message: 'twelve' },
 ];
 
@@ -171,7 +182,7 @@ describe.skipIf(process.platform === 'win32')('rows replayed in Node', () => {
         .flatMap(({ messages }) => messages);
       const rows = ROWS.filter((row) => row.file === file);
       const naming = { oxlintName: (rule: string) => `js-${rule}`, messageIdOf: () => undefined };
-      const source = { bytes, text: bytes.toString('utf8') };
+      const source = { file, bytes, text: bytes.toString('utf8') };
       return lines(file, replayedMessages(source, { rows, reported, naming }));
     });
     const expected = lint(true).flatMap(({ filePath, messages }) => lines(filePath, messages));

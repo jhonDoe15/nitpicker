@@ -1,3 +1,4 @@
+import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { commentRanges } from '../../stage/oxlint-inline-config.mts';
 
@@ -227,22 +228,37 @@ function closeLone(build: Build): void {
   }
 }
 
-function commentsOf(text: string): Comment[] {
-  const sourceFile = ts.createSourceFile('replay.tsx', text, ts.ScriptTarget.Latest, true);
-  return commentRanges(sourceFile).map(({ pos, end, kind }) => {
-    const isLine = kind === ts.SyntaxKind.SingleLineCommentTrivia;
-    return { outer: { start: pos, end }, content: { start: pos + 2, end: isLine ? end : end - 2 } };
-  });
+function jsxTextRanges(sourceFile: TypeScript.SourceFile): Span[] {
+  const ranges: Span[] = [];
+  function visit(node: TypeScript.Node): void {
+    if (node.kind === ts.SyntaxKind.JsxText) ranges.push({ start: node.pos, end: node.end });
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return ranges;
+}
+
+function commentsOf(text: string, fileName: string): Comment[] {
+  const sourceFile = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const jsxText = jsxTextRanges(sourceFile);
+  return commentRanges(sourceFile)
+    .filter(({ pos }) => !jsxText.some(({ start, end }) => pos >= start && pos < end))
+    .map(({ pos, end, kind }) => {
+      const isLine = kind === ts.SyntaxKind.SingleLineCommentTrivia;
+      const content = { start: pos + 2, end: isLine ? end : end - 2 };
+      return { outer: { start: pos, end }, content };
+    });
 }
 
 /**
  * The disable intervals oxlint builds from a file's directive comments, in the order oxlint's
- * interval tree keeps them: by start, then stop, ties newest first (it inserts each before its equals). Offsets are
- * UTF-16 indices into `text` (oxlint uses UTF-8 bytes, and only compares them, so the order holds).
+ * interval tree keeps them: by start, then stop, ties newest first (it inserts each before its
+ * equals). Offsets are UTF-16 indices into `text`; oxlint uses UTF-8 bytes, but only compares
+ * them, so the order holds. `fileName` decides whether the file is read as TSX.
  */
-export function disableIntervals(text: string): DisableInterval[] {
+export function disableIntervals(text: string, fileName: string): DisableInterval[] {
   const build: Build = { text, intervals: [], all: undefined, rules: new Map() };
-  for (const comment of commentsOf(text)) {
+  for (const comment of commentsOf(text, fileName)) {
     addComment(build, comment);
   }
   closeLone(build);

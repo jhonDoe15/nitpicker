@@ -4,7 +4,7 @@ import type { LintMessage } from '../../plan/oxlint-shapes.mts';
 import { type DisableInterval, type Span, disableIntervals } from './disable-directives.mts';
 import { directiveChunks, suppressed, unusedDirectives } from './disable-usage.mts';
 
-export type StagedSource = { readonly bytes: Buffer; readonly text: string };
+export type StagedSource = { readonly file: string; readonly bytes: Buffer; readonly text: string };
 
 export type ReplayNaming = {
   readonly oxlintName: (ruleId: string) => string;
@@ -139,10 +139,14 @@ function withReplayUse(
       unusedMessages(unusedDirectives(intervals, chunk, before), place).map(reportKey),
     ),
   );
-  return [
-    ...reported.filter((message) => !(isUnusedDisable(message) && dropped.has(reportKey(message)))),
-    ...changed.flatMap((chunk) => unusedMessages(unusedDirectives(intervals, chunk, after), place)),
-  ];
+  const kept = reported.filter(
+    (message) => !(isUnusedDisable(message) && dropped.has(reportKey(message))),
+  );
+  const taken = new Set(kept.filter(isUnusedDisable).map(positionKey));
+  const added = changed
+    .flatMap((chunk) => unusedMessages(unusedDirectives(intervals, chunk, after), place))
+    .filter((message) => !taken.has(positionKey(message)) && taken.add(positionKey(message)));
+  return [...kept, ...added];
 }
 
 function replayedFinding(
@@ -182,7 +186,7 @@ export function replayedMessages(
   const place = positioned(source);
   const toBytes = byteOffsets(source);
   const directives: Directives | undefined = hasDirectives(body)
-    ? { intervals: disableIntervals(body), used: new Set() }
+    ? { intervals: disableIntervals(body, source.file), used: new Set() }
     : undefined;
   const seen = new Set<string>();
   const kept: Located[] = [];

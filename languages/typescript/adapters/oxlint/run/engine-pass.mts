@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
-  type EngineFinding,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
