@@ -21,4 +21,5 @@ export type EngineRule = {
   readonly conditions?: Conditions;
   readonly supports?: (options: readonly unknown[]) => boolean;
   readonly needs?: 'types';
+  readonly sharedFacts?: true;
 };
