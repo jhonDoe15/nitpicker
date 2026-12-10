@@ -2578,7 +2578,46 @@ its final field.
 On the six comparison code bases, SARIF results of the patterns above except the eight MS_* ones added later (not
 measured there), same / missed / extra: commons-lang 1 / 0 / 0, jackson-databind
 15 / 0 / 0, the other four 0 / 0 / 0. Differences left on hand-written edge cases (final fields where values meet,
-the line of a merged finding, `var` loop variables, pattern switch guards) are in #2599. `FindRefComparison` still runs in SpotBugs for its other patterns.
+the line of a merged finding, `var` loop variables, pattern switch guards) are in #2599.
+
+### String, boxed and unrelated reference comparisons
+
+ES_COMPARING_STRINGS_WITH_EQ, ES_COMPARING_PARAMETER_STRING_WITH_EQ, EC_NULL_ARG (#2983), RC_REF_COMPARISON and
+EC_UNRELATED_TYPES_USING_POINTER_EQUALITY (#2984) share the value numbering above (`src/java/spotbugs/compare/`,
+fixtures `string_ref_comparison` and `ref_comparison_and_unrelated`). Types are those of the class file: an upcast
+keeps the value's type (an array cast to `Object`, `Cloneable` or `Serializable` too), a call gives its erased
+return type except `get` of the common maps, `getKey`/`getValue` of `Map.Entry` and `Iterator.next` on a receiver
+declared with type arguments (or a view of one), which give the type argument, values of two classes that meet give
+their first common superclass, and `c ? a : b` of two different number types unboxes and promotes them.
+
+- Strings: one side typed `String`, the other `String`, a supertype of it or a type variable. Each `String` value has
+  a kind: a constant (literal, constant field, folded expression), a static string (`intern()`, a final field, a
+  captured local of a local class), a dynamic string (any `String` method of `String` but `intern`, an instance
+  `toString()`), a parameter (also a lambda parameter or a local a lambda captures), or plain. Where values meet,
+  `null` changes nothing except that a parameter met with `null` or with anything but a parameter is never reported;
+  a static string wins, then two equal kinds stay, else plain. A loop keeps a value's kind from before the loop unless
+  a parameter meets it. Any dynamic side gives ES_COMPARING_STRINGS_WITH_EQ priority 1; any parameter side gives
+  ES_COMPARING_PARAMETER_STRING_WITH_EQ, priority 1 in a public or protected method (interface methods unless
+  private), else 2; two constants are not reported; one constant or static side gives priority 3 (hidden); the rest
+  is ES_COMPARING_STRINGS_WITH_EQ priority 2.
+- RC_REF_COMPARISON, priority 1: one side `Integer`, `Long`, `Short`, `Byte`, `Character`, `Float` or `Double`, the
+  other the same type, a supertype or a type variable. The message names the left side's type (`Object` for a type
+  variable).
+- EC_UNRELATED_TYPES_USING_POINTER_EQUALITY: neither type a subtype of the other, every class above both known.
+  Two classes: priority 1; two interfaces: 2; a class and an interface: 1 when the class is final (an enum with no
+  constant body is) or either is in `java.util`, else 2. An array against a non-array other than `Object`,
+  `Cloneable` or `Serializable`, or arrays of different primitive types, or of a primitive and a reference type:
+  priority 1; arrays of references compare their element types the same way. The message reads "compare a {right}
+  with a {left}".
+- A string or boxed comparison drops to priority 3 when the method (not a lambda) later calls `equals(Object)` or
+  `Objects.equals` on related types one of which is `String` (or a box type) and no such call came before it.
+- EC_NULL_ARG, priority 2: a call of an instance `equals(Object)` with a `null` argument, once per method.
+
+Comparisons of one method with the same pattern, priority and notes are one finding, on the first one's line. The
+SARIF place follows the notes as for the Boolean pattern. On the five comparison code bases, same / missed / extra:
+commons-lang 6 / 0 / 0, jackson-databind 6 / 0 / 0, the other three 0 / 0 / 0. `FindRefComparison` still runs in
+SpotBugs for its `equals`-call patterns (EC_UNRELATED_TYPES and the rest of that family, RC_REF_COMPARISON_BAD_PRACTICE,
+DMI_DOH), tracked in #3473.
 
 ### Thread patterns
 

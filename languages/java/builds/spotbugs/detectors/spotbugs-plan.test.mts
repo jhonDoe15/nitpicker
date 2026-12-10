@@ -8,6 +8,7 @@ import {
   spotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
+import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
@@ -54,6 +55,19 @@ describe('the SpotBugs plan', () => {
 
     expect(added[0]).toBe('-omitVisitors');
     expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('keeps FindRefComparison on SpotBugs until its equals-call patterns are on the engine too', () => {
+    const later = [
+      'RC_REF_COMPARISON_BAD_PRACTICE',
+      'EC_UNRELATED_TYPES',
+      'EC_UNRELATED_CLASS_AND_INTERFACE',
+    ];
+    const rest = ['EC_UNRELATED_INTERFACES', 'EC_ARRAY_AND_NONARRAY', 'EC_BAD_ARRAY_COMPARE'];
+    const ported = [...ON_ENGINE, ...later, ...rest, 'EC_INCOMPATIBLE_ARRAY_COMPARE', 'DMI_DOH'];
+
+    expect(omittedDetectorNames(ON_ENGINE).includes('FindRefComparison')).toBe(false);
+    expect(omittedDetectorNames(ported).includes('FindRefComparison')).toBe(true);
   });
 
   it('leaves SpotBugs the default plan, which still has detectors off the engine', () => {
