@@ -9,6 +9,7 @@ function contextReplying(stdout: string): RustContext {
     spawn: () => ({ status: 0, stdout, stderr: '' }),
     timeoutMs: 1000,
     targetDirectory: '/cache/head',
+    snapshot: 'head',
   };
 }
 

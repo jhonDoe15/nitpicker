@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { parseOutcomes } from './cargo-mutants.mts';
+import { mutationFindings } from './mutant-findings.mts';
+
+const SOURCE = [
+  'pub fn last(prices: &[u64]) -> Option<u64> {',
+  '    if a && b {',
+  '        None',
+  '    }',
+  '}',
+];
+const ROOTS = {
+  projectRoot: '/work',
+  workspaceRoot: '/work',
+  lineOf: (_file: string, line: number) => SOURCE[line - 1] ?? '',
+};
+
+function mutant(summary: string, span: object, extra: object = {}) {
+  return {
+    scenario: {
+      Mutant: {
+        file: 'src/lookup.rs',
+        function: { function_name: 'last' },
+        span,
+        replacement: 'Some(0)',
+        genre: 'FnValue',
+        ...extra,
+      },
+    },
+    summary,
+  };
+}
+
+const BODY = { start: { line: 2, column: 5 }, end: { line: 4, column: 6 } };
+const OPERATOR = { start: { line: 2, column: 10 }, end: { line: 2, column: 12 } };
+
+function outcomes(baseline: string, mutants: readonly object[]): string {
+  return JSON.stringify({ outcomes: [{ scenario: 'Baseline', summary: baseline }, ...mutants] });
+}
+
+describe('mutationFindings', () => {
+  it('reports each mutant no test caught, and counts each outcome', () => {
+    const run = parseOutcomes(
+      outcomes('Success', [
+        mutant('MissedMutant', BODY),
+        mutant('MissedMutant', OPERATOR, { genre: 'BinaryOperator', replacement: '||' }),
+        mutant('CaughtMutant', BODY, { replacement: 'None' }),
+        mutant('Unviable', BODY, { replacement: 'Default::default()' }),
+      ]),
+    );
+
+    const findings = mutationFindings(run, ROOTS);
+
+    expect(
+      findings.map(({ rule, path, location, classification }) => [
+        rule,
+        path,
+        location?.line,
+        classification,
+      ]),
+    ).toEqual([
+      ['mutant-survived', 'src/lookup.rs', 2, 'enforceable'],
+      ['mutant-survived', 'src/lookup.rs', 2, 'enforceable'],
+      ['mutation-summary', '.', undefined, 'descriptive'],
+      ['mutation-summary', '.', undefined, 'descriptive'],
+    ]);
+    expect(findings[0]?.message).toMatch(
+      /^Survived body of last at column 5: replacing this code with `Some\(0\)` fails no test/u,
+    );
+    expect(findings[1]?.message).toMatch(
+      /^Survived operator at column 10: replacing `&&` with `\|\|` fails no test/u,
+    );
+  });
+
+  it('notes that mutation testing skipped every mutant when the tests fail without one', () => {
+    const findings = mutationFindings(parseOutcomes(outcomes('Failure', [])), ROOTS);
+
+    expect(findings.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['mutation-skipped', 'descriptive'],
+    ]);
+  });
+
+  it('reports nothing when the change has no mutant', () => {
+    expect(mutationFindings(parseOutcomes(JSON.stringify({ outcomes: [] })), ROOTS)).toEqual([]);
+  });
+});

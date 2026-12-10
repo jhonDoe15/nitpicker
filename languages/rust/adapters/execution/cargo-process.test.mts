@@ -13,6 +13,7 @@ function contextOf(spawn?: Spawn): RustContext {
     spawn,
     timeoutMs: TWO_MINUTES_MS,
     targetDirectory: '/cache/head',
+    snapshot: 'head',
   };
 }
 
@@ -61,9 +62,36 @@ describe('execute', () => {
         ['--emit', 'stdout'],
         '/work/src',
         'fn a() {}',
-        { CARGO_TARGET_DIR: '/cache/head', CARGO_TERM_COLOR: 'never' },
+        { CARGO_TARGET_DIR: '/cache/head', CARGO_TERM_COLOR: 'never', RUST_BACKTRACE: '0' },
       ],
     ]);
+  });
+
+  it('leaves the build folder to the tool when it makes its own copy of the project', () => {
+    const calls: unknown[] = [];
+    const context = {
+      ...contextOf((_program, _args, options) => {
+        calls.push(options.env);
+        return exited(0);
+      }),
+      environment: { CARGO_TARGET_DIR: '/project/target', PATH: '/bin' },
+    };
+
+    execute(context, ['cargo', 'mutants'], { ownTargetDirectory: true });
+
+    expect(calls).toEqual([{ PATH: '/bin', CARGO_TERM_COLOR: 'never', RUST_BACKTRACE: '0' }]);
+  });
+});
+
+describe('missing tools', () => {
+  it('names the install command of a cargo tool the preset does not bundle', () => {
+    const missing = { status: 101, stdout: '', stderr: 'error: no such command: `deny`' };
+
+    expect(() =>
+      run(replying(missing), ['cargo', 'deny', 'check'], { rule: 'cargo-deny-failed' }),
+    ).toThrow(
+      'cargo deny is not installed: run `cargo install cargo-deny --locked` (nitpicker does not bundle it)',
+    );
   });
 });
 

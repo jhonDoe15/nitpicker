@@ -4,6 +4,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { readWorkspace } from './execution/cargo-metadata.mts';
+import { RUST_PARTS } from './rust-parts.mts';
+import { RUST_ANALYZER_NAME } from '../catalog/rust-config.mts';
 import { clippy } from './lint/clippy-run.mts';
 import { lintFindings } from './lint/lint-findings.mts';
 import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
@@ -79,6 +81,8 @@ export function createRustContext({
     spawn,
     timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
     targetDirectory,
+    snapshot,
+    ...(typeof policy['baselineRoot'] === 'string' ? { baselineRoot: policy['baselineRoot'] } : {}),
   };
 }
 
@@ -112,13 +116,28 @@ function snapshotFindings(
   ];
 }
 
-/** Runs every Rust step on one snapshot; a failed step is a tool error and its findings are left out. */
-export function runRustSteps(context: RustContext, policy: RustPolicy = {}): Outcome {
+/**
+ * Runs one part of the Rust analysis on one snapshot: the build, format, lint and file-limit steps
+ * (`rust`), or one of the test, mutation and dependency parts. A failed step is a tool error and
+ * its findings are left out.
+ */
+export function runRustSteps(
+  context: RustContext,
+  policy: RustPolicy = {},
+  part = RUST_ANALYZER_NAME,
+): Outcome {
   const failures: ToolFailure[] = [];
   const workspace = attempt(() => readWorkspace(context), failures);
   if (workspace === undefined) {
     return { findings: [], failures };
   }
-  const findings = snapshotFindings(context, workspace, { policy, failures });
+  if (part === RUST_ANALYZER_NAME) {
+    return { findings: snapshotFindings(context, workspace, { policy, failures }), failures };
+  }
+  const run = RUST_PARTS[part];
+  if (run === undefined) {
+    throw new Error(`No Rust analyzer part is named ${part}`);
+  }
+  const findings = attempt(() => run(context, workspace, policy), failures) ?? [];
   return { findings, failures };
 }

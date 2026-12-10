@@ -3346,7 +3346,9 @@
                             "disjoint-consumer-groups",
                             "data-clump",
                             "repeated-policy-decision",
-                            "foreign-state-decision"
+                            "foreign-state-decision",
+                            "unused-dependency",
+                            "dead-code/unused-dependency"
                           ]
                         },
                         { "pattern": "^(?:clippy|rustc)/[\\s\\S]" }

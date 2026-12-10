@@ -219,7 +219,57 @@ describe('the Rust steps', () => {
   });
 });
 
+describe('analyzeRustSnapshot parts', () => {
+  it('names the part in its tool errors, so a missing tool fails only that part', () => {
+    const root = project();
+    const cargo = fakeCargo(root, {
+      metadata: result(metadataJson(root)),
+      deny: result('', 101, 'error: no such command: `deny`\n'),
+    });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      part: 'rust-dependencies',
+    });
+
+    expect(findings.map(({ tool, rule }) => `${tool}/${rule}`)).toEqual([
+      'rust-dependencies/cargo-deny-failed',
+    ]);
+  });
+
+  it('mutates nothing in the base snapshot', () => {
+    const root = project();
+    const cargo = fakeCargo(root, { metadata: result(metadataJson(root)) });
+
+    const { findings } = analyzeRustSnapshot({
+      projectRoot: root,
+      ...cargo,
+      part: 'mutation',
+      policy: { snapshot: 'base' },
+    });
+
+    expect(findings).toEqual([]);
+    expect(cargo.calls.map(({ args }) => args[0])).toEqual(['metadata']);
+  });
+});
+
 describe('runRustCli', () => {
+  it('refuses a part it does not know', () => {
+    const errors: string[] = [];
+    const code = runRustCli({
+      commandArguments: ['--project-root', project(), '--part', 'lint'],
+      stdout: { write: () => true },
+      stderr: { write: (text) => errors.push(text) },
+      environment: {},
+    });
+
+    expect(code).toBe(2);
+    expect(errors.join('')).toContain(
+      '--part must be one of: rust, rust-tests, mutation, rust-dependencies',
+    );
+  });
+
   it('needs a project root', () => {
     const errors: string[] = [];
     const code = runRustCli({
