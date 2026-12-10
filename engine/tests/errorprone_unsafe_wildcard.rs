@@ -123,6 +123,17 @@ fn unsafe_wildcard_reads_the_class_path() {
     let _ = std::fs::remove_dir_all(&library);
 }
 
+/// Unsafe sites in an interface's static, default and private methods and a class's private members: a private member
+/// reaches no file, and a static interface method only files that spell its interface, so only the files that call one
+/// go back to Error Prone and the others are answered. An interface whose own name holds a `$` is spelled whole.
+#[test]
+fn unsafe_wildcard_follows_interface_methods_of_the_class_path() {
+    let library = compiled("interface", &fixture("library-interface"));
+    let handed = ["Defaults", "Dollar", "OnDemand", "Qualified", "StaticImport"].map(|name| format!("u/{name}.java"));
+    check("uses-library-interface", Some(&library), &handed.iter().map(String::as_str).collect::<Vec<_>>());
+    let _ = std::fs::remove_dir_all(&library);
+}
+
 fn run_files(case: &str, files: &[(&str, &str)]) -> (Vec<Row>, Vec<String>) {
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-wildcards-{}-{case}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("folder");

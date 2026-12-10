@@ -1,6 +1,7 @@
 //! Project-wide type index: classes from the JDK, jars and class folders, and from the parsed sources.
 use super::classfile;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::wildcard_names::{ClassFileNames, WildcardNames};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -46,19 +47,20 @@ pub struct TypeIndex {
     /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
     /// break a bound reach the sources; `None` when one cannot be placed. See `super_wildcards`. Read once, on the
     /// first ask.
-    class_super_wildcards: OnceLock<Option<std::sync::Arc<HashSet<String>>>>,
+    class_super_wildcards: OnceLock<Option<std::sync::Arc<ClassFileNames>>>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
     versioned: Vec<Origin>,
-    /// A class path jar's manifest names more entries with `Class-Path`, which javac reads and the index does not.
+    /// A class path jar's manifest names more entries with `Class-Path` that exist, which javac reads and the index
+    /// does not.
     pub manifest_paths: bool,
     /// Some `? super` argument written in the sources can break a bound, or a unicode escape could spell one; see
     /// `super_wildcards`. Set by `project::build`.
     pub source_super_wildcards: bool,
     /// The names through which the sources' unsafe `? super` arguments reach other files; `None` when one cannot be
     /// placed. See `wildcard_names`. Set by `project::build`.
-    pub source_wildcard_names: Option<super::wildcard_names::WildcardNames>,
+    pub source_wildcard_names: Option<WildcardNames>,
     settled: bool,
     /// The classes of the source files that the class path holds too.
     compiled: HashSet<String>,
@@ -88,9 +90,13 @@ fn archive_classes(path: &Path) -> Archived {
     let Ok(file) = std::fs::File::open(path) else { return Archived::default() };
     let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return Archived::default() };
     let mut versioned = Vec::new();
+    let mut manifests = Vec::new();
     let named: Vec<(String, usize)> = (0..archive.len())
         .filter_map(|position| {
             let name = archive.name_for_index(position)?.ok()?;
+            if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
+                manifests.push(position);
+            }
             let inner = name.strip_suffix(".class")?;
             if inner.ends_with("module-info") {
                 return None;
@@ -102,9 +108,10 @@ fn archive_classes(path: &Path) -> Archived {
             Some((classfile::dotted(inner.strip_prefix("classes/").unwrap_or(inner)), position))
         })
         .collect();
-    let manifest_path = archive.by_name("META-INF/MANIFEST.MF").ok().is_some_and(|mut entry| {
+    let manifest_path = manifests.into_iter().any(|position| {
         let mut text = Vec::new();
-        entry.read_to_end(&mut text).is_ok() && text.windows(11).any(|part| part.eq_ignore_ascii_case(b"Class-Path:"))
+        archive.by_index(position).is_ok_and(|mut entry| entry.read_to_end(&mut text).is_ok())
+            && super::manifest::names_more_entries(path, &text)
     });
     let shared = Arc::new(Mutex::new(archive));
     Archived {
@@ -910,7 +917,7 @@ impl TypeIndex {
     /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
     /// of their own, from a thread outside both pools. Both get the workers' stack, since the read walks the signatures
     /// of class files. When a thread or the pool cannot start, every file goes back to Error Prone.
-    fn class_wildcard_names(&self) -> Option<&std::sync::Arc<HashSet<String>>> {
+    fn class_wildcard_names(&self) -> Option<&std::sync::Arc<ClassFileNames>> {
         self.class_super_wildcards
             .get_or_init(|| {
                 let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
@@ -927,7 +934,7 @@ impl TypeIndex {
 
     /// The names through which an unsafe `? super` argument of another file or a class file can reach a file: those of
     /// the sources and those of the class files. `None` when the engine cannot tell.
-    pub fn unsafe_wildcard_names(&self) -> Option<(&super::wildcard_names::WildcardNames, &HashSet<String>)> {
+    pub fn unsafe_wildcard_names(&self) -> Option<(&WildcardNames, &ClassFileNames)> {
         if self.manifest_paths {
             return None;
         }
