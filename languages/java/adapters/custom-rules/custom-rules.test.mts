@@ -144,4 +144,28 @@ describe('handing the java rules to the build', () => {
   it('hands nothing over when the custom-rules analyzer runs the java rules', () => {
     expect(handed({ sources: ['.nitpicker/rules'] })).toBeUndefined();
   });
+
+  it('hands nothing over when the rule files hold no java rule', () => {
+    const typescriptOnly = path.join(root, 'typescript-engine.mjs');
+    writeFileSync(
+      typescriptOnly,
+      `#!${process.execPath}\nprocess.stdout.write(${JSON.stringify(
+        `${JSON.stringify([{ ...RULE, id: 'ts', language: 'typescript' }])}\n`,
+      )});\n`,
+      { mode: 0o755 },
+    );
+    const customRules = { sources: ['.nitpicker/rules'], javaAnalyzer: true };
+
+    expect(
+      withJavaCustomRules(
+        {
+          headPolicy: { customRules },
+          projectRoot: project,
+          rulesRoot: project,
+          environment: { NITPICKER_ENGINE: typescriptOnly },
+        },
+        (given) => given[JAVA_CUSTOM_RULES_VARIABLE],
+      ),
+    ).toBeUndefined();
+  });
 });

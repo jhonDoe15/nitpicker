@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   fieldOf,
   listOf,
+  messageOf,
   numberOr,
   textOf,
   textsOf,
@@ -69,7 +70,7 @@ function planFileIn(reportRoot: string): PlanFile {
   try {
     return { records: listOf(JSON.parse(readFileSync(file, 'utf8'))) };
   } catch (error) {
-    return { unreadable: error instanceof Error ? error.message : String(error) };
+    return { unreadable: messageOf(error) };
   }
 }
 

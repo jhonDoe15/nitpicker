@@ -80,6 +80,17 @@ describe('errorPronePlanNotes', () => {
     ]);
   });
 
+  it('reads a missing reason as empty and skips a plan it does not know', () => {
+    const root = reportRoot([
+      { set: 'main', plan: 'none', files: 0, of: 4, checks: [] },
+      { set: 'test', plan: 'partial', reason: 'unknown plan', files: 1, of: 4, checks: [] },
+    ]);
+
+    expect(errorPronePlanNotes([{ dir: '.', reportRoot: root }])).toEqual([
+      { tool: 'errorprone', message: 'Error Prone did not start for main of the project: .' },
+    ]);
+  });
+
   it('says so when a plan file cannot be read', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-plan-notes-'));
     roots.push(root);
