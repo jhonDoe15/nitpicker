@@ -25,7 +25,6 @@ function repositoryOf(directory: string): Repository | undefined {
   return top === undefined ? undefined : repositoryAt(top);
 }
 
-/** A lookup that checks each repository's cached listing once, for a batch of listings that runs at once. */
 function batchRepositoryLookup(): RepositoryLookup {
   const found = new Map<string, Repository | undefined>();
   return (directory) => {

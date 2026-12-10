@@ -16,6 +16,7 @@ import {
   useGradleFixtures,
   useMavenFixtures,
 } from './test-support/java-cli-harness.mts';
+import { errorProneRunNotes, junitRunNotes, sarifRunNotes } from './test-support/run-notes.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import {
   labelsOf,
@@ -60,47 +61,6 @@ Quality gate summary
 ${unusedFieldConsoleEntry('added', 4)}
 Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
 `);
-
-function errorProneRunNote(files: number): string {
-  return `Error Prone compiled all ${String(files)} files of main of the project: no engine.`;
-}
-
-function errorProneRunNotes(plansErrorProne: boolean, files: number): unknown[] {
-  return plansErrorProne
-    ? [
-        {
-          tool: 'errorprone',
-          snapshot: 'head',
-          rule: 'run-note',
-          path: '.',
-          message: errorProneRunNote(files),
-        },
-      ]
-    : [];
-}
-
-function junitRunNotes(plansErrorProne: boolean): string {
-  return plansErrorProne
-    ? `  <system-out>Notes:\nerrorprone (head): ${errorProneRunNote(1)}</system-out>\n`
-    : '';
-}
-
-function sarifRunNotes(plansErrorProne: boolean): string {
-  if (!plansErrorProne) {
-    return '[]';
-  }
-  const text = JSON.stringify(`errorprone (head): ${errorProneRunNote(1)}`);
-  return [
-    '[',
-    '            {',
-    '              "level": "note",',
-    '              "message": {',
-    `                "text": ${text}`,
-    '              }',
-    '            }',
-    '          ]',
-  ].join('\n');
-}
 
 describe.each([
   ['a Gradle build', useGradleFixtures, true, false],

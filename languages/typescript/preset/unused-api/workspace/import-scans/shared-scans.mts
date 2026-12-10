@@ -1,4 +1,13 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   fieldOf,
@@ -13,11 +22,27 @@ export { IMPORT_SCANS_VARIABLE } from '../../../../../../shared/engine/import-sc
 export type Stamp = { readonly size: string; readonly mtime: string | undefined };
 export type ScanEntry = Stamp & Scanned & { readonly file: string };
 
+export type RecordResult =
+  { readonly kind: 'recorded' } | { readonly kind: 'unwritable-folder'; readonly reason: unknown };
+
+type PartRead =
+  | { readonly kind: 'read'; readonly entries: readonly ScanEntry[] }
+  | { readonly kind: 'unreadable-part'; readonly reason: unknown };
+
+type Listing =
+  | { readonly kind: 'listed'; readonly names: readonly string[] }
+  | { readonly kind: 'unlisted-folder'; readonly reason: unknown };
+
 const PART = '.jsonl';
-const LINE_BREAK = '\n';
-const known = new Map<string, ScanEntry>();
-const readParts = new Set<string>();
-let written = 0;
+const RECORDED: RecordResult = { kind: 'recorded' };
+export type ScanCache = {
+  readonly known: Map<string, ScanEntry>;
+  readonly readParts: Set<string>;
+};
+
+export function emptyScanCache(): ScanCache {
+  return { known: new Map(), readParts: new Set() };
+}
 
 export function stampOf(file: string): Stamp | undefined {
   const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
@@ -43,63 +68,88 @@ export function entryOf(value: unknown): ScanEntry | undefined {
   };
 }
 
-function partsOf(folder: string): string[] {
+function folderListing(folder: string): Listing {
   try {
-    return readdirSync(folder).filter((name) => name.endsWith(PART));
-  } catch {
-    return [];
+    return { kind: 'listed', names: readdirSync(folder) };
+  } catch (error) {
+    return { kind: 'unlisted-folder', reason: error };
   }
 }
 
-function partEntries(file: string): ScanEntry[] | undefined {
+function partsOf(folder: string): string[] {
+  const listing = folderListing(folder);
+  return listing.kind === 'listed' ? listing.names.filter((name) => name.endsWith(PART)) : [];
+}
+
+function partEntries(file: string): PartRead {
   try {
-    return readFileSync(file, 'utf8')
-      .split(LINE_BREAK)
+    const entries = readFileSync(file, 'utf8')
+      .split(/\r?\n/u)
       .flatMap((line) => {
         const entry = line === '' ? undefined : entryOf(parseJson(line));
         return entry === undefined ? [] : [entry];
       });
-  } catch {
-    return undefined;
+    return { kind: 'read', entries };
+  } catch (error) {
+    return { kind: 'unreadable-part', reason: error };
   }
+}
+
+function readPart(cache: ScanCache, folder: string, name: string): readonly ScanEntry[] {
+  const read = partEntries(path.join(folder, name));
+  if (read.kind !== 'read') {
+    return [];
+  }
+  cache.readParts.add(name);
+  return read.entries;
 }
 
 /** The scans this process or another one of the run has recorded, by file. The run folder is a cache only. */
-export function knownScans(folder: string | undefined): ReadonlyMap<string, ScanEntry> {
+export function knownScans(
+  cache: ScanCache,
+  folder: string | undefined,
+): ReadonlyMap<string, ScanEntry> {
   if (folder === undefined) {
-    return known;
+    return cache.known;
   }
-  for (const name of partsOf(folder).filter((part) => !readParts.has(part))) {
-    const entries = partEntries(path.join(folder, name));
-    if (entries !== undefined) {
-      readParts.add(name);
-      for (const entry of entries) {
-        known.set(entry.file, entry);
-      }
-    }
+  const unread = partsOf(folder).filter((part) => !cache.readParts.has(part));
+  for (const entry of unread.flatMap((name) => readPart(cache, folder, name))) {
+    cache.known.set(entry.file, entry);
   }
-  return known;
+  return cache.known;
 }
 
 /** Records new scans for this process and, through the run's folder, for the other projects of the run. */
-export function recordScans(folder: string | undefined, entries: readonly ScanEntry[]): void {
+export function recordScans(
+  cache: ScanCache,
+  folder: string | undefined,
+  entries: readonly ScanEntry[],
+): RecordResult {
   for (const entry of entries) {
-    known.set(entry.file, entry);
+    cache.known.set(entry.file, entry);
   }
   if (folder === undefined || entries.length === 0) {
-    return;
+    return RECORDED;
   }
-  written += 1;
-  const name = `${String(process.pid)}-${String(written)}`;
-  const lines = entries.map(
-    (entry) => `${JSON.stringify({ ...entry, size: Number(entry.size) })}\n`,
-  );
+  const name = `${String(process.pid)}-${String(cache.readParts.size)}`;
   try {
     mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, `${name}.part`), lines.join(''));
+    writePart(path.join(folder, `${name}.part`), entries);
     renameSync(path.join(folder, `${name}.part`), path.join(folder, `${name}${PART}`));
-    readParts.add(`${name}${PART}`);
-  } catch {
-    return;
+    cache.readParts.add(`${name}${PART}`);
+    return RECORDED;
+  } catch (error) {
+    return { kind: 'unwritable-folder', reason: error };
+  }
+}
+
+function writePart(file: string, entries: readonly ScanEntry[]): void {
+  const descriptor = openSync(file, 'w');
+  try {
+    for (const entry of entries) {
+      writeSync(descriptor, `${JSON.stringify({ ...entry, size: Number(entry.size) })}\n`);
+    }
+  } finally {
+    closeSync(descriptor);
   }
 }
