@@ -78,7 +78,7 @@ function runSpringArchTask(root: string) {
       `-Pnitpicker.spring.roles=${String(roles)}`,
       'nitpickerSpringArch',
     ],
-    { cwd: root, encoding: 'utf8', timeout: 180_000, env: archUnitPath().environment },
+    { cwd: root, encoding: 'utf8', timeout: 180_000, env: archUnitPath(process.env).environment },
   );
   if (result.status !== 0) {
     throw new Error(`Gradle nitpickerSpringArch failed: ${result.stderr}`);
@@ -87,7 +87,7 @@ function runSpringArchTask(root: string) {
 
 describe.skipIf(!enabled)('Spring architecture rules on Maven builds', () => {
   useMavenPresetProject();
-  it.each(springArchPaths())(
+  it.each(springArchPaths(process.env))(
     'reports on $name the Spring architecture violations ArchUnit reports on Gradle',
     ({ name, environment }) => {
       const gradleProject = copyOf(SPRING_ARCH_FIXTURE);
@@ -138,7 +138,7 @@ describe.skipIf(!enabled)('Spring architecture rules on Maven builds', () => {
     180_000,
   );
 
-  it.each(springArchPaths())(
+  it.each(springArchPaths(process.env))(
     'runs on $name the aggregate rules on a jMolecules module without Spring, and no Spring rule',
     ({ name, environment }) => {
       const mavenProject = copyOf(DDD_ONLY_FIXTURE, path.join(fixtures, 'ddd-only'));

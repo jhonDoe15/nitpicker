@@ -1,6 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { reactMajorFrom } from '../../../../dependency-versions/upgrade-note.mts';
-import { carriesUpgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
+import {
+  carriesUpgradeNote,
+  reactMajorFrom,
+  upgradeNote,
+} from '../../../../dependency-versions/upgrade-note.mts';
 import { reactProject, reactProjectReports, removeReactProject } from './react-project-lint.mts';
 
 const roots = [17, 18, 19].map((major) => ({
@@ -58,7 +61,6 @@ describe('rules that apply from a React version', () => {
       .filter(({ rule }) => rule === 'react-x/no-forward-ref')
       .map(({ message }) => message);
 
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatch(/ Applies when you upgrade react to 19 or later\.$/u);
+    expect(messages.map((message) => message.endsWith(upgradeNote('react', 19)))).toEqual([true]);
   });
 });

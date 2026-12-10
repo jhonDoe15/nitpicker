@@ -62,17 +62,19 @@ describe('the java custom rule findings of a module', () => {
       },
     );
 
-    expect(read()).toEqual([
+    const findings = read();
+
+    expect(findings.map(({ identity: _identity, ...finding }) => finding)).toEqual([
       {
         tool: 'custom-rules',
         rule: 'custom/no-run',
         path: 'src/A.java',
-        identity: expect.stringMatching(/^code:/u),
         message: 'm',
         classification: 'descriptive',
         location: { line: 2, column: 14, endLine: 2 },
       },
     ]);
+    expect(findings[0]?.identity).toMatch(/^code:/u);
   });
 
   it('notes a file the grammar could not read', () => {
@@ -89,10 +91,12 @@ describe('the java custom rule findings of a module', () => {
     writeFileSync(path.join(reports, CUSTOM_RULES_REPORT), '{"findings": [');
 
     expect(
-      read().map(({ rule, classification, message }) => [rule, classification, message]),
-    ).toEqual([
-      [CUSTOM_RULES_FAILED_RULE, 'tool-error', expect.stringContaining('unreadable Java report: ')],
-    ]);
+      read().map(({ rule, classification, message }) => [
+        rule,
+        classification,
+        message.includes('unreadable Java report: '),
+      ]),
+    ).toEqual([[CUSTOM_RULES_FAILED_RULE, 'tool-error', true]]);
   });
 
   it('reports a failed engine run as a tool error', () => {
@@ -123,7 +127,7 @@ describe('handing the java rules to the build', () => {
   const handed = (customRules: unknown) =>
     withJavaCustomRules(
       { headPolicy: { customRules }, projectRoot: project, rulesRoot: project, environment },
-      (given) => {
+      (given): unknown => {
         const listed = given[JAVA_CUSTOM_RULES_VARIABLE];
         return listed === undefined ? undefined : JSON.parse(readFileSync(listed, 'utf8'));
       },
@@ -133,7 +137,7 @@ describe('handing the java rules to the build', () => {
     expect(handed({ sources: ['.nitpicker/rules'], javaAnalyzer: true })).toEqual({
       root: project,
       sources: [path.join(project, '.nitpicker/rules')],
-      rules: [RULE],
+      rules: [{ ...RULE, types: false }],
     });
   });
 

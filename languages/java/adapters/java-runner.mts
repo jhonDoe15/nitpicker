@@ -152,25 +152,33 @@ export function analyzeJavaSnapshot(
     );
     return snapshotOf(report, policy?.history);
   } catch (error) {
-    const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);
-    if (compileErrors.length > 0) {
-      return { findings: compileErrorFindings(compileErrors, policy?.preset ?? 'java') };
-    }
-    const preset = policy?.preset ?? 'java';
-    const rule = failureRule(error, projectRoot, policy?.['buildTool']);
-    return {
-      findings: [
-        {
-          tool: preset,
-          rule,
-          path: '.',
-          identity: rule,
-          message: truncated(failureMessage(error, rule, preset), rule),
-          classification: 'tool-error',
-        },
-      ],
-    };
+    return failedSnapshot(error, projectRoot, policy);
   }
+}
+
+function failedSnapshot(
+  error: unknown,
+  projectRoot: string,
+  policy: JavaSnapshotOptions['policy'],
+): JavaSnapshot {
+  const compileErrors = policy?.snapshot === 'base' ? [] : compileErrorsOf(error);
+  if (compileErrors.length > 0) {
+    return { findings: compileErrorFindings(compileErrors, policy?.preset ?? 'java') };
+  }
+  const preset = policy?.preset ?? 'java';
+  const rule = failureRule(error, projectRoot, policy?.['buildTool']);
+  return {
+    findings: [
+      {
+        tool: preset,
+        rule,
+        path: '.',
+        identity: rule,
+        message: truncated(failureMessage(error, rule, preset), rule),
+        classification: 'tool-error',
+      },
+    ],
+  };
 }
 
 export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPolicy {

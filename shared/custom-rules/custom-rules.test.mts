@@ -9,7 +9,7 @@ import {
   missingFromSnapshot,
   RULES_FOLDER,
 } from './rule-files.mts';
-import { ignoredRulesNotes, validateCustomRules } from './settings.mts';
+import { CUSTOM_RULES_ANALYZER, ignoredRulesNotes, validateCustomRules } from './settings.mts';
 
 const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
 
@@ -86,7 +86,8 @@ describe('custom rule files of a project', () => {
       customRulesFact(root, undefined, { preset: 'java', disabled: ['java'] }).customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
-      customRulesFact(root, undefined, { preset: 'java', disabled: ['custom-rules'] }).customRules,
+      customRulesFact(root, undefined, { preset: 'java', disabled: [CUSTOM_RULES_ANALYZER] })
+        .customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
       customRulesFact(root, undefined, { preset: 'typescript' }).customRules,

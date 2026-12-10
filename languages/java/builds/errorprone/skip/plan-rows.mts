@@ -207,3 +207,23 @@ export function keptRows(
       ),
   );
 }
+
+export function survivingRows(
+  report: unknown,
+  checks: {
+    readonly selected: readonly string[];
+    readonly remaining: readonly string[];
+    readonly roots: readonly string[];
+  },
+  passes: LombokPasses,
+): { readonly crashes: ReadonlyMap<string, readonly string[]>; readonly found: EngineRow[] } {
+  const crashes = crashesOf(report, [...checks.selected, ...checks.remaining], passes);
+  return {
+    crashes,
+    found: withoutCrashed(
+      rowsOf(report, checks.selected, checks.roots),
+      crashes,
+      passes.unsuppressed,
+    ),
+  };
+}

@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
+import {
+  ancestorDirectories,
+  readTextIfExists as untypedReadTextIfExists,
+} from '../../../../shared/filesystem.mts';
+import { leadingSpaces } from '../../../../shared/conventions/lines.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 
 const readTextIfExists: (file: string) => string = untypedReadTextIfExists;
@@ -16,7 +20,7 @@ type Request = {
 
 type Reader = { readonly file: string; readonly read: (text: string, request: Request) => unknown };
 
-const VERSION = /^\d+\.\d+\.\d+\S*$/u;
+const VERSION = /^\d+\.\d+\.\d\S*$/u;
 const PEER_SUFFIX = /\(.*$/u;
 const QUOTES = /^["']|["']$/gu;
 
@@ -34,10 +38,6 @@ function packageLockVersion(text: string, request: Request): unknown {
   return fieldOf(nested ?? hoisted ?? legacy, 'version');
 }
 
-function indentOf(line: string): number {
-  return line.length - line.trimStart().length;
-}
-
 function isContent(line: string): boolean {
   const trimmed = line.trim();
   return trimmed !== '' && !trimmed.startsWith('#');
@@ -51,9 +51,10 @@ function keyedValue(line: string, key: string): string | undefined {
   return quoted === undefined ? undefined : trimmed.slice(quoted.length + 1).trim();
 }
 
-function blockEnd(lines: readonly string[], from: number, end: number, indent: number): number {
+function blockEnd(lines: readonly string[], { start, end, indent }: Block): number {
   const next = lines.findIndex(
-    (line, index) => index >= from && index < end && isContent(line) && indentOf(line) <= indent,
+    (line, index) =>
+      index >= start && index < end && isContent(line) && leadingSpaces(line) <= indent,
   );
   return next === -1 ? end : next;
 }
@@ -61,21 +62,32 @@ function blockEnd(lines: readonly string[], from: number, end: number, indent: n
 function childOf(lines: readonly string[], block: Block, key: string) {
   const first = lines.findIndex(
     (line, index) =>
-      index >= block.start && index < block.end && isContent(line) && indentOf(line) > block.indent,
+      index >= block.start &&
+      index < block.end &&
+      isContent(line) &&
+      leadingSpaces(line) > block.indent,
   );
   if (first === -1) {
     return undefined;
   }
-  const indent = indentOf(lines[first] ?? '');
-  for (let index = first; index < block.end; index += 1) {
-    const line = lines[index] ?? '';
-    const value = isContent(line) && indentOf(line) === indent ? keyedValue(line, key) : undefined;
-    if (value !== undefined) {
-      const start = index + 1;
-      return { value, block: { start, end: blockEnd(lines, start, block.end, indent), indent } };
-    }
+  const indent = leadingSpaces(lines[first] ?? '');
+  const index = lines.findIndex(
+    (line, at) =>
+      at >= first &&
+      at < block.end &&
+      isContent(line) &&
+      leadingSpaces(line) === indent &&
+      keyedValue(line, key) !== undefined,
+  );
+  if (index === -1) {
+    return undefined;
   }
-  return undefined;
+  const value = keyedValue(lines[index] ?? '', key) ?? '';
+  const start = index + 1;
+  return {
+    value,
+    block: { start, end: blockEnd(lines, { start, end: block.end, indent }), indent },
+  };
 }
 
 function yamlValue(lines: readonly string[], keys: readonly string[]): string | undefined {
@@ -116,7 +128,7 @@ function yarnSpecifiers(header: string): string[] {
 }
 
 function yarnEntryVersion(lines: readonly string[], start: number): string | undefined {
-  const end = blockEnd(lines, start, lines.length, 0);
+  const end = blockEnd(lines, { start, end: lines.length, indent: 0 });
   const line = lines.slice(start, end).find((each) => /^\s+version:?\s/u.test(each));
   return line
     ?.trim()
@@ -127,7 +139,7 @@ function yarnEntryVersion(lines: readonly string[], start: number): string | und
 function yarnLockVersion(text: string, { name, declared }: Request): unknown {
   const lines = text.split(/\r?\n/u);
   const entries = lines.flatMap((line, index) => {
-    if (!isContent(line) || indentOf(line) !== 0 || !line.trimEnd().endsWith(':')) {
+    if (!isContent(line) || leadingSpaces(line) !== 0 || !line.trimEnd().endsWith(':')) {
       return [];
     }
     const ranges = yarnSpecifiers(line.trimEnd())
@@ -150,22 +162,17 @@ const READERS: readonly Reader[] = [
 function isLockRoot(directory: string): boolean {
   return (
     existsSync(path.join(directory, 'package.json')) &&
-    READERS.some(({ file }) => existsSync(path.join(directory, file)))
+    READERS.some((reader) => existsSync(path.join(directory, reader.file)))
   );
 }
 
 function lockRootOf(projectRoot: string): string | undefined {
-  let directory = path.resolve(projectRoot);
-  for (;;) {
-    if (isLockRoot(directory)) {
-      return directory;
-    }
-    const parent = path.dirname(directory);
-    if (parent === directory || existsSync(path.join(directory, '.git'))) {
-      return undefined;
-    }
-    directory = parent;
-  }
+  const ancestors = ancestorDirectories(path.resolve(projectRoot));
+  const repositoryTop = ancestors.findIndex((directory) =>
+    existsSync(path.join(directory, '.git')),
+  );
+  const searched = repositoryTop === -1 ? ancestors : ancestors.slice(0, repositoryTop + 1);
+  return searched.find((directory) => isLockRoot(directory));
 }
 
 function readVersion(reader: Reader, request: Request): unknown {
@@ -176,7 +183,7 @@ function readVersion(reader: Reader, request: Request): unknown {
   try {
     return reader.read(text, request);
   } catch {
-    return undefined;
+    return { kind: 'malformed-lockfile' };
   }
 }
 

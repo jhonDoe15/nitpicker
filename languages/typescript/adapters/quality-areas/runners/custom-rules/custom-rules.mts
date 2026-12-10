@@ -15,7 +15,7 @@ import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import {
   customFindings,
-  type Finding as RuleFinding,
+  type CustomRuleFinding as RuleFinding,
 } from '../../../../../../shared/custom-rules/findings.mts';
 import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 import { listRules } from './rule-list.mts';

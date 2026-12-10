@@ -36,7 +36,6 @@ import { excludedFile, quietInGeneratedCode } from './options/project-options.mt
 import { lombokOff } from './options/runner-levels.mts';
 import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
-  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -44,8 +43,7 @@ import {
   lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
-  rowsOf,
-  withoutCrashed,
+  survivingRows,
 } from './skip/plan-rows.mts';
 import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
@@ -228,11 +226,10 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
   };
-  const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
-  const found = withoutCrashed(
-    rowsOf(report, selected.checks, unreportedRoots(set)),
-    crashes,
-    passes.unsuppressed,
+  const { crashes, found } = survivingRows(
+    report,
+    { selected: selected.checks, remaining, roots: unreportedRoots(set) },
+    passes,
   );
   const plan = sourceSetPlan(set, remaining, {
     mayReport: withoutFiles(mayReportOf(report), unread),

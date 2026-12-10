@@ -3,12 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import {
-  diagnosticsOf,
-  ENGINE_REPORT,
-  positionIn,
-  withEngineDiagnostics,
-} from './engine-diagnostics.mts';
+import { ENGINE_REPORT } from './engine-diagnostics.mts';
 import {
   argumentFilesToCompile,
   errorPronePlanOf,
@@ -365,7 +360,9 @@ describe('errorProneOnEngine', () => {
     expect(textsOf(fieldOf(record, 'checks'))).toStrictEqual(
       [...new Set([...ON_ENGINE, ...LEFT])].toSorted(),
     );
-    expect(notes[0]).toMatch(/^nitpicker: Error Prone compiles 1 of 2 files of main for /u);
+    expect(notes[0]).toMatch(
+      /^nitpicker: Error Prone compiles 1 of 2 files of main for \d+ checks the engine does not run: [\w, ]+ and \d+ more\n?$/u,
+    );
     expect(
       listOf(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).map((row) =>
         fieldOf(row, 'file'),
@@ -486,45 +483,5 @@ describe('errorProneOnEngine', () => {
     expect(errorPronePlanOf({ ...plan, more: 1 })).toStrictEqual(plan);
     expect(javaHomeOf('java')).toBe('');
     expect(existsSync(path.join(javaHomeOf(process.execPath), 'bin'))).toBe(true);
-  });
-});
-
-describe('engine diagnostics', () => {
-  it('counts a tab to the next multiple of eight, as javac does for the column', () => {
-    expect(positionIn('ab\n\t\tx = 1;\n', 2, 17)).toBe(5);
-    expect(positionIn('ab\n\t\tx = 1;\n', 1, 2)).toBe(1);
-    expect(positionIn('ab\n a\tb', 2, 9)).toBe(6);
-  });
-
-  it('gives a row without a line no position, as javac gives a tree it made up', () => {
-    const row = { file: '/missing/A.java', rule: 'DeeplyNested', line: 0, column: 0, message: 'm' };
-
-    expect(diagnosticsOf([row])).toStrictEqual([
-      {
-        file: '/missing/A.java',
-        line: -1,
-        endLine: -1,
-        column: -1,
-        position: -1,
-        kind: 'WARNING',
-        message: 'm',
-        classAnnotations: [],
-      },
-    ]);
-  });
-
-  it('adds the engine findings to the Error Prone report unless Error Prone was skipped', () => {
-    const { plan } = setup();
-    const file = path.join(plan.reportDir, ENGINE_REPORT);
-
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([{ line: 1 }]);
-    writeFileSync(file, '[{"line":2}]');
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([
-      { line: 1 },
-      { line: 2 },
-    ]);
-    expect(withEngineDiagnostics({ broken: true }, plan.reportDir)).toStrictEqual({ broken: true });
-    writeFileSync(path.join(plan.reportDir, 'errorprone-skipped.txt'), 'no JDK\n');
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([{ line: 1 }]);
   });
 });

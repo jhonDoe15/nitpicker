@@ -88,6 +88,7 @@ describe('Kotlin analyzer', () => {
       'facts',
       'build',
       'tests',
+      'custom-rules',
       'maven',
       'gradle',
       'detekt',

@@ -157,7 +157,9 @@ describe('checkstyle', () => {
     ].join('');
     const xml = `<checkstyle><file name="/work/app/src/main/java/p/D.java"><error line="1" severity="error" message="${trace}" source="com.puppycrawl.tools.checkstyle.Checker"/></file></checkstyle>`;
     const [finding] = ingestCheckstyle(xml, { root: '/work/app' }).findings;
-    expect(finding).toMatchObject({
+    expect(finding).toEqual({
+      tool: 'checkstyle',
+      identity: 'checkstyle:930444b448371c37',
       rule: 'processing-error',
       path: 'src/main/java/p/D.java',
       classification: 'descriptive',

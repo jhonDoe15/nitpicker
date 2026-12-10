@@ -36,7 +36,7 @@ function runRules(
   return existsSync(path.join(projectRoot, REPORT));
 }
 
-describe.skipIf(!enabled).each(springArchPaths())(
+describe.skipIf(!enabled).each(springArchPaths(process.env))(
   'Contract rules on a Java project without Spring ($name)',
   ({ name, environment }) => {
     let projectRoot: string | undefined;

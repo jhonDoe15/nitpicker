@@ -109,7 +109,9 @@ describe.runIf(hasEngine)('scripts that declare types in documentation comments'
     (_, source) => {
       const root = projectWith(source);
 
-      expect(handedBack(root)).toMatch(/case\.js declares types in documentation comments/u);
+      expect(handedBack(root)).toMatch(
+        /^(?:.*\/)?case\.js declares types in documentation comments that the two compilers read differently$/u,
+      );
       expect(factsWith(root, 'required')).toEqual(factsWith(root, 'off'));
     },
   );

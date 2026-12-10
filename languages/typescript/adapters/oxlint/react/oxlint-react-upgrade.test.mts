@@ -32,7 +32,13 @@ writeFileTree(root, {
     dependencies: { react: '^17.0.2', 'react-dom': '^17.0.2' },
   }),
   'tsconfig.nitpicker.json': JSON.stringify({
-    compilerOptions: { strict: true, jsx: 'react-jsx', module: 'NodeNext', types: [] },
+    compilerOptions: {
+      strict: true,
+      jsx: 'react-jsx',
+      module: 'NodeNext',
+      types: [],
+      lib: ['ES2022', 'DOM'],
+    },
     include: ['src/**/*.tsx'],
   }),
   [`${adapters}/input.tsx`]: [
@@ -49,7 +55,7 @@ writeFileTree(root, {
 const OXLINT_TIMEOUT_MS = 30_000;
 
 describe('rules for a later React major under the oxlint engine', () => {
-  let results: LintResult[] = [];
+  let results: LintResult[];
 
   beforeAll(async () => {
     results = await lintWithOxlint({
@@ -77,7 +83,9 @@ describe('rules for a later React major under the oxlint engine', () => {
         ],
       ]);
 
-    expect(reports.toSorted()).toEqual([
+    expect(
+      reports.toSorted((left, right) => String(left[0]).localeCompare(String(right[0]))),
+    ).toEqual([
       ['react-x/no-forward-ref', 2, '19'],
       ['react-x/refs', 5, '18'],
     ]);
