@@ -1238,7 +1238,16 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 const ONLY_WHEN_SELECTED: &[&str] = &["JSpecifyUnrecognizedAnnotationLocation", "RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
-const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
+const ALT_NAMES: &[(&str, &str)] = &[
+    ("MissingFail", "missing-fail"),
+    ("FallThrough", "fallthrough"),
+    ("Finally", "finally"),
+    ("StaticQualifiedUsingExpression", "static"),
+    ("CheckReturnValue", "ResultOfMethodCallIgnored"),
+    ("CheckReturnValue", "ReturnValueIgnored"),
+    ("ReturnValueIgnored", "ResultOfMethodCallIgnored"),
+    ("ReturnValueIgnored", "CheckReturnValue"),
+];
 
 pub struct ErrorProne;
 
