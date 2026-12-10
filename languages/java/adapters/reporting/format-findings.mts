@@ -57,14 +57,17 @@ export function unreadFormatLines(
   const passed = new Set(files);
   const lines = stderr.split(/\r?\n/u).filter((line) => line.trim() !== '' && !JVM_NOTE.test(line));
   const unread: string[] = [];
-  let at = 0;
-  while (at < lines.length) {
-    const line = lines[at] ?? '';
+  let excerpt = 0;
+  for (const [at, line] of lines.entries()) {
+    if (excerpt > 0) {
+      excerpt -= 1;
+      continue;
+    }
     if (!passed.has(FORMATTER_ERROR.exec(line)?.groups?.['file'] ?? '')) {
       return undefined;
     }
     unread.push(line);
-    at += excerptLength(lines, at) + 1;
+    excerpt = excerptLength(lines, at);
   }
   return unread.length > 0 ? unread : undefined;
 }

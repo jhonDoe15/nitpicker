@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { customFindings, type Finding } from '../../../../shared/custom-rules/findings.mts';
+import {
+  customFindings,
+  type CustomRuleFinding as Finding,
+} from '../../../../shared/custom-rules/findings.mts';
 import { javaReportRows } from '../../../../shared/custom-rules/java-rows.mts';
 import { ruleHeaderOf } from '../../../../shared/custom-rules/rule-headers.mts';
 import { CUSTOM_RULES_ANALYZER } from '../../../../shared/custom-rules/settings.mts';
@@ -16,7 +19,6 @@ export const CUSTOM_RULES_FAILED_RULE = 'custom-rules/engine-failed';
 type ModuleReport = {
   readonly reportRoot: string;
   readonly projectRoot: string;
-  /** The project root as given, resolved, and with its links resolved: the engine names files under one of them. */
   readonly roots: readonly string[];
 };
 

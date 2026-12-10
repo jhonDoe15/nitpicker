@@ -216,12 +216,10 @@ export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
   return scopePackage(projectRoot, scope) !== undefined;
 }
 
-export function packageMajorOf(projectRoot: string, name: string): number | undefined {
-  return detectedMajor(projectRoot, name);
-}
+export { detectedMajor as packageMajorOf };
 
 export function reactMajorOf(projectRoot: string): number | undefined {
-  return packageMajorOf(projectRoot, REACT_PACKAGE);
+  return detectedMajor(projectRoot, REACT_PACKAGE);
 }
 
 export function isReactProject({

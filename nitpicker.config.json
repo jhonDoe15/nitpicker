@@ -219,7 +219,8 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/typescript/adapters/oxlint/react/oxlint-react.test.mts",
-        "languages/typescript/adapters/oxlint/react/oxlint-react-tests.test.mts"
+        "languages/typescript/adapters/oxlint/react/oxlint-react-tests.test.mts",
+        "languages/typescript/adapters/oxlint/react/oxlint-react-upgrade.test.mts"
       ],
       "reason": "The shared hook plans the ESLint config, then runs oxlint with the nitpicker JS plugins over one fixture project, as the eslint-lint analyzer does for a user; each step is a separate process that loads the full rule set, which takes about seven seconds on an idle machine, too close to the ten-second hook limit for a shared CI runner. The tests only read the shared result."
     },

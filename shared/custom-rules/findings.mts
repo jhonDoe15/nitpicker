@@ -7,7 +7,7 @@ import type { RuleHeader } from './rule-headers.mts';
 export const CUSTOM_PREFIX = 'custom/';
 
 /** A finding of a custom rule, or a note about a file the rules did not read. */
-export type Finding = {
+export type CustomRuleFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
@@ -39,10 +39,6 @@ function spannedText(lines: readonly string[], row: EngineFinding): string {
   return [first, ...middle, last].join('\n');
 }
 
-/**
- * The code a row reports. A Java row counts only up to the end of its first line: the engine reports a declaration
- * at its keyword and ends it with its body, so a class keeps its identity when the lines inside change.
- */
 function reportedText(lines: readonly string[], row: EngineFinding): string {
   if (!row.file.endsWith('.java')) {
     return spannedText(lines, row);
@@ -95,7 +91,7 @@ function occurrences(): (row: EngineFinding, identity: string) => string {
   };
 }
 
-function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefined {
+function unreadNote(analyzerName: string, row: EngineFinding): CustomRuleFinding | undefined {
   const rule = row.rule.startsWith(`!${CUSTOM_PREFIX}`) ? row.rule.slice(1) : undefined;
   if (rule === undefined && !UNREAD_RULES.has(row.rule)) {
     return undefined;
@@ -117,7 +113,7 @@ function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefin
   };
 }
 
-function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): Finding[] {
+function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): CustomRuleFinding[] {
   const notes = rows.flatMap((row) => unreadNote(analyzerName, row) ?? []);
   return [...new Map(notes.map((note) => [`${note.path}\n${note.identity}`, note])).values()];
 }
@@ -133,7 +129,7 @@ export function customFindings(
     rows,
     rules,
   }: { root: string; rows: readonly EngineFinding[]; rules: readonly RuleHeader[] },
-): Finding[] {
+): CustomRuleFinding[] {
   const byId = new Map(rules.map((rule) => [`${CUSTOM_PREFIX}${rule.id}`, rule]));
   const linesOf = fileLines(root);
   const occurrence = occurrences();
@@ -142,7 +138,7 @@ export function customFindings(
     if (rule === undefined) {
       return [];
     }
-    const finding: Finding = {
+    const finding: CustomRuleFinding = {
       tool: analyzerName,
       rule: row.rule,
       path: row.file,

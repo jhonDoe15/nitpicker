@@ -142,7 +142,7 @@ describe('configureJavaAnalyzer', () => {
   });
 
   it('declares every tool the Java reports produce', () => {
-    const expected = [...JAVA_TOOLS, 'facts', 'build', 'tests', 'maven', 'gradle'];
+    const expected = [...JAVA_TOOLS, 'facts', 'build', 'tests', 'custom-rules', 'maven', 'gradle'];
     expect(createJavaAnalyzer().reportedTools).toEqual(expected);
     expect([...new Set(JAVA_TOOLS)].sort()).toEqual([
       'archunit',
