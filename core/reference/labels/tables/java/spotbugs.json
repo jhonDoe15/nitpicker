@@ -43,6 +43,7 @@
   "spotbugs/DMI_USELESS_SUBSTRING": ["simplification"],
   "spotbugs/DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION": ["simplification"],
   "spotbugs/DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD": ["tests"],
+  "spotbugs/EC_NULL_ARG": ["bug"],
   "spotbugs/EI_EXPOSE_BUF": ["maintainability"],
   "spotbugs/EI_EXPOSE_BUF2": ["maintainability"],
   "spotbugs/EI_EXPOSE_REP": ["maintainability"],
