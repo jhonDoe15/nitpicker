@@ -5,7 +5,6 @@ import {
   ownPackages,
   processorPathEntries,
   projectArguments,
-  runsLombok,
   runsProcessors,
   type ArgumentSet,
 } from './engine-arguments.mts';
@@ -17,7 +16,6 @@ import { processorKind } from '../spotbugs/spotbugs-lombok.mts';
 import { processorWholeReason } from '../spotbugs/processors/processor-whole.mts';
 import { processorOutputs } from './processors/processor-sources.mts';
 
-export { runsLombok };
 export const NULL_AWAY = 'NullAway';
 export const ENGINE_CHECKS: readonly string[] = [...PORTED_CHECKS, NULL_AWAY];
 
