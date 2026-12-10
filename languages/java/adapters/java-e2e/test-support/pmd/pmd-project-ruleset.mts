@@ -107,7 +107,7 @@ export function projectRows(rows: readonly string[]): string[] {
   return rows.filter((row) => PROJECT_RULES.has(row.replace(/ .*$/, '')));
 }
 
-function reportFiles(directory: string, name: string): string[] {
+export function reportFiles(directory: string, name: string): string[] {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name === name)
     .map((entry) => path.join(entry.parentPath, entry.name));
