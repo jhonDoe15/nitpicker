@@ -85,6 +85,16 @@ export function nodeChildren(node: unknown): TSESTree.Node[] {
   return objectChildren(node).filter(isNode);
 }
 
+export function receiverOfChain(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.object;
+  }
+  return node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression
+    ? node.callee.object
+    : undefined;
+}
+
 export function childrenExcept(
   node: TSESTree.Node,
   skipped: (node: TSESTree.Node, key: string) => boolean,
