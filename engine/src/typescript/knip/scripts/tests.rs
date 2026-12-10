@@ -68,10 +68,10 @@ fn leaves_scripts_outside_the_supported_syntax_to_knip() {
             "a": "echo ${HOME:-$(x)}",
             "b": "vite |& tsc",
             "c": "select x in a; do y; done",
-            "d": "((x)) && y",
+            "d": "((x) ) && y",
             "e": "a\\\nb",
             "f": 5,
-            "g": "yarn --cwd packages/a build",
+            "g": "yarn --top-level build",
             "h": "eslint . > report.txt",
             "i": "\"unclosed"
         }),
@@ -214,7 +214,7 @@ fn reads_line_breaks_comments_expansions_and_command_substitutions_like_knip() {
         "echo \"$(a \"${X}\")\"",
         "echo $(a $((b)))",
         "echo ${X:-$(a)}",
-        "echo $((1))",
+        "echo $((\"1\"))",
         "x\\\ny",
         "eslint $( #)$(tsx a)",
         "node ${{ a ' }} b",
@@ -262,7 +262,7 @@ fn reads_if_for_while_and_until_blocks_in_the_order_knip_walks_them() {
         "while a; do b; done fi",
         "a | ! b",
         "[[ a b ]] && c",
-        "[[ $x =~ ^v ]] && c",
+        "[[ $x =~ <(v) ]] && c",
         "[[ -f ]]",
         "[[ ! ]]",
         "[[ a ]]x",
@@ -411,7 +411,7 @@ fn reads_multi_line_and_nested_command_substitutions_like_knip() {
     let mut expected: Vec<String> = names.iter().map(|name| format!("binary:\"{name}\"")).collect();
     expected.insert(1, "deferResolveEntry:\"a.ts\"".to_string());
     assert_eq!(specifiers(&answer, "inputs"), expected);
-    for refused in ["echo $(a <<E\nE\n)", "echo $((1))", "echo $(a <(b))", "echo $(a # b)", "echo $(a ((b)))"] {
+    for refused in ["echo $(a <<E\nE\n)", "echo $(echo $((1)))", "echo $(a <(b))", "echo $(a # b)", "echo $(a ((b)))"] {
         assert_eq!(scripts(json!({ "a": refused }), false)["pending"], json!(["a"]), "{refused}");
     }
 }

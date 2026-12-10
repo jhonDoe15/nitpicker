@@ -1,11 +1,11 @@
 //! The tokens of the shell syntax this port reads exactly as knip's shell parser (unbash) does: words (see `word`),
-//! the bare words `[`, `]`, `[[`, `]]`, `{` and `}`, redirections with their target (which knip ignores: file and
-//! descriptor redirections with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body
-//! lines are skipped at the next line break) and the operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)`,
-//! `&` and line breaks, with
-//! comments and line continuations; and simple commands of those words with leading `NAME=value` assignments.
-//! Everything else (arithmetic, process substitutions, `{name}` descriptors, `|&`) is refused, so the
-//! caller leaves the script to knip.
+//! the bare words `{` and `}`, redirections with their target (which knip ignores: file and descriptor redirections
+//! with an optional all-digit descriptor, `&>`, here-strings and here-documents, whose body lines are skipped at the
+//! next line break), arithmetic commands `(( … ))`, C-style `for` headers, the regular expression after `=~`, and the
+//! operators `&&`, `||`, `|`, `;`, `;;`, `;&`, `;;&`, `(`, `)`, `&` and line breaks, with comments and line
+//! continuations; and simple commands of those words with leading assignments (`name=`, `name+=`, `name[index]=`,
+//! arrays). Everything else (process substitutions, `{name}` descriptors, `|&`) is refused, so the caller leaves the
+//! script to knip.
 use super::word;
 
 #[derive(Clone)]
@@ -13,11 +13,14 @@ pub struct Word {
     pub text: String,
     pub value: String,
     pub scripts: Vec<String>,
+    /// Where the `=` is when unbash reads the word as an assignment in front of a command.
+    pub assign: Option<usize>,
 }
 
 pub struct Assignment {
     pub name: String,
-    pub value: Word,
+    /// `None` for an array assignment `name=( … )`, whose elements knip does not read.
+    pub value: Option<Word>,
 }
 
 pub struct Command {
@@ -31,6 +34,12 @@ pub(super) enum Token {
     Operator(&'static str),
     /// A whole redirection, its target included.
     Redirect,
+    /// An arithmetic command `(( … ))`.
+    Arithmetic,
+    /// The `(( …; …; … ))` header of a C-style `for`.
+    ForHeader,
+    /// The regular expression after `=~` in a test.
+    Regex,
 }
 
 pub(super) const RESERVED: [&str; 22] = [
@@ -57,16 +66,10 @@ pub(super) fn simple_command(tokens: &[Token], start: usize) -> Option<(Command,
             command.suffix.push(word.clone());
             continue;
         }
-        let name_length = word.text.find(['=', '+']).filter(|&at| is_name(&word.text[..at]));
-        match name_length {
-            Some(at) if word.text[at..].starts_with('=') => {
-                let (text, value) = (word.text[at + 1..].to_string(), word.value[at + 1..].to_string());
-                let value = Word { text, value, scripts: word.scripts.clone() };
-                command.prefix.push(Assignment { name: word.text[..at].to_string(), value });
-            }
-            Some(_) if word.text.contains("+=") => return None,
-            _ if RESERVED.contains(&word.text.as_str()) => return None,
-            _ => command.name = Some(word.clone()),
+        match word.assign {
+            Some(at) => command.prefix.push(word::assignment(&word.text, at)?),
+            None if RESERVED.contains(&word.text.as_str()) => return None,
+            None => command.name = Some(word.clone()),
         }
     }
     Some((command, index))
@@ -89,6 +92,13 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
     while index < chars.len() {
         let c = chars[index];
         let next = chars.get(index + 1).copied();
+        if after_regex_operator(&tokens) && c != ' ' && c != '\t' {
+            let end = word::span::regex_end(&chars, index)?;
+            (end > index).then_some(())?;
+            tokens.push(Token::Regex);
+            index = end;
+            continue;
+        }
         match c {
             ' ' | '\t' => index += 1,
             '\n' => {
@@ -153,28 +163,28 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
                 index += 1;
             }
             '|' => return None,
-            '(' if next == Some('(') => return None,
+            '(' if after_for(&tokens) => {
+                index = word::span::for_header_end(&chars, index + 1)?;
+                tokens.push(Token::ForHeader);
+            }
+            '(' if next == Some('(') => {
+                index = word::span::arithmetic_end(&chars, index)?;
+                tokens.push(Token::Arithmetic);
+            }
             '(' | ')' => {
                 tokens.push(Token::Operator(if c == '(' { "(" } else { ")" }));
                 index += 1;
             }
             '{' | '}' if next.is_none_or(|c| matches!(c, ' ' | '\t' | '\n' | '&' | '|' | ';' | ')')) => {
                 let text = c.to_string();
-                tokens.push(Token::Word(Word { value: text.clone(), text, scripts: Vec::new() }));
+                tokens.push(Token::Word(Word { value: text.clone(), text, scripts: Vec::new(), assign: None }));
                 index += 1;
-            }
-            '[' | ']' => {
-                let length = chars[index..].iter().take_while(|&&other| other == c).count();
-                let after = chars.get(index + length).copied();
-                if length > 2 || after.is_some_and(|c| !matches!(c, ' ' | '\t' | '\n' | '&' | '|' | ';')) {
-                    return None;
-                }
-                let text: String = chars[index..index + length].iter().collect();
-                tokens.push(Token::Word(Word { value: text.clone(), text, scripts: Vec::new() }));
-                index += length;
             }
             _ => {
                 let (word, next) = word::word(&chars, index)?;
+                if !here_documents.is_empty() && word.text.contains('\n') {
+                    return None;
+                }
                 if matches!(chars.get(next), Some('<' | '>')) {
                     if word.text.starts_with('{') {
                         return None;
@@ -190,6 +200,16 @@ pub(super) fn tokens(script: &str) -> Option<Vec<Token>> {
         }
     }
     Some(tokens)
+}
+
+fn after_for(tokens: &[Token]) -> bool {
+    matches!(tokens.last(), Some(Token::Word(word)) if word.text == "for")
+}
+
+/// Whether the next word is the regular expression of a `=~` test: unbash reads it so only after the operator, and
+/// the grammar refuses the token anywhere else.
+fn after_regex_operator(tokens: &[Token]) -> bool {
+    matches!(tokens.last(), Some(Token::Word(word)) if word.text == "=~")
 }
 
 /// The index after the target word of a redirection whose operator ends before `start`; `None` when no word follows

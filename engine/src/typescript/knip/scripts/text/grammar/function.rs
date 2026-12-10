@@ -1,16 +1,13 @@
 //! Function definitions, read as unbash reads them: `name ( ) body` and `function name [( )] body`, the body being
 //! one command (usually a `{ …; }` group). knip walks the body where the definition stands.
-use super::super::shell::{RESERVED, Token, is_name};
+use super::super::shell::{RESERVED, Token};
 use super::Parser;
 
 impl Parser<'_> {
     /// Whether the cursor is at `name ( )`, the name being neither a reserved word nor an assignment.
     pub(super) fn function_parens(&self) -> bool {
         let named = match self.tokens.get(self.at) {
-            Some(Token::Word(word)) => {
-                let assignment = word.text.find(['=', '+']).is_some_and(|at| is_name(&word.text[..at]));
-                !RESERVED.contains(&word.text.as_str()) && !assignment
-            }
+            Some(Token::Word(word)) => !RESERVED.contains(&word.text.as_str()) && word.assign.is_none(),
             _ => false,
         };
         named && self.operator_at(1) == Some("(") && self.operator_at(2) == Some(")")
