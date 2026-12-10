@@ -1,25 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { lintThroughWorker } from './worker-client.mts';
 import { isAlive, workerPid } from './worker-files.mts';
 
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const scratchTree = scratchTrees('nitpicker-lint-worker-');
 
 function project(files: Readonly<Record<string, string>>) {
-  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-lint-worker-'));
-  roots.push(root);
-  for (const [name, text] of Object.entries(files)) {
-    writeFileSync(path.join(root, name), text);
-  }
+  const root = scratchTree(files);
   const directory = path.join(root, 'worker');
   mkdirSync(directory);
   return { root, directory };
