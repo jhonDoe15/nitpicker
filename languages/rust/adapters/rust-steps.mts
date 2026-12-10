@@ -1,0 +1,124 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { analyzerDeadlineMs } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
+import { readWorkspace } from './execution/cargo-metadata.mts';
+import { clippy } from './lint/clippy-run.mts';
+import { lintFindings } from './lint/lint-findings.mts';
+import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
+import { readRustSources } from './structure/rust-sources.mts';
+import { rustStructureFindings } from './structure/rust-structure.mts';
+import { textOf, fieldOf } from '../../../shared/values/readers.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
+import type {
+  CargoWorkspace,
+  Diagnostic,
+  FindingRow,
+  RustContext,
+  RustPolicy,
+  Spawn,
+  ToolFailure,
+} from './rust-types.mts';
+
+const TOOL_TIMEOUT_MS = 25 * 60 * 1000;
+const HASH_LENGTH = 16;
+
+type Outcome = { readonly findings: FindingRow[]; readonly failures: ToolFailure[] };
+
+const SNAPSHOT_NAME = /^[a-z]+$/u;
+
+function targetRoot(environment: Environment, { projectRoot, liveRoot }: Roots): string {
+  const configured = environment['CARGO_TARGET_DIR'];
+  if (configured !== undefined && configured !== '') {
+    return path.join(path.resolve(projectRoot, configured), 'nitpicker');
+  }
+  const cache = environment['XDG_CACHE_HOME'] ?? path.join(homedir(), '.cache');
+  const key = createHash('sha256').update(path.resolve(liveRoot)).digest('hex');
+  return path.join(cache, 'nitpicker', 'cargo-target', key.slice(0, HASH_LENGTH));
+}
+
+type Roots = { readonly projectRoot: string; readonly liveRoot: string };
+
+/**
+ * The context of one snapshot run. Each snapshot (base, head) of a project has its own build
+ * folder, reused from run to run so dependencies build once: under the project's CARGO_TARGET_DIR
+ * when it sets one, else in nitpicker's cache. The base and the head never share one, because
+ * cargo would take the other snapshot's build of a workspace member for fresh and replay its
+ * diagnostics.
+ */
+export function createRustContext({
+  projectRoot: givenRoot,
+  policy = {},
+  environment: given,
+  spawn,
+}: {
+  projectRoot: string;
+  policy?: RustPolicy;
+  environment?: Environment | undefined;
+  spawn?: Spawn | undefined;
+}): RustContext {
+  const environment = given ?? {};
+  const projectRoot = realpathSync(givenRoot);
+  const snapshot = policy.snapshot ?? 'head';
+  if (!SNAPSHOT_NAME.test(snapshot)) {
+    throw new Error(`snapshot name ${snapshot} is not lower-case letters`);
+  }
+  const root = targetRoot(environment, {
+    projectRoot,
+    liveRoot: policy.policyRoot ?? projectRoot,
+  });
+  const targetDirectory = path.resolve(root, snapshot);
+  if (!targetDirectory.startsWith(root + path.sep)) {
+    throw new Error(`snapshot name ${snapshot} leaves ${root}`);
+  }
+  mkdirSync(targetDirectory, { recursive: true, mode: 0o700 });
+  return {
+    projectRoot,
+    environment,
+    spawn,
+    timeoutMs: analyzerDeadlineMs(environment) ?? TOOL_TIMEOUT_MS,
+    targetDirectory,
+  };
+}
+
+function attempt<T>(step: () => T, failures: ToolFailure[]): T | undefined {
+  try {
+    return step();
+  } catch (error) {
+    failures.push({
+      rule: textOf(fieldOf(error, 'rule') ?? 'rust-failed'),
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
+}
+
+function snapshotFindings(
+  context: RustContext,
+  workspace: CargoWorkspace,
+  { policy, failures }: { policy: RustPolicy; failures: ToolFailure[] },
+): FindingRow[] {
+  const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
+  const diagnostics: Diagnostic[] = attempt(() => clippy(context, workspace), failures) ?? [];
+  const sources = readRustSources(context.projectRoot);
+  return [
+    ...formatFindings(unformatted),
+    ...lintFindings(diagnostics, {
+      projectRoot: context.projectRoot,
+      sources: new Map(sources.map((source) => [source.path, source])),
+    }),
+    ...rustStructureFindings(sources, policy),
+  ];
+}
+
+/** Runs every Rust step on one snapshot; a failed step is a tool error and its findings are left out. */
+export function runRustSteps(context: RustContext, policy: RustPolicy = {}): Outcome {
+  const failures: ToolFailure[] = [];
+  const workspace = attempt(() => readWorkspace(context), failures);
+  if (workspace === undefined) {
+    return { findings: [], failures };
+  }
+  const findings = snapshotFindings(context, workspace, { policy, failures });
+  return { findings, failures };
+}

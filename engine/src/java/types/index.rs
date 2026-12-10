@@ -68,6 +68,9 @@ pub struct TypeIndex {
     pub checked_packages: Vec<String>,
     /// The sources were compiled with Lombok: see `Options::lombok`.
     pub lombok: bool,
+    /// Lombok before 1.18.38 copies an annotation onto what it writes with the annotation's own name and arguments, and
+    /// gives them the position of the written member: Error Prone then reads them there.
+    pub lombok_shares_annotations: bool,
     /// The javac option `-XDandroidCompatible=true` is set.
     pub android_compatible: bool,
     /// The sources are test code only: see `Options::test_only`.

@@ -134,7 +134,7 @@ pub fn no_accumulating_spread(context: &mut Context) {
         if !is_fixed_shape(spread) {
             let symbol = site.primary.filter(|_| site.kind == Kind::LoopArray && !in_domain(&path));
             let edits = symbol.and_then(|symbol| push_fix(context, scopes, symbol)).unwrap_or_default();
-            let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "pushOntoArray".into(), data: Vec::new(), edits }] };
+            let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "pushOntoArray".into(), data: None, edits }] };
             found.push((spread.start(), spread.end(), text_of(site.kind, &path), Fixes { fix: Vec::new(), suggest }));
         }
     }

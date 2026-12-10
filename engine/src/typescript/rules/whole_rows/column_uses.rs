@@ -1,6 +1,7 @@
 //! `columnUse` and `existenceUse`: an awaited query whose rows are read only for one column, or only to learn
 //! whether a row exists.
 use super::boolean_uses::{is_boolean_use, is_count_test};
+use super::fixes::Existence;
 use crate::typescript::rules::held_scopes::estree_calls::is_function;
 use crate::typescript::rules::query_rows::assignments::mapped_field;
 use crate::typescript::rules::query_rows::calls::{QueryScope, is_member_call, is_orm_call, is_query_result};
@@ -20,6 +21,7 @@ static LOCKING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)lock|forUpda
 pub struct ColumnUse<'v> {
     pub node: Node<'v>,
     pub field: Option<String>,
+    pub existence: Option<Existence<'v>>,
 }
 
 pub struct Uses<'c, 'a, 'v> {
@@ -48,7 +50,7 @@ impl<'v> Uses<'_, '_, 'v> {
             return None;
         }
         let model = self.types.borrow_mut().is_model_field(awaited.start(), awaited.end(), &mapped.field);
-        model.then_some(ColumnUse { node: mapped.call, field: Some(mapped.field) })
+        model.then_some(ColumnUse { node: mapped.call, field: Some(mapped.field), existence: None })
     }
 
     fn is_locking(&self, call: Node) -> bool {
@@ -66,6 +68,7 @@ impl<'v> Uses<'_, '_, 'v> {
         let site = single_read(self.rows.scopes, awaited)?;
         let counted = is_orm_call(&self.scope, call, &COUNTS) && is_count_test(site);
         let found = is_orm_call(&self.scope, call, &SINGLES) && is_boolean_use(site);
-        ((counted || found) && !self.is_foreign(call)).then_some(ColumnUse { node: call, field: None })
+        let existence = Existence { awaited, site };
+        ((counted || found) && !self.is_foreign(call)).then_some(ColumnUse { node: call, field: None, existence: Some(existence) })
     }
 }

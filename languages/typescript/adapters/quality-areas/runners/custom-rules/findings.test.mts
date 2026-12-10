@@ -1,9 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UNREAD_JAVA_RULE } from '../../../../../../shared/custom-rules/java-rows.mts';
-import { customFindings, FILE_NOT_READ_RULE } from '../../../../../../shared/custom-rules/findings.mts';
+import {
+  customFindings,
+  FILE_NOT_READ_RULE,
+} from '../../../../../../shared/custom-rules/findings.mts';
 import { problemOf } from './rule-list.mts';
 import type { RuleHeader } from '../../../../../../shared/custom-rules/rule-headers.mts';
 
@@ -21,6 +24,7 @@ const NO_EVAL: RuleHeader = {
   language: 'typescript',
   severity: 'error',
   labels: ['security'],
+  types: false,
 };
 const NO_DEBUGGER: RuleHeader = {
   file: 'r/b.yaml',
@@ -28,10 +32,15 @@ const NO_DEBUGGER: RuleHeader = {
   language: 'typescript',
   severity: 'warning',
   labels: [],
+  types: false,
 };
 const RULES: readonly RuleHeader[] = [NO_EVAL, NO_DEBUGGER];
 
-function findingsOf(text: string, rows: Parameters<typeof customFindings>[1]['rows'], file = 'a.ts') {
+function findingsOf(
+  text: string,
+  rows: Parameters<typeof customFindings>[1]['rows'],
+  file = 'a.ts',
+) {
   const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-findings-'));
   roots.push(root);
   writeFileSync(path.join(root, file), text);
@@ -129,6 +138,7 @@ describe('custom rule findings', () => {
       { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
       { file: 'a.ts', rule: UNREAD_JAVA_RULE, line: 1, column: 1, message: 'the parser gave up' },
       { file: 'B.java', rule: '!custom/no-eval', line: 0, column: 0, message: 'no such function' },
+      { file: 'c.ts', rule: '!types', line: 1, column: 1, message: 'no compiler' },
     ]);
 
     expect(
@@ -150,6 +160,14 @@ describe('custom rule findings', () => {
         'B.java',
         'descriptive',
         'custom/no-eval did not run on this file (no such function); the other files were checked.',
+      ],
+      [
+        FILE_NOT_READ_RULE,
+        'c.ts',
+        'descriptive',
+        'The custom rules that ask for types did not run on this file, which needs the TypeScript 7 ' +
+          "compiler and a tsconfig.json at the project's root that includes the file (no compiler); " +
+          'the other files were checked.',
       ],
     ]);
   });
@@ -230,5 +248,4 @@ describe('custom rule findings', () => {
       ]),
     ).toThrow(/^the engine reported \.\.\/a\.ts, which is outside the project /u);
   });
-
 });

@@ -64,7 +64,7 @@ fn report_missing(context: &mut Context) {
         }
         let edits: Vec<_> = process_timeout_fix(context, call, &method, timeout, options).into_iter().collect();
         let data = vec![("ms".to_string(), Datum::Text(timeout.to_string()))];
-        let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "addTimeout".into(), data, edits }] };
+        let suggest = if edits.is_empty() { Vec::new() } else { vec![Suggestion { message_id: "addTimeout".into(), data: Some(data), edits }] };
         found.push((call, method, Fixes { fix: Vec::new(), suggest }));
     }
     for (call, method, fixes) in found {

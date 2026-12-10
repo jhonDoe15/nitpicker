@@ -1,0 +1,1 @@
+async function f() { const a = await prisma.user.findMany(), b = await prisma.order.findMany(); const c = await prisma.team.findMany(); }

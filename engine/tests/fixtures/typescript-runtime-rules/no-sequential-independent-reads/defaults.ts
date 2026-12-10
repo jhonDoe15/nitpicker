@@ -1,0 +1,1 @@
+export default async function (id: string) { return prisma.user.findUnique({ where: { id } }); }

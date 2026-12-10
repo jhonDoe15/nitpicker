@@ -2,25 +2,18 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkoutModulePath } from '../../../../../shared/paths/checkout-module.mts';
 import { lintWithOxlint } from '../oxlint-runner.mts';
 import type { LintResult } from '../plan/oxlint-shapes.mts';
 import { oxlintOptions, residualRecorder } from '../test-support/oxlint-runs.mts';
 import { writeFileTree } from '../../test-support/file-tree.mts';
+import { presetModule } from '../test-support/oxlint-project.mts';
 
-const packageRoot = path.resolve(import.meta.dirname, '../../../../..');
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-upgrade-')));
 const adapters = 'src/main/features/forms/adapters';
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
-
-const preset = path.join(packageRoot, 'languages/typescript/preset');
-
-function presetModule(file: string): string {
-  return JSON.stringify(checkoutModulePath(`${preset}/${file}`));
-}
 
 writeFileTree(root, {
   'policy.mjs': [
@@ -39,7 +32,13 @@ writeFileTree(root, {
     dependencies: { react: '^17.0.2', 'react-dom': '^17.0.2' },
   }),
   'tsconfig.nitpicker.json': JSON.stringify({
-    compilerOptions: { strict: true, jsx: 'react-jsx', module: 'NodeNext', types: [] },
+    compilerOptions: {
+      strict: true,
+      jsx: 'react-jsx',
+      module: 'NodeNext',
+      types: [],
+      lib: ['ES2022', 'DOM'],
+    },
     include: ['src/**/*.tsx'],
   }),
   [`${adapters}/input.tsx`]: [
@@ -56,7 +55,7 @@ writeFileTree(root, {
 const OXLINT_TIMEOUT_MS = 30_000;
 
 describe('rules for a later React major under the oxlint engine', () => {
-  let results: LintResult[] = [];
+  let results: LintResult[];
 
   beforeAll(async () => {
     results = await lintWithOxlint({
@@ -84,7 +83,9 @@ describe('rules for a later React major under the oxlint engine', () => {
         ],
       ]);
 
-    expect(reports.toSorted()).toEqual([
+    expect(
+      reports.toSorted((left, right) => String(left[0]).localeCompare(String(right[0]))),
+    ).toEqual([
       ['react-x/no-forward-ref', 2, '19'],
       ['react-x/refs', 5, '18'],
     ]);

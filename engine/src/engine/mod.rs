@@ -47,6 +47,8 @@ pub struct Options {
     pub source: Option<u32>,
     /// javac ran Lombok over the sources: source classes have the members Lombok writes, and `val` infers a local's type.
     pub lombok: bool,
+    /// The Lombok version of the processor path (`--lombok-version`, the `Lombok-Version` line of the jar's manifest).
+    pub lombok_version: Option<String>,
     /// The build's class directories for the sources: with `lombok`, the members Lombok wrote are read from them.
     pub classes: Vec<std::path::PathBuf>,
     /// `--audit-calls`: class directories whose invoke instructions the `_CallAudit` rule compares with the methods the

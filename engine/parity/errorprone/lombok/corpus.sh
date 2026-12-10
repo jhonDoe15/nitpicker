@@ -49,7 +49,7 @@ javac $opens -cp "$ep" -d "$work/tools" "$repo/engine/parity/errorprone/ErrorPro
   "$repo/languages/java/gradle/errorprone/ErrorProneReport.java"
 export work ep opens engine repo NULLAWAY
 run_one() {
-  local folder=$1 off=NullAway lombok=$2
+  local folder=$1 off=NullAway lombok=$2 version=$3
   [ -n "${NULLAWAY:-}" ] && off=""
   run_ep() {
     rm -f "$folder"/ep.json.error*
@@ -65,7 +65,7 @@ run_one() {
     off="$off,$crashed"; echo "$off" > "$folder/crashed.txt"; run_ep
   done
   "$engine" --nullaway-packages "$(sed -n 's/^package \([A-Za-z0-9_.]*\);.*/\1/p' "$folder"/*.java | head -1)" --files "$folder/sources.txt" --rules _ErrorProne --classpath "$folder/cp.txt" --out "$folder/engine.json" \
-    --lombok --classes "$folder/ep.json.classes" > "$folder/engine.log" 2>&1 || true
+    --lombok --lombok-version "$version" --classes "$folder/ep.json.classes" > "$folder/engine.log" 2>&1 || true
 }
 export -f run_one
 for version in "$@"; do
@@ -84,8 +84,8 @@ for version in "$@"; do
     touch "$stubs/.done"
   fi
   out="$work/$version"; rm -rf "$out"; mkdir -p "$out"
-  python3 "$here/corpus.py" prepare "$source" "$out" "$lombok:$stubs$classpath" ${NULLAWAY:+corpus}
-  find "$out" -mindepth 1 -maxdepth 1 -type d -name "${ONLY:-*}" | sort | xargs -P "$jobs" -I{} bash -c 'run_one "$1" "$2"' _ {} "$lombok"
+  python3 "$here/corpus.py" prepare "$source" "$out" "$lombok:$stubs$classpath" "$version" ${NULLAWAY:+corpus}
+  find "$out" -mindepth 1 -maxdepth 1 -type d -name "${ONLY:-*}" | sort | xargs -P "$jobs" -I{} bash -c 'run_one "$1" "$2" "$3"' _ {} "$lombok" "$version"
   python3 "$here/corpus.py" table "$out" "$repo/engine/parity/errorprone/ported.json" ${NULLAWAY:+NullAway} | tee "$out/table.md"
 done
 [ $# -gt 1 ] && python3 "$here/corpus.py" versions "$work" "$@" | tee "$work/versions.md"

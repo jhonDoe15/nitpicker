@@ -1,0 +1,1 @@
+async function f(id) { const session = await prisma.session.findFirst({ where: { id } }); const orders = await prisma.order.findMany({ where: { id } }); }

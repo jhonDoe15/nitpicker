@@ -19,7 +19,8 @@ pub enum Matcher {
     /// The node is a name, a member or a call of one that resolves to an import of `module`; `name` is the
     /// exported name, `default`, or `*` for the module namespace, and any name when left out.
     Imports { module: String, name: Option<String> },
-    /// The node's static type: that class exactly, or that class or one that extends or implements it.
+    /// The node's static type: that class exactly, or that class or one that extends or implements it. Java names
+    /// are fully qualified; TypeScript names are the type's own name, through the compiler in the typed pass.
     Type { name: String, exact: bool },
     /// A declaration annotated with that annotation type, by its resolved name.
     Annotated(String),
@@ -163,7 +164,14 @@ impl Reader<'_> {
                     _ => Matcher::Type { name: name.replace('$', "."), exact: key == "type" },
                 })
             }
-            "type" | "subtypeOf" => self.problem(at, format!("`{key}` is for java rules only: custom typescript and javascript rules run without the compiler's types")),
+            "type" | "subtypeOf" if self.language == Language::TypeScript => {
+                let name = self.text(key, item)?;
+                if !plain(name) {
+                    return self.problem(item.at, format!("`{key}` of a typescript rule is a type's name like `Promise`, not `{name}`"));
+                }
+                Some(Matcher::Type { name: name.to_string(), exact: key == "type" })
+            }
+            "type" | "subtypeOf" => self.problem(at, format!("`{key}` is for typescript and java rules: javascript rules run without the compiler's types")),
             "annotated" => self.problem(at, "`annotated` is for java rules only".into()),
             "ref" => {
                 let name = self.text(key, item)?;
@@ -272,6 +280,11 @@ impl Reader<'_> {
         };
         self.problem(item.at, message)
     }
+}
+
+/// A TypeScript type's own name: one identifier, like `Promise` or `string`.
+fn plain(name: &str) -> bool {
+    name.starts_with(|first: char| first.is_alphabetic() || first == '_' || first == '$') && name.chars().all(|letter| letter.is_alphanumeric() || letter == '_' || letter == '$')
 }
 
 /// A dotted Java name: `java.util.Date`, `java.util.Map$Entry`, or a primitive like `int`.

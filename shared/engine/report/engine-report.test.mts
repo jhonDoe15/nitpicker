@@ -127,11 +127,33 @@ describe('the findings report of a Java run', () => {
   });
 
   it('keeps where a java finding ends when the engine gives an end', () => {
-    const finding = { file: 'A.java', rule: 'custom/x', line: 4, column: 3, endLine: 6, endColumn: 2, message: 'm' };
-    const report = { schemaVersion: 1, engine: ENGINE, command: 'java', findings: [finding], handBacks: [] };
+    const finding = {
+      file: 'A.java',
+      rule: 'custom/x',
+      line: 4,
+      column: 3,
+      endLine: 6,
+      endColumn: 2,
+      message: 'm',
+    };
+    const report = {
+      schemaVersion: 1,
+      engine: ENGINE,
+      command: 'java',
+      findings: [finding],
+      handBacks: [],
+    };
 
     expect(fieldOf(javaReport(report), 'findings')).toStrictEqual([
-      { file: 'A.java', line: 4, column: 3, rule: 'custom/x', message: 'm', endLine: 6, endColumn: 2 },
+      {
+        file: 'A.java',
+        line: 4,
+        column: 3,
+        rule: 'custom/x',
+        message: 'm',
+        endLine: 6,
+        endColumn: 2,
+      },
     ]);
   });
 

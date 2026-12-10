@@ -12,12 +12,18 @@ import { runJavaDiff } from '../../java-diff.mts';
 import { testsFailOnBase as testsFailOnBaseUntyped } from '../../../../../shared/rules/finding-parts.mts';
 import { linkSentence as linkSentenceUntyped } from '../../../../../shared/messages/test-support/link-sentence.mts';
 import { entriesOf } from '../../../../../shared/values/findings.mts';
-import { parseJson, textOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { findingsOf } from '../../typed/java-values.mts';
 
 const testsFailOnBase: (tests: readonly string[]) => string = testsFailOnBaseUntyped;
 const linkSentence: (key: string) => string | undefined = linkSentenceUntyped;
 type DiffOutcome = ReturnType<typeof runJavaDiff>;
+
+export function withoutRunNotes(notes: unknown): unknown {
+  return Array.isArray(notes)
+    ? notes.filter((note: unknown) => fieldOf(note, 'rule') !== 'run-note')
+    : notes;
+}
 
 const RED_BASE = 'red-base';
 const REPAIRED = 'repaired';
@@ -155,7 +161,7 @@ export function redBaseCases({
     expect({
       exitCode: result.exitCode,
       toolErrors: result.json('tool-errors.json'),
-      notes: result.json('notes.json'),
+      notes: withoutRunNotes(result.json('notes.json')),
     }).toEqual({
       exitCode: 0,
       toolErrors: [],

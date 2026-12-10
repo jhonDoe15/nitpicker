@@ -639,6 +639,12 @@
       "suites": ["go"],
       "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/go/entry.mts" }],
       "reason": "Core loads the Go entry only when a go project runs (core/languages/language-table.mts)."
+    },
+    {
+      "language": "languages/rust/",
+      "suites": ["rust"],
+      "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/rust/entry.mts" }],
+      "reason": "Core loads the Rust entry only when a rust project runs (core/languages/language-table.mts)."
     }
   ]
 }

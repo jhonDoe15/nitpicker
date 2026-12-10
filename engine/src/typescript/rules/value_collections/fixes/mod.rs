@@ -25,7 +25,7 @@ pub fn fixing(edits: Option<Vec<Edit>>) -> Fixes {
 
 /// `suggestible`: one suggestion with no `data`, when there is one.
 pub fn suggesting(message_id: &str, edits: Option<Vec<Edit>>) -> Fixes {
-    let suggest = edits.map(|edits| vec![Suggestion { message_id: message_id.to_string(), data: Vec::new(), edits }]).unwrap_or_default();
+    let suggest = edits.map(|edits| vec![Suggestion { message_id: message_id.to_string(), data: None, edits }]).unwrap_or_default();
     Fixes { fix: Vec::new(), suggest }
 }
 

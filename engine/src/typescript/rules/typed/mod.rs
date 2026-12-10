@@ -28,6 +28,7 @@ use super::chunks;
 use super::collections;
 use super::contracts as contract_rules;
 use super::defaults;
+use super::deleted_items;
 use super::delegation;
 use super::domain;
 use super::dual_writes;
@@ -47,12 +48,14 @@ use super::patterns;
 use super::presence as presence_rules;
 use super::promises;
 use super::react;
+use super::runtime;
 use super::saved_rows;
 use super::signatures;
 use super::spreads;
 use super::stale_retries;
 use super::test_assertions;
 use super::time_zones;
+use super::record_scope;
 use super::rendering;
 use super::truthiness;
 use super::union_members;
@@ -72,8 +75,11 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
     ("no-chunkwise-stream-text", chunks::no_chunkwise_stream_text::check),
+    ("no-cached-rejection", runtime::memo::no_cached_rejection::check),
     ("no-dropped-delegate-result", delegation::no_dropped_delegate_result::check),
+    ("no-dropped-subscription-handle", runtime::subscriptions::no_dropped_subscription_handle::check),
     ("no-dropped-test-callback", test_assertions::dropped_callback::check),
+    ("no-early-wait-on-started-work", super::runtime::waterfalls::early_waits::no_early_wait_on_started_work::check),
     ("no-empty-every-signal", empty_lists::no_empty_every_signal::check),
     ("no-expanding-replacement-string", patterns::replacements::no_expanding_replacement_string::check),
     ("no-falsy-default", defaults::no_falsy_default::check),
@@ -100,7 +106,9 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unhandled-void-promise", promises::no_unhandled_void_promise::check),
     ("no-union-order-dependence", union_members::no_union_order_check),
     ("no-unknown-in-domain", unknown_types::no_unknown_in_domain::check),
+    ("no-unguarded-deleted-items", deleted_items::check),
     ("no-unmapped-exception", handlers::unmapped_exception),
+    ("no-unscoped-record-access", record_scope::check),
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
     ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),

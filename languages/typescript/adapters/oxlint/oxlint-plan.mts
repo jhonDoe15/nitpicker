@@ -203,7 +203,7 @@ function addToGroup(groups: Map<string, Group>, file: string, { settings, key }:
   groups.set(key, group);
 }
 
-function ruleDefinition(config: unknown, ruleId: string): unknown {
+export function ruleDefinition(config: unknown, ruleId: string): unknown {
   const separator = ruleId.lastIndexOf('/');
   const plugins = fieldOf(config, 'plugins');
   if (separator === -1) {

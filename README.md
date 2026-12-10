@@ -101,6 +101,7 @@ For another language, `init` puts the preset in `nitpicker.config.json`, for exa
 | [Java](docs/java-preset.md)                                           | `java`                 | `nitpicker-java`       |
 | [Kotlin](docs/kotlin-preset.md)                                       | `kotlin`               | `nitpicker-kotlin`     |
 | [Go](docs/go-preset.md)                                               | `go`                   | `nitpicker-go`         |
+| [Rust](docs/rust-preset.md)                                           | `rust`                 | `nitpicker-rust`       |
 
 Then teach your agent the allowed forms. Install the skill for your preset with
 [skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents. Install

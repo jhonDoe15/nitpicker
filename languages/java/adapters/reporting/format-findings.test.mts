@@ -26,6 +26,10 @@ describe('files the Java formatter cannot read', () => {
     ]);
   });
 
+  it('accepts an error on the last line with no excerpt', () => {
+    expect(unreadFormatLines(ERROR, [FILE])).toEqual([ERROR]);
+  });
+
   it('accepts an excerpt whose source line is blank', () => {
     expect(unreadFormatLines([ERROR, '^'].join('\n'), [FILE])).toEqual([ERROR]);
   });
@@ -42,7 +46,10 @@ describe('files the Java formatter cannot read', () => {
     const reportRoot = mkdtempSync(path.join(tmpdir(), 'nitpicker-format-'));
     made.push(reportRoot);
     writeFileSync(path.join(reportRoot, 'format.txt'), '');
-    writeFileSync(path.join(reportRoot, FORMAT_ERRORS), ERROR);
+    writeFileSync(
+      path.join(reportRoot, FORMAT_ERRORS),
+      `${ERROR}\n/elsewhere/D.java:1:2: error: bad`,
+    );
 
     expect(formatFindings({ reportRoot, roots: ['/work/app'], javaStyle: 'google' })).toEqual([
       {
@@ -54,6 +61,15 @@ describe('files the Java formatter cannot read', () => {
           "google-java-format could not read this file, so its format was not checked: expected token: '\\'; generated x instead",
         classification: 'descriptive',
         location: { line: 4, column: 3 },
+      },
+      {
+        tool: 'google-java-format',
+        rule: 'processing-error',
+        path: '/elsewhere/D.java',
+        identity: 'processing-error:/elsewhere/D.java',
+        message: 'google-java-format could not read this file, so its format was not checked: bad',
+        classification: 'descriptive',
+        location: { line: 1, column: 2 },
       },
     ]);
   });

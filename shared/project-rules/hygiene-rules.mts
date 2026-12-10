@@ -37,6 +37,7 @@ const EVERY_LANGUAGE: LanguageColumns = {
   python: true,
   kotlin: true,
   go: true,
+  rust: true,
 };
 const IMPORTS_COMPILE =
   'an import that resolves to no class is a compile error in the source sets the build compiles, which are the ones nitpicker reads, so the build fails and reports it before any analyzer runs';

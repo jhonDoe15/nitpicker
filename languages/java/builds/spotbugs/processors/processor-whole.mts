@@ -1,7 +1,7 @@
 import { lombokMarksGenerated, type ProcessorKind } from '../spotbugs-lombok.mts';
 import { marksGeneratedByDefault } from '../spotbugs-lombok-version.mts';
 
-const TESTED_LOMBOK = { lowest: '1.18.38', highest: '1.18.48' } as const;
+const TESTED_LOMBOK = { lowest: '1.18.30', highest: '1.18.48' } as const;
 const PROC_OPTIONS = new Set(['-proc:none', '-proc:only']);
 
 function versionParts(version: string): number[] {

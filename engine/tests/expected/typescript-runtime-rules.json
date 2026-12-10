@@ -1872,6 +1872,213 @@
   109
  ],
  [
+  "no-sequential-independent-reads/project-24.ts",
+  "nitpicker/no-sequential-independent-reads",
+  3,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  3,
+  67
+ ],
+ [
+  "no-sequential-independent-reads/project-25.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  71
+ ],
+ [
+  "no-sequential-independent-reads/project-26.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  75
+ ],
+ [
+  "no-sequential-independent-reads/project-27.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  73
+ ],
+ [
+  "no-sequential-independent-reads/project-28.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  68
+ ],
+ [
+  "no-sequential-independent-reads/project-29.ts",
+  "nitpicker/no-sequential-independent-reads",
+  3,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  3,
+  70
+ ],
+ [
+  "no-sequential-independent-reads/project-30.ts",
+  "nitpicker/no-sequential-independent-reads",
+  3,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  3,
+  69
+ ],
+ [
+  "no-sequential-independent-reads/project-31.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [user, orders] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  73
+ ],
+ [
+  "no-sequential-independent-reads/project-32.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [profile, orders] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  80
+ ],
+ [
+  "no-sequential-independent-reads/project-33.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [user, orders] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  74
+ ],
+ [
+  "no-sequential-independent-reads/project-34.ts",
+  "nitpicker/no-sequential-independent-reads",
+  2,
+  42,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [user, orders] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  2,
+  74
+ ],
+ [
+  "no-sequential-independent-reads/rule-13.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  24,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  63
+ ],
+ [
+  "no-sequential-independent-reads/rule-24.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  24,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [blocks, members] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  69
+ ],
+ [
+  "no-sequential-independent-reads/rule-25.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  24,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  64
+ ],
+ [
+  "no-sequential-independent-reads/rule-26.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  24,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [user, orders] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  85
+ ],
+ [
+  "no-sequential-independent-reads/rule-27.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  24,
+  "These 3 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b, c] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  63
+ ],
+ [
+  "no-sequential-independent-reads/rule-28.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  26,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [one, two] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  53
+ ],
+ [
+  "no-sequential-independent-reads/rule-29.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  29,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [one, two] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  72
+ ],
+ [
+  "no-sequential-independent-reads/rule-30.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  22,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [{ a }, { b }] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  66
+ ],
+ [
+  "no-sequential-independent-reads/rule-31.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  27,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  72
+ ],
+ [
+  "no-sequential-independent-reads/rule-32.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  26,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [one, two] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  53
+ ],
+ [
+  "no-sequential-independent-reads/rule-33.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  31,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [total, rows] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  84
+ ],
+ [
+  "no-sequential-independent-reads/rule-34.ts",
+  "nitpicker/no-sequential-independent-reads",
+  1,
+  27,
+  "These 2 reads do not use each other's results but are awaited one after another, so the caller waits for the sum of their times instead of the longest one. Start them together: `const [a, b] = await Promise.all([...])`. An exception fits only when the order matters in a way the code does not show (a rate limit, a read that must see an earlier one's side effect, one shared connection).",
+  1,
+  66
+ ],
+ [
   "no-status-only-spawn-check/01.ts",
   "nitpicker/require-process-timeout",
   1,
@@ -4768,6 +4975,24 @@
   "Give execaSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
   1,
   93
+ ],
+ [
+  "require-process-timeout/53.ts",
+  "nitpicker/require-process-timeout",
+  5,
+  1,
+  "Give spawnSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  5,
+  36
+ ],
+ [
+  "require-process-timeout/53.ts",
+  "nitpicker/require-process-timeout",
+  7,
+  1,
+  "Give execFileSync a positive timeout, such as { timeout: 30_000 }. This call waits for the child process to exit, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.",
+  7,
+  31
  ],
  [
   "require-promise-reject/33.ts",

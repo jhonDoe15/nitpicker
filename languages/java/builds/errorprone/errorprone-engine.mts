@@ -36,7 +36,6 @@ import { excludedFile, quietInGeneratedCode } from './options/project-options.mt
 import { lombokOff } from './options/runner-levels.mts';
 import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
-  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -44,8 +43,7 @@ import {
   lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
-  rowsOf,
-  withoutCrashed,
+  survivingRows,
 } from './skip/plan-rows.mts';
 import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
@@ -228,11 +226,10 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
   };
-  const crashes = crashesOf(report, [...selected.checks, ...remaining], passes);
-  const found = withoutCrashed(
-    rowsOf(report, selected.checks, unreportedRoots(set)),
-    crashes,
-    passes.unsuppressed,
+  const { crashes, found } = survivingRows(
+    report,
+    { selected: selected.checks, remaining, roots: unreportedRoots(set) },
+    passes,
   );
   const plan = sourceSetPlan(set, remaining, {
     mayReport: withoutFiles(mayReportOf(report), unread),
@@ -250,7 +247,7 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
- * starts can be read after the run. Nothing reads the plan file yet.
+ * starts can be read after the run. The Java report turns the plan file into one run note per source set.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
@@ -264,6 +261,7 @@ export function errorProneOnEngine(
   if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
     const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
     const unrun = plan.argumentFiles.map((file) => wholeRecordOfFile(file, reason));
+    log?.write(`nitpicker: Error Prone compiles every source set whole: ${reason}\n`);
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
   }

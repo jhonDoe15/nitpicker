@@ -1,12 +1,15 @@
 //! `strict-boolean-expressions`: a condition whose type holds a number, a nullable number or enum, or a value of no
 //! single kind, as typescript-eslint's rule finds them with the preset's options, then the preset's filter.
+use super::fixes::predicate::explicit_return_type;
+use super::fixes::suggestions;
 use super::calls::{asserted_argument, constrained, is_predicate_method_call, predicate_return_parts};
 use super::options::{ASYNC_PREDICATE, NO_STRICT_NULL_CHECK, Options, Problem, SETTING, is_strict_null_checks, options_of};
 use super::report_filter::drops_by_syntax;
 use super::variants::{constituents, report_type, variants};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, View};
 use crate::typescript::rules::typed::types::Types;
 use crate::typescript::types::tables::type_flags;
 use std::cell::RefCell;
@@ -18,8 +21,9 @@ const CONDITIONAL: &str = "conditional";
 const PREDICATE: &str = "array predicate return type";
 
 struct Found {
-    start: u32,
-    end: u32,
+    node: u32,
+    problem: Option<Problem>,
+    predicate: bool,
     message: String,
 }
 
@@ -40,11 +44,11 @@ fn is_untyped(types: &mut Types, node: Node) -> bool {
 }
 
 impl Walk<'_, '_, '_> {
-    fn report(&mut self, node: Node<'_>, problem: Option<Problem>, message: String) {
+    fn report(&mut self, node: Node<'_>, problem: Option<Problem>, predicate: bool, message: String) {
         if problem.is_some_and(Problem::is_settled) || drops_by_syntax(node) || is_untyped(&mut self.types.borrow_mut(), node) {
             return;
         }
-        self.found.push(Found { start: node.start(), end: node.end(), message });
+        self.found.push(Found { node: node.index, problem, predicate, message });
     }
 
     fn check_node(&mut self, node: Node<'_>) {
@@ -58,7 +62,7 @@ impl Walk<'_, '_, '_> {
             report_type(variants(&mut types, &parts), &self.options)
         };
         if let Some(problem) = problem {
-            self.report(node, Some(problem), problem.message(CONDITIONAL));
+            self.report(node, Some(problem), false, problem.message(CONDITIONAL));
         }
     }
 
@@ -87,7 +91,7 @@ impl Walk<'_, '_, '_> {
     fn check_predicate(&mut self, predicate: Node<'_>) {
         let function = predicate.is("ArrowFunctionExpression") || predicate.is("FunctionExpression");
         if function && predicate.flag("async") {
-            self.report(predicate, None, ASYNC_PREDICATE.to_string());
+            self.report(predicate, None, true, ASYNC_PREDICATE.to_string());
             return;
         }
         let problem = {
@@ -96,7 +100,7 @@ impl Walk<'_, '_, '_> {
             report_type(variants(&mut types, &parts), &self.options)
         };
         if let Some(problem) = problem {
-            self.report(predicate, Some(problem), problem.message(PREDICATE));
+            self.report(predicate, Some(problem), true, problem.message(PREDICATE));
         }
     }
 
@@ -146,7 +150,32 @@ pub fn check(context: &mut Context) {
             return;
         }
     }
-    for found in std::mem::take(&mut walk.found) {
-        context.report_range(RULE, found.start, Some(found.end), found.message);
+    let found = std::mem::take(&mut walk.found);
+    let offered: Vec<Fixes> = found.iter().map(|found| offered(context, &mut types.borrow_mut(), view, found)).collect();
+    if types.borrow().refused.is_some() {
+        return;
     }
+    for (found, fixes) in found.into_iter().zip(offered) {
+        let node = view.at(found.node);
+        context.report_fixing(RULE, (node.start(), Some(node.end())), found.message, &fixes);
+    }
+}
+
+/// The suggestions of a report: on a condition, the forms that test it; on a predicate, those of an expression body
+/// and the `boolean` return type.
+fn offered(context: &Context, types: &mut Types, view: &View, found: &Found) -> Fixes {
+    let node = view.at(found.node);
+    let Some(problem) = found.problem else { return Fixes::default() };
+    if !found.predicate {
+        return Fixes { fix: Vec::new(), suggest: suggestions(context, types, node, problem) };
+    }
+    let function = node.is("ArrowFunctionExpression") || node.is("FunctionExpression");
+    let mut suggest = Vec::new();
+    if let Some(body) = node.node("body").filter(|body| function && !body.is("BlockStatement")) {
+        suggest.extend(suggestions(context, types, body, problem));
+    }
+    if function {
+        suggest.extend(explicit_return_type(context, node));
+    }
+    Fixes { fix: Vec::new(), suggest }
 }

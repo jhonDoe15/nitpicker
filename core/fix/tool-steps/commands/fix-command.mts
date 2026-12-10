@@ -116,6 +116,18 @@ export function fixSpawn({
   };
 }
 
+/** Runs one fix step; a thrown failure becomes a `fix-failed` tool error of `tool`. */
+export function attemptFixStep(
+  tool: string,
+  step: () => string[],
+): { toolErrors: unknown[]; notes: string[] } {
+  try {
+    return { toolErrors: [], notes: step() };
+  } catch (error) {
+    return { toolErrors: [{ ...fixerError(tool, error), rule: 'fix-failed' }], notes: [] };
+  }
+}
+
 export function fixerError(
   tool: string,
   error: unknown,

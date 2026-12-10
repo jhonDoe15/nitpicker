@@ -67,7 +67,7 @@ const EXPECTED = [
   'spring-unmapped-exception shop.returns.ReturnController show:ReturnNotFound:ReturnService.find Returns.kt',
 ];
 
-describe.skipIf(!enabled).each(springArchPaths())(
+describe.skipIf(!enabled).each(springArchPaths(process.env))(
   'Spring architecture rules on a Kotlin Spring project ($name)',
   ({ name, environment }) => {
     let projectRoot: string;

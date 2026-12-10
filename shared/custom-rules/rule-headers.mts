@@ -7,6 +7,8 @@ export type RuleHeader = {
   readonly language: string;
   readonly severity: string;
   readonly labels: readonly string[];
+  /** Whether the rule asks for types, so that it runs only with the TypeScript 7 compiler. */
+  readonly types: boolean;
 };
 
 export function ruleHeaderOf(entry: unknown): RuleHeader {
@@ -16,6 +18,7 @@ export function ruleHeaderOf(entry: unknown): RuleHeader {
     language: textOf(fieldOf(entry, 'language')),
     severity: textOf(fieldOf(entry, 'severity')),
     labels: textsOf(fieldOf(entry, 'labels')),
+    types: fieldOf(entry, 'types') === true,
   };
 }
 

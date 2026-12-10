@@ -1,12 +1,16 @@
 import type { CheckCli, ExitCode } from '../cli-context.mts';
 import { GO_ANALYZER_COMMAND } from '../../languages/go/catalog/go-config.mts';
+import { RUST_ANALYZER_COMMAND } from '../../languages/rust/catalog/rust-config.mts';
 import type { InitProject } from '../init/init-types.mts';
 import type { LanguageEntry } from './language-entry.mts';
 import { languageEntry, withLanguages } from './language-table.mts';
 
 type Command = (cli: CheckCli) => number;
 
-const PRESET_OF_COMMAND = new Map<string, string>([[GO_ANALYZER_COMMAND, 'go']]);
+const PRESET_OF_COMMAND = new Map<string, string>([
+  [GO_ANALYZER_COMMAND, 'go'],
+  [RUST_ANALYZER_COMMAND, 'rust'],
+]);
 
 /** The command of a loaded language entry; an entry without it is a wiring mistake. */
 export function entryCommand(entry: LanguageEntry | undefined, name: string): Command {

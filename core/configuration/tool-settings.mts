@@ -86,6 +86,9 @@ export const ORDERED_PRECEDENCE_TOOLS = [
 export const PRECEDENCE_LAYERS = ['project', 'nitpicker'];
 
 export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
+  if (preset === 'rust') {
+    return new Map();
+  }
   const isGradle = preset !== undefined && GRADLE_PRESETS.includes(preset);
   if (isGradle || preset === 'python' || preset === 'go') {
     const names = [

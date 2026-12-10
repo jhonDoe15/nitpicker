@@ -29,6 +29,7 @@ export type ReportEntry = {
 export type AnalyzerReport = {
   readonly findings: readonly Finding[];
   readonly moduleImports?: readonly { readonly from: string; readonly to: string }[];
+  readonly runNotes?: readonly { readonly tool: string; readonly message: string }[];
 };
 
 export type ReportData = {

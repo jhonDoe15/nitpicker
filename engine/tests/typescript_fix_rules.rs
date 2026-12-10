@@ -14,7 +14,7 @@ const SETTINGS: &str = "no-comments.validation=zod\tno-raised-test-timeout.test-
 const STUB_SETTINGS: &str = "fake-timers-require-restore.globals=true\tfake-timers-require-restore.envs=true";
 /// The facts for the files of `no-unused-dom-environment`: a runnable test file of a project with no DOM default.
 const DOM_SETTINGS: &str = "no-unused-dom-environment.runnable=true\tno-unused-dom-environment.runner=vitest\tno-unused-dom-environment.environment=\tno-unused-dom-environment.aliases=[]";
-const TYPED_RULES: &str = "no-accumulator-concat";
+const TYPED_RULES: &str = "no-accumulator-concat,no-falsy-default,strict-boolean-expressions";
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {

@@ -157,13 +157,38 @@ describe('checkstyle', () => {
     ].join('');
     const xml = `<checkstyle><file name="/work/app/src/main/java/p/D.java"><error line="1" severity="error" message="${trace}" source="com.puppycrawl.tools.checkstyle.Checker"/></file></checkstyle>`;
     const [finding] = ingestCheckstyle(xml, { root: '/work/app' }).findings;
-    expect(finding).toMatchObject({
+    expect(finding).toEqual({
+      tool: 'checkstyle',
+      identity: 'checkstyle:930444b448371c37',
       rule: 'processing-error',
       path: 'src/main/java/p/D.java',
       classification: 'descriptive',
       location: { line: 4, column: 3 },
       message: `Checkstyle could not process this file, so it has no Checkstyle findings: 4:2: mismatched input '/' expecting '}'`,
     });
+  });
+
+  it('says no message for a bare exception and cuts a long one at 240 characters', () => {
+    const checker = 'source="com.puppycrawl.tools.checkstyle.Checker"';
+    const xml = [
+      `<checkstyle><file name="/work/app/E.java"><error severity="error" ${checker}/></file>`,
+      `<file name="/work/app/F.java"><error severity="error" message="${'x'.repeat(250)}" ${checker}/></file>`,
+      '</checkstyle>',
+    ].join('');
+    const prefix = 'Checkstyle could not process this file, so it has no Checkstyle findings: ';
+
+    expect(
+      ingestCheckstyle(xml, { root: '/work/app' }).findings.map(
+        ({ path: file, message, location }) => ({
+          file,
+          message,
+          location,
+        }),
+      ),
+    ).toEqual([
+      { file: 'E.java', message: `${prefix}no message`, location: undefined },
+      { file: 'F.java', message: `${prefix}${'x'.repeat(240)}...`, location: undefined },
+    ]);
   });
 });
 

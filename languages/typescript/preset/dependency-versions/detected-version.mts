@@ -17,7 +17,7 @@ function readJson(file: string): unknown {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch {
-    return undefined;
+    return { kind: 'unreadable-manifest' };
   }
 }
 
@@ -27,7 +27,7 @@ function installedVersion(projectRoot: string, name: string): unknown {
     const file = findPackageJSON(name, manifest);
     return file === undefined ? undefined : fieldOf(readJson(file), 'version');
   } catch {
-    return undefined;
+    return { kind: 'not-installed' };
   }
 }
 

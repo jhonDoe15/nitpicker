@@ -7,14 +7,18 @@ import type { RuleHeader } from './rule-headers.mts';
 export const CUSTOM_PREFIX = 'custom/';
 
 /** A finding of a custom rule, or a note about a file the rules did not read. */
-export type Finding = {
+export type CustomRuleFinding = {
   readonly tool: string;
   readonly rule: string;
   readonly path: string;
   readonly identity: string;
   readonly message: string;
   readonly classification: string;
-  readonly location?: { readonly line: number; readonly column?: number; readonly endLine?: number };
+  readonly location?: {
+    readonly line: number;
+    readonly column?: number;
+    readonly endLine?: number;
+  };
   readonly labels?: string[];
 };
 const IDENTITY_HASH_LENGTH = 16;
@@ -35,16 +39,16 @@ function spannedText(lines: readonly string[], row: EngineFinding): string {
   return [first, ...middle, last].join('\n');
 }
 
-/**
- * The code a row reports. A Java row counts only up to the end of its first line: the engine reports a declaration
- * at its keyword and ends it with its body, so a class keeps its identity when the lines inside change.
- */
 function reportedText(lines: readonly string[], row: EngineFinding): string {
   if (!row.file.endsWith('.java')) {
     return spannedText(lines, row);
   }
-  const end = row.end?.line === row.line ? row.end : { line: row.line, column: Number.POSITIVE_INFINITY };
-  return spannedText(lines, { ...row, end: { line: row.line, column: Math.max(end.column, row.column) } });
+  const end =
+    row.end?.line === row.line ? row.end : { line: row.line, column: Number.POSITIVE_INFINITY };
+  return spannedText(lines, {
+    ...row,
+    end: { line: row.line, column: Math.max(end.column, row.column) },
+  });
 }
 
 function identityOf(lines: readonly string[], row: EngineFinding): string {
@@ -87,15 +91,25 @@ function occurrences(): (row: EngineFinding, identity: string) => string {
   };
 }
 
-function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefined {
+function unreadWhat(rowRule: string, rule: string | undefined): string {
+  if (rule !== undefined) {
+    return `${rule} did not run on this file`;
+  }
+  if (rowRule === '!types') {
+    return (
+      'The custom rules that ask for types did not run on this file, which needs the ' +
+      "TypeScript 7 compiler and a tsconfig.json at the project's root that includes the file"
+    );
+  }
+  return 'The custom rules did not run on this file';
+}
+
+function unreadNote(analyzerName: string, row: EngineFinding): CustomRuleFinding | undefined {
   const rule = row.rule.startsWith(`!${CUSTOM_PREFIX}`) ? row.rule.slice(1) : undefined;
   if (rule === undefined && !UNREAD_RULES.has(row.rule)) {
     return undefined;
   }
-  const what =
-    rule === undefined
-      ? 'The custom rules did not run on this file'
-      : `${rule} did not run on this file`;
+  const what = unreadWhat(row.rule, rule);
   return {
     tool: analyzerName,
     rule: FILE_NOT_READ_RULE,
@@ -106,7 +120,7 @@ function unreadNote(analyzerName: string, row: EngineFinding): Finding | undefin
   };
 }
 
-function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): Finding[] {
+function unreadNotes(analyzerName: string, rows: readonly EngineFinding[]): CustomRuleFinding[] {
   const notes = rows.flatMap((row) => unreadNote(analyzerName, row) ?? []);
   return [...new Map(notes.map((note) => [`${note.path}\n${note.identity}`, note])).values()];
 }
@@ -122,7 +136,7 @@ export function customFindings(
     rows,
     rules,
   }: { root: string; rows: readonly EngineFinding[]; rules: readonly RuleHeader[] },
-): Finding[] {
+): CustomRuleFinding[] {
   const byId = new Map(rules.map((rule) => [`${CUSTOM_PREFIX}${rule.id}`, rule]));
   const linesOf = fileLines(root);
   const occurrence = occurrences();
@@ -131,7 +145,7 @@ export function customFindings(
     if (rule === undefined) {
       return [];
     }
-    const finding: Finding = {
+    const finding: CustomRuleFinding = {
       tool: analyzerName,
       rule: row.rule,
       path: row.file,

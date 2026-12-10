@@ -25,7 +25,7 @@ import {
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 
-describe.skipIf(!enabled).each(springArchPaths())(
+describe.skipIf(!enabled).each(springArchPaths(process.env))(
   'Spring architecture rules on a Spring project ($name)',
   ({ name, environment }) => {
     let projectRoot: string | undefined;
@@ -77,7 +77,7 @@ describe.skipIf(!enabled).each(springArchPaths())(
   },
 );
 
-describe.skipIf(!enabled).each(springArchPaths())(
+describe.skipIf(!enabled).each(springArchPaths(process.env))(
   'Aggregate rules on a jMolecules project without Spring ($name)',
   ({ name, environment }) => {
     let projectRoot: string | undefined;

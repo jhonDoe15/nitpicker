@@ -244,12 +244,11 @@ impl<'v> Node<'v> {
 
     /// The node and everything under it, parents before children, in `children` order.
     pub fn descendants(&self) -> Vec<Node<'v>> {
-        let mut found = vec![*self];
-        let mut index = 0;
-        while index < found.len() {
-            let children = found[index].children();
-            found.splice(index + 1..index + 1, children);
-            index += 1;
+        let mut found = Vec::new();
+        let mut pending = vec![*self];
+        while let Some(node) = pending.pop() {
+            found.push(node);
+            pending.extend(node.children().into_iter().rev());
         }
         found
     }

@@ -106,7 +106,10 @@ function customRulesDigest(projectRoot: string, sources: readonly string[]): str
 export function customRulesFact(
   projectRoot: string,
   configured: readonly string[] | undefined,
-  { preset, disabled = [] }: { readonly preset: string | undefined; readonly disabled?: readonly string[] },
+  {
+    preset,
+    disabled = [],
+  }: { readonly preset: string | undefined; readonly disabled?: readonly string[] },
 ): { readonly customRules?: CustomRulesFact } {
   const sources = customRuleSources(projectRoot, configured);
   const languages = PRESET_RULE_LANGUAGES[preset ?? DEFAULT_PRESET] ?? [];

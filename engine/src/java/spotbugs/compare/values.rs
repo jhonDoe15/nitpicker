@@ -3,6 +3,7 @@
 //! entered, and values that meet after branches become a new one. Each value remembers where it came from and the
 //! type SpotBugs sees for it.
 use super::super::Context;
+use super::kinds::{self, Kind};
 use crate::java::types::model::Type;
 use std::rc::Rc;
 use tree_sitter::Node;
@@ -64,7 +65,25 @@ pub struct Walk<'c, 'a> {
     pub env: Env,
     pub frame: Frame,
     pub wanted: &'c std::collections::HashSet<usize>,
-    pub found: Vec<(Node<'a>, Vec<Note>)>,
+    pub found: Vec<(Node<'a>, Vec<Note>, Hit)>,
+    /// The kind of each string value that is not plain.
+    pub kinds: std::collections::HashMap<u32, Kind>,
+    /// The code walked is a public or protected method's: SpotBugs is surer about its parameters.
+    pub public: bool,
+    /// Calls of `equals`: the call and the types of the two values it compares.
+    pub equals: Vec<(Node<'a>, Option<Type>, Option<Type>)>,
+}
+
+/// What a reported comparison is.
+#[derive(Clone)]
+pub enum Hit {
+    Boolean,
+    /// Two strings: the pattern and priority.
+    Strings(&'static str, u8),
+    /// A boxed value: the left side's type.
+    Boxed(Type),
+    /// Unrelated types: the priority, the right and the left side's type.
+    Unrelated(u8, Type, Type),
 }
 
 pub type Value = (u32, Option<Type>);
@@ -77,6 +96,12 @@ impl<'c, 'a> Walk<'c, 'a> {
 
     pub fn plain(&mut self, kind: Option<Type>) -> Value {
         (self.fresh(Origin::Plain), kind)
+    }
+
+    /// A parameter of the method: a `String` one is a parameter string.
+    pub fn parameter(&mut self, kind: Option<Type>) -> Value {
+        let parameter = kinds::is_string(&kind).then_some(Kind::Parameter);
+        (self.kinded(Origin::Plain, parameter), kind)
     }
 
     pub fn declare(&mut self, name: &str, value: Value, declared: Option<Type>) {
@@ -102,10 +127,18 @@ impl<'c, 'a> Walk<'c, 'a> {
             let origins = &self.origins;
             let text = |local: &Local| local.kind.as_ref().is_some_and(|kind| kind.name() == STRING) && origins[local.value as usize] != Origin::Literal;
             let string = text(mine) || text(&theirs);
+            let kind = self.met(mine.value, theirs.value);
             mine.value = self.fresh(Origin::Plain);
+            if let Some(kind) = kind {
+                self.kinds.insert(mine.value, kind);
+            }
             mine.kind = match (known(&mine.kind), known(&theirs.kind)) {
                 _ if string => Some(Rc::new(Type::class(STRING))),
                 (Some(one), Some(two)) if one.name() == two.name() => Some(one),
+                (Some(one), Some(two)) => match (&*one, &*two) {
+                    (Type::Class(first, _), Type::Class(second, _)) => super::pairs::common_superclass(self.context, first, second).map(|name| Rc::new(Type::class(&name))).or_else(|| mine.declared.clone()),
+                    _ => mine.declared.clone(),
+                },
                 (Some(one), None) | (None, Some(one)) => Some(one),
                 _ => mine.declared.clone(),
             };
@@ -114,11 +147,32 @@ impl<'c, 'a> Walk<'c, 'a> {
         self.env.loads.retain(|load| other.loads.contains(load));
     }
 
-    /// The type a value of a declared type has when javac boxes a `boolean` into it.
+    /// The kind of the value two values make where they meet.
+    pub fn met(&self, first: u32, second: u32) -> Option<Kind> {
+        let null = |value: u32| self.origins[value as usize] == Origin::Null;
+        kinds::merge(self.kinds.get(&first).copied(), null(first), self.kinds.get(&second).copied(), null(second))
+    }
+
+    /// A new value of a kind.
+    pub fn kinded(&mut self, origin: Origin, kind: Option<Kind>) -> u32 {
+        let value = self.fresh(origin);
+        if let Some(kind) = kind {
+            self.kinds.insert(value, kind);
+        }
+        value
+    }
+
+    /// The type a value of a declared type has when javac boxes a primitive into it, or unboxes a `Boolean`.
     pub fn boxed(&mut self, value: Value, target: Option<&Type>) -> Value {
         let primitive = matches!(value.1, Some(Type::Primitive("boolean")));
         if primitive && target.is_some_and(|target| matches!(target, Type::Class(..) | Type::Variable(_))) {
             return (self.fresh(Origin::Boxed(value.0)), Some(Type::class(BOOLEAN)));
+        }
+        if let (Some(Type::Primitive(name)), Some(Type::Class(..) | Type::Variable(_))) = (&value.1, target) {
+            if let Some(boxed) = box_of(name) {
+                let short = boxed.trim_start_matches("java.lang.");
+                return (self.fresh(Origin::Call(format!("{short}.valueOf({name})"))), Some(Type::class(boxed)));
+            }
         }
         let object = matches!(&value.1, Some(Type::Class(name, _)) if name == BOOLEAN);
         if object && matches!(target, Some(Type::Primitive("boolean"))) {
@@ -137,7 +191,7 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
         let constant = field.flags & flag::FINAL != 0 && field.kind.name() == BOOLEAN;
         let origin = if constant && self.null_constant(declaring, &field.name) { Origin::Null } else { Origin::Field(field.name.clone(), binary.clone(), constant) };
-        let value = self.fresh(origin);
+        let value = self.kinded(origin, kinds::of_field(field));
         self.env.loads.push((object, binary, field.name.clone(), value));
         (value, kind)
     }
@@ -149,10 +203,12 @@ impl<'c, 'a> Walk<'c, 'a> {
     pub fn captured(&mut self, name: &str, kind: Option<Type>, at: Node) -> Value {
         match self.frame {
             Frame::Lambda(count) => {
-                let value = self.fresh(Origin::Plain);
+                let parameter = kinds::is_string(&kind).then_some(Kind::Parameter);
+                let value = self.kinded(Origin::Plain, parameter);
                 let shared = kind.clone().map(Rc::new);
-                self.env.locals.insert(count, Local { name: name.into(), value, kind: shared.clone(), declared: shared });
-                self.frame = Frame::Lambda(count + 1);
+                let at = count.min(self.env.locals.len());
+                self.env.locals.insert(at, Local { name: name.into(), value, kind: shared.clone(), declared: shared });
+                self.frame = Frame::Lambda(at + 1);
                 (value, kind)
             }
             Frame::Captured => {
@@ -164,7 +220,8 @@ impl<'c, 'a> Walk<'c, 'a> {
                     return (load.3, kind);
                 }
                 let constant = kind.as_ref().is_some_and(|kind| kind.name() == BOOLEAN);
-                let value = self.fresh(Origin::Field(field.clone(), binary.clone(), constant));
+                let fixed = kinds::is_string(&kind).then_some(Kind::Static);
+                let value = self.kinded(Origin::Field(field.clone(), binary.clone(), constant), fixed);
                 self.env.loads.push((Some(0), binary, field, value));
                 (value, kind)
             }
@@ -176,59 +233,18 @@ impl<'c, 'a> Walk<'c, 'a> {
         }
     }
 
-    fn holder(&self, value: u32) -> Option<String> {
-        self.env.locals.iter().find(|local| local.value == value).map(|local| local.name.to_string())
-    }
+}
 
-    /// What SpotBugs notes for one compared value: none for an unnamed one.
-    fn note(&self, value: u32) -> Option<Note> {
-        if let Some(name) = self.holder(value) {
-            return Some(Note::Local(name));
-        }
-        match &self.origins[value as usize] {
-            Origin::Field(name, declaring, _) => Some(Note::Field(name.clone(), declaring.clone())),
-            Origin::Call(label) => Some(Note::Method(label.clone())),
-            Origin::Boxed(inner) => Some(match (self.holder(*inner), &self.origins[*inner as usize]) {
-                (_, Origin::Unboxed(object)) => match self.holder(*object) {
-                    Some(name) => Note::Named(name),
-                    None => Note::Method("Boolean.booleanValue()".to_string()),
-                },
-                (Some(name), _) => Note::Named(name),
-                (None, Origin::Field(name, declaring, _)) => Note::Field(name.clone(), declaring.clone()),
-                (None, Origin::Call(label)) => Note::Method(label.clone()),
-                _ => Note::Method("Boolean.valueOf(boolean)".to_string()),
-            }),
-            _ => None,
-        }
-    }
-
-    fn constant(&self, value: u32) -> Option<Note> {
-        match &self.origins[value as usize] {
-            Origin::Field(name, declaring, true) => Some(Note::Field(name.clone(), declaring.clone())),
-            _ => None,
-        }
-    }
-
-    /// Notes a reference comparison between two values when SpotBugs would report it.
-    pub fn compared(&mut self, node: Node<'a>, left: &Value, right: &Value) {
-        if !self.wanted.contains(&node.id()) || !super::boolean_pair(self.context, &left.1, &right.1) {
-            return;
-        }
-        let null = |value: &Value| self.origins[value.0 as usize] == Origin::Null || value.1 == Some(Type::Null);
-        if null(left) || null(right) {
-            return;
-        }
-        let notes = match self.constant(left.0).or_else(|| self.constant(right.0)) {
-            Some(constant) => vec![constant],
-            None => {
-                let mut notes: Vec<Note> = [right.0, left.0].into_iter().filter_map(|value| self.note(value)).collect();
-                notes.dedup_by(|one, two| match (&*one, &*two) {
-                    (Note::Local(a) | Note::Named(a), Note::Local(b) | Note::Named(b)) => a == b,
-                    _ => one == two,
-                });
-                notes
-            }
-        };
-        self.found.push((node, notes));
-    }
+/// The class javac boxes a primitive other than `boolean` into.
+pub fn box_of(primitive: &str) -> Option<&'static str> {
+    Some(match primitive {
+        "int" => "java.lang.Integer",
+        "long" => "java.lang.Long",
+        "short" => "java.lang.Short",
+        "byte" => "java.lang.Byte",
+        "char" => "java.lang.Character",
+        "float" => "java.lang.Float",
+        "double" => "java.lang.Double",
+        _ => return None,
+    })
 }

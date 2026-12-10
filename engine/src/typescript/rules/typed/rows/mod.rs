@@ -1,7 +1,9 @@
 //! What the query-row rules ask the compiler: the row type of an awaited query, whether a field of it is a
 //! mapped column, the package of a called method, and whether the row class has hooks a bulk statement skips.
+mod callees;
 mod hooks;
 
+pub use callees::PRISMA;
 pub use hooks::{HookIndex, HookStatus};
 
 use crate::typescript::rules::effects::packages::package_from_path;
@@ -13,7 +15,7 @@ use crate::typescript::types::server::Type;
 use crate::typescript::types::tables::{kind, type_flags};
 
 const LOOSE_TYPES: u32 = type_flags::ANY | type_flags::UNKNOWN;
-const PRISMA_PACKAGES: [&str; 2] = ["@prisma/client", ".prisma/client"];
+pub(super) const PRISMA_PACKAGES: [&str; 2] = ["@prisma/client", ".prisma/client"];
 const PRISMA_RUNTIME: &str = "@prisma/client/runtime";
 const COLUMN_DECORATORS: [&str; 15] = [
     "Column", "PrimaryColumn", "PrimaryGeneratedColumn", "CreateDateColumn", "UpdateDateColumn", "DeleteDateColumn", "VersionColumn",

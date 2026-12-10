@@ -162,8 +162,7 @@ function slashed(file: string): string {
   return file.split(path.sep).join('/');
 }
 
-/** The engine's findings of the checks it ran, outside generated roots, with the annotations of their classes. */
-export function rowsOf(
+function rowsOf(
   report: unknown,
   checks: readonly string[],
   generated: readonly string[],
@@ -206,4 +205,24 @@ export function keptRows(
         (lombokOff.includes(rule) && unsuppressed.has(file))
       ),
   );
+}
+
+export function survivingRows(
+  report: unknown,
+  checks: {
+    readonly selected: readonly string[];
+    readonly remaining: readonly string[];
+    readonly roots: readonly string[];
+  },
+  passes: LombokPasses,
+): { readonly crashes: ReadonlyMap<string, readonly string[]>; readonly found: EngineRow[] } {
+  const crashes = crashesOf(report, [...checks.selected, ...checks.remaining], passes);
+  return {
+    crashes,
+    found: withoutCrashed(
+      rowsOf(report, checks.selected, checks.roots),
+      crashes,
+      passes.unsuppressed,
+    ),
+  };
 }

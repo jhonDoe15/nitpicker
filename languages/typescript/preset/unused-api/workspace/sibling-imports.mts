@@ -1,15 +1,9 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../../adapters/typed/typescript-program.mts';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import type { Environment } from '../../../../../shared/processes/environment.mts';
+import { importScans } from './import-scans/import-scans.mts';
 import type { PackageEntry } from './workspace-types.mts';
 
-type Scanned = {
-  readonly imports: readonly string[];
-  readonly reexports: boolean;
-};
-type Scans = Readonly<Record<string, Scanned>>;
 type Lookup = (absolute: string) => string | undefined;
 type Resolution = {
   readonly owner: Lookup;
@@ -23,51 +17,25 @@ export type SiblingRequest = {
   readonly files: readonly string[];
   readonly packages: readonly PackageEntry[];
   readonly options: TypeScript.CompilerOptions;
+  readonly environment?: Environment | undefined;
 };
 
-const ts = typescriptApi();
-const REEXPORTING = /\bexport\s*(?:\*|\{|=|default\s+[\w$.]+\s*(?:;|$))/mu;
-const TEMPLATE_LOAD = /\b(?:import|require)\s*\(\s*`([^`$]*)/gu;
 const WILDCARD = '*';
-const MISSING_FILE = 'ENOENT';
-
-function textOf(file: string): string | undefined {
-  try {
-    return readFileSync(file, 'utf8');
-  } catch (error) {
-    if (fieldOf(error, 'code') === MISSING_FILE) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-function scanned(text: string): Scanned {
-  const { importedFiles } = ts.preProcessFile(text, true, true);
-  const templates = [...text.matchAll(TEMPLATE_LOAD)].map(([, prefix]) => prefix ?? '');
-  return {
-    imports: [...importedFiles.map(({ fileName }) => fileName), ...templates],
-    reexports: REEXPORTING.test(text),
-  };
-}
-
-function scansOf(files: readonly string[]): Scans {
-  return Object.fromEntries(
-    files.flatMap((file) => {
-      const text = textOf(file);
-      return text === undefined ? [] : [[file, scanned(text)]];
-    }),
-  );
-}
 
 function ownerLookup(directories: readonly string[]): Lookup {
-  const longestFirst = [...new Set(directories)].toSorted(
-    (left, right) => right.length - left.length,
-  );
-  return (absolute) =>
-    longestFirst.find(
-      (directory) => absolute === directory || absolute.startsWith(`${directory}${path.sep}`),
-    );
+  const longestFirst = [...new Set(directories)]
+    .toSorted((left, right) => right.length - left.length)
+    .map((directory) => ({ directory, prefix: `${directory}${path.sep}` }));
+  const known = new Map<string, string | undefined>();
+  return (absolute) => {
+    if (!known.has(absolute)) {
+      const found = longestFirst.find(
+        ({ directory, prefix }) => absolute === directory || absolute.startsWith(prefix),
+      );
+      known.set(absolute, found?.directory);
+    }
+    return known.get(absolute);
+  };
 }
 
 function nameLookup(packages: readonly PackageEntry[]): (specifier: string) => string | undefined {
@@ -103,6 +71,18 @@ function targetsOf(resolution: Resolution, file: string, specifier: string): rea
   const aliased = aliasTargets(resolution, specifier);
   const candidates = aliased ?? (baseUrl === undefined ? [] : [path.resolve(baseUrl, specifier)]);
   return candidates.map((candidate) => owner(candidate)).filter((dir) => dir !== undefined);
+}
+
+function rememberedTargets(
+  resolution: Resolution,
+): (file: string, specifier: string) => readonly string[] {
+  const known = new Map<string, readonly string[]>();
+  return (file, specifier) => {
+    const key = specifier.startsWith('.') ? `${path.dirname(file)}\0${specifier}` : specifier;
+    const found = known.get(key) ?? targetsOf(resolution, file, specifier);
+    known.set(key, found);
+    return found;
+  };
 }
 
 function stringOption(options: TypeScript.CompilerOptions, name: string): string | undefined {
@@ -152,15 +132,14 @@ function growReach(reach: Reach): void {
 }
 
 export function relevantSiblingFiles(request: SiblingRequest): string[] {
-  const { projectRoot, files, packages } = request;
+  const { projectRoot, files, packages, environment } = request;
   const resolution = resolutionOf(request);
-  const scans = scansOf(files);
+  const targets = rememberedTargets(resolution);
+  const scans = importScans(files, environment);
   const imported = new Map(
     files.map((file) => [
       file,
-      new Set(
-        (scans[file]?.imports ?? []).flatMap((specifier) => targetsOf(resolution, file, specifier)),
-      ),
+      new Set((scans.get(file)?.imports ?? []).flatMap((specifier) => targets(file, specifier))),
     ]),
   );
   const reached = new Set(
@@ -170,7 +149,7 @@ export function relevantSiblingFiles(request: SiblingRequest): string[] {
     return [...(imported.get(file) ?? [])].some((dir) => reached.has(dir));
   }
   growReach({
-    reexporting: files.filter((candidate) => scans[candidate]?.reexports === true),
+    reexporting: files.filter((candidate) => scans.get(candidate)?.reexports === true),
     owner: resolution.owner,
     reaches,
     reached,

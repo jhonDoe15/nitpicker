@@ -9,7 +9,7 @@ import {
   missingFromSnapshot,
   RULES_FOLDER,
 } from './rule-files.mts';
-import { ignoredRulesNotes, validateCustomRules } from './settings.mts';
+import { CUSTOM_RULES_ANALYZER, ignoredRulesNotes, validateCustomRules } from './settings.mts';
 
 const parent = mkdtempSync(path.join(tmpdir(), 'nitpicker-custom-rules-'));
 
@@ -63,16 +63,17 @@ describe('custom rule files of a project', () => {
 
     expect(before.customRules?.sources).toEqual([RULES_FOLDER]);
     expect(before.customRules?.languages).toEqual(['typescript', 'javascript']);
-    expect(customRulesFact(root, undefined, { preset: 'java' }).customRules?.languages).toEqual(['java']);
+    expect(customRulesFact(root, undefined, { preset: 'java' }).customRules?.languages).toEqual([
+      'java',
+    ]);
     expect(customRulesFact(root, undefined, { preset: 'kotlin' })).toEqual({});
     expect(customRulesFact(root, undefined, { preset: 'typescript' }).customRules?.digest).not.toBe(
       before.customRules?.digest,
     );
     expect(customRulesFact(project({}), undefined, { preset: 'typescript' })).toEqual({});
-    expect(customRulesFact(root, ['missing.yaml'], { preset: 'typescript' }).customRules?.sources).toEqual([
-      RULES_FOLDER,
-      'missing.yaml',
-    ]);
+    expect(
+      customRulesFact(root, ['missing.yaml'], { preset: 'typescript' }).customRules?.sources,
+    ).toEqual([RULES_FOLDER, 'missing.yaml']);
   });
 
   it('hands the java rules to the Java analyzer unless the project disables it or the custom rules', () => {
@@ -85,7 +86,8 @@ describe('custom rule files of a project', () => {
       customRulesFact(root, undefined, { preset: 'java', disabled: ['java'] }).customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
-      customRulesFact(root, undefined, { preset: 'java', disabled: ['custom-rules'] }).customRules,
+      customRulesFact(root, undefined, { preset: 'java', disabled: [CUSTOM_RULES_ANALYZER] })
+        .customRules,
     ).not.toHaveProperty('javaAnalyzer');
     expect(
       customRulesFact(root, undefined, { preset: 'typescript' }).customRules,

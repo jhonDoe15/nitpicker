@@ -33,6 +33,8 @@ pub enum How {
     /// A field or an array element is read or written through the value, or it is unboxed, iterated, locked on,
     /// switched on or thrown: none of these has a line of its own in the class file.
     Other,
+    /// The value is returned from a method whose result is marked never null.
+    Return,
 }
 
 pub enum Effect<'a> {
@@ -142,6 +144,7 @@ pub struct Shared<'c, 'a> {
     cut: Cell<bool>,
     built: Cell<u32>,
     marked: RefCell<HashMap<(String, String, String), bool>>,
+    nonnull_parameters: RefCell<HashMap<(String, String, String), u64>>,
     overridden: RefCell<HashMap<(String, String, usize), bool>>,
     never_null: RefCell<HashMap<usize, bool>>,
     proving: RefCell<Vec<usize>>,
@@ -209,6 +212,7 @@ impl<'c, 'a> Shared<'c, 'a> {
             cut: Cell::new(false),
             built: Cell::new(0),
             marked: RefCell::default(),
+            nonnull_parameters: RefCell::default(),
             overridden: RefCell::default(),
             never_null: RefCell::default(),
             proving: RefCell::default(),
@@ -243,6 +247,17 @@ impl<'c, 'a> Shared<'c, 'a> {
         let found =
             marks::method(index, &call.declaring, &call.method) || jdk::returns_null(index, call);
         self.marked.borrow_mut().insert(key, found);
+        found
+    }
+
+    /// A bit per parameter of the called method marked never null, which SpotBugs takes as dereferenced.
+    pub fn nonnull_parameters(&self, call: &Call) -> u64 {
+        let key = (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters));
+        if let Some(known) = self.nonnull_parameters.borrow().get(&key) {
+            return *known;
+        }
+        let found = marks::nonnull_parameters(self.context.resolver.index, &call.declaring, &call.method);
+        self.nonnull_parameters.borrow_mut().insert(key, found);
         found
     }
 
@@ -291,7 +306,7 @@ impl<'c, 'a> Shared<'c, 'a> {
     /// that no class of the run overrides and whose every `return` hands back a value known not to be null.
     pub fn never_null(&self, call: &Call) -> bool {
         let index = self.context.resolver.index;
-        if jdk::object_never_null(call) {
+        if jdk::object_never_null(call) || marks::nonnull_result(index, &call.declaring, &call.method) {
             return true;
         }
         let Some(class) = self.context.classes.get(&call.declaring) else {
@@ -451,6 +466,11 @@ pub struct Unit<'c, 'a> {
     /// redirected, `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for one that can) and the callee as SpotBugs names it.
     /// A value that only may be null is `NP_NULL_PARAM_DEREF` whichever the call. Filled when reporting.
     pub parameter_calls: HashMap<usize, (&'static str, String)>,
+    /// The arguments handed to a parameter marked never null. A value certainly null there is
+    /// `NP_NONNULL_PARAM_VIOLATION`, not one of the patterns of `parameter_calls`.
+    pub marked_arguments: HashSet<usize>,
+    /// The body is that of a method whose result is marked never null: what it returns is dereferenced.
+    pub returns_nonnull: bool,
     /// The path each identifier or field access reads.
     pub reads: HashMap<usize, usize>,
     pub parameters: Vec<usize>,
@@ -503,6 +523,8 @@ impl<'c, 'a> Unit<'c, 'a> {
             producers: HashMap::new(),
             made: Vec::new(),
             parameter_calls: HashMap::new(),
+            marked_arguments: HashSet::new(),
+            returns_nonnull: false,
             reads: HashMap::new(),
             parameters: Vec::new(),
             of_this: Vec::new(),
@@ -525,6 +547,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 unit.parameters.push(path);
             }
         }
+        unit.returns_nonnull = mode == Mode::Report && returns_nonnull(context, class, body);
         let mut called = Vec::new();
         let mut waiting = Vec::new();
         for block in 0..unit.cfg.blocks.len() {
@@ -556,11 +579,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 .into_iter()
                 .filter(|(step, _)| reaching.contains(step));
             let named = |call: &Call| {
-                format!(
-                    "{}.{}()",
-                    call.declaring.rsplit('.').next().unwrap_or_default(),
-                    call.method.name
-                )
+                crate::java::spotbugs::idioms::called(shared.context, &call.declaring, &call.method.name, &call.method.parameters)
             };
             let never: Vec<_> = called.filter(|(_, call)| shared.never_null(call)).collect();
             if mode == Mode::Report {
@@ -852,7 +871,8 @@ impl<'c, 'a> Unit<'c, 'a> {
             if !any {
                 continue;
             }
-            let bits = shared.summary(&handed.call);
+            let marked = shared.nonnull_parameters(&handed.call);
+            let bits = shared.summary(&handed.call) | marked;
             // SpotBugs reports nothing for a default method of an interface, whoever calls it.
             let default = !handed.call.method.is_static
                 && !handed.call.method.is_abstract
@@ -880,6 +900,9 @@ impl<'c, 'a> Unit<'c, 'a> {
             for (position, argument) in listed.into_iter().enumerate().take(64) {
                 if bits & (1 << position) != 0 {
                     inserted.push(self.deref(argument, handed.at, How::Parameter));
+                }
+                if marked & (1 << position) != 0 {
+                    self.marked_arguments.insert(argument.id());
                 }
             }
             let effects = &mut self.effects[handed.block][handed.position];
@@ -1218,6 +1241,11 @@ impl<'c, 'a> Unit<'c, 'a> {
                     found.push(self.assign(to, None));
                 }
             }
+            "return_statement" if self.returns_nonnull => {
+                if let Some(value) = named_children(step).into_iter().find(|part| !part.kind().ends_with("comment")) {
+                    found.push(self.deref(value, step, How::Return));
+                }
+            }
             "throw_statement" => {
                 if let Some(thrown) = named_children(step)
                     .into_iter()
@@ -1444,4 +1472,14 @@ fn in_loop_non_short_circuit_or(node: Node) -> bool {
         current = above;
     }
     false
+}
+
+/// Whether a body is that of a method whose result SpotBugs takes as never null by its marks.
+fn returns_nonnull(context: &Context, class: &str, body: Node) -> bool {
+    let Some(declaration) = parent(body).filter(|above| above.kind() == "method_declaration") else { return false };
+    let Some(name) = declaration.child_by_field_name("name").map(|name| context.text(name)) else { return false };
+    let resolver = context.resolver;
+    let parameters = resolver.parameters(declaration.child_by_field_name("parameters")).0;
+    let index = resolver.index;
+    index.get(class).and_then(|info| info.methods.iter().find(|method| method.name == name && method.parameters == parameters)).is_some_and(|method| marks::nonnull_result(index, class, method))
 }

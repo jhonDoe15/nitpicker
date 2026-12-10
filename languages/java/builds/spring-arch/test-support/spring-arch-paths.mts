@@ -10,11 +10,11 @@ export type SpringArchPath = {
   readonly environment: Environment;
 };
 
-export function archUnitPath(environment: Environment = process.env): SpringArchPath {
+export function archUnitPath(environment: Environment): SpringArchPath {
   return { name: 'ArchUnit', environment: { ...environment, NITPICKER_ENGINE: 'off' } };
 }
 
-export function springArchPaths(environment: Environment = process.env): SpringArchPath[] {
+export function springArchPaths(environment: Environment): SpringArchPath[] {
   const archUnit = archUnitPath(environment);
   return findEngine(environment) === undefined
     ? [archUnit]

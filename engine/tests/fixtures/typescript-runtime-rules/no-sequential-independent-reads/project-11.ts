@@ -1,0 +1,2 @@
+import { listOrders } from './users';
+export async function page(id: string, load: (id: string) => Promise<unknown>) { const a = await load(id); const b = await listOrders(id); const c = await deleter(id); }

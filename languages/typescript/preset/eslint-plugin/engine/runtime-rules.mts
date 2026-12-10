@@ -1,12 +1,17 @@
-import { optionFacts } from './fact-builders.mts';
+import { jsonFacts, optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
+
+const TYPED = { needs: 'types' } as const;
 
 export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-all-or-nothing-batch', {}],
   ['no-buffered-growing-output', {}],
+  ['no-cached-rejection', TYPED],
   ['no-child-exit-event', {}],
   ['no-child-wait-after-local-work', {}],
   ['no-cleanup-skipped-on-failure', {}],
+  ['no-dropped-subscription-handle', TYPED],
+  ['no-early-wait-on-started-work', TYPED],
   ['no-growing-process-arguments', {}],
   ['no-head-cut-error-output', {}],
   ['no-overflowing-backoff', {}],
@@ -14,6 +19,7 @@ export const RUNTIME_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = 
   ['no-per-call-registration', {}],
   ['no-release-outside-finally', {}],
   ['no-status-only-spawn-check', {}],
+  ['no-sequential-independent-reads', { facts: jsonFacts('orms') }],
   ['no-stderr-as-failure', {}],
   ['no-collected-stream-rows', {}],
   ['no-sync-node-api-in-async', {}],

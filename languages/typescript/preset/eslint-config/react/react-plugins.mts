@@ -23,7 +23,7 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
-import { outsideRecords } from './rules/filters/list-records.mts';
+import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
 
 type Node = MemberExpression['object'];

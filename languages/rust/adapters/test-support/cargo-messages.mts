@@ -1,0 +1,73 @@
+type Span = {
+  readonly file: string;
+  readonly line: number;
+  readonly column?: number;
+  readonly expansion?: Span;
+};
+
+type Message = {
+  readonly level: string;
+  readonly code?: string | undefined;
+  readonly text: string;
+  readonly spans: readonly Span[];
+  readonly kind?: string;
+  readonly srcPath?: string;
+};
+
+function spanJson(span: Span): object {
+  const chain = [span];
+  for (const current of chain) {
+    if (current.expansion !== undefined) {
+      chain.push(current.expansion);
+    }
+  }
+  return (
+    chain.toReversed().reduce<object | undefined>(
+      (inner, { file, line, column = 1 }) => ({
+        file_name: file,
+        line_start: line,
+        column_start: column,
+        is_primary: true,
+        ...(inner === undefined ? {} : { expansion: { span: inner } }),
+      }),
+      undefined,
+    ) ?? {}
+  );
+}
+
+/** One line of `cargo ... --message-format=json` output for a compiler message. */
+export function compilerMessage({
+  level,
+  code,
+  text,
+  spans,
+  kind = 'lib',
+  srcPath = '/work/src/lib.rs',
+}: Message): string {
+  return JSON.stringify({
+    reason: 'compiler-message',
+    target: { kind: [kind], src_path: srcPath },
+    message: {
+      level,
+      code: code === undefined ? null : { code },
+      message: text,
+      spans: spans.map(spanJson),
+    },
+  });
+}
+
+export function metadataJson(workspaceRoot: string, edition = '2021'): string {
+  return JSON.stringify({
+    workspace_root: workspaceRoot,
+    workspace_members: ['demo 0.1.0'],
+    packages: [
+      {
+        id: 'demo 0.1.0',
+        name: 'demo',
+        manifest_path: `${workspaceRoot}/Cargo.toml`,
+        edition,
+        targets: [{ kind: ['lib'], src_path: `${workspaceRoot}/src/lib.rs` }],
+      },
+    ],
+  });
+}

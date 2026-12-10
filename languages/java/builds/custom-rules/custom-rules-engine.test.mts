@@ -17,6 +17,9 @@ writeFileSync(
   JSON.stringify({ root: '/project', sources: ['/project/.nitpicker/rules'], rules: [RULE] }),
 );
 
+const emptyRulesFile = path.join(root, 'no-rules.json');
+writeFileSync(emptyRulesFile, JSON.stringify({ root: '/project', sources: [], rules: [] }));
+
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
@@ -59,7 +62,7 @@ describe('the java custom rules in the lint step', () => {
       ],
     ]);
     expect(JSON.parse(readFileSync(path.join(directory, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
-      rules: [RULE],
+      rules: [{ ...RULE, types: false }],
     });
   });
 
@@ -72,8 +75,22 @@ describe('the java custom rules in the lint step', () => {
     }));
 
     expect(JSON.parse(readFileSync(path.join(directory, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
-      rules: [RULE],
+      rules: [{ ...RULE, types: false }],
       failure: 'bad classpath',
+    });
+  });
+
+  it('names the exit status when the engine fails without a message', () => {
+    const directory = reportDir();
+    customRulesOnEngine(planOf(directory), ENVIRONMENT, () => ({
+      status: 3,
+      stdout: '',
+      stderr: ' \n',
+    }));
+
+    expect(JSON.parse(readFileSync(path.join(directory, CUSTOM_RULES_RUN), 'utf8'))).toEqual({
+      rules: [{ ...RULE, types: false }],
+      failure: 'exit status 3',
     });
   });
 
@@ -81,6 +98,11 @@ describe('the java custom rules in the lint step', () => {
     ['no rules are handed over', { NITPICKER_ENGINE: process.execPath }, undefined],
     ['the engine is off', { ...ENVIRONMENT, NITPICKER_ENGINE: 'off' }, undefined],
     ['the module has no sources', ENVIRONMENT, []],
+    [
+      'the rules file lists no rule',
+      { ...ENVIRONMENT, [JAVA_CUSTOM_RULES_VARIABLE]: emptyRulesFile },
+      undefined,
+    ],
   ])('runs nothing and clears an old run when %s', (_, environment, sources) => {
     const directory = reportDir();
     writeFileSync(path.join(directory, CUSTOM_RULES_RUN), '{}');
