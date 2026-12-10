@@ -33,6 +33,27 @@ const RULES: readonly RuleText[] = [
     why: 'These calls fail when the process-wide instance was already set, and then the settings they carry never apply. Dropping the error hides that.',
     allowed: 'Handle or report the error.',
   },
+  {
+    rule: 'no-work-before-early-exit',
+    summary:
+      'In a loop body or a per-element callback, an expensive call (file read, parse, lookup, collect) stored right before a cheap test that leaves the element without reading it.',
+    why: 'The expensive call is paid for every element the cheap test throws away.',
+    allowed: 'Make the cheap test first, then do the work.',
+  },
+  {
+    rule: 'no-repeated-keyed-scan',
+    summary:
+      'Inside a loop over one collection, a scan of another (`find`, `position`, `any`, `filter`) for the entry whose key equals a key of the element.',
+    why: 'The scan runs once per element, so the loop is quadratic where one map lookup would do.',
+    allowed: 'Build a `HashMap` from the key once before the loop and look it up.',
+  },
+  {
+    rule: 'no-filtered-positional-pairing',
+    summary:
+      'A list that was filtered (`filter(..).collect()`, `retain`) paired by position with one that was not: zipped, read with one index, or read at a position found in the other.',
+    why: 'Filtering drops elements, so the positions of the two lists no longer line up and each item is paired with the wrong partner.',
+    allowed: 'Pair the lists before filtering, or filter the pairs.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);

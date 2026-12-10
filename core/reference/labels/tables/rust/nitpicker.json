@@ -1,5 +1,8 @@
 {
+  "rust-rules/no-filtered-positional-pairing": ["bug"],
   "rust-rules/no-ignored-global-init": ["reliability"],
+  "rust-rules/no-repeated-keyed-scan": ["performance"],
   "rust-rules/no-skipped-pool-settings": ["reliability"],
-  "rust-rules/no-unchecked-byte-slice": ["bug"]
+  "rust-rules/no-unchecked-byte-slice": ["bug"],
+  "rust-rules/no-work-before-early-exit": ["performance"]
 }

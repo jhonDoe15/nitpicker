@@ -84,6 +84,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'WorkBeforeEarlyExit',
     typescript: 'nitpicker/no-work-before-early-exit',
+    rust: 'no-work-before-early-exit',
     python: 'work-before-early-exit',
   },
   {
@@ -98,6 +99,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'FilteredPositionalPairing',
     typescript: 'nitpicker/no-filtered-positional-pairing',
+    rust: 'no-filtered-positional-pairing',
   },
   {
     java: 'ReplacingCollectionMerge',
@@ -106,6 +108,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'RepeatedKeyedScan',
     typescript: 'nitpicker/no-repeated-keyed-scan',
+    rust: 'no-repeated-keyed-scan',
   },
   {
     java: 'LoopInvariantCopy',
