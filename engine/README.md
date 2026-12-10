@@ -1701,7 +1701,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 | Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
 | Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
 | Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
-| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | engine, see "Inconsistent synchronization" |
 | Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
 
 ### Unchecked reads and uninitialized reads
@@ -2780,7 +2780,56 @@ The five were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 of #2522 still runs in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 is in "Inconsistent synchronization".
+
+### Inconsistent synchronization
+
+IS2_INCONSISTENT_SYNC (FindInconsistentSync2, #2997 #2998, `src/java/spotbugs/inconsistent/`, labs in
+`tests/fixtures/spotbugs/inconsistent_sync`), priority 2, level `note`, place: the field, arguments the field and
+the locked share. Measured on SpotBugs 4.9.8 with lab grids of up to 60 accesses per field and random method names;
+the documented "one third, writes weighed twice" rule is not what it does.
+
+- Fields: instance fields that are not `final`, `volatile` or `public`, declared in a class of the run. A field with
+  an annotation named `GuardedBy` gets IS_FIELD_NOT_GUARDED instead, and a class annotated `NotThreadSafe` is left
+  alone.
+- Accesses: every read and write of the field in the run's methods, nested and other classes included. `f++` and `f
+  += x` are a read and a write. An access in a `finally` block counts once per copy javac writes of the block: one
+  where the `try` block or a `catch` block can end normally, one per `return`, `break` or `continue` leaving them,
+  and one for the exception path; SpotBugs skips the copies no path reaches (the `catch` blocks and the exception
+  path when the `try` block cannot throw), but the priority below counts every copy. Constructors, initializers,
+  private methods only constructors (or such methods) call, the code of anonymous classes (their lambdas too) and
+  methods named `init`, `initialize`, `close`, `dispose`, `finalize`, `readObject`, `writeObject`, `clone` or
+  `toString` (any parameters) do not count. A lambda is a method of its own.
+- Locked: the monitor of the very object whose field is accessed is held there. A `synchronized` instance method
+  holds `this`; a `synchronized (x)` block holds `x`, where `this`, `Outer.this` and a local variable set once are
+  told apart. A lock object, a field, a `java.util.concurrent` lock or a `static synchronized` method locks nothing
+  here, and `other.f` is not locked by holding `this`. A private instance method is locked when every call of it in
+  its class's own methods (constructors left out) is made on `this` with `this` held, directly or from a locked
+  private method; a call from a lambda, another class or on another object is not locked, and a private method no
+  one calls is not locked.
+- Rule, with `lr`, `lw` the locked reads and writes and `ur`, `uw` the unlocked ones: reported when the field is
+  both read and written outside construction, some method of the field's own class (its lambdas too, not nested
+  classes) holds the lock right where it makes an access (a private method locked only through its callers does not
+  count here), `lr + lw >= ur + uw`, and, when `ur > 0`, `5 * (lr + 2 * lw) >= 8 * (ur + 2 * uw) - 12`. The
+  threshold is exact on 11,000 lab classes.
+- Priority: 2 when `uw > 0`, or when some method that reads the field without the lock makes two heap accesses or
+  more in its class file (`getfield`, `putfield`, array loads and stores; not static fields, not `length`). Javac
+  adds such accesses for array initializers, arguments gathered into a varargs array, `for` over an array, a
+  `switch` over an enum and the field of an outer object. Otherwise 3, which a Java run does not show.
+- SpotBugs gives up on a field when the first eight accesses it meets are all unlocked. It meets the classes in its
+  visiting order (`order.rs`), the methods of a class in the order of a Java hash table of the class file's methods
+  keyed by name and descriptor (hash `31 * (31 + descriptor.hashCode()) + name.hashCode()`, 16 slots doubled while
+  more than three quarters full, counting constructors, javac's default constructor, the static initializer (when a
+  static field is set to something other than a constant expression of a primitive or `String` type), an enum's
+  `$values` and lambda methods; one slot in class-file order, where javac writes the members, then the lambda
+  methods last-numbered first, then the static initializer), and the accesses of a method in code order.
+- Line: the first unlocked access met in that order (exact on 3,400 lab classes), with the line javac gives the load
+  or store. Message `Inconsistent synchronization of pkg.C.f; locked N% of time`, N the locked share of all
+  accesses, rounded down.
+- IS_FIELD_NOT_GUARDED and MSF_MUTABLE_SERVLET_FIELD come from the same detector and are not on the engine yet, so
+  FindInconsistentSync2 keeps running in Java runs (#3633); its IS2 rows are taken from the engine. In modules built
+  with Lombok SpotBugs keeps IS2: the getters, setters and `@Synchronized` locks Lombok writes are accesses the
+  source does not show.
 
 ### Naming, unread fields, random and initialization
 

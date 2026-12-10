@@ -20,6 +20,7 @@ import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
   EXPOSE_PATTERNS,
+  INCONSISTENT_SYNC_PATTERNS,
   LOCK_MONITORENTER,
   MISMATCHED_MONITOR,
   SELF_ASSIGNMENTS,
@@ -62,6 +63,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindTwoLockWait: [TWO_LOCK_WAIT],
   FindMismatchedWaitOrNotify: MISMATCHED_MONITOR,
   SynchronizeAndNullCheckField: [SYNC_AND_NULL_CHECK],
+  FindInconsistentSync2: INCONSISTENT_SYNC_PATTERNS,
   ResourceInMultipleThreadsDetector: [UNSAFE_RESOURCE_IN_THREAD],
   ReadReturnShouldBeChecked: UNCHECKED_READS,
   FindUninitializedGet: [UNINITIALIZED_READ],
