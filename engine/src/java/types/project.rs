@@ -26,6 +26,8 @@ pub struct JavaProject {
     pub rewritten: std::sync::OnceLock<HashSet<(String, String)>>,
     /// The source files that store into each field (`?` for a class the store does not tell), read when first asked.
     pub writers: std::sync::OnceLock<HashMap<(String, String), HashSet<String>>>,
+    /// The one string value every store of each field gives, as SpotBugs sums them up, read when first asked.
+    pub string_fields: std::sync::OnceLock<HashMap<(String, String), Option<String>>>,
     /// The classes some class of the sources extends.
     pub extended: HashSet<String>,
     /// With Lombok: the class files of the source classes, by binary name (see `compiled`).
@@ -306,6 +308,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         audit_classes: options.audit_calls.clone(),
         rewritten: Default::default(),
         writers: Default::default(),
+        string_fields: Default::default(),
     }
 }
 
