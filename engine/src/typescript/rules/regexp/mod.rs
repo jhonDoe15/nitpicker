@@ -1,0 +1,144 @@
+//! The eslint-plugin-regexp 3.1.1 rules (MIT), on a regexpp-shaped tree of each regular expression the file writes.
+mod analysis;
+pub mod ast;
+mod checks;
+mod run;
+mod source;
+
+use super::support::static_value::calls::take_unsure;
+use super::{Context, Reported};
+use crate::engine::finding::Finding;
+use analysis::Flags;
+use run::Run;
+use source::Source;
+use source::calls::{Globals, regexp_calls};
+use source::values::{dereference_owned, is_regex_literal, string_if_constant};
+
+pub const RULES: [&str; 20] = [
+    "regexp/confusing-quantifier",
+    "regexp/no-empty-alternative",
+    "regexp/no-empty-capturing-group",
+    "regexp/no-empty-group",
+    "regexp/no-empty-lookarounds-assertion",
+    "regexp/no-escape-backspace",
+    "regexp/no-extra-lookaround-assertions",
+    "regexp/no-obscure-range",
+    "regexp/no-optional-assertion",
+    "regexp/no-potentially-useless-backreference",
+    "regexp/no-trivially-nested-assertion",
+    "regexp/no-trivially-nested-quantifier",
+    "regexp/no-useless-backreference",
+    "regexp/no-useless-character-class",
+    "regexp/no-useless-quantifier",
+    "regexp/no-useless-range",
+    "regexp/no-useless-set-operand",
+    "regexp/no-useless-string-literal",
+    "regexp/no-useless-two-nums-quantifier",
+    "regexp/no-zero-quantifier",
+];
+
+/// Why a file goes back to ESLint: the plugin reads a lone surrogate, or throws on a backreference to more than one
+/// group or on a `regexp/allowed-ranges` setting, or the engine knows no set for a property of strings, or finds no
+/// value where eslint-utils would, or oxc refuses a count past 2^53 - 1, or the pattern nests too deep to walk.
+const REFUSED: &str = "a regular expression the regexp rules read is left to ESLint";
+
+/// `buildRegexpVisitor`: the `RegExp` calls first, then every literal no call owns.
+pub fn check(context: &mut Context) {
+    let Some((view, scopes)) = context.estree else { return };
+    if !RULES.iter().any(|rule| context.selected.contains(rule)) {
+        return;
+    }
+    let obscure = context.selected.contains(&"regexp/no-obscure-range");
+    if obscure && checks::classes::allowed_ranges(context.setting("regexp/allowed-ranges")).is_none() {
+        return refuse(context);
+    }
+    take_unsure();
+    let globals = Globals::of(context.setting("regexp/globals"));
+    let mut owned = Vec::new();
+    let mut found = Vec::new();
+    for call in regexp_calls(context.semantic, scopes, &globals) {
+        let arguments = call.nodes("arguments");
+        let Some(pattern) = arguments.first().filter(|pattern| !pattern.is("SpreadElement")) else { continue };
+        let Ok(source) = Source::of_expression(scopes, *pattern) else { return refuse(context) };
+        let Some(source) = source else { continue };
+        owned.extend(source.owned_literals().iter().map(|literal| literal.start()));
+        let flags = match arguments.get(1) {
+            Some(flags) if flags.is("SpreadElement") => None,
+            Some(flags) => string_if_constant(scopes, dereference_owned(scopes, *flags)),
+            None => Some(source.regexp.as_ref().map_or_else(String::new, |(flags, _)| flags.clone())),
+        };
+        found.push((source, flags.unwrap_or_default()));
+    }
+    if take_unsure() {
+        return refuse(context);
+    }
+    for literal in view.nodes().filter(|node| is_regex_literal(*node) && !owned.contains(&node.start())) {
+        if let Some(source) = Source::of_literal(literal) {
+            let flags = source.regexp.as_ref().map(|(flags, _)| flags.clone()).unwrap_or_default();
+            found.push((source, flags));
+        }
+    }
+    for (source, flags) in &found {
+        if !verify(context, source, flags) {
+            return refuse(context);
+        }
+    }
+}
+
+/// Runs the rules on one pattern; false when the file goes back to ESLint.
+fn verify(context: &mut Context, source: &Source, flags: &str) -> bool {
+    let flags = Flags { ignore_case: flags.contains('i'), unicode: flags.contains('u'), unicode_sets: flags.contains('v') };
+    if nesting(&source.value) > MAX_NESTING {
+        return false;
+    }
+    let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else { return !huge_count(&source.value) };
+    if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
+        return false;
+    }
+    let mut run = Run { pattern: &pattern, flags, source, context, refused: false };
+    checks::check(&mut run);
+    !run.refused
+}
+
+const MAX_NESTING: usize = 256;
+
+/// How deep groups and classes nest, read from the text before the parser recurses through them.
+fn nesting(source: &str) -> usize {
+    let (mut depth, mut deepest, mut escaped) = (0usize, 0, false);
+    for character in source.chars() {
+        match character {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '(' | '[' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            ')' | ']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    deepest
+}
+
+/// Whether a count of more than 2^53 - 1 is written, which regexpp reads and oxc refuses.
+fn huge_count(source: &str) -> bool {
+    source.split(|character: char| !character.is_ascii_digit()).any(|digits| digits.trim_start_matches('0').len() >= 16)
+}
+
+fn refuse(context: &mut Context) {
+    context.findings.retain(|reported| !reported.finding.rule.starts_with("regexp/"));
+    let file = context.display().to_string();
+    let finding = Finding { file, line: 1, column: 1, rule: "!parse".into(), message: REFUSED.into(), symbol: None, priority: None, arguments: None, end: None };
+    context.findings.push(Reported::from(finding));
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn deep_nesting_and_counts_past_the_parser_are_left_to_eslint() {
+        assert_eq!(super::nesting(r"(\((a)[)]\[)"), 2);
+        assert!(super::nesting(&"(".repeat(300)) > super::MAX_NESTING);
+        assert!(super::huge_count("a{9007199254740993}"));
+        assert!(!super::huge_count("a{0009007199254740}"));
+    }
+}

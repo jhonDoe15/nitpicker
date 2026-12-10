@@ -48,3 +48,30 @@ fn numbers_follow_the_javascript_coercions() {
     assert_eq!(value_of("const value = 0 || '' || 'x';"), text("x"));
     assert_eq!(value_of("const value = null ?? 'y';"), text("y"));
 }
+
+#[test]
+fn allowed_calls_give_what_javascript_gives() {
+    assert_eq!(value_of("const value = ['a', null, ['b', 1]].join('|');"), text("a||b,1"));
+    assert_eq!(value_of("const value = String.fromCharCode(97, 65633) + String.fromCodePoint(128512);"), text("aa😀"));
+    assert_eq!(value_of(r"const value = String.raw`\d+${1}\n`;"), text(r"\d+1\n"));
+    assert_eq!(value_of("const value = '😀ab'.slice(-2) + 'abc'.substr(-2, 1) + 'abc'.substring(2, 0);"), text("abbab"));
+    assert_eq!(value_of("const value = 'abca'.lastIndexOf('a', 2) + 'abc'.indexOf('') + '😀'.codePointAt(0);"), Some(Js::Num(128512.0)));
+    assert_eq!(value_of("const value = ' \\u00a0x\\ufeff'.trim().padStart(3, 'yz').toUpperCase();"), text("YZX"));
+    assert_eq!(value_of("const value = [1, 2].concat(3, [4]).slice(1).includes(4) && /a/gi.flags;"), text("gi"));
+    assert_eq!(value_of("const value = 'x'.charCodeAt(5);").map(|found| matches!(found, Js::Num(number) if number.is_nan())), Some(true));
+    assert_eq!(value_of("const value = 'a'.at(-1) + 'ab'.endsWith('a', 1) + [NaN].includes(NaN) + [NaN].indexOf(NaN);"), text("atruetrue-1"));
+}
+
+#[test]
+fn values_eslint_utils_finds_and_the_engine_does_not_are_marked() {
+    let unsure = |text: &str| {
+        super::calls::take_unsure();
+        let found = value_of(text);
+        (found, super::calls::take_unsure())
+    };
+    assert_eq!(unsure("const value = Math.max(1, 2);"), (None, true));
+    assert_eq!(unsure("const value = Math.random();"), (None, false));
+    assert_eq!(unsure("const value = 'a'.normalize();"), (None, true));
+    assert_eq!(unsure("const value = new RegExp('a');"), (None, true));
+    assert_eq!(unsure("const value = 'ab'.repeat(2);"), (None, false));
+}

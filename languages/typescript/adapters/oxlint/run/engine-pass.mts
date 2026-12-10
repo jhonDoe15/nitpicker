@@ -14,7 +14,6 @@ import {
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
@@ -26,6 +25,12 @@ import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-gr
 import { reactSettings } from '../plan/react-version.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
+import {
+  type EngineRequests,
+  engineRequests,
+  importEngineRequests,
+  regexpRulesOnEngine,
+} from './requests/engine-requests.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -38,21 +43,6 @@ type EnginePass = {
   readonly trace?: Trace | undefined;
 };
 
-type EngineRequests = {
-  readonly engineRuleName: (ruleId: string) => string;
-  readonly engineSettings: (request: {
-    readonly rules: Readonly<Record<string, unknown>>;
-    readonly filename: string;
-    readonly chosen: ReadonlySet<string>;
-    readonly project: { readonly root: string; readonly environment: Environment };
-  }) => string[];
-  readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
-  readonly isTypedOnEngine: (ruleId: string) => boolean;
-  readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
-  readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
-  readonly conditionsHold: NodeReplay['conditionsHold'];
-};
-
 type EngineLint = {
   readonly environment: Environment;
   readonly coverage: TypedCoverage;
@@ -60,32 +50,6 @@ type EngineLint = {
 };
 
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
-
-const REQUESTS_MODULE = '../../../preset/eslint-plugin/engine/engine-requests.mjs';
-
-function isEngineRequests(value: unknown): value is EngineRequests {
-  return [
-    'engineRuleName',
-    'engineSettings',
-    'runsOnEngine',
-    'isTypedOnEngine',
-    'isTestingLibraryRuleOnEngine',
-    'isReactXRuleOnEngine',
-    'conditionsHold',
-  ].every((name) => typeof fieldOf(value, name) === 'function');
-}
-
-function importEngineRequests(): Promise<unknown> {
-  return import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href);
-}
-
-async function engineRequests(load: () => Promise<unknown>): Promise<EngineRequests> {
-  const loaded = await load();
-  if (!isEngineRequests(loaded)) {
-    throw new Error(`${REQUESTS_MODULE} does not export the engine requests`);
-  }
-  return loaded;
-}
 
 const TESTING_LIBRARY_PREFIX = 'testing-library/';
 const UTILS_MODULE_SETTING = 'testing-library/utils-module';
@@ -121,6 +85,7 @@ function listedLine(
     ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
     ...fallback,
     ...reactSettings(group, projectRoot, chosen),
+    ...requests.regexpSettings(group, chosen),
   ].join('\t');
 }
 
@@ -164,6 +129,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const plugin = [
     ...pluginRulesOnEngine(plan.groups, requests),
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
+    ...regexpRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,

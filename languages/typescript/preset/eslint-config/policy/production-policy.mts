@@ -1,9 +1,9 @@
 import path from 'node:path';
 import type { Linter } from 'eslint';
-import regexp from 'eslint-plugin-regexp';
 import tseslint from 'typescript-eslint';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { productionGuardEntries } from '../production/production-rules.mts';
+import { regexpPlugin } from '../regexp/regexp-plugin.mts';
 import { regexpRules } from '../regexp/regexp-rules.mts';
 import { domainGlobsFor } from '../strict/strict-domain.mts';
 import {
@@ -245,7 +245,11 @@ function securitySupportOff(): Linter.Config {
 function productionRulesConfig(options: PolicyOptions): Linter.Config {
   return {
     languageOptions: { parser: tseslint.parser },
-    plugins: { '@typescript-eslint': tseslint.plugin, nitpicker: nitpickerRules, regexp },
+    plugins: {
+      '@typescript-eslint': tseslint.plugin,
+      nitpicker: nitpickerRules,
+      regexp: regexpPlugin,
+    },
     rules: {
       ...productionRules({
         react: options.react === true,
