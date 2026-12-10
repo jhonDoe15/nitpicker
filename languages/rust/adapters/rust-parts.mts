@@ -1,12 +1,16 @@
 import { coveredFunctions } from './test-coverage/llvm-cov-report.mts';
 import { coverageFindings } from './test-coverage/coverage-findings.mts';
 import { rustCrapFindings } from './test-coverage/rust-crap.mts';
+import { cargoDeny } from './dependencies/cargo-deny.mts';
+import { denyFindings } from './dependencies/deny-findings.mts';
+import { cargoMachete, unusedDependencyFindings } from './dependencies/cargo-machete.mts';
 import { runMutants } from './mutation/cargo-mutants.mts';
 import { mutationFindings } from './mutation/mutant-findings.mts';
 import { isTestLine, readRustSources } from './structure/rust-sources.mts';
 import { runTests } from './tests/cargo-tests.mts';
 import { testFindings } from './tests/test-findings.mts';
 import {
+  RUST_DEPENDENCIES_ANALYZER_NAME,
   RUST_MUTATION_ANALYZER_NAME,
   RUST_TESTS_ANALYZER_NAME,
 } from '../catalog/rust-config.mts';
@@ -80,7 +84,13 @@ const mutation: Part = (context, workspace, policy) => {
   });
 };
 
+const dependencies: Part = (context, workspace) => [
+  ...denyFindings(cargoDeny(context, workspace), { snapshot: context, workspace }),
+  ...unusedDependencyFindings(context.projectRoot, cargoMachete(context)),
+];
+
 export const RUST_PARTS: Readonly<Record<string, Part>> = {
   [RUST_TESTS_ANALYZER_NAME]: tests,
   [RUST_MUTATION_ANALYZER_NAME]: mutation,
+  [RUST_DEPENDENCIES_ANALYZER_NAME]: dependencies,
 };

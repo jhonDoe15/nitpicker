@@ -9,6 +9,8 @@ import { importClosure } from '../../../shared/import-closure.mts';
 import {
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
+  RUST_DEPENDENCIES_ANALYZER_NAME,
+  RUST_DEPENDENCY_TOOLS,
   RUST_MUTATION_ANALYZER_NAME,
   RUST_REPORTED_TOOLS,
   RUST_TESTS_ANALYZER_NAME,
@@ -72,6 +74,7 @@ const PART_TOOLS: Readonly<Record<string, readonly string[]>> = {
   [RUST_ANALYZER_NAME]: [],
   [RUST_TESTS_ANALYZER_NAME]: ['llvm-cov', 'nextest'],
   [RUST_MUTATION_ANALYZER_NAME]: ['mutants', 'nextest'],
+  [RUST_DEPENDENCIES_ANALYZER_NAME]: ['deny', 'machete'],
 };
 
 function resolveVersion(part: string) {
@@ -112,7 +115,7 @@ function rustAnalyzer(
 
 /**
  * The Rust analyzers: the build, format, lint and file-limit checks; the tests under coverage;
- * and mutation testing of the change, after the tests. Each runs on its own,
+ * mutation testing of the change, after the tests; and the dependency checks. Each runs on its own,
  * so a missing tool fails only its own part.
  */
 export function createRustAnalyzers(): RustAnalyzer[] {
@@ -128,5 +131,6 @@ export function createRustAnalyzers(): RustAnalyzer[] {
       toleratedDependencyErrors: ['tests', 'test-runtime'],
       shardWeight: MUTATION_SHARD_WEIGHT,
     },
+    rustAnalyzer(RUST_DEPENDENCIES_ANALYZER_NAME, { reportedTools: RUST_DEPENDENCY_TOOLS }),
   ];
 }

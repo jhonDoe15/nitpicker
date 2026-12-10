@@ -8,6 +8,7 @@ import { fixRust } from './fix/rust-fix.mts';
 import {
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
+  RUST_DEPENDENCIES_ANALYZER_NAME,
   RUST_MUTATION_ANALYZER_NAME,
   RUST_TESTS_ANALYZER_NAME,
 } from './catalog/rust-config.mts';
@@ -31,7 +32,7 @@ export const entry: LanguageEntry = {
   analyzers: () => analyzersOf(createRustAnalyzers()),
   configureAnalyzer: (analyzer, config) =>
     configuredRunnerAnalyzer(analyzer, config, {
-      names: [RUST_ANALYZER_NAME, RUST_TESTS_ANALYZER_NAME],
+      names: [RUST_ANALYZER_NAME, RUST_TESTS_ANALYZER_NAME, RUST_DEPENDENCIES_ANALYZER_NAME],
       mutationName: RUST_MUTATION_ANALYZER_NAME,
       styleFiles: () => styleFiles,
     }),
