@@ -238,6 +238,12 @@ describe('knip project config precedence', () => {
       '.nitpicker-diff-dependency-cruiser-1-a.config.mjs': temporary,
     });
     const policy = resolveHeadPolicy(knipConfig(['nitpicker', 'project']), root);
-    expect(reported(deadCode(root, policy))).toContain('src/unused.ts');
+    expect(reported(deadCode(root, policy))).toEqual([
+      'exports extra',
+      'src/generated/gen.ts',
+      'src/legacy/old.ts',
+      'src/plugin.ts',
+      'src/unused.ts',
+    ]);
   });
 });
