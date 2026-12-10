@@ -4,6 +4,7 @@
 //! meet; a value the engine cannot work out the way Error Prone does is marked unsure, and the caller hands the file
 //! back instead of guessing.
 mod calls;
+mod inference;
 mod paths;
 mod places;
 mod run;
@@ -149,13 +150,7 @@ pub fn nullness(context: &Context, expression: Node) -> Answer {
     let Some(values) = values_around(context, expression) else {
         return if unit(expression).is_some() { Answer::Unsure } else { Answer::Missing };
     };
-    let mut place = expression;
-    while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
-        place = around;
-    }
-    let locked = parent(place).is_some_and(|around| around.kind() == "synchronized_statement");
     match values.by_node.get(&expression.id()) {
-        Some(_) if locked => Answer::Unsure,
         Some(value) if value.unsure => Answer::Unsure,
         Some(value) => Answer::Known(value.nullness),
         None if expression.kind() == "array_initializer" => {
