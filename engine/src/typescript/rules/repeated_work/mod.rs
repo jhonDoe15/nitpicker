@@ -6,6 +6,7 @@ pub mod exits;
 pub mod files;
 pub mod globs;
 pub mod lookups;
+pub mod pairs;
 pub mod per_item;
 pub mod scans;
 pub mod visited_walks;

@@ -162,6 +162,33 @@
   67
  ],
  [
+  "no-pair-generator-per-cell/12.ts",
+  "nitpicker/no-pair-generator-per-cell",
+  2,
+  22,
+  "This generator builds a new `[a, b]` for every cell of a nested loop. Loop over the two lists directly.",
+  2,
+  64
+ ],
+ [
+  "no-pair-generator-per-cell/13.ts",
+  "nitpicker/no-pair-generator-per-cell",
+  2,
+  22,
+  "This generator builds a new `[a, b]` for every cell of a nested loop. Loop over the two lists directly.",
+  2,
+  42
+ ],
+ [
+  "no-pair-generator-per-cell/14.ts",
+  "nitpicker/no-pair-generator-per-cell",
+  2,
+  31,
+  "This generator builds a new `{ a, b }` for every cell of a nested loop. Loop over the two lists directly.",
+  2,
+  51
+ ],
+ [
   "no-pattern-compiled-in-loop/22.ts",
   "nitpicker/no-pattern-compiled-in-loop",
   2,
