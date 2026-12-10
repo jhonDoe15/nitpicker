@@ -3,6 +3,8 @@ mod custom;
 mod engine;
 mod java;
 mod near;
+#[cfg_attr(not(test), allow(dead_code))]
+mod solver;
 mod typescript;
 
 /// The allocator of musl, which the packaged Linux binaries link, is many times slower when threads allocate at

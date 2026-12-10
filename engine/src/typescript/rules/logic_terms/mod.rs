@@ -15,6 +15,25 @@ pub struct Term {
     pub children: Vec<Term>,
     pub loose: bool,
     pub assignment: bool,
+    pub integer: bool,
+    pub model: Option<ValueModel>,
+}
+
+/// What is known about the value a call or property read gives, whatever its operands are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub enum ValueModel {
+    Size,
+    Index,
+    Absolute,
+    Random,
+    Stable,
+}
+
+impl ValueModel {
+    pub fn is_stable(self) -> bool {
+        self != ValueModel::Random
+    }
 }
 
 const EQUALITIES: [&str; 4] = ["==", "!=", "===", "!=="];
@@ -22,7 +41,7 @@ const COMPARISONS: [&str; 4] = ["<", "<=", ">", ">="];
 
 impl Term {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Term>) -> Term {
-        Term { kind, value: value.map(str::to_string), children, loose: false, assignment: false }
+        Term { kind, value: value.map(str::to_string), children, loose: false, assignment: false, integer: false, model: None }
     }
 
     pub fn value(&self) -> Option<&str> {

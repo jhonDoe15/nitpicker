@@ -9,7 +9,7 @@ mod collections;
 mod comments;
 mod config_lookups;
 mod complexity;
-mod logic_terms;
+pub mod logic_terms;
 mod contracts;
 mod defaults;
 mod deleted_items;
