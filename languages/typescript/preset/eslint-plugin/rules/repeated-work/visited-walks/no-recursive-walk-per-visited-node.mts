@@ -8,6 +8,7 @@ import {
   calleeName,
   functionName,
   isName,
+  nodesOutsideFunctions,
   nodesUnder,
   paramNames,
   shownName,
@@ -81,7 +82,12 @@ function recursiveHelpers(functions: readonly FunctionNode[]): Map<string, Funct
   for (const fn of functions) {
     const name = functionName(fn);
     if (name !== undefined) {
-      byName.set(name, [...(byName.get(name) ?? []), fn]);
+      const named = byName.get(name);
+      if (named === undefined) {
+        byName.set(name, [fn]);
+      } else {
+        named.push(fn);
+      }
     }
   }
   const helpers = new Map<string, FunctionNode>();
@@ -92,7 +98,7 @@ function recursiveHelpers(functions: readonly FunctionNode[]): Map<string, Funct
       others.length === 0 &&
       params !== undefined &&
       isRecursive(only, name, params) &&
-      !readsMemo(nodesUnder(only.body, true))
+      !readsMemo(nodesUnder(only.body))
     ) {
       helpers.set(name, only);
     }
@@ -119,7 +125,11 @@ function walkCall(
       ? [{ call: node, helper: shownName(name) }]
       : [];
   });
-  return found.toSorted((a, b) => a.call.range[0] - b.call.range[0])[0];
+  return found.reduce<(typeof found)[number] | undefined>(
+    (earliest, walk) =>
+      earliest === undefined || walk.call.range[0] < earliest.call.range[0] ? walk : earliest,
+    undefined,
+  );
 }
 
 function climbTest(loop: Loop, name: string): boolean {
@@ -147,7 +157,7 @@ function startsAtNode(own: readonly TSESTree.Node[], name: string, param: string
         node.type === AST_NODE_TYPES.VariableDeclarator &&
         isName(node.id, name) &&
         node.init !== null &&
-        nodesUnder(node.init, true).some((inner) => isName(inner, param)),
+        nodesUnder(node.init).some((inner) => isName(inner, param)),
     )
   );
 }
@@ -162,7 +172,7 @@ function climbs(own: readonly TSESTree.Node[], param: string): Loop[] {
       name !== undefined &&
       climbTest(node, name) &&
       startsAtNode(own, name, param) &&
-      !nodesUnder(node.body, true).some((inner) => EXITS.has(inner.type))
+      !nodesUnder(node.body).some((inner) => EXITS.has(inner.type))
     );
   });
 }
@@ -193,7 +203,7 @@ export const rule: TSESLint.RuleModule<'walkPerNode' | 'climbPerNode'> = {
       'Program:exit'() {
         const helpers = recursiveHelpers(functions);
         for (const visited of visitedFunctions(functions)) {
-          const own = nodesUnder(visited.fn.body, false);
+          const own = nodesOutsideFunctions(visited.fn.body);
           if (stopsDescent(own)) {
             continue;
           }

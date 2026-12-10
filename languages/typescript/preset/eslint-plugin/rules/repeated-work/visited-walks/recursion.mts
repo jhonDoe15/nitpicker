@@ -12,20 +12,25 @@ const WALK_CALLS = new Set([
   'walk',
 ]);
 
+function innerOf(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.object;
+  }
+  return node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression
+    ? node.callee.object
+    : undefined;
+}
+
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  let current = stripped(node);
-  for (;;) {
-    if (current.type === AST_NODE_TYPES.MemberExpression) {
-      current = stripped(current.object);
-    } else if (
-      current.type === AST_NODE_TYPES.CallExpression &&
-      current.callee.type === AST_NODE_TYPES.MemberExpression
-    ) {
-      current = stripped(current.callee.object);
-    } else {
-      return current;
+  const chain: TSESTree.Node[] = [stripped(node)];
+  for (const link of chain) {
+    const inner = innerOf(link);
+    if (inner !== undefined) {
+      chain.push(stripped(inner));
     }
   }
+  return chain.at(-1) ?? node;
 }
 
 function isPart(node: TSESTree.Node, first: string): boolean {
@@ -45,36 +50,46 @@ function declaredName(node: TSESTree.Node): string | undefined {
   return declarator?.id.type === AST_NODE_TYPES.Identifier ? declarator.id.name : undefined;
 }
 
-function childNames(nodes: readonly TSESTree.Node[], first: string): Set<string> {
-  const names = new Set<string>();
-  for (const node of nodes) {
-    if (node.type === AST_NODE_TYPES.ForOfStatement && isPartOrWhole(node.right, first)) {
-      const name = declaredName(node.left);
-      if (name !== undefined) {
-        names.add(name);
-      }
-    } else if (
-      node.type === AST_NODE_TYPES.VariableDeclarator &&
-      node.id.type === AST_NODE_TYPES.Identifier &&
-      node.init !== null &&
-      isPart(node.init, first)
-    ) {
-      names.add(node.id.name);
-    } else if (
-      isFunction(node) &&
-      node.parent.type === AST_NODE_TYPES.CallExpression &&
-      node.parent.arguments.some((argument) => argument === node) &&
-      node.parent.callee.type === AST_NODE_TYPES.MemberExpression &&
-      isPartOrWhole(node.parent.callee.object, first)
-    ) {
-      for (const param of node.params) {
-        if (param.type === AST_NODE_TYPES.Identifier) {
-          names.add(param.name);
-        }
-      }
-    }
+function loopNames(node: TSESTree.Node, first: string): string[] {
+  const name =
+    node.type === AST_NODE_TYPES.ForOfStatement && isPartOrWhole(node.right, first)
+      ? declaredName(node.left)
+      : undefined;
+  return name === undefined ? [] : [name];
+}
+
+function declaratorNames(node: TSESTree.Node, first: string): string[] {
+  return node.type === AST_NODE_TYPES.VariableDeclarator &&
+    node.id.type === AST_NODE_TYPES.Identifier &&
+    node.init !== null &&
+    isPart(node.init, first)
+    ? [node.id.name]
+    : [];
+}
+
+function callbackNames(node: TSESTree.Node, first: string): string[] {
+  if (
+    !isFunction(node) ||
+    node.parent.type !== AST_NODE_TYPES.CallExpression ||
+    !node.parent.arguments.some((argument) => argument === node) ||
+    node.parent.callee.type !== AST_NODE_TYPES.MemberExpression ||
+    !isPartOrWhole(node.parent.callee.object, first)
+  ) {
+    return [];
   }
-  return names;
+  return node.params.flatMap((param) =>
+    param.type === AST_NODE_TYPES.Identifier ? [param.name] : [],
+  );
+}
+
+function childNames(nodes: readonly TSESTree.Node[], first: string): Set<string> {
+  return new Set(
+    nodes.flatMap((node) => [
+      ...loopNames(node, first),
+      ...declaratorNames(node, first),
+      ...callbackNames(node, first),
+    ]),
+  );
 }
 
 function passesItself(call: TSESTree.CallExpression, name: string, first: string): boolean {
@@ -93,7 +108,7 @@ export function isRecursive(fn: FunctionNode, name: string, params: readonly str
   if (first === undefined) {
     return false;
   }
-  const nodes = nodesUnder(fn.body, true);
+  const nodes = nodesUnder(fn.body);
   const children = childNames(nodes, first);
   return nodes.some((node) => {
     if (node.type !== AST_NODE_TYPES.CallExpression) {

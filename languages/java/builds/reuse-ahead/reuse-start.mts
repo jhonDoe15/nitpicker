@@ -16,18 +16,27 @@ const KOTLIN = 'kotlin';
 const JVM_SOURCE = /\.(?:java|kts?)$/u;
 const AHEAD_SOURCE_FILES = 50;
 
+function sourceRootsOf(projectRoot: string, project: unknown): string[] {
+  return [
+    ...textsOf(fieldOf(project, 'sourceRoots')),
+    ...textsOf(fieldOf(project, 'kotlinSourceRoots')),
+  ]
+    .map((root) => path.resolve(projectRoot, root))
+    .filter((folder) => existsSync(folder));
+}
+
+function* sourcesUnder(root: string): Generator<string> {
+  for (const file of filesUnder(root)) {
+    if (JVM_SOURCE.test(file)) {
+      yield file;
+    }
+  }
+}
+
 function* jvmSources(projectRoot: string, projects: readonly unknown[]): Generator<string> {
   for (const project of projects) {
-    const roots = [
-      ...textsOf(fieldOf(project, 'sourceRoots')),
-      ...textsOf(fieldOf(project, 'kotlinSourceRoots')),
-    ].map((root) => path.resolve(projectRoot, root));
-    for (const root of roots.filter((folder) => existsSync(folder))) {
-      for (const file of filesUnder(root)) {
-        if (JVM_SOURCE.test(file)) {
-          yield file;
-        }
-      }
+    for (const root of sourceRootsOf(projectRoot, project)) {
+      yield* sourcesUnder(root);
     }
   }
 }
