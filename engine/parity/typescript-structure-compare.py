@@ -23,5 +23,5 @@ for key, name in (('functions', 'function'), ('classes', 'class')):
         for r in only_b[:2]: print('  got', r)
         shown += 1
         if shown >= limit: break
-ua = {u['file'] for u in ref['unparsed']}; ub = {u['file'] for u in got['unparsed']}
+ua = {u['file'] for u in ref['unparsed']}; ub = {u['file'] for u in got.get('handBacks', got.get('unparsed', []))}
 print('unparsed ref', len(ua), 'got', len(ub), 'only ref', sorted(ua - ub)[:5], 'only got', sorted(ub - ua)[:5])

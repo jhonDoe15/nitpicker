@@ -1,10 +1,13 @@
 //! `java-structure --structure <out> --classes <out> --project <dir> <root>...`: the structure metrics of
 //! `languages/java/gradle/StructureMetrics.java` (one entry per method, constructor, initializer block, field
 //! initializer and lambda, and the classes of each file) from the tree-sitter tree, without a JVM. The two files
-//! hold what that program writes; `parity/java-structure/` regenerates the expected answers from it. Exit status 3
+//! hold what that program writes, after the header every engine output starts with: the structure file's entries as
+//! `functions`, the classes file's `files` and `classes`. `parity/java-structure/` regenerates the expected answers
+//! from it. Exit status 3
 //! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects, a symbolic link,
 //! or a type spelling the printer does not cover.
 use crate::engine::source::Up;
+use crate::engine::report;
 use crate::engine::Language;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
@@ -77,8 +80,8 @@ pub fn run(args: &[String]) {
         let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
         leave(&format!("could not parse the sources:\n{}", shown.join("\n")));
     }
-    write(&structure, &Value::Array(entries));
-    write(&classes, &json!({ "files": file_entries, "classes": class_entries }));
+    write(&structure, &report::facts("java-structure", Vec::new(), json!({ "functions": entries })));
+    write(&classes, &report::facts("java-structure", Vec::new(), json!({ "files": file_entries, "classes": class_entries })));
 }
 
 fn write(path: &str, value: &Value) {

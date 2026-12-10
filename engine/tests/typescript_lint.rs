@@ -60,7 +60,10 @@ fn engine_on_scope_fixtures(arguments: &[&str]) -> String {
 #[test]
 fn imports_resolve_through_the_path_mapping_of_the_nearest_config() {
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("typescript-scope-imports.jsonl");
-    assert_eq!(engine_on_scope_fixtures(&["typescript-imports"]), std::fs::read_to_string(expected).expect("expected"));
+    let found = engine_on_scope_fixtures(&["typescript-imports"]);
+    let (header, lines) = found.split_once('\n').expect("header line");
+    assert!(header.contains("\"command\":\"typescript-imports\""), "{header}");
+    assert_eq!(lines, std::fs::read_to_string(expected).expect("expected"));
 }
 
 fn testing_library(found: Vec<Row>) -> Vec<Row> {

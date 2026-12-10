@@ -1,0 +1,265 @@
+AT_NONATOMIC_64BIT_PRIMITIVE	spotbugs/AT_NONATOMIC_64BIT_PRIMITIVE	This write of this 64 bit primitive variable may not be atomic
+AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	spotbugs/AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	Operation on shared variable is not atomic
+AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION	spotbugs/AT_OPERATION_SEQUENCE_ON_CONCURRENT_ABSTRACTION	Sequence of calls to concurrent abstraction may not be atomic
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	spotbugs/AT_STALE_THREAD_WRITE_OF_PRIMITIVE	This write of this shared primitive variable may not be visible to other threads
+AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	spotbugs/AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	Operation on resource is not safe in a multithreaded context
+BAD_HEXA_CONVERSION	own	Hash bytes turned into hex with Integer.toHexString, which drops leading zeros and makes different hashes collide.
+BC_BAD_CAST_TO_ABSTRACT_COLLECTION	spotbugs/BC_BAD_CAST_TO_ABSTRACT_COLLECTION	Questionable cast to abstract collection
+BC_BAD_CAST_TO_CONCRETE_COLLECTION	spotbugs/BC_BAD_CAST_TO_CONCRETE_COLLECTION	Questionable cast to concrete collection
+BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS	spotbugs/BC_EQUALS_METHOD_SHOULD_WORK_FOR_ALL_OBJECTS	Equals method should not assume anything about the type of its argument
+BC_IMPOSSIBLE_CAST	spotbugs/BC_IMPOSSIBLE_CAST	Impossible cast
+BC_IMPOSSIBLE_DOWNCAST	spotbugs/BC_IMPOSSIBLE_DOWNCAST	Impossible downcast
+BC_IMPOSSIBLE_DOWNCAST_OF_TOARRAY	spotbugs/BC_IMPOSSIBLE_DOWNCAST_OF_TOARRAY	Impossible downcast of toarray result
+BC_IMPOSSIBLE_INSTANCEOF	spotbugs/BC_IMPOSSIBLE_INSTANCEOF	Instanceof will always return false
+BC_UNCONFIRMED_CAST	spotbugs/BC_UNCONFIRMED_CAST	Unchecked unconfirmed cast
+BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	spotbugs/BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	Unchecked unconfirmed cast of return value from method
+BC_VACUOUS_INSTANCEOF	spotbugs/BC_VACUOUS_INSTANCEOF	Instanceof will always return true
+BIT_ADD_OF_SIGNED_BYTE	spotbugs/BIT_ADD_OF_SIGNED_BYTE	Bitwise add of signed byte value
+BIT_IOR_OF_SIGNED_BYTE	spotbugs/BIT_IOR_OF_SIGNED_BYTE	Bitwise or of signed byte value
+BLOWFISH_KEY_SIZE	own	A Blowfish key generator set up with fewer than 128 bits.
+BX_UNBOXING_IMMEDIATELY_REBOXED	spotbugs/BX_UNBOXING_IMMEDIATELY_REBOXED	Boxed value is unboxed and then immediately reboxed
+CIPHER_INTEGRITY	own	A cipher mode with no integrity check (ECB, CBC, CTR, OFB) instead of an authenticated mode such as GCM.
+CN_IDIOM	spotbugs/CN_IDIOM	Class implements cloneable but does not define or use clone method
+CN_IDIOM_NO_SUPER_CALL	spotbugs/CN_IDIOM_NO_SUPER_CALL	Clone method does not call super clone
+CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE	spotbugs/CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE	Class defines clone but doesn't implement cloneable
+COMMAND_INJECTION	own	An operating system command built from a value the code does not control.
+COOKIE_PERSISTENT	own	A cookie given a long lifetime with setMaxAge, kept on the client after the session ends.
+CO_COMPARETO_INCORRECT_FLOATING	spotbugs/CO_COMPARETO_INCORRECT_FLOATING	Compareto compare incorrectly handles float or double value
+CO_COMPARETO_RESULTS_MIN_VALUE	spotbugs/CO_COMPARETO_RESULTS_MIN_VALUE	Compareto compare returns integer min value
+CT_CONSTRUCTOR_THROW	spotbugs/CT_CONSTRUCTOR_THROW	Be wary of letting constructors throw exceptions
+CUSTOM_MESSAGE_DIGEST	own	A home-made MessageDigest subclass instead of a vetted hash algorithm.
+CWO_CLOSED_WITHOUT_OPENED	spotbugs/CWO_CLOSED_WITHOUT_OPENED	Method releases lock without opening it
+DCN_NULLPOINTER_EXCEPTION	spotbugs/DCN_NULLPOINTER_EXCEPTION	Nullpointerexception caught
+DC_DOUBLECHECK	spotbugs/DC_DOUBLECHECK	Possible double check of field
+DC_PARTIALLY_CONSTRUCTED	spotbugs/DC_PARTIALLY_CONSTRUCTED	Possible exposure of partially initialized object
+DEFAULT_HTTP_CLIENT	own	Apache's DefaultHttpClient, which supports no TLS 1.2 by default.
+DES_USAGE	own	The DES cipher, whose 56-bit key is too short.
+DLS_DEAD_LOCAL_INCREMENT_IN_RETURN	spotbugs/DLS_DEAD_LOCAL_INCREMENT_IN_RETURN	Useless increment in return statement
+DLS_DEAD_LOCAL_STORE	spotbugs/DLS_DEAD_LOCAL_STORE	Dead store to local variable
+DLS_DEAD_LOCAL_STORE_OF_NULL	spotbugs/DLS_DEAD_LOCAL_STORE_OF_NULL	Dead store of null to local variable
+DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD	spotbugs/DLS_DEAD_LOCAL_STORE_SHADOWS_FIELD	Dead store to local variable that shadows field
+DLS_DEAD_STORE_OF_CLASS_LITERAL	spotbugs/DLS_DEAD_STORE_OF_CLASS_LITERAL	Dead store of class literal
+DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION	spotbugs/DMI_ANNOTATION_IS_NOT_VISIBLE_TO_REFLECTION	Cannot use reflection to check for presence of annotation without runtime retention
+DMI_ARGUMENTS_WRONG_ORDER	spotbugs/DMI_ARGUMENTS_WRONG_ORDER	Reversed method arguments
+DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE	spotbugs/DMI_BIGDECIMAL_CONSTRUCTED_FROM_DOUBLE	Bigdecimal constructed from double that isn't represented precisely
+DMI_BLOCKING_METHODS_ON_URL	spotbugs/DMI_BLOCKING_METHODS_ON_URL	The equals and hashcode methods of url are blocking
+DMI_CALLING_NEXT_FROM_HASNEXT	spotbugs/DMI_CALLING_NEXT_FROM_HASNEXT	Hasnext method invokes next
+DMI_COLLECTION_OF_URLS	spotbugs/DMI_COLLECTION_OF_URLS	Maps and sets of urls can be performance hogs
+DMI_CONSTANT_DB_PASSWORD	spotbugs/DMI_CONSTANT_DB_PASSWORD	Hardcoded constant database password
+DMI_DOH	spotbugs/DMI_DOH	D'oh: a nonsensical method invocation
+DMI_EMPTY_DB_PASSWORD	spotbugs/DMI_EMPTY_DB_PASSWORD	Empty database password
+DMI_FUTILE_ATTEMPT_TO_CHANGE_MAXPOOL_SIZE_OF_SCHEDULED_THREAD_POOL_EXECUTOR	spotbugs/DMI_FUTILE_ATTEMPT_TO_CHANGE_MAXPOOL_SIZE_OF_SCHEDULED_THREAD_POOL_EXECUTOR	Futile attempt to change max pool size of scheduledthreadpoolexecutor
+DMI_HARDCODED_ABSOLUTE_FILENAME	spotbugs/DMI_HARDCODED_ABSOLUTE_FILENAME	Code contains a hard coded reference to an absolute pathname
+DMI_LONG_BITS_TO_DOUBLE_INVOKED_ON_INT	spotbugs/DMI_LONG_BITS_TO_DOUBLE_INVOKED_ON_INT	Double longbitstodouble invoked on an int
+DMI_MISLEADING_SUBSTRING	spotbugs/DMI_MISLEADING_SUBSTRING	Invocation of substring 0 which returns the same as tostring
+DMI_RANDOM_USED_ONLY_ONCE	spotbugs/DMI_RANDOM_USED_ONLY_ONCE	Random object created and used only once
+DMI_SCHEDULED_THREAD_POOL_EXECUTOR_WITH_ZERO_CORE_THREADS	spotbugs/DMI_SCHEDULED_THREAD_POOL_EXECUTOR_WITH_ZERO_CORE_THREADS	Creation of scheduledthreadpoolexecutor with zero core threads
+DMI_THREAD_PASSED_WHERE_RUNNABLE_EXPECTED	spotbugs/DMI_THREAD_PASSED_WHERE_RUNNABLE_EXPECTED	Thread passed where runnable expected
+DMI_USELESS_SUBSTRING	spotbugs/DMI_USELESS_SUBSTRING	Invocation of substring 0 which returns the original value
+DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD	spotbugs/DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD	Useless vacuous call to easymock method
+DM_BOOLEAN_CTOR	spotbugs/DM_BOOLEAN_CTOR	Method invokes inefficient boolean constructor use boolean valueof instead
+DM_BOXED_PRIMITIVE_FOR_COMPARE	spotbugs/DM_BOXED_PRIMITIVE_FOR_COMPARE	Boxing a primitive to compare
+DM_BOXED_PRIMITIVE_FOR_PARSING	spotbugs/DM_BOXED_PRIMITIVE_FOR_PARSING	Boxing unboxing to parse a primitive
+DM_BOXED_PRIMITIVE_TOSTRING	spotbugs/DM_BOXED_PRIMITIVE_TOSTRING	Method allocates a boxed primitive just to call tostring
+DM_CONVERT_CASE	spotbugs/DM_CONVERT_CASE	Consider using locale parameterized version of invoked method
+DM_DEFAULT_ENCODING	spotbugs/DM_DEFAULT_ENCODING	Reliance on default encoding
+DM_EXIT	spotbugs/DM_EXIT	Method invokes system exit
+DM_GC	spotbugs/DM_GC	Explicit garbage collection extremely dubious except in benchmarking code
+DM_INVALID_MIN_MAX	spotbugs/DM_INVALID_MIN_MAX	Incorrect combination of math max and math min
+DM_MONITOR_WAIT_ON_CONDITION	spotbugs/DM_MONITOR_WAIT_ON_CONDITION	Monitor wait called on condition
+DM_NEW_FOR_GETCLASS	spotbugs/DM_NEW_FOR_GETCLASS	Method allocates an object only to get the class object
+DM_NEXTINT_VIA_NEXTDOUBLE	spotbugs/DM_NEXTINT_VIA_NEXTDOUBLE	Use the nextint method of random rather than nextdouble to generate a random integer
+DM_RUN_FINALIZERS_ON_EXIT	spotbugs/DM_RUN_FINALIZERS_ON_EXIT	Method invokes dangerous method runfinalizersonexit
+DM_STRING_CTOR	spotbugs/DM_STRING_CTOR	Method invokes inefficient new string string constructor
+DM_STRING_TOSTRING	spotbugs/DM_STRING_TOSTRING	Method invokes tostring method on a string
+DM_STRING_VOID_CTOR	spotbugs/DM_STRING_VOID_CTOR	Method invokes inefficient new string constructor
+DM_USELESS_THREAD	spotbugs/DM_USELESS_THREAD	A thread was created using the default empty run method
+ECB_MODE	own	A cipher in ECB mode, which encrypts equal blocks to equal output.
+EI_EXPOSE_BUF	spotbugs/EI_EXPOSE_BUF	May expose internal representation by returning a buffer sharing non public data
+EI_EXPOSE_BUF2	spotbugs/EI_EXPOSE_BUF2	May expose internal representation by creating a buffer which incorporates reference to array
+EI_EXPOSE_REP	spotbugs/EI_EXPOSE_REP	May expose internal representation by returning reference to mutable object
+EI_EXPOSE_REP2	spotbugs/EI_EXPOSE_REP2	May expose internal representation by incorporating reference to mutable object
+EI_EXPOSE_STATIC_BUF2	spotbugs/EI_EXPOSE_STATIC_BUF2	May expose internal static state by creating a buffer which stores an external array into a static field
+EI_EXPOSE_STATIC_REP2	spotbugs/EI_EXPOSE_STATIC_REP2	May expose internal static state by storing a mutable object into a static field
+EOS_BAD_END_OF_STREAM_CHECK	spotbugs/EOS_BAD_END_OF_STREAM_CHECK	Data read is converted before comparison to 1
+EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	spotbugs/EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	Equals checks for incompatible operand
+EQ_COMPARETO_USE_OBJECT_EQUALS	spotbugs/EQ_COMPARETO_USE_OBJECT_EQUALS	Class defines compareto and uses object equals
+EQ_DOESNT_OVERRIDE_EQUALS	spotbugs/EQ_DOESNT_OVERRIDE_EQUALS	Class doesn't override equals in superclass
+ESAPI_ENCRYPTOR	own	The ESAPI Encryptor, whose older versions have known weaknesses.
+FE_FLOATING_POINT_EQUALITY	spotbugs/FE_FLOATING_POINT_EQUALITY	Test for floating point equality
+FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	spotbugs/FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	Doomed test for equality to nan
+HARD_CODE_KEY	own	A cryptographic key written as a constant in the code.
+HARD_CODE_PASSWORD	own	A password written as a constant in the code.
+HAZELCAST_SYMMETRIC_ENCRYPTION	own	Hazelcast's symmetric encryption, which neither authenticates nor protects the integrity of messages.
+HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
+HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
+IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
+ICAST_IDIV_CAST_TO_DOUBLE	spotbugs/ICAST_IDIV_CAST_TO_DOUBLE	Integral division result cast to double or float
+ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	spotbugs/ICAST_INT_CAST_TO_DOUBLE_PASSED_TO_CEIL	Integral value cast to double and then passed to math ceil
+ICAST_INT_CAST_TO_FLOAT_PASSED_TO_ROUND	spotbugs/ICAST_INT_CAST_TO_FLOAT_PASSED_TO_ROUND	Int value cast to float and then passed to math round
+IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	spotbugs/IC_SUPERCLASS_USES_SUBCLASS_DURING_INITIALIZATION	Superclass uses subclass during initialization
+INSECURE_COOKIE	own	A cookie created without the Secure flag, so it can be sent over plain HTTP.
+INSECURE_SMTP_SSL	own	An SMTP connection over SSL that does not check the server's host name.
+INT_BAD_COMPARISON_WITH_INT_VALUE	spotbugs/INT_BAD_COMPARISON_WITH_INT_VALUE	Bad comparison of int value with long constant
+INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE	spotbugs/INT_BAD_COMPARISON_WITH_NONNEGATIVE_VALUE	Bad comparison of nonnegative value with negative constant or zero
+INT_BAD_COMPARISON_WITH_SIGNED_BYTE	spotbugs/INT_BAD_COMPARISON_WITH_SIGNED_BYTE	Bad comparison of signed byte
+INT_BAD_REM_BY_1	spotbugs/INT_BAD_REM_BY_1	Integer remainder modulo 1
+INT_VACUOUS_BIT_OPERATION	spotbugs/INT_VACUOUS_BIT_OPERATION	Vacuous bit mask operation on integer value
+INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of integer value
+IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
+IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
+JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
+JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
+JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	spotbugs/JML_JSR166_CALLING_WAIT_RATHER_THAN_AWAIT	Using monitor style wait methods on util concurrent abstraction
+LDAP_ENTRY_POISONING	own	An LDAP search that returns objects, which can deserialize attacker-supplied classes.
+LDAP_INJECTION	own	An LDAP query built from a value the code does not control.
+MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	spotbugs/MC_OVERRIDABLE_METHOD_CALL_IN_CLONE	An overridable method is called from the clone method
+MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	spotbugs/MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR	An overridable method is called from a constructor
+MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT	spotbugs/MC_OVERRIDABLE_METHOD_CALL_IN_READ_OBJECT	An overridable method is called from the readobject method
+ME_ENUM_FIELD_SETTER	spotbugs/ME_ENUM_FIELD_SETTER	Public enum method unconditionally sets its field
+ME_MUTABLE_ENUM_FIELD	spotbugs/ME_MUTABLE_ENUM_FIELD	Enum field is public and mutable
+MS_CANNOT_BE_FINAL	spotbugs/MS_CANNOT_BE_FINAL	Field isn't final and cannot be protected from malicious code
+MS_EXPOSE_BUF	spotbugs/MS_EXPOSE_BUF	May expose internal representation by returning a buffer sharing non public data
+MS_EXPOSE_REP	spotbugs/MS_EXPOSE_REP	Public static method may expose internal representation by returning a mutable object or array
+MS_FINAL_PKGPROTECT	spotbugs/MS_FINAL_PKGPROTECT	Field should be both final and package protected
+MS_MUTABLE_ARRAY	spotbugs/MS_MUTABLE_ARRAY	Field is a mutable array
+MS_MUTABLE_COLLECTION	spotbugs/MS_MUTABLE_COLLECTION	Field is a mutable collection
+MS_MUTABLE_COLLECTION_PKGPROTECT	spotbugs/MS_MUTABLE_COLLECTION_PKGPROTECT	Field is a mutable collection which should be package protected
+MS_MUTABLE_HASHTABLE	spotbugs/MS_MUTABLE_HASHTABLE	Field is a mutable hashtable
+MS_OOI_PKGPROTECT	spotbugs/MS_OOI_PKGPROTECT	Field should be moved out of an interface and made package protected
+MS_PKGPROTECT	spotbugs/MS_PKGPROTECT	Field should be package protected
+MS_SHOULD_BE_FINAL	spotbugs/MS_SHOULD_BE_FINAL	Field isn't final but should be
+MS_SHOULD_BE_REFACTORED_TO_BE_FINAL	spotbugs/MS_SHOULD_BE_REFACTORED_TO_BE_FINAL	Field isn't final but should be refactored to be so
+MWN_MISMATCHED_NOTIFY	spotbugs/MWN_MISMATCHED_NOTIFY	Mismatched notify
+MWN_MISMATCHED_WAIT	spotbugs/MWN_MISMATCHED_WAIT	Mismatched wait
+NM_CLASS_NOT_EXCEPTION	spotbugs/NM_CLASS_NOT_EXCEPTION	Class is not derived from an exception even though it is named as such
+NM_FIELD_NAMING_CONVENTION	spotbugs/NM_FIELD_NAMING_CONVENTION	Non final field names should start with a lower case letter final fields should be uppercase with words separated by underscores
+NM_METHOD_NAMING_CONVENTION	spotbugs/NM_METHOD_NAMING_CONVENTION	Method names should start with a lower case letter
+NM_SAME_SIMPLE_NAME_AS_INTERFACE	spotbugs/NM_SAME_SIMPLE_NAME_AS_INTERFACE	Class names shouldn't shadow simple name of implemented interface
+NM_SAME_SIMPLE_NAME_AS_SUPERCLASS	spotbugs/NM_SAME_SIMPLE_NAME_AS_SUPERCLASS	Class names shouldn't shadow simple name of superclass
+NN_NAKED_NOTIFY	spotbugs/NN_NAKED_NOTIFY	Naked notify
+NO_NOTIFY_NOT_NOTIFYALL	spotbugs/NO_NOTIFY_NOT_NOTIFYALL	Using notify rather than notifyall
+NP_ALWAYS_NULL	spotbugs/NP_ALWAYS_NULL	Null pointer dereference
+NP_BOOLEAN_RETURN_NULL	spotbugs/NP_BOOLEAN_RETURN_NULL	Method with boolean return type returns explicit null
+NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT	spotbugs/NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT	Equals method does not check for null argument
+NP_IMMEDIATE_DEREFERENCE_OF_READLINE	spotbugs/NP_IMMEDIATE_DEREFERENCE_OF_READLINE	Immediate dereference of the result of readline
+NP_LOAD_OF_KNOWN_NULL_VALUE	spotbugs/NP_LOAD_OF_KNOWN_NULL_VALUE	Load of known null value
+NP_NULL_INSTANCEOF	spotbugs/NP_NULL_INSTANCEOF	A known null value is checked to see if it is an instance of a type
+NP_NULL_ON_SOME_PATH	spotbugs/NP_NULL_ON_SOME_PATH	Possible null pointer dereference
+NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	spotbugs/NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	Possible null pointer dereference due to return value of called method
+NP_NULL_PARAM_DEREF	spotbugs/NP_NULL_PARAM_DEREF	Method call passes null for non null parameter
+NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS	spotbugs/NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS	Method call passes null for non null parameter
+NP_NULL_PARAM_DEREF_NONVIRTUAL	spotbugs/NP_NULL_PARAM_DEREF_NONVIRTUAL	Non virtual method call passes null for non null parameter
+NP_OPTIONAL_RETURN_NULL	spotbugs/NP_OPTIONAL_RETURN_NULL	Method with optional return type returns explicit null
+NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE	spotbugs/NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE	Parameter must be non null but is marked as nullable
+NP_SYNC_AND_NULL_CHECK_FIELD	spotbugs/NP_SYNC_AND_NULL_CHECK_FIELD	Synchronize and null check on the same field
+NS_DANGEROUS_NON_SHORT_CIRCUIT	spotbugs/NS_DANGEROUS_NON_SHORT_CIRCUIT	Potentially dangerous use of non short circuit logic
+NS_NON_SHORT_CIRCUIT	spotbugs/NS_NON_SHORT_CIRCUIT	Questionable use of non short circuit logic
+NULL_CIPHER	own	javax.crypto.NullCipher, which leaves the data unencrypted.
+ODR_OPEN_DATABASE_RESOURCE	spotbugs/ODR_OPEN_DATABASE_RESOURCE	Method may fail to close database resource
+ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	spotbugs/ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH	Method may fail to close database resource on exception
+OS_OPEN_STREAM	spotbugs/OS_OPEN_STREAM	Method may fail to close stream
+OS_OPEN_STREAM_EXCEPTION_PATH	spotbugs/OS_OPEN_STREAM_EXCEPTION_PATH	Method may fail to close stream on exception
+PADDING_ORACLE	own	CBC mode with PKCS5 padding, open to padding oracle attacks.
+PATH_TRAVERSAL_IN	own	A file opened for reading at a path built from a value the code does not control.
+PATH_TRAVERSAL_OUT	own	A file opened for writing at a path built from a value the code does not control.
+PA_PUBLIC_PRIMITIVE_ATTRIBUTE	spotbugs/PA_PUBLIC_PRIMITIVE_ATTRIBUTE	Primitive field is public
+PREDICTABLE_RANDOM	own	java.util.Random or Math.random where the value may need to be unguessable.
+RANGE_ARRAY_INDEX	spotbugs/RANGE_ARRAY_INDEX	Array index is out of bounds
+RANGE_ARRAY_LENGTH	spotbugs/RANGE_ARRAY_LENGTH	Array length is out of bounds
+RANGE_ARRAY_OFFSET	spotbugs/RANGE_ARRAY_OFFSET	Array offset is out of bounds
+RANGE_STRING_INDEX	spotbugs/RANGE_STRING_INDEX	String index is out of bounds
+RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	spotbugs/RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	Redundant nullcheck of value known to be non null
+RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE	spotbugs/RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE	Redundant nullcheck of value known to be null
+RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	Nullcheck of value previously dereferenced
+RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
+REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
+RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
+RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
+RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
+RV_01_TO_INT	spotbugs/RV_01_TO_INT	Random value from 0 to 1 is coerced to the integer 0
+RV_ABSOLUTE_VALUE_OF_HASHCODE	spotbugs/RV_ABSOLUTE_VALUE_OF_HASHCODE	Bad attempt to compute absolute value of signed 32 bit hashcode
+RV_ABSOLUTE_VALUE_OF_RANDOM_INT	spotbugs/RV_ABSOLUTE_VALUE_OF_RANDOM_INT	Bad attempt to compute absolute value of signed random integer
+RV_REM_OF_HASHCODE	spotbugs/RV_REM_OF_HASHCODE	Remainder of hashcode could be negative
+RV_REM_OF_RANDOM_INT	spotbugs/RV_REM_OF_RANDOM_INT	Remainder of 32 bit signed random integer
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	spotbugs/RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	Method ignores exceptional return value
+RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	spotbugs/RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT	Return value of method without side effect is ignored
+RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	spotbugs/RV_RETURN_VALUE_OF_PUTIFABSENT_IGNORED	Return value of putifabsent ignored value passed to putifabsent reused
+SA_FIELD_DOUBLE_ASSIGNMENT	spotbugs/SA_FIELD_DOUBLE_ASSIGNMENT	Double assignment of field
+SA_FIELD_SELF_ASSIGNMENT	spotbugs/SA_FIELD_SELF_ASSIGNMENT	Self assignment of field
+SA_FIELD_SELF_COMPARISON	spotbugs/SA_FIELD_SELF_COMPARISON	Self comparison of field with itself
+SA_FIELD_SELF_COMPUTATION	spotbugs/SA_FIELD_SELF_COMPUTATION	Nonsensical self computation involving a field
+SA_LOCAL_DOUBLE_ASSIGNMENT	spotbugs/SA_LOCAL_DOUBLE_ASSIGNMENT	Double assignment of local variable
+SA_LOCAL_SELF_ASSIGNMENT	spotbugs/SA_LOCAL_SELF_ASSIGNMENT	Self assignment of local variable
+SA_LOCAL_SELF_ASSIGNMENT_INSTEAD_OF_FIELD	spotbugs/SA_LOCAL_SELF_ASSIGNMENT_INSTEAD_OF_FIELD	Self assignment of local rather than assignment to field
+SA_LOCAL_SELF_COMPARISON	spotbugs/SA_LOCAL_SELF_COMPARISON	Self comparison of value with itself
+SA_LOCAL_SELF_COMPUTATION	spotbugs/SA_LOCAL_SELF_COMPUTATION	Nonsensical self computation involving a variable
+SBSC_USE_STRINGBUFFER_CONCATENATION	spotbugs/SBSC_USE_STRINGBUFFER_CONCATENATION	Method concatenates strings using in a loop
+SCALA_COMMAND_INJECTION	own	A Scala process command built from a value the code does not control.
+SCALA_PATH_TRAVERSAL_IN	own	A Scala source read from a path built from a value the code does not control.
+SC_START_IN_CTOR	spotbugs/SC_START_IN_CTOR	Constructor invokes thread start
+SE_BAD_FIELD	spotbugs/SE_BAD_FIELD	Non transient non serializable instance field in serializable class
+SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	spotbugs/SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	Comparator doesn't implement serializable
+SE_NO_SERIALVERSIONID	spotbugs/SE_NO_SERIALVERSIONID	Class is serializable but doesn't define serialversionuid
+SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH	spotbugs/SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH	Dead store due to switch statement fall through
+SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW	spotbugs/SF_DEAD_STORE_DUE_TO_SWITCH_FALLTHROUGH_TO_THROW	Dead store due to switch statement fall through to throw
+SF_SWITCH_FALLTHROUGH	spotbugs/SF_SWITCH_FALLTHROUGH	Switch statement found where one case falls through to the next case
+SF_SWITCH_NO_DEFAULT	spotbugs/SF_SWITCH_NO_DEFAULT	Switch statement found where default case is missing
+SING_SINGLETON_GETTER_NOT_SYNCHRONIZED	spotbugs/SING_SINGLETON_GETTER_NOT_SYNCHRONIZED	Instance getter method of class using singleton design pattern is not synchronized
+SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR	spotbugs/SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR	Class using singleton design pattern has non private constructor
+SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE	Class using singleton design pattern directly implements cloneable interface
+SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
+SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
+SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.
+SQL_INJECTION_JPA	own	A JPA query built from a value the code does not control.
+SQL_INJECTION_SPRING_JDBC	own	A Spring JDBC query built from a value the code does not control.
+SR_NOT_CHECKED	spotbugs/SR_NOT_CHECKED	Method ignores results of inputstream skip
+SSL_CONTEXT	own	An SSLContext asked for SSL instead of TLS.
+SS_SHOULD_BE_STATIC	spotbugs/SS_SHOULD_BE_STATIC	Unread field should this field be static
+STATIC_IV	own	A cipher given an initialization vector that does not change from message to message.
+STCAL_INVOKE_ON_STATIC_CALENDAR_INSTANCE	spotbugs/STCAL_INVOKE_ON_STATIC_CALENDAR_INSTANCE	Call to static calendar
+STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE	spotbugs/STCAL_INVOKE_ON_STATIC_DATE_FORMAT_INSTANCE	Call to static dateformat
+STCAL_STATIC_CALENDAR_INSTANCE	spotbugs/STCAL_STATIC_CALENDAR_INSTANCE	Static calendar field
+STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	spotbugs/STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE	Static dateformat
+SWL_SLEEP_WITH_LOCK_HELD	spotbugs/SWL_SLEEP_WITH_LOCK_HELD	Method calls thread sleep with a lock held
+SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	spotbugs/SW_SWING_METHODS_INVOKED_IN_SWING_THREAD	Certain swing methods need to be invoked in swing thread
+TLW_TWO_LOCK_WAIT	spotbugs/TLW_TWO_LOCK_WAIT	Wait with two locks held
+UCF_USELESS_CONTROL_FLOW	spotbugs/UCF_USELESS_CONTROL_FLOW	Useless control flow
+UCF_USELESS_CONTROL_FLOW_NEXT_LINE	spotbugs/UCF_USELESS_CONTROL_FLOW_NEXT_LINE	Useless control flow to next line
+UC_USELESS_CONDITION	spotbugs/UC_USELESS_CONDITION	Condition has no effect
+UC_USELESS_CONDITION_TYPE	spotbugs/UC_USELESS_CONDITION_TYPE	Condition has no effect due to the variable type
+UC_USELESS_OBJECT	spotbugs/UC_USELESS_OBJECT	Useless object created
+UC_USELESS_OBJECT_STACK	spotbugs/UC_USELESS_OBJECT_STACK	Useless object created on stack
+UC_USELESS_VOID_METHOD	spotbugs/UC_USELESS_VOID_METHOD	Useless non empty void method
+UG_SYNC_SET_UNSYNC_GET	spotbugs/UG_SYNC_SET_UNSYNC_GET	Unsynchronized get method synchronized set method
+UL_UNRELEASED_LOCK	spotbugs/UL_UNRELEASED_LOCK	Method does not release lock on all paths
+UL_UNRELEASED_LOCK_EXCEPTION_PATH	spotbugs/UL_UNRELEASED_LOCK_EXCEPTION_PATH	Method does not release lock on all exception paths
+UNENCRYPTED_SERVER_SOCKET	own	A server socket that accepts plain, unencrypted connections.
+UNENCRYPTED_SOCKET	own	A socket that connects without encryption.
+UNSAFE_HASH_EQUALS	own	A secret hash compared with equals, whose timing reveals how much of it matched.
+UNVALIDATED_REDIRECT	own	A redirect to a URL built from a value the code does not control.
+URF_UNREAD_FIELD	spotbugs/URF_UNREAD_FIELD	Unread field
+URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	Unread public protected field
+URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a value the code does not control, which can reach internal hosts or local files.
+URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
+UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
+VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
+VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
+WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop
+WA_NOT_IN_LOOP	spotbugs/WA_NOT_IN_LOOP	Wait not in loop
+WEAK_HOSTNAME_VERIFIER	own	A HostnameVerifier that accepts every host name.
+WEAK_MESSAGE_DIGEST_MD5	own	MD5 or another broken digest (MD2, MD4) used as a message digest.
+WEAK_MESSAGE_DIGEST_SHA1	own	SHA-1 used as a message digest.
+WEAK_TRUST_MANAGER	own	A TrustManager that accepts every certificate.
+WMI_WRONG_MAP_ITERATOR	spotbugs/WMI_WRONG_MAP_ITERATOR	Inefficient use of keyset iterator instead of entryset iterator
+XML_DECODER	own	java.beans.XMLDecoder reading input the code does not control, which can run any code.
+XXE_DOCUMENT	own	A DocumentBuilder that resolves external entities.
+XXE_DTD_TRANSFORM_FACTORY	own	A TransformerFactory that reads external DTDs.
+XXE_SAXPARSER	own	A SAXParser that resolves external entities.
+XXE_SCHEMA_FACTORY	own	A SchemaFactory that reads external DTDs or schemas.
+XXE_VALIDATOR	own	A Validator that reads external DTDs or schemas.
+XXE_XMLREADER	own	An XMLReader that resolves external entities.
+XXE_XMLSTREAMREADER	own	An XMLStreamReader that resolves external entities.
+XXE_XPATH	own	An XPath evaluation over a document parsed with external entities on.
+XXE_XSLT_TRANSFORM_FACTORY	own	A TransformerFactory that loads external stylesheets.
