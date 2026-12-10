@@ -1,3 +1,4 @@
+import { parseForESLint, type ParserOptions } from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
@@ -154,6 +155,24 @@ describe('atomic updates', () => {
 
   it('keeps property checks in the JavaScript dialect', () => {
     expect(messages(propertyUpdate, javascriptConfig, 'src/main/update.js')).toEqual([
+      { ruleId: rule, messageId: 'nonAtomicObjectUpdate' },
+    ]);
+  });
+
+  it('reads a write through a member chain when the program has a null parent, as in the oxlint JS plugin tree', () => {
+    const nullParent = {
+      languageOptions: {
+        parser: {
+          parseForESLint(code: string, options: ParserOptions) {
+            const parsed = parseForESLint(code, options);
+            return { ...parsed, ast: Object.assign(parsed.ast, { parent: null }) };
+          },
+        },
+      },
+    };
+    const code =
+      'export async function update(state, load) { let previous; previous = state.total; const delta = await load(); state.total = previous + delta; }';
+    expect(messages(code, [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...nullParent }])).toEqual([
       { ruleId: rule, messageId: 'nonAtomicObjectUpdate' },
     ]);
   });
