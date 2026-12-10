@@ -1,5 +1,6 @@
 //! The built-in Rust rules: forms of the shared design rules and rules from bugs fixed in the engine.
 pub mod loops;
+pub mod state;
 pub mod support;
 pub mod text;
 
@@ -14,6 +15,8 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::early_exit::WorkBeforeEarlyExit),
         Box::new(loops::keyed_scan::RepeatedKeyedScan),
         Box::new(loops::pairing::FilteredPositionalPairing),
+        Box::new(state::merge::ReplacingCollectionMerge),
+        Box::new(state::worklist::ShrinkingWorklistJoin),
     ]
 }
 

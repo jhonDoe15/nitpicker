@@ -54,6 +54,21 @@ const RULES: readonly RuleText[] = [
     why: 'Filtering drops elements, so the positions of the two lists no longer line up and each item is paired with the wrong partner.',
     allowed: 'Pair the lists before filtering, or filter the pairs.',
   },
+  {
+    rule: 'no-replacing-collection-merge',
+    summary:
+      'A map whose values are collections (`HashMap<K, Vec<V>>`) merged with `extend`, or by an unguarded `insert` of the values of another map.',
+    why: 'A key both maps hold keeps only the collection of the other map, so the values it had are lost.',
+    allowed: '`into.entry(key).or_default().extend(values)`.',
+  },
+  {
+    rule: 'no-shrinking-worklist-join',
+    summary:
+      "A work-list loop that queues a successor when its stored state changed, where the stored state is replaced by one predecessor's output, or joined while the transfer removes facts from a copy of the state depending on what it holds.",
+    why: 'The loop stops on "nothing changed", so a later, smaller contribution overwrites a larger one from another predecessor, and the loop can stop early or never.',
+    allowed:
+      'Join each contribution with the stored state, or keep the last output per edge and recompute the input of a node from all of them.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);

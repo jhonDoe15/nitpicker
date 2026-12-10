@@ -104,6 +104,7 @@ const EARLIER_GROUPS: readonly Group[] = [
   {
     java: 'ReplacingCollectionMerge',
     typescript: 'nitpicker/no-replacing-collection-merge',
+    rust: 'no-replacing-collection-merge',
   },
   {
     java: 'RepeatedKeyedScan',
