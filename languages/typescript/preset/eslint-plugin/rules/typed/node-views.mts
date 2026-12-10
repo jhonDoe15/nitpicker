@@ -85,6 +85,26 @@ export function nodeChildren(node: unknown): TSESTree.Node[] {
   return objectChildren(node).filter(isNode);
 }
 
+export function receiverOfChain(node: TSESTree.Node): TSESTree.Node | undefined {
+  if (node.type === AST_NODE_TYPES.MemberExpression) {
+    return node.object;
+  }
+  return node.type === AST_NODE_TYPES.CallExpression &&
+    node.callee.type === AST_NODE_TYPES.MemberExpression
+    ? node.callee.object
+    : undefined;
+}
+
+export function childrenExcept(
+  node: TSESTree.Node,
+  skipped: (node: TSESTree.Node, key: string) => boolean,
+): TSESTree.Node[] {
+  return Object.entries(node)
+    .filter(([key]) => key !== 'parent' && !skipped(node, key))
+    .flatMap(([, value]): unknown[] => (Array.isArray(value) ? value : [value]))
+    .filter(isNode);
+}
+
 export function nodesWithoutNested(
   root: TSESTree.Node,
   nested: ReadonlySet<string>,
@@ -97,8 +117,11 @@ export function nodesWithoutNested(
   ];
 }
 
-export function isIdentifierNamed(node: TSESTree.Node, name: string): node is TSESTree.Identifier {
-  return node.type === AST_NODE_TYPES.Identifier && node.name === name;
+export function isIdentifierNamed(
+  node: TSESTree.Node | undefined,
+  name: string,
+): node is TSESTree.Identifier {
+  return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
 }
 
 export function nameOf(node: unknown): string | undefined {

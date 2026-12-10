@@ -44,6 +44,8 @@ pub trait Tree {
     /// The field of its parent the node sits in.
     fn field_of(&self, node: u32) -> Option<Option<String>>;
     fn attribute(&self, node: u32, key: &str) -> Option<Option<String>>;
+    /// The keys `attribute` answers for the node, for `tree --plugin-view`; plugins ask by key.
+    fn attribute_keys(&self, node: u32) -> Option<Vec<String>>;
     fn imported_as(&self, _node: u32) -> Option<(String, String)> {
         None
     }

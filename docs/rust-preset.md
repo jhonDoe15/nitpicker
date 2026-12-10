@@ -1,9 +1,9 @@
 # Rust preset
 
-Status: the preset base (ticket #3375): the build, the format check, clippy with the preset's lint
-set, the compiler's own warnings and the file limits. Tests, coverage, mutation testing, dependency
-checks and nitpicker's own Rust rules come in the later slices of the Rust plan (#3384), listed
-under [Remaining slices](#remaining-slices).
+Status: the build, the format check, clippy with the preset's lint set, the compiler's own
+warnings and the file limits (#3375); the tests, coverage, CRAP and mutation testing (#3376); and
+the dependency checks (#3377). nitpicker's own Rust rules come in the later slices of the Rust plan
+(#3384), listed under [Remaining slices](#remaining-slices).
 
 The Rust preset gates a Cargo package or workspace with the same differential gate as the other
 presets: run the tools on the merge base and on head, turn each report into findings, and fail only
@@ -30,9 +30,34 @@ project folder, so a `rust-toolchain.toml` picks the version as it does for your
 preset installs nothing. A missing `cargo` or a missing component is a tool error that names the
 command to run, such as `rustup component add clippy`.
 
+The tests, mutation and dependency checks also need these cargo tools (all MIT and/or
+Apache-2.0); a missing one is a tool error of its own analyzer that names its install command:
+
+| Tool           | Install                                                                               | Needed by            |
+| -------------- | ------------------------------------------------------------------------------------- | -------------------- |
+| cargo-llvm-cov | `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview` | `rust-tests`, always |
+| cargo-nextest  | `cargo install cargo-nextest --locked`                                                | optional: test times |
+| cargo-mutants  | `cargo install cargo-mutants --locked`                                                | `mutation`           |
+| cargo-deny     | `cargo install cargo-deny --locked`                                                   | `rust-dependencies`  |
+| cargo-machete  | `cargo install cargo-machete --locked`                                                | `rust-dependencies`  |
+
+In CI, an action that downloads prebuilt binaries (such as `taiki-e/install-action`) saves the
+build time of `cargo install`.
+
 ## How it works
 
-For each snapshot (the merge base and head) the analyzer runs:
+The preset has four analyzers, so a missing tool or a slow step holds up only its own part:
+
+| Analyzer            | Runs                                                    |
+| ------------------- | ------------------------------------------------------- |
+| `rust`              | the build, the format check, clippy and the file limits |
+| `rust-tests`        | the tests under coverage, the coverage gate and CRAP    |
+| `mutation`          | cargo-mutants on the changed lines, after `rust-tests`  |
+| `rust-dependencies` | cargo-deny and cargo-machete                            |
+
+Each can be turned off with `"disable": ["<analyzer>"]`, as in the other presets.
+
+For each snapshot (the merge base and head) the `rust` analyzer runs:
 
 1. `cargo metadata --no-deps` to find the workspace root and its packages.
 2. `cargo fmt --check` (with `--all` at a workspace root), which follows the project's own
@@ -50,16 +75,23 @@ diagnostics for workspace members.
 
 ## What runs
 
-| Check              | Tool                      | Finding                        |
-| ------------------ | ------------------------- | ------------------------------ |
-| Format             | rustfmt (`cargo fmt`)     | `rustfmt/format`               |
-| Build              | the clippy build (rustc)  | `build/compile-error`          |
-| Compiler warnings  | rustc, through the build  | `rustc/<lint>`                 |
-| Lints              | clippy, through the build | `clippy/<lint>`                |
-| File lines         | nitpicker                 | `structure/file-lines-limit`   |
-| Line length        | nitpicker                 | `structure/line-length-limit`  |
-| Files in a folder  | nitpicker                 | `structure/folder-files-limit` |
-| Repository hygiene | nitpicker (every preset)  | `repository-hygiene/<rule>`    |
+| Check                               | Tool                                                | Finding                                    |
+| ----------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| Format                              | rustfmt (`cargo fmt`)                               | `rustfmt/format`                           |
+| Build                               | the clippy build (rustc)                            | `build/compile-error`                      |
+| Compiler warnings                   | rustc, through the build                            | `rustc/<lint>`                             |
+| Lints                               | clippy, through the build                           | `clippy/<lint>`                            |
+| File lines                          | nitpicker                                           | `structure/file-lines-limit`               |
+| Line length                         | nitpicker                                           | `structure/line-length-limit`              |
+| Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`             |
+| Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                |
+| Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran` |
+| Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                   |
+| Coverage                            | cargo-llvm-cov                                      | `coverage/changed-branch-coverage`         |
+| CRAP                                | cargo-llvm-cov and nitpicker                        | `crap/crap-score-limit`                    |
+| Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                 |
+| Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                        |
+| Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`           |
 
 ## Format check
 
@@ -141,6 +173,73 @@ The shared limits, with Rust's test layout:
   count.
 - At most 6 source files, and 6 test files, directly in one folder (`thresholds.folderFiles`).
 
+## Tests and coverage
+
+The `rust-tests` analyzer runs the tests once, under coverage:
+`cargo llvm-cov nextest --no-report --no-fail-fast` when cargo-nextest is installed, else
+`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at a workspace root), then
+`cargo llvm-cov report --json`. Builds go to an `llvm-cov-target` folder inside the snapshot's
+build folder, so the clippy build is not invalidated.
+
+- **Failing tests.** One `tests/tests-failed` tool error lists each failing test with the file,
+  line and message of its panic. The other findings still come from the tests that ran.
+- **No tests.** A run in which no test ran is `tests/no-tests-ran`.
+- **Test time.** With cargo-nextest, each passing test has a time, and a test over
+  `thresholds.unitTestSeconds` (5 s), or `thresholds.integrationTestSeconds` (30 s) for a test
+  under `tests/`, is `test-runtime/slow-test` at its function. `cargo test` gives no time per test
+  on a stable toolchain, so without nextest there is no test-time check.
+- **Coverage.** Branch coverage needs a nightly toolchain today (`-Z coverage-options=branch`).
+  On a nightly toolchain the preset passes `--branch` and reports each condition that never went
+  one of its two ways. On a stable toolchain it uses the code regions instead: a line of a function
+  the tests run with code no test reaches, and a function no test runs (one finding at its first
+  line). Both are `coverage/changed-branch-coverage`, below 95% like the other presets.
+- **CRAP.** Each function's cyclomatic complexity (one, plus each `if`, `while`, `for`, each `&&`
+  and `||`, and each `match` arm after the first; `?` is not counted) and its coverage (the share
+  of its code regions the tests ran, and of its branch outcomes when measured) give its CRAP score;
+  `crap/crap-score-limit` at 9 or more, or `thresholds.crapLimit`.
+
+Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) is not measured.
+A test build that does not compile adds nothing here: the `rust` analyzer reports the compile
+error.
+
+## Mutation testing
+
+The `mutation` analyzer runs after `rust-tests`, on head only: `cargo mutants --in-diff` with the
+diff from the merge base, so only the lines the change added or edited are mutated (every line
+when there is no base). cargo-mutants copies the project and runs the tests against each mutant.
+A mutant no test catches is `mutation/mutant-survived`, a mutant whose tests time out is
+`mutation/mutant-timeout` (a note, not a failure), and when the tests already fail without a mutant one
+`mutation/mutation-skipped` note says so. cargo-mutants does not tell an uncovered mutant from a
+missed one, so both are `mutant-survived`. `"disable": ["mutation"]` turns it off.
+
+## Dependency checks
+
+The `rust-dependencies` analyzer runs cargo-deny and cargo-machete on each snapshot.
+
+**cargo-deny** (`cargo deny --format json check`) covers what cargo-audit checks and more, so the
+preset runs only this one. A project's own `deny.toml` (or `.deny.toml`, `.cargo/deny.toml`) wins,
+and then every check of it runs, licenses included. Without one, the preset's default runs the
+`advisories`, `bans` and `sources` checks and fails on:
+
+- a RustSec advisory (vulnerability, unsound, unmaintained) or a yanked version;
+- a crate from a git repository or a registry other than crates.io;
+- two versions of one crate in the tree.
+
+It does not check licenses: the preset does not pick a license policy for other people's projects.
+A finding is `cargo-deny/<code>` (`cargo-deny/vulnerability`, `cargo-deny/duplicate`,
+`cargo-deny/source-not-allowed`...), on the `Cargo.toml` line that declares the crate, or on its
+`Cargo.lock` entry when it comes in through another crate. Advisory data comes from the RustSec
+database (CC0), which cargo-deny fetches.
+
+An advisory published after the base was checked would otherwise look new on head. So in a head
+run, an advisory or a yank on a crate version the base's `Cargo.lock` already had is kept for the
+record ("Already locked in the base...") but does not fail the change; it is fixed on its own.
+
+**cargo-machete** reads the sources and builds nothing. Each dependency it finds no use of is
+`dependencies/unused-dependency` on its `Cargo.toml` line. A dependency used in a way the source
+does not show (a proc-macro dependency named in generated code, say) goes under
+`[package.metadata.cargo-machete] ignored = ["name"]` in that `Cargo.toml`.
+
 ## Exceptions
 
 An exception names a finding as it is printed, with a reason:
@@ -159,15 +258,16 @@ An exception names a finding as it is printed, with a reason:
 ```
 
 `clippy/<lint>` and `rustc/<lint>` take the lint name as clippy and rustc print it, with
-underscores. The shared rules (`file-lines-limit`, `line-length-limit`, `folder-files-limit` and
+underscores; `cargo-deny/<code>` takes cargo-deny's code. The shared rules (`file-lines-limit`, `line-length-limit`, `folder-files-limit` and
 the rest) are named on their own. An `#[allow(...)]` in the code works too, and must carry a
 `reason`. `rustfmt/format` and `build/compile-error` take no exception: format the file or fix
 the build.
 
 ## Config keys
 
-The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`),
-`exclude`, `exceptions`, `legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
+The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`,
+`crapLimit`, `unitTestSeconds`, `integrationTestSeconds`), `exclude`, `exceptions`,
+`legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
 `tools` entries and no `rust` settings yet. The TypeScript layout keys (`layout`, `react`, `i18n`)
 are an error with `"preset": "rust"`.
 
@@ -175,14 +275,18 @@ are an error with `"preset": "rust"`.
 
 Each is a ticket of the Rust plan (#3384):
 
-- Tests, coverage, CRAP and mutation testing (cargo-nextest, cargo-llvm-cov, cargo-mutants): #3376.
-- Dependency checks (cargo-deny, cargo-machete): #3377.
 - Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
   `language: rust`): #3378.
 - nitpicker's own Rust rules: #3379, #3380 and #3381.
 - The shared guard and design rules for Rust: #3383.
 
 ## Known limits
+
+- cargo-nextest makes an empty `target/nextest/` folder in the project, even though the build goes
+  to nitpicker's own folder.
+- The test console check (output a passing test prints) does not run for Rust yet.
+- A test's time is found at its function by the last part of its name; two test functions of the
+  same name in different files are told apart only by the first one found.
 
 - A Cargo workspace is one project. Listing its members as separate `projects` of a monorepo
   config works only when each member folder is named on its own; a `Cargo.toml` `[workspace]` is

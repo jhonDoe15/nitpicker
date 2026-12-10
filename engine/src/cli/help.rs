@@ -66,9 +66,10 @@ nitpicker-engine list-rules [--language java|typescript|rust] [--json] [--custom
     public("check-rules", "check custom rule files", "\
 nitpicker-engine check-rules [--json] <rule file or folder>..."),
     public("test-rules", "run the examples of custom rule files", "\
-nitpicker-engine test-rules <rule file or folder>..."),
+nitpicker-engine test-rules [--compiler <tsc>] <rule file or folder>..."),
     public("tree", "print the tree custom rules match against", "\
-nitpicker-engine tree [--language typescript|javascript|java|rust] <file>"),
+nitpicker-engine tree [--language typescript|javascript|java|rust] [--plugin-view] <file>
+  --plugin-view: the tree as a WebAssembly rule plugin reads it, with node handles"),
     public("typescript-structure", "function and class metrics of listed TypeScript files", "\
 nitpicker-engine typescript-structure --files <list> [--out <file>]"),
     public("typescript-reuse", "definitions, imports and exports per listed file, as JSON lines", "\
@@ -79,6 +80,8 @@ nitpicker-engine typescript-imports --files <list> [--out <file>]"),
 nitpicker-engine typescript-import-extract --files <list> [--out <file>] [--extensions <a,b>] [--paths <file>]"),
     public("typescript-import-scan", "module names and re-exports per listed file, as the sibling scan reads them", "\
 nitpicker-engine typescript-import-scan --files <list> [--out <file>]"),
+    public("typescript-sibling-files", "the files of other workspace packages a package's program takes in", "\
+nitpicker-engine typescript-sibling-files --request <file> [--out <file>]"),
     public("typescript-typed", "checks that need the TypeScript 7 compiler's types", "\
 nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --checks <name,...>
   --all-reads  --input <check>=<file>  --out <file>  --server <address>"),

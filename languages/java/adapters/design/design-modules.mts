@@ -63,13 +63,14 @@ export function gradleDesignFindings({
     analyzerName: options.policy?.preset ?? 'java',
     output: path.join(reportBase, DESIGN_FACTS_FILE),
     environment: options.environment,
+    spawn: options.spawn,
   });
 }
 
 export function mavenDesignFindings(
   projectRoot: string,
   moduleDirs: readonly string[],
-  { policy, environment }: JavaRunOptions,
+  { policy, environment, spawn }: JavaRunOptions,
 ): JavaFinding[] {
   return designFindings({
     projectRoot,
@@ -78,5 +79,6 @@ export function mavenDesignFindings(
     analyzerName: policy?.preset ?? 'java',
     output: path.join(projectRoot, MAVEN_REPORT_DIRECTORY, DESIGN_FACTS_FILE),
     environment,
+    spawn,
   });
 }

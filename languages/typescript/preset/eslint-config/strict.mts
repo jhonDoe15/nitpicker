@@ -160,6 +160,7 @@ export function strictSyntaxConfigFor(
         'no-restricted-syntax': ['error', ...restrictedSyntax.adapters],
         'no-empty': ['error', { allowEmptyCatch: false }],
         'nitpicker/no-silent-catch': 'error',
+        'nitpicker/no-log-and-rethrow': 'error',
         'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
         'nitpicker/no-handwritten-boundary-guard': 'error',
       },

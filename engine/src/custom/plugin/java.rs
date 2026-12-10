@@ -72,6 +72,10 @@ impl Tree for Pmd<'_, '_, '_> {
         self.known(node).then(|| self.machine.tree.attribute(self.machine.file, node, key).map(shown))
     }
 
+    fn attribute_keys(&self, node: u32) -> Option<Vec<String>> {
+        self.machine.tree.nodes.get(node as usize).map(|node| node.attributes.iter().map(|(key, _)| key.to_string()).collect())
+    }
+
     fn type_is(&self, node: u32, name: &str, exact: bool) -> Option<Answer> {
         self.known(node).then(|| Answer::of(self.machine.node_type(node).map(|_| self.machine.node_type_is(node, name, exact))))
     }

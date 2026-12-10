@@ -5,7 +5,7 @@ import { findEngine } from '../engine/engine-binary.mts';
 import { engineEnvironment } from '../engine/engine-environment.config.mts';
 import { readEngineLinesSync } from '../engine/engine-rows.mts';
 import { runEngineSync } from '../engine/engine-run.mts';
-import type { Environment } from '../processes/environment.mts';
+import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
 import { canonicalTree } from './canonical/canonical.mts';
 import { logicPairs } from './proof/candidates.mts';
 import { inlinedTrees } from './proof/inline.mts';
@@ -39,11 +39,7 @@ const SWITCH = 'NITPICKER_NEAR_DUPLICATE_ENGINE';
 const TIME_LIMIT_MS = 30 * 60 * 1000;
 const NO_MASKS = matchMasks([]);
 
-function checkOptional(environment: Environment, reason: string): void {
-  if (environment[SWITCH] === 'required') {
-    throw new Error(`${SWITCH}=required, but ${reason}`);
-  }
-}
+const checkOptional = requiredSwitchCheck(SWITCH);
 
 function checkTreesOptional(
   environment: Environment,
@@ -108,7 +104,7 @@ function runSearch(
     try {
       writeLines(input, [header, ...units.map(({ tree }) => tree)]);
     } catch (error) {
-      checkOptional(environment, `its input could not be written: ${String(error)}`);
+      checkOptional(environment, `its input could not be written: ${String(error)}`, error);
       return undefined;
     }
     const { status, stderr } = runEngineSync(

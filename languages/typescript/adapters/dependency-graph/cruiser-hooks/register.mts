@@ -1,10 +1,13 @@
 import nodeModule, { type ResolveFnOutput, type ResolveHookContext } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { isMainThread } from 'node:worker_threads';
 import { shimUrl } from './hook-shims.mts';
 
 type NextResolve = (specifier: string, context?: Partial<ResolveHookContext>) => ResolveFnOutput;
 
 const PACKAGE_SOURCE = '/node_modules/dependency-cruiser/src/';
+const TRY_IMPORT = `${PACKAGE_SOURCE}utl/try-import.mjs`;
+const COMMON_JS_FILE = /\.c?js$/u;
 
 const REPLACEMENTS: ReadonlyMap<string, string> = new Map([
   ['extract/index.mjs ./extract-dependencies.mjs', 'extract-dependencies'],
@@ -35,6 +38,34 @@ function replacementFor(specifier: string, parentUrl: string | undefined): strin
   return name === undefined || original === null ? undefined : shimUrl(name, original.href);
 }
 
+function requiredSource(url: string): string {
+  const file = JSON.stringify(fileURLToPath(url));
+
+  return [
+    "import { createRequire } from 'node:module';",
+    `export default createRequire(${file})(${file});`,
+    '',
+  ].join('\n');
+}
+
+export function requiredTypeScript(resolved: ResolveFnOutput): ResolveFnOutput {
+  const { url } = resolved;
+
+  if (!url.startsWith('file:') || !COMMON_JS_FILE.test(url) || resolved.format === 'module') {
+    return resolved;
+  }
+
+  return { url: `data:text/javascript,${encodeURIComponent(requiredSource(url))}` };
+}
+
+function isTypeScriptImport(specifier: string, parentUrl: string | undefined): boolean {
+  return (
+    specifier === 'typescript' &&
+    parentUrl?.endsWith(TRY_IMPORT) === true &&
+    process.versions['pnp'] === undefined
+  );
+}
+
 export function resolve(
   specifier: string,
   context: ResolveHookContext,
@@ -42,7 +73,15 @@ export function resolve(
 ): ResolveFnOutput {
   const url = replacementFor(specifier, context.parentURL);
 
-  return url === undefined ? nextResolve(specifier, context) : { url, shortCircuit: true };
+  if (url !== undefined) {
+    return { url, shortCircuit: true };
+  }
+
+  const resolved = nextResolve(specifier, context);
+
+  return isTypeScriptImport(specifier, context.parentURL) && typeof resolved.url === 'string'
+    ? requiredTypeScript(resolved)
+    : resolved;
 }
 
 if (typeof nodeModule.registerHooks === 'function') {

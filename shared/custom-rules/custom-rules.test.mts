@@ -117,6 +117,7 @@ describe('custom rule files of a project', () => {
     const files = {
       '.nitpicker/rules/a.yaml': "id: a\n'plugin' : './checks/a.wasm' # comment\n",
       '.nitpicker/rules/b.json': '{ "id": "b", "plugin": "../plugins\\/b.wasm" }',
+      '.nitpicker/rules/broken.yaml': 'id: broken\nplugin: [./checks/broken.wasm\n',
       '.nitpicker/rules/checks/a.wasm': 'a',
       '.nitpicker/plugins/b.wasm': 'b',
     };
@@ -128,6 +129,7 @@ describe('custom rule files of a project', () => {
       '.nitpicker/plugins/b.wasm',
       '.nitpicker/rules/a.yaml',
       '.nitpicker/rules/b.json',
+      '.nitpicker/rules/broken.yaml',
       '.nitpicker/rules/checks/a.wasm',
     ]);
     expect(customRulesFact(live, undefined, { preset: 'typescript' }).customRules?.digest).not.toBe(

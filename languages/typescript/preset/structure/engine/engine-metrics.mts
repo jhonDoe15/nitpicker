@@ -29,9 +29,7 @@ function bySource<Entry extends { readonly source: string }>(
 }
 
 function metricsOf(analysis: EngineAnalysis, listed: readonly ListedFile[]): EngineMetrics {
-  const unparsed = new Set(
-    (analysis.handBacks ?? analysis.unparsed ?? []).map(({ file }) => file),
-  );
+  const unparsed = new Set((analysis.handBacks ?? analysis.unparsed ?? []).map(({ file }) => file));
   const analyzed = new Set(
     listed.map(({ display }) => display).filter((file) => !unparsed.has(file)),
   );

@@ -75,6 +75,8 @@ DM_STRING_TOSTRING	spotbugs/DM_STRING_TOSTRING	Method invokes tostring method on
 DM_STRING_VOID_CTOR	spotbugs/DM_STRING_VOID_CTOR	Method invokes inefficient new string constructor
 DM_USELESS_THREAD	spotbugs/DM_USELESS_THREAD	A thread was created using the default empty run method
 ECB_MODE	own	A cipher in ECB mode, which encrypts equal blocks to equal output.
+EC_NULL_ARG	spotbugs/EC_NULL_ARG	Call to equals null
+EC_UNRELATED_TYPES_USING_POINTER_EQUALITY	spotbugs/EC_UNRELATED_TYPES_USING_POINTER_EQUALITY	Using pointer equality to compare different types
 EI_EXPOSE_BUF	spotbugs/EI_EXPOSE_BUF	May expose internal representation by returning a buffer sharing non public data
 EI_EXPOSE_BUF2	spotbugs/EI_EXPOSE_BUF2	May expose internal representation by creating a buffer which incorporates reference to array
 EI_EXPOSE_REP	spotbugs/EI_EXPOSE_REP	May expose internal representation by returning reference to mutable object
@@ -86,11 +88,16 @@ EQ_CHECK_FOR_OPERAND_NOT_COMPATIBLE_WITH_THIS	spotbugs/EQ_CHECK_FOR_OPERAND_NOT_
 EQ_COMPARETO_USE_OBJECT_EQUALS	spotbugs/EQ_COMPARETO_USE_OBJECT_EQUALS	Class defines compareto and uses object equals
 EQ_DOESNT_OVERRIDE_EQUALS	spotbugs/EQ_DOESNT_OVERRIDE_EQUALS	Class doesn't override equals in superclass
 ESAPI_ENCRYPTOR	own	The ESAPI Encryptor, whose older versions have known weaknesses.
+ES_COMPARING_PARAMETER_STRING_WITH_EQ	spotbugs/ES_COMPARING_PARAMETER_STRING_WITH_EQ	Comparison of string parameter using or
+ES_COMPARING_STRINGS_WITH_EQ	spotbugs/ES_COMPARING_STRINGS_WITH_EQ	Comparison of string objects using or
 FE_FLOATING_POINT_EQUALITY	spotbugs/FE_FLOATING_POINT_EQUALITY	Test for floating point equality
 FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	spotbugs/FE_TEST_IF_EQUAL_TO_NOT_A_NUMBER	Doomed test for equality to nan
 HARD_CODE_KEY	own	A cryptographic key written as a constant in the code.
 HARD_CODE_PASSWORD	own	A password written as a constant in the code.
 HAZELCAST_SYMMETRIC_ENCRYPTION	own	Hazelcast's symmetric encryption, which neither authenticates nor protects the integrity of messages.
+HE_EQUALS_NO_HASHCODE	spotbugs/HE_EQUALS_NO_HASHCODE	Class defines equals but not hashcode
+HE_EQUALS_USE_HASHCODE	spotbugs/HE_EQUALS_USE_HASHCODE	Class defines equals and uses object hashcode
+HE_INHERITS_EQUALS_USE_HASHCODE	spotbugs/HE_INHERITS_EQUALS_USE_HASHCODE	Class inherits equals and uses object hashcode
 HSM_HIDING_METHOD	spotbugs/HSM_HIDING_METHOD	Method hiding should be avoided
 HTTPONLY_COOKIE	own	A cookie created without the HttpOnly flag, so page scripts can read it.
 IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	spotbugs/IA_AMBIGUOUS_INVOCATION_OF_INHERITED_OR_OUTER_METHOD	Potentially ambiguous invocation of either an inherited or outer method
@@ -144,6 +151,8 @@ NP_BOOLEAN_RETURN_NULL	spotbugs/NP_BOOLEAN_RETURN_NULL	Method with boolean retur
 NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT	spotbugs/NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT	Equals method does not check for null argument
 NP_IMMEDIATE_DEREFERENCE_OF_READLINE	spotbugs/NP_IMMEDIATE_DEREFERENCE_OF_READLINE	Immediate dereference of the result of readline
 NP_LOAD_OF_KNOWN_NULL_VALUE	spotbugs/NP_LOAD_OF_KNOWN_NULL_VALUE	Load of known null value
+NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION	spotbugs/NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION	Method tightens nullness annotation on parameter
+NP_METHOD_RETURN_RELAXING_ANNOTATION	spotbugs/NP_METHOD_RETURN_RELAXING_ANNOTATION	Method relaxes nullness annotation on return value
 NP_NULL_INSTANCEOF	spotbugs/NP_NULL_INSTANCEOF	A known null value is checked to see if it is an instance of a type
 NP_NULL_ON_SOME_PATH	spotbugs/NP_NULL_ON_SOME_PATH	Possible null pointer dereference
 NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	spotbugs/NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE	Possible null pointer dereference due to return value of called method
@@ -172,6 +181,7 @@ RANGE_STRING_INDEX	spotbugs/RANGE_STRING_INDEX	String index is out of bounds
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	spotbugs/RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	Redundant nullcheck of value known to be non null
 RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE	spotbugs/RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE	Redundant nullcheck of value known to be null
 RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	Nullcheck of value previously dereferenced
+RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read

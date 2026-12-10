@@ -190,15 +190,20 @@ export const SLOTS: readonly FixLoopSlots[] = [
     hasQuick: false,
     recipes: false,
     fixers: 'rustfmt',
-    tests: "Run the project's tests: `cargo test --workspace`. The gate does not run them yet.",
+    tests:
+      "Run the project's tests first (`cargo nextest run --workspace` when cargo-nextest is " +
+      'installed, else `cargo test --workspace`): the gate runs them too, under coverage, and a ' +
+      'failing test fails the gate.',
     runDetail:
       "It first formats the changed `.rs` files with rustfmt and the project's `rustfmt.toml`, and " +
       'lists the rewritten ones under "Fixed files:". Then it runs `cargo fmt --check`, one ' +
-      "`cargo clippy` build with the preset's lint set and its own file limits on the merge base and " +
-      'on head with the toolchain on the `PATH`.',
+      "`cargo clippy` build with the preset's lint set, its own file limits, the tests under " +
+      '`cargo llvm-cov`, `cargo deny check` and `cargo machete` on the merge base and on head, and ' +
+      '`cargo mutants` on the lines you changed, with the toolchain on the `PATH`.',
     exit2Cause:
-      'usually `cargo metadata` failing on a broken `Cargo.toml`, or clippy or rustfmt missing ' +
-      '(`rustup component add clippy rustfmt`)',
+      'usually `cargo metadata` failing on a broken `Cargo.toml`, clippy or rustfmt missing ' +
+      '(`rustup component add clippy rustfmt`), or a cargo tool missing, whose install command the ' +
+      'message names, such as `cargo install cargo-llvm-cov --locked`',
     suppress:
       'no `#[allow(...)]` added to get past a finding (one that is right needs `reason = "..."` and a ' +
       "human's yes), `#![allow]` on a crate or module, `#[cfg(test)]` around production code, config " +

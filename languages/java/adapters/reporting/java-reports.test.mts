@@ -156,7 +156,7 @@ describe('readJavaFindings', () => {
     writeFileSync(classes, JSON.stringify({ ...header, ...Object(classFacts) }));
 
     expect(readJavaFindings(root).findings.map(({ identity }) => identity)).toEqual(plain);
-    expect(plain.length).toBeGreaterThan(0);
+    expect(plain).toHaveLength(14);
   });
 
   it('re-keys the CRAP finding when the method text changes but keeps its ratchet key', () => {

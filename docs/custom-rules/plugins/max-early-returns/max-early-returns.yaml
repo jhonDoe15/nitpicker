@@ -1,0 +1,40 @@
+# A function returns early at most three times; a WebAssembly plugin counts, since the rule format does not.
+id: max-early-returns
+language: typescript
+message: '$NAME returns early $COUNT times; split it or let the paths share one exit.'
+severity: warning
+labels: [maintainability]
+match:
+  any:
+    - kind: FunctionDeclaration
+    - kind: FunctionExpression
+    - kind: ArrowFunctionExpression
+plugin: ./max-early-returns.wasm
+examples:
+  invalid:
+    - |
+      /*^*/function status(code: number) {
+        if (code === 200) return 'ok';
+        if (code === 201) return 'created';
+        for (const known of [204, 205]) {
+          if (code === known) return 'empty';
+        }
+        if (code === 404) return 'missing';
+        return 'other';
+      }
+  valid:
+    - |
+      function status(code: number) {
+        if (code === 200) return 'ok';
+        if (code === 201) return 'created';
+        if (code === 404) return 'missing';
+        return 'other';
+      }
+    - |
+      function outer(items: number[]) {
+        const pick = (item: number) => {
+          if (item === 1) return 'one';
+          return 'many';
+        };
+        return items.map(pick);
+      }

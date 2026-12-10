@@ -1,4 +1,4 @@
-import { logCalls as loggerCalls } from '../../../source/loggers.mts';
+import { isFailureCall, logCalls as loggerCalls } from '../../../source/loggers.mts';
 import { splitArguments } from './kotlin-source.mts';
 import type { Block, Span } from './typed/rule-shapes.mts';
 
@@ -51,4 +51,13 @@ export function withoutCalls(
     kept = `${kept.slice(0, start)}${' '.repeat(end - start)}${kept.slice(end)}`;
   }
   return kept;
+}
+
+export function failureLogCalls(code: string, source: string): ReportedCall[] {
+  return logCalls(code).filter(({ method, arguments: parts }) =>
+    isFailureCall({
+      level: method,
+      args: parts.map((part) => source.slice(part.start, part.end)),
+    }),
+  );
 }

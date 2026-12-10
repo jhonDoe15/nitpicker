@@ -65,7 +65,7 @@ export function workerPid(directory: string): number | undefined {
 const PROC = '/proc';
 const ZOMBIE = 'Z';
 
-function isZombie(pid: number): boolean {
+export function isZombie(pid: number): boolean {
   const stat = containedPath(PROC, path.join(String(pid), 'stat'));
   if (!existsSync(stat)) {
     return false;

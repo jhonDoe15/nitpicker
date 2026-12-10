@@ -9,7 +9,12 @@ import { importClosure } from '../../../shared/import-closure.mts';
 import {
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
+  RUST_DEPENDENCIES_ANALYZER_NAME,
+  RUST_DEPENDENCY_TOOLS,
+  RUST_MUTATION_ANALYZER_NAME,
   RUST_REPORTED_TOOLS,
+  RUST_TESTS_ANALYZER_NAME,
+  RUST_TEST_TOOLS,
 } from '../catalog/rust-config.mts';
 
 type Invocation = { projectRoot: string; toolRoot: string };
@@ -22,6 +27,9 @@ export type RustAnalyzer = {
   readonly configurationHash: string;
   readonly exclusions: string[];
   readonly reportedTools: readonly string[];
+  readonly dependencies?: readonly string[];
+  readonly toleratedDependencyErrors?: readonly string[];
+  readonly shardWeight?: number;
   readonly timeoutMs: number;
   readonly createInvocation: (context: Invocation) => {
     command: string;
@@ -31,6 +39,8 @@ export type RustAnalyzer = {
 };
 
 const ANALYZER_TIMEOUT_MS = 30 * 60 * 1000;
+const MUTATION_TIMEOUT_MS = 70 * 60 * 1000;
+const MUTATION_SHARD_WEIGHT = 90;
 const packageRoot = path.resolve(import.meta.dirname, '../../..');
 const rustRoot = path.join(packageRoot, 'languages/rust');
 const cliPath = checkoutModulePath(path.join(packageRoot, 'core/cli.mjs'));
@@ -60,26 +70,67 @@ function probe(liveProjectRoot: string, tool: readonly string[]): string {
   return result.status === 0 ? result.stdout.trim() : ['cargo', ...tool, 'missing'].join(' ');
 }
 
-function resolveRustVersion(liveProjectRoot: string): string {
-  return [[], ['clippy'], ['fmt']].map((tool) => probe(liveProjectRoot, tool)).join(' ');
+const PART_TOOLS: Readonly<Record<string, readonly string[]>> = {
+  [RUST_ANALYZER_NAME]: [],
+  [RUST_TESTS_ANALYZER_NAME]: ['llvm-cov', 'nextest'],
+  [RUST_MUTATION_ANALYZER_NAME]: ['mutants', 'nextest'],
+  [RUST_DEPENDENCIES_ANALYZER_NAME]: ['deny', 'machete'],
+};
+
+function resolveVersion(part: string) {
+  const own = (PART_TOOLS[part] ?? []).map((tool) => [tool]);
+  return (liveProjectRoot: string) =>
+    [[], ['clippy'], ['fmt'], ...own].map((tool) => probe(liveProjectRoot, tool)).join(' ');
 }
 
+function rustAnalyzer(
+  name: string,
+  {
+    reportedTools,
+    timeoutMs = ANALYZER_TIMEOUT_MS,
+  }: { reportedTools: readonly string[]; timeoutMs?: number },
+): RustAnalyzer {
+  return {
+    name,
+    inputs: EXECUTION_INPUTS,
+    version: 'unresolved',
+    resolveVersion: resolveVersion(name),
+    configurationHash: hashConfigurationFiles(packageRoot, { part: name }, configurationFiles()),
+    exclusions: [],
+    reportedTools,
+    timeoutMs,
+    createInvocation: ({ projectRoot, toolRoot }) => ({
+      command: process.execPath,
+      args: [
+        cliPath,
+        RUST_ANALYZER_COMMAND,
+        '--project-root',
+        projectRoot,
+        ...(name === RUST_ANALYZER_NAME ? [] : ['--part', name]),
+      ],
+      cwd: toolRoot,
+    }),
+  };
+}
+
+/**
+ * The Rust analyzers: the build, format, lint and file-limit checks; the tests under coverage;
+ * mutation testing of the change, after the tests; and the dependency checks. Each runs on its own,
+ * so a missing tool fails only its own part.
+ */
 export function createRustAnalyzers(): RustAnalyzer[] {
   return [
+    rustAnalyzer(RUST_ANALYZER_NAME, { reportedTools: RUST_REPORTED_TOOLS }),
+    rustAnalyzer(RUST_TESTS_ANALYZER_NAME, { reportedTools: RUST_TEST_TOOLS }),
     {
-      name: RUST_ANALYZER_NAME,
-      inputs: EXECUTION_INPUTS,
-      version: 'unresolved',
-      resolveVersion: resolveRustVersion,
-      configurationHash: hashConfigurationFiles(packageRoot, {}, configurationFiles()),
-      exclusions: [],
-      reportedTools: RUST_REPORTED_TOOLS,
-      timeoutMs: ANALYZER_TIMEOUT_MS,
-      createInvocation: ({ projectRoot, toolRoot }) => ({
-        command: process.execPath,
-        args: [cliPath, RUST_ANALYZER_COMMAND, '--project-root', projectRoot],
-        cwd: toolRoot,
+      ...rustAnalyzer(RUST_MUTATION_ANALYZER_NAME, {
+        reportedTools: [RUST_MUTATION_ANALYZER_NAME],
+        timeoutMs: MUTATION_TIMEOUT_MS,
       }),
+      dependencies: [RUST_TESTS_ANALYZER_NAME],
+      toleratedDependencyErrors: ['tests', 'test-runtime'],
+      shardWeight: MUTATION_SHARD_WEIGHT,
     },
+    rustAnalyzer(RUST_DEPENDENCIES_ANALYZER_NAME, { reportedTools: RUST_DEPENDENCY_TOOLS }),
   ];
 }

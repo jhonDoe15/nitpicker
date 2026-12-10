@@ -1,0 +1,515 @@
+[
+ [
+  "r01/src/case-0018.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  66,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  113
+ ],
+ [
+  "r01/src/case-0019.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  71,
+  "This field resolver runs `this.viewService.ownerOf()`, which calls `this.viewRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  104
+ ],
+ [
+  "r01/src/case-0020.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.viewService.ownerOf()`, which calls `this.viewRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  93
+ ],
+ [
+  "r01/src/case-0021.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.viewService.ownerOf()`, which calls `this.viewRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  93
+ ],
+ [
+  "r01/src/case-0022.ts",
+  "nitpicker/no-query-per-parent",
+  9,
+  61,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  9,
+  94
+ ],
+ [
+  "r01/src/case-0023.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  57,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  90
+ ],
+ [
+  "r01/src/case-0024.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  68,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  101
+ ],
+ [
+  "r01/src/case-0025.ts",
+  "nitpicker/no-query-per-parent",
+  9,
+  115,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  9,
+  148
+ ],
+ [
+  "r01/src/case-0026.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  91,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  124
+ ],
+ [
+  "r01/src/case-0027.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `Tag` object, and `Tag` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Tag` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0030.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `Wrapped` object, and `Wrapped` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Wrapped` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0031.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `Spaced` object, and `Spaced` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Spaced` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0032.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `JsOnly` object, and `JsOnly` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `JsOnly` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0033.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0034.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0035.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0036.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0037.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  82,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `Tag` object, and `Tag` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Tag` objects is always tiny.",
+  13,
+  130
+ ],
+ [
+  "r01/src/case-0038.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  62,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  109
+ ],
+ [
+  "r01/src/case-0039.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  62,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  100
+ ],
+ [
+  "r01/src/case-0042.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  63,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  110
+ ],
+ [
+  "r01/src/case-0043.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  58,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  105
+ ],
+ [
+  "r01/src/case-0044.ts",
+  "nitpicker/no-query-per-parent",
+  14,
+  67,
+  "This field resolver runs `owners2.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  14,
+  101
+ ],
+ [
+  "r01/src/case-0048.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  67,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  114
+ ],
+ [
+  "r01/src/case-0049.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  93,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  140
+ ],
+ [
+  "r01/src/case-0051.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.createQueryBuilder().where().getMany()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  151
+ ],
+ [
+  "r01/src/case-0052.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  67,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  114
+ ],
+ [
+  "r01/src/case-0053.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `axios.get()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  91
+ ],
+ [
+  "r01/src/case-0054.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  69,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  116
+ ],
+ [
+  "r01/src/case-0054.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  134,
+  "This field resolver runs `this.viewService.ownerOf()`, which calls `this.viewRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  167
+ ],
+ [
+  "r01/src/case-0055.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.prisma.owner.findMany()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  114
+ ],
+ [
+  "r01/src/case-0056.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.[].findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  110
+ ],
+ [
+  "r01/src/case-0057.ts",
+  "nitpicker/no-query-per-parent",
+  13,
+  60,
+  "This field resolver runs `this.ownerRepository.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  13,
+  107
+ ],
+ [
+  "r01/src/case-0058.ts",
+  "nitpicker/no-query-per-parent",
+  9,
+  119,
+  "This field resolver runs `db.user.findMany()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  9,
+  137
+ ],
+ [
+  "r01/src/case-0059.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  51,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  84
+ ],
+ [
+  "r01/src/case-0059.ts",
+  "nitpicker/no-query-per-parent",
+  8,
+  56,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  8,
+  89
+ ],
+ [
+  "r01/src/case-0059.ts",
+  "nitpicker/no-query-per-parent",
+  9,
+  53,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  9,
+  86
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  125,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  158
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  178,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  211
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  237,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  270
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  371,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  404
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  433,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  466
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  514,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  547
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  631,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  664
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  707,
+  "This field resolver runs `owners.find()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  720
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  759,
+  "This field resolver runs `owners.find()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  772
+ ],
+ [
+  "r01/src/case-0061.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  61,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  94
+ ],
+ [
+  "r01/src/case-0061.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  145,
+  "This field resolver runs `owners.find()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  158
+ ],
+ [
+  "r01/src/case-0062.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  77,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  110
+ ],
+ [
+  "r01/src/case-0063.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  73,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  106
+ ],
+ [
+  "r01/src/case-0065.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  41,
+  "This field resolver runs `owners.find()` once per `Tag` object, and `Tag` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Tag` objects is always tiny.",
+  7,
+  54
+ ],
+ [
+  "r01/src/case-0065.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  81,
+  "This field resolver runs `owners.find()` once per `Spaced` object, and `Spaced` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Spaced` objects is always tiny.",
+  7,
+  94
+ ],
+ [
+  "r01/src/case-0065.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  121,
+  "This field resolver runs `owners.find()` once per `JsOnly` object, and `JsOnly` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `JsOnly` objects is always tiny.",
+  7,
+  134
+ ],
+ [
+  "r01/src/case-0065.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  238,
+  "This field resolver runs `owners.find()` once per `Wrapped` object, and `Wrapped` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `Wrapped` objects is always tiny.",
+  7,
+  251
+ ],
+ [
+  "r01/src/case-0066.ts",
+  "nitpicker/no-query-per-parent",
+  8,
+  135,
+  "This field resolver runs `owners.find()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  8,
+  148
+ ],
+ [
+  "r01/src/case-0066.ts",
+  "nitpicker/no-query-per-parent",
+  8,
+  157,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  8,
+  190
+ ],
+ [
+  "r01/src/case-0067.ts",
+  "nitpicker/no-query-per-parent",
+  7,
+  117,
+  "This field resolver runs `owners.findOneBy()` once per `View` object, and `View` is returned as a list: N parents cost N queries. Batch it with a DataLoader created per request (`loaders.owner.load(parent.ownerId)`), read data already on the parent, or read a request-scoped cache. An exception fits only when the list of `View` objects is always tiny.",
+  7,
+  150
+ ]
+]

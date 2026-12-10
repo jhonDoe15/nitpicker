@@ -125,6 +125,7 @@ describe('errorProneOnEngine', () => {
       ...['--files', `${argumentFile}.engine-sources.txt`, '--rules', '_ErrorProne'],
       ...['--classpath', `${argumentFile}.engine-classpath.txt`, '--release', '17'],
       ...['--run', `${argumentFile}.engine-run.json`, '--nullaway-packages', 'demo'],
+      ...['--checkreturnvalue-packages', 'demo'],
       ...['--jdk', plan.javaHome],
       ...['--out', `${argumentFile}.engine-report.json`],
     ]);
@@ -326,6 +327,7 @@ describe('errorProneOnEngine', () => {
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
     );
     expect(argumentList).not.toContain('--nullaway-packages');
+    expect(flagValue(argumentList, '--checkreturnvalue-packages')).toBe('demo');
   });
 
   it('tells the engine which checks stay at error level when generated code is quiet', () => {

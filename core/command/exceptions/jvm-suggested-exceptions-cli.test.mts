@@ -77,19 +77,33 @@ describe.each(CASES)(
         : fixtures.repository;
     const repository = (files: Readonly<Record<string, string>> = {}) =>
       makeRepository({ ...TEST_SOURCE, ...NOTES_SOURCE, ...files });
-    function liftableFindings(root: string): { result: PresetRun; found: readonly unknown[] } {
+    function liftableOf(findings: unknown): readonly unknown[] {
+      return listOf(findings).filter((finding) =>
+        LIFTABLE_RULES.includes(textOf(fieldOf(finding, 'rule'))),
+      );
+    }
+    function changed(root: string): string {
       writeFiles(root, { ...TEST_REPORTS, ...LONG_DOC_SOURCE });
       commit(root, 'add test-only use, console output and a long doc comment');
+      return root;
+    }
+    function snapshotFindings(root: string): readonly unknown[] {
+      const reports = path.join(fixtures.temporaryRoot('nitpicker-java-snapshot-'), 'reports');
+      fixtures.runCli({
+        arguments_: ['--all', '--output', reports],
+        environment: { NO_COLOR: '1' },
+        currentProjectRoot: root,
+        stdout: { write: () => undefined },
+        stderr: { write: () => undefined },
+      });
+      return liftableOf(parseJson(readFileSync(path.join(reports, 'findings.json'), 'utf8')));
+    }
+    function liftableFindings(root: string): { result: PresetRun; found: readonly unknown[] } {
       const result = fixtures.run(root);
-      return {
-        result,
-        found: listOf(result.json('new-findings.json')).filter((finding) =>
-          LIFTABLE_RULES.includes(textOf(fieldOf(finding, 'rule'))),
-        ),
-      };
+      return { result, found: liftableOf(result.json('new-findings.json')) };
     }
     function liftedWith(entryOf: (finding: unknown) => object) {
-      const { found } = liftableFindings(repository());
+      const found = snapshotFindings(changed(repository()));
       const exceptions = found.map((finding) => ({
         ...entryOf(finding),
         reason: 'Loaded by name from a plugin descriptor of another build.',
@@ -98,9 +112,11 @@ describe.each(CASES)(
         readFileSync(path.join(repository(), 'nitpicker.config.json'), 'utf8'),
       );
       const { result, found: lifted } = liftableFindings(
-        repository({
-          'nitpicker.config.json': `${JSON.stringify({ ...fieldsOf(config), exceptions })}\n`,
-        }),
+        changed(
+          repository({
+            'nitpicker.config.json': `${JSON.stringify({ ...fieldsOf(config), exceptions })}\n`,
+          }),
+        ),
       );
       return { found, config, result, lifted };
     }

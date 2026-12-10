@@ -173,10 +173,10 @@ pub fn unsafe_wildcard(context: &Context, root: Node) {
         context.hand_back(CHECK, root);
         return;
     };
-    let run: HashSet<String> = sources.names.union(class_names).cloned().collect();
     if file.text.contains("\\u") && !harmless_escapes(file) {
         let text = decoded(&file.text);
-        if spells_wildcard(&text) || run.iter().any(|name| has_word(&text, name)) {
+        let names = class_names.in_text(&text);
+        if spells_wildcard(&text) || sources.names.union(&names).any(|name| has_word(&text, name)) {
             context.hand_back(CHECK, root);
         }
         return;
@@ -186,6 +186,7 @@ pub fn unsafe_wildcard(context: &Context, root: Node) {
         context.hand_back(CHECK, root);
         return;
     }
+    let run: HashSet<String> = sources.names.union(&class_names.in_text(&file.text)).cloned().collect();
     let classes = Classes { context, safety: WrittenSafety::new(index) };
     let taint = Taint::new(context, &classes.safety, &run, &sources.classes);
     let mut sites = Vec::new();

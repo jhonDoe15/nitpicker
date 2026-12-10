@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { parse } from 'yaml';
 import { appendAll } from '../lists/lists.mts';
-import { fieldOf } from '../values/readers.mts';
+import { fieldOf, listOf } from '../values/readers.mts';
+import { callModule, parseWithModule } from '../values/parse-module.mts';
 import { containedPath } from '../paths/contained-path.mts';
 
 export const RULES_FOLDER = '.nitpicker/rules';
@@ -90,17 +90,18 @@ export function customRuleFiles(projectRoot: string, sources: readonly string[])
   return [...new Set(files)].sort();
 }
 
-/** The text of a rule file's top-level `plugin` key, read as the engine reads it; none when it has none. */
-function writtenPlugin(text: string): string {
-  try {
-    const plugin: unknown = fieldOf(parse(text), 'plugin');
-    return typeof plugin === 'string' ? plugin.trim() : '';
-  } catch {
-    return '';
-  }
+function parsedRuleFile(text: string): unknown {
+  const document = callModule('yaml', 'parseDocument', [text]);
+  return listOf(fieldOf(document, 'errors')).length === 0
+    ? parseWithModule('yaml', text)
+    : undefined;
 }
 
-/** The plugin a rule file names with its top-level `plugin:` key, as a project path, if it names one. */
+function writtenPlugin(text: string): string {
+  const plugin = fieldOf(parsedRuleFile(text), 'plugin');
+  return typeof plugin === 'string' ? plugin.trim() : '';
+}
+
 function pluginOf(projectRoot: string, ruleFile: string): string | undefined {
   const absolute = inside(projectRoot, ruleFile);
   if (!existsSync(absolute)) {

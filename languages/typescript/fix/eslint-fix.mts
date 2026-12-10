@@ -12,13 +12,7 @@ import {
 } from '../adapters/typed/tooling.mts';
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
-import {
-  type FixLoop,
-  LOOP_PASSES,
-  type LoopStep,
-  loopStep,
-  newFixLoop,
-} from './eslint-loop/fix-loop.mts';
+import { type FixLoop, LOOP_PASSES, loopedFile, type LoopStep } from './eslint-loop/fix-loop.mts';
 import {
   eslintPolicy,
   type EslintSettings,
@@ -88,13 +82,6 @@ type PassFiles = {
 
 type PassRun = LintPass & { readonly totals: Totals };
 
-function looped(loops: Map<string, FixLoop>, before: Bytes, file: Reported) {
-  const loop = loops.get(file.name) ?? newFixLoop();
-  const step = loopStep(loop, before.get(file.name)?.toString('utf8') ?? '', file);
-  loops.set(file.name, step.loop);
-  return { reported: { ...file, output: step.output, messages: step.messages }, step };
-}
-
 function nextFiles(settings: EslintSettings, run: PassFiles): readonly FixFile[] {
   const written = new Set(run.outcome.rewritten);
   if (settings.selectedRules.length > 0) {
@@ -105,6 +92,12 @@ function nextFiles(settings: EslintSettings, run: PassFiles): readonly FixFile[]
     const kept = step?.output === run.before.get(name)?.toString('utf8') || written.has(name);
     return step?.again === true && kept;
   });
+}
+
+function looped(loops: Map<string, FixLoop>, before: Bytes, file: Reported) {
+  const result = loopedFile(loops.get(file.name), before.get(file.name), file);
+  loops.set(file.name, result.step.loop);
+  return result;
 }
 
 type PassState = {

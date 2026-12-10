@@ -89,6 +89,7 @@ export function replyingContext(
     },
     timeoutMs: 1000,
     targetDirectory: '/cache/head',
+    snapshot: 'head',
   };
   return { context, calls };
 }

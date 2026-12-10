@@ -179,7 +179,7 @@ const presetConfig = defineConfig(
     files: productionFiles,
     ignores: testFiles,
     plugins: { nitpicker: nitpickerRules },
-    rules: { 'nitpicker/no-silent-catch': 'off' },
+    rules: { 'nitpicker/no-silent-catch': 'off', 'nitpicker/no-log-and-rethrow': 'off' },
   },
   ...carriedPolicyConfigFor(process.env),
   {

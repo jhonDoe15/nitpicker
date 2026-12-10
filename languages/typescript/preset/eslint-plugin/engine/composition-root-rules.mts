@@ -1,4 +1,5 @@
 import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
+import { isRootFile } from '../rules/service-locator/root-files.mts';
 import { optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';
 
@@ -28,6 +29,15 @@ export const COMPOSITION_ROOT_RULES: readonly (readonly [string, EngineRule])[] 
       facts: (filename, options, project) => ({
         'composition-root': String(isCompositionRootFile({ filename, options })),
         ...optionFacts('allowImportMetaEnv', 'allowBundlerEnv')(filename, options, project),
+      }),
+    },
+  ],
+  [
+    'no-service-locator',
+    {
+      needs: 'types',
+      facts: (filename, options) => ({
+        'root-file': String(isRootFile(filename, options)),
       }),
     },
   ],

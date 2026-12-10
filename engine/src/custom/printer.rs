@@ -1,7 +1,7 @@
 //! `tree [--language <typescript|javascript|java|rust>] <file>`: prints the tree custom rules match against, one node per
 //! line, indented by depth: the field it sits in, its kind, where it starts (line:column, columns in UTF-16 units
 //! from 1, as findings give them), the scalar fields or written attributes a pattern compares, and the text of a
-//! node with no child nodes.
+//! node with no child nodes. `--plugin-view` prints the tree as a WebAssembly plugin reads it instead.
 use super::language::Language;
 use crate::typescript::rules::support::view::{Node, Value, View};
 use std::fmt::Write;
@@ -11,7 +11,7 @@ const LONGEST: usize = 60;
 /// Keys every ESTree node has, left out of the line.
 const PLACE_KEYS: &[&str] = &["type", "start", "end", "range", "loc"];
 
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cut = if line.chars().count() > LONGEST { line.chars().take(LONGEST - 1).collect::<String>() + "…" } else { line };
     format!("{cut:?}")
@@ -142,13 +142,14 @@ fn rust(path: &str, text: &str) -> Result<String, String> {
 
 pub fn print_tree(args: &[String]) {
     let mut arguments = crate::cli::Args::new("tree", args);
-    let (mut language, mut path) = (None, None);
+    let (mut language, mut path, mut plugin_view) = (None, None, false);
     while let Some(argument) = arguments.next() {
         match argument.as_str() {
             "--language" => {
                 let name = arguments.value("--language");
                 language = Some(Language::named(&name).unwrap_or_else(|| crate::cli::fail(&format!("tree: unknown language {name}"))));
             }
+            "--plugin-view" => plugin_view = true,
             _ if path.is_some() => crate::cli::fail("tree: takes one file"),
             _ => path = Some(arguments.positional(argument)),
         }
@@ -158,10 +159,12 @@ pub fn print_tree(args: &[String]) {
     let by_name = if lower.ends_with(".java") { Language::Java } else if lower.ends_with(".rs") { Language::Rust } else { Language::TypeScript };
     let language = language.unwrap_or(by_name);
     let Some(text) = crate::engine::source::read_text(std::path::Path::new(path)) else { crate::cli::fail(&format!("cannot read {path}")) };
-    let printed = match language {
-        Language::Java => java(path, &text),
-        Language::Rust => rust(path, &text),
-        _ => Ok(estree(path, &text)),
+    let printed = match (plugin_view, language) {
+        (true, Language::Rust) => Err("--plugin-view reads TypeScript, JavaScript and Java files".to_string()),
+        (true, language) => super::plugin::rules::view::plugin_view(path, &text, language == Language::Java),
+        (false, Language::Java) => java(path, &text),
+        (false, Language::Rust) => rust(path, &text),
+        (false, _) => Ok(estree(path, &text)),
     };
     match printed {
         Ok(tree) => print!("{tree}"),

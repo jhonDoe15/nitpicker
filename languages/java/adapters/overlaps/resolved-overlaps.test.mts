@@ -40,6 +40,10 @@ const PARTIAL = new Set([
 ]);
 const KOTLIN_TOOL = 'kotlin-source/';
 const E2E_EVIDENCE = {
+  'catch: pmd/CatchOnlyLogsOrReturnsDefault over pmd/CatchLogWithoutException': path.resolve(
+    import.meta.dirname,
+    '../spring/__tests__/spring-project.mts',
+  ),
   'line: kotlin-source/ChildCoroutineOutlivesResource over pmd/CoroutineEscapesTest': path.resolve(
     import.meta.dirname,
     '../kotlin-e2e/review-rules/kotlin-preset-review-rules-coroutines.e2e.test.mts',
