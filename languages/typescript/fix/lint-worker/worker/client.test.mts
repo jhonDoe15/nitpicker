@@ -1,10 +1,10 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
-import { lintThroughWorker } from './worker-client.mts';
-import { exists, isAlive, workerPid } from './worker-files.mts';
+import { scratchTrees } from '../../../../../shared/test-support/scratch-trees.mts';
+import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { answerOf, commandLinePass, lintThroughWorker } from './client.mts';
+import { isAlive, replyPath, workerPid, writeAtomically } from '../worker-files.mts';
 
 const scratchTree = scratchTrees('nitpicker-lint-worker-');
 
@@ -75,16 +75,57 @@ describe('the ESLint fix worker', () => {
     expect([run.status, run.stdout]).toEqual([2, '']);
     expect(run.stderr).toMatch(/^Oops! Something went wrong! :\(\n\n[^\n]*no-such-rule[\s\S]*$/u);
   });
-  it('tells a missing file from a path it cannot check', async () => {
-    const root = scratchTree({ 'file.txt': '' });
-    const file = path.join(root, 'file.txt');
-    const inside = path.join(file, 'inside');
+});
 
-    expect([await exists(file), await exists(path.join(root, 'missing'))]).toEqual([true, false]);
-    const failure = await exists(inside).then(
-      () => undefined,
-      (error: unknown) => [fieldOf(error, 'code'), fieldOf(error, 'path')],
-    );
-    expect(failure).toEqual(['ENOTDIR', inside]);
+describe('answerOf', () => {
+  it('reads and removes a reply that is there', async () => {
+    const root = scratchTree({});
+    const reply = replyPath(root, 'one');
+    writeAtomically(reply, { status: 1, stdout: '[]', stderr: '' });
+
+    expect(await answerOf(reply, process.pid, root)).toEqual({
+      status: 1,
+      stdout: '[]',
+      stderr: '',
+    });
+    expect(existsSync(reply)).toBe(false);
+  });
+  it('waits while the worker lives and has not replied', async () => {
+    const root = scratchTree({});
+
+    expect(await answerOf(replyPath(root, 'one'), process.pid, root)).toBeUndefined();
+  });
+  it('reports a worker that never started or stopped, with the end of its log', async () => {
+    const quiet = scratchTree({});
+    const logged = scratchTree({ 'worker.log': 'start\nTypeError: broken\n' });
+
+    expect([
+      await answerOf(replyPath(quiet, 'one'), undefined, quiet),
+      await answerOf(replyPath(logged, 'one'), undefined, logged),
+    ]).toEqual([
+      { status: 2, stdout: '', stderr: 'The ESLint worker stopped.\n' },
+      { status: 2, stdout: '', stderr: 'The ESLint worker stopped.\nstart\nTypeError: broken\n' },
+    ]);
+  });
+});
+
+describe('commandLinePass', () => {
+  it('takes the files after the separator, or right after the config without one', () => {
+    expect([
+      commandLinePass(['dir', 'config.mjs', '--', './a.ts'], '/root', 7),
+      commandLinePass(['dir', 'config.mjs', './a.ts', './b.ts'], '/root', 7).files,
+      commandLinePass([], '/root', 7).files,
+    ]).toEqual([
+      {
+        directory: 'dir',
+        configPath: 'config.mjs',
+        files: ['./a.ts'],
+        cwd: '/root',
+        owner: 7,
+        environment: undefined,
+      },
+      ['./a.ts', './b.ts'],
+      [''],
+    ]);
   });
 });
