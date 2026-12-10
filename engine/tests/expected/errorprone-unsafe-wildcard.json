@@ -78,5 +78,10 @@
 ["unsafe/w/Uninit.java", 2, 34, "Uninitialized field with unsafe wildcard type: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["unsafe/w/Uninit.java", 2, 60, "Uninitialized field with unsafe wildcard type: w.Box<? super U> because of type argument 0 with implicit upper bound java.lang.Number"],
 ["unsafe/w/Uses.java", 2, 82, "Cast to wildcard type unsafe: w.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
-["uses-library-unsafe/u/UsesLibrary.java", 2, 46, "Cast to wildcard type unsafe: lib2.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"]
+["uses-library-unsafe/u/UsesLibrary.java", 2, 46, "Cast to wildcard type unsafe: lib2.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-interface/u/Defaults.java", 5, 11, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-interface/u/Dollar.java", 2, 45, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-interface/u/OnDemand.java", 6, 21, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-interface/u/Qualified.java", 7, 31, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"],
+["uses-library-interface/u/StaticImport.java", 6, 21, "Cast to wildcard type unsafe: lib3.Box<? super java.lang.Object> because of impossible type argument 0 with implicit upper bound java.lang.Number"]
 ]

@@ -3,12 +3,13 @@
 //! type holds one (the member's name), a class whose supertypes hold one (the class's name: its members inherit the
 //! type), an interface method that holds one (the interface's name: a lambda implements it without naming it), or a
 //! type the file writes itself. Members and classes whose declarations name such a class count too, to a fixed point.
+//! These are the sources' names; `ClassFileNames` holds the class files' (see `super_wildcards::class_file_names`).
 use super::index::TypeIndex;
 use super::scope::{FileScope, TYPE_DECLARATIONS};
 use super::super_wildcards::{Indexed, harmless_escapes, unsafe_sites};
 use crate::engine::source::{SourceFile, children, parent, walk};
 use rayon::prelude::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
 /// Where an unsafe source site reaches other files from.
@@ -18,6 +19,32 @@ pub struct WildcardNames {
     pub names: HashSet<String>,
     /// Full names of the classes whose supertypes or interface methods hold such a site, or name such a class.
     pub classes: HashSet<String>,
+}
+
+/// The names through which an unsafe `? super` argument of a class file reaches a source file; see
+/// `super_wildcards::class_file_names`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClassFileNames {
+    /// Simple names of members and classes.
+    pub names: HashSet<String>,
+    /// Static methods of interfaces by the interface's binary name past its package (`Outer$Inner`): they count only in
+    /// a text that spells the name, or the part of it after any `$`.
+    pub qualified: HashMap<String, HashSet<String>>,
+}
+
+impl ClassFileNames {
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty() && self.qualified.is_empty()
+    }
+
+    /// The names that count in a file of that text.
+    pub fn in_text(&self, text: &str) -> HashSet<String> {
+        let spelled = |owner: &str| {
+            std::iter::once(owner).chain(owner.match_indices('$').map(|(at, _)| &owner[at + 1..])).any(|name| has_word(text, name))
+        };
+        let qualified = self.qualified.iter().filter(|(owner, _)| spelled(owner)).flat_map(|(_, members)| members.iter());
+        self.names.iter().chain(qualified).cloned().collect()
+    }
 }
 
 enum Owner {

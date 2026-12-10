@@ -6,6 +6,7 @@
 use crate::engine::source::Up;
 use super::classfile::{self, Member};
 use super::index::TypeIndex;
+use super::wildcard_names::ClassFileNames;
 use super::model::Type;
 use super::scope::{FileScope, Resolver};
 use crate::engine::source::{SourceFile, named_children, walk};
@@ -203,12 +204,13 @@ fn signature_sites(member: Member, signature: &str, owner: &str) -> Option<Vec<S
     )
 }
 
-/// A site with the member whose signature holds it: its name (the class's for a class signature), what it is, and
-/// whether its class is an interface.
+/// A site with the member whose signature holds it: its name (the class's for a class signature), what it is, its
+/// access flags, and whether its class is an interface.
 pub(super) struct Placed {
     pub site: Site,
     pub member: String,
     pub kind: Member,
+    pub access: u16,
     pub interface: bool,
 }
 
@@ -221,11 +223,14 @@ pub(super) fn class_file_placed(bytes: &[u8]) -> Vec<Option<Placed>> {
     let Some(read) = classfile::signatures(bytes) else { return vec![None] };
     read.signatures
         .iter()
-        .zip(&read.members)
-        .flat_map(|((kind, signature), member)| match signature_sites(*kind, signature, &read.name) {
+        .zip(read.members.iter().zip(&read.access))
+        .flat_map(|((kind, signature), (member, access))| match signature_sites(*kind, signature, &read.name) {
             Some(found) => found
                 .into_iter()
-                .map(|site| Some(Placed { site, member: member.clone(), kind: *kind, interface: read.interface }))
+                .map(|site| {
+                    let interface = read.interface;
+                    Some(Placed { site, member: member.clone(), kind: *kind, access: *access, interface })
+                })
                 .collect(),
             None => vec![None],
         })
@@ -393,27 +398,34 @@ impl Classes for Indexed<'_> {
 }
 
 /// The simple names through which an unsafe `? super` argument of a class file, the JDK's included, reaches a source
-/// file: the field or method whose signature holds it, or the class for a constructor. `None` when a site cannot be
-/// read, or sits where no name leads to it: in a class signature (its members inherit it) or in a method of an
-/// interface (a lambda implements it unnamed). An empty set: every site is safe.
-pub(super) fn class_file_names(index: &TypeIndex) -> Option<HashSet<String>> {
+/// file: the field or method whose signature holds it (a default method of an interface too), or the class for a
+/// constructor. A private member reaches no source file. A static method of an interface is not inherited, so a call
+/// to it spells the interface or imports it, and its name counts only in files that spell the interface. `None` when a
+/// site cannot be read, or sits where no name leads to it: in a class signature (its members inherit it) or in an
+/// abstract method of an interface (a lambda implements it unnamed). Empty: every site is safe or private.
+pub(super) fn class_file_names(index: &TypeIndex) -> Option<ClassFileNames> {
     let placed = index.scan_class_files(class_file_placed);
     let classes = Indexed::new(index);
-    let mut names = HashSet::new();
+    let mut names = ClassFileNames::default();
     for found in placed {
         let found = found?;
-        if site_is_safe(&found.site, &classes) {
+        let private = found.kind != Member::Class && found.access & classfile::ACC_PRIVATE != 0;
+        if private || site_is_safe(&found.site, &classes) {
             continue;
         }
+        let binary = found.site.owner.rsplit('/').next().unwrap_or_default();
+        let simple = binary.rsplit('$').next().unwrap_or_default().to_string();
         match found.kind {
             Member::Class => return None,
-            Member::Method if found.interface => return None,
+            Member::Method if found.interface && found.access & classfile::ACC_STATIC != 0 => {
+                names.qualified.entry(binary.to_string()).or_default().insert(found.member);
+            }
+            Member::Method if found.interface && found.access & classfile::ACC_ABSTRACT != 0 => return None,
             Member::Method if found.member == "<init>" => {
-                let simple = found.site.owner.rsplit(['/', '$']).next().unwrap_or_default();
-                names.insert(simple.to_string());
+                names.names.insert(simple);
             }
             _ => {
-                names.insert(found.member);
+                names.names.insert(found.member);
             }
         }
     }

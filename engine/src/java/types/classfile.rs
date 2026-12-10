@@ -39,10 +39,10 @@ enum Constant<'a> {
     Other,
 }
 
-const ACC_STATIC: u16 = 0x0008;
-const ACC_PRIVATE: u16 = 0x0002;
+pub(super) const ACC_STATIC: u16 = 0x0008;
+pub(super) const ACC_PRIVATE: u16 = 0x0002;
 const ACC_INTERFACE: u16 = 0x0200;
-const ACC_ABSTRACT: u16 = 0x0400;
+pub(super) const ACC_ABSTRACT: u16 = 0x0400;
 const ACC_VARARGS: u16 = 0x0080;
 const ACC_SYNTHETIC: u16 = 0x1000;
 
@@ -921,6 +921,8 @@ pub(super) struct Signatures {
     pub signatures: Vec<(Member, String)>,
     /// The name of the member each signature belongs to, in the same order; the class's own name for its signature.
     pub members: Vec<String>,
+    /// The access flags of the member each signature belongs to, in the same order; the class's own for its signature.
+    pub access: Vec<u16>,
     pub interface: bool,
 }
 
@@ -962,22 +964,25 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
     reader.skip(interfaces * 2)?;
     let mut signatures = Vec::new();
     let mut members = Vec::new();
+    let mut flags = Vec::new();
     for member in [Member::Field, Member::Method] {
         for _ in 0..reader.u2()? {
-            reader.skip(2)?;
+            let held = reader.u2()?;
             let named = reader.u2()?;
             reader.skip(2)?;
             if let Some(text) = signature_attribute(&mut reader, &utf8)? {
                 signatures.push((member, text));
                 members.push(modified_utf8(utf8(named)?)?);
+                flags.push(held);
             }
         }
     }
     if let Some(text) = signature_attribute(&mut reader, &utf8)? {
         signatures.push((Member::Class, text));
         members.push(name.clone());
+        flags.push(access);
     }
-    Some(Signatures { name, signatures, members, interface: access & ACC_INTERFACE != 0 })
+    Some(Signatures { name, signatures, members, access: flags, interface: access & ACC_INTERFACE != 0 })
 }
 
 pub fn parse(data: &[u8]) -> Option<ClassInfo> {
