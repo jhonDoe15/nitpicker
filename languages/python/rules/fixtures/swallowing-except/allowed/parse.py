@@ -1,11 +1,9 @@
-import logging
-
-logger = logging.getLogger(__name__)
+class ParseError(Exception):
+    pass
 
 
 def parse(text: str) -> None:
     try:
         int(text)
-    except ValueError:
-        logger.exception("not a number")
-        raise
+    except ValueError as error:
+        raise ParseError(text) from error

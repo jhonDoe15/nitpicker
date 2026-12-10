@@ -27,6 +27,14 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   logs, only voids or formats the value for a log, or falls through or returns `undefined`, `[]` or
   `{}` is reported. Carry the caught value only where something reads it; a field added just so the
   binding is read is slop. A deliberately dropped error needs an exception in the config file.
+- `nitpicker/no-log-and-rethrow`: a `catch` must not log the failure at `warn`, `error` or `fatal` level
+  (`console.warn|error`, or `.warn|error|fatal(...)` on a logger receiver whose last name contains `log`, awaited or not) and then throw it in a later
+  statement of the same block. The log must mention the caught value (the value, a member of it, a template
+  or an object property holding it), and the throw must be the value itself or a call or `new` that takes it
+  as an argument or as `{ cause: error }`. A throw under an `if`, a loop or a nested function is not matched,
+  and `debug`, `trace`, `info` and `log` calls are left alone. Throw with the cause and let the handler that
+  deals with it log it once, or log it and handle it here without throwing. One failure is reported once:
+  `structured-catch-logging` on the same log call is dropped.
 - `nitpicker/no-dev-dependency-in-production` (all production code): a value import (`import`,
   `export ... from`, `import()`, `require`) of a package that package.json lists only under
   `devDependencies` is reported. Move the package to `dependencies` (zod included). Type-only imports

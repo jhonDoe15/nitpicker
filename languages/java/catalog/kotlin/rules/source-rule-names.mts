@@ -33,6 +33,7 @@ export const LOG_STRING_CONCATENATION = 'LogStringConcatenation';
 export const SHELL_COMMAND = 'ShellCommand';
 export const STANDARD_STREAM_OUTSIDE_ENTRY_POINT = 'StandardStreamOutsideEntryPoint';
 export const CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT = 'CatchOnlyLogsOrReturnsDefault';
+export const LOG_AND_RETHROW = 'LogAndRethrow';
 export const BOOLEAN_FLAG_PARAMETER = 'BooleanFlagParameter';
 export const MUTABLE_MODULE_STATE = 'MutableModuleState';
 export const GENERIC_TYPE_NAME = 'GenericTypeName';
@@ -113,6 +114,7 @@ export const KOTLIN_SOURCE_RULE_NAMES: readonly string[] = [
   SHELL_COMMAND,
   STANDARD_STREAM_OUTSIDE_ENTRY_POINT,
   CATCH_ONLY_LOGS_OR_RETURNS_DEFAULT,
+  LOG_AND_RETHROW,
   BOOLEAN_FLAG_PARAMETER,
   MUTABLE_MODULE_STATE,
   GENERIC_TYPE_NAME,

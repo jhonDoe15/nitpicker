@@ -9,6 +9,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   (`pmd/CatchOnlyLogsOrReturnsDefault`, main sources): rethrow with the cause
   (`throw new OrderException(message, e);`), return a failure result that carries the exception, or answer
   with an error response. An interrupt and a retry loop are left alone.
+- Log a failure once: a `catch` that logs the exception at warn or error level and then throws it (or a new
+  exception that wraps it) reports it twice (`pmd/LogAndRethrow`). Throw with the cause and let the handler log
+  it, or log it and handle it here without throwing; a debug or trace log is fine.
 - A `catch (InterruptedException e)` calls `Thread.currentThread().interrupt()` or rethrows; returning a
   default or logging alone loses the interrupt (`pmd/SwallowedInterrupt`).
 - A log call at warn level or above in a `catch` passes the caught exception, so the stack trace is kept

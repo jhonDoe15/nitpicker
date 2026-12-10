@@ -12,6 +12,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Logging a caught error is not handling it: a `catch` that only logs, voids or formats the error, or returns a default, is
   reported (`nitpicker/no-silent-catch`). Throw, return a failure result, answer with an error response, or record the failure (`ok = false`,
   `failed++`, `String(error)` stored, sent or returned). Only `console` and `logger`-style receivers (`logger`, `req.log`) count as logs.
+- Log a failure once: a `catch` that logs the error at `warn` or `error` level and then throws it (or a wrapper
+  around it) reports one failure twice (`nitpicker/no-log-and-rethrow`). Throw with `{ cause: error }` and let the
+  handler that deals with it log it, or log it and handle it here without throwing.
 - With no caught error, throw `new XError(message)` without `cause`.
 - A NestJS exception a handler can throw maps to a status: extend `HttpException` or a subclass
   (`class OrderNotFound extends NotFoundException {}`), or catch it in a filter registered through

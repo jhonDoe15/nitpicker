@@ -184,6 +184,7 @@ const REVIEW_RULES = new Set([
   'UnsafeStopFlag',
   'CatchLogWithoutException',
   'CatchOnlyLogsOrReturnsDefault',
+  'LogAndRethrow',
   'RecursiveMapUpdate',
   'DefaultTimeZone',
   'MixedTimeUnits',

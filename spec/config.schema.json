@@ -2512,6 +2512,7 @@
                             "kotlin-source/ShellCommand",
                             "kotlin-source/StandardStreamOutsideEntryPoint",
                             "kotlin-source/CatchOnlyLogsOrReturnsDefault",
+                            "kotlin-source/LogAndRethrow",
                             "kotlin-source/BooleanFlagParameter",
                             "kotlin-source/MutableModuleState",
                             "kotlin-source/GenericTypeName",

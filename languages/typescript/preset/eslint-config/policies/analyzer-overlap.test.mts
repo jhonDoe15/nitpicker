@@ -117,6 +117,7 @@ describe('eslint-lint carrying the production policy analyzers', () => {
 
     expect(settings[0]).toEqual([
       ['nitpicker/no-silent-catch', [2]],
+      ['nitpicker/no-log-and-rethrow', [2]],
       ['nitpicker/no-production-console', [0]],
       ['nitpicker/structured-catch-logging', [0]],
       ['nitpicker/report-module-load-effects', [0]],

@@ -142,6 +142,7 @@
   "pmd/LocalExecutorNeverShutDown": ["bug", "reliability", "async"],
   "pmd/LockInFinally": ["bug"],
   "pmd/LockOrderInversion": ["bug"],
+  "pmd/LogAndRethrow": ["maintainability"],
   "pmd/LogExceptionFirst": ["reliability"],
   "pmd/LogFormatArguments": ["bug"],
   "pmd/LogPlaceholderSlip": ["bug"],

@@ -47,6 +47,10 @@ describe('strict adapters syntactic rules', () => {
       'nitpicker/no-silent-catch',
     ],
     [
+      'try { run(); } catch (error) { logger.error({ err: error }, "x"); throw error; }',
+      'nitpicker/no-log-and-rethrow',
+    ],
+    [
       'try { run(); } catch (error) { throw new Error(String(error)); }',
       'nitpicker/preserve-error-cause',
     ],

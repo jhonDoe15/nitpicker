@@ -5,6 +5,7 @@ import {
   WARNING_FILTER_IN_FUNCTION,
   EXIT_STATUS_ZERO_ON_FAILURE,
 } from '../../../catalog/rules/ids/runtime-rule-ids.mts';
+import { LOG_AND_RETHROW } from '../../../catalog/rules/ids/ast-rule-ids.mts';
 import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -66,5 +67,13 @@ export const FAILURE_HINTS: readonly RuleHint[] = [
     },
     allowed:
       'Exit with a non-zero status: `raise SystemExit(1)`, `raise SystemExit(f"Invalid arguments: {err}")` (a message exits with status 1) or `sys.exit(1)`, or raise `click.ClickException(...)` or `typer.Exit(code=1)`. Run a program with `subprocess.run(..., check=True)` or end with `sys.exit(result.returncode)`; after a failed result, exit non-zero instead of only printing it.',
+  },
+  {
+    tool: RULES_TOOL,
+    rules: [LOG_AND_RETHROW],
+    describe: (subject) =>
+      `\`${subject}\` logs the caught error and then the handler raises it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose`,
+    allowed:
+      'Log it once: raise with the cause (`raise DomainError(...) from error`, or a bare `raise`) and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without raising. A debug or info log is fine.',
   },
 ];

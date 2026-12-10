@@ -2,6 +2,7 @@ import { rule as ruleNoListenOnAllInterfaces } from '../rules/listeners/no-liste
 import { rule as ruleNoListingOrderInAssertions } from '../rules/test-runtime/listing-order/no-listing-order-in-assertions.mts';
 import { rule as ruleNoLoadedRowsSavedBack } from '../rules/queries/rows/no-loaded-rows-saved-back.mts';
 import { rule as ruleNoLocalTimeZone } from '../rules/time/no-local-time-zone.mts';
+import { rule as ruleNoLogAndRethrow } from '../rules/errors/catch-handling/no-log-and-rethrow.mts';
 import { rule as ruleNoLookupAsPresence } from '../rules/presence/lookups/no-lookup-as-presence.mts';
 import { rule as ruleNoLookupPerElement } from '../rules/concurrency/reactive/no-lookup-per-element.mts';
 import { rule as ruleNoLoopInvariantCopy } from '../rules/repeated-work/copies/no-loop-invariant-copy.mts';
@@ -97,13 +98,13 @@ import { rule as ruleNoSwappedArguments } from '../rules/arguments/no-swapped-ar
 import { rule as ruleNoSwitchedOffTests } from '../test-assertions/no-switched-off-tests.mts';
 import { rule as ruleNoSyncNodeApiInAsync } from '../rules/async/no-sync-node-api-in-async.mts';
 import { rule as ruleNoTaskOutlivingResource } from '../rules/lifetimes/no-task-outliving-resource.mts';
-import { rule as ruleNoTestHelpersInSource } from '../test-placement/no-test-helpers-in-source.mts';
 
 export const partRules = {
   'no-listen-on-all-interfaces': ruleNoListenOnAllInterfaces,
   'no-listing-order-in-assertions': ruleNoListingOrderInAssertions,
   'no-loaded-rows-saved-back': ruleNoLoadedRowsSavedBack,
   'no-local-time-zone': ruleNoLocalTimeZone,
+  'no-log-and-rethrow': ruleNoLogAndRethrow,
   'no-lookup-as-presence': ruleNoLookupAsPresence,
   'no-lookup-per-element': ruleNoLookupPerElement,
   'no-loop-invariant-copy': ruleNoLoopInvariantCopy,
@@ -200,5 +201,4 @@ export const partRules = {
   'no-switched-off-tests': ruleNoSwitchedOffTests,
   'no-sync-node-api-in-async': ruleNoSyncNodeApiInAsync,
   'no-task-outliving-resource': ruleNoTaskOutlivingResource,
-  'no-test-helpers-in-source': ruleNoTestHelpersInSource,
 };

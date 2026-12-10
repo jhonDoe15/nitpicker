@@ -1,12 +1,12 @@
-//! Runs the engine catch rules (no-silent-catch) one case per file, and compares the findings with
+//! Runs the engine catch rules (no-silent-catch, no-log-and-rethrow) one case per file, and compares the findings with
 //! what the ESLint-plugin rule reported for the same files. The expected file comes from
-//! `parity/typescript-lint-expected.mts <list> <out> no-silent-catch`.
+//! `parity/typescript-lint-expected.mts <list> <out> no-silent-catch,no-log-and-rethrow`.
 use std::path::Path;
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: &str = "no-silent-catch";
+const RULES: &str = "no-silent-catch,no-log-and-rethrow";
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
     rows.sort_by_key(|row| serde_json::to_string(row).expect("text"));

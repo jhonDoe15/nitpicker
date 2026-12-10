@@ -1189,6 +1189,14 @@
   "properties": {}
  },
  {
+  "name": "LogAndRethrow",
+  "file": "pmd-main-ruleset.xml",
+  "xpath": "\n//CatchClause/Block/ExpressionStatement/MethodCall\n  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')\n    or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')\n    or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')]]\n  [@MethodName = ('warn', 'error', 'fatal', 'warnf', 'errorf', 'fatalf', 'warnv', 'errorv', 'fatalv',\n                  'warning', 'severe')\n    or (@MethodName = ('log', 'logf', 'logv')\n        and ArgumentList/*[1][self::FieldAccess][@Name = ('WARN', 'WARNING', 'ERROR', 'FATAL', 'SEVERE')])]\n  [let $caught := string(ancestor::CatchClause[1]/CatchParameter/VariableId/@Name),\n       $statement := parent::ExpressionStatement\n   return exists(ArgumentList//VariableAccess[@Name = $caught])\n     and exists($statement/following-sibling::ThrowStatement\n       [*[1][(self::VariableAccess and @Name = $caught)\n         or (self::CastExpression and *[last()][self::VariableAccess and @Name = $caught])\n         or (self::ConstructorCall and ArgumentList/*[self::VariableAccess and @Name = $caught])]])]\n",
+  "message": "This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.",
+  "suppress": "",
+  "properties": {}
+ },
+ {
   "name": "RegexPartDefect",
   "file": "pmd-main-ruleset.xml",
   "xpath": "\n//MethodCall[pmd-java:matchesSig('java.util.regex.Pattern#compile(java.lang.String)')\n             or pmd-java:matchesSig('java.util.regex.Pattern#compile(java.lang.String,int)')\n             or pmd-java:matchesSig('java.util.regex.Pattern#matches(java.lang.String,java.lang.CharSequence)')\n             or pmd-java:matchesSig('java.lang.String#matches(java.lang.String)')\n             or pmd-java:matchesSig('java.lang.String#replaceAll(java.lang.String,java.lang.String)')\n             or pmd-java:matchesSig('java.lang.String#replaceFirst(java.lang.String,java.lang.String)')\n             or pmd-java:matchesSig('java.lang.String#split(_*)')\n             or pmd-java:matchesSig('java.lang.String#splitWithDelimiters(_*)')]\n  /ArgumentList/*[1][self::StringLiteral][not(@TextBlock = true())]\n",
