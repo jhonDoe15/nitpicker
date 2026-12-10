@@ -85,6 +85,12 @@
       "reason": "Child-process script text that loads the task URLs maven-module.mts builds from modules next to it."
     },
     {
+      "file": "languages/typescript/adapters/dependency-graph/cruiser-hooks/cruiser-hooks.test.mts",
+      "kind": "package",
+      "calls": ["import(result.url)"],
+      "reason": "Loads the installed typescript package through the data URL the loader hook answers with."
+    },
+    {
       "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-dependencies.test.mts",
       "kind": "package",
       "calls": [
