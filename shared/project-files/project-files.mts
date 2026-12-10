@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
 import type { ListingOptions, Repository, SkipDirectory } from './project-files-types.mts';
 import { cachedTree } from './listing-cache.mts';
-import { listFolder, loadTree } from './repository-listing.mts';
+import { ignoredFolders, listFolder, loadTree } from './repository-listing.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
 
@@ -16,7 +16,7 @@ function repositoryTop(directory: string): string | undefined {
 type RepositoryLookup = (directory: string) => Repository | undefined;
 
 function repositoryAt(top: string): Repository | undefined {
-  const tree = cachedTree(top, { load: loadTree, relist: listFolder });
+  const tree = cachedTree(top, { load: loadTree, relist: listFolder, ignored: ignoredFolders });
   return tree === undefined ? undefined : { top, tree };
 }
 
