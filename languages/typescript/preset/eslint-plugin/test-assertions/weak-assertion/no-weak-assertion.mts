@@ -1,7 +1,8 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import { assertForm } from './assert-forms.mts';
 import { expectForm } from './expect-forms.mts';
-import { assertText, EXCEPTION_ROUTE, expectText } from './found-text.mts';
+import { assertText, expectText } from './found-text.mts';
+import { EXCEPTION_ROUTE } from '../messages/exception-route.mts';
 import { isNarrowedLater } from './narrowing.mts';
 
 const messages = {

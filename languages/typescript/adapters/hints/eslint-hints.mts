@@ -4,7 +4,7 @@ import { UNUSED_PARAMETER_HINT } from '../../preset/eslint-config/policy/unused-
 import { immutableTypesParts } from './immutable-types-hint.mts';
 import { directive, hinted, withStatedForm } from './stated-form.mts';
 import { runnerWord, testRunnerRewriters } from './test-runner/test-runner-hints.mts';
-import { logicRuleHints } from '../../preset/eslint-config/logic/logic-rules.mts';
+import { logicRuleHints } from '../../preset/eslint-config/logic/logic-rule-hints.mts';
 import {
   type HintInput,
   type HintedFields,
