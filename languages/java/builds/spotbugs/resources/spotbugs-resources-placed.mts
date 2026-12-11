@@ -15,9 +15,12 @@ export const OPEN_STREAM_PATTERNS: readonly string[] = [
   'ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH',
 ];
 
+export const OBLIGATION_PATTERNS: readonly string[] = ['OBL_UNSATISFIED_OBLIGATION'];
+
 export const RESOURCE_PATTERNS: readonly string[] = [
   ...UNRELEASED_LOCK_PATTERNS,
   ...OPEN_STREAM_PATTERNS,
+  ...OBLIGATION_PATTERNS,
 ];
 
 export const RESOURCE_PLACED: Readonly<Record<string, Placed>> = {
@@ -43,6 +46,10 @@ export const RESOURCE_PLACED: Readonly<Record<string, Placed>> = {
   },
   ODR_OPEN_DATABASE_RESOURCE_EXCEPTION_PATH: {
     text: 'Method may fail to close database resource on exception',
+    levels: { 1: WARNING, 2: WARNING },
+  },
+  OBL_UNSATISFIED_OBLIGATION: {
+    text: 'Method may fail to clean up stream or resource',
     levels: { 1: WARNING, 2: WARNING },
   },
 };
