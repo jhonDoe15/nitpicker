@@ -10,7 +10,7 @@ const KEY_LINE =
 const PACKAGE_FIELD = /\bpackage\s*=\s*"(?<crate>[^"]+)"/u;
 const PACKAGE_LINE = /^\s*package\s*=\s*"(?<crate>[^"]+)"/u;
 const DOTTED_PACKAGE = /=\s*"(?<crate>[^"]+)"/u;
-const QUOTED_OR_PLAIN = /^(?:[^"'#]|"[^"]*"|'[^']*')*/u;
+const COMMENT_TAIL = /^(?<code>(?:[^"'#]|"[^"]*"|'[^']*')*)#.*$/u;
 const LOCK_NAME = /^name = "(?<name>[^"]+)"$/u;
 const LOCK_VERSION = /^version = "(?<version>[^"]+)"$/u;
 
@@ -25,8 +25,7 @@ function unquoted(text: string): string {
 }
 
 function withoutComment(line: string): string {
-  const code = QUOTED_OR_PLAIN.exec(line)?.[0] ?? '';
-  return line.charAt(code.length) === '#' ? code : line;
+  return line.replace(COMMENT_TAIL, '$<code>');
 }
 
 type Header = { readonly name: string; readonly array: boolean };
@@ -52,6 +51,17 @@ function renamedCrate(lines: readonly string[], from: number): string | undefine
   return undefined;
 }
 
+function renamedOf(line: string, field: string | undefined): string | undefined {
+  if (field === undefined) {
+    return PACKAGE_FIELD.exec(line)?.groups?.['crate'];
+  }
+  return field === 'package' ? DOTTED_PACKAGE.exec(line)?.groups?.['crate'] : undefined;
+}
+
+function fieldKey(raw: string | undefined): string | undefined {
+  return raw === undefined ? undefined : unquoted(raw);
+}
+
 function keyEntry(line: string, index: number): [string, DependencyLine] | undefined {
   const groups = KEY_LINE.exec(line)?.groups;
   const rawKey = groups?.['key'];
@@ -59,15 +69,8 @@ function keyEntry(line: string, index: number): [string, DependencyLine] | undef
     return undefined;
   }
   const key = unquoted(rawKey);
-  const field = groups?.['field'] === undefined ? undefined : unquoted(groups['field']);
-  const renamed =
-    field === 'package'
-      ? DOTTED_PACKAGE.exec(line)?.groups?.['crate']
-      : PACKAGE_FIELD.exec(line)?.groups?.['crate'];
-  return [
-    key,
-    { line: index + 1, crate: field === undefined || field === 'package' ? (renamed ?? key) : key },
-  ];
+  const renamed = renamedOf(line, fieldKey(groups?.['field']));
+  return [key, { line: index + 1, crate: renamed ?? key }];
 }
 
 type ManifestScan = {
@@ -122,6 +125,15 @@ export function readManifestDependencies(file: string): ReadonlyMap<string, Depe
   return manifestDependencies(textOfFile(file) ?? '');
 }
 
+function lockedEntry(
+  line: string,
+  next: string | undefined,
+): { name: string; version: string } | undefined {
+  const name = LOCK_NAME.exec(line)?.groups?.['name'];
+  const version = LOCK_VERSION.exec(next ?? '')?.groups?.['version'];
+  return name === undefined || version === undefined ? undefined : { name, version };
+}
+
 /** The line of the `name` of every package in a Cargo.lock, by crate name, then by version. */
 export function lockedPackages(
   text: string | undefined,
@@ -129,10 +141,10 @@ export function lockedPackages(
   const packages = new Map<string, Map<string, number>>();
   const lines = (text ?? '').split(/\r?\n/u);
   for (const [index, line] of lines.entries()) {
-    const name = LOCK_NAME.exec(line)?.groups?.['name'];
-    const version = LOCK_VERSION.exec(lines[index + 1] ?? '')?.groups?.['version'];
-    if (name !== undefined && version !== undefined) {
-      packages.set(name, (packages.get(name) ?? new Map<string, number>()).set(version, index + 1));
+    const entry = lockedEntry(line, lines[index + 1]);
+    if (entry !== undefined) {
+      const versions = packages.get(entry.name) ?? new Map<string, number>();
+      packages.set(entry.name, versions.set(entry.version, index + 1));
     }
   }
   return packages;

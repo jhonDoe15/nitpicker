@@ -172,4 +172,153 @@ describe('cargo-deny', () => {
       'cargo deny exited 1:',
     );
   });
+
+  it('checks the whole workspace only when the project is the workspace root', () => {
+    const root = project();
+    writeFiles(root, { 'deny.toml': '[licenses]\nallow = ["MIT"]\n' });
+    const { context, calls } = replyingContext(path.join(root, 'member'), {
+      status: 0,
+      stdout: '',
+      stderr: `${SUMMARY}\n`,
+    });
+
+    cargoDeny(context, workspaceOf(root));
+
+    expect(calls[0]).toEqual([
+      'deny',
+      '--format',
+      'json',
+      '--color',
+      'never',
+      '--config',
+      path.join(root, 'deny.toml'),
+      'check',
+    ]);
+  });
+});
+
+function diagnosticOf(code: string, crates: DenyDiagnostic['crates'], severity = 'error') {
+  return { code, severity, message: `${code} message`, crates };
+}
+
+function wording(
+  diagnostics: readonly DenyDiagnostic[],
+  projectRoot: string,
+  workspaceRoot: string,
+) {
+  return denyFindings(diagnostics, {
+    snapshot: { projectRoot, snapshot: 'base' },
+    workspace: workspaceOf(workspaceRoot),
+  }).map(({ rule, path: file, location, message, classification }) => ({
+    rule,
+    file,
+    line: location?.line,
+    message,
+    classification,
+  }));
+}
+
+describe('denyFindings advice', () => {
+  it('words each kind of diagnostic and leaves out the ones that are only notes', () => {
+    const root = project();
+    const itoa = { name: 'itoa', version: '0.4.8' };
+
+    expect(
+      wording(
+        [
+          diagnosticOf('yanked', [itoa]),
+          diagnosticOf('duplicate', [itoa]),
+          diagnosticOf('source-not-allowed', [itoa]),
+          diagnosticOf('banned', [{ name: 'itoa', version: '' }], 'warning'),
+          diagnosticOf('license-not-encountered', []),
+          diagnosticOf('note-only', [itoa], 'note'),
+        ],
+        root,
+        root,
+      ),
+    ).toEqual([
+      {
+        rule: 'yanked',
+        file: 'Cargo.lock',
+        line: 6,
+        message:
+          'itoa 0.4.8 is yanked from its registry. Update it to a version that is not yanked.',
+        classification: 'enforceable',
+      },
+      {
+        rule: 'duplicate',
+        file: 'Cargo.lock',
+        line: 6,
+        message: 'duplicate message: itoa 0.4.8. Bring the crates that need it onto one version.',
+        classification: 'enforceable',
+      },
+      {
+        rule: 'source-not-allowed',
+        file: 'Cargo.lock',
+        line: 6,
+        message:
+          'itoa 0.4.8 comes from a source the cargo-deny config does not allow: source-not-allowed message. Depend on a published release.',
+        classification: 'enforceable',
+      },
+      {
+        rule: 'banned',
+        file: 'Cargo.lock',
+        line: undefined,
+        message: 'banned message: itoa.',
+        classification: 'descriptive',
+      },
+      {
+        rule: 'license-not-encountered',
+        file: '.',
+        line: undefined,
+        message: 'license-not-encountered message: .',
+        classification: 'enforceable',
+      },
+    ]);
+  });
+});
+
+describe('denyFindings places', () => {
+  it('puts a crate locked in several versions on its Cargo.lock entry, not on the manifest', () => {
+    const root = temporaryRoot();
+    writeFiles(root, {
+      'Cargo.toml': '[dependencies]\ntime = "0.1"\n',
+      'Cargo.lock':
+        '[[package]]\nname = "time"\nversion = "0.1.40"\n\n[[package]]\nname = "time"\nversion = "0.3.0"\n',
+    });
+
+    expect(
+      wording([diagnosticOf('duplicate', [{ name: 'time', version: '0.3.0' }])], root, root),
+    ).toEqual([
+      {
+        rule: 'duplicate',
+        file: 'Cargo.lock',
+        line: 6,
+        message: 'duplicate message: time 0.3.0. Bring the crates that need it onto one version.',
+        classification: 'enforceable',
+      },
+    ]);
+  });
+
+  it('puts a crate that no manifest declares on the Cargo.lock without a line when it is not locked', () => {
+    const root = project();
+    const [finding] = wording(
+      [diagnosticOf('banned', [{ name: 'ghost', version: '1.0.0' }])],
+      root,
+      root,
+    );
+
+    expect([finding?.file, finding?.line]).toEqual(['Cargo.lock', undefined]);
+  });
+
+  it('puts a crate on the project folder when the lock file lies outside it', () => {
+    const root = project();
+    const [finding] = wording(
+      [diagnosticOf('banned', [{ name: 'time', version: '0.1.40' }])],
+      path.join(root, 'member'),
+      root,
+    );
+
+    expect([finding?.file, finding?.line]).toEqual(['.', undefined]);
+  });
 });

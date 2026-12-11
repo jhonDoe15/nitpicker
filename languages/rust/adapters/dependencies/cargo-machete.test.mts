@@ -60,6 +60,20 @@ describe('cargo-machete', () => {
     ]);
   });
 
+  it('leaves out a manifest outside the project and places a missing dependency on no line', () => {
+    const root = temporaryRoot();
+    writeFiles(root, { 'Cargo.toml': '[package]\nname = "shop"\n[dependencies]\nryu = "1"\n' });
+
+    const findings = unusedDependencyFindings(root, [
+      { manifest: '../elsewhere/Cargo.toml', dependency: 'ryu' },
+      { manifest: './Cargo.toml', dependency: 'gone' },
+    ]);
+
+    expect(findings.map(({ identity, location }) => [identity, location])).toEqual([
+      ['unused-dependency:Cargo.toml:gone', undefined],
+    ]);
+  });
+
   it('fails when cargo-machete did not finish', () => {
     const { context } = replyingContext(temporaryRoot(), {
       status: 2,
