@@ -4,7 +4,7 @@ import type { Rule } from 'eslint';
 import { engineFindingsFile } from '../../../../../shared/engine/engine-findings-file.mts';
 import { cachedValue } from '../../../../../shared/values/caching/cached-value.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { FINDING_KIND, isSetKind, type SetKind } from './replay-file.mts';
+import { FINDING_KIND, handBackKey, isSetKind, type SetKind } from './replay-file.mts';
 import { type Offered, offeredOf, offerOf } from './replay-fixes.mts';
 
 type Place = { readonly line: number; readonly column: number };
@@ -23,6 +23,7 @@ type Replay = {
   readonly rules: ReadonlySet<string>;
   readonly typedCovered: ReadonlySet<string>;
   readonly typedRules: ReadonlySet<string>;
+  readonly handedBack: ReadonlySet<string>;
   readonly reports: ReadonlyMap<string, readonly Report[]>;
 };
 
@@ -31,6 +32,7 @@ const NONE: Replay = {
   rules: new Set(),
   typedCovered: new Set(),
   typedRules: new Set(),
+  handedBack: new Set(),
   reports: new Map(),
 };
 const replays = new Map<string, Replay>();
@@ -71,6 +73,7 @@ function readReplay(file: string): Replay {
     rule: new Set(),
     typedFile: new Set(),
     typedRule: new Set(),
+    handBack: new Set(),
   };
   const reports = new Map<string, Report[]>();
   for (const line of readFileSync(file, 'utf8').split(/\r\n|\r|\n/u)) {
@@ -90,6 +93,7 @@ function readReplay(file: string): Replay {
     rules: sets.rule,
     typedCovered: sets.typedFile,
     typedRules: sets.typedRule,
+    handedBack: sets.handBack,
     reports,
   };
 }
@@ -109,7 +113,12 @@ export function engineCovers(
 ): boolean {
   const replay = replayOf();
   const covered = replay.typedRules.has(ruleId) ? replay.typedCovered : replay.covered;
-  return replay.rules.has(ruleId) && covered.has(projectFile(context));
+  const file = projectFile(context);
+  return (
+    replay.rules.has(ruleId) &&
+    covered.has(file) &&
+    !replay.handedBack.has(handBackKey(file, ruleId))
+  );
 }
 
 function needsMissingProgram(
