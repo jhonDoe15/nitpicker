@@ -2,7 +2,7 @@
 
 Part of the [Kotlin preset guide](../kotlin-preset.md).
 
-- `core/command/java/java-cli.test.mjs`: the CLI with the fake `gradle`
+- `core/command/java/java-cli.integration.test.mts`: the CLI with the fake `gradle`
   (`languages/java/adapters/fixtures/fake-gradle.mjs`, which writes the Kotlin reports when it sees
   `-Pnitpicker.kotlin=true`, and a JaCoCo or PIT report the test provides): pass, new detekt finding,
   new unformatted file with each formatter, an uncovered changed Kotlin branch, a Kotlin mutant and a
@@ -51,7 +51,7 @@ Part of the [Kotlin preset guide](../kotlin-preset.md).
   `kotlin/rules/test-support/kotlin-rule-cases.mts` gets its message from the recorded detekt text and must name the
   allowed form and end with the exception route; the rule keys and pins of `nitpicker-detekt.yml`
   against `ONE_WAY_RULES`; the suppression scan, with its string and comment traps;
-  `core/command/java/java-cli.test.mjs` runs an exception through the CLI.
+  `core/command/java/java-cli.integration.test.mts` runs an exception through the CLI.
 - `languages/java/adapters/kotlin-e2e/red-base/kotlin-red-base.e2e.test.mts` (its Java twin is
   `java-e2e/red-base/java-red-base.e2e.test.mts`, under `NITPICKER_JAVA_E2E=1`): a base whose tests
   fail and a head that repairs them. See "A base whose tests fail" in `usage.md`.
