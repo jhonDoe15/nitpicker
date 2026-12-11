@@ -105,6 +105,10 @@ nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
 nitpicker-engine typescript-knip-load < paths"),
+    internal("typescript-knip-picomatch", "picomatch's regular expression and matches, one request per stdin line", "\
+nitpicker-engine typescript-knip-picomatch < requests"),
+    internal("typescript-knip-glob", "knip's globs and gitignore answers for one workspace, one request per stdin line", "\
+nitpicker-engine typescript-knip-glob < requests"),
     internal("typescript-typed-serve", "answer typescript-typed calls on one compiler server, one JSON line each", "\
 nitpicker-engine typescript-typed-serve < calls"),
     internal("typescript-type-replay", "ask the compiler recorded type questions again", "\
