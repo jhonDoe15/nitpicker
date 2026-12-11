@@ -202,11 +202,21 @@
       "reason": "Loads a temporary install of rule-listing.mts and its import closure."
     },
     {
-      "file": "languages/typescript/adapters/oxlint/run/engine-pass.mts",
+      "file": "languages/typescript/adapters/oxlint/run/requests/engine-requests.mts",
       "kind": "repo-files",
       "calls": ["import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href)"],
       "loads": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.m?s"],
       "reason": "Loads REQUESTS_MODULE, the engine requests of the preset ESLint plugin."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/stage/shipped-policy-bridge.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(path.join(PACKAGE_ROOT, policy))"],
+      "loads": [
+        "languages/typescript/preset/defaults/eslint.config.mts",
+        "languages/typescript/preset/eslint-config/policies/*.config.mts"
+      ],
+      "reason": "Loads each shipped ESLint policy config (SHIPPED_POLICIES) to compare its plugins with the bridged ones."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
@@ -416,6 +426,13 @@
       "calls": ["import(url.href)"],
       "loads": ["languages/typescript/preset/**", "!**/*.test.*"],
       "reason": "Loads a preset config by a path relative to languages/typescript/preset."
+    },
+    {
+      "file": "languages/typescript/preset/head-policy/test-support/import-modules.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "loads": ["languages/typescript/**", "!**/*.test.*"],
+      "reason": "Child-process script of import-time-policy.test.mts: imports each shipped TypeScript module the test lists on stdin to check that none reads the policy at import time."
     },
     {
       "file": "languages/typescript/preset/project-configs/config-module.mts",
