@@ -18,6 +18,18 @@ const ERROR_CLASS = /Error$/u;
 
 export type Assignment = TSESTree.AssignmentExpression | TSESTree.UpdateExpression;
 
+function endsProcess(
+  callee: TSESTree.MemberExpression,
+  name: string | undefined,
+  call: TSESTree.CallExpression,
+): boolean {
+  const first = call.arguments[0];
+  return (
+    (lastName(callee.object) === 'process' && name === 'exit') ||
+    (name === 'code' && first?.type === AST_NODE_TYPES.Literal && typeof first.value === 'number')
+  );
+}
+
 export function isErrorResponse(call: TSESTree.CallExpression): boolean {
   const callee = call.callee;
   if (callee.type === AST_NODE_TYPES.Identifier) {
@@ -27,12 +39,7 @@ export function isErrorResponse(call: TSESTree.CallExpression): boolean {
     return false;
   }
   const name = propertyName(callee);
-  const first = call.arguments[0];
-  return (
-    (name !== undefined && RESPONSE_METHODS.has(name)) ||
-    (lastName(callee.object) === 'process' && name === 'exit') ||
-    (name === 'code' && first?.type === AST_NODE_TYPES.Literal && typeof first.value === 'number')
-  );
+  return (name !== undefined && RESPONSE_METHODS.has(name)) || endsProcess(callee, name, call);
 }
 
 export function passesNewError(call: TSESTree.CallExpression): boolean {

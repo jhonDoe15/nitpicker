@@ -19,14 +19,16 @@ const WALK_CALLS = new Set([
 ]);
 
 function rootOf(node: TSESTree.Node): TSESTree.Node {
-  const chain: TSESTree.Node[] = [unwrapOf(node, TYPE_WRAPPERS)];
+  let root = unwrapOf(node, TYPE_WRAPPERS);
+  const chain = [root];
   for (const link of chain) {
     const inner = receiverOfChain(link);
     if (inner !== undefined) {
-      chain.push(unwrapOf(inner, TYPE_WRAPPERS));
+      root = unwrapOf(inner, TYPE_WRAPPERS);
+      chain.push(root);
     }
   }
-  return chain.at(-1) ?? node;
+  return root;
 }
 
 function isPart(node: TSESTree.Node, first: string): boolean {

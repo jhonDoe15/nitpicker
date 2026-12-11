@@ -1,5 +1,5 @@
-import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
-import { caughtReferences, inCatchScope, isUse } from './catch-handling/catch-shapes.mts';
+import type { TSESLint } from '@typescript-eslint/utils';
+import { caughtReferences, isUse } from './catch-handling/catch-shapes.mts';
 import {
   type Assignment,
   isErrorResponse,
@@ -10,7 +10,6 @@ import {
 } from './catch-handling/handling-shapes.mts';
 
 type Handling = {
-  readonly handler: TSESTree.CatchClause;
   readonly declared: Set<string>;
   readonly assignments: Assignment[];
   handled: boolean;
@@ -20,27 +19,20 @@ const BOUNDARY = 'boundary';
 
 type Entry = Handling | typeof BOUNDARY;
 
-function enclosingHandlings(open: readonly Entry[], node: TSESTree.Node): Handling[] {
-  const inside: Handling[] = [];
-  for (const entry of open.toReversed()) {
-    if (entry === BOUNDARY) {
-      return inside;
-    }
-    if (inCatchScope(node, entry.handler)) {
-      inside.push(entry);
-    }
-  }
-  return inside;
+function enclosingHandlings(open: readonly Entry[]): Handling[] {
+  return open
+    .slice(open.lastIndexOf(BOUNDARY) + 1)
+    .filter((entry): entry is Handling => entry !== BOUNDARY);
 }
 
-function markHandled(open: readonly Entry[], node: TSESTree.Node): void {
-  for (const entry of enclosingHandlings(open, node)) {
+function markHandled(open: readonly Entry[]): void {
+  for (const entry of enclosingHandlings(open)) {
     entry.handled = true;
   }
 }
 
 function recordAssignment(open: readonly Entry[], node: Assignment): void {
-  for (const entry of enclosingHandlings(open, node)) {
+  for (const entry of enclosingHandlings(open)) {
     entry.assignments.push(node);
   }
 }
@@ -98,23 +90,22 @@ function handlingVisitors(open: Entry[]): TSESLint.RuleListener {
   return {
     CatchClause(node) {
       open.push({
-        handler: node,
         declared: new Set(patternNames(node.param ?? undefined)),
         assignments: [],
         handled: false,
       });
     },
-    ThrowStatement(node) {
-      markHandled(open, node);
+    ThrowStatement() {
+      markHandled(open);
     },
     ReturnStatement(node) {
       if (isFailureReturn(node)) {
-        markHandled(open, node);
+        markHandled(open);
       }
     },
     CallExpression(node) {
       if (isErrorResponse(node) || passesNewError(node)) {
-        markHandled(open, node);
+        markHandled(open);
       }
     },
     AssignmentExpression(node) {
