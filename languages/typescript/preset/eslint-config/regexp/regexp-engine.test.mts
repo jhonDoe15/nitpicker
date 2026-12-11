@@ -25,12 +25,12 @@ describe('the regexp rules on the engine', () => {
       false,
     );
     expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', 'error'])).toBe(false);
-    expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['s', 'i', 'm'] }]])).toBe(
-      true,
-    );
-    expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['i', 'm'] }]])).toBe(
-      false,
-    );
+    expect(
+      isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['s', 'i', 'm'] }]]),
+    ).toBe(true);
+    expect(
+      isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['i', 'm'] }]]),
+    ).toBe(false);
     expect(
       isRegexpRuleOnEngine([
         'regexp/no-useless-flag',
