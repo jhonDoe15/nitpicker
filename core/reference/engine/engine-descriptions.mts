@@ -94,7 +94,7 @@ function ownLanguage(table: EngineDescriptionTable): string {
   return table === 'typescript' ? table : 'java';
 }
 
-export function describe(
+function describe(
   table: EngineDescriptionTable,
   [name, source]: readonly [string, string],
   sources: DescriptionSources,
