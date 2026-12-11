@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
@@ -102,8 +102,13 @@ describe.each(CASES)(
       const result = fixtures.run(root);
       return { result, found: liftableOf(result.json('new-findings.json')) };
     }
+    let found: readonly unknown[] = [];
+    beforeAll(() => {
+      fixtures.stubEnvironment();
+      found = snapshotFindings(changed(repository()));
+      vi.unstubAllEnvs();
+    });
     function liftedWith(entryOf: (finding: unknown) => object) {
-      const found = snapshotFindings(changed(repository()));
       const exceptions = found.map((finding) => ({
         ...entryOf(finding),
         reason: 'Loaded by name from a plugin descriptor of another build.',

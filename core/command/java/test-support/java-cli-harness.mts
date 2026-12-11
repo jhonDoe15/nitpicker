@@ -72,10 +72,12 @@ export function kotlinConfig(formatter?: string): string {
   return `${JSON.stringify({ preset: 'kotlin', ...(formatter && { kotlin: { formatter } }) })}\n`;
 }
 
+function stubGradle(): void {
+  vi.stubEnv('NITPICKER_GRADLE', fakeGradle);
+}
+
 export function useGradleFixtures(runNitpickerCli: RunNitpickerCli): GradleFixtures {
-  beforeEach(() => {
-    vi.stubEnv('NITPICKER_GRADLE', fakeGradle);
-  });
+  beforeEach(stubGradle);
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -88,6 +90,7 @@ export function useGradleFixtures(runNitpickerCli: RunNitpickerCli): GradleFixtu
 
   return {
     temporaryRoot: fixtures.temporaryRoot,
+    stubEnvironment: stubGradle,
     gradleRepository: (files: RepositoryFiles = {}) => fixtures.repository(files),
     kotlinRepository: (files: RepositoryFiles = {}) =>
       fixtures.repository({
@@ -150,16 +153,18 @@ export function useMavenFixtures(runNitpickerCli: RunNitpickerCli): MavenFixture
     templateFiles: MAVEN_TEMPLATE_FILES,
     runOptions: { runTasks: runTasksWithFakeMaven },
   });
-  beforeEach(() => {
+  function stubMaven(): void {
     vi.stubEnv('NITPICKER_MAVEN', fakeMavenRun.maven);
     vi.stubEnv('XDG_CACHE_HOME', fixtures.temporaryRoot('nitpicker-fake-cache-'));
     vi.stubEnv('NITPICKER_ENGINE', 'off');
-  });
+  }
+  beforeEach(stubMaven);
   afterEach(() => {
     vi.unstubAllEnvs();
   });
   return {
     temporaryRoot: fixtures.temporaryRoot,
+    stubEnvironment: stubMaven,
     run: fixtures.run,
     runCli: fixtures.runCli,
     repository: (files: RepositoryFiles = {}) => fixtures.repository(files),

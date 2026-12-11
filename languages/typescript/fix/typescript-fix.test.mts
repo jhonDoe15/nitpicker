@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../shared/values/readers.mts';
 import { fixWorkingTree, type FixOptions } from '../../../core/fix/run-fix.mts';
 import type { FixInvocation } from '../../../core/fix/typed/fix-types.mts';
@@ -102,6 +102,14 @@ function fix(
   );
   return { ...result, operations };
 }
+
+beforeAll(() => {
+  const repository = topic(
+    { 'src/main/warm.ts': 'export const warm = 1;\n' },
+    { 'src/main/warm.ts': 'export const warm = 2;\n' },
+  );
+  fix(repository, () => eslintReply(repository, {}));
+});
 
 function suggestionReply(
   repository: Repository,
