@@ -104,15 +104,18 @@ fn at_end(text: &str, start: u32) -> usize {
 }
 
 /// The tags of a block's value, a tag being a line that starts with `@` once its `*` is taken off.
-/// A block with a fenced code part, or a tag whose type or name may follow on the next line, reads as unsure: every tag
-/// in it then has a type the engine does not read.
+/// Lines inside a fenced code part start no tag. A tag whose type or name may follow on the next line makes the block
+/// unsure: every tag in it then has a type the engine does not read.
 pub fn parse(value: &str) -> Doc {
     let mut tags = Vec::new();
-    let mut unsure = value.contains("```");
+    let mut unsure = false;
+    let mut fenced = false;
     for line in value.lines() {
         let line = line.trim_start_matches(is_space);
         let line = line.strip_prefix('*').unwrap_or(line).trim_start_matches(is_space);
-        let Some(rest) = line.strip_prefix('@') else { continue };
+        let was_fenced = fenced;
+        fenced ^= line.matches("```").count() % 2 == 1;
+        let Some(rest) = line.strip_prefix('@').filter(|rest| !was_fenced && !rest.starts_with(is_space) && !rest.is_empty()) else { continue };
         let tag_end = rest.find(is_space).unwrap_or(rest.len());
         let (tag, mut rest) = (rest[..tag_end].to_string(), rest[tag_end..].trim_start_matches(is_space));
         let mut kind = None;
@@ -125,7 +128,9 @@ pub fn parse(value: &str) -> Doc {
                 None => kind = Some("{".to_string()),
             }
         }
-        unsure |= rest.is_empty() && TAGS.iter().any(|(_, names)| names.contains(&tag.as_str()));
+        let named = TAGS[0].1.contains(&tag.as_str());
+        let typed = named || TAGS.iter().any(|(_, names)| names.contains(&tag.as_str()));
+        unsure |= typed && rest.is_empty() && (kind.is_none() || named);
         tags.push(Tag { tag, kind, name: name(rest) });
     }
     if unsure {
