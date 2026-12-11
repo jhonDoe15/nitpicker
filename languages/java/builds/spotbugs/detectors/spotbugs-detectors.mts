@@ -3,6 +3,7 @@ import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
 import { CAST_PATTERNS } from '../casts/spotbugs-casts-placed.mts';
 import { COMPARATOR_DETECTORS } from '../equality/spotbugs-equality-placed.mts';
 import {
+  OBLIGATION_PATTERNS,
   OPEN_STREAM_PATTERNS,
   UNRELEASED_LOCK_PATTERNS,
 } from '../resources/spotbugs-resources-placed.mts';
@@ -99,6 +100,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindBadCast2: CAST_PATTERNS,
   FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
   FindOpenStream: OPEN_STREAM_PATTERNS,
+  FindUnsatisfiedObligation: OBLIGATION_PATTERNS,
   FindJSR166LockMonitorenter: [
     LOCK_MONITORENTER,
     UTIL_MONITORENTER,

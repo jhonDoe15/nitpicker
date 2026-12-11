@@ -155,7 +155,6 @@
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
   "RuntimeExceptionCapture",
-  "FindUnsatisfiedObligation",
   "UnnecessaryMath",
   "RedundantInterfaces",
   "MultithreadedInstanceAccess",
