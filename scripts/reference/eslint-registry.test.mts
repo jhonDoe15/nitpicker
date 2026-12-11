@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  ESLINT_REGISTRY_PARTS,
+  ESLINT_REGISTRY_PART_FOLDERS,
   eslintPluginRules,
   eslintRegistrySources,
 } from './eslint-registry.mjs';
@@ -25,9 +25,15 @@ describe("the ESLint plugin's rule map", () => {
       readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8'),
     ]);
     expect(Object.fromEntries(committed)).toEqual(Object.fromEntries(generated));
-    const parts = readdirSync(path.join(REPOSITORY_ROOT, ESLINT_REGISTRY_PARTS));
-    expect(new Set(parts.map((name) => `${ESLINT_REGISTRY_PARTS}/${name}`))).toEqual(
-      new Set([...generated.keys()].filter((file) => file.startsWith(`${ESLINT_REGISTRY_PARTS}/`))),
+    const parts = ESLINT_REGISTRY_PART_FOLDERS.flatMap((folder) =>
+      readdirSync(path.join(REPOSITORY_ROOT, folder)).map((name) => `${folder}/${name}`),
+    );
+    expect(new Set(parts)).toEqual(
+      new Set(
+        [...generated.keys()].filter((file) =>
+          ESLINT_REGISTRY_PART_FOLDERS.some((folder) => file.startsWith(`${folder}/`)),
+        ),
+      ),
     );
   });
 
