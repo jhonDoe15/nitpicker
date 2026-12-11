@@ -66,6 +66,7 @@ async function findings(root: string, engine: string, exclude: readonly string[]
     includeOnly: undefined,
     exclude: undefined,
     patterns: [],
+    environment: { NITPICKER_POLICY: policy },
   });
 }
 

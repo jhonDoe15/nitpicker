@@ -106,8 +106,8 @@ describe('static differential adapters: dependencies', () => {
     );
     expect(dependencyPreparationMode({ projectRoot, liveProjectRoot })).toBe('install');
 
-    const findings = await runTypecheck(
-      parseArguments([
+    const findings = await runTypecheck({
+      ...parseArguments([
         '--analyzer-name',
         'typescript-typecheck',
         '--kind',
@@ -123,7 +123,8 @@ describe('static differential adapters: dependencies', () => {
         '--tool-root',
         toolRoot,
       ]),
-    );
+      environment: {},
+    });
 
     expect(findings).toEqual([]);
     expect(existsSync(path.join(projectRoot, 'node_modules'))).toBe(false);

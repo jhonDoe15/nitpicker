@@ -39,20 +39,24 @@ function cruiserConfigFor({
       ...strictBoundaryRules(),
     ],
     required: [],
-    options: {
-      preserveSymlinks: true,
-      doNotFollow: {
-        path: [EXCLUDED_PATH_PATTERN, excludePattern]
-          .filter((pattern) => pattern !== undefined)
-          .join('|'),
-      },
-      tsConfig: {
-        fileName: 'tsconfig.quality.json',
-      },
-      tsPreCompilationDeps: 'specify',
-      enhancedResolveOptions: {
-        extensions: [...codeExtensionNames.map((extension) => `.${extension}`), '.json'],
-      },
+    options: cruiserOptions(excludePattern),
+  };
+}
+
+function cruiserOptions(excludePattern: string | undefined) {
+  return {
+    preserveSymlinks: true,
+    doNotFollow: {
+      path: [EXCLUDED_PATH_PATTERN, excludePattern]
+        .filter((pattern) => pattern !== undefined)
+        .join('|'),
+    },
+    tsConfig: {
+      fileName: 'tsconfig.quality.json',
+    },
+    tsPreCompilationDeps: 'specify',
+    enhancedResolveOptions: {
+      extensions: [...codeExtensionNames.map((extension) => `.${extension}`), '.json'],
     },
   };
 }

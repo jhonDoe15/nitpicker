@@ -1,3 +1,4 @@
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import type TypeScript from 'typescript';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -35,6 +36,7 @@ export type PreEmitRequest = {
   readonly projectNative: string | undefined;
   readonly scopedConfigPath?: string | undefined;
   readonly compiler?: TypeScriptCompiler;
+  readonly environment?: Environment;
 };
 
 const NO_INPUTS_CODE = 18003;
@@ -90,9 +92,10 @@ async function engineDiagnostics({
   projectNative,
   scopedConfigPath,
   compiler = 'tsgo',
+  environment = {},
 }: PreEmitRequest): Promise<PreEmitResult> {
   if (engine === 'native') {
-    const tsserverPath = compilerServer(compiler);
+    const tsserverPath = compilerServer(compiler, environment);
     function bundled(): ReturnType<typeof nativeDiagnostics> {
       return nativeDiagnostics({
         ts,
@@ -122,11 +125,14 @@ async function engineDiagnostics({
   return { diagnostics: projectDiagnostics(ts, configPath, projectRoot) };
 }
 
-function compilerServer(compiler: TypeScriptCompiler): string | undefined {
+function compilerServer(
+  compiler: TypeScriptCompiler,
+  environment: Environment,
+): string | undefined {
   if (compiler === 'tsgo') {
     return undefined;
   }
-  const server = nativeCompilerPath({ compiler });
+  const server = nativeCompilerPath({ compiler, environment });
   if (server === undefined) {
     throw new Error(
       `"tools.typescript.compiler" is "tsrs", but no tsrs binary for ${tsrsPlatformPackage()} is installed. ` +
