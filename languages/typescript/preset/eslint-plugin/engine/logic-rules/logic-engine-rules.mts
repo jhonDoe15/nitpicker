@@ -25,10 +25,12 @@ const NAMING_CONVENTION: EngineRule = {
   supports: (options) => !options.some(needsTypesOrUsage),
 };
 
+const TYPED: EngineRule = { needs: 'types' };
+
 export const LOGIC_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['cognitive-complexity', COGNITIVE_COMPLEXITY],
   ['no-magic-numbers', MAGIC_NUMBERS],
   ['naming-convention', NAMING_CONVENTION],
-  ['simpler-boolean-logic', { needs: 'types' }],
-  ['shorter-boolean-logic', { needs: 'types' }],
+  ['simpler-boolean-logic', TYPED],
+  ['shorter-boolean-logic', TYPED],
 ];

@@ -62,6 +62,8 @@ const POLICY_PATHS = [
   'languages/typescript/preset/eslint-project',
   'languages/typescript/preset/eslint-plugin/index.mjs',
   'languages/typescript/preset/eslint-plugin/rules.generated.mjs',
+  'languages/typescript/preset/eslint-plugin/eager-rules.generated.mjs',
+  'languages/typescript/preset/eslint-plugin/plugin-rules.mjs',
   'languages/typescript/preset/eslint-plugin/engine',
   'languages/typescript/preset/eslint-plugin/registry',
   'languages/typescript/preset/eslint-plugin/replay',

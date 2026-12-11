@@ -47,10 +47,11 @@ pub const RULES: [&str; 29] = [
     "regexp/simplify-set-operations",
 ];
 
-/// Why a file goes back to ESLint: the plugin reads a lone surrogate, or throws on a backreference to more than one
-/// group or on a `regexp/allowed-ranges` setting, or the engine knows no set for a property of strings, or finds no
-/// value where eslint-utils would, or oxc refuses a count past 2^53 - 1, or the pattern nests too deep to walk.
-const REFUSED: &str = "a regular expression the regexp rules read is left to ESLint";
+/// The row that hands a file's regexp rules back to the plugin, named by its message (comma-separated): the plugin
+/// reads a lone surrogate, or throws on a backreference to more than one group or on a `regexp/allowed-ranges`
+/// setting, or the engine knows no set for a property of strings, or finds no value where eslint-utils would, or oxc
+/// refuses a count past 2^53 - 1, or the pattern nests too deep to walk. The file's other rules keep their answers.
+const HAND_BACK: &str = "_HandBack";
 
 /// `buildRegexpVisitor`: the `RegExp` calls first, then every literal no call owns.
 pub fn check(context: &mut Context) {
@@ -147,7 +148,8 @@ fn huge_count(source: &str) -> bool {
 fn refuse(context: &mut Context) {
     context.findings.retain(|reported| !reported.finding.rule.starts_with("regexp/"));
     let file = context.display().to_string();
-    let finding = Finding { file, line: 1, column: 1, rule: "!parse".into(), message: REFUSED.into(), symbol: None, priority: None, arguments: None, end: None };
+    let rules: Vec<&str> = RULES.iter().copied().filter(|rule| context.selected.contains(rule)).collect();
+    let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message: rules.join(","), symbol: None, priority: None, arguments: None, end: None };
     context.findings.push(Reported::from(finding));
 }
 

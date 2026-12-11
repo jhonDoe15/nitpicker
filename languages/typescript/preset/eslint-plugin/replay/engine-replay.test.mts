@@ -6,7 +6,7 @@ import { Linter, type Rule } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
 import { engineCovers, replayedByEngine } from './engine-replay.mts';
-import { writeReplay } from './replay-file.mts';
+import { handBackKey, writeReplay } from './replay-file.mts';
 
 let folder: string;
 
@@ -15,9 +15,10 @@ beforeAll(() => {
   const file = path.join(folder, 'replay.jsonl');
   writeReplay(file, {
     file: ['a.ts', 'b.ts'],
-    rule: ['asked', 'typed'],
+    rule: ['asked', 'typed', 'handed'],
     typedFile: ['a.ts'],
     typedRule: ['typed'],
+    handBack: [handBackKey('a.ts', 'handed')],
     finding: [
       ['a.ts', 'asked', 1, 1, 'plain'],
       ['a.ts', 'asked', 2, 1, 'holds', null, null, [['answer', 'yes']]],
@@ -113,6 +114,16 @@ describe('rules replayed from the engine', () => {
     expect(
       messages({ ruleId: 'typed', rule: ownRule(true) }, { file: 'b.ts', parser: withProgram }),
     ).toEqual([`1 ${OWN_REPORT}`]);
+  });
+
+  it('runs a rule the engine handed back on one file, and replays it on the others', () => {
+    expect(messages({ ruleId: 'handed', rule: ownRule(false) }, { file: 'a.ts' })).toEqual([
+      `1 ${OWN_REPORT}`,
+    ]);
+    expect(messages({ ruleId: 'handed', rule: ownRule(false) }, { file: 'b.ts' })).toEqual([]);
+    expect(messages({ ruleId: 'asked', rule: ownRule(false) }, { file: 'a.ts' })).toEqual([
+      '1 plain',
+    ]);
   });
 
   it('skips a typed rule the engine left uncovered when there is no program to run it on', () => {

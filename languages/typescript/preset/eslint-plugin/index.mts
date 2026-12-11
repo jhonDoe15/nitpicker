@@ -1,5 +1,6 @@
 import type { ESLint, Rule } from 'eslint';
-import { NITPICKER_RULE_NAMES, nitpickerRulesNamed } from './plugin-rules.mts';
+import { directoryRules } from './eager-rules.generated.mts';
+import { pluginRule } from './plugin-rules.mts';
 
 export type NitpickerPlugin = ESLint.Plugin & {
   readonly rules: Readonly<Record<string, Rule.RuleModule>>;
@@ -10,5 +11,7 @@ export const nitpickerRules: NitpickerPlugin = {
     name: 'nitpicker',
     version: '0.1.0',
   },
-  rules: await nitpickerRulesNamed(NITPICKER_RULE_NAMES),
+  rules: Object.fromEntries(
+    Object.entries(directoryRules).map(([name, rule]) => pluginRule(name, rule)),
+  ),
 };

@@ -1,7 +1,7 @@
 //! Runs the engine's ports of the eslint-plugin-regexp rules on fixtures and compares the findings with what the
 //! plugin reported for the same files. Each expected file comes from
 //! `parity/regexp-lint-expected.mts <list> <out> <the rules> [globals]` run on the fixtures; a file the plugin throws
-//! on is one the engine leaves to ESLint whole.
+//! on is one where the engine hands its regexp rules back with a `_HandBack` row.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -55,9 +55,9 @@ fn file(row: &Row) -> &str {
     row[0].as_str().unwrap_or_default()
 }
 
-/// The rows of the files no rule threw on, sorted, and the files left whole to ESLint.
+/// The rows of the files no rule threw on, sorted, and the files whose regexp rules were handed back.
 fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
-    let left: Vec<String> = rows.iter().filter(|row| rule(row).starts_with('!')).map(|row| file(row).to_string()).collect();
+    let left: Vec<String> = rows.iter().filter(|row| rule(row).starts_with('!') || rule(row) == "_HandBack").map(|row| file(row).to_string()).collect();
     let mut kept: Vec<String> = rows.iter().filter(|row| !left.iter().any(|name| name == file(row))).map(|row| serde_json::to_string(row).expect("text")).collect();
     kept.sort();
     (kept, left)
@@ -65,7 +65,7 @@ fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
 
 fn engine_rows(folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
     let fixtures = tests().join("fixtures").join(folder);
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.len(), std::process::id()));
+    let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.join("-"), std::process::id()));
     let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
@@ -86,6 +86,14 @@ fn regexp_rules_match_the_plugin() {
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.js"]);
     assert_eq!(thrown, ["handback.js"]);
+}
+
+#[test]
+fn a_hand_back_names_only_the_regexp_rules_and_keeps_the_file() {
+    let rows = engine_rows("typescript-regexp", &["handback.js"], "");
+    let rules: Vec<&str> = rows.iter().map(rule).collect();
+    assert_eq!(rules, ["_HandBack"]);
+    assert_eq!(rows[0][4].as_str().unwrap_or_default(), RULES.join(","));
 }
 
 #[test]

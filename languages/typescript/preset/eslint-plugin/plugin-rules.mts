@@ -9,7 +9,7 @@ type Loaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>
 
 const loaders: Loaders = ruleLoaders;
 
-function pluginRule(name: string, rule: unknown): [string, Rule.RuleModule] {
+export function pluginRule(name: string, rule: unknown): [string, Rule.RuleModule] {
   if (!isRuleModule(rule)) {
     throw new TypeError(`The nitpicker rule ${name} is not an ESLint rule module.`);
   }

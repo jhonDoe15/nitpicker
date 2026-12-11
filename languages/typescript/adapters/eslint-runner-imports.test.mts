@@ -13,7 +13,7 @@ const POLICY_MODULE = new RegExp(
   [
     String.raw`^languages/typescript/preset/(?:defaults/`,
     String.raw`|eslint-config/(?:policies/|logic/logic-rules)`,
-    String.raw`|eslint-plugin/(?:index|plugin-rules|rules\.generated|registry/))`,
+    String.raw`|eslint-plugin/(?:index|plugin-rules|(?:eager-)?rules\.generated|registry/))`,
   ].join(''),
   'u',
 );
