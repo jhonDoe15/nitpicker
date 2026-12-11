@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { version as installedTsrsVersion } from 'tsrs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import {
@@ -119,6 +120,7 @@ describe('the tsrs compiler binary', () => {
       readFileSync(path.join(import.meta.dirname, '../../../../package.json'), 'utf8'),
     );
     expect(manifest).toMatchObject({ devDependencies: { tsrs: TSRS_VERSION } });
+    expect(installedTsrsVersion).toBe(TSRS_VERSION);
     const usage = readFileSync(path.join(import.meta.dirname, '../../../../docs/usage.md'), 'utf8');
     expect(usage).toContain(`tsrs@${TSRS_VERSION}`);
   });
