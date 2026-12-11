@@ -102,7 +102,7 @@ describe.each(CASES)(
       const result = fixtures.run(root);
       return { result, found: liftableOf(result.json('new-findings.json')) };
     }
-    let found: readonly unknown[] = [];
+    let found: readonly unknown[];
     beforeAll(() => {
       fixtures.stubEnvironment();
       found = snapshotFindings(changed(repository()));

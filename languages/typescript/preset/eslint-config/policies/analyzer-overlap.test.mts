@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { ESLint, type Linter } from 'eslint';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eslintChecks } from '../../quality-checks.mts';
 import { fileURLToPath } from 'node:url';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
@@ -107,6 +107,10 @@ async function standaloneSettings(linters: readonly ESLint[], file: string) {
   }
   return carriedSettings(rules);
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('eslint-lint carrying the production policy analyzers', () => {
   let carried: unknown[];
