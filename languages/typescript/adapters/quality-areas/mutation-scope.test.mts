@@ -23,12 +23,15 @@ type Analyzer = {
     readonly toolRoot: string;
     readonly snapshot: string;
     readonly mutationScope: readonly string[] | undefined;
-  }) => { readonly args: (string | undefined)[] };
+  }) => {
+    readonly args: (string | undefined)[];
+    readonly launch: string;
+  };
 };
 
 function createQualityAreaAnalyzer(options: {
   readonly name: string;
-  readonly kind: string;
+  readonly kind: string | undefined;
 }): Analyzer {
   const analyzer: Analyzer = untypedCreateQualityAreaAnalyzer({
     ...options,
@@ -264,5 +267,25 @@ describe('the mutation scope argument', () => {
     ]);
     expect(invocationArguments('coverage', ['src/orders'])).not.toContain('--mutation-scope');
     expect(invocationArguments('mutation', undefined)).not.toContain('--mutation-scope');
+  });
+});
+
+describe('how an analyzer is launched', () => {
+  function launchOf(kind: string | undefined): string {
+    return createQualityAreaAnalyzer({ name: 'area', kind }).createInvocation({
+      projectRoot: '/project',
+      policyRoot: '/policy',
+      toolRoot: '/tool',
+      snapshot: 'head',
+      mutationScope: undefined,
+    }).launch;
+  }
+
+  it('hosts the in-process kinds and spawns the others', () => {
+    expect([launchOf('duplicates'), launchOf('mutation'), launchOf(undefined)]).toEqual([
+      'hosted',
+      'spawned',
+      'spawned',
+    ]);
   });
 });

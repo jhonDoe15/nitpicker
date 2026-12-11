@@ -20,6 +20,7 @@ process.exit(${String(status)});
 }
 
 const hasEngine = findEngine(process.env) !== undefined;
+const NO_VALUE: unknown = JSON.parse('null');
 const GLOBS = ['dist/**', '**/node_modules/**'];
 
 let root: string;
@@ -110,6 +111,24 @@ describe('engineSiblingFiles', () => {
     rmSync(path.join(root, 'answer.json'));
     expect(engineSiblingFiles(request(environment))).toBeUndefined();
     expect(engineSiblingFiles({ ...request(environment), roots: [] })).toEqual([]);
+  });
+
+  it('sends no base URL and no scans folder when there are none, and refuses files that are not text', () => {
+    const environment = echoEngine({ files: ['/x/a.ts'] });
+    const withoutScans = { NITPICKER_ENGINE: environment['NITPICKER_ENGINE'] ?? '' };
+    const options = { paths: { '~app/*': ['app/src/*'] }, pathsBasePath: root };
+
+    expect(engineSiblingFiles({ ...request(withoutScans), options })).toEqual(['/x/a.ts']);
+    expect(JSON.parse(readFileSync(seenFile(), 'utf8'))).toEqual({
+      projectRoot: path.join(root, 'app'),
+      roots: ['ui', 'core', 'lib'].map((name) => path.join(root, name)),
+      packages: packages().map(({ dir, name }) => ({ dir, name })),
+      excludedGlobs: GLOBS,
+      aliases: [['~app/*', [path.join(root, 'app/src/*')]]],
+      baseUrl: NO_VALUE,
+      scans: NO_VALUE,
+    });
+    expect(engineSiblingFiles(request(echoEngine({ files: ['/x/a.ts', 5] })))).toBeUndefined();
   });
 
   it('fails a run that requires the engine when the engine fails', () => {

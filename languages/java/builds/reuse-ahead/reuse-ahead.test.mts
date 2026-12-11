@@ -9,9 +9,10 @@ import {
   startReuseAhead,
   takeReuseAhead,
 } from './reuse-ahead.mts';
+import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
 import { reuseRequest } from './reuse-request.mts';
-import { hasManySources } from './reuse-start.mts';
+import { hasManySources, startMavenReuse } from './reuse-start.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -142,5 +143,45 @@ describe('whether a run starts the reuse child', () => {
 
   it('leaves a small project to the in-process computation', () => {
     expect(hasManySources(reuseProject(), SINGLE_PROJECT)).toBe(false);
+  });
+});
+
+function appModule(root: string): MavenModule {
+  return {
+    coordinates: 'shop:app:1',
+    packaging: 'jar',
+    basedir: path.join(root, 'app'),
+    buildDirectory: path.join(root, 'app/target'),
+    sourceRoots: [path.join(root, 'app', JAVA_ROOT)],
+  };
+}
+
+describe('starting the reuse child for a large project', () => {
+  it('starts it once the project has many sources and not before', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        `app/${JAVA_ROOT}/shop/Rules${String(index)}.java`,
+        RULES,
+      ]),
+    );
+    const root = project(files);
+    const module = appModule(root);
+    const projects = [{ qualifier: 'app', sourceRoots: [`app/${JAVA_ROOT}`], published: false }];
+    const request = reuseRequest(root, { projects, kotlin: false, policy: {} });
+
+    startMavenReuse(root, [module]);
+
+    expect(takeReuseAhead(request)).toEqual(computeReusePart(request));
+  });
+
+  it('does not start it for a small project', () => {
+    const root = project({ [`app/${RULES_FILE}`]: RULES });
+    const projects = [{ qualifier: 'app', sourceRoots: [`app/${JAVA_ROOT}`], published: false }];
+
+    startMavenReuse(root, [appModule(root)]);
+
+    expect(
+      takeReuseAhead(reuseRequest(root, { projects, kotlin: false, policy: {} })),
+    ).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ import { Linter, type Rule } from 'eslint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { replayEngineFindingsFrom } from '../../../../../shared/engine/engine-findings-file.mts';
 import { engineCovers, replayedByEngine } from './engine-replay.mts';
+import { nitpickerRulesNamed, pluginRule, ruleModulesNamed } from '../plugin-rules.mts';
 import { handBackKey, writeReplay } from './replay-file.mts';
 
 let folder: string;
@@ -139,5 +140,34 @@ describe('rules replayed from the engine', () => {
     } finally {
       replayEngineFindingsFrom(path.join(folder, 'replay.jsonl'));
     }
+  });
+});
+
+describe('plugin rule modules', () => {
+  const ENGINE_RULE = 'no-silent-catch';
+
+  it('loads the modules of the named rules and refuses a name that is not a rule', async () => {
+    const modules = await ruleModulesNamed([ENGINE_RULE]);
+
+    expect(Object.keys(modules)).toEqual([ENGINE_RULE]);
+    await expect(ruleModulesNamed(['not-a-rule'])).rejects.toThrow(
+      'not-a-rule is not a nitpicker rule',
+    );
+    await expect(ruleModulesNamed(['toString'])).rejects.toThrow(
+      'toString is not a nitpicker rule',
+    );
+  });
+
+  it('replays only the rules the engine runs and refuses what is not a rule module', async () => {
+    const module = (await ruleModulesNamed([ENGINE_RULE]))[ENGINE_RULE];
+    const [, replayed] = pluginRule(ENGINE_RULE, module);
+    const [, kept] = pluginRule('not-an-engine-rule', module);
+
+    expect(replayed === module).toBe(false);
+    expect(kept).toBe(module);
+    expect(() => pluginRule('broken', 5)).toThrow(
+      'The nitpicker rule broken is not an ESLint rule module.',
+    );
+    expect(Object.keys(await nitpickerRulesNamed([ENGINE_RULE]))).toEqual([ENGINE_RULE]);
   });
 });

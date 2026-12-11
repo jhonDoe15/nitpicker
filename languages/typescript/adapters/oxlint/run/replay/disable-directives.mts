@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { commentRanges } from '../../stage/oxlint-inline-config.mts';
 
@@ -117,7 +118,7 @@ function ruleNames(text: string, offset: number): Named[] {
     .filter(
       ({ character }, position) =>
         !isSeparator(character) &&
-        (position === 0 || isSeparator(tokens[position - 1]?.character ?? ',')),
+        (position === 0 || isSeparator(textOf(tokens[position - 1]?.character))),
     )
     .map(({ index }) => {
       const stop = tokens.find((token) => token.index > index && isSeparator(token.character));

@@ -279,7 +279,7 @@ const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
 function currentTestingLibraryRule(name: string): Rule.RuleModule {
   return {
     get meta() {
-      return ruleNamed(testingLibraryRules(), name).meta ?? {};
+      return { ...ruleNamed(testingLibraryRules(), name).meta };
     },
     create: (context) => ruleNamed(testingLibraryRules(), name).create(context),
   };

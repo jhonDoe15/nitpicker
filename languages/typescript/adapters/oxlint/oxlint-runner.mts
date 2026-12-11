@@ -256,16 +256,14 @@ async function lintBesideResidual({
   readonly spawnReport?: ReportSpawner;
 }): Promise<Outcome> {
   const [linted, residualOutcome] = await settledBeside(() => lintConfigs(run), residual, run);
-  const rejected =
+  const attempt =
     linted.status === 'rejected'
       ? rejectedAttempt(linted.reason, translation.ruleNames, bridgedRules)
-      : undefined;
+      : linted.value;
   if (residualOutcome.status === 'rejected') {
     throw residualOutcome.reason;
   }
-  return linted.status === 'fulfilled'
-    ? { results: linted.value, residual: residualOutcome.value }
-    : { results: undefined, bridge: rejected?.bridge ?? [] };
+  return Array.isArray(attempt) ? { results: attempt, residual: residualOutcome.value } : attempt;
 }
 
 function checkNativeConfigs({

@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { translatePlan } from '../../oxlint-translation.mts';
 import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import { type NodeReplay, withNodeReplay, writtenReplay } from './node-replay.mts';
+import { replayHook } from './replay-pass.mts';
 
 const PLAIN = 'nitpicker/no-silent-catch';
 const TYPED = 'nitpicker/no-mutating-method-in-domain';
@@ -103,6 +104,12 @@ describe('rules Node replays', () => {
     expect(withNodeReplay(plan, replayOf()).groups).toEqual(plan.groups);
   });
 
+  it('skip an own rule the engine gave no answers for', () => {
+    const plan = planOf({ 'nitpicker/not-answered': 'error' });
+
+    expect(withNodeReplay(plan, replayOf()).groups).toEqual(plan.groups);
+  });
+
   it('leave the plan alone when the engine did not run', () => {
     const plan = planOf({ [PLAIN]: 'error' });
 
@@ -122,5 +129,48 @@ describe('rules Node replays', () => {
       ['a.ts', [PLAIN]],
       ['b.ts', [PLAIN]],
     ]);
+  });
+});
+
+describe('the replay hook', () => {
+  const naming = { messageIdOf: () => undefined };
+  const row = { file: 'a.ts', rule: PLAIN, line: 1, column: 1, message: 'found' };
+
+  it('is absent without a replay or without replayed files', () => {
+    const translation = {
+      replayed: new Map([['a.ts', [PLAIN]]]),
+      ruleNames: new Map<string, string>(),
+    };
+    const none = { replayed: new Map<string, string[]>(), ruleNames: new Map<string, string>() };
+
+    expect(replayHook({ stage: '.', translation, naming, replay: undefined })).toBe(undefined);
+    expect(replayHook({ stage: '.', translation: none, naming, replay: replayOf() })).toBe(
+      undefined,
+    );
+  });
+
+  it('adds rows for staged files only and leaves the other results alone', () => {
+    const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-replay-hook-'));
+    try {
+      writeFileSync(path.join(stage, 'a.ts'), 'foo();\n');
+      const replayed = new Map([
+        ['a.ts', [PLAIN]],
+        ['../outside.ts', [PLAIN]],
+        ['b.ts', [PLAIN]],
+      ]);
+      const translation = { replayed, ruleNames: new Map<string, string>() };
+      const replay = replayOf({ rows: new Map([['a.ts', [row]]]) });
+      const hook = replayHook({ stage, translation, naming, replay });
+      const other = { filePath: 'c.ts', messages: [] };
+
+      const results = hook?.([other], ['a.ts', '../outside.ts', 'b.ts', 'c.ts']) ?? [];
+
+      expect(results.map(({ filePath }) => filePath)).toEqual(['c.ts', 'a.ts']);
+      expect(results[1]?.messages.map(({ ruleId, message }) => [ruleId, message])).toEqual([
+        [PLAIN, 'found'],
+      ]);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
   });
 });

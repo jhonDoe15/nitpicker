@@ -1,4 +1,5 @@
 import { LOG_AND_RETHROW } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
+import { textOf } from '../../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, splitArguments } from '../kotlin-source.mts';
 import { failureLogCalls } from '../log-calls.mts';
@@ -66,7 +67,7 @@ function rethrowsAfter(code: string, call: ReportedCall, handler: Handler): bool
 
 function handlers(code: string): Handler[] {
   return [...code.matchAll(CATCH)].flatMap((match) => {
-    const name = (match[1] ?? '').replaceAll('`', '');
+    const name = textOf(match[1]).replaceAll('`', '');
     const open = match.index + match[0].length - 1;
     const close = closingIndex(code, open);
     return name === '_' || close === -1 ? [] : [{ open, close, name }];

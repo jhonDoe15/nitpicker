@@ -196,3 +196,32 @@ describe.skipIf(process.platform === 'win32')('rows replayed in Node', () => {
     expect(replayed.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(3);
   });
 });
+
+function replayedOf(text: string, rows: readonly EngineFinding[]): LintMessage[] {
+  const bytes = Buffer.from(text);
+  const naming = { oxlintName: (rule: string) => rule, messageIdOf: () => undefined };
+  return replayedMessages({ file: 'a.ts', bytes, text }, { rows, reported: [], naming });
+}
+
+const ROW: EngineFinding = { file: 'a.ts', rule: 'x', line: 2, column: 1, message: 'found' };
+
+describe('rows replayed for a single source', () => {
+  it('report a row in a file that has no directive comment', () => {
+    expect(replayedOf('a;\nfoo();\n', [ROW]).map(({ line, column }) => [line, column])).toEqual([
+      [2, 1],
+    ]);
+  });
+
+  it('honour a directive that only names oxlint', () => {
+    expect(replayedOf('// oxlint-disable-next-line x\nfoo();\n', [ROW])).toEqual([]);
+  });
+
+  it('drop rows that start or end outside the file', () => {
+    const outside = [
+      { ...ROW, line: 9 },
+      { ...ROW, end: { line: 9, column: 1 } },
+    ];
+
+    expect(replayedOf('a;\nfoo();\n', outside)).toEqual([]);
+  });
+});

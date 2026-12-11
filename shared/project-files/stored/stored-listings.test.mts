@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { useProjectFixtures } from '../../../core/diff/git/test-support/projects/project-fixtures.mts';
@@ -58,6 +58,18 @@ describe('the listing store of a run', () => {
     listingStoreIn(directory).write(top, stampedListing(top));
     const [file = ''] = readdirSync(directory);
     writeFileSync(path.join(directory, file), text);
+
+    expect(listingStoreIn(directory).read(top)).toBeUndefined();
+  });
+
+  it('ignores a store file whose lists are not all lists of text', () => {
+    const top = agedTop();
+    const directory = temporaryRoot();
+    listingStoreIn(directory).write(top, stampedListing(top));
+    const [file = ''] = readdirSync(directory);
+    const stored = path.join(directory, file);
+    const record: unknown = JSON.parse(readFileSync(stored, 'utf8'));
+    writeFileSync(stored, JSON.stringify({ ...Object(record), links: [1] }));
 
     expect(listingStoreIn(directory).read(top)).toBeUndefined();
   });
@@ -180,5 +192,31 @@ describe('a listing shared by the processes of a run', () => {
 
     expect(tree?.files).toEqual(['a/f.txt']);
     expect(second.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not walk a changed folder that is itself ignored', () => {
+    const top = agedTop();
+    mkdirSync(path.join(top, 'a', 'deep'));
+    utimesSync(path.join(top, 'a'), ORIGINAL_TIME, ORIGINAL_TIME);
+    const store = listingStoreIn(temporaryRoot());
+    const ignored = vi.fn((_top: string, folder?: string) => (folder === 'a' ? ['a'] : []));
+    const withIgnored = (tree: TreeListing, relisted: ListedEntry[] = []) => ({
+      ...sources(tree, relisted),
+      ignored,
+    });
+    currentListing(top, { previous: undefined, sources: withIgnored(listing()), store });
+    utimesSync(path.join(top, 'a'), CHANGED_TIME, CHANGED_TIME);
+
+    const current = currentListing(top, {
+      previous: undefined,
+      sources: withIgnored(listing(), [{ file: 'a/new.txt', kind: 'file' }]),
+      store,
+    });
+
+    expect([current?.tree.files, current?.folders, ignored.mock.calls.at(-1)]).toEqual([
+      ['a/new.txt', 'b/g.txt'],
+      ['.', 'a', 'b'],
+      [top, 'a'],
+    ]);
   });
 });

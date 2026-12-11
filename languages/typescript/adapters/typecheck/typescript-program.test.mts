@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type TypeScript from 'typescript';
 import { PACKAGE_ROOT, resolveTool } from '../../../../core/tooling/tool-resolution.mts';
 import { typescriptApi } from '../typed/typescript-program.mts';
+import { TSRS_VERSION, tsrsPlatformPackage } from '../typed-engine/compiler-binary.mts';
 import {
   enclosingSymbol,
   formatDiagnostic,
@@ -379,4 +380,39 @@ describe('the default quality config', () => {
       expect(diagnostics.map(({ code }) => code)).toEqual([]);
     },
   );
+});
+
+describe('the tsrs compiler', () => {
+  function checkedWith(environment: Record<string, string>) {
+    return preEmitDiagnostics({
+      ts,
+      engine: 'native',
+      configPath: writeConfig('tsconfig.tsrs.json', { ...STRICT, types: [] }),
+      configName: undefined,
+      projectRoot: root,
+      projectNative: undefined,
+      compiler: 'tsrs',
+      environment,
+    });
+  }
+
+  it('is required to be installed when the project asks for it', async () => {
+    const missing = path.join(root, 'missing-tsrs');
+
+    await expect(checkedWith({ TSRS_BINARY: missing })).rejects.toThrow(
+      `"tools.typescript.compiler" is "tsrs", but no tsrs binary for ${tsrsPlatformPackage()} is installed. ` +
+        `Install tsrs ${TSRS_VERSION} next to nitpicker, or set TSRS_BINARY to the tsrs executable.`,
+    );
+  });
+
+  it('falls back to the project TypeScript when the tsrs server does not start', async () => {
+    const server = path.join(root, 'tsrs-server');
+    writeFileSync(server, `#!${process.execPath}\nprocess.exit(1);\n`, { mode: 0o755 });
+
+    const diagnostics = await checkedWith({ TSRS_BINARY: server });
+
+    expect(diagnostics.map(({ code }) => code)).toEqual([
+      2322, 2322, 2322, 2322, 2322, 2322, 2322, 2304, 2307, 1109, 2322, 2322,
+    ]);
+  });
 });

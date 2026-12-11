@@ -69,7 +69,7 @@ if (
   }
 }
 
-async function runStaticCheck(
+export async function runStaticCheck(
   options: StaticCheckOptions,
   environment: Environment,
 ): Promise<Finding[]> {

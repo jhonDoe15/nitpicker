@@ -37,6 +37,7 @@ describe('the regexp rules on the engine', () => {
         ['error', { ignore: ['i', 'm', 's'], strictTypes: false }],
       ]),
     ).toBe(false);
+    expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', 'i']])).toBe(false);
     expect(isRegexpRuleOnEngine(['regexp/no-lazy-ends', ['error', { ignorePartial: false }]])).toBe(
       false,
     );
@@ -72,6 +73,7 @@ describe('the regexp rules on the engine', () => {
     );
     expect(ranges(['😀-😂', 'all'])).toBe('regexp/allowed-ranges=all');
     expect(ranges(['a-', 'all'])).toBe('regexp/allowed-ranges=invalid');
+    expect(ranges([5])).toBe('regexp/allowed-ranges=invalid');
     expect(ranges({ all: true })).toBe('regexp/allowed-ranges=invalid');
     expect(ranges([])).toBe('regexp/allowed-ranges=');
   });
