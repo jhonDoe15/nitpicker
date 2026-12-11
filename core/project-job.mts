@@ -5,7 +5,7 @@ import { runProjectOf } from './cli.mts';
 import { withCliDefaults } from './cli-defaults.mts';
 import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
 import { PROGRESS_DESCRIPTOR, type ProjectJob } from './projects/run/execution/launch.mts';
-import { JOB_END_MARKER } from './projects/run/execution/workers/job-streams.mts';
+import { JOB_END_MARKER, JOB_START_MARKER } from './projects/run/execution/workers/job-streams.mts';
 import type { CliInput } from './cli-context.mts';
 import type { Scope } from './scope/scope-findings.mts';
 import { fieldOf, textsOf } from '../shared/values/readers.mts';
@@ -63,14 +63,10 @@ function written(stream: NodeJS.WritableStream, text: string): Promise<void> {
   });
 }
 
-function endProgress(): void {
-  writeSync(PROGRESS_DESCRIPTOR, JOB_END_MARKER);
-}
-
-async function endJob(streams: JobStreams): Promise<void> {
-  await written(streams.stdout, JOB_END_MARKER);
-  await written(streams.stderr, JOB_END_MARKER);
-  endProgress();
+async function markJob(streams: JobStreams, marker: string): Promise<void> {
+  await written(streams.stdout, marker);
+  await written(streams.stderr, marker);
+  writeSync(PROGRESS_DESCRIPTOR, marker);
 }
 
 export async function workOnJobs(streams: JobStreams, injected: CliInput = {}): Promise<void> {
@@ -79,10 +75,11 @@ export async function workOnJobs(streams: JobStreams, injected: CliInput = {}): 
       continue;
     }
     const job = jobOf(line);
+    await markJob(streams, JOB_START_MARKER);
     const result = await settle(job, injected);
     const retire = process.memoryUsage.rss() > RETIRE_ABOVE_RSS_BYTES;
     await writeFile(job.resultFile, JSON.stringify({ ...result, retire }));
     process.exitCode = undefined;
-    await endJob(streams);
+    await markJob(streams, JOB_END_MARKER);
   }
 }

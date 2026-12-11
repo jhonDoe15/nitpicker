@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { jobStream } from './job-streams.mts';
+import { JOB_END_MARKER, JOB_START_MARKER, jobStream } from './job-streams.mts';
 import { startWorkerPool } from './worker-pool.mts';
 
 const WORKER = path.join(import.meta.dirname, 'test-support/echo-worker.mts');
@@ -70,14 +70,41 @@ describe('project worker pool', () => {
   });
 });
 
+function collected() {
+  const stream = jobStream();
+  const output: Buffer[] = [];
+  return {
+    push: (text: string) => stream.push(Buffer.from(text), (chunk) => output.push(chunk)),
+    flush: () => {
+      stream.flush((chunk) => output.push(chunk));
+    },
+    text: () => Buffer.concat(output.splice(0)).toString(),
+  };
+}
+
 describe('job output streams', () => {
   it('finds the end of a job split across chunks', () => {
-    const stream = jobStream();
-    const output: Buffer[] = [];
-    const keep = (chunk: Buffer) => output.push(chunk);
+    const stream = collected();
 
-    expect(stream.push(Buffer.from('report\n\u0000nitpicker-'), keep)).toBe(false);
-    expect(stream.push(Buffer.from('job-end\u0000\n'), keep)).toBe(true);
-    expect(Buffer.concat(output).toString()).toBe('report\n');
+    expect(stream.push(`${JOB_START_MARKER}report\n\u0000nitpicker-`)).toBe(false);
+    expect(stream.push('job-end\u0000\n')).toBe(true);
+    expect(stream.text()).toBe('report\n');
+  });
+
+  it('drops output written after a job ended until the next job starts', () => {
+    const stream = collected();
+
+    expect(stream.push(`${JOB_START_MARKER}first${JOB_END_MARKER}late`)).toBe(true);
+    expect(stream.text()).toBe('first');
+    expect(stream.push(` output${JOB_START_MARKER}second${JOB_END_MARKER}`)).toBe(true);
+    expect(stream.text()).toBe('second');
+  });
+
+  it('hands over output of a worker that stopped before a job started', () => {
+    const stream = collected();
+
+    expect(stream.push('cannot load module\n')).toBe(false);
+    stream.flush();
+    expect(stream.text()).toBe('cannot load module\n');
   });
 });
