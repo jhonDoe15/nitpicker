@@ -131,7 +131,7 @@ fn useless_classes(run: &mut Run, id: Id) {
 }
 
 /// `canUnwrapped`: whether writing `text` in place of the node leaves the neighbouring text meaning the same.
-fn unwraps(run: &mut Run, id: Id, text: &str) -> bool {
+pub fn unwraps(run: &mut Run, id: Id, text: &str) -> bool {
     let pattern = run.pattern;
     let Some(parent) = pattern.parent(id) else { return true };
     let holder = match pattern.node(parent).kind {

@@ -309,7 +309,9 @@ regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
 regexp/no-empty-lookarounds-assertion	eslint/regexp/no-empty-lookarounds-assertion	Disallow empty lookahead assertion or empty lookbehind assertion.
 regexp/no-escape-backspace	eslint/regexp/no-escape-backspace	Disallow escape backspace (`[\b]`).
 regexp/no-extra-lookaround-assertions	eslint/regexp/no-extra-lookaround-assertions	Disallow unnecessary nested lookaround assertions.
+regexp/no-lazy-ends	eslint/regexp/no-lazy-ends	Disallow lazy quantifiers at the end of an expression.
 regexp/no-misleading-capturing-group	eslint/regexp/no-misleading-capturing-group	Disallow capturing groups that do not behave as one would expect.
+regexp/no-missing-g-flag	eslint/regexp/no-missing-g-flag	Disallow missing `g` flag in patterns used in `String#matchAll` and `String#replaceAll`.
 regexp/no-obscure-range	eslint/regexp/no-obscure-range	Disallow obscure character ranges.
 regexp/no-optional-assertion	eslint/regexp/no-optional-assertion	Disallow optional assertions.
 regexp/no-potentially-useless-backreference	eslint/regexp/no-potentially-useless-backreference	Disallow backreferences that reference a group that might not be matched.
@@ -318,7 +320,10 @@ regexp/no-trivially-nested-quantifier	eslint/regexp/no-trivially-nested-quantifi
 regexp/no-useless-assertions	eslint/regexp/no-useless-assertions	Disallow assertions that are known to always accept (or reject).
 regexp/no-useless-backreference	eslint/regexp/no-useless-backreference	Disallow useless backreferences in regular expressions.
 regexp/no-useless-character-class	eslint/regexp/no-useless-character-class	Disallow character class with one character.
+regexp/no-useless-dollar-replacements	eslint/regexp/no-useless-dollar-replacements	Disallow useless `$` replacements in replacement string.
+regexp/no-useless-flag	eslint/regexp/no-useless-flag	Disallow unnecessary regex flags.
 regexp/no-useless-lazy	eslint/regexp/no-useless-lazy	Disallow unnecessarily non-greedy quantifiers.
+regexp/no-useless-non-capturing-group	eslint/regexp/no-useless-non-capturing-group	Disallow unnecessary non-capturing group.
 regexp/no-useless-quantifier	eslint/regexp/no-useless-quantifier	Disallow quantifiers that can be removed.
 regexp/no-useless-range	eslint/regexp/no-useless-range	Disallow unnecessary character ranges.
 regexp/no-useless-set-operand	eslint/regexp/no-useless-set-operand	Disallow unnecessary elements in expression character classes.

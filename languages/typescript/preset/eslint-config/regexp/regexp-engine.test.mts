@@ -25,6 +25,21 @@ describe('the regexp rules on the engine', () => {
       false,
     );
     expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', 'error'])).toBe(false);
+    expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['s', 'i', 'm'] }]])).toBe(
+      true,
+    );
+    expect(isRegexpRuleOnEngine(['regexp/no-useless-flag', ['error', { ignore: ['i', 'm'] }]])).toBe(
+      false,
+    );
+    expect(
+      isRegexpRuleOnEngine([
+        'regexp/no-useless-flag',
+        ['error', { ignore: ['i', 'm', 's'], strictTypes: false }],
+      ]),
+    ).toBe(false);
+    expect(isRegexpRuleOnEngine(['regexp/no-lazy-ends', ['error', { ignorePartial: false }]])).toBe(
+      false,
+    );
   });
 
   it('tells the engine which global objects ESLint declares', () => {
@@ -36,6 +51,10 @@ describe('the regexp rules on the engine', () => {
     ]);
     expect(regexpSettings({ rules, globals: { RegExp: 'off', global: 'writable' } }, ALL)).toEqual([
       'regexp/globals=globalThis,global',
+    ]);
+    expect(regexpSettings({ rules, globals: { String: 'off', NaN: 'off' } }, ALL)).toEqual([
+      'regexp/globals=RegExp,globalThis',
+      'regexp/globals-off=String,NaN',
     ]);
     expect(regexpSettings({ rules }, new Set())).toEqual([]);
   });

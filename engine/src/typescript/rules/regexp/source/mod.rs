@@ -1,7 +1,7 @@
 //! `PatternSource` of the plugin: where the text of a pattern comes from, segment by segment, and the place in the
 //! file each range of the pattern maps back to.
 pub mod calls;
-mod strings;
+pub mod strings;
 pub mod values;
 
 use crate::typescript::rules::support::scope::Scopes;
