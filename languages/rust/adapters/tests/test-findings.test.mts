@@ -99,6 +99,21 @@ describe('testFindings', () => {
     );
   });
 
+  it('lists every failure of a base snapshot when there are twenty or fewer', () => {
+    const [finding] = testFindings(
+      { ...RUN, snapshot: 'base' },
+      { testRun: testRun([{ name: 'a::only', outcome: 'failed' }]), sources: [] },
+    );
+
+    expect(finding?.message).toBe(
+      [
+        'Tests fail in the base snapshot. Make each failing test pass:',
+        '  a::only',
+        'The other checks ran as usual; coverage comes from the tests that ran.',
+      ].join('\n'),
+    );
+  });
+
   it('shows the first output line of a failure that did not panic at a place', () => {
     const [finding] = testFindings(RUN, {
       testRun: testRun([

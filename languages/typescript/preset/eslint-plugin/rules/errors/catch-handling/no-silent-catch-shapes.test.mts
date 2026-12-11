@@ -26,5 +26,10 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       code: 'try { execute(); } catch (error) { return; }',
       errors: [{ messageId: 'silent' }],
     },
+    {
+      filename,
+      code: 'try { execute(); } catch (error) { [first, last] = pair; }',
+      errors: [{ messageId: 'silent' }],
+    },
   ],
 });
