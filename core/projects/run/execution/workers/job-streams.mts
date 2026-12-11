@@ -40,7 +40,7 @@ export function jobStream(): JobStream {
   return {
     push(chunk, onOutput) {
       state.pending = Buffer.concat([state.pending, chunk]);
-      if (!state.started && !skipToStart(state)) {
+      if (!(state.started || skipToStart(state))) {
         return false;
       }
       return emitToEnd(state, onOutput);

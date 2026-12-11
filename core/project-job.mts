@@ -63,10 +63,14 @@ function written(stream: NodeJS.WritableStream, text: string): Promise<void> {
   });
 }
 
+function markProgress(marker: string): void {
+  writeSync(PROGRESS_DESCRIPTOR, marker);
+}
+
 async function markJob(streams: JobStreams, marker: string): Promise<void> {
   await written(streams.stdout, marker);
   await written(streams.stderr, marker);
-  writeSync(PROGRESS_DESCRIPTOR, marker);
+  markProgress(marker);
 }
 
 export async function workOnJobs(streams: JobStreams, injected: CliInput = {}): Promise<void> {
