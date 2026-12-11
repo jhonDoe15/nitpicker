@@ -1,7 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { translatePlan } from '../../oxlint-translation.mts';
 import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
-import { type NodeReplay, withNodeReplay } from './node-replay.mts';
+import { type NodeReplay, withNodeReplay, writtenReplay } from './node-replay.mts';
 
 const PLAIN = 'nitpicker/no-silent-catch';
 const TYPED = 'nitpicker/no-mutating-method-in-domain';
@@ -14,6 +17,7 @@ function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
     typedFiles: new Set(['a.ts']),
     plainRules: new Set([PLAIN, OTHER]),
     typedRules: new Set([TYPED]),
+    handedBack: new Set(),
     conditionsHold: () => true,
     ...overrides,
   };
@@ -53,6 +57,44 @@ describe('rules Node replays', () => {
       [['a.ts'], [PLAIN, TYPED]],
       [['b.ts', 'c.ts'], undefined],
     ]);
+  });
+
+  it('leave a rule the engine handed back on a file to the plugin host there', () => {
+    const replay = replayOf({ handedBack: new Set([JSON.stringify(['b.ts', PLAIN])]) });
+    const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error' }), replay);
+
+    expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+      [['a.ts'], [PLAIN]],
+      [['b.ts', 'c.ts'], undefined],
+    ]);
+  });
+
+  it('keep hand-back rows out of the replayed findings', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
+    try {
+      const file = path.join(folder, 'replay.jsonl');
+      const found = { file: 'a.ts', line: 1, column: 1 };
+      const replay = writtenReplay(
+        file,
+        {
+          findings: [
+            { ...found, rule: '_HandBack', message: `${PLAIN},regexp/no-empty-group` },
+            { ...found, rule: PLAIN, message: 'kept' },
+          ],
+          sections: { file: ['a.ts'], rule: [PLAIN], typedFile: [], typedRule: [] },
+        },
+        () => true,
+      );
+
+      expect([...replay.handedBack]).toEqual([
+        JSON.stringify(['a.ts', PLAIN]),
+        JSON.stringify(['a.ts', 'regexp/no-empty-group']),
+      ]);
+      expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual(['kept']);
+      expect(readFileSync(file, 'utf8')).not.toContain('_HandBack');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('leave rules that still need a program to ESLint', () => {

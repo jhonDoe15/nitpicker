@@ -1,5 +1,8 @@
-import type { EngineFinding } from '../../../../../../shared/engine/engine-rows.mts';
-import { writeReplay } from '../../../../preset/eslint-plugin/replay/replay-file.mts';
+import {
+  type EngineFinding,
+  HAND_BACK_RULE,
+} from '../../../../../../shared/engine/engine-rows.mts';
+import { handBackKey, writeReplay } from '../../../../preset/eslint-plugin/replay/replay-file.mts';
 import type { OxlintPlan, PlanGroup } from '../../plan/oxlint-shapes.mts';
 
 type Conditions = EngineFinding['conditions'];
@@ -10,6 +13,7 @@ export type NodeReplay = {
   readonly typedFiles: ReadonlySet<string>;
   readonly plainRules: ReadonlySet<string>;
   readonly typedRules: ReadonlySet<string>;
+  readonly handedBack: ReadonlySet<string>;
   readonly conditionsHold: (ruleId: string, conditions: Conditions, filename: string) => boolean;
 };
 
@@ -22,7 +26,16 @@ type Sections = {
 
 const NODE_REPLAYED_PREFIX = 'nitpicker/';
 
-/** Writes the replay file oxlint's plugin host and ESLint read, and keeps the rows for Node. */
+function handBacksOf(findings: readonly EngineFinding[]): string[] {
+  return findings
+    .filter(({ rule }) => rule === HAND_BACK_RULE)
+    .flatMap(({ file, message }) => message.split(',').map((ruleId) => handBackKey(file, ruleId)));
+}
+
+/**
+ * Writes the replay file oxlint's plugin host and ESLint read, and keeps the rows for Node. A
+ * `_HandBack` row leaves only the rules it names to their JavaScript implementation on its file.
+ */
 export function writtenReplay(
   file: string,
   {
@@ -31,9 +44,11 @@ export function writtenReplay(
   }: { readonly findings: readonly EngineFinding[]; readonly sections: Sections },
   conditionsHold: NodeReplay['conditionsHold'],
 ): NodeReplay {
-  writeReplay(file, { ...sections, finding: findings.map(replayRow) });
+  const handBack = handBacksOf(findings);
+  const answers = findings.filter(({ rule }) => rule !== HAND_BACK_RULE);
+  writeReplay(file, { ...sections, handBack, finding: answers.map(replayRow) });
   const rows = new Map<string, EngineFinding[]>();
-  for (const finding of findings.filter(({ rule }) => rule.startsWith(NODE_REPLAYED_PREFIX))) {
+  for (const finding of answers.filter(({ rule }) => rule.startsWith(NODE_REPLAYED_PREFIX))) {
     const group = rows.get(finding.file) ?? [];
     group.push(finding);
     rows.set(finding.file, group);
@@ -44,6 +59,7 @@ export function writtenReplay(
     typedFiles: new Set(sections.typedFile),
     plainRules: new Set(sections.rule.filter((ruleId) => !sections.typedRule.includes(ruleId))),
     typedRules: new Set(sections.typedRule),
+    handedBack: new Set(handBack),
     conditionsHold,
   };
 }
@@ -83,7 +99,11 @@ function replayable(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): str
 }
 
 function isCovered(replay: NodeReplay, rules: readonly string[], file: string): boolean {
-  return rules.every((ruleId) => coveredFiles(replay, ruleId)?.has(file) === true);
+  return rules.every(
+    (ruleId) =>
+      coveredFiles(replay, ruleId)?.has(file) === true &&
+      !replay.handedBack.has(handBackKey(file, ruleId)),
+  );
 }
 
 function splitGroup(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): PlanGroup[] {
