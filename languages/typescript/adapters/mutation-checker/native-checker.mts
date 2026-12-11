@@ -116,11 +116,11 @@ export function mutationCheckerConfig(
   {
     baselineErrors,
     native,
-    previewLoads = strykerNativePreviewLoads(),
+    previewLoads,
   }: {
     readonly baselineErrors: boolean;
     readonly native: boolean;
-    readonly previewLoads?: boolean;
+    readonly previewLoads: boolean;
   },
 ): StrykerConfig {
   if (baselineErrors) {

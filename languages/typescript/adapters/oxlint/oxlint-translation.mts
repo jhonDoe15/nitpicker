@@ -257,14 +257,16 @@ function templatePattern(template: string): RegExp {
   return new RegExp(`^${literals.join('[\\s\\S]*?')}$`, 'u');
 }
 
-export function rejectedBridgeRules(
+export type RejectedAttempt = { readonly results: undefined; readonly bridge: readonly string[] };
+
+export function rejectedAttempt(
   error: unknown,
   ruleNames: ReadonlyMap<string, string>,
   bridgedRules: ReadonlySet<string>,
-): readonly string[] {
+): RejectedAttempt {
   const rejected = rejectedRuleIds(String(fieldOf(error, 'message')), ruleNames);
   if (rejected.every((ruleId) => bridgedRules.has(ruleId))) {
     throw error;
   }
-  return rejected;
+  return { results: undefined, bridge: rejected };
 }
