@@ -5,6 +5,7 @@ use super::analysis::cache::Analysis;
 use super::ast::{Id, Pattern};
 use super::source::{Place, Source};
 use crate::engine::finding::Finding;
+use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::{Context, Reported};
 
 pub struct Run<'r, 'c, 'a, 's, 'v> {
@@ -12,6 +13,8 @@ pub struct Run<'r, 'c, 'a, 's, 'v> {
     pub flags: Flags,
     pub source: &'r Source<'v>,
     pub context: &'c mut Context<'a, 's>,
+    /// The literal or `RegExp` call that makes the regular expression: `regexpNode` of the plugin.
+    pub regexp: Node<'v>,
     /// Set when a report would quote a lone surrogate: the file is then left to ESLint.
     pub refused: bool,
     pub analysis: Analysis<'r>,
