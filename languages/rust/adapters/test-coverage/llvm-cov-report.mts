@@ -26,30 +26,43 @@ export type CoveredFunction = {
 };
 
 type Record = Omit<CoveredFunction, 'name'>;
+type RegionRow = [number, number, number, number, number, number, number, number];
+type BranchRow = [number, number, number, number, number, number, number];
 
 const CODE_REGION = 0;
 const OWN_FILE = 0;
 const KIND_AT = 7;
 const FILE_AT = 5;
+const REGION_WIDTH = 8;
+const BRANCH_WIDTH = 7;
 const BRANCH_FILE_AT = 6;
+const NO_RECORD: Record = { file: '', start: 0, end: 0, count: 0, regions: [], branches: [] };
 const FUNCTION_NAME = /\bfn\s+(?<name>\w+)/u;
 
 function numbersOf(value: unknown): number[] {
   return listOf(value).map((entry) => (typeof entry === 'number' ? entry : Number.NaN));
 }
 
-function regionOf([line = 0, column = 0, endLine = 0, endColumn = 0, count = 0]: number[]): Region {
+function isRegionRow(values: number[]): values is RegionRow {
+  return values.length >= REGION_WIDTH;
+}
+
+function isBranchRow(values: number[]): values is BranchRow {
+  return values.length >= BRANCH_WIDTH;
+}
+
+function regionOf([line, column, endLine, endColumn, count]: RegionRow): Region {
   return { line, column, endLine, endColumn, count };
 }
 
 function branchOf([
-  line = 0,
-  column = 0,
-  endLine = 0,
-  endColumn = 0,
-  trueCount = 0,
-  falseCount = 0,
-]: number[]): BranchRegion {
+  line,
+  column,
+  endLine,
+  endColumn,
+  trueCount,
+  falseCount,
+]: BranchRow): BranchRegion {
   return { line, column, endLine, endColumn, trueCount, falseCount };
 }
 
@@ -58,6 +71,7 @@ function recordOf(projectRoot: string, entry: unknown): Record | undefined {
   const file = projectRelative(projectRoot, filename);
   const regions = listOf(fieldOf(entry, 'regions'))
     .map(numbersOf)
+    .filter(isRegionRow)
     .filter((region) => region[KIND_AT] === CODE_REGION && region[FILE_AT] === OWN_FILE)
     .map(regionOf);
   if (file === undefined || regions.length === 0) {
@@ -65,6 +79,7 @@ function recordOf(projectRoot: string, entry: unknown): Record | undefined {
   }
   const branches = listOf(fieldOf(entry, 'branches'))
     .map(numbersOf)
+    .filter(isBranchRow)
     .filter((branch) => branch[BRANCH_FILE_AT] === OWN_FILE)
     .map(branchOf);
   const count = fieldOf(entry, 'count');
@@ -95,33 +110,28 @@ function summed<Entry extends Omit<Region, 'count'>>(
   return [...merged.values()];
 }
 
+function mergedInto(left: Record, right: Record): Record {
+  return {
+    ...right,
+    count: left.count + right.count,
+    regions: summed([...left.regions, ...right.regions], (first, second) => ({
+      ...first,
+      count: first.count + second.count,
+    })),
+    branches: summed([...left.branches, ...right.branches], (first, second) => ({
+      ...first,
+      trueCount: first.trueCount + second.trueCount,
+      falseCount: first.falseCount + second.falseCount,
+    })),
+  };
+}
+
 function mergedRecords(records: readonly Record[]): Record[] {
   const groups = Map.groupBy(
     records,
     ({ file, start, end }) => `${file}:${String(start)}:${String(end)}`,
   );
-  return [...groups.values()].flatMap((group) => {
-    const [first] = group;
-    if (first === undefined) {
-      return [];
-    }
-    return {
-      ...first,
-      count: group.reduce((sum, { count }) => sum + count, 0),
-      regions: summed(
-        group.flatMap(({ regions }) => regions),
-        (left, right) => ({ ...left, count: left.count + right.count }),
-      ),
-      branches: summed(
-        group.flatMap(({ branches }) => branches),
-        (left, right) => ({
-          ...left,
-          trueCount: left.trueCount + right.trueCount,
-          falseCount: left.falseCount + right.falseCount,
-        }),
-      ),
-    };
-  });
+  return [...groups.values()].map((group) => group.reduce(mergedInto, NO_RECORD));
 }
 
 function contains(outer: Record, inner: Record): boolean {
@@ -158,19 +168,18 @@ export function coveredFunctions(
       .map((entry) => recordOf(projectRoot, entry))
       .filter((record) => record !== undefined),
   );
-  const names = new Map(
-    records.map((record) => [
-      record,
-      FUNCTION_NAME.exec(lineOf(record.file, record.start))?.groups?.['name'],
-    ]),
+  const labelled = records.map((record) => ({
+    record,
+    name: FUNCTION_NAME.exec(lineOf(record.file, record.start))?.groups?.['name'],
+  }));
+  const named = labelled.flatMap(({ record, name }) =>
+    name === undefined ? [] : [{ ...record, name }],
   );
-  const named = records.filter((record) => names.get(record) !== undefined);
-  const folded = records.filter((record) => names.get(record) === undefined);
+  const folded = labelled.filter(({ name }) => name === undefined).map(({ record }) => record);
   return named.map((fn) => {
     const inner = folded.filter((record) => holderOf(named, record) === fn);
     return {
       ...fn,
-      name: names.get(fn) ?? '',
       regions: [...fn.regions, ...inner.flatMap(({ regions }) => regions)],
       branches: [...fn.branches, ...inner.flatMap(({ branches }) => branches)],
     };

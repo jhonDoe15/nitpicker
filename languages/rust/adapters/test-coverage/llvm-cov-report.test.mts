@@ -65,4 +65,62 @@ describe('coveredFunctions', () => {
       },
     ]);
   });
+
+  it('folds a closure into the innermost function that holds it', () => {
+    const nested = [
+      'fn outer() {',
+      '    fn inner() {',
+      '        let c = || 1;',
+      '    }',
+      '}',
+      'fn other() {}',
+    ];
+    const functions = coveredFunctions(
+      report([
+        fn('_inner', 1, [[2, 5, 4, 6, 1, 0, 0, 0]]),
+        fn('_outer', 1, [[1, 1, 5, 2, 1, 0, 0, 0]]),
+        fn('_other', 1, [[6, 1, 6, 14, 1, 0, 0, 0]]),
+        fn('_closure', 0, [[3, 17, 3, 21, 0, 0, 0, 0]]),
+      ]),
+      { projectRoot: '/work', lineOf: (_file, line) => nested[line - 1] ?? '' },
+    );
+
+    expect(functions.map(({ name, regions }) => [name, regions.length])).toEqual([
+      ['inner', 2],
+      ['outer', 1],
+      ['other', 1],
+    ]);
+  });
+
+  it('reads branch outcomes, sums them across builds and ignores other files', () => {
+    const branches = [
+      [2, 8, 2, 21, 1, 0, 0, 4, 0],
+      [2, 8, 2, 21, 0, 2, 1, 4, 0],
+      [2, 8, 2],
+    ];
+    const entry = { ...fn('_a', 1, [[1, 1, 3, 2, 1, 0, 0, 0]]), branches };
+
+    const functions = coveredFunctions(report([entry]), { projectRoot: '/work', lineOf });
+
+    expect(functions.map(({ branches: read }) => read)).toEqual([
+      [{ line: 2, column: 8, endLine: 2, endColumn: 21, trueCount: 1, falseCount: 0 }],
+    ]);
+  });
+
+  it('counts a function without a numeric count as never run and drops a row whose kind is not a number', () => {
+    const entry = {
+      name: '_a',
+      count: 'many',
+      filenames: ['/work/src/price.rs'],
+      regions: [
+        [1, 1, 6, 2, 1, 0, 0, 0],
+        [2, 2, 2, 3, 0, 0, 0, 'z'],
+      ],
+      branches: [],
+    };
+
+    const functions = coveredFunctions(report([entry]), { projectRoot: '/work', lineOf });
+
+    expect(functions.map(({ count, regions }) => [count, regions.length])).toEqual([[0, 1]]);
+  });
 });
