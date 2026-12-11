@@ -31,16 +31,22 @@ function meaningful(output: string): string[] {
     .filter((line) => line.trim() !== '' && !line.startsWith('note: run with `RUST_BACKTRACE'));
 }
 
+type PanicGroups = { readonly [key: string]: string };
+
+function panicPlace(run: Run, panic: PanicGroups | undefined): object | undefined {
+  if (panic === undefined) {
+    return undefined;
+  }
+  const absolute = path.resolve(run.workspaceRoot, String(panic['file']));
+  return { file: projectRelative(run.projectRoot, absolute), line: Number(panic['line']) };
+}
+
 function failureEntry(run: Run, { name, output = '' }: TestResult): object {
   const panic = PANIC.exec(output)?.groups;
-  const file =
-    panic === undefined
-      ? undefined
-      : projectRelative(run.projectRoot, path.resolve(run.workspaceRoot, panic['file'] ?? ''));
   const message = panic?.['message']?.trim() || meaningful(output)[0];
   return {
     name,
-    ...(file === undefined ? {} : { file, line: Number(panic?.['line']) }),
+    ...panicPlace(run, panic),
     ...(message === undefined ? {} : { message }),
   };
 }
@@ -77,12 +83,11 @@ function pathScore(file: string, hints: readonly string[]): number {
 }
 
 function testFunction(sources: readonly RustSource[], { name, binary }: TestResult) {
-  const segments = name.split('::');
-  const own = segments.at(-1) ?? name;
+  const own = name.replace(/^.*::/u, '');
   if (!IDENTIFIER.test(own)) {
     return undefined;
   }
-  const hints = [...segments.slice(0, -1), ...(binary ?? '').split(/::|\//u).slice(1)];
+  const hints = [...name.split('::').slice(0, -1), ...(binary ?? '').split(/::|\//u).slice(1)];
   const declaration = new RegExp(
     String.raw`^\s*(?:pub\s+)?(?:async\s+)?fn\s+${escapeRegExp(own)}\s*\(`,
     'u',

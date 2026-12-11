@@ -156,4 +156,39 @@ describe('runTests', () => {
 
     expect(() => runTests(context, workspaceOf(context))).toThrow('llvm-tools-preview is missing');
   });
+
+  it('fails when the test command cannot be started', () => {
+    const { context } = contextOf((args) => {
+      if (args[0] === 'nextest') {
+        return MISSING;
+      }
+      return args[1] === 'test'
+        ? { status: null, stdout: '', stderr: '', error: { message: 'spawn failed' } }
+        : OK;
+    });
+
+    expect(() => runTests(context, workspaceOf(context))).toThrow('spawn failed');
+  });
+
+  it('fails when nextest leaves no JUnit report', () => {
+    const { context } = contextOf(() => ({ ...OK, stderr: 'nextest crashed' }));
+
+    expect(() => runTests(context, workspaceOf(context))).toThrow('nextest crashed');
+  });
+
+  it('tests only the package of a workspace that is not the whole project', () => {
+    const { context, calls } = contextOf((args) => {
+      if (args[0] === 'nextest') {
+        return MISSING;
+      }
+      if (args[1] === 'test') {
+        return { ...OK, stdout: LIBTEST };
+      }
+      return args[1] === 'report' ? reportWriter(args) : OK;
+    });
+
+    runTests(context, { workspaceRoot: path.join(context.projectRoot, 'crate'), packages: [] });
+
+    expect(calls[2]).toBe('cargo llvm-cov test --no-report --no-fail-fast');
+  });
 });
