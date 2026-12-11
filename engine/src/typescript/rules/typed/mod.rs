@@ -123,6 +123,7 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
     ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),
     ("simpler-boolean-logic", super::boolean_logic::check),
+    ("shorter-boolean-logic", super::shorter_logic::check),
     ("react-no-dropped-effect-handle", react::handles::dropped_effect_handle::check),
     ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
 ];

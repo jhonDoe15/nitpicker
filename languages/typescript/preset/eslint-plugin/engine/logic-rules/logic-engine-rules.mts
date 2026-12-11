@@ -30,4 +30,5 @@ export const LOGIC_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['no-magic-numbers', MAGIC_NUMBERS],
   ['naming-convention', NAMING_CONVENTION],
   ['simpler-boolean-logic', { needs: 'types' }],
+  ['shorter-boolean-logic', { needs: 'types' }],
 ];

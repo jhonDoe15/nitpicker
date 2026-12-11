@@ -1,0 +1,1 @@
+export function f(n: number, x: number, a: boolean, b: boolean, c: boolean) { if (n > 3 && a && n > 5) { run(); } function run() {} }

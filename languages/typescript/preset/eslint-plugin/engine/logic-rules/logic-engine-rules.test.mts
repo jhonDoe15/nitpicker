@@ -29,9 +29,12 @@ describe('logic rules on the engine', () => {
     expect(magic).toEqual({ options: '{"ignore":[1]}' });
   });
 
-  it('runs simpler-boolean-logic on the typed engine pass, fixes included', () => {
-    expect(runsOnEngine(['nitpicker/simpler-boolean-logic', 'error'])).toBe(true);
-    expect(isTypedOnEngine('nitpicker/simpler-boolean-logic')).toBe(true);
-    expect(fixesOnEngine('nitpicker/simpler-boolean-logic')).toBe(true);
-  });
+  it.each(['simpler-boolean-logic', 'shorter-boolean-logic'])(
+    'runs %s on the typed engine pass, fixes included',
+    (name) => {
+      expect(runsOnEngine([`nitpicker/${name}`, 'error'])).toBe(true);
+      expect(isTypedOnEngine(`nitpicker/${name}`)).toBe(true);
+      expect(fixesOnEngine(`nitpicker/${name}`)).toBe(true);
+    },
+  );
 });

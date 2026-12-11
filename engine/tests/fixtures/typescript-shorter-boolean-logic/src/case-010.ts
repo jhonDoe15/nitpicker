@@ -1,0 +1,1 @@
+declare function g(): boolean; export function f(n: number, x: number, a: boolean, b: boolean, c: boolean) { return (g() && a) || (g() && !a); }
