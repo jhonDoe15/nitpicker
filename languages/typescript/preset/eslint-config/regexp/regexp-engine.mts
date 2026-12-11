@@ -105,10 +105,7 @@ function declaredObjects(globals: unknown): string[] {
   ];
 }
 
-function rangeOf(range: unknown): string {
-  if (range === ALL || range === 'alphanumeric') {
-    return range === ALL ? ALL : ALPHANUMERIC;
-  }
+function spanOf(range: unknown): string {
   const characters = typeof range === 'string' ? Array.from(range) : [];
   const [low, dash, high] = characters;
   if (
@@ -120,6 +117,13 @@ function rangeOf(range: unknown): string {
     return INVALID;
   }
   return `${String(low.codePointAt(0))}-${String(high.codePointAt(0))}`;
+}
+
+function rangeOf(range: unknown): string {
+  if (range === ALL || range === 'alphanumeric') {
+    return range === ALL ? ALL : ALPHANUMERIC;
+  }
+  return spanOf(range);
 }
 
 function allowedRanges(settings: unknown): string | undefined {

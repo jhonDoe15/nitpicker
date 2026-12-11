@@ -159,6 +159,7 @@ describe('requests for plugin rules on the engine', () => {
     expect(engineSettings({ ...request, chosen: new Set(['no-octal']) })).toEqual([
       'eslint/no-octal.options=[]',
     ]);
+    expect(engineSettings({ ...request, rules: {}, chosen: new Set(['no-octal']) })).toEqual([]);
   });
 
   it('hands the lint bridge the regexp rule requests of the regexp config', () => {

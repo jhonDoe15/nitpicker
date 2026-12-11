@@ -13,7 +13,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importScans } from './import-scans.mts';
 import { scannedText, textOf } from './scanned-text.mts';
-import { IMPORT_SCANS_VARIABLE, stampOf } from './shared-scans.mts';
+import {
+  IMPORT_SCANS_VARIABLE,
+  emptyScanCache,
+  knownScans,
+  recordScans,
+  stampOf,
+} from './shared-scans.mts';
 import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 
 const ENGINE_OFF = { NITPICKER_STRUCTURE_ENGINE: 'off' };
@@ -169,5 +175,24 @@ describe('import scans', () => {
     expect(textOf(file)).toBe('text');
     expect(textOf(path.join(root, 'absent.ts'))).toBeUndefined();
     expect(() => textOf(root)).toThrow('EISDIR: illegal operation on a directory, read');
+  });
+
+  it('ignores a recorded part it cannot read', () => {
+    const folder = path.join(root, 'shared');
+    mkdirSync(path.join(folder, 'unreadable.jsonl'), { recursive: true });
+    const cache = emptyScanCache();
+
+    expect(knownScans(cache, folder).size).toBe(0);
+    expect(cache.readParts.size).toBe(0);
+  });
+
+  it('records nothing for a folder that cannot hold its parts', () => {
+    const file = written('kept.ts', "import 'kept';\n");
+    const stamp = stampOf(file);
+    const entry = { file, size: '1', mtime: stamp?.mtime, imports: ['kept'], reexports: false };
+    const cache = emptyScanCache();
+
+    expect(recordScans(cache, path.parse(root).root, [entry])).toEqual({ kind: 'outside-folder' });
+    expect([...cache.known.keys()]).toEqual([file]);
   });
 });

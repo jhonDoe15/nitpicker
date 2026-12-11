@@ -85,8 +85,8 @@ function replaceFile(temporary, target) {
 function removeStaleParts(generated) {
   for (const parts of ESLINT_REGISTRY_PART_FOLDERS) {
     const folder = path.resolve(repositoryRoot, parts);
-    const names = existsSync(folder) ? readdirSync(folder) : [];
-    for (const name of names.filter((each) => !generated.has(`${parts}/${each}`))) {
+    mkdirSync(folder, { recursive: true });
+    for (const name of readdirSync(folder).filter((each) => !generated.has(`${parts}/${each}`))) {
       rmSync(path.join(folder, name));
     }
   }

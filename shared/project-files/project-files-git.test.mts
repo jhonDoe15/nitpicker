@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureGit } from '../../core/diff/git/test-support/git-repository.mts';
 import { neutralGit } from './git-command.mts';
-import { listFolder } from './repository-listing.mts';
+import { ignoredFolders, listFolder } from './repository-listing.mts';
 import { projectFilePaths } from './project-files.mts';
 import { writeFiles } from '../../core/diff/git/test-support/fixture-files.mts';
 import {
@@ -262,6 +262,10 @@ describe('the listing of a repository in an unusual state', () => {
 
   it('lists nothing of a folder outside a repository', () => {
     expect(listFolder(outsideGit({ 'a/b.txt': '' }), 'a')).toBeUndefined();
+  });
+
+  it('lists no ignored folders outside a repository', () => {
+    expect(ignoredFolders(outsideGit({ 'a/b.txt': '' }))).toBeUndefined();
   });
 
   it('skips a registered submodule whose checkout is not a repository', () => {

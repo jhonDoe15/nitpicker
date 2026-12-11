@@ -73,10 +73,14 @@ function tsrsCompilerPath(searchFrom: string, environment: Environment): string 
     : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
 }
 
+function tsrsCompilerFor(roots: CompilerRoots): string | undefined {
+  const searchFrom = roots.apiRoot ?? roots.tool?.packageRoot ?? PACKAGE_ROOT;
+  return tsrsCompilerPath(searchFrom, roots.environment ?? {});
+}
+
 export function nativeCompilerPath(roots?: CompilerRoots): string | undefined {
   if (roots?.compiler === 'tsrs') {
-    const searchFrom = roots.apiRoot ?? roots.tool?.packageRoot ?? PACKAGE_ROOT;
-    return tsrsCompilerPath(searchFrom, roots.environment ?? {});
+    return tsrsCompilerFor(roots);
   }
   const apiRoot = roots?.apiRoot ?? installedApiRoot(roots?.tool);
   return apiRoot === undefined

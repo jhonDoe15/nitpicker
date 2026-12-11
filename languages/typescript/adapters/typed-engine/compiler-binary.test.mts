@@ -102,6 +102,10 @@ describe('the tsrs compiler binary', () => {
     expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: tsrsRoot, environment: {} })).toBe(
       executable,
     );
+    expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: tsrsRoot })).toBe(executable);
+    expect(nativeCompilerPath({ compiler: 'tsrs', tool: { packageRoot: tsrsRoot } })).toBe(
+      executable,
+    );
   });
 
   it('is the executable TSRS_BINARY names, when that file exists', () => {
@@ -114,6 +118,15 @@ describe('the tsrs compiler binary', () => {
   it('names the libc build on Linux and none elsewhere', () => {
     expect(tsrsPlatformPackage('darwin')).toBe(`@tsrs/darwin-${process.arch}`);
     expect(tsrsPlatformPackage('linux')).toMatch(/^@tsrs\/linux-\w+-(?:gnu|musl)$/u);
+  });
+
+  it('names the musl build when the C library is not glibc', () => {
+    const report = vi.spyOn(process.report, 'getReport').mockReturnValue({});
+    try {
+      expect(tsrsPlatformPackage('linux')).toBe(`@tsrs/linux-${process.arch}-musl`);
+    } finally {
+      report.mockRestore();
+    }
   });
 
   it('is the version nitpicker is tested with', () => {

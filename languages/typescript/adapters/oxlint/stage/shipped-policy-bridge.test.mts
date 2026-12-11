@@ -96,6 +96,15 @@ describe('plugins the bridge loads without the lint policy', () => {
     );
   });
 
+  it('hands over the rules when the layer variables are not set at all', async () => {
+    vi.stubEnv('NITPICKER_DIFF_ESLINT_PROJECT_LAYER', undefined);
+    vi.stubEnv('NITPICKER_DIFF_ESLINT_EXTRA_POLICY_CONFIG', undefined);
+
+    const bridged = await bridgedPlugin({ namespace: 'regexp', alias: 'r', ruleNames: [] });
+
+    expect(bridged.rules).toBe(regexpPlugin.rules);
+  });
+
   it('hands over the regexp plugin rules as the policy has them', async () => {
     const bridged = await bridgedPlugin({ namespace: 'regexp', alias: 'r', ruleNames: [] });
 

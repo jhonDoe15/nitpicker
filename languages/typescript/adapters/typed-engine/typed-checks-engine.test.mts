@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { TYPED_SERVER_VARIABLE } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { runTypedChecks } from './typed-checks.mts';
 
@@ -126,6 +127,20 @@ describe('typed checks through the engine', () => {
 
     expect(() => run({ NITPICKER_TYPED_ENGINE: 'required' })).toThrow(
       'NITPICKER_TYPED_ENGINE=required, but the engine ended with status 2: unknown check',
+    );
+  });
+
+  it('names the missing tsrs compiler when the policy asks for tsrs', () => {
+    const policy = path.join(folder, 'tsrs-policy.json');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
+    const environment = {
+      NITPICKER_TYPED_ENGINE: 'required',
+      TSRS_BINARY: path.join(folder, 'missing-tsrs'),
+      [HEAD_POLICY_ENV]: policy,
+    };
+
+    expect(() => run(environment)).toThrow(
+      'NITPICKER_TYPED_ENGINE=required, but there is no tsrs compiler',
     );
   });
 });

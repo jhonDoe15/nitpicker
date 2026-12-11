@@ -45,7 +45,7 @@ export function directiveChunks(intervals: readonly DisableInterval[]): Chunk[] 
   const chunks: number[][] = [];
   for (const [index, interval] of intervals.entries()) {
     const last = chunks.at(-1);
-    const previous = last === undefined ? undefined : intervals[last[0] ?? 0];
+    const previous = intervals[index - 1];
     if (
       last !== undefined &&
       previous !== undefined &&
