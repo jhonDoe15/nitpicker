@@ -5,6 +5,7 @@ import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import {
   mutationCheckerConfig,
+  strykerNativePreviewLoads,
   mutationCheckerEngine,
   mutationTypecheck,
   nativeCheckerRuntime,
@@ -108,14 +109,24 @@ describe('native mutation checker selection', () => {
   };
 
   it('switches on the native preview without dropping other checker options', () => {
-    expect(mutationCheckerConfig(config, { baselineErrors: false, native: true })).toEqual({
+    expect(mutationCheckerConfig(config, { baselineErrors: false, native: true }, true)).toEqual({
       ...config,
       typescriptChecker: {
         prioritizePerformanceOverAccuracy: false,
         experimentalNativePreview: true,
       },
     });
-    expect(mutationCheckerConfig(config, { baselineErrors: false, native: false })).toBe(config);
+    expect(mutationCheckerConfig(config, { baselineErrors: false, native: false }, true)).toBe(
+      config,
+    );
+  });
+
+  it('keeps the TypeScript 6 checker when the installed compiler lacks the entry Stryker loads', () => {
+    expect(mutationCheckerConfig(config, { baselineErrors: false, native: true }, false)).toBe(
+      config,
+    );
+    expect(strykerNativePreviewLoads('@typescript/native/sync')).toBe(true);
+    expect(strykerNativePreviewLoads('@typescript/native/missing-entry')).toBe(false);
   });
 
   it.each([true, false])(

@@ -23,6 +23,17 @@ const PROBE_CONFIG = '.nitpicker-diff-tsconfig.stryker-probe.json';
 
 const PROBE_OPTIONS = { noEmit: true, incremental: false };
 
+const STRYKER_NATIVE_ENTRY = '@typescript/native/unstable/sync';
+
+export function strykerNativePreviewLoads(entry: string = STRYKER_NATIVE_ENTRY): boolean {
+  try {
+    import.meta.resolve(entry);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function nativeCheckerRuntime(
   engine: string,
   versions: Readonly<Record<string, string | undefined>> = process.versions,
@@ -98,6 +109,7 @@ export async function mutationTypecheck({
 export function mutationCheckerConfig(
   config: StrykerConfig,
   { baselineErrors, native }: { readonly baselineErrors: boolean; readonly native: boolean },
+  previewLoads: boolean = strykerNativePreviewLoads(),
 ): StrykerConfig {
   if (baselineErrors) {
     return {
@@ -109,7 +121,7 @@ export function mutationCheckerConfig(
       ],
     };
   }
-  return native
+  return native && previewLoads
     ? {
         ...config,
         typescriptChecker: {
