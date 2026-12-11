@@ -89,5 +89,6 @@
 ["uses-library-bounded-unsafe/u/Unchecked.java", 8, 14, "Cast to wildcard type unsafe: lib5.Obs<? super java.lang.Enum> because of impossible type argument 0 with implicit upper bound java.lang.Enum<T>"],
 ["uses-library-bounded-unsafe/u/V.java", 8, 11, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"],
 ["uses-library-bounded-unsafe/u/V.java", 9, 11, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"],
-["uses-library-bounded-unsafe/u/W.java", 10, 24, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"]
+["uses-library-bounded-unsafe/u/W.java", 10, 24, "Cast to wildcard type unsafe: lib5.Gen<? super lib5.Base<?>> because of impossible type argument 0 with implicit upper bound lib5.Base<T>"],
+["uses-library-self-bound/u/Control.java", 5, 18, "Cast to wildcard type unsafe: lib6.Box<? super V> because of type argument 0 with implicit upper bound java.lang.Number"]
 ]
