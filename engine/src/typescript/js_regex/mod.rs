@@ -1,10 +1,10 @@
 //! JavaScript's `RegExp.prototype.test`: the pattern is parsed by oxc's regular
 //! expression parser and matched by backtracking, over UTF-16 code units, or code points with `u` or `v`, as the
 //! specification matches. A pattern this matcher does not cover, or a match that runs too long, answers `None`.
-mod characters;
+pub mod characters;
 mod compile;
 mod matcher;
-mod sets;
+pub mod sets;
 #[cfg(test)]
 mod tests;
 

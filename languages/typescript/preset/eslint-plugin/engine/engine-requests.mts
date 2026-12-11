@@ -1,6 +1,12 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 
+export {
+  ENGINE_REGEXP_RULES,
+  isRegexpRuleOnEngine,
+  regexpSettings,
+} from '../../eslint-config/regexp/regexp-engine.mts';
+
 type Asked = readonly (readonly [string, string])[] | undefined;
 
 export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
