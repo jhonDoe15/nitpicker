@@ -1,9 +1,16 @@
+import { ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import {
+  installShutdownHandlers,
+  signalChildProcess,
+  trackChild,
+  untrackChild,
+} from './children.mts';
 import { type RunningTask, startHostedTask } from './host-pool.mts';
 
 type Outcome = {
@@ -38,6 +45,31 @@ const exitRunner = script(
 );
 
 const plainScript = script('plain.mjs', 'export const value = 1;');
+
+const hostStderrRunner = script(
+  'host-stderr-runner.mjs',
+  `import { writeSync } from 'node:fs';
+export async function hostedRun() {
+  let left = 3 * 600 * 1024;
+  while (left > 0) {
+    try {
+      left -= writeSync(2, 'x'.repeat(Math.min(left, 64 * 1024)));
+    } catch {}
+  }
+  process.exit(9);
+}
+`,
+);
+
+const garbledStatusRunner = script(
+  'garbled-status-runner.mjs',
+  `import { writeSync } from 'node:fs';
+export async function hostedRun() {
+  writeSync(3, 'not a status\\n');
+  return 0;
+}
+`,
+);
 
 const sleepRunner = script(
   'sleep-runner.mjs',
@@ -75,6 +107,73 @@ async function runHosted(
 
 afterAll(() => {
   rmSync(directory, { recursive: true, force: true });
+});
+
+const signalOf: (text: string) => NodeJS.Signals = JSON.parse;
+
+async function startedChild(script: string): Promise<ChildProcess> {
+  const child = spawn('sh', ['-c', script], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  await once(child.stdout, 'data');
+  return child;
+}
+
+function added<T>(before: readonly T[], after: readonly T[]): readonly T[] {
+  return after.filter((listener) => !before.includes(listener));
+}
+
+describe('analyzer child processes', () => {
+  it('leaves a child that never started alone', () => {
+    expect(signalChildProcess(new ChildProcess(), 'SIGTERM')).toBeUndefined();
+  });
+
+  it('reports a signal that neither the process group nor the child accepts', async () => {
+    const child = await startedChild('echo ready; exec sleep 30');
+    const failure = signalChildProcess(child, signalOf('"SIGBOGUS"'));
+    child.kill('SIGKILL');
+    await once(child, 'exit');
+
+    expect(failure?.kind).toBe('signal-failed');
+    expect(failure?.error).toBeInstanceOf(TypeError);
+  });
+
+  it('stops tracked children on the first shutdown signal and kills those that stay', async () => {
+    const child = await startedChild('trap "" TERM; echo ready; exec sleep 30');
+    trackChild(child);
+    const controller = new AbortController();
+    const interruptsBefore = process.listeners('SIGINT');
+    const terminationsBefore = process.listeners('SIGTERM');
+    installShutdownHandlers(controller, { forceKillDelayMs: 50 });
+    const interrupts = added(interruptsBefore, process.listeners('SIGINT'));
+    const terminations = added(terminationsBefore, process.listeners('SIGTERM'));
+    const exited = once(child, 'exit');
+    try {
+      for (const listener of [...terminations, ...terminations]) {
+        listener('SIGTERM');
+      }
+      const closed: unknown[] = await exited;
+      const [status, signal] = closed;
+
+      expect([status, signal, controller.signal.aborted, process.exitCode]).toEqual([
+        null,
+        'SIGKILL',
+        true,
+        2,
+      ]);
+      expect([interrupts.length, terminations.length]).toEqual([1, 1]);
+    } finally {
+      process.exitCode = undefined;
+      untrackChild(child);
+      for (const listener of interrupts) {
+        process.off('SIGINT', listener);
+      }
+      for (const listener of terminations) {
+        process.off('SIGTERM', listener);
+      }
+    }
+  });
 });
 
 describe('analyzer host pool', () => {
@@ -143,5 +242,40 @@ describe('analyzer host pool', () => {
       stdout: '',
       stderr: '',
     });
+  });
+
+  it('runs a task without a working directory in the current one', async () => {
+    const stdoutFile = emptyStdoutFile();
+    const run = startHostedTask(
+      {
+        command: process.execPath,
+        args: [exitRunner],
+        env: { PATH: process.env['PATH'], NODE_OPTIONS: '--no-warnings' },
+      },
+      stdoutFile,
+    );
+
+    expect(await outcomeOf(run, stdoutFile)).toEqual({
+      status: 7,
+      signal: undefined,
+      stdout: '',
+      stderr: '',
+    });
+  });
+
+  it('keeps only the first mebibyte of what the host writes to its error output', async () => {
+    const outcome = await runHosted([hostStderrRunner]);
+    const mebibyte = 1024 * 1024;
+
+    expect(outcome.status).toBe(9);
+    expect(/^x+$/u.test(outcome.stderr)).toBe(true);
+    expect(outcome.stderr.length).toBeGreaterThanOrEqual(mebibyte);
+    expect(outcome.stderr.length).toBeLessThan(3 * 600 * 1024);
+  });
+
+  it('settles a task whose host reports an unreadable status without a status', async () => {
+    const outcome = await runHosted([garbledStatusRunner]);
+
+    expect(outcome).toEqual({ status: undefined, signal: undefined, stdout: '', stderr: '' });
   });
 });

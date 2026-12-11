@@ -43,7 +43,7 @@
       "core/diff/execution/analyzer-scheduler.mts",
       "core/diff/execution/processes/analyzer-host.mts",
       "core/reference/generate.mts",
-      "core/reference/engine/engine-descriptions.mts",
+      "core/reference/engine/write-engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
       "core/projects/run/execution/workers/test-support/echo-worker.mts",

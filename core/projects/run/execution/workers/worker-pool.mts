@@ -85,11 +85,11 @@ function asksToRetire(resultFile: string): boolean {
   return 'result' in read && fieldOf(read.result, 'retire') === true;
 }
 
-function finishJob(worker: Worker, settled: Settled): void {
-  const job = worker.active;
-  if (job === undefined) {
-    return;
-  }
+function activeOf(worker: Worker): readonly ActiveJob[] {
+  return worker.active === undefined ? [] : [worker.active];
+}
+
+function finishJob(worker: Worker, job: ActiveJob, settled: Settled): void {
   worker.active = undefined;
   clearTimeout(job.timer);
   for (const name of STREAM_NAMES) {
@@ -124,7 +124,7 @@ function onStream(worker: Worker, name: StreamName, chunk: Buffer): void {
   }
   job.ended.add(name);
   if (job.ended.size === STREAM_NAMES.length) {
-    finishJob(worker, settledOf(job.resultFile, 'the end of the job'));
+    finishJob(worker, job, settledOf(job.resultFile, 'the end of the job'));
   }
 }
 
@@ -134,14 +134,12 @@ function onClose(worker: Worker, ending: string): void {
   for (const timer of worker.stopTimers) {
     clearTimeout(timer);
   }
-  const job = worker.active;
-  if (job === undefined) {
-    return;
+  for (const job of activeOf(worker)) {
+    for (const name of STREAM_NAMES) {
+      worker.streams[name].flush(keeper(job, name));
+    }
+    finishJob(worker, job, settledOf(job.resultFile, ending));
   }
-  for (const name of STREAM_NAMES) {
-    worker.streams[name].flush(keeper(job, name));
-  }
-  finishJob(worker, settledOf(job.resultFile, ending));
 }
 
 function startWorker(options: WorkerPoolOptions, closed: (worker: Worker) => void): Worker {
@@ -166,7 +164,9 @@ function startWorker(options: WorkerPoolOptions, closed: (worker: Worker) => voi
   });
   child.on('error', (error) => {
     worker.alive = false;
-    finishJob(worker, { exitCode: 2, error: error.message });
+    for (const job of activeOf(worker)) {
+      finishJob(worker, job, { exitCode: 2, error: error.message });
+    }
   });
   child.stdin.on('error', discard);
   child.stdout.on('data', (chunk: Buffer) => {

@@ -1,7 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { PassThrough, Readable, Writable } from 'node:stream';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { type JobStreams, workerStreamsOf, workOnJobs } from '../../../../project-job.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { JOB_END_MARKER, JOB_START_MARKER, jobStream } from './job-streams.mts';
 import { startWorkerPool } from './worker-pool.mts';
 
@@ -68,6 +71,22 @@ describe('project worker pool', () => {
     expect(heavy.exitCode).toBe(0);
     expect(nextPid).not.toBe(heavyPid);
   });
+
+  it('starts a new worker when an idle one has exited', async () => {
+    const workers = pool();
+    const left = await workers.run(launchOf('leave'));
+    const [, leftPid] = left.stdout.split(' in ');
+    process.kill(Number(leftPid), 'SIGKILL');
+    await vi.waitFor(() => {
+      expect(() => process.kill(Number(leftPid), 0)).toThrow('kill ESRCH');
+    });
+    const next = await workers.run(launchOf('after'));
+    await workers.close();
+
+    const [, nextPid] = next.stdout.split(' in ');
+    expect(next.exitCode).toBe(0);
+    expect(nextPid).not.toBe(leftPid);
+  });
 });
 
 function collected() {
@@ -106,5 +125,83 @@ describe('job output streams', () => {
     expect(stream.push('cannot load module\n')).toBe(false);
     stream.flush();
     expect(stream.text()).toBe('cannot load module\n');
+  });
+});
+
+function jobLine(name: string): string {
+  return `${JSON.stringify({
+    input: {
+      arguments_: [],
+      environment: {},
+      interactive: false,
+      workingDirectory: path.join(root, 'missing'),
+    },
+    options: {},
+    extraCli: {},
+    resultFile: path.join(root, `${name}.json`),
+  })}\n`;
+}
+
+async function workedOn(
+  lines: readonly string[],
+  streams: Pick<JobStreams, 'stdout' | 'stderr'>,
+): Promise<string> {
+  const progressFile = path.join(root, 'progress');
+  const progressDescriptor = openSync(progressFile, 'w');
+  try {
+    await workOnJobs({ input: Readable.from(lines), ...streams, progressDescriptor }, {});
+  } finally {
+    closeSync(progressDescriptor);
+  }
+  return readFileSync(progressFile, 'utf8');
+}
+
+function collector(): { readonly stream: PassThrough; readonly text: () => string } {
+  const stream = new PassThrough();
+  const chunks: Buffer[] = [];
+  stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+  return { stream, text: () => Buffer.concat(chunks).toString('utf8') };
+}
+
+describe('project job loop', () => {
+  it('marks each job on every stream and records a job that failed', async () => {
+    const stdout = collector();
+    const stderr = collector();
+
+    const progress = await workedOn(['\n', jobLine('failing')], {
+      stdout: stdout.stream,
+      stderr: stderr.stream,
+    });
+
+    const marked = `${JOB_START_MARKER}${JOB_END_MARKER}`;
+    expect([progress, stdout.text(), stderr.text()]).toEqual([marked, marked, marked]);
+    const result: unknown = JSON.parse(readFileSync(path.join(root, 'failing.json'), 'utf8'));
+    expect([typeof fieldOf(result, 'error'), fieldOf(result, 'retire')]).toEqual(['string', false]);
+  });
+
+  it('reads jobs from the worker input and reports progress on descriptor 3', () => {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const stderr = new PassThrough();
+
+    expect(workerStreamsOf({ stdin, stdout, stderr })).toEqual({
+      input: stdin,
+      stdout,
+      stderr,
+      progressDescriptor: 3,
+    });
+  });
+
+  it('stops when a job stream refuses the job marker', async () => {
+    const stdout = new Writable({
+      write: (_chunk, _encoding, callback) => {
+        callback(new Error('stream closed'));
+      },
+    });
+    stdout.on('error', () => undefined);
+
+    await expect(
+      workedOn([jobLine('refused')], { stdout, stderr: new PassThrough() }),
+    ).rejects.toThrow('stream closed');
   });
 });
