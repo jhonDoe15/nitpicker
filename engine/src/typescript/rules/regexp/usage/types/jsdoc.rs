@@ -22,6 +22,7 @@ pub struct Tag {
 
 pub struct Doc {
     pub tags: Vec<Tag>,
+    unsure: bool,
 }
 
 /// A type text as the tracker reads it: `None` for no type, `Err` where the engine cannot read it as the plugin does.
@@ -77,7 +78,7 @@ impl Comments<'_> {
                 Before::Paren(start) | Before::Comment(start, false) => at = start,
                 Before::Comment(start, true) => {
                     let value = &self.text[start as usize + 2..at_end(self.text, start)];
-                    return value.starts_with('*').then(|| value.to_string());
+                    return (value.starts_with('*') && !value.starts_with("**")).then(|| value.to_string());
                 }
                 Before::Keyword(..) | Before::Other => return None,
             }
@@ -103,8 +104,11 @@ fn at_end(text: &str, start: u32) -> usize {
 }
 
 /// The tags of a block's value, a tag being a line that starts with `@` once its `*` is taken off.
+/// A block with a fenced code part, or a tag whose type or name may follow on the next line, reads as unsure: every tag
+/// in it then has a type the engine does not read.
 pub fn parse(value: &str) -> Doc {
     let mut tags = Vec::new();
+    let mut unsure = value.contains("```");
     for line in value.lines() {
         let line = line.trim_start_matches(is_space);
         let line = line.strip_prefix('*').unwrap_or(line).trim_start_matches(is_space);
@@ -121,9 +125,15 @@ pub fn parse(value: &str) -> Doc {
                 None => kind = Some("{".to_string()),
             }
         }
+        unsure |= rest.is_empty() && TAGS.iter().any(|(_, names)| names.contains(&tag.as_str()));
         tags.push(Tag { tag, kind, name: name(rest) });
     }
-    Doc { tags }
+    if unsure {
+        for tag in &mut tags {
+            tag.kind = Some("{".to_string());
+        }
+    }
+    Doc { tags, unsure }
 }
 
 /// The text inside balanced braces at the start, `None` when they do not close on the line.
@@ -173,7 +183,8 @@ impl Doc {
             let parts: Vec<String> = tag.name.split('.').map(String::from).collect();
             add(&mut roots, &parts, tag);
         }
-        get(&roots, path)
+        let unsure = self.tags.iter().find(|tag| self.unsure && Self::names("param").contains(&tag.tag.as_str()));
+        get(&roots, path).or(unsure)
     }
 }
 
