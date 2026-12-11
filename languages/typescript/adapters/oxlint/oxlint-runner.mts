@@ -28,7 +28,8 @@ import {
   nativeRuleIndex,
   OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
-  rejectedBridgeRules,
+  type RejectedAttempt,
+  rejectedAttempt,
   translatePlan,
 } from './oxlint-translation.mts';
 import {
@@ -64,7 +65,7 @@ type AttemptContext = LintTiming & {
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
 
-type Outcome = Accepted | { readonly results: undefined; readonly bridge: readonly string[] };
+type Outcome = Accepted | RejectedAttempt;
 
 const PLAN_PATH = fileURLToPath(checkoutModuleUrl(new URL('oxlint-plan.mjs', import.meta.url)));
 const MAX_CONFIGURATION_ATTEMPTS = 20;
@@ -220,10 +221,7 @@ async function lintAttempt({
   try {
     checkNativeConfigs({ stage, configs, sampleFile, environment: listedEnvironment, ...run });
   } catch (error) {
-    return {
-      results: undefined,
-      bridge: rejectedBridgeRules(error, translation.ruleNames, bridgedRules),
-    };
+    return rejectedAttempt(error, translation.ruleNames, bridgedRules);
   }
   const naming = namingOf(plan, translation.ruleNames, neutralized);
   return lintBesideResidual({
@@ -258,16 +256,16 @@ async function lintBesideResidual({
   readonly spawnReport?: ReportSpawner;
 }): Promise<Outcome> {
   const [linted, residualOutcome] = await settledBeside(() => lintConfigs(run), residual, run);
-  const bridge =
+  const rejected =
     linted.status === 'rejected'
-      ? rejectedBridgeRules(linted.reason, translation.ruleNames, bridgedRules)
-      : [];
+      ? rejectedAttempt(linted.reason, translation.ruleNames, bridgedRules)
+      : undefined;
   if (residualOutcome.status === 'rejected') {
     throw residualOutcome.reason;
   }
-  return linted.status === 'rejected'
-    ? { results: undefined, bridge }
-    : { results: linted.value, residual: residualOutcome.value };
+  return linted.status === 'fulfilled'
+    ? { results: linted.value, residual: residualOutcome.value }
+    : { results: undefined, bridge: rejected?.bridge ?? [] };
 }
 
 function checkNativeConfigs({

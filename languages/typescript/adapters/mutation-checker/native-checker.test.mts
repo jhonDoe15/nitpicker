@@ -134,7 +134,9 @@ describe('native mutation checker selection', () => {
   it.each([true, false])(
     'keeps the baseline-aware checker for projects with type errors (native probe: %s)',
     (native) => {
-      expect(mutationCheckerConfig(config, { baselineErrors: true, native })).toEqual({
+      expect(
+        mutationCheckerConfig(config, { baselineErrors: true, native, previewLoads: true }),
+      ).toEqual({
         ...config,
         checkers: ['nitpicker-typescript'],
         plugins: [
