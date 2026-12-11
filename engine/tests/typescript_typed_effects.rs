@@ -21,6 +21,7 @@ const RESOLVERS: [&str; 1] = ["no-query-per-parent"];
 const LOCATOR: [&str; 1] = ["no-service-locator"];
 const PRESENCE: [&str; 1] = ["no-presence-truthiness"];
 const CYCLIC: [&str; 1] = ["no-unguarded-cyclic-recursion"];
+const DECIDED: [&str; 1] = ["no-decided-condition"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -230,6 +231,11 @@ fn files_after_some_without_test_sources_still_read_them() {
     };
     assert!(!after(&expected).is_empty());
     assert_eq!(after(&rows), after(&expected));
+}
+
+#[test]
+fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-decided", &DECIDED);
 }
 
 #[test]

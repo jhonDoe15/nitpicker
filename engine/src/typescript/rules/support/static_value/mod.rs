@@ -1,15 +1,16 @@
 //! `getStaticValue` of `@eslint-community/eslint-utils`: the value an expression has whatever runs, found from
-//! literals, operators, templates and the constants they name. The values are the primitives, arrays and plain
-//! objects built from them, regular expressions and the `String`, `Number` and `Boolean` functions; an expression
-//! whose value is anything else, such as another global object or a function of the file, has no static value here.
-mod coerce;
-#[cfg(test)]
-mod tests;
+//! literals, operators, templates, the calls eslint-utils allows and the constants they name. The values are the
+//! primitives, arrays and plain objects built from them, regular expressions and the `String`, `Number` and `Boolean`
+//! functions; an expression whose value is anything else, such as another global object, has no static value here.
+pub mod calls;
+pub mod coerce;
+#[cfg(test)] mod tests;
 
 use super::scope::{DefKind, Scopes};
 use super::view::{Node, Value};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
-use coerce::{int32, less_than, loosely_equal, number_of, primitive, strictly_equal, string_of, truthy, type_of};
+pub(crate) use coerce::{less_than, string_of, type_of};
+use coerce::{int32, loosely_equal, number_of, primitive, strictly_equal, truthy};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
@@ -68,7 +69,7 @@ fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         "BinaryExpression" => plain(binary(&node.text("operator")?, &value(node.node("left"))?, &value(node.node("right"))?)?),
         "MemberExpression" => member(scopes, node, depth),
         "CallExpression" => call(scopes, node, depth),
-        _ => None,
+        _ => calls::other(scopes, node, depth),
     }
 }
 
@@ -77,7 +78,7 @@ fn literal(node: Node) -> Option<Js> {
         return if node.is_null_value() { None } else { node.text("raw").map(|raw| Js::Regex(raw.into_owned())) };
     }
     if node.has("bigint") {
-        return None;
+        return calls::unsure();
     }
     Some(match node.get("value") {
         Value::Null => Js::Null,
@@ -229,7 +230,7 @@ fn member(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         return Some((Js::Undefined, true));
     }
     let key = property_key(scopes, node, property, depth)?;
-    Some((property_of(&object, &key)?, false))
+    Some((property_of(&object, &key).or_else(|| calls::property(&object, &key))?, false))
 }
 
 fn property_of(object: &Js, key: &str) -> Option<Js> {
@@ -254,9 +255,7 @@ fn property_of(object: &Js, key: &str) -> Option<Js> {
 fn call(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
     let arguments = elements(scopes, &node.nodes("arguments").into_iter().map(Some).collect::<Vec<_>>(), depth)?;
     let callee = node.node("callee")?;
-    if callee.is("MemberExpression") {
-        return None;
-    }
+    if callee.is("MemberExpression") { return calls::method(scopes, node, callee, &arguments, depth); }
     let (function, _) = evaluate(scopes, callee, depth + 1)?;
     if matches!(function, Js::Undefined | Js::Null) && node.flag("optional") {
         return Some((Js::Undefined, true));
@@ -266,7 +265,7 @@ fn call(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         Js::Function("String") => Js::Str(first.map_or(Some(String::new()), |value| string_of(&primitive(value)?))?),
         Js::Function("Number") => Js::Num(first.map_or(Some(0.0), number_of)?),
         Js::Function("Boolean") => Js::Bool(first.is_some_and(truthy)),
-        _ => return None,
+        _ => return calls::unsure(),
     };
     Some((found, false))
 }
@@ -284,7 +283,7 @@ fn identifier(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             "String" => Some(Js::Function("String")),
             "Number" => Some(Js::Function("Number")),
             "Boolean" => Some(Js::Function("Boolean")),
-            _ => None,
+            other => calls::builtin(node, other),
         };
     };
     let definitions = scopes.defs(symbol);

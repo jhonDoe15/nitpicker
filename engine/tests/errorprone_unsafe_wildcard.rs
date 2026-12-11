@@ -134,6 +134,17 @@ fn unsafe_wildcard_follows_interface_methods_of_the_class_path() {
     let _ = std::fs::remove_dir_all(&library);
 }
 
+/// Class path sites Error Prone never reports however they are met: a `? super` in a bound of a method's type variable
+/// that names the variable itself (`<T extends Prov<? super T, C>>`, a static interface method or a protected method),
+/// and `? super B` against the bound B itself. A file that writes `? super L` where L is a class its parameter's bound
+/// is no subtype of is answered too. Only the file that passes `null` for a `Box<? super V>` goes back.
+#[test]
+fn unsafe_wildcard_answers_self_bounds_and_lower_bounds_that_keep_the_bound() {
+    let library = compiled("self-bound", &fixture("library-self-bound"));
+    check("uses-library-self-bound", Some(&library), &["u/Control.java"]);
+    let _ = std::fs::remove_dir_all(&library);
+}
+
 fn run_files(case: &str, files: &[(&str, &str)]) -> (Vec<Row>, Vec<String>) {
     let dir = std::env::temp_dir().join(format!("nitpicker-engine-wildcards-{}-{case}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("folder");

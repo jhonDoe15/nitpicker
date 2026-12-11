@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import regexp from 'eslint-plugin-regexp';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, fieldsOf, listOf } from '../../../../../shared/values/readers.mts';
+import { regexpPlugin } from '../../../preset/eslint-config/regexp/regexp-plugin.mts';
 import { nitpickerRules } from '../../../preset/eslint-plugin/index.mts';
 import { ENGINE_PLUGIN_RULES } from '../../../preset/eslint-plugin/engine/engine-rules.mts';
 import type { Translation } from '../plan/oxlint-shapes.mts';
@@ -20,7 +20,7 @@ const SHIPPED_POLICIES = [
 ];
 const DIRECT_PLUGINS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   ['nitpicker', nitpickerRules],
-  ['regexp', regexp],
+  ['regexp', regexpPlugin],
 ]);
 const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-shipped-bridge-'));
 mkdirSync(path.join(stage, '.nitpicker-oxlint'));
@@ -99,7 +99,7 @@ describe('plugins the bridge loads without the lint policy', () => {
   it('hands over the regexp plugin rules as the policy has them', async () => {
     const bridged = await bridgedPlugin({ namespace: 'regexp', alias: 'r', ruleNames: [] });
 
-    expect(bridged.rules).toBe(regexp.rules);
+    expect(bridged.rules).toBe(regexpPlugin.rules);
   });
 });
 

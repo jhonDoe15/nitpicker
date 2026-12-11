@@ -1,0 +1,290 @@
+{
+ "default": {
+  "no-octal": [],
+  "no-restricted-syntax": [
+   {
+    "selector": "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
+    "message": "Do not assert with `as`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source. `as const` is allowed."
+   },
+   {
+    "selector": "TSTypeAssertion",
+    "message": "Do not assert with `<Type>value`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source."
+   },
+   {
+    "selector": "ForStatement",
+    "message": "for...of is the only loop; iterate the items with for...of."
+   },
+   {
+    "selector": "ForInStatement",
+    "message": "for...of is the only loop; iterate the items with for...of."
+   },
+   {
+    "selector": "WhileStatement",
+    "message": "for...of is the only loop; iterate the items with for...of."
+   },
+   {
+    "selector": "DoWhileStatement",
+    "message": "for...of is the only loop; iterate the items with for...of."
+   },
+   {
+    "selector": "CallExpression[callee.property.name='forEach']",
+    "message": "Use a for...of loop instead of forEach."
+   },
+   {
+    "selector": "CallExpression[callee.name='expect'][arguments.0.type='Literal']",
+    "message": "A literal passed to `expect` can never fail. Pass the value the code under test returns."
+   },
+   {
+    "selector": "CallExpression[callee.object.name='expect'][callee.property.name='soft'][arguments.0.type='Literal']",
+    "message": "A literal passed to `expect.soft` can never fail. Pass the value the code under test returns."
+   },
+   {
+    "selector": "Identifier[name=/^(?:__stryker|STRYKER_|activeMutant$)/]",
+    "message": "A test must not look at the mutation harness (`__stryker__`, `STRYKER_*`, `activeMutant`): a test that behaves differently under mutation hides every mutant. Test the behaviour only."
+   },
+   {
+    "selector": "Literal[value=/__stryker|STRYKER_|activeMutant/]",
+    "message": "A test must not look at the mutation harness (`__stryker__`, `STRYKER_*`, `activeMutant`): a test that behaves differently under mutation hides every mutant. Test the behaviour only."
+   },
+   {
+    "selector": "TemplateElement[value.raw=/__stryker|STRYKER_|activeMutant/]",
+    "message": "A test must not look at the mutation harness (`__stryker__`, `STRYKER_*`, `activeMutant`): a test that behaves differently under mutation hides every mutant. Test the behaviour only."
+   },
+   {
+    "selector": "CallExpression[callee.object.name='Reflect'][arguments.0.name=/^(?:globalThis|global|window|self)$/]",
+    "message": "Read a global by its name (`globalThis.name`) so the test shows which global it depends on."
+   },
+   {
+    "selector": "MemberExpression[computed=true][object.name=/^(?:globalThis|global|window|self)$/][property.type!='Literal']",
+    "message": "Read a global by its name (`globalThis.name`) so the test shows which global it depends on."
+   },
+   {
+    "selector": "TSAnyKeyword",
+    "message": "Use `unknown` and parse it into a specific type at the boundary with zod, or write the specific type."
+   },
+   {
+    "selector": "TSNonNullExpression",
+    "message": "Do not use the non-null assertion `!`. Check for `undefined` and return early, or make the type non-optional at its source."
+   },
+   {
+    "selector": "TSEnumDeclaration",
+    "message": "Do not declare an `enum`. Use a union of string literals: `type Mode = 'read' | 'write'`."
+   },
+   {
+    "selector": "TSModuleDeclaration[kind=/^(namespace|module)$/][id.type='Identifier']",
+    "message": "Do not declare a `namespace`. Put the declarations in their own module and use named exports."
+   },
+   {
+    "selector": "ClassDeclaration:not([superClass.name=/Error$/]):not([superClass.property.name=/Error$/]), ClassExpression:not([superClass.name=/Error$/]):not([superClass.property.name=/Error$/])",
+    "message": "Classes are only for `Error` subclasses (`class NameError extends Error`). Use a `type` for data and `function` declarations for behavior; construct dependencies in the composition root."
+   },
+   {
+    "selector": "VariableDeclarator[id.type='Identifier'] > ArrowFunctionExpression.init",
+    "message": "Declare named functions with the `function` keyword (`function name() {}`). Arrow functions are only for inline callbacks."
+   },
+   {
+    "selector": "VariableDeclarator[id.type='Identifier'] > FunctionExpression.init",
+    "message": "Declare named functions with the `function` keyword (`function name() {}`), not a function expression assigned to a variable."
+   },
+   {
+    "selector": "IfStatement[alternate] > BlockStatement.consequent > ReturnStatement:last-child",
+    "message": "Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` block."
+   },
+   {
+    "selector": "IfStatement[alternate] > ReturnStatement.consequent",
+    "message": "Return early instead of using `else` after `return`: remove the `else` and put the remaining code after the `if` statement."
+   },
+   {
+    "selector": "ConditionalExpression > ConditionalExpression",
+    "message": "Do not nest ternaries. Use early returns, a lookup object keyed by the value, or one `const` per branch."
+   },
+   {
+    "selector": "TSInterfaceDeclaration:not(:matches(TSModuleDeclaration[declare=true][id.type='Literal'], TSModuleDeclaration[declare=true][kind='global']) TSInterfaceDeclaration):not(Program:not(:has(> ImportDeclaration, > ExportNamedDeclaration, > ExportDefaultDeclaration, > ExportAllDeclaration, > TSExportAssignment)) > TSInterfaceDeclaration)",
+    "message": "Use a `type` instead of an `interface`: `type Shape = { size: number }`. Only a `declare module` or `declare global` augmentation, or a global declaration file without imports or exports, may declare an `interface`."
+   },
+   {
+    "selector": "ExportAllDeclaration",
+    "message": "List the public names: `export { name } from './module.js'`. `export *` makes every internal export public. An exception fits only when it is deliberate."
+   },
+   {
+    "selector": "ExpressionStatement > AwaitExpression > CallExpression[callee.object.name='Promise'][callee.property.name='allSettled']",
+    "message": "Promise.allSettled with its result dropped hides every rejection. Read the results and handle the rejected ones, or use Promise.all to fail on the first rejection."
+   },
+   {
+    "selector": "NewExpression[callee.name='Promise'] > ArrowFunctionExpression[body.type='CallExpression'][body.callee.name='resolve'], NewExpression[callee.name='Promise'] > :matches(ArrowFunctionExpression, FunctionExpression) > BlockStatement[body.length=1] > ExpressionStatement > CallExpression[callee.name='resolve']",
+    "message": "Do not wrap a value in `new Promise`. Return it from an async function, or use `Promise.resolve(value)`; `new Promise` is for callback APIs."
+   },
+   "Identifier[name.length>18]",
+   {
+    "selector": "Literal[value>100]",
+    "message": "probe Literal[value>100]"
+   },
+   {
+    "selector": "Literal[value<=2]",
+    "message": "probe Literal[value<=2]"
+   },
+   "Literal[raw=/^0x/i]",
+   {
+    "selector": "CallExpression[arguments.length=0]",
+    "message": "probe CallExpression[arguments.length=0]"
+   },
+   {
+    "selector": "CallExpression > MemberExpression.callee",
+    "message": "probe CallExpression > MemberExpression.callee"
+   },
+   "BinaryExpression ~ *",
+   {
+    "selector": "VariableDeclaration + ExpressionStatement",
+    "message": "probe VariableDeclaration + ExpressionStatement"
+   },
+   {
+    "selector": "ExpressionStatement:first-child",
+    "message": "probe ExpressionStatement:first-child"
+   },
+   "ReturnStatement:nth-child(2)",
+   {
+    "selector": "Property:nth-last-child(1)",
+    "message": "probe Property:nth-last-child(1)"
+   },
+   {
+    "selector": ":function",
+    "message": "probe :function"
+   },
+   ":statement",
+   {
+    "selector": ":declaration",
+    "message": "probe :declaration"
+   },
+   {
+    "selector": "ReturnStatement > :expression",
+    "message": "probe ReturnStatement > :expression"
+   },
+   "AssignmentExpression > :pattern.left",
+   {
+    "selector": "MetaProperty > :expression",
+    "message": "probe MetaProperty > :expression"
+   },
+   {
+    "selector": "Identifier:not([name=/^[a-z]/])",
+    "message": "probe Identifier:not([name=/^[a-z]/])"
+   },
+   "Program > :matches(FunctionDeclaration, ClassDeclaration)",
+   {
+    "selector": "FunctionDeclaration:has(ThrowStatement)",
+    "message": "probe FunctionDeclaration:has(ThrowStatement)"
+   },
+   {
+    "selector": "BlockStatement:has(> ReturnStatement, > ThrowStatement)",
+    "message": "probe BlockStatement:has(> ReturnStatement, > ThrowStatement)"
+   },
+   "IfStatement[test.type=\"BinaryExpression\"][test.operator!=\"===\"]",
+   {
+    "selector": "[computed=true]",
+    "message": "probe [computed=true]"
+   },
+   {
+    "selector": "Literal[value=type(string)]",
+    "message": "probe Literal[value=type(string)]"
+   },
+   "TemplateLiteral > Literal[value!=type(number)]",
+   {
+    "selector": "TemplateElement[value.cooked=/\\n/]",
+    "message": "probe TemplateElement[value.cooked=/\\n/]"
+   },
+   {
+    "selector": "Literal[regex]",
+    "message": "probe Literal[regex]"
+   },
+   "Literal[bigint]",
+   {
+    "selector": "Literal[value=/x/]",
+    "message": "probe Literal[value=/x/]"
+   },
+   {
+    "selector": "Literal[value=\"null\"]",
+    "message": "probe Literal[value=\"null\"]"
+   },
+   "Literal[value=true]",
+   {
+    "selector": "ArrowFunctionExpression[async=true]",
+    "message": "probe ArrowFunctionExpression[async=true]"
+   },
+   {
+    "selector": "TSTypeReference[typeName.name=\"Promise\"]",
+    "message": "probe TSTypeReference[typeName.name=\"Promise\"]"
+   },
+   "ImportDeclaration[importKind=\"type\"]",
+   {
+    "selector": "ClassBody > PropertyDefinition[static=true]",
+    "message": "probe ClassBody > PropertyDefinition[static=true]"
+   },
+   {
+    "selector": "MemberExpression[object.name=\"console\"]:exit",
+    "message": "probe MemberExpression[object.name=\"console\"]:exit"
+   },
+   "!VariableDeclarator > Identifier.id",
+   {
+    "selector": "Identifier[parent.type=\"MetaProperty\"]",
+    "message": "probe Identifier[parent.type=\"MetaProperty\"]"
+   },
+   {
+    "selector": "ObjectExpression > Property[key.name=/^(a|b)$/]",
+    "message": "probe ObjectExpression > Property[key.name=/^(a|b)$/]"
+   },
+   "SwitchCase:last-child",
+   {
+    "selector": "CallExpression[callee.object.callee.name=\"require\"]",
+    "message": "probe CallExpression[callee.object.callee.name=\"require\"]"
+   },
+   {
+    "selector": "ExportNamedDeclaration ExportSpecifier",
+    "message": "probe ExportNamedDeclaration ExportSpecifier"
+   },
+   "NewExpression[arguments.0.type=\"Literal\"]",
+   {
+    "selector": "Identifier[name=\"undefined\"]",
+    "message": "probe Identifier[name=\"undefined\"]"
+   },
+   {
+    "selector": "Literal[value.length>3]",
+    "message": "probe Literal[value.length>3]"
+   },
+   "TSAsExpression > TSTypeReference",
+   {
+    "selector": "UnaryExpression[operator=\"typeof\"] > Identifier",
+    "message": "probe UnaryExpression[operator=\"typeof\"] > Identifier"
+   },
+   {
+    "selector": "foo",
+    "message": "probe foo"
+   },
+   "identifier",
+   {
+    "selector": "TSAnyKeyword, TSUnknownKeyword",
+    "message": "probe TSAnyKeyword, TSUnknownKeyword"
+   },
+   {
+    "selector": "*:not(Program):not(:has(*))",
+    "message": "probe *:not(Program):not(:has(*))"
+   }
+  ],
+  "preserve-caught-error": [
+   {
+    "requireCatchParameter": true,
+    "errorClassNames": [
+     "CustomError"
+    ]
+   }
+  ]
+ },
+ "catches.ts": {
+  "preserve-caught-error": [
+   {
+    "requireCatchParameter": true,
+    "errorClassNames": [
+     "CustomError"
+    ]
+   }
+  ]
+ }
+}

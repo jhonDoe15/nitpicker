@@ -1,0 +1,85 @@
+//! Runs the engine's ports of the eslint-plugin-regexp rules on fixtures and compares the findings with what the
+//! plugin reported for the same files. Each expected file comes from
+//! `parity/regexp-lint-expected.mts <list> <out> <the rules> [globals]` run on the fixtures; a file the plugin throws
+//! on is one the engine leaves to ESLint whole.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+type Row = Vec<serde_json::Value>;
+
+const RULES: [&str; 20] = [
+    "regexp/confusing-quantifier",
+    "regexp/no-empty-alternative",
+    "regexp/no-empty-capturing-group",
+    "regexp/no-empty-group",
+    "regexp/no-empty-lookarounds-assertion",
+    "regexp/no-escape-backspace",
+    "regexp/no-extra-lookaround-assertions",
+    "regexp/no-obscure-range",
+    "regexp/no-optional-assertion",
+    "regexp/no-potentially-useless-backreference",
+    "regexp/no-trivially-nested-assertion",
+    "regexp/no-trivially-nested-quantifier",
+    "regexp/no-useless-backreference",
+    "regexp/no-useless-character-class",
+    "regexp/no-useless-quantifier",
+    "regexp/no-useless-range",
+    "regexp/no-useless-set-operand",
+    "regexp/no-useless-string-literal",
+    "regexp/no-useless-two-nums-quantifier",
+    "regexp/no-zero-quantifier",
+];
+
+const FILES: [&str; 6] = ["crlf.js", "handback.js", "patterns.js", "sets.js", "sources.js", "typed.ts"];
+
+fn tests() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
+}
+
+fn rule(row: &Row) -> &str {
+    row[1].as_str().unwrap_or_default()
+}
+
+fn file(row: &Row) -> &str {
+    row[0].as_str().unwrap_or_default()
+}
+
+/// The rows of the files no rule threw on, sorted, and the files left whole to ESLint.
+fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
+    let left: Vec<String> = rows.iter().filter(|row| rule(row).starts_with('!')).map(|row| file(row).to_string()).collect();
+    let mut kept: Vec<String> = rows.iter().filter(|row| !left.iter().any(|name| name == file(row))).map(|row| serde_json::to_string(row).expect("text")).collect();
+    kept.sort();
+    (kept, left)
+}
+
+fn engine_rows(files: &[&str], setting: &str) -> Vec<Row> {
+    let fixtures = tests().join("fixtures").join("typescript-regexp");
+    let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.len(), std::process::id()));
+    let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
+    std::fs::write(&list, lines.join("\n")).expect("list");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let _ = std::fs::remove_file(&list);
+    assert!(output.status.success());
+    serde_json::from_slice(&output.stdout).expect("json")
+}
+
+fn expected(name: &str) -> Vec<Row> {
+    let file = tests().join("expected").join(format!("{name}.json"));
+    serde_json::from_str(&std::fs::read_to_string(file).expect("rows")).expect("json")
+}
+
+#[test]
+fn regexp_rules_match_the_plugin() {
+    let (engine, left) = split(engine_rows(&FILES, ""));
+    let (plugin, thrown) = split(expected("typescript-regexp"));
+    assert_eq!(engine, plugin);
+    assert_eq!(left, ["handback.js"]);
+    assert_eq!(thrown, ["handback.js"]);
+}
+
+#[test]
+fn regexp_rules_follow_the_declared_global_objects() {
+    let (engine, _) = split(engine_rows(&["sources.js"], "\tregexp/globals=RegExp,globalThis,window,self,global"));
+    let (plugin, _) = split(expected("typescript-regexp-globals"));
+    assert_eq!(engine, plugin);
+}

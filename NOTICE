@@ -41,3 +41,36 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.tx
   list, and give the same node order and the same frames as ASM's tree API.
   The ordered producer sets in engine/src/java/effects/frames/source.rs follow ASM 9.9's SmallSet and
   SourceInterpreter.merge.
+
+eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa,
+@eslint-community/regexpp and @eslint-community/eslint-utils
+Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima.
+Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/regexp-MIT.txt.
+
+  The rules in engine/src/typescript/rules/regexp/ are ports of the eslint-plugin-regexp 3.1.1 rules of the same
+  names, with their messages. The tree they read has the shape regexpp 4.12.2 gives; the analysis helpers follow
+  regexp-ast-analysis 0.7.1, and the character set relations refa 0.12.1. The finding of RegExp calls and the
+  static values in engine/src/typescript/rules/support/static_value/ follow eslint-utils 4.10.1. Most lines of
+  engine/tests/fixtures/typescript-regexp/patterns.js are inputs of the plugin's own rule tests.
+
+ESLint (https://eslint.org)
+Copyright OpenJS Foundation and other contributors, <www.openjsf.org>
+Licensed under the MIT License; a copy is in engine/licenses/ESLint-MIT.txt.
+
+  The rules in engine/src/typescript/rules/eslint_core/ are ports of the ESLint 10.9.1 core rules no-octal,
+  no-restricted-syntax and preserve-caught-error. They were rewritten in Rust for the engine's ESTree-shaped
+  view, and their messages are those of ESLint.
+
+esquery (https://github.com/estools/esquery)
+Copyright (c) 2013, Joel Feenstra. All rights reserved.
+Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
+
+  The selector parser and matcher in engine/src/typescript/rules/esquery/ are ports of esquery 1.7.0's grammar
+  and matchers, rewritten in Rust for the engine's ESTree-shaped view.
+
+oxlint (https://oxc.rs)
+Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
+Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
+
+  engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
+  as plain node types, its child keys (keys.rs is generated from them) and its node classes.

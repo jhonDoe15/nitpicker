@@ -1,11 +1,13 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ESLint } from 'eslint';
+import { ESLint, type Rule } from 'eslint';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
 import { shareLintRunState } from '../lint-run-state/lint-run-state.mts';
 import { guardedEntries } from '../../preset/eslint-config/fix-guards/guarded-plugins.mts';
+import { ENGINE_CORE_RULES } from '../../preset/eslint-plugin/engine/engine-requests.mts';
 import { nitpickerRulesNamed } from '../../preset/eslint-plugin/plugin-rules.mts';
+import { replayedByEngine } from '../../preset/eslint-plugin/replay/engine-replay.mts';
 
 type BridgeRequest = {
   readonly namespace: string;
@@ -39,7 +41,8 @@ const POLICY_PLUGINS: ReadonlyMap<string, PolicyRules> = new Map<string, PolicyR
   ['nitpicker', nitpickerRulesNamed],
   [
     'regexp',
-    async () => fieldOf(fieldOf(await import('eslint-plugin-regexp'), 'default'), RULES_FIELD),
+    async () =>
+      (await import('../../preset/eslint-config/regexp/regexp-plugin.mts')).regexpPlugin.rules,
   ],
 ]);
 const runState = { shared: false };
@@ -50,6 +53,7 @@ export async function bridgedPlugin({
   ruleNames,
 }: BridgeRequest): Promise<BridgedPlugin> {
   if (namespace === CORE_RULES_NAMESPACE) {
+    shareRunState();
     return { meta: { name: alias }, rules: coreRules(ruleNames) };
   }
   const policyRules = POLICY_PLUGINS.get(namespace);
@@ -67,8 +71,16 @@ function coreRules(ruleNames: readonly string[]): Record<string, unknown> {
     '@',
   );
   return Object.fromEntries(
-    ruleNames.map((name) => [name, fieldOf(fieldOf(rules, RULES_FIELD), name)]),
+    ruleNames.map((name) => [name, replayedCore(name, fieldOf(fieldOf(rules, RULES_FIELD), name))]),
   );
+}
+
+function replayedCore(name: string, rule: unknown): unknown {
+  return ENGINE_CORE_RULES.has(name) && isRuleModule(rule) ? replayedByEngine(name, rule) : rule;
+}
+
+function isRuleModule(rule: unknown): rule is Rule.RuleModule {
+  return typeof fieldOf(rule, 'create') === 'function';
 }
 
 function readsShippedPolicy(environment: NodeJS.ProcessEnv): boolean {
@@ -81,11 +93,15 @@ function readsShippedPolicy(environment: NodeJS.ProcessEnv): boolean {
   );
 }
 
-function shippedPluginRules(namespace: string, rules: unknown): unknown {
+function shareRunState(): void {
   if (!runState.shared) {
     shareLintRunState(process.env);
     runState.shared = true;
   }
+}
+
+function shippedPluginRules(namespace: string, rules: unknown): unknown {
+  shareRunState();
   const [entry] = guardedEntries([{ plugins: { [namespace]: { rules } } }]);
   return fieldOf(fieldOf(fieldOf(entry, PLUGINS_FIELD), namespace), RULES_FIELD);
 }

@@ -21,10 +21,6 @@ impl Delta {
         Delta { value, steps: Rational::whole(-1) }
     }
 
-    pub fn just_above(value: Rational) -> Delta {
-        Delta { value, steps: Rational::one() }
-    }
-
     pub fn add(&self, other: &Delta) -> Delta {
         Delta { value: self.value.add(&other.value), steps: self.steps.add(&other.steps) }
     }

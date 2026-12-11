@@ -5,7 +5,7 @@ use super::{ClassKind, Flags, Set};
 use crate::typescript::unicode::Property;
 
 /// The properties a lone surrogate has, which the `regex` crate cannot be asked about.
-const SURROGATE_PROPERTIES: [&str; 22] = [
+pub const SURROGATE_PROPERTIES: [&str; 22] = [
     "Cs", "Surrogate", "C", "Other", "Any", "Assigned", "General_Category=Cs", "gc=Cs", "General_Category=Surrogate",
     "gc=Surrogate", "General_Category=C", "gc=C", "General_Category=Other", "gc=Other", "Script=Zzzz", "sc=Zzzz",
     "Script=Unknown", "sc=Unknown", "Script_Extensions=Zzzz", "scx=Zzzz", "Script_Extensions=Unknown", "scx=Unknown",

@@ -50,6 +50,7 @@ no-copied-constant	eslint/nitpicker/no-copied-constant	Disallow a literal in a t
 no-copy-pasted-tests	eslint/nitpicker/no-copy-pasted-tests	Require one table of cases instead of copies of a test.
 no-costly-collection-form	eslint/nitpicker/no-costly-collection-form	Disallow collection forms that have a cheaper equivalent: an array used as a set, a keyed find, filter or membership scan in a loop, and a sort to take one end.
 no-dataloader-batch-mismatch	eslint/nitpicker/no-dataloader-batch-mismatch	Require a DataLoader batch function to return one entry per key, in key order.
+no-decided-condition	eslint/nitpicker/no-decided-condition	Disallow conditions that earlier guards in the same function already decide.
 no-default-export	eslint/nitpicker/no-default-export	Disallow default exports outside config files.
 no-depth-only-worklist	eslint/nitpicker/no-depth-only-worklist	Disallow a worklist loop bounded only by a depth limit, with no set of visited items.
 no-dev-dependency-in-production	eslint/nitpicker/no-dev-dependency-in-production	Production code imports only packages listed in dependencies.
@@ -299,6 +300,26 @@ react-pure-state-updater	eslint/nitpicker/react-pure-state-updater	Require state
 react-single-styling-approach	eslint/nitpicker/react-single-styling-approach	Allow one styling approach per project.
 react-test-no-implementation-details	eslint/nitpicker/react-test-no-implementation-details	Disallow React component tests that depend on component or hook internals.
 react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-rendering	Prevents problematic leaked values from being rendered.
+regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
+regexp/no-empty-alternative	eslint/regexp/no-empty-alternative	Disallow alternatives without elements.
+regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	Disallow capturing group that captures empty.
+regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
+regexp/no-empty-lookarounds-assertion	eslint/regexp/no-empty-lookarounds-assertion	Disallow empty lookahead assertion or empty lookbehind assertion.
+regexp/no-escape-backspace	eslint/regexp/no-escape-backspace	Disallow escape backspace (`[\b]`).
+regexp/no-extra-lookaround-assertions	eslint/regexp/no-extra-lookaround-assertions	Disallow unnecessary nested lookaround assertions.
+regexp/no-obscure-range	eslint/regexp/no-obscure-range	Disallow obscure character ranges.
+regexp/no-optional-assertion	eslint/regexp/no-optional-assertion	Disallow optional assertions.
+regexp/no-potentially-useless-backreference	eslint/regexp/no-potentially-useless-backreference	Disallow backreferences that reference a group that might not be matched.
+regexp/no-trivially-nested-assertion	eslint/regexp/no-trivially-nested-assertion	Disallow trivially nested assertions.
+regexp/no-trivially-nested-quantifier	eslint/regexp/no-trivially-nested-quantifier	Disallow nested quantifiers that can be rewritten as one quantifier.
+regexp/no-useless-backreference	eslint/regexp/no-useless-backreference	Disallow useless backreferences in regular expressions.
+regexp/no-useless-character-class	eslint/regexp/no-useless-character-class	Disallow character class with one character.
+regexp/no-useless-quantifier	eslint/regexp/no-useless-quantifier	Disallow quantifiers that can be removed.
+regexp/no-useless-range	eslint/regexp/no-useless-range	Disallow unnecessary character ranges.
+regexp/no-useless-set-operand	eslint/regexp/no-useless-set-operand	Disallow unnecessary elements in expression character classes.
+regexp/no-useless-string-literal	eslint/regexp/no-useless-string-literal	Disallow string disjunction of single characters in `\q{...}`.
+regexp/no-useless-two-nums-quantifier	eslint/regexp/no-useless-two-nums-quantifier	Disallow unnecessary `{n,m}` quantifier.
+regexp/no-zero-quantifier	eslint/regexp/no-zero-quantifier	Disallow quantifiers with a maximum of zero.
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.

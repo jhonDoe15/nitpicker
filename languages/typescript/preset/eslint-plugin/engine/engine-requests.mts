@@ -1,6 +1,12 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 
+export {
+  ENGINE_REGEXP_RULES,
+  isRegexpRuleOnEngine,
+  regexpSettings,
+} from '../../eslint-config/regexp/regexp-engine.mts';
+
 type Asked = readonly (readonly [string, string])[] | undefined;
 
 export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
@@ -47,6 +53,14 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
   'nitpicker/test-tsconfig-pins-lib-and-types',
 ]);
 
+export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
+  'no-octal',
+  'no-restricted-syntax',
+  'preserve-caught-error',
+]);
+
+const CORE_RULE_PREFIX = 'eslint/';
+
 export function fixesOnEngine(ruleId: string): boolean {
   return ENGINE_FIX_RULES.has(ruleId);
 }
@@ -67,7 +81,9 @@ function pluginRuleName(ruleId: string): string | undefined {
 }
 
 export function engineRuleName(ruleId: string): string {
-  return pluginRuleName(ruleId) ?? ruleId;
+  return (
+    pluginRuleName(ruleId) ?? (ENGINE_CORE_RULES.has(ruleId) ? CORE_RULE_PREFIX + ruleId : ruleId)
+  );
 }
 
 export function isTypedOnEngine(ruleId: string): boolean {
@@ -89,9 +105,10 @@ export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boo
   const options = optionsOf(setting);
   const supports = ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.supports;
   return (
-    pluginRuleName(ruleId) !== undefined &&
-    (options.length === 0 || factsOf(ruleId) !== undefined) &&
-    (supports === undefined || supports(options))
+    ENGINE_CORE_RULES.has(ruleId) ||
+    (pluginRuleName(ruleId) !== undefined &&
+      (options.length === 0 || factsOf(ruleId) !== undefined) &&
+      (supports === undefined || supports(options)))
   );
 }
 
@@ -106,7 +123,23 @@ function sharesFacts(ruleId: string): boolean {
   return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.sharedFacts === true;
 }
 
+function coreSettings(
+  rules: Readonly<Record<string, unknown>>,
+  chosen: ReadonlySet<string>,
+): string[] {
+  return Object.entries(rules)
+    .filter(([ruleId]) => ENGINE_CORE_RULES.has(ruleId) && chosen.has(ruleId))
+    .map(
+      ([ruleId, setting]) =>
+        `${engineRuleName(ruleId)}.options=${JSON.stringify(optionsOf(setting))}`,
+    );
+}
+
 export function engineSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
+  return [...coreSettings(rules, chosen), ...pluginSettings({ rules, filename, chosen, project })];
+}
+
+function pluginSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
   const shared = [...chosen]
     .filter((ruleId) => !Object.hasOwn(rules, ruleId) && sharesFacts(ruleId))
     .map((ruleId): [string, unknown] => [ruleId, 'error']);

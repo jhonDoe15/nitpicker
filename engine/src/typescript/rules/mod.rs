@@ -20,6 +20,7 @@ mod deserialization;
 mod delegation;
 mod domain;
 mod database;
+pub mod decided;
 mod dual_writes;
 mod effect_code;
 mod effects;
@@ -28,6 +29,8 @@ mod entity_versions;
 mod errors;
 mod falsy_errors;
 mod escaping;
+mod eslint_core;
+mod esquery;
 mod events;
 mod existence;
 mod fan_out;
@@ -80,6 +83,7 @@ mod react_tests;
 mod recursion;
 mod operands;
 mod redirects;
+mod regexp;
 mod rendering;
 mod subscriptions;
 mod request_inputs;
@@ -167,6 +171,8 @@ pub struct Context<'a, 's> {
     display: &'s str,
     scope: std::cell::OnceCell<testing_library::scope::Scope>,
     pub(crate) findings: Vec<Reported>,
+    /// Why a rule left the whole file to ESLint, which then lints it with every rule.
+    refused: Option<String>,
 }
 
 /// A finding, where its range ends when the rule reports a range and not a point, and the policy questions the
@@ -195,6 +201,11 @@ impl<'a> Context<'a, '_> {
 
     pub fn display(&self) -> &str {
         self.display
+    }
+
+    /// Leaves the file to ESLint, as a file the engine does not parse is, when a rule cannot answer for it.
+    pub fn leave_to_javascript(&mut self, reason: &str) {
+        self.refused.get_or_insert_with(|| reason.to_string());
     }
 
     /// Whether the preset counts this file as a React test, and the module it takes its testing utilities from.
@@ -230,7 +241,7 @@ impl<'a> Context<'a, '_> {
 
     /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
     pub fn report_before_first_line(&mut self, rule: &str, message: String) {
-        let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
+        let rule = reported_name(rule);
         let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None };
         self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
@@ -259,17 +270,26 @@ impl<'a> Context<'a, '_> {
 
     fn report_offering(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, conditions: Vec<(String, String)>, fixes: &support::fixes::Fixes) {
         let (line, column) = self.place(start);
-        let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
+        let rule = reported_name(rule);
         let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
         let offered = support::fixes::offer(self.file.text, &self.file.lines, fixes);
         self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
     }
 }
 
+/// The rule name a finding carries: ESLint's own rules by their ESLint names, plugin rules with their prefix.
+fn reported_name(rule: &str) -> String {
+    match rule.strip_prefix("eslint/") {
+        Some(core) => core.to_string(),
+        None if rule.contains('/') => rule.to_string(),
+        None => format!("nitpicker/{rule}"),
+    }
+}
+
 pub type Rule = fn(&mut Context);
 
 /// Rules written against the ESTree-shaped view.
-const ON_VIEW: &[&str] = &["require-atomic-updates", "naming-convention", "no-magic-numbers", "no-lossy-json-stringify", "no-query-per-parent", "no-service-locator", "no-presence-truthiness", "require-readable-spacing", "no-known-value-widening", "no-ambiguous-lookup-key", "no-multiple-collection-joins", "no-unindexed-foreign-key", "no-dataloader-batch-mismatch", "no-keyword-regex-over-source", "no-unchecked-positional-element", "no-unknown-tree-sitter-field", "require-tree-sitter-error-check", "require-compiler-file-name", "require-moved-tsconfig-type-roots", "require-staged-parent-node-modules", "no-ui-framework-in-domain", "no-hand-quoted-generated-code", "no-single-shape-manifest-field", "no-aggregate-package-for-one-member", "no-placeholder-implementation", "no-promise-chain", "no-default-export", "no-null", "no-falsy-error-check", "no-dropped-log-arguments", "no-interpolated-log-message", "no-unsafe-path-join", "no-shell-string-command", "no-module-level-mutable-state", "no-repeated-string-literal", "no-undefined-only-env-check", "no-single-folder-config-lookup", "no-unvalidated-schema-field", "no-handwritten-boundary-guard", "no-singular-and-plural-prop", "no-tri-state-boolean", "no-compatibility-shim", "no-comments", "no-generic-name", "no-dev-dependency-in-production", "container-pause-requires-finally-unpause", "no-pipe-dropping-errors", "bounded-container-teardown", "no-cache-after-guard-fallback", "no-unguarded-recursion-entry", "no-case-mismatched-lookup", "no-unguarded-json-parse", "no-host-port-colon-split", "no-newline-only-line-split", "no-string-length-as-byte-count", "no-surrogate-splitting-cut", "no-truncating-pair-split", "no-truncating-split-limit", "no-whole-list-json-text", "no-mapped-copy-for-single-pass", "no-loop-invariant-copy", "no-accumulating-group-spread", "no-replacing-collection-merge", "no-repeated-call", "no-constant-lookup-in-loop", "no-pair-generator-per-cell", "no-package-lookup-per-item", "no-pattern-compiled-in-loop", "no-repeated-keyed-scan", "no-filtered-positional-pairing", "no-stat-per-listed-entry", "no-read-all-before-pass", "no-work-before-early-exit", "no-repeated-parse-per-item", "no-subtree-search-per-ancestor", "no-recursive-walk-per-visited-node", "no-malformed-query-text", "no-branch-in-composition-root", "no-process-access-outside-composition-root", "no-managed-resource-construction-outside-composition-roots", "react-mutation-drops-failure", "react-controlled-input", "react-field-has-label", "react-no-effect-data-fetching", "react-effect-needs-dependencies", "react-no-effect-event-handling", "react-no-effect-derived-state", "react-no-leaked-effect-resource", "no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-process-globals-outside-main-guard", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unmapped-exception", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-no-dropped-effect-handle", "react-x/no-leaked-conditional-rendering", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "strict-boolean-expressions", "simpler-boolean-logic", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch", "no-test-retry", "hermetic-git-in-tests", "test-tsconfig-pins-lib-and-types", "no-raised-test-timeout", "require-test-process-timeout", "fake-timers-require-restore", "no-unused-dom-environment", "no-dropped-test-callback", "no-cached-rejection", "no-dropped-subscription-handle", "no-early-wait-on-started-work", "no-silent-catch", "no-log-and-rethrow"];
+const ON_VIEW: &[&str] = &["require-atomic-updates", "naming-convention", "no-magic-numbers", "no-lossy-json-stringify", "no-query-per-parent", "no-service-locator", "no-presence-truthiness", "no-decided-condition", "require-readable-spacing", "no-known-value-widening", "no-ambiguous-lookup-key", "no-multiple-collection-joins", "no-unindexed-foreign-key", "no-dataloader-batch-mismatch", "no-keyword-regex-over-source", "no-unchecked-positional-element", "no-unknown-tree-sitter-field", "require-tree-sitter-error-check", "require-compiler-file-name", "require-moved-tsconfig-type-roots", "require-staged-parent-node-modules", "no-ui-framework-in-domain", "no-hand-quoted-generated-code", "no-single-shape-manifest-field", "no-aggregate-package-for-one-member", "no-placeholder-implementation", "no-promise-chain", "no-default-export", "no-null", "no-falsy-error-check", "no-dropped-log-arguments", "no-interpolated-log-message", "no-unsafe-path-join", "no-shell-string-command", "no-module-level-mutable-state", "no-repeated-string-literal", "no-undefined-only-env-check", "no-single-folder-config-lookup", "no-unvalidated-schema-field", "no-handwritten-boundary-guard", "no-singular-and-plural-prop", "no-tri-state-boolean", "no-compatibility-shim", "no-comments", "no-generic-name", "no-dev-dependency-in-production", "container-pause-requires-finally-unpause", "no-pipe-dropping-errors", "bounded-container-teardown", "no-cache-after-guard-fallback", "no-unguarded-recursion-entry", "no-case-mismatched-lookup", "no-unguarded-json-parse", "no-host-port-colon-split", "no-newline-only-line-split", "no-string-length-as-byte-count", "no-surrogate-splitting-cut", "no-truncating-pair-split", "no-truncating-split-limit", "no-whole-list-json-text", "no-mapped-copy-for-single-pass", "no-loop-invariant-copy", "no-accumulating-group-spread", "no-replacing-collection-merge", "no-repeated-call", "no-constant-lookup-in-loop", "no-pair-generator-per-cell", "no-package-lookup-per-item", "no-pattern-compiled-in-loop", "no-repeated-keyed-scan", "no-filtered-positional-pairing", "no-stat-per-listed-entry", "no-read-all-before-pass", "no-work-before-early-exit", "no-repeated-parse-per-item", "no-subtree-search-per-ancestor", "no-recursive-walk-per-visited-node", "no-malformed-query-text", "no-branch-in-composition-root", "no-process-access-outside-composition-root", "no-managed-resource-construction-outside-composition-roots", "react-mutation-drops-failure", "react-controlled-input", "react-field-has-label", "react-no-effect-data-fetching", "react-effect-needs-dependencies", "react-no-effect-event-handling", "react-no-effect-derived-state", "react-no-leaked-effect-resource", "no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-process-globals-outside-main-guard", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unmapped-exception", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-no-dropped-effect-handle", "react-x/no-leaked-conditional-rendering", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "strict-boolean-expressions", "simpler-boolean-logic", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch", "no-test-retry", "hermetic-git-in-tests", "test-tsconfig-pins-lib-and-types", "no-raised-test-timeout", "require-test-process-timeout", "fake-timers-require-restore", "no-unused-dom-environment", "no-dropped-test-callback", "no-cached-rejection", "no-dropped-subscription-handle", "no-early-wait-on-started-work", "no-silent-catch", "no-log-and-rethrow"];
 
 pub const ALL: &[(&str, Rule)] = &[
     ("no-mocking-subject-under-test", test_environment::mocked_subject::check),
@@ -463,9 +483,8 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied())
 }
-
 
 pub struct Selection {
     names: Vec<&'static str>,
@@ -488,7 +507,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/") || name.starts_with("eslint/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 
@@ -554,12 +573,15 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
     let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
-    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };
+    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new(), refused: None };
     for rule in rules {
         rule(&mut context);
     }
     if custom {
         crate::custom::typescript::run(&mut context);
+    }
+    if let Some(reason) = context.refused.take() {
+        return Some(unparsed(display, "!parse", &reason));
     }
     if let Some(unread) = crate::typescript::resolve::take_unread() {
         return Some(unparsed(display, "!parse", &format!("an imported file does not parse: {unread}")));
