@@ -172,9 +172,9 @@ describe('atomic updates', () => {
     };
     const code =
       'export async function update(state, load) { let previous; previous = state.total; const delta = await load(); state.total = previous + delta; }';
-    expect(messages(code, [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...nullParent }])).toEqual([
-      { ruleId: rule, messageId: 'nonAtomicObjectUpdate' },
-    ]);
+    expect(
+      messages(code, [{ ...atomicUpdateConfigFor(defaultResolvedLayout), ...nullParent }]),
+    ).toEqual([{ ruleId: rule, messageId: 'nonAtomicObjectUpdate' }]);
   });
 
   it('records the upstream blind spot for this', () => {
