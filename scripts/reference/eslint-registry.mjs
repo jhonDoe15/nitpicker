@@ -15,7 +15,8 @@ const SKIPPED_FILES = new Set(['index.mts', REGISTRY_NAME, EAGER_REGISTRY_NAME])
 const ESLINT_REGISTRY = `${PLUGIN}/${REGISTRY_NAME}`;
 const EAGER_ESLINT_REGISTRY = `${PLUGIN}/${EAGER_REGISTRY_NAME}`;
 
-const PART_KINDS = { rules: 'lazy', eager: 'eager' };
+const EAGER = 'eager';
+const PART_KINDS = { rules: 'lazy', [EAGER]: EAGER };
 
 export const ESLINT_REGISTRY_PART_FOLDERS = Object.values(PART_KINDS).map(
   (folder) => `${PLUGIN}/${PARTS_FOLDER}/${folder}`,
@@ -84,7 +85,7 @@ function eagerPartSource(rules) {
 function eagerAggregateSource(count) {
   const numbers = Array.from({ length: count }, (_, index) => index + 1);
   const imports = numbers.map(
-    (n) => `import { partRules as part${n} } from './${PARTS_FOLDER}/${partName(n, 'eager')}';`,
+    (n) => `import { partRules as part${n} } from './${PARTS_FOLDER}/${partName(n, EAGER)}';`,
   );
   const spreads = numbers.map((n) => `  ...part${n},`);
   return `${imports.join('\n')}\n\nexport const directoryRules = {\n${spreads.join('\n')}\n};\n`;
@@ -119,7 +120,7 @@ export async function eslintRegistrySources(repositoryRoot) {
   );
   const files = parts.flatMap((part, index) => [
     [`${PLUGIN}/${PARTS_FOLDER}/${partName(index + 1)}`, partSource(part)],
-    [`${PLUGIN}/${PARTS_FOLDER}/${partName(index + 1, 'eager')}`, eagerPartSource(part)],
+    [`${PLUGIN}/${PARTS_FOLDER}/${partName(index + 1, EAGER)}`, eagerPartSource(part)],
   ]);
   const sources = [
     [ESLINT_REGISTRY, aggregateSource(parts.length)],
