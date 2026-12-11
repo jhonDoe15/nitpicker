@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { closeSync, fstatSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { signalChildProcess, trackChild, untrackChild } from './children.mts';
@@ -149,12 +150,11 @@ function startHost(invocation: HostedInvocation, key: string): Host {
   child.stderr?.on('data', (chunk: Buffer) => {
     collectHostStderr(host, chunk);
   });
-  const statusStream = child.stdio[STATUS_DESCRIPTOR];
-  if (statusStream !== null && statusStream !== undefined && 'read' in statusStream) {
-    createInterface({ input: statusStream }).on('line', (line) => {
-      finishTask(host, statusOf(line));
-    });
-  }
+  const statusLines = new PassThrough();
+  child.stdio[STATUS_DESCRIPTOR]?.pipe(statusLines);
+  createInterface({ input: statusLines }).on('line', (line) => {
+    finishTask(host, statusOf(line));
+  });
   child.on('close', (status, signal) => {
     forget(host);
     signalChildProcess(child, 'SIGKILL');

@@ -1,7 +1,7 @@
 //! The one-line description of each built-in rule, one table per kind of rule. A line holds the rule's name, where
 //! its text comes from (a rule of nitpicker's reference such as `errorprone/ArrayEquals`, or `own` for a text kept in
 //! `core/reference/engine/own-descriptions.json`) and the text, tabs between them.
-//! `node core/reference/engine/engine-descriptions.mts --write` refreshes the texts from nitpicker's reference; a rule
+//! `node core/reference/engine/write-engine-descriptions.mts` refreshes the texts from nitpicker's reference; a rule
 //! with no line fails the `list-rules` tests, and so does a line that names no rule.
 use std::collections::HashMap;
 use std::sync::OnceLock;

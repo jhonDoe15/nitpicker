@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { flatText, splitFirstSentence } from '../../../shared/reference/build/text.mts';
 import { readToolText } from '../../../languages/java/reference/tool-text/tool-text.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, isText, textOf } from '../../../shared/values/readers.mts';
 
 export const ENGINE_DESCRIPTION_TABLES = ['java', 'errorprone', 'spotbugs', 'typescript'] as const;
 
@@ -27,17 +26,32 @@ export function tableFile(table: EngineDescriptionTable): URL {
   return new URL(`${table}.tsv`, TABLE_FOLDER);
 }
 
+export type SourceTexts = {
+  readonly entries: readonly { readonly id: string; readonly summary?: unknown }[];
+  readonly spotbugs: unknown;
+  readonly own: unknown;
+};
+
 export function readDescriptionSources(): DescriptionSources {
+  return descriptionSourcesOf({
+    entries: readReferenceEntries(),
+    spotbugs: readToolText('spotbugs'),
+    own: JSON.parse(readFileSync(OWN_FILE, 'utf8')),
+  });
+}
+
+export function descriptionSourcesOf({ entries, spotbugs, own }: SourceTexts): DescriptionSources {
   const summaries = new Map(
-    readReferenceEntries().flatMap((entry) =>
+    entries.flatMap((entry) =>
       typeof entry.summary === 'string' ? [[entry.id, entry.summary] as const] : [],
     ),
   );
-  const spotbugs = fieldOf(readToolText('spotbugs'), 'rules');
-  const anchors = Object.entries(typeof spotbugs === 'object' && spotbugs !== null ? spotbugs : {})
-    .map(([pattern, text]): [string, string] => [pattern, textOf(fieldOf(text, 'anchor'))])
-    .filter(([, anchor]) => anchor !== '');
-  const own: unknown = JSON.parse(readFileSync(OWN_FILE, 'utf8'));
+  const anchors = Object.entries(fieldsOf(fieldOf(spotbugs, 'rules'))).flatMap(
+    ([pattern, text]): [string, string][] => {
+      const anchor = fieldOf(text, 'anchor');
+      return isText(anchor) && anchor !== '' ? [[pattern, anchor]] : [];
+    },
+  );
   return {
     summaries,
     spotbugsAnchors: new Map(anchors),
@@ -73,7 +87,7 @@ export function spotbugsTitle(pattern: string, anchor: string): string {
 
 function oneLine(summary: string): string {
   const flat = flatText(summary);
-  return splitFirstSentence(flat).first ?? flat;
+  return textOf(splitFirstSentence(flat).first);
 }
 
 function ownLanguage(table: EngineDescriptionTable): string {
@@ -131,8 +145,4 @@ export function writeEngineDescriptions(sources: DescriptionSources): void {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
     writeFileSync(file, refreshedTable(table, text, sources));
   }
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes('--write')) {
-  writeEngineDescriptions(readDescriptionSources());
 }

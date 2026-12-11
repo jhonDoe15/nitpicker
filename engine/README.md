@@ -90,7 +90,7 @@ language, the group it runs in (`engine`, `_ErrorProne`, `_SpotBugs`, `_XPath`, 
 one-line description. The descriptions of built-in rules live in one table per kind of rule
 (`src/cli/rules/descriptions/*.tsv`: name, source, text); the text comes from nitpicker's rule reference, or from
 `core/reference/engine/own-descriptions.json` for a rule the reference does not list. A new rule needs a line there
-(the `list-rules` tests fail without one), and `node core/reference/engine/engine-descriptions.mts --write` refreshes
+(the `list-rules` tests fail without one), and `node core/reference/engine/write-engine-descriptions.mts` refreshes
 the texts; a test fails when they drift from the reference. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
 <file>` the rules of that file. `--rules` on a Java run takes these names: an Error Prone check, a SpotBugs pattern or
 an XPath rule runs its group narrowed to the names given, a group named whole runs whole, and a name that is no rule

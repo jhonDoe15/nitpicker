@@ -53,6 +53,7 @@ export type RunOptions = {
   readonly command?: readonly string[];
   readonly withoutBase?: true;
   readonly analyzers?: readonly FixtureAnalyzer[];
+  readonly builtInAnalyzers?: true;
   readonly projectWorker?: string;
 };
 
@@ -159,6 +160,7 @@ export function useMonorepoFixtures(): {
       command,
       withoutBase,
       analyzers = [fakeAnalyzer()],
+      builtInAnalyzers,
       projectWorker,
     }: RunOptions = {},
   ): MonorepoRun | Promise<MonorepoRun> {
@@ -168,7 +170,7 @@ export function useMonorepoFixtures(): {
       arguments_: argumentsOf({ extra, reports, command, withoutBase: withoutBase === true }),
       environment: { NO_COLOR: '1', ...environment },
       ...(workingDirectory === undefined ? { currentProjectRoot: root } : { workingDirectory }),
-      analyzers,
+      analyzers: builtInAnalyzers === true ? undefined : analyzers,
       stdout: output.stdout,
       stderr: output.stderr,
       progress: { write: () => undefined },

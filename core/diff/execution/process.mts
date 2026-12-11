@@ -131,7 +131,9 @@ function spawnAnalyzer(
   trackChild(child);
   return {
     events: child,
-    stderr: child.stderr ?? undefined,
+    stderr: {
+      on: (event, listener) => child.stderr?.on(event, listener),
+    },
     signal: (signal) => signalChildProcess(child, signal),
     release(): void {
       signalChildProcess(child, 'SIGKILL');
