@@ -1,5 +1,9 @@
 //! The parts of regexp-ast-analysis 0.7.1 (MIT) the structural rules ask: whether an element can or must match the
 //! empty string, which way it matches, and whether a backreference can see its group's capture.
+pub mod cache;
+pub mod chars;
+pub mod first;
+pub mod lengths;
 pub mod sets;
 
 use super::ast::{Id, Kind, Look, Pattern};
@@ -10,6 +14,15 @@ pub struct Flags {
     pub ignore_case: bool,
     pub unicode: bool,
     pub unicode_sets: bool,
+    pub multiline: bool,
+    pub dot_all: bool,
+}
+
+impl Flags {
+    pub fn of(flags: &str) -> Flags {
+        let has = |flag: char| flags.contains(flag);
+        Flags { ignore_case: has('i'), unicode: has('u'), unicode_sets: has('v'), multiline: has('m'), dot_all: has('s') }
+    }
 }
 
 /// Whether the character element matches only the empty string: `characterIsEmpty`.
@@ -96,6 +109,14 @@ pub fn is_potentially_empty(pattern: &Pattern, id: Id, flags: Flags) -> bool {
 /// `isPotentiallyEmpty` of a list of alternatives.
 pub fn are_potentially_empty(pattern: &Pattern, alternatives: &[Id], flags: Flags) -> bool {
     alternatives.iter().any(|alternative| potentially(pattern, *alternative, *alternative, flags, false))
+}
+
+/// `isPotentiallyZeroLength` of one element: some path consumes no characters.
+pub fn is_potentially_zero_length(pattern: &Pattern, id: Id, flags: Flags) -> bool {
+    if is_character(pattern.node(id).kind) {
+        return character_is_potentially_empty(pattern, id);
+    }
+    potentially(pattern, id, id, flags, true)
 }
 
 /// The shared walk of `isPotentiallyEmpty` and, with `assertions` true, `isPotentiallyZeroLength`.

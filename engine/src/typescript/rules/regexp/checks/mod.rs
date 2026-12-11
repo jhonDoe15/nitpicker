@@ -1,8 +1,11 @@
 //! The rules, each module a group of them that read the same parts of the tree.
 mod assertions;
+mod class_sets;
 pub mod classes;
 mod groups;
+mod look;
 mod quantifiers;
+mod quantity;
 mod sets;
 
 use super::run::Run;
@@ -13,4 +16,7 @@ pub fn check(run: &mut Run) {
     assertions::check(run);
     classes::check(run);
     sets::check(run);
+    look::check(run);
+    quantity::check(run);
+    class_sets::check(run);
 }
