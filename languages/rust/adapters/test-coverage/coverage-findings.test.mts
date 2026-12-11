@@ -133,7 +133,7 @@ describe('coverageFindings snippets and branches', () => {
     });
 
     const [first, second] = findings.map(({ identity }) => identity);
-    expect([findings.length, second]).toEqual([2, `${first}#2`]);
+    expect([findings.length, second]).toEqual([2, `${String(first)}#2`]);
   });
 });
 

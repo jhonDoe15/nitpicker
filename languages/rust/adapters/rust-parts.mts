@@ -26,7 +26,9 @@ type Part = (context: RustContext, workspace: CargoWorkspace, policy: RustPolicy
 
 function lineReader(sources: readonly RustSource[]) {
   const lines = new Map(sources.map((source) => [source.path, source.text.split(/\r?\n/u)]));
-  const lineOf = (file: string, line: number) => lines.get(file)?.[line - 1] ?? '';
+  function lineOf(file: string, line: number): string {
+    return lines.get(file)?.[line - 1] ?? '';
+  }
   return {
     lineOf,
     functionText: ({ file, start, end }: { file: string; start: number; end: number }) =>
