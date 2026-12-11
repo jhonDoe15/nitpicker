@@ -32,6 +32,7 @@ import {
   projectTypeScript,
 } from '../typecheck/typescript-program.mts';
 import { withAssetImportHint } from '../typecheck/asset-import-hint.mts';
+import { configuredCompiler } from '../typed-engine/compiler-binary.mts';
 import {
   type ProgramFileLists,
   contextOnlyFiles,
@@ -147,6 +148,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
     const { diagnostics, files } = await preEmitResult({
       ts,
       engine: typecheckEngine(),
+      compiler: configuredCompiler(process.env),
       configPath: targetPath,
       configName: configRelativePath,
       projectRoot,

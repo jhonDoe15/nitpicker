@@ -19,7 +19,7 @@ import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findin
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
-import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
+import { configuredCompiler, nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
@@ -115,8 +115,9 @@ function pluginRulesOnEngine(
   return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
 }
 
-function typesSource({ projectRoot, projectConfigPath }: EnginePass): TypesSource | undefined {
-  const compiler = nativeCompilerPath();
+function typesSource(pass: EnginePass): TypesSource | undefined {
+  const { projectRoot, projectConfigPath, environment } = pass;
+  const compiler = nativeCompilerPath({ compiler: configuredCompiler(environment), environment });
   const project = projectConfigPath ?? path.join(projectRoot, 'tsconfig.json');
   return compiler === undefined || !isFile(project) ? undefined : { compiler, project };
 }

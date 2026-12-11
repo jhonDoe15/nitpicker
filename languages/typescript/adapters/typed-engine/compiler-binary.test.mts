@@ -1,8 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { nativeCompilerPath } from './compiler-binary.mts';
+import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
+import {
+  configuredCompiler,
+  nativeCompilerPath,
+  TSRS_VERSION,
+  tsrsPlatformPackage,
+} from './compiler-binary.mts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-compiler-'));
 const apiRoot = path.join(root, 'api');
@@ -65,5 +71,66 @@ describe('the native compiler binary', () => {
         Object.defineProperty(process, 'platform', platform);
       }
     }
+  });
+});
+
+describe('the tsrs compiler binary', () => {
+  const tsrsRoot = path.join(root, 'tsrs-install');
+  const executable = path.join(
+    tsrsRoot,
+    'node_modules',
+    tsrsPlatformPackage(),
+    process.platform === 'win32' ? 'tsrs.exe' : 'tsrs',
+  );
+  mkdirSync(tsrsRoot);
+  writeFileSync(path.join(tsrsRoot, 'package.json'), '{}');
+
+  it('is not found when tsrs is not installed', () => {
+    expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: tsrsRoot, environment: {} })).toBe(
+      undefined,
+    );
+  });
+
+  it('is found in the platform package next to the tsrs package', () => {
+    mkdirSync(path.join(tsrsRoot, 'node_modules', 'tsrs'), { recursive: true });
+    writeFileSync(path.join(tsrsRoot, 'node_modules', 'tsrs', 'package.json'), '{}');
+    mkdirSync(path.dirname(executable), { recursive: true });
+    writeFileSync(executable, '');
+
+    expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: tsrsRoot, environment: {} })).toBe(
+      executable,
+    );
+  });
+
+  it('is the executable TSRS_BINARY names, when that file exists', () => {
+    const environment = { TSRS_BINARY: executable };
+    expect(nativeCompilerPath({ compiler: 'tsrs', apiRoot: root, environment })).toBe(executable);
+    const missing = { TSRS_BINARY: path.join(root, 'missing') };
+    expect(nativeCompilerPath({ compiler: 'tsrs', environment: missing })).toBeUndefined();
+  });
+
+  it('names the libc build on Linux and none elsewhere', () => {
+    expect(tsrsPlatformPackage('darwin')).toBe(`@tsrs/darwin-${process.arch}`);
+    expect(tsrsPlatformPackage('linux')).toMatch(/^@tsrs\/linux-\w+-(?:gnu|musl)$/u);
+  });
+
+  it('is the version nitpicker is tested with', () => {
+    const manifest: unknown = JSON.parse(
+      readFileSync(path.join(import.meta.dirname, '../../../../package.json'), 'utf8'),
+    );
+    expect(manifest).toMatchObject({ devDependencies: { tsrs: TSRS_VERSION } });
+    const usage = readFileSync(path.join(import.meta.dirname, '../../../../docs/usage.md'), 'utf8');
+    expect(usage).toContain(`tsrs@${TSRS_VERSION}`);
+  });
+});
+
+describe('the configured compiler', () => {
+  it('is tsrs only when the policy asks for it', () => {
+    const policy = path.join(root, 'policy.json');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
+    expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsrs');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { engine: 'native' } } }));
+    expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsgo');
+    expect(configuredCompiler({})).toBe('tsgo');
   });
 });

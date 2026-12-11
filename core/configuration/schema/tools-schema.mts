@@ -12,6 +12,7 @@ import {
   engineOf,
   nitpickerFirstReason,
   toolSettingKeysOf,
+  TYPESCRIPT_COMPILER,
 } from '../tool-settings.mts';
 import { enumeration, positiveInteger, projectPath, type JsonSchema } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';
@@ -126,6 +127,9 @@ function settingSchema(tool: string, key: string): JsonSchema {
   }
   if (key === 'timeouts') {
     return timeouts;
+  }
+  if (key === 'compiler') {
+    return enumeration(TYPESCRIPT_COMPILER.meaning, TYPESCRIPT_COMPILER.values);
   }
   const { values, meaning } = engineOf(tool) ?? { values: [], meaning: '' };
   return enumeration(meaning, values);

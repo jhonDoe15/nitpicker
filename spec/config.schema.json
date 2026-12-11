@@ -594,6 +594,10 @@
               "description": "\"native\" type checks with TypeScript 7 (the default); \"project\" uses the project's own TypeScript",
               "enum": ["native", "project"]
             },
+            "compiler": {
+              "description": "\"tsgo\" runs TypeScript 7 (the default); \"tsrs\" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it pins and must be installed next to nitpicker",
+              "enum": ["tsgo", "tsrs"]
+            },
             "project": {
               "description": "The TypeScript config file of the project the type check reads.",
               "type": "string",
