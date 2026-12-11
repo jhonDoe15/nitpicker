@@ -1,8 +1,8 @@
 import type { EngineFinding } from '../../../../../../shared/engine/engine-rows.mts';
 import { byteLocator, withoutSentinelHint } from '../../oxlint-diagnostics.mts';
 import type { LintMessage } from '../../plan/oxlint-shapes.mts';
-import { type DisableInterval, type Span, disableIntervals } from './disable-directives.mts';
-import { directiveChunks, suppressed, unusedDirectives } from './disable-usage.mts';
+import { type DisableInterval, disableIntervals } from './disable-directives.mts';
+import { directiveChunks, suppressing, unusedDirectives } from './disable-usage.mts';
 
 export type StagedSource = { readonly file: string; readonly bytes: Buffer; readonly text: string };
 
@@ -11,9 +11,14 @@ export type ReplayNaming = {
   readonly messageIdOf: (ruleId: string, text: string) => string | undefined;
 };
 
+type Span = DisableInterval['commentSpan'];
+
 type Located = { readonly finding: EngineFinding; readonly span: Span };
 
-type Directives = { readonly intervals: readonly DisableInterval[]; readonly used: Set<number> };
+type Directives = {
+  readonly intervals: readonly DisableInterval[];
+  readonly used: ReadonlySet<number>;
+};
 
 const BYTE_ORDER_MARK = '\uFEFF';
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/gu;
@@ -85,31 +90,54 @@ function reportKey(message: Pick<LintMessage, 'line' | 'column' | 'message'>): s
   return `${positionKey(message)} ${message.message}`;
 }
 
-/** Which intervals oxlint used, read back from the unused-directive reports it gave the file. */
+type Reports = { readonly reported: ReadonlySet<string>; readonly place: Place };
+
+function wasReported(
+  { message, span }: { readonly message: string; readonly span: Span },
+  { reported, place }: Reports,
+): boolean {
+  return reported.has(reportKey({ ...place(span), message }));
+}
+
+function chunkUsed(
+  intervals: readonly DisableInterval[],
+  chunk: readonly number[],
+  reports: Reports,
+): number[] {
+  const [whole] = unusedDirectives(intervals, chunk, new Set());
+  if (whole !== undefined && chunk.length > 1 && wasReported(whole, reports)) {
+    return [];
+  }
+  return chunk.filter((index) => {
+    const others = new Set(chunk.filter((other) => other !== index));
+    return !unusedDirectives(intervals, chunk, others).every((directive) =>
+      wasReported(directive, reports),
+    );
+  });
+}
+
 function oxlintUsed(
   intervals: readonly DisableInterval[],
   reported: ReadonlySet<string>,
   place: Place,
 ): Set<number> {
-  const used = new Set<number>();
-  for (const chunk of directiveChunks(intervals)) {
-    const [whole] = unusedDirectives(intervals, chunk, new Set());
-    if (
-      whole !== undefined &&
-      chunk.length > 1 &&
-      reported.has(reportKey({ ...place(whole.span), message: whole.message }))
-    ) {
-      continue;
-    }
-    for (const index of chunk) {
-      const others = new Set(chunk.filter((other) => other !== index));
-      const alone = unusedDirectives(intervals, chunk, others).every(({ message, span }) =>
-        reported.has(reportKey({ ...place(span), message })),
-      );
-      if (!alone) used.add(index);
-    }
-  }
-  return used;
+  return new Set(
+    directiveChunks(intervals).flatMap((chunk) => chunkUsed(intervals, chunk, { reported, place })),
+  );
+}
+
+function firstPerKey<T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+  takenBefore: ReadonlySet<string>,
+): T[] {
+  const taken = new Set(takenBefore);
+  return items.filter((item) => {
+    const key = keyOf(item);
+    const fresh = !taken.has(key);
+    taken.add(key);
+    return fresh;
+  });
 }
 
 type Place = (span: Span) => Pick<LintMessage, 'line' | 'column' | 'endLine' | 'endColumn'>;
@@ -142,10 +170,11 @@ function withReplayUse(
   const kept = reported.filter(
     (message) => !(isUnusedDisable(message) && dropped.has(reportKey(message))),
   );
-  const taken = new Set(kept.filter(isUnusedDisable).map(positionKey));
-  const added = changed
-    .flatMap((chunk) => unusedMessages(unusedDirectives(intervals, chunk, after), place))
-    .filter((message) => !taken.has(positionKey(message)) && taken.add(positionKey(message)));
+  const added = firstPerKey(
+    changed.flatMap((chunk) => unusedMessages(unusedDirectives(intervals, chunk, after), place)),
+    positionKey,
+    new Set(kept.filter(isUnusedDisable).map(positionKey)),
+  );
   return [...kept, ...added];
 }
 
@@ -185,29 +214,20 @@ export function replayedMessages(
   const starts = lineStarts(body);
   const place = positioned(source);
   const toBytes = byteOffsets(source);
-  const directives: Directives | undefined = hasDirectives(body)
-    ? { intervals: disableIntervals(body, source.file), used: new Set() }
-    : undefined;
-  const seen = new Set<string>();
-  const kept: Located[] = [];
-  for (const finding of rows) {
+  const intervals = hasDirectives(body) ? disableIntervals(body, source.file) : [];
+  const located = rows.flatMap((finding): Located[] => {
     const span = spanOf(finding, starts, body.length);
-    const ruleName = naming.oxlintName(finding.rule);
-    const key = `${finding.rule} ${String(span === undefined ? -1 : toBytes(span.start))}`;
-    if (
-      span === undefined ||
-      (directives !== undefined &&
-        suppressed(directives.intervals, directives.used, { ruleName, span })) ||
-      seen.has(key)
-    ) {
-      continue;
-    }
-    seen.add(key);
-    kept.push({ finding, span });
-  }
-  const adjusted =
-    directives === undefined || directives.used.size === 0
-      ? reported
-      : withReplayUse(directives, reported, place);
+    return span === undefined ? [] : [{ finding, span }];
+  });
+  const suppressions = located.map(({ finding, span }) =>
+    suppressing(intervals, { ruleName: naming.oxlintName(finding.rule), span }),
+  );
+  const used = new Set(suppressions.flat());
+  const kept = firstPerKey(
+    located.filter((_, index) => suppressions[index]?.length === 0),
+    ({ finding, span }) => `${finding.rule} ${String(toBytes(span.start))}`,
+    new Set(),
+  );
+  const adjusted = used.size === 0 ? reported : withReplayUse({ intervals, used }, reported, place);
   return [...adjusted, ...kept.map((located) => replayedFinding(located, { naming, place }))];
 }

@@ -20,7 +20,6 @@ type Sections = {
   readonly typedRule: readonly string[];
 };
 
-/** Own rules whose engine rows Node replays itself, so oxlint needs no plugin host for them. */
 const NODE_REPLAYED_PREFIX = 'nitpicker/';
 
 /** Writes the replay file oxlint's plugin host and ESLint read, and keeps the rows for Node. */
@@ -83,16 +82,22 @@ function replayable(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): str
   );
 }
 
+function isCovered(replay: NodeReplay, rules: readonly string[], file: string): boolean {
+  return rules.every((ruleId) => coveredFiles(replay, ruleId)?.has(file) === true);
+}
+
 function splitGroup(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): PlanGroup[] {
   const rules = replayable(plan, group, replay);
   if (rules.length === 0) {
     return [group];
   }
-  const covered = (file: string) =>
-    rules.every((ruleId) => coveredFiles(replay, ruleId)?.has(file));
   return [
-    { ...group, files: group.files.filter(covered), replayRules: rules },
-    { ...group, files: group.files.filter((file) => !covered(file)) },
+    {
+      ...group,
+      files: group.files.filter((file) => isCovered(replay, rules, file)),
+      replayRules: rules,
+    },
+    { ...group, files: group.files.filter((file) => !isCovered(replay, rules, file)) },
   ].filter((part) => part.files.length > 0);
 }
 

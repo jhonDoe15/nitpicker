@@ -1,4 +1,6 @@
-import type { DisableInterval, Span } from './disable-directives.mts';
+import type { DisableInterval } from './disable-directives.mts';
+
+type Span = DisableInterval['commentSpan'];
 
 export type UnusedDirective = { readonly message: string; readonly span: Span };
 
@@ -18,26 +20,20 @@ function covers(interval: DisableInterval, span: Span): boolean {
   if (!(interval.start < span.end && interval.stop > span.start)) {
     return false;
   }
-  return !interval.nextLine || (span.start >= interval.start && span.start < interval.stop);
+  return !interval.nextLine || span.start >= interval.start;
 }
 
 /**
- * Whether a disable directive turns off `ruleName` over `span`, as oxlint decides it; every
- * directive that does is added to `used`.
+ * The disable directives that turn off `ruleName` over `span`, as oxlint decides it, by their
+ * index in `intervals`.
  */
-export function suppressed(
+export function suppressing(
   intervals: readonly DisableInterval[],
-  used: Set<number>,
   { ruleName, span }: { readonly ruleName: string; readonly span: Span },
-): boolean {
-  let found = false;
-  for (const [index, interval] of intervals.entries()) {
-    if (matchesRule(interval, ruleName) && covers(interval, span)) {
-      used.add(index);
-      found = true;
-    }
-  }
-  return found;
+): number[] {
+  return [...intervals.entries()]
+    .filter(([, interval]) => matchesRule(interval, ruleName) && covers(interval, span))
+    .map(([index]) => index);
 }
 
 function sameSpan(left: Span, right: Span): boolean {

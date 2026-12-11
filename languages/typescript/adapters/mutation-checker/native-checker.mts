@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,13 @@ import { trackTemporaryPath, untrackTemporaryPath } from '../typed/tooling.mts';
 import { typecheckEngine } from '../typed/head-policy.mts';
 import { typescriptApi } from '../typed/typescript-program.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
-import { fieldsOf, listOf, objectOf } from '../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  objectOf,
+  parseJson,
+} from '../../../../shared/values/readers.mts';
 import { spawnNodeTool } from '../quality-areas/typed/tooling.mts';
 import type { QualityAreaOptions } from '../quality-areas/typed/area-types.mts';
 import type { StrykerConfig } from '../../preset/project-configs/project-config-types.mts';
@@ -23,15 +30,13 @@ const PROBE_CONFIG = '.nitpicker-diff-tsconfig.stryker-probe.json';
 
 const PROBE_OPTIONS = { noEmit: true, incremental: false };
 
-const STRYKER_NATIVE_ENTRY = '@typescript/native/unstable/sync';
+const STRYKER_NATIVE_SUBPATH = './unstable/sync';
 
-export function strykerNativePreviewLoads(entry: string = STRYKER_NATIVE_ENTRY): boolean {
-  try {
-    import.meta.resolve(entry);
-    return true;
-  } catch {
-    return false;
-  }
+export function strykerNativePreviewLoads(subpath: string = STRYKER_NATIVE_SUBPATH): boolean {
+  const manifest = fileURLToPath(import.meta.resolve('@typescript/native/package.json'));
+  return (
+    fieldOf(fieldOf(parseJson(readFileSync(manifest, 'utf8')), 'exports'), subpath) !== undefined
+  );
 }
 
 export function nativeCheckerRuntime(
@@ -108,8 +113,15 @@ export async function mutationTypecheck({
 
 export function mutationCheckerConfig(
   config: StrykerConfig,
-  { baselineErrors, native }: { readonly baselineErrors: boolean; readonly native: boolean },
-  previewLoads: boolean = strykerNativePreviewLoads(),
+  {
+    baselineErrors,
+    native,
+    previewLoads = strykerNativePreviewLoads(),
+  }: {
+    readonly baselineErrors: boolean;
+    readonly native: boolean;
+    readonly previewLoads?: boolean;
+  },
 ): StrykerConfig {
   if (baselineErrors) {
     return {

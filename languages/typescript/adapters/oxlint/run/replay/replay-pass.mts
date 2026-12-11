@@ -35,11 +35,15 @@ export function replayHook({
     oxlintName: oxlintNames(translation.ruleNames),
     messageIdOf: naming.messageIdOf,
   };
+  const root = path.resolve(stage);
   return (results, files) => {
     const byFile = Map.groupBy(results, ({ filePath }) => filePath);
     const replayed = files.flatMap((file): LintResult[] => {
       const rules = new Set(translation.replayed.get(file) ?? []);
-      const full = path.join(stage, file);
+      const full = path.resolve(root, file);
+      if (!full.startsWith(root + path.sep)) {
+        return [];
+      }
       const rows = (replay.rows.get(file) ?? []).filter(
         ({ rule, conditions }) => rules.has(rule) && replay.conditionsHold(rule, conditions, full),
       );

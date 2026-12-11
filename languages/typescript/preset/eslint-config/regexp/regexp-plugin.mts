@@ -1,5 +1,6 @@
 import type { ESLint, Rule } from 'eslint';
 import regexp from 'eslint-plugin-regexp';
+import { isRuleModule } from '../../../../../shared/values/readers.mts';
 import { replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
 import { ENGINE_REGEXP_RULES } from './regexp-engine.mts';
 
@@ -14,7 +15,7 @@ export const regexpPlugin: ESLint.Plugin = {
   rules: Object.fromEntries(
     Object.entries(regexp.rules).map(([name, rule]) => [
       name,
-      replayed(name, rule as Rule.RuleModule),
+      isRuleModule(rule) ? replayed(name, rule) : rule,
     ]),
   ),
 };

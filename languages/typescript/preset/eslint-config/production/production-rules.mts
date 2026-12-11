@@ -29,6 +29,17 @@ export const productionSourceRules: Record<string, Linter.RuleEntry> = {
   'nitpicker/effect-prefer-match': 'error',
 };
 
+export const transactionGuardEntries: Record<string, Linter.RuleEntry> = {
+  'nitpicker/no-remote-call-in-transaction': 'error',
+  'nitpicker/no-cache-write-in-transaction': 'error',
+  'nitpicker/no-dataloader-batch-mismatch': 'error',
+  'nitpicker/no-whole-rows-for-one-value': 'error',
+  'nitpicker/no-remote-call-under-lock': 'error',
+  'nitpicker/no-retry-without-idempotency': 'error',
+  'nitpicker/no-stale-retry-after-conflict': 'error',
+  'nitpicker/no-dual-write': 'error',
+};
+
 export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-pattern-compiled-in-loop': 'error',
   'nitpicker/no-constant-lookup-in-loop': 'error',

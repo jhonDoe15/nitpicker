@@ -8,7 +8,9 @@ import { typescriptApi } from '../../../typed/typescript-program.mts';
 
 export type AnsweredOutside = (file: string) => boolean;
 
-const NONE: AnsweredOutside = () => false;
+function none(): boolean {
+  return false;
+}
 
 function configRoots(configPath: string, ts: typeof TypeScript): ReadonlySet<string> | undefined {
   const read = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
@@ -36,10 +38,10 @@ export function answeredOutside(
 ): AnsweredOutside {
   const outside = new Set(findings.filter(isOutsideProject).map(({ file }) => file));
   if (projectConfigPath === undefined || outside.size === 0) {
-    return NONE;
+    return none;
   }
   const roots = configRoots(projectConfigPath, ts());
   return roots === undefined
-    ? NONE
+    ? none
     : (file) => outside.has(file) && !roots.has(path.resolve(projectRoot, file));
 }
