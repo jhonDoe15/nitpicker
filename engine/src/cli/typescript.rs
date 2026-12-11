@@ -253,7 +253,8 @@ fn legacy_row(reported: &typescript::rules::Reported) -> serde_json::Value {
     serde_json::Value::Array(row)
 }
 
-/// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it.
+/// The report of a lint run: a `!parse` row hands the file back, a `!types` row the rules that need types on it, a
+/// `_HandBack` row the rules its message names.
 fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], format: report::Format) -> serde_json::Value {
     let mut hand_backs = report::HandBacks::default();
     let mut listed = Vec::new();
@@ -261,6 +262,10 @@ fn lint_report(findings: &[typescript::rules::Reported], typed: &[String], forma
         let found = &reported.finding;
         match found.rule.as_str() {
             "!parse" => hand_backs.add(&found.file, [report::EVERY_RULE.to_string()], Reason::Unparsed, Some(found.message.clone())),
+            "_HandBack" => {
+                let rules = found.message.split(',').filter(|rule| !rule.is_empty()).map(String::from);
+                hand_backs.add(&found.file, rules, Reason::NotAnswered, None);
+            }
             "!types" => {
                 let rules = if typed.is_empty() { vec![report::EVERY_RULE.to_string()] } else { typed.to_vec() };
                 hand_backs.add(&found.file, rules, Reason::NoTypes, Some(found.message.clone()));
