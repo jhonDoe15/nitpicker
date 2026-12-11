@@ -21,7 +21,7 @@ export type EngineRequests = {
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
 
-export const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
+const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
 
 function isEngineRequests(value: unknown): value is EngineRequests {
   return [
