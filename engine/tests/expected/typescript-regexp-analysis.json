@@ -1,0 +1,3483 @@
+[
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  105,
+  5,
+  "The quantifier '-?' is always entered despite having a minimum of 0. This is because the assertion '\\b' contradicts with the element(s) after the quantifier. Either set the minimum to 1 ({1}) or change the assertion.",
+  105,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  106,
+  6,
+  "The alternative 'a' can never be entered because it contradicts with the assertion '\\b'. Either change the alternative or assertion to resolve the contradiction.",
+  106,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  107,
+  5,
+  "The quantifier 'a*' can never be entered because its element contradicts with the assertion '\\b'. Change or remove the quantifier or change the assertion to resolve the contradiction.",
+  107,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  108,
+  5,
+  "The quantifier '[a\\q{foo|bar}]*' can never be entered because its element contradicts with the assertion '\\b'. Change or remove the quantifier or change the assertion to resolve the contradiction.",
+  108,
+  20
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  109,
+  33,
+  "The quantifier '[\\s\\S]*?' is always entered despite having a minimum of 0. This is because the assertion '^' contradicts with the element(s) after the quantifier. Either set the minimum to 1 (+?) or change the assertion.",
+  109,
+  41
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  75,
+  19,
+  "The alternative 'A' can never be entered because it contradicts with the assertion '(?=[a-f])'. Either change the alternative or assertion to resolve the contradiction.",
+  75,
+  20
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  9,
+  11,
+  "The quantifier '\\s*' is always entered despite having a minimum of 0. This is because the assertion '$' contradicts with the element(s) after the quantifier. Either set the minimum to 1 (+) or change the assertion.",
+  9,
+  14
+ ],
+ [
+  "assertions.js",
+  "regexp/no-contradiction-with-assertion",
+  9,
+  3,
+  "The quantifier '\\s*' is always entered despite having a minimum of 0. This is because the assertion '^' contradicts with the element(s) after the quantifier. Either set the minimum to 1 (+) or change the assertion.",
+  9,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-empty-capturing-group",
+  80,
+  3,
+  "Unexpected capture empty.",
+  80,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-empty-capturing-group",
+  81,
+  3,
+  "Unexpected capture empty.",
+  81,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-empty-lookarounds-assertion",
+  98,
+  2,
+  "Unexpected empty lookahead. It will trivially reject all inputs.",
+  98,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-empty-lookarounds-assertion",
+  99,
+  2,
+  "Unexpected empty lookahead. It will trivially accept all inputs.",
+  99,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-optional-assertion",
+  79,
+  2,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  79,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  100,
+  2,
+  "'$' will always reject because it is followed by a character.",
+  100,
+  3
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  101,
+  2,
+  "'$' will always reject because it is followed by a character.",
+  101,
+  3
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  27,
+  3,
+  "'\\b' will always reject because it is preceded by a word character and followed by a word character.",
+  27,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  28,
+  3,
+  "'\\b' will always reject because it is preceded by a word character and followed by a word character.",
+  28,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  29,
+  3,
+  "'\\b' will always reject because it is preceded by a non-word character and followed by a non-word character.",
+  29,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  30,
+  3,
+  "'\\b' will always accept because it is preceded by a non-word character and followed by a word character.",
+  30,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  31,
+  3,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  31,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  32,
+  3,
+  "'\\B' will always accept because it is preceded by a word character and followed by a word character.",
+  32,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  33,
+  3,
+  "'\\B' will always accept because it is preceded by a non-word character and followed by a non-word character.",
+  33,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  34,
+  3,
+  "'\\B' will always reject because it is preceded by a non-word character and followed by a word character.",
+  34,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  35,
+  3,
+  "'\\B' will always reject because it is preceded by a word character and followed by a non-word character.",
+  35,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  36,
+  4,
+  "'^' will always reject because it is preceded by a non-line-terminator character.",
+  36,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  37,
+  4,
+  "'^' will always accept because it is preceded by a line-terminator character.",
+  37,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  38,
+  4,
+  "'^' will always reject because it is preceded by a character.",
+  38,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  39,
+  4,
+  "'^' will always reject because it is preceded by a character.",
+  39,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  40,
+  5,
+  "'$' will always reject because it is followed by a non-line-terminator character.",
+  40,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  41,
+  5,
+  "'$' will always accept because it is followed by a line-terminator character.",
+  41,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  42,
+  5,
+  "'$' will always reject because it is followed by a character.",
+  42,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  43,
+  5,
+  "'$' will always reject because it is followed by a character.",
+  43,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  44,
+  2,
+  "The lookahead '(?=\\w)' will always accept.",
+  44,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  45,
+  2,
+  "The lookahead '(?=\\w)' will always accept.",
+  45,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  46,
+  2,
+  "The lookahead '(?=\\w)' will always accept.",
+  46,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  47,
+  2,
+  "The lookahead '(?=\\w)' will always accept.",
+  47,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  48,
+  2,
+  "The negative lookahead '(?!\\w)' will always reject.",
+  48,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  49,
+  2,
+  "The negative lookahead '(?!\\w)' will always reject.",
+  49,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  50,
+  2,
+  "The negative lookahead '(?!\\w)' will always reject.",
+  50,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  51,
+  2,
+  "The negative lookahead '(?!\\w)' will always reject.",
+  51,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  52,
+  2,
+  "The lookahead '(?=\\w)' will always reject.",
+  52,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  53,
+  2,
+  "The lookahead '(?=a)' will always reject.",
+  53,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  54,
+  2,
+  "The negative lookahead '(?!\\w)' will always accept.",
+  54,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  55,
+  2,
+  "The negative lookahead '(?!a)' will always accept.",
+  55,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  56,
+  6,
+  "The lookahead '(?=\\w)' will always accept.",
+  56,
+  12
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  57,
+  6,
+  "The negative lookahead '(?!\\w)' will always reject.",
+  57,
+  12
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  58,
+  11,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  58,
+  13
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  59,
+  11,
+  "The negative lookahead '(?!\\\\)' will always accept.",
+  59,
+  17
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  60,
+  11,
+  "The negative lookahead '(?!\\\\)' will always accept.",
+  60,
+  17
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  60,
+  17,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  60,
+  19
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  61,
+  11,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  61,
+  13
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  61,
+  13,
+  "The negative lookahead '(?!\\\\)' will always accept.",
+  61,
+  19
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  62,
+  2,
+  "The lookahead '(?=a|$)' will always reject.",
+  62,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  63,
+  3,
+  "'^' will always accept because it is never preceded by a character.",
+  63,
+  4
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  63,
+  5,
+  "'$' will always accept because it is never followed by a character.",
+  63,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  64,
+  3,
+  "'^' will always accept because it is preceded by a line-terminator character or the start of the input string.",
+  64,
+  4
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  64,
+  5,
+  "'$' will always accept because it is followed by a line-terminator character or the end of the input string.",
+  64,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  65,
+  2,
+  "'\\b' will always accept because it is preceded by a non-word character and followed by a word character.",
+  65,
+  4
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  65,
+  6,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  65,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  66,
+  3,
+  "'\\b' will always accept because it is preceded by a non-word character and followed by a word character.",
+  66,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  66,
+  7,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  66,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  67,
+  4,
+  "'\\b' will always accept because it is preceded by a non-word character and followed by a word character.",
+  67,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  67,
+  7,
+  "'\\b' will always accept because it is preceded by a word character and followed by a non-word character.",
+  67,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  68,
+  6,
+  "The lookahead '(?=Script)' will always reject.",
+  68,
+  16
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  69,
+  6,
+  "'$' will always reject because it is followed by a character.",
+  69,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  70,
+  3,
+  "'$' will always accept because it is never followed by a character.",
+  70,
+  4
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  71,
+  3,
+  "The negative lookahead '(?!.)' will always accept.",
+  71,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  72,
+  4,
+  "'\\b' will always accept because it is preceded by a non-word character and followed by a word character.",
+  72,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  72,
+  7,
+  "'\\B' will always accept because it is preceded by a non-word character and followed by a non-word character.",
+  72,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  73,
+  2,
+  "The negative lookahead '(?!$)' will always reject.",
+  73,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  74,
+  2,
+  "The lookahead '(?=a|$)' will always accept.",
+  74,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  75,
+  2,
+  "The lookahead '(?=(?=[a-f])(?=a|A)[\\w%])' will always accept.",
+  75,
+  27
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  76,
+  2,
+  "The lookahead '(?=(?=[a-f])(?=[aA])\\w(?<=[aA])(?<=[a-f]))' will always accept.",
+  76,
+  44
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  77,
+  10,
+  "The negative lookahead '(?!$)' will always reject.",
+  77,
+  15
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  77,
+  16,
+  "'$' will always accept because it is never followed by a character.",
+  77,
+  17
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  78,
+  2,
+  "The lookahead '(?=a)' will always accept.",
+  78,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  79,
+  2,
+  "The negative lookahead '(?!a)' will always reject.",
+  79,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  80,
+  4,
+  "'\\B' will always accept because it is preceded by a word character and followed by a word character.",
+  80,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  81,
+  4,
+  "'\\b' will always reject because it is preceded by a word character and followed by a word character.",
+  81,
+  6
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  82,
+  14,
+  "'\\b' will always reject because it is preceded by a word character and followed by a word character.",
+  82,
+  16
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  95,
+  2,
+  "The negative lookahead '(?!.)' will always accept.",
+  95,
+  7
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  96,
+  2,
+  "The negative lookbehind '(?<!.)' will always accept.",
+  96,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-assertions",
+  97,
+  3,
+  "'\\b' will always reject because it is preceded by a word character and followed by a word character.",
+  97,
+  5
+ ],
+ [
+  "assertions.js",
+  "regexp/no-useless-quantifier",
+  78,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume characters.",
+  78,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  56,
+  6,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  56,
+  12
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  57,
+  6,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  57,
+  12
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  70,
+  4,
+  "This lookaround assertion can be replaced with an edge assertion ('$').",
+  70,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  71,
+  3,
+  "This lookaround assertion can be replaced with an edge assertion ('$').",
+  71,
+  8
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  85,
+  3,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  85,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  86,
+  3,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  86,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  87,
+  2,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  87,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  88,
+  2,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  88,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  89,
+  3,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  89,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  90,
+  3,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  90,
+  9
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  91,
+  3,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  91,
+  10
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  92,
+  3,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  92,
+  10
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  93,
+  3,
+  "This lookaround assertion can be replaced with a negated word boundary assertion ('\\B').",
+  93,
+  10
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  94,
+  4,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  94,
+  10
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  95,
+  7,
+  "This lookaround assertion can be replaced with an edge assertion ('$').",
+  95,
+  14
+ ],
+ [
+  "assertions.js",
+  "regexp/prefer-predefined-assertion",
+  96,
+  2,
+  "This lookaround assertion can be replaced with an edge assertion ('^').",
+  96,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  14,
+  15,
+  "Unexpected duplicate '\\\\' (U+005c).",
+  14,
+  17
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  15,
+  17,
+  "'s' (U+0073) is already included in 'a-z' (U+0061 - U+007a).",
+  15,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  16,
+  4,
+  "Unexpected duplicate 'a' (U+0061).",
+  16,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  16,
+  5,
+  "Unexpected duplicate 'a' (U+0061).",
+  16,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  17,
+  3,
+  "'0-9' (U+0030 - U+0039) is already included in '\\d'.",
+  17,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  18,
+  5,
+  "Unexpected duplicate. '\\u000C' (U+000c) is a duplicate of '\\f' (U+000c).",
+  18,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  19,
+  11,
+  "Unexpected duplicate 'b' (U+0062).",
+  19,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  10,
+  "'\\r' (U+000d) is already included in '\\s'.",
+  20,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  12,
+  "'\\t' (U+0009) is already included in '\\s'.",
+  20,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  14,
+  "'\\v' (U+000b) is already included in '\\s'.",
+  20,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  16,
+  "'\\u00a0' (U+00a0) is already included in '\\s'.",
+  20,
+  22
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  22,
+  "'\\u1680' (U+1680) is already included in '\\s'.",
+  20,
+  28
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  34,
+  "'\\u2000-\\u200a' (U+2000 - U+200a) is already included in '\\s'.",
+  20,
+  47
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  47,
+  "'\\u2028' (U+2028) is already included in '\\s'.",
+  20,
+  53
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  5,
+  "' ' (U+0020) is already included in '\\s'.",
+  20,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  53,
+  "'\\u2029' (U+2029) is already included in '\\s'.",
+  20,
+  59
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  59,
+  "'\\u202f' (U+202f) is already included in '\\s'.",
+  20,
+  65
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  6,
+  "'\\f' (U+000c) is already included in '\\s'.",
+  20,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  65,
+  "'\\u205f' (U+205f) is already included in '\\s'.",
+  20,
+  71
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  71,
+  "'\\u3000' (U+3000) is already included in '\\s'.",
+  20,
+  77
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  77,
+  "'\\ufeff' (U+feff) is already included in '\\s'.",
+  20,
+  83
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  20,
+  8,
+  "'\\n' (U+000a) is already included in '\\s'.",
+  20,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  21,
+  5,
+  "Unexpected duplicate. '\t' (U+0009) is a duplicate of '\\t' (U+0009).",
+  21,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  21,
+  7,
+  "Unexpected duplicate. '\\u0009' (U+0009) is a duplicate of '\\t' (U+0009).",
+  21,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  22,
+  13,
+  "'0-9' (U+0030 - U+0039) is already included in '\\w'.",
+  22,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  22,
+  17,
+  "'_' (U+005f) is already included in '\\w'.",
+  22,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  22,
+  5,
+  "'A-Z' (U+0041 - U+005a) is already included in '\\w'.",
+  22,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  22,
+  9,
+  "'a-z' (U+0061 - U+007a) is already included in '\\w'.",
+  22,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  23,
+  10,
+  "'-' (U+002d) is already included in '!-z' (U+0021 - U+007a).",
+  23,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  23,
+  6,
+  "'_' (U+005f) is already included in '!-z' (U+0021 - U+007a).",
+  23,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  23,
+  7,
+  "'a' (U+0061) is already included in '!-z' (U+0021 - U+007a).",
+  23,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  23,
+  8,
+  "'b' (U+0062) is already included in '!-z' (U+0021 - U+007a).",
+  23,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  23,
+  9,
+  "'c' (U+0063) is already included in '!-z' (U+0021 - U+007a).",
+  23,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  14,
+  "' ' (U+0020) is already included in '\\s'.",
+  24,
+  15
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  15,
+  "'\\t' (U+0009) is already included in '\\s'.",
+  24,
+  17
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  17,
+  "'\\r' (U+000d) is already included in '\\s'.",
+  24,
+  19
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  19,
+  "'\\n' (U+000a) is already included in '\\s'.",
+  24,
+  21
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  21,
+  "'\\u2000' (U+2000) is already included in '\\s'.",
+  24,
+  27
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  27,
+  "'\\u3000' (U+3000) is already included in '\\s'.",
+  24,
+  33
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  5,
+  "'_' (U+005f) is already included in '\\w'.",
+  24,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  6,
+  "'a' (U+0061) is already included in '\\w'.",
+  24,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  7,
+  "'b' (U+0062) is already included in '\\w'.",
+  24,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  8,
+  "'c' (U+0063) is already included in '\\w'.",
+  24,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  25,
+  7,
+  "Unexpected duplicate 'a-z' (U+0061 - U+007a).",
+  25,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  26,
+  7,
+  "Unexpected duplicate. 'A-Z' (U+0041 - U+005a) is a duplicate of 'a-z' (U+0061 - U+007a).",
+  26,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  27,
+  11,
+  "'d-e' (U+0064 - U+0065) is already included by the elements 'a-de-h' ('a-d' (U+0061 - U+0064), 'e-h' (U+0065 - U+0068)).",
+  27,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  27,
+  15,
+  "'c-d' (U+0063 - U+0064) is already included in 'a-d' (U+0061 - U+0064).",
+  27,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  28,
+  3,
+  "'3-6' (U+0033 - U+0036) is already included by the elements '2-45-7' ('2-4' (U+0032 - U+0034), '5-7' (U+0035 - U+0037)).",
+  28,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  28,
+  7,
+  "Unexpected duplicate '3-6' (U+0033 - U+0036).",
+  28,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  29,
+  3,
+  "Unexpected overlap of '3-6' (U+0033 - U+0036) and '5-7' (U+0035 - U+0037) was found '[56]'.",
+  29,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  29,
+  7,
+  "Unexpected duplicate '3-6' (U+0033 - U+0036).",
+  29,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  30,
+  5,
+  "Unexpected duplicate '\\s'.",
+  30,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  30,
+  7,
+  "' ' (U+0020) is already included in '\\s'.",
+  30,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  30,
+  8,
+  "Unexpected duplicate '\\s'.",
+  30,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  31,
+  10,
+  "'a' (U+0061) is already included in '\\S'.",
+  31,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  31,
+  5,
+  "Unexpected duplicate '\\S'.",
+  31,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  31,
+  7,
+  "' ' (U+0020) is already included in '\\s'.",
+  31,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  32,
+  3,
+  "'\\d' is already included in '!-z' (U+0021 - U+007a).",
+  32,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  32,
+  6,
+  "'0-9' (U+0030 - U+0039) is already included in '!-z' (U+0021 - U+007a).",
+  32,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  32,
+  9,
+  "'_' (U+005f) is already included in '!-z' (U+0021 - U+007a).",
+  32,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  33,
+  10,
+  "'\\d' is already included in '\\w'.",
+  33,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  33,
+  12,
+  "Unexpected duplicate '\\d'.",
+  33,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  33,
+  3,
+  "'\\W' is already included in '\\D'.",
+  33,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  33,
+  5,
+  "Unexpected duplicate '\\W'.",
+  33,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  33,
+  9,
+  "' ' (U+0020) is already included in '\\W'.",
+  33,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  34,
+  21,
+  "'\\p{Script=Hiragana}' is already included in '\\P{ASCII}'.",
+  34,
+  40
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  34,
+  3,
+  "'\\p{ASCII}' is already included in '\\P{Script=Hiragana}'.",
+  34,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  34,
+  59,
+  "Unexpected duplicate '\\p{ASCII}'.",
+  34,
+  68
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  34,
+  68,
+  "Unexpected duplicate '\\p{Script=Hiragana}'.",
+  34,
+  87
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  35,
+  12,
+  "' ' (U+0020) is already included in '\\p{ASCII}'.",
+  35,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  35,
+  13,
+  "'a' (U+0061) is already included in '\\p{ASCII}'.",
+  35,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  35,
+  14,
+  "'b' (U+0062) is already included in '\\p{ASCII}'.",
+  35,
+  15
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  35,
+  15,
+  "'c' (U+0063) is already included in '\\p{ASCII}'.",
+  35,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  36,
+  22,
+  "' ' (U+0020) is already included in '\\P{Script=Hiragana}'.",
+  36,
+  23
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  36,
+  23,
+  "'a' (U+0061) is already included in '\\P{Script=Hiragana}'.",
+  36,
+  24
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  36,
+  24,
+  "'b' (U+0062) is already included in '\\P{Script=Hiragana}'.",
+  36,
+  25
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  36,
+  25,
+  "'c' (U+0063) is already included in '\\P{Script=Hiragana}'.",
+  36,
+  26
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  37,
+  10,
+  "Unexpected overlap of '8-:' (U+0038 - U+003a) and '\\w' was found '[89]'.",
+  37,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  37,
+  6,
+  "Unexpected overlap of '/-7' (U+002f - U+0037) and '\\w' was found '[0-7]'.",
+  37,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  38,
+  3,
+  "Unexpected overlap of ' -/' (U+0020 - U+002f) and '\\s' was found ' '.",
+  38,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  39,
+  5,
+  "Unexpected overlap of 'A-_' (U+0041 - U+005f) and '\\w' was found '[A-Z_]'.",
+  39,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  40,
+  3,
+  "'\\w' is already included in '0-z' (U+0030 - U+007a).",
+  40,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  41,
+  12,
+  "'\\s' is already included in '\\t-\\uFFFF' (U+0009 - U+ffff).",
+  41,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  42,
+  5,
+  "'a' (U+0061) is already included in '\\S'.",
+  42,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  43,
+  3,
+  "'a-z' (U+0061 - U+007a) is already included in '\\p{L}'.",
+  43,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  44,
+  3,
+  "'\\d' is already included in '\\p{ASCII}'.",
+  44,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  45,
+  3,
+  "'\\t' (U+0009) is already included in '\\s'.",
+  45,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  46,
+  3,
+  "'A-Z' (U+0041 - U+005a) is already included in 'a-\\uFFFF' (U+0061 - U+ffff).",
+  46,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  47,
+  3,
+  "Unexpected overlap of '\\xA0-\\uFFFF' (U+00a0 - U+ffff) and '\\s' was found '\\xa0'.",
+  47,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  48,
+  3,
+  "Unexpected overlap of '\\u1fff-\\u2005' (U+1fff - U+2005) and '\\s' was found '[\\u2000-\\u2005]'.",
+  48,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  49,
+  29,
+  "Unexpected overlap of '\\x21-\\x5a' (U+0021 - U+005a) and '\\x53-\\x7f' (U+0053 - U+007f) was found '[A-Z]'.",
+  49,
+  38
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  50,
+  3,
+  "'a' (U+0061) is already included in '\\w'.",
+  50,
+  4
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  51,
+  4,
+  "'a-a' (U+0061 - U+0061) is already included in 'a-z' (U+0061 - U+007a).",
+  51,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  52,
+  3,
+  "'a' (U+0061) is already included in '\\w'.",
+  52,
+  4
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  53,
+  5,
+  "'a' (U+0061) is already included in '\\w'.",
+  53,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  54,
+  7,
+  "'\\d' is already included in '\\w'.",
+  54,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  55,
+  8,
+  "'\\d' is already included in '\\w'.",
+  55,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  56,
+  7,
+  "Unexpected duplicate '\\s'.",
+  56,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  57,
+  6,
+  "Unexpected duplicate. 'x' (U+0078) is a duplicate of '\\x' (U+0078).",
+  57,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  58,
+  19,
+  "'[\\w&&a]' is already included in 'a-c' (U+0061 - U+0063).",
+  58,
+  26
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  58,
+  3,
+  "'\\q{a}' is already included in 'a-c' (U+0061 - U+0063).",
+  58,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  58,
+  8,
+  "'a' (U+0061) is already included in 'a-c' (U+0061 - U+0063).",
+  58,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  58,
+  9,
+  "Unexpected overlap of 'a-c' (U+0061 - U+0063) and '[\\w--b]' was found '[ac]'.",
+  58,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  59,
+  20,
+  "'[\\q{abc}--b]' is already included in '\\q{abc|ab}'.",
+  59,
+  32
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  59,
+  3,
+  "'\\q{abc}' is already included in '\\q{abc|ab}'.",
+  59,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  59,
+  32,
+  "'[\\q{abc}&&\\q{abc|ab}]' is already included in '\\q{abc|ab}'.",
+  59,
+  53
+ ],
+ [
+  "classes.js",
+  "regexp/no-dupe-characters-character-class",
+  69,
+  4,
+  "'[]' is already included by the elements '' ().",
+  69,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  23,
+  3,
+  "Unexpected obscure character range. The characters of '!-z' (U+0021 - U+007a) are not obvious.",
+  23,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  32,
+  10,
+  "Unexpected obscure character range. The characters of '!-z' (U+0021 - U+007a) are not obvious.",
+  32,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  37,
+  10,
+  "Unexpected obscure character range. The characters of '8-:' (U+0038 - U+003a) are not obvious.",
+  37,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  37,
+  6,
+  "Unexpected obscure character range. The characters of '/-7' (U+002f - U+0037) are not obvious.",
+  37,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  38,
+  3,
+  "Unexpected obscure character range. The characters of ' -/' (U+0020 - U+002f) are not obvious.",
+  38,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  39,
+  5,
+  "Unexpected obscure character range. The characters of 'A-_' (U+0041 - U+005f) are not obvious.",
+  39,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  40,
+  5,
+  "Unexpected obscure character range. The characters of '0-z' (U+0030 - U+007a) are not obvious.",
+  40,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  41,
+  3,
+  "Unexpected obscure character range. The characters of '\\t-\\uFFFF' (U+0009 - U+ffff) are not obvious.",
+  41,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  46,
+  7,
+  "Unexpected obscure character range. The characters of 'a-\\uFFFF' (U+0061 - U+ffff) are not obvious.",
+  46,
+  15
+ ],
+ [
+  "classes.js",
+  "regexp/no-obscure-range",
+  8,
+  6,
+  "Unexpected obscure character range. The characters of '\\/-:' (U+002f - U+003a) are not obvious.",
+  8,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  3,
+  2,
+  "Unexpected character class with one character. Can remove brackets.",
+  3,
+  5
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  3,
+  5,
+  "Unexpected character class with one character. Can remove brackets.",
+  3,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  3,
+  8,
+  "Unexpected character class with one character. Can remove brackets.",
+  3,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  60,
+  2,
+  "Unexpected character class with one character class. Can remove brackets.",
+  60,
+  9
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  60,
+  3,
+  "Unexpected unnecessary nesting character class. Can remove brackets.",
+  60,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  61,
+  2,
+  "Unexpected character class with one character class escape. Can remove brackets.",
+  61,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  69,
+  4,
+  "Unexpected unnecessary nesting character class. Can remove brackets.",
+  69,
+  6
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  70,
+  9,
+  "Unexpected character class with one character. Can remove brackets.",
+  70,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  71,
+  9,
+  "Unexpected character class with one character. Can remove brackets.",
+  71,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-character-class",
+  89,
+  9,
+  "Unexpected character class with one character. Can remove brackets.",
+  89,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-range",
+  27,
+  11,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  27,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-range",
+  27,
+  15,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  27,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-range",
+  51,
+  4,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  51,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  12,
+  32,
+  "'b' is a subset of '\\w', so the result of the intersection is always going to be 'b'.",
+  12,
+  37
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  58,
+  20,
+  "'a' is a subset of '\\w', so the result of the intersection is always going to be 'a'.",
+  58,
+  25
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  59,
+  21,
+  "'\\q{abc}' and 'b' are disjoint, so the subtraction doesn't do anything.",
+  59,
+  31
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  59,
+  33,
+  "'\\q{abc}' is a subset of '\\q{abc|ab}', so the result of the intersection is always going to be '\\q{abc}'.",
+  59,
+  52
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  63,
+  3,
+  "'a' and 'b' are disjoint, so the subtraction doesn't do anything.",
+  63,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  64,
+  3,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  64,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  66,
+  4,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  66,
+  8
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  70,
+  3,
+  "'a&&b' and '[c]' are disjoint, so the result of the intersection is always going to be the empty set.",
+  70,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  70,
+  3,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  70,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  71,
+  3,
+  "'a' and 'b' are disjoint, so the subtraction doesn't do anything.",
+  71,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  71,
+  3,
+  "'a--b' and '[c]' are disjoint, so the subtraction doesn't do anything.",
+  71,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  72,
+  3,
+  "'a' is a subset of '[^b]', so the result of the intersection is always going to be 'a'.",
+  72,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  73,
+  3,
+  "'a&&b' and '[^c]' are disjoint, so the result of the intersection is always going to be the empty set.",
+  73,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  73,
+  3,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  73,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  74,
+  3,
+  "'a&&[^b]' and 'c' are disjoint, so the result of the intersection is always going to be the empty set.",
+  74,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  74,
+  3,
+  "'a' is a subset of '[^b]', so the result of the intersection is always going to be 'a'.",
+  74,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  75,
+  3,
+  "'a&&b&&[^c]' and 'd' are disjoint, so the result of the intersection is always going to be the empty set.",
+  75,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  75,
+  3,
+  "'a&&b' and '[^c]' are disjoint, so the result of the intersection is always going to be the empty set.",
+  75,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  75,
+  3,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  75,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  76,
+  3,
+  "'[^a]&&b' and 'c' are disjoint, so the result of the intersection is always going to be the empty set.",
+  76,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  76,
+  3,
+  "'b' is a subset of '[^a]', so the result of the intersection is always going to be 'b'.",
+  76,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  77,
+  3,
+  "'a' is a subset of '[^b]', so the result of the intersection is always going to be 'a'.",
+  77,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  78,
+  3,
+  "'[abc]' is a subset of '[^def]', so the result of the intersection is always going to be '[abc]'.",
+  78,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  79,
+  3,
+  "'a' is a subset of '[^b]', so the result of the subtraction is always going to be the empty set.",
+  79,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  80,
+  3,
+  "'a' is a subset of '[^b]', so the result of the subtraction is always going to be the empty set.",
+  80,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  80,
+  3,
+  "'a--[^b]' and 'c' are disjoint, so the subtraction doesn't do anything.",
+  80,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  81,
+  3,
+  "'a' and 'b' are disjoint, so the subtraction doesn't do anything.",
+  81,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  81,
+  3,
+  "'a--b' is a subset of '[^c]', so the result of the subtraction is always going to be the empty set.",
+  81,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  82,
+  3,
+  "'[abc]' is a subset of '[^def]', so the result of the subtraction is always going to be the empty set.",
+  82,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  87,
+  3,
+  "'b' is a subset of '[^a]&&\\D', so the result of the intersection is always going to be 'b'.",
+  87,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  89,
+  3,
+  "'[^a]&&[b]' is a subset of '[^c]', so the result of the intersection is always going to be '[^a]&&[b]'.",
+  89,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  89,
+  3,
+  "'[b]' is a subset of '[^a]', so the result of the intersection is always going to be '[b]'.",
+  89,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  94,
+  3,
+  "'a&&[^b]&&[^c]' and 'd' are disjoint, so the result of the intersection is always going to be the empty set.",
+  94,
+  19
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  94,
+  3,
+  "'a&&[^b]' is a subset of '[^c]', so the result of the intersection is always going to be 'a&&[^b]'.",
+  94,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  94,
+  3,
+  "'a' is a subset of '[^b]', so the result of the intersection is always going to be 'a'.",
+  94,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  95,
+  3,
+  "'[^bc]&&a' and 'd' are disjoint, so the result of the intersection is always going to be the empty set.",
+  95,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-set-operand",
+  95,
+  3,
+  "'a' is a subset of '[^bc]', so the result of the intersection is always going to be 'a'.",
+  95,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-string-literal",
+  12,
+  6,
+  "Unexpected string disjunction of single character.",
+  12,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/no-useless-string-literal",
+  58,
+  6,
+  "Unexpected string disjunction of single character.",
+  58,
+  7
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  72,
+  3,
+  "This expression can be converted to the subtraction.",
+  72,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  73,
+  3,
+  "This expression can be converted to the subtraction.",
+  73,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  74,
+  3,
+  "This expression can be converted to the subtraction.",
+  74,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  75,
+  3,
+  "This expression can be converted to the subtraction.",
+  75,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  76,
+  3,
+  "This expression can be converted to the subtraction.",
+  76,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  77,
+  3,
+  "This expression can be converted to the subtraction.",
+  77,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  78,
+  3,
+  "This expression can be converted to the subtraction.",
+  78,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  79,
+  3,
+  "This expression can be converted to the intersection.",
+  79,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  80,
+  3,
+  "This expression can be converted to the intersection.",
+  80,
+  10
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  81,
+  3,
+  "This expression can be converted to the intersection.",
+  81,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  82,
+  3,
+  "This expression can be converted to the intersection.",
+  82,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  83,
+  2,
+  "This character class can be converted to the negation of a disjunction using De Morgan's laws.",
+  83,
+  14
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  84,
+  2,
+  "This character class can be converted to the negation of a disjunction using De Morgan's laws.",
+  84,
+  15
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  85,
+  2,
+  "This character class can be converted to the negation of a disjunction using De Morgan's laws.",
+  85,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  86,
+  2,
+  "This character class can be converted to the negation of a disjunction using De Morgan's laws.",
+  86,
+  19
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  87,
+  3,
+  "This expression can be converted to the negation of a disjunction using De Morgan's laws.",
+  87,
+  11
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  88,
+  2,
+  "This character class can be converted to the negation of a disjunction using De Morgan's laws.",
+  88,
+  22
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  89,
+  3,
+  "This expression can be converted to the negation of a disjunction using De Morgan's laws.",
+  89,
+  18
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  90,
+  2,
+  "This character class can be converted to the negation of a conjunction using De Morgan's laws.",
+  90,
+  12
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  91,
+  2,
+  "This character class can be converted to the negation of a conjunction using De Morgan's laws.",
+  91,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  92,
+  2,
+  "This character class can be converted to the negation of a conjunction using De Morgan's laws.",
+  92,
+  13
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  93,
+  2,
+  "This character class can be converted to the negation of a conjunction using De Morgan's laws.",
+  93,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  94,
+  3,
+  "This expression can be converted to the negation of a disjunction using De Morgan's laws.",
+  94,
+  16
+ ],
+ [
+  "classes.js",
+  "regexp/simplify-set-operations",
+  95,
+  3,
+  "This expression can be converted to the subtraction.",
+  95,
+  14
+ ],
+ [
+  "endless.js",
+  "!crash",
+  1,
+  1,
+  "RangeError: Maximum call stack size exceeded\nOccurred while linting endless.js:1\nRule: \"regexp/confusing-quantifier\""
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  1,
+  23,
+  "'(?:\\s+&allow-other-keys)?' can be removed because it is already included by '(?:\\s+\\S+)*'.",
+  1,
+  48
+ ],
+ [
+  "quantifiers.js",
+  "regexp/confusing-quantifier",
+  83,
+  11,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  83,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-empty-lookarounds-assertion",
+  22,
+  2,
+  "Unexpected empty lookahead. It will trivially accept all inputs.",
+  22,
+  10
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-empty-lookarounds-assertion",
+  30,
+  2,
+  "Unexpected empty lookbehind. It will trivially accept all inputs.",
+  30,
+  13
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  81,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This makes the capturing group misleading, because it actually captures less text than its pattern suggests.",
+  81,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  82,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This makes the capturing group misleading, because it actually captures less text than its pattern suggests.",
+  82,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  92,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This makes the capturing group misleading, because it actually captures less text than its pattern suggests.",
+  92,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  93,
+  16,
+  "'\\d*' can be removed because it is already included by '\\d+' and '\\w+'. This makes the capturing group misleading, because it actually captures less text than its pattern suggests.",
+  93,
+  19
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  94,
+  4,
+  "The quantifier 'a*' can exchange characters (a) with '.+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  94,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  95,
+  4,
+  "The quantifier '[\\t ]*' can exchange characters ([\\t ]) with '.+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  95,
+  10
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  96,
+  3,
+  "The quantifier ''{2,5}' can exchange characters (') with '.+?'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  96,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  97,
+  17,
+  "The quantifier '\\n?' can exchange characters (\\n) with '[\\s\\S]+?'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  97,
+  20
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  98,
+  5,
+  "The quantifier '~?' can exchange characters (~) with '[\\s\\S]+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  98,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-misleading-capturing-group",
+  99,
+  4,
+  "The quantifier '[a\\q{abc}]*' can exchange characters (a) with '.+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  99,
+  15
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-assertions",
+  97,
+  45,
+  "'^' will always accept because it is preceded by a line-terminator character.",
+  97,
+  46
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  10,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  10,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  11,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  11,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  12,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  12,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  13,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  13,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  14,
+  4,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  14,
+  5
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  15,
+  14,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  15,
+  15
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  16,
+  4,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  16,
+  5
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  17,
+  11,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  17,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  18,
+  7,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  18,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  19,
+  7,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  19,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  20,
+  7,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  20,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  21,
+  7,
+  "Unexpected non-greedy constant quantifier. The quantifier is effectively possessive, so it doesn't matter whether it is greedy or not.",
+  21,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  59,
+  10,
+  "Unexpected non-greedy constant quantifier.",
+  59,
+  11
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-lazy",
+  60,
+  12,
+  "Unexpected non-greedy constant quantifier.",
+  60,
+  13
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-quantifier",
+  10,
+  2,
+  "Unexpected useless quantifier.",
+  10,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-quantifier",
+  11,
+  2,
+  "Unexpected useless quantifier.",
+  11,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-string-literal",
+  84,
+  11,
+  "Unexpected string disjunction of single character.",
+  84,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-two-nums-quantifier",
+  13,
+  3,
+  "Unexpected quantifier '{2,2}'.",
+  13,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/no-useless-two-nums-quantifier",
+  5,
+  3,
+  "Unexpected quantifier '{2,2}'.",
+  5,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  25,
+  6,
+  "The quantified expression 'a*' at the end of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  25,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  26,
+  6,
+  "The quantified expression 'a*' at the end of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  26,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  27,
+  14,
+  "The quantified expression 'c*' at the end of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  27,
+  16
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  28,
+  14,
+  "The quantified expression 'c+' at the end of the expression tree should only be matched a constant number of times. The expression can be replaced with 'c' (no quantifier) without affecting the lookaround.",
+  28,
+  16
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  29,
+  14,
+  "The quantified expression 'c{4,9}' at the end of the expression tree should only be matched a constant number of times. The expression can be replaced with 'c{4}' without affecting the lookaround.",
+  29,
+  20
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  30,
+  6,
+  "The quantified expression '[a-c]*' at the start of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  30,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-lookaround-quantifier",
+  31,
+  6,
+  "The quantified expression '(?:d|c)*' at the start of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  31,
+  14
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  44,
+  2,
+  "'[a-fA-F]' and '[a-fA-F]?' can be combined into one quantifier '[a-fA-F]{1,2}'.",
+  44,
+  19
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  45,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d*'.",
+  45,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  46,
+  5,
+  "'\\d+' can be replaced with '\\d' because of '\\w+'.",
+  46,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  47,
+  5,
+  "'\\d?' can be removed because it is already included by '\\w+'.",
+  47,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  48,
+  2,
+  "'a+' and '\\w+' can be replaced with 'a\\w+'.",
+  48,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  49,
+  5,
+  "'\\d*' can be removed because it is already included by '\\w+'.",
+  49,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  50,
+  3,
+  "'\\d*' can be removed because it is already included by '\\w+'.",
+  50,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  51,
+  2,
+  "';+' and '.*' can be replaced with ';.*'.",
+  51,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  52,
+  2,
+  "'a+' and '(?:a|bb)+' can be replaced with 'a(?:a|bb)+'.",
+  52,
+  13
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  53,
+  5,
+  "'(?:a|b)+' can be replaced with '(?:a|b)' because of '\\w+'.",
+  53,
+  13
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  54,
+  2,
+  "'\\d{3,5}' and '\\w*' can be replaced with '\\d{3}\\w*'.",
+  54,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  55,
+  2,
+  "'\\w' and '\\w*' can be combined into one quantifier '\\w+'.",
+  55,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  56,
+  2,
+  "'\\w*' and '\\w' can be combined into one quantifier '\\w+'.",
+  56,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  57,
+  2,
+  "'\\w+' and '\\w' can be combined into one quantifier '\\w{2,}'.",
+  57,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  58,
+  2,
+  "'\\w+' and '\\w{4}' can be combined into one quantifier '\\w{5,}'.",
+  58,
+  10
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  59,
+  2,
+  "'\\w+' and '\\w{4}?' can be combined into one quantifier '\\w{5,}'.",
+  59,
+  11
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  60,
+  2,
+  "'\\w{4}' and '\\w{4}?' can be combined into one quantifier '\\w{8}'.",
+  60,
+  13
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  61,
+  2,
+  "'[ab]*' and '(?:a|b)' can be combined into one quantifier '[ab]+'.",
+  61,
+  14
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  62,
+  2,
+  "'a' and 'a*' can be combined into one quantifier 'a+'.",
+  62,
+  5
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  63,
+  4,
+  "'a*' can be removed because it is already included by 'a*'.",
+  63,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  64,
+  2,
+  "'a?' and 'a?' can be replaced with 'a{0,2}'.",
+  64,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  64,
+  4,
+  "'a?' and 'a?' can be replaced with 'a{0,2}'.",
+  64,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  65,
+  3,
+  "'.{1,3}?' and '.{2,4}?' can be replaced with '.{3,7}?'.",
+  65,
+  17
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  66,
+  3,
+  "'.{1,3}' and '.{2,4}' can be replaced with '.{3,7}'.",
+  66,
+  15
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  67,
+  5,
+  "'(?:foo|bar)?' can be removed because it is already included by '\\w+'.",
+  67,
+  17
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  68,
+  7,
+  "'(?:a|bb)+' can be replaced with '(?:a|bb)' because of '[ab]*'.",
+  68,
+  16
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  69,
+  5,
+  "'\\d+' can be replaced with '\\d' because of '\\w+'.",
+  69,
+  8
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  70,
+  23,
+  "':{2,4}' can be replaced with ':{2}' because of '.+'.",
+  70,
+  29
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  71,
+  25,
+  "'(?:[\\t ]+if)?' can be removed because of '.*'.",
+  71,
+  38
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  72,
+  9,
+  "'\\n?' can be removed because of '\\s*'.",
+  72,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  73,
+  9,
+  "'\\r?' can be removed because it is already included by '\\s*'.",
+  73,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  74,
+  16,
+  "'a*' can be removed because it is already included by 'a+' and '[ab]*'.",
+  74,
+  18
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  75,
+  19,
+  "'a*' can be removed because it is already included by 'a+' and '[ab]*'.",
+  75,
+  21
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  76,
+  7,
+  "'a*' can be removed because it is already included by 'a+' and '[ay]*'.",
+  76,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  77,
+  19,
+  "'a*' can be removed because it is already included by 'a+', '[ab]*', '[ac]*', and '[za]+'.",
+  77,
+  21
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  78,
+  5,
+  "'(?:(a)|b)*' can be removed because it is already included by '\\w+'. This cannot be fixed automatically because it removes a capturing group.",
+  78,
+  15
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  79,
+  2,
+  "'(\\d)*' can be removed because it is already included by '\\w+'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  79,
+  10
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  80,
+  2,
+  "'(\\d)' and '\\d+' can be combined into one quantifier '\\d{2,}'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  80,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  81,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This cannot be fixed automatically because it involves a capturing group.",
+  81,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  82,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This cannot be fixed automatically because it involves a capturing group.",
+  82,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  83,
+  4,
+  "'[a\\q{}]+' can be replaced with '[a\\q{}]' because of 'a+'.",
+  83,
+  12
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  84,
+  7,
+  "'[\\q{a|bb}]+' can be replaced with '[\\q{a|bb}]' because of '[ab]*'.",
+  84,
+  18
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  85,
+  4,
+  "'a+' can be replaced with 'a' because of 'a+'.",
+  85,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  86,
+  5,
+  "'a+' can be replaced with 'a' because of 'a+'.",
+  86,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  87,
+  5,
+  "'a+' can be replaced with 'a' because of 'a+'.",
+  87,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  92,
+  6,
+  "'\\d*' can be removed because it is already included by '\\d+'. This cannot be fixed automatically because it involves a capturing group.",
+  92,
+  9
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  93,
+  16,
+  "'\\d*' can be removed because it is already included by '\\d+' and '\\w+'. This cannot be fixed automatically because it involves a capturing group.",
+  93,
+  19
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  94,
+  4,
+  "'a*' can be removed because of '.+'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  94,
+  6
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  95,
+  4,
+  "'[\\t ]*' can be removed because of '.+'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  95,
+  10
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  98,
+  5,
+  "'~?' can be removed because of '[\\s\\S]+'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  98,
+  7
+ ],
+ [
+  "quantifiers.js",
+  "regexp/optimal-quantifier-concatenation",
+  99,
+  4,
+  "'[a\\q{abc}]*' can be removed because of '.+'. This cannot be fixed automatically because it might change or remove a capturing group.",
+  99,
+  15
+ ],
+ [
+  "quantifiers.js",
+  "regexp/prefer-predefined-assertion",
+  19,
+  8,
+  "This lookaround assertion can be replaced with a word boundary assertion ('\\b').",
+  19,
+  14
+ ]
+]

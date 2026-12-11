@@ -1,6 +1,7 @@
 //! One regular expression as the rules see it, `RegExpContext` of the plugin: the parsed pattern, its flags, and
 //! reports placed where `getRegexpLocation` places them.
 use super::analysis::Flags;
+use super::analysis::cache::Analysis;
 use super::ast::{Id, Pattern};
 use super::source::{Place, Source};
 use crate::engine::finding::Finding;
@@ -13,6 +14,7 @@ pub struct Run<'r, 'c, 'a, 's, 'v> {
     pub context: &'c mut Context<'a, 's>,
     /// Set when a report would quote a lone surrogate: the file is then left to ESLint.
     pub refused: bool,
+    pub analysis: Analysis<'r>,
 }
 
 /// `mention` of the plugin: a quoted text with its control characters escaped.
@@ -90,6 +92,11 @@ impl Run<'_, '_, '_, '_, '_> {
     pub fn report_node(&mut self, rule: &str, id: Id, message: String) {
         let node = self.pattern.node(id);
         self.report(rule, (node.start, node.end), message);
+    }
+
+    /// `mention(node)`: the node's text, quoted.
+    pub fn mention(&mut self, id: Id) -> String {
+        mention(&self.raw(id))
     }
 
     /// Whether `rule` runs, so that a rule skips its work when not selected.

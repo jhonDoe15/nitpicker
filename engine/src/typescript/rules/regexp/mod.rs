@@ -9,32 +9,42 @@ use super::support::static_value::calls::take_unsure;
 use super::{Context, Reported};
 use crate::engine::finding::Finding;
 use analysis::Flags;
+use analysis::cache::Analysis;
 use run::Run;
 use source::Source;
 use source::calls::{Globals, regexp_calls};
 use source::values::{dereference_owned, is_regex_literal, string_if_constant};
 
-pub const RULES: [&str; 20] = [
+pub const RULES: [&str; 29] = [
     "regexp/confusing-quantifier",
+    "regexp/no-contradiction-with-assertion",
+    "regexp/no-dupe-characters-character-class",
     "regexp/no-empty-alternative",
     "regexp/no-empty-capturing-group",
     "regexp/no-empty-group",
     "regexp/no-empty-lookarounds-assertion",
     "regexp/no-escape-backspace",
     "regexp/no-extra-lookaround-assertions",
+    "regexp/no-misleading-capturing-group",
     "regexp/no-obscure-range",
     "regexp/no-optional-assertion",
     "regexp/no-potentially-useless-backreference",
     "regexp/no-trivially-nested-assertion",
     "regexp/no-trivially-nested-quantifier",
+    "regexp/no-useless-assertions",
     "regexp/no-useless-backreference",
     "regexp/no-useless-character-class",
+    "regexp/no-useless-lazy",
     "regexp/no-useless-quantifier",
     "regexp/no-useless-range",
     "regexp/no-useless-set-operand",
     "regexp/no-useless-string-literal",
     "regexp/no-useless-two-nums-quantifier",
     "regexp/no-zero-quantifier",
+    "regexp/optimal-lookaround-quantifier",
+    "regexp/optimal-quantifier-concatenation",
+    "regexp/prefer-predefined-assertion",
+    "regexp/simplify-set-operations",
 ];
 
 /// The row that hands a file's regexp rules back to the plugin, named by its message (comma-separated): the plugin
@@ -88,20 +98,29 @@ pub fn check(context: &mut Context) {
 
 /// Runs the rules on one pattern; false when the file goes back to ESLint.
 fn verify(context: &mut Context, source: &Source, flags: &str) -> bool {
-    let flags = Flags { ignore_case: flags.contains('i'), unicode: flags.contains('u'), unicode_sets: flags.contains('v') };
+    let flags = Flags::of(flags);
     if nesting(&source.value) > MAX_NESTING {
         return false;
     }
-    let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else { return !huge_count(&source.value) };
+    let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else {
+        return !negated_strings(&source.value, flags) && !huge_count(&source.value);
+    };
     if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
         return false;
     }
-    let mut run = Run { pattern: &pattern, flags, source, context, refused: false };
+    let analysis = Analysis::new(&pattern, flags);
+    let mut run = Run { pattern: &pattern, flags, source, context, refused: false, analysis };
     checks::check(&mut run);
-    !run.refused
+    !run.refused && !run.analysis.refused.get()
 }
 
 const MAX_NESTING: usize = 256;
+
+/// Whether a `v` pattern has a negated class and a string: regexpp 4.12.2 lets a negated class that starts with a
+/// range hold strings, where the engine's parser refuses it, so the plugin reads a pattern the engine cannot.
+fn negated_strings(source: &str, flags: Flags) -> bool {
+    flags.unicode_sets && !flags.unicode && source.contains("[^") && source.contains("\\q{")
+}
 
 /// How deep groups and classes nest, read from the text before the parser recurses through them.
 fn nesting(source: &str) -> usize {

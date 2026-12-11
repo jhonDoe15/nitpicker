@@ -7,30 +7,41 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 20] = [
+const RULES: [&str; 29] = [
     "regexp/confusing-quantifier",
+    "regexp/no-contradiction-with-assertion",
+    "regexp/no-dupe-characters-character-class",
     "regexp/no-empty-alternative",
     "regexp/no-empty-capturing-group",
     "regexp/no-empty-group",
     "regexp/no-empty-lookarounds-assertion",
     "regexp/no-escape-backspace",
     "regexp/no-extra-lookaround-assertions",
+    "regexp/no-misleading-capturing-group",
     "regexp/no-obscure-range",
     "regexp/no-optional-assertion",
     "regexp/no-potentially-useless-backreference",
     "regexp/no-trivially-nested-assertion",
     "regexp/no-trivially-nested-quantifier",
+    "regexp/no-useless-assertions",
     "regexp/no-useless-backreference",
     "regexp/no-useless-character-class",
+    "regexp/no-useless-lazy",
     "regexp/no-useless-quantifier",
     "regexp/no-useless-range",
     "regexp/no-useless-set-operand",
     "regexp/no-useless-string-literal",
     "regexp/no-useless-two-nums-quantifier",
     "regexp/no-zero-quantifier",
+    "regexp/optimal-lookaround-quantifier",
+    "regexp/optimal-quantifier-concatenation",
+    "regexp/prefer-predefined-assertion",
+    "regexp/simplify-set-operations",
 ];
 
 const FILES: [&str; 6] = ["crlf.js", "handback.js", "patterns.js", "sets.js", "sources.js", "typed.ts"];
+
+const ANALYSIS: [&str; 5] = ["assertions.js", "classes.js", "endless.js", "formal.js", "quantifiers.js"];
 
 fn tests() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
@@ -52,8 +63,8 @@ fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
     (kept, left)
 }
 
-fn engine_rows(files: &[&str], setting: &str) -> Vec<Row> {
-    let fixtures = tests().join("fixtures").join("typescript-regexp");
+fn engine_rows(folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
+    let fixtures = tests().join("fixtures").join(folder);
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.join("-"), std::process::id()));
     let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
@@ -70,7 +81,7 @@ fn expected(name: &str) -> Vec<Row> {
 
 #[test]
 fn regexp_rules_match_the_plugin() {
-    let (engine, left) = split(engine_rows(&FILES, ""));
+    let (engine, left) = split(engine_rows("typescript-regexp", &FILES, ""));
     let (plugin, thrown) = split(expected("typescript-regexp"));
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.js"]);
@@ -79,7 +90,7 @@ fn regexp_rules_match_the_plugin() {
 
 #[test]
 fn a_hand_back_names_only_the_regexp_rules_and_keeps_the_file() {
-    let rows = engine_rows(&["handback.js"], "");
+    let rows = engine_rows("typescript-regexp", &["handback.js"], "");
     let rules: Vec<&str> = rows.iter().map(rule).collect();
     assert_eq!(rules, ["_HandBack"]);
     assert_eq!(rows[0][4].as_str().unwrap_or_default(), RULES.join(","));
@@ -87,7 +98,17 @@ fn a_hand_back_names_only_the_regexp_rules_and_keeps_the_file() {
 
 #[test]
 fn regexp_rules_follow_the_declared_global_objects() {
-    let (engine, _) = split(engine_rows(&["sources.js"], "\tregexp/globals=RegExp,globalThis,window,self,global"));
+    let (engine, _) = split(engine_rows("typescript-regexp", &["sources.js"], "\tregexp/globals=RegExp,globalThis,window,self,global"));
     let (plugin, _) = split(expected("typescript-regexp-globals"));
     assert_eq!(engine, plugin);
+}
+
+#[test]
+fn regexp_rules_on_the_analysis_match_the_plugin_and_leave_automata_to_eslint() {
+    let (engine, left) = split(engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
+    let rows = expected("typescript-regexp-analysis");
+    let (plugin, thrown) = split(rows.into_iter().filter(|row| file(row) != "formal.js").collect());
+    assert_eq!(engine, plugin);
+    assert_eq!(left, ["endless.js", "formal.js"]);
+    assert_eq!(thrown, ["endless.js"]);
 }

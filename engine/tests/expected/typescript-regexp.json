@@ -125,6 +125,24 @@
  ],
  [
   "patterns.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  3,
+  "Unexpected overlap of 'a-z' (U+0061 - U+007a) and 'Z-a' (U+005a - U+0061) was found 'a'.",
+  24,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  6,
+  "Unexpected overlap of 'A-Z' (U+0041 - U+005a) and 'Z-a' (U+005a - U+0061) was found 'Z'.",
+  24,
+  9
+ ],
+ [
+  "patterns.js",
   "regexp/no-empty-alternative",
   3,
   5,
@@ -782,6 +800,15 @@
  ],
  [
   "patterns.js",
+  "regexp/no-useless-assertions",
+  19,
+  2,
+  "The lookahead '(?=a*(?=a*b))' will always reject.",
+  19,
+  15
+ ],
+ [
+  "patterns.js",
   "regexp/no-useless-backreference",
   10,
   10,
@@ -860,6 +887,51 @@
   "Unexpected character class with one character class range. Can remove brackets and range.",
   49,
   7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  45,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  45,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  46,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  46,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  48,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  48,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  62,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  62,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  67,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  67,
+  9
  ],
  [
   "patterns.js",
@@ -1193,6 +1265,42 @@
   "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
   67,
   9
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-lookaround-quantifier",
+  15,
+  6,
+  "The quantified expression '[a-c]*' at the start of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  15,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  18,
+  11,
+  "'.*' can be removed because it is already included by '.*'.",
+  18,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  19,
+  10,
+  "'a*' can be removed because it is already included by 'a*'.",
+  19,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  4,
+  4,
+  "'[a\\q{}]+' can be replaced with '[a\\q{}]' because of 'a+'.",
+  4,
+  12
  ],
  [
   "sets.js",
