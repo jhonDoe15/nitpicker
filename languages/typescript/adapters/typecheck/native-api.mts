@@ -71,7 +71,9 @@ export async function openedProjects(
   return (await api.updateSnapshot(request)).getProjects();
 }
 
-type NativeApiConstructor = new (options: { readonly cwd: string }) => NativeApi;
+type ApiOptions = { readonly cwd: string; readonly tsserverPath?: string };
+
+type NativeApiConstructor = new (options: ApiOptions) => NativeApi;
 
 export type ProgramFiles = {
   readonly complete: readonly string[];
@@ -106,6 +108,7 @@ export type NativeRequest = {
   readonly engineHint: boolean;
   readonly entry?: string;
   readonly scopedConfigPath?: string | undefined;
+  readonly tsserverPath?: string | undefined;
 };
 
 function isApiConstructor(value: unknown): value is NativeApiConstructor {

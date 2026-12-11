@@ -27,7 +27,7 @@ const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
   ['knip', ['precedence']],
   ['dependency-cruiser', ['precedence']],
   ['eslint', ['engine', 'precedence']],
-  ['typescript', ['engine', 'project', 'precedence']],
+  ['typescript', ['engine', 'compiler', 'project', 'precedence']],
   ['tests', ['runner', 'timeouts', 'precedence']],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
@@ -58,6 +58,11 @@ const ENGINES = new Map<string, EngineSetting>([
     },
   ],
 ]);
+export const TYPESCRIPT_COMPILER = {
+  values: ['tsgo', 'tsrs'],
+  meaning:
+    '"tsgo" runs TypeScript 7 (the default); "tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it pins and must be installed next to nitpicker',
+};
 const PRECEDENCE_KEYS = ['precedence'];
 const NITPICKER_FIRST_REJECTED = new Map([
   [
@@ -157,6 +162,7 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
     validatePrecedence(settings['precedence'], name);
   }
   if (name === 'typescript') {
+    validateTypeScriptCompiler(settings['compiler']);
     validateTypeScriptProject(settings['project']);
     validateTypeScriptPrecedence(settings);
   }
@@ -204,6 +210,14 @@ function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',
+    );
+  }
+}
+
+function validateTypeScriptCompiler(compiler: unknown): void {
+  if (compiler !== undefined && !TYPESCRIPT_COMPILER.values.includes(textOf(compiler))) {
+    throw configError(
+      `"tools.typescript.compiler" must be ${choiceList(TYPESCRIPT_COMPILER.values)}. ${TYPESCRIPT_COMPILER.meaning}`,
     );
   }
 }

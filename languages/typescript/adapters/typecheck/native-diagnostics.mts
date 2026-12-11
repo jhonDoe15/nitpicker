@@ -55,8 +55,9 @@ export async function nativeDiagnostics({
   engineHint,
   entry = apiEntry(),
   scopedConfigPath,
+  tsserverPath,
 }: Omit<NativeRequest, 'apiRoot'>): Promise<NativeOutcome> {
-  const { api, startError } = await startedApi({ projectRoot, apiRoot: undefined, entry });
+  const { api, startError } = await startedApi({ projectRoot, entry, tsserverPath });
   if (api === undefined) {
     return { unsupported: true, cause: startError };
   }
@@ -112,16 +113,15 @@ async function startedApi({
   projectRoot,
   apiRoot = resolveTool('@typescript/native').root,
   entry,
-}: {
-  readonly projectRoot: string;
-  readonly apiRoot: string | undefined;
+  tsserverPath,
+}: Pick<NativeRequest, 'projectRoot' | 'apiRoot' | 'tsserverPath'> & {
   readonly entry: string;
 }): Promise<Started> {
   const apiPath = resolvedEntry(apiRoot, entry);
   let api: NativeApi | undefined;
   try {
     const API = apiConstructorOf(await import(pathToFileURL(apiPath).href));
-    api = new API({ cwd: projectRoot });
+    api = new API({ cwd: projectRoot, ...(tsserverPath === undefined ? {} : { tsserverPath }) });
     await api.ensureInitialized();
     return { api };
   } catch (error) {

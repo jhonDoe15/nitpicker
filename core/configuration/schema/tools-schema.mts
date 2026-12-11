@@ -10,6 +10,7 @@ import {
   ORDERED_PRECEDENCE_TOOLS,
   PRECEDENCE_LAYERS,
   engineOf,
+  TYPESCRIPT_COMPILER,
   nitpickerFirstReason,
   toolSettingKeysOf,
 } from '../tool-settings.mts';
@@ -126,6 +127,9 @@ function settingSchema(tool: string, key: string): JsonSchema {
   }
   if (key === 'timeouts') {
     return timeouts;
+  }
+  if (key === 'compiler') {
+    return enumeration(TYPESCRIPT_COMPILER.meaning, TYPESCRIPT_COMPILER.values);
   }
   const { values, meaning } = engineOf(tool) ?? { values: [], meaning: '' };
   return enumeration(meaning, values);

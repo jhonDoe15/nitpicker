@@ -22,8 +22,15 @@ pub fn supported_version(executable: &Path) -> Result<String, String> {
     }
 }
 
+/// The TypeScript version a `--version` line names. tsrs prints the TypeScript version it pins first, then
+/// its own release in brackets ("Version 7.1.1-rc (tsrs 7.1.0-rc.3, ...)"), and answers like that version.
 fn version_in(text: &str) -> Option<&str> {
-    text.lines().find_map(|line| line.trim().strip_prefix("Version ")).map(str::trim)
+    let line = text.lines().find_map(|line| line.trim().strip_prefix("Version "))?.trim();
+    match line.split_once(" (") {
+        Some((version, port)) if port.starts_with("tsrs ") && port.ends_with(')') => Some(version.trim()),
+        Some(_) => None,
+        None => Some(line),
+    }
 }
 
 #[cfg(test)]
@@ -34,6 +41,14 @@ mod tests {
     fn reads_the_version_line() {
         assert_eq!(version_in("Version 7.0.2\n"), Some("7.0.2"));
         assert_eq!(version_in("tsc: error"), None);
+    }
+
+    #[test]
+    fn reads_the_typescript_version_tsrs_pins() {
+        let tsrs = "Version 7.1.1-rc (tsrs 7.1.0-rc.3, microsoft/TypeScript@752806420946)\n";
+        assert_eq!(version_in(tsrs), Some("7.1.1-rc"));
+        assert_eq!(version_in("Version 7.1.1-rc (other 1.0)\n"), None);
+        assert_eq!(version_in("Version 7.1.1-rc (tsrs 7.1.0-rc.3\n"), None);
     }
 
     #[test]

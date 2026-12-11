@@ -11,7 +11,7 @@ import {
   TYPED_SERVER_VARIABLE,
 } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
+import { configuredCompiler, nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
 
 export type TypedChecksRequest = {
   readonly project: string | ((folder: string) => string);
@@ -131,11 +131,17 @@ function engineOutcome(
 function toolsIn(request: TypedChecksRequest): Tools | { readonly unavailable: string } {
   const { environment } = request;
   const engine = findEngine(environment);
-  const compiler = engine === undefined ? undefined : nativeCompilerPath(request.compilerRoots);
+  const roots = {
+    compiler: configuredCompiler(environment),
+    environment,
+    ...request.compilerRoots,
+  };
+  const compiler = engine === undefined ? undefined : nativeCompilerPath(roots);
   if (engine !== undefined && compiler !== undefined) {
     return { engine, compiler };
   }
-  const unavailable = engine === undefined ? 'no engine binary' : 'no TypeScript 7 compiler';
+  const missing = roots.compiler === 'tsrs' ? 'no tsrs compiler' : 'no TypeScript 7 compiler';
+  const unavailable = engine === undefined ? 'no engine binary' : missing;
   if (environment[SWITCH] === 'required') {
     throw new Error(`${SWITCH}=required, but there is ${unavailable}`);
   }
