@@ -27,3 +27,16 @@ function untyped(value) {
   value.matchAll(/h/);
 }
 console.log(withParams, listed, untyped);
+/**
+ * ```
+ * @type {number}
+ * ```
+ * @type {string}
+ */
+const fenced = read();
+fenced.matchAll(/i/);
+/***
+ * @type {string}
+ */
+const starred = read();
+starred.matchAll(/j/);

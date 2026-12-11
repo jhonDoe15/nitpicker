@@ -198,6 +198,15 @@
   19
  ],
  [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  37,
+  17,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  37,
+  20
+ ],
+ [
   "strings.js",
   "regexp/no-missing-g-flag",
   11,
