@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
 import {
+  ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
@@ -121,5 +122,38 @@ describe('requests for plugin rules on the engine', () => {
       'The engine asked nitpicker/report-module-load-effects about unknown',
     );
     expect(() => conditionsHold('eqeqeq', [['not-stylesheet', 'x']], 'a.ts')).toThrow('eqeqeq');
+  });
+
+  it('knows the ESLint core rules the engine has', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/eslint_core/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const engineRules = [...source.matchAll(/\("eslint\/([^"]+)"/gu)].map(([, name]) => name ?? '');
+
+    expect([...ENGINE_CORE_RULES]).toEqual(engineRules);
+  });
+
+  it('runs core rules on the engine with their options, named by ESLint id with a prefix', () => {
+    const options = [{ selector: 'WithStatement', message: 'No with.' }];
+    const rules = { 'no-restricted-syntax': ['error', ...options], 'no-octal': 'error', eqeqeq: 2 };
+    const request = {
+      rules,
+      filename: 'src/a.ts',
+      project: { root: process.cwd(), environment: {} },
+    };
+
+    expect(engineRuleName('no-octal')).toBe('eslint/no-octal');
+    expect(engineRuleName('nitpicker/no-octal')).toBe('nitpicker/no-octal');
+    expect(runsOnEngine(['no-restricted-syntax', ['error', ...options]])).toBe(true);
+    expect(
+      engineSettings({ ...request, chosen: new Set(['no-restricted-syntax', 'no-octal']) }),
+    ).toEqual([
+      `eslint/no-restricted-syntax.options=${JSON.stringify(options)}`,
+      'eslint/no-octal.options=[]',
+    ]);
+    expect(engineSettings({ ...request, chosen: new Set(['no-octal']) })).toEqual([
+      'eslint/no-octal.options=[]',
+    ]);
   });
 });

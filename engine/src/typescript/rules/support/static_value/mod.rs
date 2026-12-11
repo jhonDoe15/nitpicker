@@ -9,7 +9,8 @@ pub mod coerce;
 use super::scope::{DefKind, Scopes};
 use super::view::{Node, Value};
 use crate::typescript::rules::runtime::globals::is_built_in_value;
-use coerce::{int32, less_than, loosely_equal, number_of, primitive, strictly_equal, string_of, truthy, type_of};
+pub(crate) use coerce::{less_than, string_of, type_of};
+use coerce::{int32, loosely_equal, number_of, primitive, strictly_equal, truthy};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Js {
