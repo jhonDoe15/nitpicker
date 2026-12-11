@@ -24,8 +24,6 @@ export function pluginRule(name: string, rule: unknown): [string, Rule.RuleModul
   ];
 }
 
-export const NITPICKER_RULE_NAMES: readonly string[] = Object.keys(loaders);
-
 /**
  * The rule modules' own `rule` exports for `names`, in that order, importing only their modules. A
  * name that is not a nitpicker rule is an error.
