@@ -1,8 +1,9 @@
 //! Backward over a body: at each point, the paths whose current value is dereferenced on every way out of the
 //! body that does not go through an exception handler. A `throw` statement and a `return` are ways out.
 use super::effects::{Effect, Unit};
-use super::redundant::first_doing;
-use crate::engine::source::ancestor;
+use super::effects::Mode;
+use super::redundant::{first_doing, joins};
+use crate::engine::source::{ancestor, named_children};
 use crate::java::flow::cfg::Exit;
 use std::collections::HashMap;
 use tree_sitter::Node;
@@ -96,10 +97,11 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
             assigned.entry(*to).or_default().push(effect);
         }
     }
+    let thrown = thrown_on_null(unit);
     let mut changed = true;
     while changed {
         changed = false;
-        for block in (0..blocks.len()).rev().filter(|block| leaves[*block]) {
+        for block in (0..blocks.len()).rev().filter(|block| leaves[*block] && !thrown.contains(block)) {
             let mut now = match &blocks[block].exit {
                 Exit::End => vec![0; words],
                 Exit::Jump(to) => starts[*to].clone(),
@@ -110,6 +112,10 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
             if let Some(test) = &unit.tests[block] {
                 let null_way = match (&blocks[block].exit, test.null_holds) {
                     (Exit::Branch(_, holds, fails), held) if unit.equals_rules() && !(test.compared && meet(*holds, *fails)) => Some(if held == Some(true) { *holds } else { *fails }),
+                    // An `instanceof` keeps what may be null on its false way: dereferenced there, it counts (not
+                    // under `!`, as measured).
+                    (Exit::Branch(node, _, fails), None) if !negated(*node) => Some(*fails),
+                    (Exit::Branch(_, holds, _), Some(true)) if thrown.contains(&first_doing(&unit.cfg, *holds)) => Some(*holds),
                     _ => None,
                 };
                 set(&mut now, test.path, null_way.is_some_and(|way| has(&starts[way], test.path)));
@@ -142,8 +148,9 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
                                 }
                             }
                         }
-                        Effect::Invalidate => {
-                            for path in &unit.of_this {
+                        Effect::Invalidate(forget) => {
+                            let (forgotten, reached) = unit.forgotten(forget);
+                            for path in forgotten.iter().chain(&reached) {
                                 set(&mut now, *path, false);
                             }
                         }
@@ -160,4 +167,58 @@ pub fn run(unit: &Unit) -> (Vec<Bits>, Vec<Bits>) {
         }
     }
     (starts, ends)
+}
+
+fn negated(node: tree_sitter::Node) -> bool {
+    let mut inner = node;
+    while let Some(above) = crate::engine::source::parent(inner) {
+        match above.kind() {
+            "parenthesized_expression" => inner = above,
+            "unary_expression" => return true,
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// For the parameters a body dereferences, as measured: the way where a comparison `== null` holds, when it
+/// only throws a new `NullPointerException` that nothing catches and no other way leads there, counts as
+/// dereferencing everything.
+fn thrown_on_null(unit: &Unit) -> Vec<usize> {
+    if unit.mode != Mode::Dereferences {
+        return Vec::new();
+    }
+    null_throws(unit, true).into_iter().map(|(_, target)| target).collect()
+}
+
+/// The blocks ending in a comparison `== null` whose null way only throws a new `NullPointerException` (see
+/// `thrown_on_null`), with the first block of that way. `handled`: also not when a `catch` or `finally` sees the throw.
+pub fn null_throws(unit: &Unit, handled: bool) -> Vec<(usize, usize)> {
+    let cfg = &unit.cfg;
+    let context = unit.finder.context;
+    let mut found = Vec::new();
+    for (block, test) in unit.tests.iter().enumerate() {
+        let (Some(test), Exit::Branch(_, holds, _)) = (test, &cfg.blocks[block].exit) else {
+            continue;
+        };
+        if !test.compared || test.null_holds != Some(true) {
+            continue;
+        }
+        let target = first_doing(cfg, *holds);
+        let Some(step) = cfg.blocks[target].steps.first() else {
+            continue;
+        };
+        let statement = if step.kind() == "throw_statement" { Some(*step) } else { ancestor(*step, &["throw_statement"]) };
+        let created = statement
+            .filter(|statement| statement.start_byte() >= unit.body.start_byte())
+            .and_then(|statement| statement.named_child(0))
+            .filter(|thrown| thrown.kind() == "object_creation_expression")
+            .filter(|thrown| !named_children(*thrown).iter().any(|part| part.kind() == "class_body"))
+            .and_then(|thrown| thrown.child_by_field_name("type"));
+        let named = created.is_some_and(|kind| matches!(context.text(kind), "NullPointerException" | "java.lang.NullPointerException"));
+        if named && !joins(cfg, target) && !(handled && caught(unit, target, *step)) {
+            found.push((block, target));
+        }
+    }
+    found
 }

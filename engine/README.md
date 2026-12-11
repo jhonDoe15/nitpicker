@@ -1398,9 +1398,21 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings 
   this file, another file or the JDK) makes the null side of a test of its result impossible, so nothing on that
   side is reported. Other files are worked out in two rounds: the first knows nothing of calls into further
   files, the second uses the first; a third round changes nothing on the code bases above.
-- What is known of a `final` field stays known across calls. What is known of another field of `this` ends at a
-  call on `this` (also `super.` and `this(...)`), a call or constructor handed `this` and a `synchronized` block;
-  the field then counts as read again at that point. A `volatile` field is read anew each time.
+- What is known of a field ends only for fields some code of the run stores into outside constructors and
+  initializers, and then at: a call that returns nothing, `getClass`, `clone`, an instance call of a library method
+  that returns a value (not `toString`, `hashCode`, `equals`) and a call that does not resolve, for the fields of
+  the value it is made on (`this` for an unqualified call, `super.`, `Outer.this`) and of each value handed to it; a
+  static call, also the one boxing an argument makes, for static fields; `this(...)` and `super(...)`; a lambda or
+  method reference, for the fields of what it captures; a `synchronized` block, for every field; a call to a method
+  of the same file that stores into the field itself, for that field on every value. The field then holds a value
+  nothing is known about, so a null that reaches the same place by another way is still a null on some path. A
+  `volatile` field is read anew each time.
+- A `catch` of `NullPointerException` itself around a dereference ends every report of it. Priority 2 instead of 1
+  inside a `try` with resources, inside a `finally` block, and when the innermost `try` has only a `finally` that
+  calls something; also when the method can only throw past the dereference. Past which it can neither return nor
+  throw, nothing is reported.
+- A test `== null` whose null way only throws a new `NullPointerException` is reported as a dereference of the
+  value tested when that value may already be null on some path.
 - The test of an `assert` is run (where it fails, its message is made and the method ends as at a `throw`), and
   past any `assert` a value that only may be null is no longer reported.
 - Lambda bodies are not reported by these three patterns; anonymous classes, constructors, initializers and field
@@ -1418,11 +1430,8 @@ Differences on Elasticsearch `server`, 100:
   rule tried so far fits both the experiments and this code base, so none is built in.
 - A helper that always throws, 2 extra: SpotBugs knows the call does not return.
 - `switch` with `case null`, 1 extra.
-- Not looked at one by one yet: 31 missed and 13 extra. One known cause among them is which calls end what is
-  known of a field that is not `final`: lab code shows a call handed `this` keeps it when the method returns a
-  value and writes no field, and ends it when the method returns nothing, is abstract or inherited, or is one of
-  a few JDK methods (`getClass`, `notifyAll`, a collection's `add` or `put`, `StringBuilder.append`). Not built
-  in yet.
+- Not looked at one by one yet: 31 missed and 13 extra (counted before the rule above for which calls end what is
+  known of a field).
 
 #### Redundant tests, known nulls, `Boolean` and `equals`
 
@@ -1501,8 +1510,9 @@ normally. It runs on the engine in real runs, with the parameter name as its mes
   constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
   (an explicitly typed marked lambda parameter gets nothing).
 
-Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
-`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+Not rebuilt yet: `NP_GUARANTEED_DEREF` and `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+`NP_NULL_ON_SOME_PATH_EXCEPTION` is rebuilt only for the `default` way of a `switch` (priority 2); the way through a
+`catch` handler is not, so the pattern stays with SpotBugs in real runs.
 
 #### Non-null marks and overrides that change them
 
@@ -1547,32 +1557,62 @@ fixtures that hand null to a method:
 
 - The variant: a value that only may be null (some path) is `NP_NULL_PARAM_DEREF`, whatever the call. A value that
   is certainly null is `NP_NULL_PARAM_DEREF_NONVIRTUAL` when the call cannot be redirected (a static or private
-  method, a constructor, `this(...)`, `super(...)`, `super.m()`) and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS`
-  for any other call, a `final` method or a method of a `final` class included.
+  method, a constructor, `this(...)`, `super(...)`, `super.m()`, `Outer.super.m()`) and
+  `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for any other call, a `final` method or a method of a `final` class
+  included.
 - The message is "Null passed for non-null parameter of {callee} in {method}" for the first two kinds and "Non-virtual
   method call in {method} passes null for non-null parameter of {callee}" for the nonvirtual one. The callee is
-  named after the class the call is made on (not the one that declares the method), without the package of the
-  class the call is in, and without that class for its own methods; a constructor is `new C(Type)`.
-- The line is the line of the method name of a call, and of `new` for a constructor. One finding for each call, at
+  named after the class that declares the method (not the one the call is made on: `D.inst(String)` for an
+  inherited `inst` called on a subclass, `Thread.setName(String)` from a subclass of `Thread`), without the package
+  of the class the call is in, and without that class for its own methods. A JDK method is named after the class
+  whose row of the JDK table answered, looking from the class the call is made on up
+  (`java.io.BufferedWriter.write(String)`). A constructor is `new C(Type)` with the parameters javac writes: the
+  instance around an inner class, or around a local class made in an instance method, first (`new C$Inner(C,
+  String)`), the name and position of an enum constant first (`new E(String, int, String)`), and what a local class
+  takes from its method last; an anonymous class is named by javac's numbering with the instance around it, if
+  any, and the superclass constructor's parameters (`new C$1(C, String)`). The message arguments are the callee
+  and the calling method, the other way round for the nonvirtual one (fixtures `null_handed_declaring`,
+  `null_handed_built`).
+- The line is the line of the method name of a call. For a constructor it is the line javac gives the instruction:
+  the line of the last call made among its arguments (at the call's `(`), or of a `?:` branch, else the line of
+  the statement (a local at its name, `return` at the keyword), not the line of `new` when the call spans lines
+  (fixture `null_handed_lines`). One finding for each call, at
   most, however many arguments are null; a value handed at several places past a split is
   `NP_GUARANTEED_DEREF`, not reported here. A result of a `@CheckForNull` method handed on stays
   `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
 - A certainly null value that is dereferenced or handed to such a parameter ends its way: nothing after it on that
   way is reported (a second null argument on the next line, a second call on the same value). A way that only
   may be null goes on.
-- Not reported: a call to a method that something overrides without dereferencing the parameter, a varargs method
-  handed separate arguments, a default method of an interface, a null in a lambda body, and a field that is only
-  null because of its initializer.
+- Also reported: the arguments of an enum constant (in the static initializer), a record's compact or explicit
+  constructor, and the parameters before the array of a varargs method.
+- Not reported: a call to a method that something overrides without dereferencing the parameter, the array of a
+  varargs method (handed separate arguments), a default method of an interface, a null in a lambda body, a field
+  that is only null because of its initializer, and a value that only may be null when a check call starts after
+  the place the value came from: `Objects.requireNonNull`, any method whose name starts with `check` or `assert`,
+  or the check javac adds for `outer.new Inner()` and for a method reference on a value (`field::method`, not
+  `new X()::method`). Certainly null values are still reported there (fixture `null_required`, which shows the
+  same for `NP_NULL_ON_SOME_PATH`).
+
+The place of a value with no name is the method that declares the parameter (`java.io.Writer.write(String)` for a
+call made on a `BufferedWriter`). A field is named under the class of the calling method, which also gives the
+file's folder (`p.D.f` read in `r.R` is `r.R.f`). A field of `this` that is certainly null and handed to a method
+another class declares, called on `this`, has no name when the code writes the field anywhere but while building
+the object; a static field that is certainly null and handed to a static method has none when the code writes it
+outside the static initializers of its class. Writes are read from the file that declares the field and the file
+of the call (fixture `null_handed_fields`).
 
 Known differences, left out of the expected rows: the engine does not report a certainly null array passed to a
-varargs method (`va((Object[]) null)`), a call through an interface method whose implementations dereference the
-parameter, a `static final` field that holds `null`, a JDK method of an interface (`Map.putAll`, `List.addAll`)
-or outside `java.base` (`javax.security.auth.kerberos`), which the table does not list, and it reports a
-certainly null value handed to `Integer.parseInt(String)` / `Long.parseLong(String)` / `Long.valueOf(String)`,
-which SpotBugs does not (it does when the value only may be null). The patterns are not switched on in real runs
-(`languages/java/builds/spotbugs/spotbugs-engine.mts` is unchanged), the same as `RCN_*`.
+varargs method (`va((Object[]) null)`), a call through an interface or abstract method whose implementations
+dereference the parameter (also JDK interface methods such as `Map.putAll` and `List.addAll`), or a `static final`
+field that holds `null`; and it reports `NP_NULL_PARAM_DEREF_NONVIRTUAL` for a certainly null value handed to
+`Integer.parseInt(String)`, where SpotBugs reports `NP_NONNULL_PARAM_VIOLATION` (it reports
+`NP_NULL_PARAM_DEREF` when the value only may be null).
 
-Not yet compared on the seven code bases.
+The three patterns run on the engine in real runs, except in Lombok modules (SpotBugs' FindNullDeref still runs
+for the patterns not rebuilt, which are filtered out here). Compared with SpotBugs 4.9.8 on commons-lang 3.18.0,
+mybatis-3 3.5.19 and jackson-databind 2.19.2, rows, priority, SARIF place, level and arguments are the same for
+these three patterns and `NP_NULL_ON_SOME_PATH` (jackson-databind: 8 `NP_NULL_PARAM_DEREF`, 2
+`NP_NULL_PARAM_DEREF_NONVIRTUAL`, 6 `NP_NULL_ON_SOME_PATH`; none on the other two).
 
 
 ### Dead stores
@@ -1755,7 +1795,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH` and `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` and the three `NP_NULL_PARAM_DEREF*` patterns are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |

@@ -2,7 +2,9 @@
 //! dereferenced.
 use super::copies;
 use super::effects::{Check, Effect, How, Unit};
+use super::forget::Forget;
 use super::must::{self, Bits};
+use super::ways;
 use super::paths::strip;
 use crate::engine::source::{children, parent};
 use crate::java::flow::cfg::Exit;
@@ -29,6 +31,15 @@ pub struct State {
     pub phi: bool,
     /// Whether the flow stopped tracking the value (past a split, into a handler): meeting it is no new value.
     pub forgotten: bool,
+    /// For a null: it came straight along a way out of a branch, past no code of its own.
+    pub branch: bool,
+    /// For a null on some path: it met the other values only where it came straight out of a branch.
+    pub complex: bool,
+    /// For a null: the way it came by ended with code that evaluates `null`, see `ways::tail`.
+    pub tail: bool,
+    /// For a null: it came by the way a `switch` takes when no case matches, which SpotBugs reports as a
+    /// dereference on an exception path.
+    pub exception: bool,
 }
 
 impl State {
@@ -39,6 +50,10 @@ impl State {
             same: copies::NONE,
             phi: false,
             forgotten: false,
+            branch: false,
+            complex: false,
+            tail: false,
+            exception: false,
         }
     }
 }
@@ -81,6 +96,12 @@ pub struct Origin {
     pub value: u32,
     /// For a created value: the callee that produced it, which SpotBugs' place for a variable holding it names.
     pub producer: Option<String>,
+    /// The node the value was made at: for a field, the read.
+    pub node: usize,
+    /// For a null from a test: whether the value tested was a field taken as possibly null.
+    pub checked_nullable: bool,
+    /// For a field taken as read again where a call could have changed it: SpotBugs reads it at its next use.
+    pub reread: bool,
 }
 
 pub struct Site<'a> {
@@ -91,6 +112,12 @@ pub struct Site<'a> {
     /// The path whose variable SpotBugs names for the value: the first local holding it, else the field.
     pub named: Option<usize>,
     pub phi: bool,
+    /// For a null on some path: SpotBugs' lower priority, see `ways`.
+    pub complex: bool,
+    /// For a null on some path: SpotBugs' message says "null" rather than the variable, see `ways::tail`.
+    pub tail: bool,
+    /// For a null on some path: it came only by the way a `switch` takes when no case matches.
+    pub exception: bool,
     pub at: Node<'a>,
     pub how: How,
 }
@@ -107,9 +134,14 @@ fn merge(a: State, b: State) -> State {
         copies::NONE
     };
     let phi = a.phi || b.phi || (!a.forgotten && !b.forgotten && a.tag != NONNULL && b.tag != NONNULL && a.origin != b.origin);
+    let (branch, complex) = ways::flags(a, b);
     State {
         same,
         phi,
+        branch,
+        complex,
+        tail: ways::tail_of(a, b),
+        exception: ways::exception_of(a, b),
         ..merge_values(a, b)
     }
 }
@@ -273,6 +305,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             name: name.map(String::from),
             value,
             producer: None,
+            node,
+            checked_nullable: false,
+            reread: false,
         });
         self.keys
             .insert((node, kind), self.origins.len() as u32 - 1);
@@ -319,7 +354,8 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     fn read(&mut self, node: Node<'a>, path: usize, store: &mut Store) -> State {
         let info = &self.unit.finder.all[path];
         let mut state = store[path];
-        if info.checked && (info.volatile || state.tag == ABSENT) {
+        let reread = state.tag == NULLABLE && self.origins.get(state.origin as usize).is_some_and(|origin| origin.reread);
+        if info.checked && (info.volatile || state.tag == ABSENT || reread) {
             state = State::of(
                 NULLABLE,
                 self.origin(node.id(), Kind::Field, Some(&info.shown)),
@@ -389,7 +425,8 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     step.child_by_field_name(name)
                         .map_or(plain(UNKNOWN), |arm| self.value(arm))
                 };
-                merge(arm("consequence"), arm("alternative"))
+                let alternative = State { branch: true, ..arm("alternative") };
+                merge(State { branch: false, ..arm("consequence") }, alternative)
             }
             "assignment_expression" => {
                 let plain_store = step
@@ -430,6 +467,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                         path: *path,
                         named: path.map(|path| copies::named(store, path)),
                         phi: value.phi,
+                        complex: value.complex,
+                        tail: value.tail,
+                        exception: value.exception,
                         at: *at,
                         how: *how,
                     });
@@ -480,11 +520,16 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     store[*dependent] = plain(ABSENT);
                 }
             }
-            Effect::Invalidate => {
-                if self.collecting {
+            Effect::Invalidate(forget) => {
+                if self.collecting && matches!(forget, Forget::Own | Forget::Everything | Forget::Stores(_)) {
                     self.invalidated = true;
                 }
-                for path in &self.unit.of_this {
+                let (forgotten, reached) = self.unit.forgotten(forget);
+                for path in &reached {
+                    copies::leave(store, paths, *path);
+                    store[*path] = plain(ABSENT);
+                }
+                for path in &forgotten {
                     if store[*path].tag == ABSENT {
                         continue;
                     }
@@ -497,9 +542,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                                 Kind::Field,
                                 Some(&paths[*path].shown),
                             );
+                            self.origins[origin as usize].reread = true;
                             State::of(NULLABLE, origin)
                         }
-                        false => plain(ABSENT),
+                        false => plain(UNKNOWN),
                     };
                 }
             }
@@ -569,6 +615,37 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
     }
 
     /// A value becomes known not to be null where it is dereferenced, unless it already was.
+    /// A comparison `== null` whose null way only throws a new `NullPointerException`: SpotBugs takes the throw as a
+    /// dereference of the value compared, reported when it may already be null on some path before the test.
+    fn thrown_test(&mut self, block: usize, condition: Node<'a>, store: &Store) {
+        let Some(test) = &self.unit.tests[block] else { return };
+        let state = store[test.path];
+        if state.tag != SOME_PATH {
+            return;
+        }
+        let condition = strip(condition);
+        let Some(of) = [condition.child_by_field_name("left"), condition.child_by_field_name("right")]
+            .into_iter()
+            .flatten()
+            .find(|side| strip(*side).kind() != "null_literal")
+        else {
+            return;
+        };
+        self.sites.push(Site {
+            origin: state.origin,
+            tag: state.tag,
+            of,
+            path: Some(test.path),
+            named: Some(copies::named(store, test.path)),
+            phi: state.phi,
+            complex: state.complex,
+            tail: state.tail,
+            exception: state.exception,
+            at: of,
+            how: How::Other,
+        });
+    }
+
     fn dereferences(&mut self, path: usize, at: Node<'a>, store: &mut Store) {
         if store[path].tag == NONNULL {
             return;
@@ -631,6 +708,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         let unit = self.unit;
         self.copy = unit.cfg.blocks[block].copy;
         self.ended = false;
+        if ways::own_code(unit, block) {
+            ways::clear(store);
+        }
         let mut thrown = store.clone();
         for (position, step) in unit.cfg.blocks[block].steps.iter().enumerate() {
             let mut valued = false;
@@ -722,6 +802,10 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
         inputs[0] = Some(start.clone());
         let mut pending = VecDeque::from([0]);
         let mut budget = blocks.len() * 40 + 200;
+        let throws: Vec<usize> = match unit.mode {
+            super::effects::Mode::Report => must::null_throws(unit, false).into_iter().map(|(block, _)| block).collect(),
+            _ => Vec::new(),
+        };
         while let Some(block) = pending.pop_front() {
             let Some(mut store) = inputs[block].clone() else {
                 continue;
@@ -740,6 +824,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 Exit::End => {}
                 Exit::Jump(to) => sent.push((*to, store, true)),
                 Exit::Branch(_, holds, fails) => {
+                    let nullable = unit.tests[block].as_ref().is_some_and(|test| {
+                        let state = store[test.path];
+                        let field = self.origins.get(state.origin as usize).is_some_and(|origin| matches!(origin.kind, Kind::Field | Kind::Kept));
+                        state.tag == NULLABLE && field
+                    });
                     self.fade(block, &mut store);
                     let known = unit.tests[block]
                         .as_ref()
@@ -757,6 +846,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                             Kind::TestedByCall
                         };
                         let null = State::of(NULL, self.origin(test.node, kind, Some(shown)));
+                        if nullable {
+                            self.origins[null.origin as usize].checked_nullable = true;
+                        }
                         let before = store_tag(&held, test.path);
                         let created = self
                             .origins
@@ -796,23 +888,27 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                     }
                     split[*holds] = true;
                     split[*fails] = true;
+                    ways::mark(&mut held);
+                    ways::mark(&mut failed);
                     sent.push((*holds, held, known != Some(true)));
                     sent.push((*fails, failed, known != Some(false)));
                 }
                 Exit::Any(all) => {
                     self.fade(block, &mut store);
                     let open = open_switch(unit.finder.context.file, blocks[block].steps.last());
+                    ways::mark(&mut store);
+                    let default = ways::default_case(unit.finder.context.file, blocks[block].steps.last());
                     for (position, to) in all.iter().enumerate() {
                         split[*to] = true;
-                        sent.push((
-                            *to,
-                            if open && position + 1 == all.len() {
-                                quiet(&store)
-                            } else {
-                                store.clone()
-                            },
-                            true,
-                        ));
+                        let mut way = if open && position + 1 == all.len() {
+                            ways::unmatched(&store, quiet(&store))
+                        } else {
+                            store.clone()
+                        };
+                        if default == Some(position) {
+                            ways::unmatched_nulls(&mut way);
+                        }
+                        sent.push((*to, way, true));
                     }
                 }
             }
@@ -835,8 +931,9 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
             }
             while let Some(to) = changed.pop() {
                 let mut input = (to == 0).then(|| start.clone());
-                for (_, store) in &arriving[to] {
-                    join(&mut input, store);
+                let materialized = ways::materialized(unit, to);
+                for ((sender, _), store) in &arriving[to] {
+                    join(&mut input, &ways::arrived(unit, *sender, store, materialized));
                 }
                 if let Some(input) = input
                     .as_mut()
@@ -869,6 +966,11 @@ impl<'u, 'c, 'a> Flow<'u, 'c, 'a> {
                 self.steps(block, &mut store);
                 if block == unit.cfg.end {
                     self.end_store = Some(store.clone());
+                }
+                if let Exit::Branch(condition, ..) = &blocks[block].exit
+                    && throws.contains(&block)
+                {
+                    self.thrown_test(block, *condition, &store);
                 }
                 match (&blocks[block].exit, &unit.tests[block]) {
                     (Exit::Branch(node, ..), Some(test)) if test.compared => {

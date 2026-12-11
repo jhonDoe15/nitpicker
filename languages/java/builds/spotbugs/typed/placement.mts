@@ -4,6 +4,7 @@ export type Placed = {
   readonly classNamed?: readonly number[];
   readonly placement?: 'arguments' | 'relative' | 'shown';
   readonly fieldsUnderMethod?: true;
+  readonly callerFirst?: true;
 };
 
 const NAMED_PLACEMENT: Readonly<Record<NonNullable<Placed['placement']>, boolean>> = {

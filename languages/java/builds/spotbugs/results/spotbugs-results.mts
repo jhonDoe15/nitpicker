@@ -136,7 +136,7 @@ function readerOf(
   placed: Placed,
   kind: string,
 ): string | undefined {
-  const method = finding.arguments?.at(-1);
+  const method = placed.callerFirst === true ? finding.arguments?.[0] : finding.arguments?.at(-1);
   return placed.fieldsUnderMethod === true && kind === 'member' && method !== undefined
     ? classOf(method)
     : undefined;

@@ -36,6 +36,25 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
   },
+  NP_NULL_PARAM_DEREF: {
+    text: 'Method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
+  NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS: {
+    text: 'Method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
+  NP_NULL_PARAM_DEREF_NONVIRTUAL: {
+    text: 'Non-virtual method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+    callerFirst: true,
+  },
   NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE: {
     text: 'Possible null pointer dereference due to return value of called method',
     levels: { 1: WARNING, 2: WARNING },
