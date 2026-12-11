@@ -163,6 +163,9 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
         return Ok(None);
     } else if let Some(constructed) = constructed(scopes, dereferenced(scopes, node)) {
         let Some((source, flags)) = constructed? else { return Ok(None) };
+        if runtime_dependent(&source) {
+            return Err(());
+        }
         return match parse(&source, flags.contains('u'), flags.contains('v')) {
             Some(pattern) if nesting(&source) <= MAX_NESTING && !node.view.halves.any(&source) => Ok(Some(pattern)),
             _ => Err(()),
@@ -170,6 +173,9 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
     } else {
         let Some(Js::Regex(raw)) = plugin_static(scopes, node) else { return Ok(None) };
         let (source, flags) = regex_parts(&raw).ok_or(())?;
+        if runtime_dependent(source) {
+            return Err(());
+        }
         (source.to_string(), flags.to_string())
     };
     if nesting(&source) > MAX_NESTING || node.view.halves.any(&source) {
@@ -180,6 +186,28 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
         None if huge_count(&source) => Err(()),
         None => Ok(None),
     }
+}
+
+/// Whether the pattern may use syntax that only newer JavaScript runtimes build a `RegExp` from: modifier groups such
+/// as `(?i:a)` and group names used twice. Where the plugin builds the value at run time, whether it finds one depends
+/// on the runtime, so the engine leaves such files to ESLint.
+fn runtime_dependent(source: &str) -> bool {
+    let mut names: Vec<&str> = Vec::new();
+    for (at, _) in source.match_indices("(?") {
+        let rest = &source[at + 2..];
+        let modifier = rest.bytes().take_while(|byte| byte.is_ascii_alphabetic() || *byte == b'-').count();
+        if modifier > 0 && rest.as_bytes().get(modifier) == Some(&b':') {
+            return true;
+        }
+        if let Some(name) = rest.strip_prefix('<').filter(|name| !name.starts_with(['=', '!'])) {
+            let name = &name[..name.find('>').unwrap_or(name.len())];
+            if names.contains(&name) {
+                return true;
+            }
+            names.push(name);
+        }
+    }
+    false
 }
 
 /// The expression a constant names, as the plugin's `getStaticValue` follows it.
