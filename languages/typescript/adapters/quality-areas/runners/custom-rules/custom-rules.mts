@@ -10,10 +10,7 @@ import {
   missingFromSnapshot,
 } from '../../../../../../shared/custom-rules/rule-files.mts';
 import { isFile } from '../../../../../../shared/filesystem.mts';
-import {
-  configuredCompiler,
-  nativeCompilerPath,
-} from '../../../typed-engine/compiler-binary.mts';
+import { configuredCompiler, nativeCompilerPath } from '../../../typed-engine/compiler-binary.mts';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { fieldOf, textsOf } from '../../../../../../shared/values/readers.mts';
 import {
