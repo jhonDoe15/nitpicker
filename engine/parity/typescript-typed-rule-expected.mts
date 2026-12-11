@@ -11,9 +11,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
-import { NITPICKER_RULE_NAMES, ruleModulesNamed } from '../../languages/typescript/preset/eslint-plugin/plugin-rules.mts';
+import { ruleModulesNamed } from '../../languages/typescript/preset/eslint-plugin/plugin-rules.mts';
+import { ruleLoaders } from '../../languages/typescript/preset/eslint-plugin/rules.generated.mts';
 import { reactPlugins } from '../../languages/typescript/preset/eslint-config/react/react-plugins.mts';
-const directoryRules = await ruleModulesNamed(NITPICKER_RULE_NAMES);
+const directoryRules = await ruleModulesNamed(Object.keys(ruleLoaders));
 
 const [tsconfig, list, out, rule, ruleOptions = '[]', shared = '{}'] = process.argv.slice(2);
 if (tsconfig === undefined || list === undefined || out === undefined || rule === undefined) {
