@@ -24,8 +24,8 @@ function readJson(file: string): unknown {
 function installedVersion(projectRoot: string, name: string): unknown {
   try {
     const manifest = pathToFileURL(path.join(projectRoot, 'package.json')).href;
-    const file = findPackageJSON(name, manifest);
-    return file === undefined ? undefined : fieldOf(readJson(file), 'version');
+    const files = [findPackageJSON(name, manifest)].filter((file) => file !== undefined);
+    return files.map((file) => fieldOf(readJson(file), 'version'))[0];
   } catch {
     return { kind: 'not-installed' };
   }
