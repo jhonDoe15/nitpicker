@@ -52,6 +52,7 @@ const POLICY_PATHS = [
   'languages/typescript/preset/architecture/strict-boundary-rules.mjs',
   'languages/typescript/preset/architecture/domain-packages.mjs',
   'languages/typescript/preset/architecture/strict-layout.mjs',
+  'languages/typescript/preset/architecture/cruiser',
   'languages/typescript/preset/coupling/feature-layout.mjs',
   'languages/typescript/preset/dependency-graph',
   'languages/typescript/preset/dependency-versions',

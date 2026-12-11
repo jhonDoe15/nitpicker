@@ -46,6 +46,9 @@
       "core/reference/engine/engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
+      "core/projects/run/execution/workers/test-support/echo-worker.mts",
+      "languages/typescript/preset/head-policy/test-support/import-modules.mts",
+      "languages/typescript/preset/head-policy/test-support/policy-fingerprint.mts",
       "languages/java/adapters/java-runner.mts",
       "languages/java/adapters/gradle-reports/gradle-guards.mts",
       "languages/java/builds/rulesets/write-rules.mts",
@@ -227,9 +230,10 @@
       "paths": [
         "core/cli-bin.test.mts",
         "core/diff/execution/analyzer-process.test.mts",
-        "core/diff/sharding/aggregate-cli.test.mts"
+        "core/diff/sharding/aggregate-cli.test.mts",
+        "languages/typescript/preset/head-policy/import-time-policy.test.mts"
       ],
-      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency. None of that is observable in-process."
+      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",

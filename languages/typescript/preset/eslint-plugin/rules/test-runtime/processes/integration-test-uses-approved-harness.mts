@@ -13,8 +13,6 @@ type Approved = {
 };
 type Bindings = { readonly functions: Set<string>; readonly subprocesses: Set<string> };
 
-const { testRoots } = readLayout();
-
 const DEFAULT_APPROVED_FUNCTIONS = ['startApp'];
 const DEFAULT_APPROVED_SUBPROCESSES = ['AppProcess'];
 
@@ -76,7 +74,7 @@ export const rule: TSESLint.RuleModule<'missingHarness', Options> = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
-    if (!testRoots.some((root) => filename.includes(`/${root}/integration/`))) {
+    if (!readLayout().testRoots.some((root) => filename.includes(`/${root}/integration/`))) {
       return {};
     }
 

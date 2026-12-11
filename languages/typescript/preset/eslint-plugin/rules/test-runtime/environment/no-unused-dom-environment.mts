@@ -42,7 +42,6 @@ type Reported = {
   readonly loc?: TSESTree.SourceLocation;
 };
 
-const layout = readLayout();
 export const DOM_ENVIRONMENTS: ReadonlySet<string> = new Set(['jsdom', 'happy-dom']);
 const ENVIRONMENT_DIRECTIVE = /@(vitest|jest)-environment\s+([\w-]+)\b/u;
 const RUNNER_DIRECTIVES: Readonly<Record<string, string>> = {
@@ -233,7 +232,7 @@ export const rule: TSESLint.RuleModule<MessageId, Options> = {
   },
   create(context) {
     const filename = context.filename;
-    if (!layout.isRunnableTestFile(projectRelative(filename, context.cwd))) {
+    if (!readLayout().isRunnableTestFile(projectRelative(filename, context.cwd))) {
       return {};
     }
     const sourceCode = context.sourceCode;

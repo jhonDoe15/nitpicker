@@ -33,9 +33,8 @@ const stylesheetSpecifier: RegExp = untypedStylesheetSpecifier;
 const TYPED = { needs: 'types' } as const;
 const EFFECTS: EngineRule = { ...TYPED, ...TEST_SOURCES };
 
-const layout = readLayout();
-
 function isProductionSource(relative: string): boolean {
+  const layout = readLayout();
   return !(
     layout.isTestPath(relative) ||
     layout.isTestFile(relative) ||
@@ -71,7 +70,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     {
       facts: (_filename, _options, { root }) => ({ root }),
       conditions: {
-        'production-source': (value) => isProductionSource(value),
+        'production-source': isProductionSource,
         'non-production-source': (value) => !isProductionSource(value),
       },
     },
@@ -110,7 +109,7 @@ export const ENGINE_PLUGIN_RULES: ReadonlyMap<string, EngineRule> = new Map<stri
     {
       facts: (filename, options, project) => ({
         ...runnerWords('pollInstead')(filename, options, project),
-        fixture: String(layout.isTestFixture(filename)),
+        fixture: String(readLayout().isTestFixture(filename)),
       }),
     },
   ],

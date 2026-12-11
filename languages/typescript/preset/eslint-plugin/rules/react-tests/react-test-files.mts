@@ -48,7 +48,6 @@ const createObject: <Prototype extends object>(
   properties: PropertyDescriptorMap,
 ) => Prototype = Object.create;
 
-const layout = readLayout();
 const REACT_PACKAGE = 'react';
 const reactTestModule = /^(?:@testing-library\/.+|react(?:-[^/]+)?(?:\/.*)?|enzyme(?:\/.*)?)$/u;
 const projectTestUtilsModule = /^\.{1,2}\/(?:.*\/)?[^/]*test-utils[^/]*$/u;
@@ -141,7 +140,7 @@ function reactTestScope(context: ScopeContext): ReactTestScope {
   const projectFile = path.relative(context.cwd, context.filename).replaceAll('\\', '/');
   const component =
     componentFile.test(context.filename) &&
-    !isBrowserEndToEndTest({ sources, projectFile, layout });
+    !isBrowserEndToEndTest({ sources, projectFile, layout: readLayout() });
   return {
     inScope: component || helper !== undefined || sources.some(isReactTestModule),
     utilsModule: helper,

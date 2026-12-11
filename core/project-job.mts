@@ -1,10 +1,11 @@
 import { writeSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { text } from 'node:stream/consumers';
+import { createInterface } from 'node:readline';
 import { runProjectOf } from './cli.mts';
 import { withCliDefaults } from './cli-defaults.mts';
 import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
 import { PROGRESS_DESCRIPTOR, type ProjectJob } from './projects/run/execution/launch.mts';
+import { JOB_END_MARKER } from './projects/run/execution/workers/job-streams.mts';
 import type { CliInput } from './cli-context.mts';
 import type { Scope } from './scope/scope-findings.mts';
 import { fieldOf, textsOf } from '../shared/values/readers.mts';
@@ -15,6 +16,8 @@ function scopeOf(value: unknown): Scope | undefined {
 }
 
 type JobResult = { readonly exitCode: number } | { readonly error: string };
+
+const RETIRE_ABOVE_RSS_BYTES = 1536 * 1024 * 1024;
 
 const jobOf: (input: string) => ProjectJob = JSON.parse;
 
@@ -42,7 +45,44 @@ async function settle(job: ProjectJob, injected: CliInput): Promise<JobResult> {
   }
 }
 
-export async function workOnJob(injected: CliInput = {}): Promise<void> {
-  const job = jobOf(await text(process.stdin));
-  await writeFile(job.resultFile, JSON.stringify(await settle(job, injected)));
+export type JobStreams = {
+  readonly input: NodeJS.ReadableStream;
+  readonly stdout: NodeJS.WritableStream;
+  readonly stderr: NodeJS.WritableStream;
+};
+
+function written(stream: NodeJS.WritableStream, text: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    stream.write(text, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
+function endProgress(): void {
+  writeSync(PROGRESS_DESCRIPTOR, JOB_END_MARKER);
+}
+
+async function endJob(streams: JobStreams): Promise<void> {
+  await written(streams.stdout, JOB_END_MARKER);
+  await written(streams.stderr, JOB_END_MARKER);
+  endProgress();
+}
+
+export async function workOnJobs(streams: JobStreams, injected: CliInput = {}): Promise<void> {
+  for await (const line of createInterface({ input: streams.input, crlfDelay: Infinity })) {
+    if (line.trim() === '') {
+      continue;
+    }
+    const job = jobOf(line);
+    const result = await settle(job, injected);
+    const retire = process.memoryUsage.rss() > RETIRE_ABOVE_RSS_BYTES;
+    await writeFile(job.resultFile, JSON.stringify({ ...result, retire }));
+    process.exitCode = undefined;
+    await endJob(streams);
+  }
 }

@@ -6,11 +6,7 @@ import { validationBehavior as untypedValidationBehavior } from '../../../librar
 import { siblingNames } from '../../rules/naming/file-name-casing.mts';
 import { nearestManifest } from '../../rules/dependencies/package-manifest.mts';
 import { isTestSupportFile } from '../../rules/dependencies/test-support.mts';
-import {
-  readHeadPolicy,
-  readLayout,
-  type LibraryChoices,
-} from '../../rules/typed/policy-views.mts';
+import { perPolicy, readLayout, type LibraryChoices } from '../../rules/typed/policy-views.mts';
 import type { EngineRule, FactProject } from '../typed/rule-facts.mts';
 import { fileLibraries } from '../library-facts/project-libraries-fact.mts';
 import { knownSelectors, syntaxBanFacts } from './syntax-ban-facts.mts';
@@ -25,8 +21,7 @@ const validationBehavior: (libraries: LibraryChoices | undefined) => ValidationB
   untypedValidationBehavior;
 
 const DEV_DEPENDENCY_RULE = 'nitpicker/no-dev-dependency-in-production';
-const layout = readLayout();
-const validationName = validationBehavior(readHeadPolicy().libraries).name;
+const validationName = perPolicy((policy) => validationBehavior(policy.libraries).name);
 
 function optionFlag(options: readonly unknown[], name: string): string {
   return String(Reflect.get(Object(options[0]), name) === true);
@@ -51,6 +46,7 @@ function fileNameCasingFacts(
   const casingOption: unknown = Reflect.get(Object(option), 'casing');
   const file = projectFile(root, filename);
   const directory = path.posix.dirname(file);
+  const layout = readLayout();
   const siblings = siblingNames(filename).filter(
     (name) => !layout.isGeneratedPath(path.posix.join(directory, name)),
   );
@@ -109,7 +105,7 @@ function commentFacts(_filename: string, options: readonly unknown[]): Record<st
   return {
     'jsdoc-types': optionFlag(options, 'jsdocTypes'),
     'suppressions-only': optionFlag(options, 'suppressionsOnly'),
-    validation: validationName,
+    validation: validationName(),
   };
 }
 

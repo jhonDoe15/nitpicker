@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   builtInExcludedGlobs,
@@ -21,7 +21,10 @@ import {
   readPolicyFile,
   readPolicySource,
 } from './typed/head-policy-views.mts';
-import { resolveHeadPolicy as resolveSharedPolicy } from '../../../shared/head-policy.mts';
+import {
+  HEAD_POLICY_ENV,
+  resolveHeadPolicy as resolveSharedPolicy,
+} from '../../../shared/head-policy.mts';
 import { isPlainObject, optionalText, textsOf } from '../../../shared/values/readers.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
 import { withProjectToolConfigs } from './project-tools/project-tool-policy.mts';
@@ -214,25 +217,47 @@ export function readHeadPolicy(environment: Environment = process.env): HeadPoli
   };
 }
 
-function lastResolved(): (key: string, resolve: () => HeadLayout) => HeadLayout {
+const KEPT_LAYOUTS = 8;
+
+function recentlyResolved(): (key: string, resolve: () => HeadLayout) => HeadLayout {
   const resolved = new Map<string, HeadLayout>();
   return (key, resolve) => {
-    const known = resolved.get(key);
-    if (known !== undefined) {
-      return known;
+    const known = resolved.get(key) ?? resolve();
+    resolved.delete(key);
+    resolved.set(key, known);
+    for (const oldest of [...resolved.keys()].slice(0, -KEPT_LAYOUTS)) {
+      resolved.delete(oldest);
     }
-    resolved.clear();
-    const created = resolve();
-    resolved.set(key, created);
-    return created;
+    return known;
   };
 }
 
-const layoutForPolicy = lastResolved();
+const layoutForPolicy = recentlyResolved();
+
+type SeenPolicy = { readonly identity: string; readonly key: string };
+
+function policyKeys(): (environment: Environment) => string {
+  const seen: { last?: SeenPolicy } = {};
+  return (environment) => {
+    const policyFile = environment[HEAD_POLICY_ENV];
+    if (policyFile === undefined || policyFile === '') {
+      return JSON.stringify([]);
+    }
+    const stats = statSync(policyFile, { bigint: true });
+    const identity = [policyFile, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join('\0');
+    if (seen.last?.identity === identity) {
+      return seen.last.key;
+    }
+    const { text } = readPolicySource(environment);
+    seen.last = { identity, key: JSON.stringify([policyFile, text]) };
+    return seen.last.key;
+  };
+}
+
+const policyKey = policyKeys();
 
 export function readLayout(environment: Environment = process.env): HeadLayout {
-  const { policyFile, text } = readPolicySource(environment);
-  return layoutForPolicy(JSON.stringify([policyFile, text]), () => resolvedLayout(environment));
+  return layoutForPolicy(policyKey(environment), () => resolvedLayout(environment));
 }
 
 function resolvedLayout(environment: Environment): HeadLayout {
@@ -241,4 +266,22 @@ function resolvedLayout(environment: Environment): HeadLayout {
     ...resolveLayoutFor({ ...policy, layout: readPolicyFile(environment).layout }),
     entryPoints: [...(policy.layout.entryPoints ?? []), ...policy.frameworks.entryPoints],
   };
+}
+
+type Known<Value> = { readonly value: Value };
+
+export function perLayout<Value>(derive: (layout: HeadLayout) => Value): () => Value {
+  const known = new WeakMap<HeadLayout, Known<Value>>();
+  return () => {
+    const layout = readLayout();
+    const entry = known.get(layout) ?? { value: derive(layout) };
+    known.set(layout, entry);
+    return entry.value;
+  };
+}
+
+export function perPolicy<Value>(
+  derive: (policy: HeadPolicy, layout: HeadLayout) => Value,
+): () => Value {
+  return perLayout((layout) => derive(readHeadPolicy(), layout));
 }

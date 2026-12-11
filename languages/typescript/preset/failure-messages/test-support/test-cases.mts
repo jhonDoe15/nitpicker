@@ -31,7 +31,7 @@ function testCase({
   allowed,
   filename = testFile,
 }: Omit<FailureMessageCase, 'config'>): FailureMessageCase {
-  return { name, config: strictTestsConfig, filename, banned, allowed };
+  return { name, config: strictTestsConfig(), filename, banned, allowed };
 }
 
 export const testFailureMessageCases: FailureMessageCase[] = [

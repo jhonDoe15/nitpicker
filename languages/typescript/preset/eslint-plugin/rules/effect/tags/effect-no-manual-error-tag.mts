@@ -1,10 +1,5 @@
-import {
-  EFFECT_DOCS,
-  projectLibraries,
-  staticCallee,
-  whenEffect,
-  type EffectRule,
-} from '../effect-project.mts';
+import { EFFECT_DOCS, staticCallee, whenEffect, type EffectRule } from '../effect-project.mts';
+import { perPolicyRule } from '../../typed/policy-views.mts';
 import type { LibraryChoices } from '../../typed/policy-views.mts';
 import { catchHandlerOf, onTagChecks } from './tag-checks.mts';
 
@@ -38,4 +33,6 @@ export function effectNoManualErrorTagRule(libraries: LibraryChoices): EffectRul
   };
 }
 
-export const rule = effectNoManualErrorTagRule(projectLibraries());
+export const rule = perPolicyRule(effectNoManualErrorTagRule(undefined), (policy) =>
+  effectNoManualErrorTagRule(policy.libraries),
+);

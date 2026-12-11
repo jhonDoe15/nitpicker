@@ -28,7 +28,7 @@ const angleMessage =
   'Do not assert with `<Type>value`. Narrow the value (a discriminated union check or a zod parse) or give it the correct type at its source.';
 const moduleLevelArgv = 'export const [root] = process.argv.slice(2);';
 
-function messages(code: string, filename: string, config: readonly object[] = strictTestsConfig) {
+function messages(code: string, filename: string, config: readonly object[] = strictTestsConfig()) {
   return failureMessagesFor({ config, filename, code });
 }
 
@@ -125,7 +125,7 @@ describe('strict test rules', () => {
   it('follow the layout test roots', () => {
     const layout = resolveLayout({ testRoots: ['spec'] });
     const config = [
-      { languageOptions: fieldOf(strictTestsConfig[0], 'languageOptions') },
+      { languageOptions: fieldOf(strictTestsConfig()[0], 'languageOptions') },
       ...strictTestConfigFor(layout),
     ];
     expect(messages(raisedTimeout, 'spec/a.test.ts', config)).toHaveLength(1);
