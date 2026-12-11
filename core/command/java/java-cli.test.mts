@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCli as nitpickerCli } from '../../cli.mts';
 import {
   exactText,
@@ -69,6 +69,11 @@ describe.each([
   const { build, run, runCli, temporaryRoot, ...fixtures } = useFixtures(nitpickerCli);
   const repository = (files: Readonly<Record<string, string>> = {}) =>
     fixtures.repository({ ...EMPTY_JDEPS, ...files });
+  beforeAll(() => {
+    fixtures.stubEnvironment();
+    run(repository());
+    vi.unstubAllEnvs();
+  });
   it('passes when the change adds no finding and keeps the legacy one baselined', () => {
     const root = repository();
     writeFiles(root, {
