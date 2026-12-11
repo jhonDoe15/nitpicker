@@ -73,5 +73,7 @@ export function nativeCompilerPath(roots?: CompilerRoots): string | undefined {
     return tsrsCompilerPath(searchFrom, roots.environment ?? process.env);
   }
   const apiRoot = roots?.apiRoot ?? installedApiRoot(roots?.tool);
-  return apiRoot === undefined ? undefined : installedIn(apiRoot, PLATFORM_PACKAGE, `lib/${COMPILER}`);
+  return apiRoot === undefined
+    ? undefined
+    : installedIn(apiRoot, PLATFORM_PACKAGE, `lib/${COMPILER}`);
 }
