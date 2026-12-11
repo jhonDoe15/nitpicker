@@ -26,6 +26,9 @@ export const ENGINE_REGEXP_RULES: ReadonlySet<string> = new Set([
 const BUILT_IN_OBJECTS = ['RegExp', 'globalThis'];
 const DECLARED_OBJECTS = ['global', 'self', 'window'];
 const ALPHANUMERIC = '48-57;65-90;97-122';
+const ALL = 'all';
+const INVALID = 'invalid';
+const RANGE_LENGTH = 3;
 
 type Group = { readonly rules: Readonly<Record<string, unknown>>; readonly globals?: unknown };
 
@@ -34,37 +37,50 @@ export function isRegexpRuleOnEngine([ruleId, setting]: readonly [string, unknow
   return ENGINE_REGEXP_RULES.has(ruleId) && (!Array.isArray(setting) || setting.length <= 1);
 }
 
+function isOn(globals: unknown, name: string): boolean {
+  return fieldOf(globals, name) !== 'off';
+}
+
+function isDeclared(globals: unknown, name: string): boolean {
+  return fieldOf(globals, name) !== undefined && isOn(globals, name);
+}
+
 function declaredObjects(globals: unknown): string[] {
-  const on = (name: string) => fieldOf(globals, name) !== 'off';
-  const declared = (name: string) => fieldOf(globals, name) !== undefined && on(name);
-  return [...BUILT_IN_OBJECTS.filter(on), ...DECLARED_OBJECTS.filter(declared)];
+  return [
+    ...BUILT_IN_OBJECTS.filter((name) => isOn(globals, name)),
+    ...DECLARED_OBJECTS.filter((name) => isDeclared(globals, name)),
+  ];
 }
 
 function rangeOf(range: unknown): string {
-  if (range === 'all' || range === 'alphanumeric') {
-    return range === 'all' ? 'all' : ALPHANUMERIC;
+  if (range === ALL || range === 'alphanumeric') {
+    return range === ALL ? ALL : ALPHANUMERIC;
   }
-  const characters = typeof range === 'string' ? [...range] : [];
+  const characters = typeof range === 'string' ? Array.from(range) : [];
   const [low, dash, high] = characters;
-  return characters.length === 3 && dash === '-'
-    ? `${low?.codePointAt(0)}-${high?.codePointAt(0)}`
-    : 'invalid';
+  if (
+    characters.length !== RANGE_LENGTH ||
+    dash !== '-' ||
+    low === undefined ||
+    high === undefined
+  ) {
+    return INVALID;
+  }
+  return `${String(low.codePointAt(0))}-${String(high.codePointAt(0))}`;
 }
 
-/** `getAllowedCharRanges` of the plugin, as the engine's `low-high;...` code points, `all`, or `invalid` where the
- * plugin throws. */
 function allowedRanges(settings: unknown): string | undefined {
   const given: unknown = fieldOf(fieldOf(settings, 'regexp'), 'allowedCharacterRanges');
   if (!given) {
     return undefined;
   }
   if (typeof given !== 'string' && !Array.isArray(given)) {
-    return 'invalid';
+    return INVALID;
   }
   const ranges = [];
   for (const range of typeof given === 'string' ? [given] : listOf(given)) {
     const found = rangeOf(range);
-    if (found === 'all' || found === 'invalid') {
+    if (found === ALL || found === INVALID) {
       return found;
     }
     ranges.push(found);

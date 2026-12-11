@@ -215,9 +215,14 @@ function engineLint(pass: EnginePass): EngineLint {
     return unchanged;
   }
   const { files, out, run } = runEngine(pass, rules, binary);
-  if (run.status !== 0) {
-    return unchanged;
-  }
+  return run.status === 0 ? engineOutput(pass, rules, { files, out }) : unchanged;
+}
+
+function engineOutput(
+  pass: EnginePass,
+  rules: EngineRules,
+  { files, out }: Pick<ReturnType<typeof runEngine>, 'files' | 'out'>,
+): EngineLint {
   const findings = readEngineFindings(out);
   const outside = answeredOutside(pass, findings);
   traceLines(pass.trace, fallbackLines(findings, outside));

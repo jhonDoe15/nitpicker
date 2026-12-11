@@ -3,6 +3,8 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 
 type Awaitable<T> = T | Promise<T>;
 
+const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
+
 export type NativeDiagnostic = {
   readonly fileName?: string | undefined;
   readonly pos: number;
@@ -121,4 +123,12 @@ export function apiConstructorOf(module: unknown): NativeApiConstructor {
     throw new TypeError('The TypeScript 7 API module has no API class');
   }
   return api;
+}
+
+export function isNonFatalConfigCode(code: number): boolean {
+  return NON_FATAL_CONFIG_CODES.has(code);
+}
+
+export function configFailure(message: string): Error & { readonly configError: true } {
+  return Object.assign(new Error(message), { configError: true as const });
 }

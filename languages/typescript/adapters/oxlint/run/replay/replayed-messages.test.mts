@@ -9,6 +9,7 @@ import { diagnosticsOf, type LintMessage } from '../../plan/oxlint-shapes.mts';
 import { removedAfterAll } from '../../test-support/engine-stub.mts';
 import { createProject } from '../../test-support/oxlint-project.mts';
 import { replayedMessages } from './replayed-messages.mts';
+import { fieldOf, parseJson } from '../../../../../../shared/values/readers.mts';
 
 const RULES = ['first', 'second'];
 
@@ -128,10 +129,13 @@ writeFileSync(path.join(root, 'probe.mjs'), PROBE);
 writeFileSync(path.join(root, 'rows.json'), JSON.stringify(ROWS));
 
 function lint(probe: boolean): ReturnType<typeof eslintShapedResults> {
-  const rules = Object.fromEntries([
-    ['eslint/no-debugger', 'error'],
-    ...(probe ? RULES.map((rule) => [`js-nitpicker/${rule}`, 'error']) : []),
-  ]);
+  const pluginRules = probe
+    ? RULES.map((rule): [string, string] => [`js-nitpicker/${rule}`, 'error'])
+    : [];
+  const rules: Record<string, string> = {
+    'eslint/no-debugger': 'error',
+    ...Object.fromEntries(pluginRules),
+  };
   const config = path.join(root, probe ? 'probe.json' : 'plain.json');
   writeFileSync(
     config,
@@ -153,12 +157,13 @@ function lint(probe: boolean): ReturnType<typeof eslintShapedResults> {
       {
         cwd: root,
         encoding: 'utf8',
+        timeout: 60_000,
       },
     );
   } catch (error) {
-    output = String((error as { stdout?: unknown }).stdout);
+    output = String(fieldOf(error, 'stdout'));
   }
-  return eslintShapedResults(root, diagnosticsOf(JSON.parse(output)), {
+  return eslintShapedResults(root, diagnosticsOf(parseJson(output)), {
     naming: NAMING,
     listed: FILES,
   });
@@ -188,8 +193,6 @@ describe.skipIf(process.platform === 'win32')('rows replayed in Node', () => {
     const expected = lint(true).flatMap(({ filePath, messages }) => lines(filePath, messages));
 
     expect(replayed.toSorted()).toEqual(expected.toSorted());
-    expect(
-      replayed.filter((line) => line.includes('Unused eslint-disable')).length,
-    ).toBeGreaterThan(0);
+    expect(replayed.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(3);
   });
 });

@@ -28,7 +28,7 @@ import {
   nativeRuleIndex,
   OXLINT_REJECTED_DEFAULT_RULES,
   PARITY_BRIDGED_RULES,
-  bridgeRejectedRules,
+  rejectedBridgeRules,
   translatePlan,
 } from './oxlint-translation.mts';
 import {
@@ -56,7 +56,7 @@ type AttemptContext = LintTiming & {
   readonly neutralized: ReadonlyMap<string, ReadonlySet<string>>;
   readonly directiveFiles: readonly DirectiveFile[];
   readonly native: { readonly nativeRules: NativeRules };
-  readonly bridgedRules: Set<string>;
+  readonly bridgedRules: ReadonlySet<string>;
   readonly residualRuns: Map<string, Promise<LintResult[]>>;
   readonly treeFile: string;
   readonly replay: NodeReplay | undefined;
@@ -64,7 +64,7 @@ type AttemptContext = LintTiming & {
 
 type Accepted = { readonly results: LintResult[]; readonly residual: LintResult[] };
 
-type Outcome = Accepted | { readonly results: undefined };
+type Outcome = Accepted | { readonly results: undefined; readonly bridge: readonly string[] };
 
 const PLAN_PATH = fileURLToPath(checkoutModuleUrl(new URL('oxlint-plan.mjs', import.meta.url)));
 const MAX_CONFIGURATION_ATTEMPTS = 20;
@@ -159,18 +159,22 @@ async function lintUntilAccepted({
   environment,
   ...run
 }: Omit<AttemptContext, 'native' | 'bridgedRules' | 'residualRuns'>): Promise<Accepted> {
+  const bridgedRules = new Set([...PARITY_BRIDGED_RULES, ...OXLINT_REJECTED_DEFAULT_RULES]);
   const context: AttemptContext = {
     plan,
     environment,
     ...run,
     native: { nativeRules: nativeRuleIndex(plan.nativeRules) },
-    bridgedRules: new Set([...PARITY_BRIDGED_RULES, ...OXLINT_REJECTED_DEFAULT_RULES]),
+    bridgedRules,
     residualRuns: new Map(),
   };
   const attempts = Array.from({ length: MAX_CONFIGURATION_ATTEMPTS }, () => context);
   for (const attempt of attempts) {
     const outcome = await lintAttempt(attempt);
     if (outcome.results !== undefined) return outcome;
+    for (const ruleId of outcome.bridge) {
+      bridgedRules.add(ruleId);
+    }
   }
   throw new Error('oxlint rejected the lint configuration too many times');
 }
@@ -216,8 +220,10 @@ async function lintAttempt({
   try {
     checkNativeConfigs({ stage, configs, sampleFile, environment: listedEnvironment, ...run });
   } catch (error) {
-    bridgeRejectedRules(error, translation.ruleNames, bridgedRules);
-    return { results: undefined };
+    return {
+      results: undefined,
+      bridge: rejectedBridgeRules(error, translation.ruleNames, bridgedRules),
+    };
   }
   const naming = namingOf(plan, translation.ruleNames, neutralized);
   return lintBesideResidual({
@@ -247,19 +253,20 @@ async function lintBesideResidual({
 }: StageRun & {
   readonly residual: () => Promise<LintResult[]>;
   readonly translation: Translation;
-  readonly bridgedRules: Set<string>;
+  readonly bridgedRules: ReadonlySet<string>;
   readonly configs: readonly StageConfig[];
   readonly spawnReport?: ReportSpawner;
 }): Promise<Outcome> {
   const [linted, residualOutcome] = await settledBeside(() => lintConfigs(run), residual, run);
-  if (linted.status === 'rejected') {
-    bridgeRejectedRules(linted.reason, translation.ruleNames, bridgedRules);
-  }
+  const bridge =
+    linted.status === 'rejected'
+      ? rejectedBridgeRules(linted.reason, translation.ruleNames, bridgedRules)
+      : [];
   if (residualOutcome.status === 'rejected') {
     throw residualOutcome.reason;
   }
   return linted.status === 'rejected'
-    ? { results: undefined }
+    ? { results: undefined, bridge }
     : { results: linted.value, residual: residualOutcome.value };
 }
 

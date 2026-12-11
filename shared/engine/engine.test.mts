@@ -258,13 +258,7 @@ describe('reading what the engine wrote', () => {
 describe('tracing the files that fall back to ESLint', () => {
   const findings = [
     { file: 'a.ts', rule: '!parse', line: 1, column: 1, message: 'the parser gave up' },
-    {
-      file: 'b.ts',
-      rule: '!types',
-      line: 1,
-      column: 1,
-      message: 'the file is not in the TypeScript project',
-    },
+    { file: 'b.ts', rule: '!types', line: 1, column: 1, message: OUTSIDE_PROJECT },
     { file: 'c.ts', rule: 'some-rule', line: 3, column: 1, message: 'a finding' },
   ];
 
@@ -299,7 +293,12 @@ describe('tracing the files that fall back to ESLint', () => {
       'utf8',
     );
 
-    expect(source).toContain(`"!types", "${OUTSIDE_PROJECT}"`);
+    expect(
+      source
+        .split('\n')
+        .filter((line) => line.includes(`"${OUTSIDE_PROJECT}"`))
+        .map((line) => line.trim()),
+    ).toEqual([`return unparsed(display, "!types", "${OUTSIDE_PROJECT}");`]);
   });
 
   it('gives the writer only when the trace variable is set', () => {
