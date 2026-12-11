@@ -183,7 +183,7 @@ export function writeStageConfigs({
       path.join(stage, STAGE_DIRECTORY, `${plugin.alias}.mjs`),
       `import { bridgedPlugin } from ${JSON.stringify(bridge)};\nexport default await bridgedPlugin(${JSON.stringify(plugin)});\n`,
     );
-    return `./${STAGE_DIRECTORY}/${plugin.alias}.mjs`;
+    return { alias: plugin.alias, file: `./${STAGE_DIRECTORY}/${plugin.alias}.mjs` };
   });
   const bridgedRulePrefixes = translation.plugins.map(({ alias }) => `${alias}/`);
   const { typeAwareRules } = translation;
@@ -197,11 +197,21 @@ export function writeStageConfigs({
   return passes.map(({ partition, plugins, typeAware }, index) => {
     const configPath = path.join(stage, `${STAGE_DIRECTORY}rc-${String(index)}.json`);
     const nativeConfigPath = path.join(stage, `${STAGE_DIRECTORY}rc-${String(index)}-native.json`);
-    const config = stageConfig(partition, plugins);
+    const config = stageConfig(partition, pluginsUsedBy(partition, plugins));
     writeFileSync(configPath, JSON.stringify(config, null, 2));
     writeFileSync(nativeConfigPath, JSON.stringify(nativeConfig(config, bridgedRulePrefixes)));
     return { configPath, nativeConfigPath, files: partition.files, typeAware };
   });
+}
+
+function pluginsUsedBy(
+  partition: Partition,
+  plugins: readonly { readonly alias: string; readonly file: string }[],
+): string[] {
+  const rules = partition.overrides.flatMap(({ rules: enabled }) => Object.keys(enabled));
+  return plugins
+    .filter(({ alias }) => rules.some((rule) => rule.startsWith(`${alias}/`)))
+    .map(({ file }) => file);
 }
 
 function withRules(partition: Partition, keeps: (rule: string) => boolean): Partition {

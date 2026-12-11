@@ -1,13 +1,14 @@
 import { Linter } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
 import ts from 'typescript';
-import { directoryRules } from '../../languages/typescript/preset/eslint-plugin/rules.generated.mts';
+import { NITPICKER_RULE_NAMES, ruleModulesNamed } from '../../languages/typescript/preset/eslint-plugin/plugin-rules.mts';
 import { readFileSync, writeFileSync, createWriteStream } from 'node:fs';
 
 // node engine/parity/typescript-type-questions.mts <rule,rule> <tsconfig.json> <file list> <out.json>
 // Runs the named plugin rules with the JavaScript compiler API and writes every question they ask the
 // type checker about a node, with its answer, to <out.json>.questions.jsonl. Run it from the project folder.
 import path from 'node:path';
+const directoryRules = await ruleModulesNamed(NITPICKER_RULE_NAMES);
 const [names, tsconfig, list, out] = process.argv.slice(2);
 const root = path.dirname(tsconfig);
 const parsed = ts.parseJsonConfigFileContent(ts.readConfigFile(tsconfig, ts.sys.readFile).config, ts.sys, root, undefined, tsconfig);

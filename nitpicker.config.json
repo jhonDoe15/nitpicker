@@ -156,6 +156,22 @@
       "reason": "Per-process registry of the language entries already imported, like the module cache it mirrors: a language loads once, on demand, and the synchronous code that runs a preset reads it afterwards."
     },
     {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["languages/typescript/adapters/oxlint/oxlint-bridge.mts"],
+      "reason": "Per-process singleton: oxlint's plugin host loads one stage file per plugin, and the run state those plugins read is shared once per host process, as the ESLint wrapper does when it loads."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/preset/eslint-plugin/index.mts"],
+      "reason": "ESLint takes a plugin as a ready object at import, so the plugin entry awaits its lazily imported rule modules once while it loads."
+    },
+    {
+      "rule": "exports",
+      "paths": ["languages/typescript/preset/eslint-plugin/plugin-rules.mts"],
+      "name": "ruleModulesNamed",
+      "reason": "The engine parity scripts under engine/parity import the raw rule modules by name; they sit outside the source roots, so the dead-code check does not see them."
+    },
+    {
       "rule": "nitpicker/no-null",
       "paths": ["languages/typescript/preset/unused-api/engine/project-inputs.mts"],
       "reason": "A tsconfig unsets an option it inherits through extends only with null; this object is written as the engine's tsconfig JSON."

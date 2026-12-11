@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { chainOf, requiredLiteral } from '../rules/typed/node-views.mts';
 import { isExpectCall, memberName } from '../rules/analysis/test-code-analysis.mts';
+import { EXCEPTION_ROUTE } from './messages/exception-route.mts';
 
 type MessageId = 'unpinned' | 'unpinnedFailure' | 'literalSubject' | 'bareCall';
 type Verdict = {
@@ -14,7 +15,6 @@ const UNPINNED_FAILURE = 'unpinnedFailure';
 const UNPINNED = 'unpinned';
 const ASSERT = 'assert';
 
-const EXCEPTION_ROUTE = 'An exception fits only when the value cannot be pinned.';
 const ASSERT_EXACT = '`assert.strictEqual` or `assert.deepStrictEqual`';
 const CHAI_EXACT = '`expect(...).to.equal(...)` or `expect(...).to.deep.equal(...)`';
 const ASSERT_TRUTHY = new Set(['ok', 'isOk', 'notOk', 'isNotOk']);
