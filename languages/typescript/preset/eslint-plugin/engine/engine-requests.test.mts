@@ -1,18 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
+import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_REACT_X_RULES,
+  ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
   fixesOnEngine,
   isReactXRuleOnEngine,
+  isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
+  regexpSettings,
   runsOnEngine,
 } from './engine-requests.mts';
 
@@ -155,5 +159,11 @@ describe('requests for plugin rules on the engine', () => {
     expect(engineSettings({ ...request, chosen: new Set(['no-octal']) })).toEqual([
       'eslint/no-octal.options=[]',
     ]);
+  });
+
+  it('hands the lint bridge the regexp rule requests of the regexp config', () => {
+    expect(ENGINE_REGEXP_RULES).toBe(regexp.ENGINE_REGEXP_RULES);
+    expect(isRegexpRuleOnEngine).toBe(regexp.isRegexpRuleOnEngine);
+    expect(regexpSettings).toBe(regexp.regexpSettings);
   });
 });
