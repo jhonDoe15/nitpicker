@@ -245,6 +245,16 @@ describe('facts the engine rules get from the project', () => {
     ]);
   });
 
+  it('tells the service-locator rule that a file matching its root pattern is a root', () => {
+    const rules = {
+      'nitpicker/no-service-locator': ['error', { compositionRootPattern: '/jobs/run\\.ts$' }],
+    };
+
+    expect(settingsOf(rules, `${root}/src/jobs/run.ts`)).toEqual([
+      'no-service-locator.root-file=true',
+    ]);
+  });
+
   it('tells the request-text rule that the project trims request text in one place', () => {
     const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-trimmer-')));
     mkdirSync(path.join(directory, 'src'));

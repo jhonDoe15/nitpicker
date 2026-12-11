@@ -38,22 +38,26 @@ function returningFunction(object: TSESTree.ObjectExpression): TSESTree.Node | u
   return ancestorsOf(holder).find(isFunction);
 }
 
-function isVisitorObject(object: TSESTree.ObjectExpression): boolean {
+function isVisitorArgument(object: TSESTree.ObjectExpression): boolean {
   const holder = object.parent;
-  if (
+  return (
     holder.type === AST_NODE_TYPES.CallExpression &&
     holder.arguments.includes(object) &&
     VISITOR_CALLS.has(calleeName(holder) ?? '')
-  ) {
-    return true;
-  }
-  const creator = returningFunction(object)?.parent;
-  return (
-    (creator?.type === AST_NODE_TYPES.Property && propertyName(creator) === 'create') ||
-    (creator?.type === AST_NODE_TYPES.MethodDefinition &&
-      !creator.computed &&
-      isIdentifierNamed(creator.key, 'create'))
   );
+}
+
+function isCreateMember(node: TSESTree.Node | undefined): boolean {
+  return (
+    (node?.type === AST_NODE_TYPES.Property && propertyName(node) === 'create') ||
+    (node?.type === AST_NODE_TYPES.MethodDefinition &&
+      !node.computed &&
+      isIdentifierNamed(node.key, 'create'))
+  );
+}
+
+function isVisitorObject(object: TSESTree.ObjectExpression): boolean {
+  return isVisitorArgument(object) || isCreateMember(returningFunction(object)?.parent);
 }
 
 function typeName(node: TSESTree.Node | undefined): string | undefined {
@@ -68,16 +72,14 @@ function typeName(node: TSESTree.Node | undefined): string | undefined {
 }
 
 function isVisitorClassMethod(fn: FunctionNode): boolean {
-  const method = methodName(fn);
-  const owner = fn.parent.parent?.parent;
+  const holder = fn.parent;
   if (
-    method === undefined ||
-    !VISITOR_METHOD.test(method) ||
-    (owner?.type !== AST_NODE_TYPES.ClassDeclaration &&
-      owner?.type !== AST_NODE_TYPES.ClassExpression)
+    holder.type !== AST_NODE_TYPES.MethodDefinition ||
+    !VISITOR_METHOD.test(methodName(fn) ?? '')
   ) {
     return false;
   }
+  const owner = holder.parent.parent;
   const types = [
     owner.superClass ?? undefined,
     ...owner.implements.map((clause) => clause.expression),

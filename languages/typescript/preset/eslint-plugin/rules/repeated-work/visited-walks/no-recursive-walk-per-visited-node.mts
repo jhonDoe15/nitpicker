@@ -1,11 +1,6 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { isIdentifierNamed } from '../../typed/node-views.mts';
-import {
-  isFunction,
-  TYPE_WRAPPERS,
-  unwrapOf,
-  type FunctionNode,
-} from '../../typed/syntax-views.mts';
+import { TYPE_WRAPPERS, unwrapOf, type FunctionNode } from '../../typed/syntax-views.mts';
 import { climbingName } from '../ancestors/parent-steps.mts';
 import { isRecursive } from './recursion.mts';
 import { visitedFunctions, type Visited } from './visitors.mts';
@@ -82,21 +77,21 @@ function passesNode(call: TSESTree.CallExpression, param: string): boolean {
 }
 
 function recursiveHelpers(functions: readonly FunctionNode[]): Map<string, FunctionNode> {
-  const byName = Map.groupBy(
-    functions.filter((fn) => functionName(fn) !== undefined),
-    (fn) => functionName(fn) ?? '',
-  );
+  const named = functions.flatMap((fn) => {
+    const name = functionName(fn);
+    return name === undefined ? [] : [{ name, fn }];
+  });
+  const byName = Map.groupBy(named, (entry) => entry.name);
   const helpers = new Map<string, FunctionNode>();
-  for (const [name, [only, ...others]] of byName) {
-    const params = only === undefined ? undefined : paramNames(only);
+  for (const { name, fn } of named) {
+    const params = paramNames(fn);
     if (
-      only !== undefined &&
-      others.length === 0 &&
+      byName.get(name)?.length === 1 &&
       params !== undefined &&
-      isRecursive(only, name, params) &&
-      !readsMemo(nodesUnder(only.body))
+      isRecursive(fn, name, params) &&
+      !readsMemo(nodesUnder(fn.body))
     ) {
-      helpers.set(name, only);
+      helpers.set(name, fn);
     }
   }
   return helpers;
@@ -128,6 +123,13 @@ function walkCall(
   );
 }
 
+function isNullish(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Literal && node.raw === 'null') ||
+    isIdentifierNamed(node, 'undefined')
+  );
+}
+
 function climbTest(loop: Loop, name: string): boolean {
   const { test } = loop;
   if (test === null) {
@@ -140,8 +142,7 @@ function climbTest(loop: Loop, name: string): boolean {
     test.type === AST_NODE_TYPES.BinaryExpression &&
     (test.operator === '!==' || test.operator === '!=') &&
     isIdentifierNamed(test.left, name) &&
-    ((test.right.type === AST_NODE_TYPES.Literal && test.right.raw === 'null') ||
-      isIdentifierNamed(test.right, 'undefined'))
+    isNullish(test.right)
   );
 }
 
@@ -191,10 +192,8 @@ export const rule: TSESLint.RuleModule<'walkPerNode' | 'climbPerNode'> = {
   create(context) {
     const functions: FunctionNode[] = [];
     return {
-      ':function'(node: TSESTree.Node) {
-        if (isFunction(node)) {
-          functions.push(node);
-        }
+      ':function'(node: FunctionNode) {
+        functions.push(node);
       },
       'Program:exit'() {
         const helpers = recursiveHelpers(functions);

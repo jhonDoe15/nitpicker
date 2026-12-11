@@ -57,7 +57,7 @@ function classStart(node: TSESTree.Node): number | undefined {
 }
 
 export function shownName(name: string): string {
-  return name.split('@')[0] ?? name;
+  return name.replace(/@.*/su, '');
 }
 
 export function calledName(call: TSESTree.CallExpression): string | undefined {

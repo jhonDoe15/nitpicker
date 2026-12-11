@@ -68,8 +68,41 @@ ruleTester.run('no-log-and-rethrow', noLogAndRethrow, {
       filename: '/repo/src/main/feature.ts',
       code: 'try { run(); } catch (error) { audit.warn(error); throw error; }',
     },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger['error'](error); throw error; }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { run(); } catch (error) { this.error(error); throw error; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: 'try { run(); } catch (error) { attempts += 1; throw error; }',
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger.error(error); throw new Failure('x', { [key]: error }); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger.error(error); throw new Failure('x', { ...error }); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger.error(error); throw new Failure('x', { reason: error }); }",
+    },
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger.error(error); throw new Failure('x', { 'reason': error }); }",
+    },
   ],
   invalid: [
+    {
+      filename: '/repo/src/main/feature.ts',
+      code: "try { run(); } catch (error) { logger.error(error); throw new Failure('x', { 'cause': error }); }",
+      errors: [{ messageId: 'logAndRethrow' }],
+    },
     {
       filename: '/repo/src/main/feature.ts',
       code: "try { run(); } catch (error) { logger.error({ err: error }, 'failed'); throw error; }",

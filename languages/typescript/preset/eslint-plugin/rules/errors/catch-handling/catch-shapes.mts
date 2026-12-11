@@ -3,32 +3,7 @@ import { chainEnd } from '../../lifecycles/scope/close-scopes.mts';
 import { TYPE_WRAPPERS, unwrapOf } from '../../typed/syntax-views.mts';
 
 const LOG_METHODS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'log']);
-const BOUNDARIES = new Set<string>([
-  AST_NODE_TYPES.FunctionDeclaration,
-  AST_NODE_TYPES.FunctionExpression,
-  AST_NODE_TYPES.ArrowFunctionExpression,
-  AST_NODE_TYPES.ClassDeclaration,
-  AST_NODE_TYPES.ClassExpression,
-]);
 const WRAPPER_TYPES = new Set<string>(TYPE_WRAPPERS);
-
-function isBoundary(node: TSESTree.Node): boolean {
-  return BOUNDARIES.has(node.type);
-}
-
-export function inCatchScope(node: TSESTree.Node, handler: TSESTree.CatchClause): boolean {
-  const chain = [node.parent];
-  for (const ancestor of chain) {
-    if (ancestor === undefined || ancestor === handler) {
-      return ancestor === handler;
-    }
-    if (isBoundary(ancestor)) {
-      return false;
-    }
-    chain.push(ancestor.parent);
-  }
-  return false;
-}
 
 export function propertyName(callee: TSESTree.MemberExpression): string | undefined {
   return !callee.computed && callee.property.type === AST_NODE_TYPES.Identifier
@@ -86,6 +61,7 @@ function isVoided(node: TSESTree.Node): boolean {
 }
 
 function valueRoot(reference: TSESTree.Node): TSESTree.Node {
+  let root = reference;
   const chain = [reference];
   for (const current of chain) {
     const parent = current.parent;
@@ -94,10 +70,11 @@ function valueRoot(reference: TSESTree.Node): TSESTree.Node {
       (WRAPPER_TYPES.has(parent.type) ||
         (parent.type === AST_NODE_TYPES.MemberExpression && parent.object === current));
     if (passesThrough) {
+      root = parent;
       chain.push(parent);
     }
   }
-  return chain.at(-1) ?? reference;
+  return root;
 }
 
 function insideLogArguments(root: TSESTree.Node, handler: TSESTree.CatchClause): boolean {
