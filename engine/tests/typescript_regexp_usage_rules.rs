@@ -1,7 +1,7 @@
 //! Runs the engine's ports of the eslint-plugin-regexp rules that follow where a regular expression is used, and
 //! compares the findings with what the plugin reported for the same files. The expected file comes from
 //! `parity/regexp-lint-expected.mts <list> <out> <the rules>` run on the fixtures. A file whose types the engine can't
-//! read the way the plugin does is one the engine leaves to ESLint whole.
+//! read the way the plugin does is one whose regexp rules the engine hands back to ESLint.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -26,7 +26,7 @@ fn file(row: &Row) -> &str {
 }
 
 fn left(rows: &[Row]) -> Vec<String> {
-    rows.iter().filter(|row| row[1].as_str().is_some_and(|rule| rule.starts_with('!'))).map(|row| file(row).to_string()).collect()
+    rows.iter().filter(|row| row[1].as_str().is_some_and(|rule| rule.starts_with('!') || rule == "_HandBack")).map(|row| file(row).to_string()).collect()
 }
 
 fn sorted(rows: &[Row], skip: &[String]) -> Vec<String> {
