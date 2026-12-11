@@ -115,7 +115,7 @@ INT_BAD_REM_BY_1	spotbugs/INT_BAD_REM_BY_1	Integer remainder modulo 1
 INT_VACUOUS_BIT_OPERATION	spotbugs/INT_VACUOUS_BIT_OPERATION	Vacuous bit mask operation on integer value
 INT_VACUOUS_COMPARISON	spotbugs/INT_VACUOUS_COMPARISON	Vacuous comparison of integer value
 IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	spotbugs/IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN	A parameter is dead upon entry to a method but overwritten
-IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	A field is mostly read and written with the object's lock held, and sometimes without it
+IS2_INCONSISTENT_SYNC	spotbugs/IS2_INCONSISTENT_SYNC	Inconsistent synchronization
 IT_NO_SUCH_ELEMENT	spotbugs/IT_NO_SUCH_ELEMENT	Iterator next method cannot throw nosuchelementexception
 JLM_JSR166_LOCK_MONITORENTER	spotbugs/JLM_JSR166_LOCK_MONITORENTER	Synchronization performed on lock
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	spotbugs/JLM_JSR166_UTILCONCURRENT_MONITORENTER	Synchronization performed on util concurrent instance
@@ -262,7 +262,7 @@ URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD	spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIE
 URLCONNECTION_SSRF_FD	own	A URL connection opened to an address built from a value the code does not control, which can reach internal hosts or local files.
 URL_REWRITING	own	A session id added to URLs with encodeURL or encodeRedirectURL, where logs and referrers can leak it.
 UR_UNINIT_READ	spotbugs/UR_UNINIT_READ	Uninitialized read of field in constructor
-VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use %n rather than \n
+VA_FORMAT_STRING_USES_NEWLINE	spotbugs/VA_FORMAT_STRING_USES_NEWLINE	Format string should use n rather than n
 VO_VOLATILE_INCREMENT	spotbugs/VO_VOLATILE_INCREMENT	An increment to a volatile field isn't atomic
 VO_VOLATILE_REFERENCE_TO_ARRAY	spotbugs/VO_VOLATILE_REFERENCE_TO_ARRAY	A volatile reference to an array doesn't treat the array elements as volatile
 WA_AWAIT_NOT_IN_LOOP	spotbugs/WA_AWAIT_NOT_IN_LOOP	Condition await not in loop

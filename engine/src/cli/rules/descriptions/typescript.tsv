@@ -111,7 +111,7 @@ no-lossy-json-stringify	eslint/nitpicker/no-lossy-json-stringify	Report JSON.str
 no-lossy-utf8-decode	eslint/nitpicker/no-lossy-utf8-decode	Disallow decoding bytes to text with silent replacement where the text is parsed, compared or written back.
 no-magic-numbers	eslint/nitpicker/no-magic-numbers	Disallow magic numbers.
 no-malformed-query-text	eslint/nitpicker/no-malformed-query-text	Report query text that is malformed once its literal parts are joined.
-no-managed-resource-construction-outside-composition-roots	eslint/nitpicker/no-managed-resource-construction-outside-composition-roots	Construct long-lived resources only in the composition root.
+no-managed-resource-construction-outside-composition-roots	eslint/nitpicker/no-managed-resource-construction-outside-composition-roots	Keep managed resource construction in approved composition roots.
 no-many-to-many-cascade-remove	eslint/nitpicker/no-many-to-many-cascade-remove	Disallow cascading removes on many-to-many relations (TypeORM and MikroORM).
 no-mapped-copy-for-single-pass	eslint/nitpicker/no-mapped-copy-for-single-pass	Disallow mapping a list that grows with the input into a new array that is only walked once.
 no-mismatched-precondition-message	eslint/nitpicker/no-mismatched-precondition-message	Name the checked value in a precondition message.
@@ -302,7 +302,7 @@ react-test-no-implementation-details	eslint/nitpicker/react-test-no-implementati
 react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-rendering	Prevents problematic leaked values from being rendered.
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-empty-alternative	eslint/regexp/no-empty-alternative	Disallow alternatives without elements.
-regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	Disallow capturing group that captures empty.
+regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	disallow capturing group that captures empty.
 regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
 regexp/no-empty-lookarounds-assertion	eslint/regexp/no-empty-lookarounds-assertion	Disallow empty lookahead assertion or empty lookbehind assertion.
 regexp/no-escape-backspace	eslint/regexp/no-escape-backspace	Disallow escape backspace (`[\b]`).
@@ -323,7 +323,7 @@ regexp/no-zero-quantifier	eslint/regexp/no-zero-quantifier	Disallow quantifiers 
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.
-require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can race with an await or yield because they are based on an outdated value.
+require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can lead to race conditions due to usage of `await` or `yield`.
 require-client-timeout	eslint/nitpicker/require-client-timeout	Require a timeout on database and AWS SDK clients.
 require-compiler-file-name	eslint/nitpicker/require-compiler-file-name	Require the TypeScript compiler API to be given the real file name of its input.
 require-error-listener	eslint/nitpicker/require-error-listener	Require an 'error' listener on streams, sockets, child processes and clients.
@@ -339,7 +339,7 @@ require-test-process-timeout	eslint/nitpicker/require-test-process-timeout	Requi
 require-tree-sitter-error-check	eslint/nitpicker/require-tree-sitter-error-check	Require tree-sitter walkers to decide what happens with parser error nodes.
 reusable-object-per-call	eslint/nitpicker/reusable-object-per-call	Disallow building an Intl formatter or an Ajv instance with fixed options on every call.
 settle-pending-on-close	eslint/nitpicker/settle-pending-on-close	Require a close function to settle the pending requests a scope keeps in a map before it clears them.
-shorter-boolean-logic	eslint/nitpicker/shorter-boolean-logic	Disallow a condition that has an exactly equivalent form with fewer operands.
+shorter-boolean-logic	eslint/nitpicker/shorter-boolean-logic	Report a condition that has an exactly equivalent form with fewer operands, print it, and write it.
 simpler-boolean-logic	eslint/nitpicker/simpler-boolean-logic	Report boolean logic that has a strictly simpler exact form, print that form, and write it when it keeps every effect.
 strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow testing a number for truthiness, where 0 reads as false or missing.
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.
@@ -363,3 +363,6 @@ unbounded-fan-out	eslint/nitpicker/unbounded-fan-out	Bound the concurrency of re
 unbounded-reactive-fan-out	eslint/nitpicker/unbounded-reactive-fan-out	Bound the concurrency of remote calls that RxJS subscribes per element.
 untested-round-trip	eslint/nitpicker/untested-round-trip	Require a test that runs each exported inverse pair on its own output.
 unused-api	own	Options and props that no real caller passes (needs the compiler's types).
+eslint/no-octal	eslint/no-octal	Disallow octal literals.
+eslint/no-restricted-syntax	eslint/no-restricted-syntax	Disallow specified syntax.
+eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing originally caught error when re-throwing custom errors.
