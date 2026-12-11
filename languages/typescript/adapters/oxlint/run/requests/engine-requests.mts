@@ -49,7 +49,7 @@ export async function engineRequests(load: () => Promise<unknown>): Promise<Engi
   return loaded;
 }
 
-/** The regexp rules every group gives with no options: the engine runs those, the plugin the rest. */
+/** The regexp rules every group gives in a form the engine runs: the engine runs those, the plugin the rest. */
 export function regexpRulesOnEngine(
   groups: readonly PlanGroup[],
   { isRegexpRuleOnEngine }: EngineRequests,

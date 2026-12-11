@@ -1,5 +1,6 @@
 // Writes what ESLint reports for a list of files with the eslint-plugin-regexp rules the engine runs, for comparison
-// with `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`.
+// with `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`. Rules run with the
+// options the preset gives them, and with no TypeScript services, as oxlint's plugin host runs them.
 // Usage: node engine/parity/regexp-lint-expected.mts <list> <out.json> <rules> [globals]
 // `rules` is a comma-separated list of plugin rule names; `globals`, a comma-separated list of globals to declare
 // beside the built-in ones, as `regexp/globals` declares them to the engine.
@@ -14,7 +15,20 @@ const [list, out, rules, extra = ''] = process.argv.slice(2);
 if (list === undefined || out === undefined || rules === undefined) {
   throw new Error('usage: regexp-lint-expected.mts <list> <out.json> <rules> [globals]');
 }
-const enabled = Object.fromEntries(rules.split(',').map((name) => [name, 'error' as const]));
+const PRESET_OPTIONS = new Map([['regexp/no-useless-flag', { ignore: ['i', 'm', 's'] }]]);
+const enabled = Object.fromEntries(
+  rules.split(',').map((name) => {
+    const options = PRESET_OPTIONS.get(name);
+    return [name, options === undefined ? 'error' : ['error', options]];
+  }),
+);
+const untyped = {
+  ...parser,
+  parseForESLint: (code: string, options: unknown) => ({
+    ...parser.parseForESLint(code, options as parser.ParserOptions),
+    services: {},
+  }),
+};
 const globals = Object.fromEntries(
   extra
     .split(',')
@@ -34,7 +48,7 @@ function verified(file: string): Linter.LintMessage[] | string {
       [
         {
           files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs'],
-          languageOptions: { parser, sourceType: 'module', globals },
+          languageOptions: { parser: untyped, sourceType: 'module', globals },
           linterOptions: { noInlineConfig: true },
           plugins: { regexp },
           rules: enabled,

@@ -43,8 +43,9 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.tx
   SourceInterpreter.merge.
 
 eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa,
-@eslint-community/regexpp and @eslint-community/eslint-utils
-Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima.
+@eslint-community/regexpp, @eslint-community/eslint-utils, comment-parser and jsdoc-type-pratt-parser
+Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima; comment-parser Copyright (c) 2014 Sergii
+Iavorskyi; jsdoc-type-pratt-parser Copyright (c) 2021 Simon Seyock.
 Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/regexp-MIT.txt.
 
   The rules in engine/src/typescript/rules/regexp/ are ports of the eslint-plugin-regexp 3.1.1 rules of the same
@@ -55,6 +56,9 @@ Licensed under the MIT License; the license texts with their copyright notices a
   The character sets, case folding, printing and first-character analysis in
   engine/src/typescript/rules/regexp/analysis/ follow refa 0.12.1 and regexp-ast-analysis 0.7.1, and most lines of
   engine/tests/fixtures/typescript-regexp-analysis/ are inputs of the plugin's own rule tests.
+  The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
+  extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
+  read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
 
 ESLint (https://eslint.org)
 Copyright OpenJS Foundation and other contributors, <www.openjsf.org>

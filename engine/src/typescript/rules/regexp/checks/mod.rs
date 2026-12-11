@@ -7,6 +7,7 @@ mod look;
 mod quantifiers;
 mod quantity;
 mod sets;
+pub mod usage;
 
 use super::run::Run;
 
@@ -19,4 +20,5 @@ pub fn check(run: &mut Run) {
     look::check(run);
     quantity::check(run);
     class_sets::check(run);
+    usage::check_pattern(run);
 }

@@ -10,7 +10,9 @@ export const ENGINE_REGEXP_RULES: ReadonlySet<string> = new Set([
   'regexp/no-empty-lookarounds-assertion',
   'regexp/no-escape-backspace',
   'regexp/no-extra-lookaround-assertions',
+  'regexp/no-lazy-ends',
   'regexp/no-misleading-capturing-group',
+  'regexp/no-missing-g-flag',
   'regexp/no-obscure-range',
   'regexp/no-optional-assertion',
   'regexp/no-potentially-useless-backreference',
@@ -19,7 +21,10 @@ export const ENGINE_REGEXP_RULES: ReadonlySet<string> = new Set([
   'regexp/no-useless-assertions',
   'regexp/no-useless-backreference',
   'regexp/no-useless-character-class',
+  'regexp/no-useless-dollar-replacements',
+  'regexp/no-useless-flag',
   'regexp/no-useless-lazy',
+  'regexp/no-useless-non-capturing-group',
   'regexp/no-useless-quantifier',
   'regexp/no-useless-range',
   'regexp/no-useless-set-operand',
@@ -38,11 +43,51 @@ const ALPHANUMERIC = '48-57;65-90;97-122';
 const ALL = 'all';
 const INVALID = 'invalid';
 const RANGE_LENGTH = 3;
+const TRACKED_BUILT_INS = [
+  'String',
+  'Number',
+  'Boolean',
+  'BigInt',
+  'Array',
+  'Object',
+  'Function',
+  'Map',
+  'Set',
+  'isFinite',
+  'isNaN',
+  'parseFloat',
+  'parseInt',
+  'decodeURI',
+  'decodeURIComponent',
+  'encodeURI',
+  'encodeURIComponent',
+  'escape',
+  'unescape',
+  'undefined',
+  'Infinity',
+  'NaN',
+];
+const USELESS_FLAG = 'regexp/no-useless-flag';
+const IGNORED_FLAGS = ['i', 'm', 's'];
 
 type Group = { readonly rules: Readonly<Record<string, unknown>>; readonly globals?: unknown };
 
-/** A rule the engine runs: one of its ports, given with no options. */
+/** Whether no-useless-flag leaves out exactly the `i`, `m` and `s` checks, the ones the engine does not port. */
+function ignoresCaseMultilineDotAll(options: unknown): boolean {
+  const ignored = listOf(fieldOf(options, 'ignore'));
+  const keys = typeof options === 'object' && options !== null ? Object.keys(options) : [];
+  return (
+    keys.length === 1 &&
+    ignored.length === IGNORED_FLAGS.length &&
+    IGNORED_FLAGS.every((flag) => ignored.includes(flag))
+  );
+}
+
+/** A rule the engine runs: one of its ports, given with no options, or no-useless-flag as the preset gives it. */
 export function isRegexpRuleOnEngine([ruleId, setting]: readonly [string, unknown]): boolean {
+  if (ruleId === USELESS_FLAG) {
+    return Array.isArray(setting) && setting.length === 2 && ignoresCaseMultilineDotAll(setting[1]);
+  }
   return ENGINE_REGEXP_RULES.has(ruleId) && (!Array.isArray(setting) || setting.length <= 1);
 }
 
@@ -97,8 +142,8 @@ function allowedRanges(settings: unknown): string | undefined {
   return ranges.join(';');
 }
 
-/** The settings the engine's regexp rules read for a file: the global objects ESLint declares, and the ranges
- * no-obscure-range allows. */
+/** The settings the engine's regexp rules read for a file: the global objects ESLint declares, the ranges
+ * no-obscure-range allows, and the built-ins the type tracker knows that the group turns off. */
 export function regexpSettings(
   group: Group & { readonly settings?: unknown },
   chosen: ReadonlySet<string>,
@@ -111,8 +156,10 @@ export function regexpSettings(
     return [];
   }
   const ranges = allowedRanges(group.settings);
+  const off = TRACKED_BUILT_INS.filter((name) => fieldOf(group.globals, name) === 'off');
   return [
     `regexp/globals=${declaredObjects(group.globals).join(',')}`,
     ...(ranges === undefined ? [] : [`regexp/allowed-ranges=${ranges}`]),
+    ...(off.length === 0 ? [] : [`regexp/globals-off=${off.join(',')}`]),
   ];
 }

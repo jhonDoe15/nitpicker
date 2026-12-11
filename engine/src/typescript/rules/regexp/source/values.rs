@@ -37,7 +37,7 @@ pub fn dereference_owned<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> N
 }
 
 /// `dereferenceVariable`: the initializer of a constant, or of a variable written once and only read after.
-fn dereference<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Node<'v> {
+pub fn dereference<'v>(scopes: &Scopes<'_, 'v>, expression: Node<'v>) -> Node<'v> {
     if !expression.is("Identifier") {
         return expression;
     }
