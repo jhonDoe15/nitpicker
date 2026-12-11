@@ -75,6 +75,47 @@ describe('mutationFindings', () => {
     ]);
   });
 
+  it('describes mutants without a function, of other genres, or on blank lines, and skips outside files', () => {
+    const run = parseOutcomes(
+      outcomes('Success', [
+        mutant('MissedMutant', OPERATOR, { function: undefined }),
+        mutant('Timeout', OPERATOR, { genre: 'Custom' }),
+        mutant('MissedMutant', { start: { line: 9, column: 1 }, end: { line: 9, column: 2 } }),
+        mutant('MissedMutant', OPERATOR, { file: '../outside.rs' }),
+      ]),
+    );
+
+    const findings = mutationFindings(run, ROOTS);
+
+    expect(
+      findings
+        .slice(0, 3)
+        .map(({ rule, identity, message, symbol, anchor }) => [
+          rule,
+          identity,
+          message,
+          symbol,
+          anchor !== undefined,
+        ]),
+    ).toEqual([
+      [
+        'mutant-survived',
+        '|FnValue|&&→Some(0)#1',
+        `Survived function body at column 10: replacing \`&&\` with \`Some(0)\`${SURVIVED_ADVICE}`,
+        undefined,
+        true,
+      ],
+      ['mutant-timeout', 'last|Custom|&&→Some(0)#1', 'Timeout Custom at column 10', 'last', true],
+      [
+        'mutant-survived',
+        'last|FnValue|→Some(0)#1',
+        `Survived body of last at column 1: replacing \`''\` (an empty string) with \`Some(0)\`${SURVIVED_ADVICE}`,
+        'last',
+        false,
+      ],
+    ]);
+  });
+
   it('notes that mutation testing skipped every mutant when the tests fail without one', () => {
     const findings = mutationFindings(parseOutcomes(outcomes('Failure', [])), ROOTS);
 

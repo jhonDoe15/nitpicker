@@ -10,7 +10,7 @@ import {
   parseJson,
   textOf,
 } from '../../../../shared/values/readers.mts';
-import type { CargoWorkspace, RustContext } from '../rust-types.mts';
+import type { CargoWorkspace, ProcessResult, RustContext } from '../rust-types.mts';
 
 export type MutantOutcome = {
   readonly file: string;
@@ -112,6 +112,16 @@ function mutantsCommand(context: RustContext, workspace: CargoWorkspace, diff: s
   ];
 }
 
+function finishedRun(result: ProcessResult, outcomes: string): MutationRun | undefined {
+  if (result.error !== undefined || !FINISHED_STATUSES.has(result.status ?? -1)) {
+    return undefined;
+  }
+  if (existsSync(outcomes)) {
+    return parseOutcomes(readFileSync(outcomes, 'utf8'));
+  }
+  return result.status === 0 ? { baseline: SKIPPED, mutants: [] } : undefined;
+}
+
 /**
  * Mutates the Rust lines the change added or edited (every line when there is no base to compare
  * with) and runs the tests against each mutant, in a copy of the project that cargo-mutants makes.
@@ -125,12 +135,9 @@ export function runMutants(context: RustContext, workspace: CargoWorkspace): Mut
   rmSync(path.dirname(outcomes), { recursive: true, force: true });
   const command = mutantsCommand(context, workspace, diff);
   const result = execute(context, command, { targetDirectory: 'own' });
-  const finished = result.error === undefined && FINISHED_STATUSES.has(result.status ?? -1);
-  if (finished && existsSync(outcomes)) {
-    return parseOutcomes(readFileSync(outcomes, 'utf8'));
+  const run = finishedRun(result, outcomes);
+  if (run === undefined) {
+    throw failure(context, { command, result, rule: MUTANTS_RULE });
   }
-  if (finished && result.status === 0) {
-    return { baseline: SKIPPED, mutants: [] };
-  }
-  throw failure(context, { command, result, rule: MUTANTS_RULE });
+  return run;
 }

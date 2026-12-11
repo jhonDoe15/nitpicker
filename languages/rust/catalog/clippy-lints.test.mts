@@ -12,6 +12,7 @@ import {
   commandOutput,
   parseClippyHelp,
 } from './clippy-lints.mts';
+import { CARGO_DENY_TOOL } from './rust-config.mts';
 import { rustLabels } from './rust-labels.mts';
 
 describe('the clippy lint set', () => {
@@ -119,5 +120,12 @@ describe('rustLabels', () => {
       rustLabels('rustc', 'non_snake_case'),
       rustLabels('rustfmt', 'format'),
     ]).toEqual([['bug'], ['maintainability'], undefined]);
+  });
+
+  it('labels a cargo-deny finding by its code, else as maintainability', () => {
+    expect([
+      rustLabels(CARGO_DENY_TOOL, 'vulnerability'),
+      rustLabels(CARGO_DENY_TOOL, 'license-not-encountered'),
+    ]).toEqual([['security'], ['maintainability']]);
   });
 });
