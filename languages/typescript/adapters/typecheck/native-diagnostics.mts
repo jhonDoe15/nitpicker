@@ -15,6 +15,8 @@ import {
   type NativeRequest,
   type ProgramFiles,
   apiConstructorOf,
+  configFailure,
+  isNonFatalConfigCode,
   openedProjects,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
@@ -30,7 +32,6 @@ type SourceFileOf = (fileName: string) => TypeScript.SourceFile;
 
 const NO_INPUTS_CODE = 18003;
 const REMOVED_OPTION_CODES = new Set([5102, 5108]);
-const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 const ENGINE_HINT =
   'Set "tools": { "typescript": { "engine": "project" } } in nitpicker.config.json ' +
   "to type check with the project's own TypeScript instead.";
@@ -229,14 +230,6 @@ function ownDiagnostics(
   }
   const reported = configErrors.filter(({ code }) => code !== NO_INPUTS_CODE);
   return { ...shapedDiagnostics(ts, hasRootFiles ? diagnostics : [], reported), files };
-}
-
-export function isNonFatalConfigCode(code: number): boolean {
-  return NON_FATAL_CONFIG_CODES.has(code);
-}
-
-export function configFailure(message: string): Error & { readonly configError: true } {
-  return Object.assign(new Error(message), { configError: true as const });
 }
 
 function shapedDiagnostics(

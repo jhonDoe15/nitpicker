@@ -6,7 +6,9 @@ import {
 } from '../../../../core/tooling/tool-resolution.mts';
 import { realTemporaryDirectory } from '../../../../core/tooling/temporary-files.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
+export type TypecheckOptions = StaticCheckOptions & { readonly environment: Environment };
 const SUPPORTED_KINDS: ReadonlySet<string> = new Set(['prettier', 'typecheck', 'architecture']);
 
 export type StaticCheckOptions = {

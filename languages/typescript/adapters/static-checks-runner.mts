@@ -7,6 +7,7 @@ import {
   normalizedRelativePath,
 } from './static-checks/arguments.mts';
 import type { Finding } from './static-checks/shared.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 import { runPrettier } from './static-checks/prettier.mts';
 import { runTypecheck } from './static-checks/typescript.mts';
 import { readLayout } from './typed/head-policy.mts';
@@ -38,10 +39,14 @@ type ViolationText = {
 
 const invokedPath = process.argv[1];
 
-export async function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
+export async function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: Environment,
+): Promise<number> {
   try {
     const options = parseArguments(args);
-    const findings = await runStaticCheck(options);
+    const findings = await runStaticCheck(options, environment);
     writePieces(compactJsonLines({ findings }), (text) => output.stdout.write(text));
     output.stdout.write('\n');
     return 0;
@@ -58,18 +63,21 @@ if (
   invokedPath !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(invokedPath)).href
 ) {
-  const exitCode = await hostedRun(process.argv.slice(2), process);
+  const exitCode = await hostedRun(process.argv.slice(2), process, process.env);
   if (exitCode !== 0) {
     process.exitCode = exitCode;
   }
 }
 
-async function runStaticCheck(options: StaticCheckOptions): Promise<Finding[]> {
+async function runStaticCheck(
+  options: StaticCheckOptions,
+  environment: Environment,
+): Promise<Finding[]> {
   switch (options.kind) {
     case 'prettier':
       return runPrettier(options);
     case 'typecheck':
-      return runTypecheck(options);
+      return runTypecheck({ ...options, environment });
     case 'architecture':
       return runArchitecture(options);
     default:

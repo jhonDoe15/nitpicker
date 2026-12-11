@@ -12,7 +12,10 @@ mkdirSync(path.join(projectRoot, 'src'));
 mkdirSync(path.join(projectRoot, 'scripts'));
 writeFileSync(
   projectConfigPath,
-  JSON.stringify({ compilerOptions: { allowJs: true }, include: ['src'] }),
+  JSON.stringify({
+    compilerOptions: { allowJs: true, types: [], lib: ['ES2022'] },
+    include: ['src'],
+  }),
 );
 for (const file of ['src/a.ts', 'src/a.js', 'src/b.ts', 'scripts/c.ts']) {
   writeFileSync(path.join(projectRoot, file), 'export const value = 1;\n');

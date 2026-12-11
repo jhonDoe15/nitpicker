@@ -2,7 +2,10 @@ import path from 'node:path';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
-import { productionGuardEntries } from '../production/production-rules.mts';
+import {
+  productionGuardEntries,
+  transactionGuardEntries,
+} from '../production/production-rules.mts';
 import { regexpPlugin } from '../regexp/regexp-plugin.mts';
 import { regexpRules } from '../regexp/regexp-rules.mts';
 import { domainGlobsFor } from '../strict/strict-domain.mts';
@@ -151,19 +154,6 @@ function productionRules({ react, routeHandlers }: ProductionScope): RuleEntries
   };
 }
 
-function transactionGuardRules(): RuleEntries {
-  return {
-    'nitpicker/no-remote-call-in-transaction': 'error',
-    'nitpicker/no-cache-write-in-transaction': 'error',
-    'nitpicker/no-dataloader-batch-mismatch': 'error',
-    'nitpicker/no-whole-rows-for-one-value': 'error',
-    'nitpicker/no-remote-call-under-lock': 'error',
-    'nitpicker/no-retry-without-idempotency': 'error',
-    'nitpicker/no-stale-retry-after-conflict': 'error',
-    'nitpicker/no-dual-write': 'error',
-  };
-}
-
 function productionGuardRules({
   react,
   security,
@@ -184,7 +174,7 @@ function productionGuardRules({
     'nitpicker/no-lazy-relation-in-loop': 'error',
     'nitpicker/no-lookup-per-element': 'error',
     'nitpicker/no-query-per-parent': 'error',
-    ...transactionGuardRules(),
+    ...transactionGuardEntries,
     'nitpicker/no-unisolated-job-loop': 'error',
     'nitpicker/no-unguarded-deleted-items': 'error',
     'nitpicker/no-in-memory-query': 'error',

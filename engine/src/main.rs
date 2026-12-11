@@ -51,6 +51,8 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-plugins" => typescript::knip::run(rest),
         "typescript-knip-script-inputs" => typescript::knip::scripts::run_lines(),
         "typescript-knip-load" => typescript::knip::configs::load_lines(),
+        "typescript-knip-picomatch" => typescript::knip::picomatch::run_lines(),
+        "typescript-knip-glob" => typescript::knip::files::run_lines(),
         "typescript-type-replay" => cli::typescript::type_replay(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
         "checkstyle-javadoc-trees" => java::checkstyle::dump(rest),

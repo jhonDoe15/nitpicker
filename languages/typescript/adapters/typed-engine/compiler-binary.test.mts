@@ -1,8 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { version as installedTsrsVersion } from 'tsrs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
+import { fieldOf } from '../../../../shared/values/readers.mts';
 import {
   configuredCompiler,
   nativeCompilerPath,
@@ -118,9 +120,11 @@ describe('the tsrs compiler binary', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(import.meta.dirname, '../../../../package.json'), 'utf8'),
     );
-    expect(manifest).toMatchObject({ devDependencies: { tsrs: TSRS_VERSION } });
+    expect(fieldOf(fieldOf(manifest, 'devDependencies'), 'tsrs')).toBe(TSRS_VERSION);
+    expect(installedTsrsVersion).toBe(TSRS_VERSION);
     const usage = readFileSync(path.join(import.meta.dirname, '../../../../docs/usage.md'), 'utf8');
-    expect(usage).toContain(`tsrs@${TSRS_VERSION}`);
+    const pinned = `tsrs@${TSRS_VERSION}`;
+    expect(usage.match(/tsrs@[\w.-]+/gu)).toEqual([pinned, pinned]);
   });
 });
 

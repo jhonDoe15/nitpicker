@@ -20,15 +20,17 @@ type EngineSetting = {
 
 type ToolSettingKeys = ReadonlyMap<string, readonly string[]>;
 
+const PRECEDENCE = 'precedence';
+
 const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
-  ['prettier', ['precedence']],
-  ['jscpd', ['precedence']],
-  ['stryker', ['precedence']],
-  ['knip', ['precedence']],
-  ['dependency-cruiser', ['precedence']],
-  ['eslint', ['engine', 'precedence']],
-  ['typescript', ['engine', 'compiler', 'project', 'precedence']],
-  ['tests', ['runner', 'timeouts', 'precedence']],
+  ['prettier', [PRECEDENCE]],
+  ['jscpd', [PRECEDENCE]],
+  ['stryker', [PRECEDENCE]],
+  ['knip', [PRECEDENCE]],
+  ['dependency-cruiser', [PRECEDENCE]],
+  ['eslint', ['engine', PRECEDENCE]],
+  ['typescript', ['engine', 'compiler', 'project', PRECEDENCE]],
+  ['tests', ['runner', 'timeouts', PRECEDENCE]],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
   [
@@ -64,7 +66,7 @@ export const TYPESCRIPT_COMPILER = {
     '"tsgo" runs TypeScript 7 (the default); "tsrs" runs tsrs, a Rust port of TypeScript 7 ' +
     'that answers like the TypeScript version it pins and must be installed next to nitpicker',
 };
-const PRECEDENCE_KEYS = ['precedence'];
+const PRECEDENCE_KEYS = [PRECEDENCE];
 const NITPICKER_FIRST_REJECTED = new Map([
   [
     'ktlint',
@@ -138,12 +140,12 @@ function validateToolSettings(
   }
   if (ENGINES.has(name)) {
     validateEngineSettings(name, settings);
-    if (settings['precedence'] === undefined) {
+    if (settings[PRECEDENCE] === undefined) {
       return;
     }
   }
-  validatePrecedence(settings['precedence'], name);
-  validatePrecedenceOrder(settings['precedence'], name);
+  validatePrecedence(settings[PRECEDENCE], name);
+  validatePrecedenceOrder(settings[PRECEDENCE], name);
 }
 
 export function engineOf(tool: string): EngineSetting | undefined {
@@ -159,8 +161,8 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
   if (name === 'tests' && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
-  if (name === 'tests' && settings['precedence'] !== undefined) {
-    validatePrecedence(settings['precedence'], name);
+  if (name === 'tests' && settings[PRECEDENCE] !== undefined) {
+    validatePrecedence(settings[PRECEDENCE], name);
   }
   if (name === 'typescript') {
     validateTypeScriptCompiler(settings['compiler']);
@@ -204,10 +206,10 @@ function validatePrecedence(precedence: unknown, name: string): void {
 }
 
 function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
-  if (settings['precedence'] === undefined) {
+  if (settings[PRECEDENCE] === undefined) {
     return;
   }
-  validatePrecedence(settings['precedence'], 'typescript');
+  validatePrecedence(settings[PRECEDENCE], 'typescript');
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',

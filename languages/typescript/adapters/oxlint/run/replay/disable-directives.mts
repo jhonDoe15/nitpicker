@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { commentRanges } from '../../stage/oxlint-inline-config.mts';
 
-export type Span = { readonly start: number; readonly end: number };
+type Span = { readonly start: number; readonly end: number };
 
 export type DisableInterval = {
   readonly start: number;
@@ -48,13 +48,13 @@ function isWhitespace(character: string | undefined): boolean {
 }
 
 function trimmedStart(text: string): string {
-  const characters = [...text];
+  const characters = Array.from(text);
   const first = characters.findIndex((character) => !isWhitespace(character));
   return first === -1 ? '' : characters.slice(first).join('');
 }
 
 function endsDirective(rest: string): boolean {
-  return rest === '' || isWhitespace([...rest][0]);
+  return rest === '' || isWhitespace(Array.from(rest)[0]);
 }
 
 function matchDirective(text: string): Matched | undefined {
@@ -80,36 +80,52 @@ function matchDirective(text: string): Matched | undefined {
   return endsDirective(rest) ? { prefix, kind: 'disable', rest } : undefined;
 }
 
-function ruleNames(text: string, offset: number): Named[] {
-  const names: Named[] = [];
-  const characters = [...text];
-  let start: number | undefined;
-  let end = text.length;
-  let index = 0;
-  for (const [position, character] of characters.entries()) {
-    const next = characters[position + 1];
-    const previous = characters[position - 1];
-    const description =
-      character === '-' &&
-      next !== undefined &&
-      (next === '-' || (isWhitespace(previous) && isWhitespace(next)));
-    if (description) {
-      end = index;
-      break;
-    }
-    if (character === ',' || isWhitespace(character)) {
-      if (start !== undefined) names.push(named(text, start, index, offset));
-      start = undefined;
-    } else {
-      start ??= index;
-    }
-    index += character.length;
-  }
-  if (start !== undefined) names.push(named(text, start, end, offset));
-  return names;
+type Token = { readonly character: string; readonly index: number };
+
+function isDescriptionStart(characters: readonly string[], position: number): boolean {
+  const next = characters[position + 1];
+  return (
+    characters[position] === '-' &&
+    next !== undefined &&
+    (next === '-' || (isWhitespace(characters[position - 1]) && isWhitespace(next)))
+  );
 }
 
-function named(text: string, start: number, end: number, offset: number): Named {
+function namesPart(text: string): Token[] {
+  const characters = Array.from(text);
+  const tokens: Token[] = [];
+  let index = 0;
+  for (const [position, character] of characters.entries()) {
+    if (isDescriptionStart(characters, position)) {
+      return tokens;
+    }
+    tokens.push({ character, index });
+    index += character.length;
+  }
+  return tokens;
+}
+
+function isSeparator(character: string): boolean {
+  return character === ',' || isWhitespace(character);
+}
+
+function ruleNames(text: string, offset: number): Named[] {
+  const tokens = namesPart(text);
+  const last = tokens.at(-1);
+  const end = last === undefined ? 0 : last.index + last.character.length;
+  return tokens
+    .filter(
+      ({ character }, position) =>
+        !isSeparator(character) &&
+        (position === 0 || isSeparator(tokens[position - 1]?.character ?? ',')),
+    )
+    .map(({ index }) => {
+      const stop = tokens.find((token) => token.index > index && isSeparator(token.character));
+      return named(text, { start: index, end: stop?.index ?? end }, offset);
+    });
+}
+
+function named(text: string, { start, end }: Span, offset: number): Named {
   return { name: text.slice(start, end), span: { start: start + offset, end: end + offset } };
 }
 
@@ -176,13 +192,19 @@ function enableIntervals(build: Build, comment: Comment, names: readonly Named[]
   }
 }
 
-function openIntervals(build: Build, prefix: string, comment: Comment, names: readonly Named[]) {
+function openIntervals(
+  build: Build,
+  prefix: string,
+  { comment, names }: { readonly comment: Comment; readonly names: readonly Named[] },
+): void {
   const opened = { start: comment.content.end, prefix, outer: comment.outer };
   if (names.length === 0) {
     build.all ??= opened;
   }
   for (const { name, span } of names) {
-    if (!build.rules.has(name)) build.rules.set(name, { ...opened, nameSpan: span });
+    if (!build.rules.has(name)) {
+      build.rules.set(name, { ...opened, nameSpan: span });
+    }
   }
 }
 
@@ -194,7 +216,7 @@ function addComment(build: Build, comment: Comment): void {
   }
   const names = ruleNames(matched.rest, comment.content.end - matched.rest.length);
   if (matched.kind === 'disable') {
-    openIntervals(build, matched.prefix, comment, names);
+    openIntervals(build, matched.prefix, { comment, names });
   } else if (matched.kind === 'enable') {
     enableIntervals(build, comment, names);
   } else {
@@ -231,7 +253,9 @@ function closeLone(build: Build): void {
 function jsxTextRanges(sourceFile: TypeScript.SourceFile): Span[] {
   const ranges: Span[] = [];
   function visit(node: TypeScript.Node): void {
-    if (node.kind === ts.SyntaxKind.JsxText) ranges.push({ start: node.pos, end: node.end });
+    if (node.kind === ts.SyntaxKind.JsxText) {
+      ranges.push({ start: node.pos, end: node.end });
+    }
     ts.forEachChild(node, visit);
   }
   visit(sourceFile);

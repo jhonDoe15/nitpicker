@@ -1789,6 +1789,35 @@ stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
 
+### Unsatisfied obligations
+
+`src/java/spotbugs/resources/obligations/` rebuilds FindUnsatisfiedObligation: `OBL_UNSATISFIED_OBLIGATION` when a
+path without a checked exception leaves a stream, `Statement` or `ResultSet` open, else
+`OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` when a path through a checked exception does (only in a method where no
+type leaks on a normal path). Both are priority 2 and run on the engine; SpotBugs no longer runs the detector.
+Measured on SpotBugs 4.9.8 (`tests/fixtures/spotbugs/obligation*`):
+
+- SpotBugs counts open obligations per type (`InputStream`, `OutputStream`, `Reader`, `Writer`, `Statement`,
+  `ResultSet`) and never tells two of a type apart. Opened: `new` of a subtype of `FileInputStream`,
+  `FileOutputStream`, `FileReader` or `FileWriter`; `getResourceAsStream` on a `Class`; `createStatement` and
+  `prepareStatement` on a `Connection` give a `Statement`, `executeQuery` on a `Statement` a `ResultSet`. A local
+  declared as a wider type takes the type of what is stored into it.
+- Settled: `close()` or `getChannel()` on the type (a `Statement`'s close settles a `ResultSet` too); a static method
+  or constructor with a parameter of the type, whatever the argument, one per parameter; a `Closeable` parameter given
+  one; returning it or storing it into a field (a `ResultSet` settles a `Statement` too); the side of a `null` test
+  where it is `null`; leaving a try-with-resources over one; an anonymous or local class created where it is captured.
+  A constructor of a subtype of the type that takes only a value of the type settles one more (two more for subclasses
+  of `BufferedReader` and `PrintWriter`), except for `BufferedInputStream`, `DataInputStream`, `ObjectInputStream`,
+  `BufferedOutputStream`, `PrintStream`, `DataOutputStream`, `DeflaterOutputStream` and `GZIPOutputStream`. Only
+  wrappers measured in the fixtures are listed; this only matters with two or more of a type open at once.
+- Only checked exceptions make edges; a `throw` of an unchecked exception ends its path. SpotBugs reports nothing for
+  a method when a loop opens more on every round, or a loop head is reached with counts it has not seen while it
+  already holds some.
+- One finding per method and type, on the line of the step that opened the first obligation still open. Paths that
+  reach a point with the same counts keep the step with the fewest calls since, then before it, then the earliest in
+  the order SpotBugs builds its blocks; of the ways out with different counts, the earliest step in that order counts.
+  Methods, constructors, lambdas and static initializers each count as a method.
+
 ### Dataflow patterns (#2264)
 
 The SpotBugs patterns that need dataflow, by analysis. Findings are those on the seven code bases.
@@ -1805,7 +1834,7 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 | Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
 | Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
 | Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | engine, see "Inconsistent synchronization" |
-| Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
+| Obligations | `OBL_UNSATISFIED_OBLIGATION`, `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` | 9 | engine, same findings; see "Unsatisfied obligations" |
 
 ### Unchecked reads and uninitialized reads
 

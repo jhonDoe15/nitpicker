@@ -129,6 +129,15 @@ function needsProgram(ruleId: string, translated: TranslatedRule, context: Group
   return translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
 }
 
+function registerRule(ruleId: string, translated: TranslatedRule, context: GroupContext): void {
+  if (translated.plugin !== undefined) {
+    addBridgedRule(context.plugins, translated.plugin, ruleId);
+  }
+  if (translated.typeAware) {
+    context.typeAwareRules.add(translated.name);
+  }
+}
+
 function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGroup {
   const rules: Record<string, unknown> = {};
   const residualRules: string[] = [];
@@ -139,10 +148,11 @@ function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGrou
       continue;
     }
     context.ruleNames.set(translated.name, ruleId);
-    if ((group.replayRules ?? []).includes(ruleId)) continue;
+    if ((group.replayRules ?? []).includes(ruleId)) {
+      continue;
+    }
     rules[translated.name] = oxlintSetting(translated.name, setting);
-    if (translated.plugin !== undefined) addBridgedRule(context.plugins, translated.plugin, ruleId);
-    if (translated.typeAware) context.typeAwareRules.add(translated.name);
+    registerRule(ruleId, translated, context);
   }
   return {
     override: { files: group.files.map(escapeGlob), globals: group.globals ?? {}, rules },
@@ -247,12 +257,16 @@ function templatePattern(template: string): RegExp {
   return new RegExp(`^${literals.join('[\\s\\S]*?')}$`, 'u');
 }
 
-export function bridgeRejectedRules(
+export type RejectedAttempt = { readonly results: undefined; readonly bridge: readonly string[] };
+
+export function rejectedAttempt(
   error: unknown,
   ruleNames: ReadonlyMap<string, string>,
-  bridgedRules: Set<string>,
-): void {
+  bridgedRules: ReadonlySet<string>,
+): RejectedAttempt {
   const rejected = rejectedRuleIds(String(fieldOf(error, 'message')), ruleNames);
-  if (rejected.length === 0 || rejected.every((ruleId) => bridgedRules.has(ruleId))) throw error;
-  for (const ruleId of rejected) bridgedRules.add(ruleId);
+  if (rejected.every((ruleId) => bridgedRules.has(ruleId))) {
+    throw error;
+  }
+  return { results: undefined, bridge: rejected };
 }

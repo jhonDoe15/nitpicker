@@ -51,9 +51,15 @@ function hasGlibc(): boolean {
   return fieldOf(header, 'glibcVersionRuntime') !== undefined;
 }
 
+function libcSuffix(platform: string): string {
+  if (platform !== 'linux') {
+    return '';
+  }
+  return hasGlibc() ? '-gnu' : '-musl';
+}
+
 export function tsrsPlatformPackage(platform: string = process.platform): string {
-  const libc = platform === 'linux' ? (hasGlibc() ? '-gnu' : '-musl') : '';
-  return `@tsrs/${platform}-${process.arch}${libc}`;
+  return `@tsrs/${platform}-${process.arch}${libcSuffix(platform)}`;
 }
 
 function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
@@ -70,8 +76,10 @@ function tsrsCompilerPath(searchFrom: string, environment: Environment): string 
 export function nativeCompilerPath(roots?: CompilerRoots): string | undefined {
   if (roots?.compiler === 'tsrs') {
     const searchFrom = roots.apiRoot ?? roots.tool?.packageRoot ?? PACKAGE_ROOT;
-    return tsrsCompilerPath(searchFrom, roots.environment ?? process.env);
+    return tsrsCompilerPath(searchFrom, roots.environment ?? {});
   }
   const apiRoot = roots?.apiRoot ?? installedApiRoot(roots?.tool);
-  return apiRoot === undefined ? undefined : installedIn(apiRoot, PLATFORM_PACKAGE, `lib/${COMPILER}`);
+  return apiRoot === undefined
+    ? undefined
+    : installedIn(apiRoot, PLATFORM_PACKAGE, `lib/${COMPILER}`);
 }

@@ -3,9 +3,11 @@
 //! `plugins.json` is generated from its plugins and the logic follows its `WorkspaceWorker`.
 pub mod configs;
 mod enable;
+pub mod files;
 mod follow;
 mod glob;
 mod inputs;
+pub mod picomatch;
 pub mod scripts;
 mod table;
 
