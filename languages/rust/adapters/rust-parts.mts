@@ -26,19 +26,21 @@ type Part = (context: RustContext, workspace: CargoWorkspace, policy: RustPolicy
 
 function lineReader(sources: readonly RustSource[]) {
   const lines = new Map(sources.map((source) => [source.path, source.text.split(/\r?\n/u)]));
+  function lineOf(file: string, line: number): string {
+    return lines.get(file)?.[line - 1] ?? '';
+  }
   return {
-    lineOf: (file: string, line: number) => lines.get(file)?.[line - 1] ?? '',
+    lineOf,
     functionText: ({ file, start, end }: { file: string; start: number; end: number }) =>
-      (lines.get(file) ?? []).slice(start - 1, end).join('\n'),
+      Array.from({ length: Math.max(0, end - start + 1) }, (_, offset) =>
+        lineOf(file, start + offset),
+      ).join('\n'),
   };
 }
 
 function productionCode(sources: readonly RustSource[]) {
-  const byPath = new Map(sources.map((source) => [source.path, source]));
-  return ({ file, start }: { file: string; start: number }) => {
-    const source = byPath.get(file);
-    return source !== undefined && !isTestLine(source, start);
-  };
+  return ({ file, start }: { file: string; start: number }) =>
+    sources.some((source) => source.path === file && !isTestLine(source, start));
 }
 
 function tests(context: RustContext, workspace: CargoWorkspace, policy: RustPolicy): FindingRow[] {

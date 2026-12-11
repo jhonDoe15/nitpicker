@@ -47,15 +47,17 @@ const CARGO_DENY_CODES: ReadonlyMap<string, Labels> = new Map([
   ['duplicate', MAINTAINABILITY],
 ]);
 
+function clippyLabels(rule: string): Labels {
+  return CLIPPY_LINTS.get(rule) ?? CLIPPY_GROUPS.get(clippyGroupOf(rule) ?? '') ?? MAINTAINABILITY;
+}
+
 /**
  * Labels of a clippy or rustc lint finding, by the lint and else by its clippy group, and of a
  * cargo-deny finding by its code (license and ban codes are maintainability).
  */
 export function rustLabels(tool: string, rule: string): Labels | undefined {
   if (tool === 'clippy') {
-    return (
-      CLIPPY_LINTS.get(rule) ?? CLIPPY_GROUPS.get(clippyGroupOf(rule) ?? '') ?? MAINTAINABILITY
-    );
+    return clippyLabels(rule);
   }
   if (tool === 'rustc') {
     return RUSTC_LINTS.get(rule) ?? MAINTAINABILITY;

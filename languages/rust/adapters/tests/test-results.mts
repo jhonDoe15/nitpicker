@@ -68,6 +68,10 @@ function secondsOf(time: string | undefined): number {
   return time === undefined || time.trim() === '' ? Number.NaN : Number(time);
 }
 
+function problemOutput(problem: XmlElement | undefined): { output?: string } {
+  return problem === undefined ? {} : { output: problem.text ?? problem.attrs['message'] ?? '' };
+}
+
 function caseResult(testCase: XmlElement): TestResult {
   const problem = testCaseProblem(testCase)?.problem;
   const seconds = secondsOf(testCase.attrs['time']);
@@ -77,7 +81,7 @@ function caseResult(testCase: XmlElement): TestResult {
     ...(binary === undefined ? {} : { binary }),
     outcome: caseOutcome(testCase, problem !== undefined),
     ...(Number.isFinite(seconds) ? { seconds } : {}),
-    ...(problem === undefined ? {} : { output: problem.text ?? problem.attrs['message'] ?? '' }),
+    ...problemOutput(problem),
   };
 }
 

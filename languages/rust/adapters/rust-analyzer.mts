@@ -70,15 +70,8 @@ function probe(liveProjectRoot: string, tool: readonly string[]): string {
   return result.status === 0 ? result.stdout.trim() : ['cargo', ...tool, 'missing'].join(' ');
 }
 
-const PART_TOOLS: Readonly<Record<string, readonly string[]>> = {
-  [RUST_ANALYZER_NAME]: [],
-  [RUST_TESTS_ANALYZER_NAME]: ['llvm-cov', 'nextest'],
-  [RUST_MUTATION_ANALYZER_NAME]: ['mutants', 'nextest'],
-  [RUST_DEPENDENCIES_ANALYZER_NAME]: ['deny', 'machete'],
-};
-
-function resolveVersion(part: string) {
-  const own = (PART_TOOLS[part] ?? []).map((tool) => [tool]);
+function resolveVersion(partTools: readonly string[]) {
+  const own = partTools.map((tool) => [tool]);
   return (liveProjectRoot: string) =>
     [[], ['clippy'], ['fmt'], ...own].map((tool) => probe(liveProjectRoot, tool)).join(' ');
 }
@@ -87,14 +80,15 @@ function rustAnalyzer(
   name: string,
   {
     reportedTools,
+    partTools,
     timeoutMs = ANALYZER_TIMEOUT_MS,
-  }: { reportedTools: readonly string[]; timeoutMs?: number },
+  }: { reportedTools: readonly string[]; partTools: readonly string[]; timeoutMs?: number },
 ): RustAnalyzer {
   return {
     name,
     inputs: EXECUTION_INPUTS,
     version: 'unresolved',
-    resolveVersion: resolveVersion(name),
+    resolveVersion: resolveVersion(partTools),
     configurationHash: hashConfigurationFiles(packageRoot, { part: name }, configurationFiles()),
     exclusions: [],
     reportedTools,
@@ -120,17 +114,24 @@ function rustAnalyzer(
  */
 export function createRustAnalyzers(): RustAnalyzer[] {
   return [
-    rustAnalyzer(RUST_ANALYZER_NAME, { reportedTools: RUST_REPORTED_TOOLS }),
-    rustAnalyzer(RUST_TESTS_ANALYZER_NAME, { reportedTools: RUST_TEST_TOOLS }),
+    rustAnalyzer(RUST_ANALYZER_NAME, { reportedTools: RUST_REPORTED_TOOLS, partTools: [] }),
+    rustAnalyzer(RUST_TESTS_ANALYZER_NAME, {
+      reportedTools: RUST_TEST_TOOLS,
+      partTools: ['llvm-cov', 'nextest'],
+    }),
     {
       ...rustAnalyzer(RUST_MUTATION_ANALYZER_NAME, {
         reportedTools: [RUST_MUTATION_ANALYZER_NAME],
+        partTools: ['mutants', 'nextest'],
         timeoutMs: MUTATION_TIMEOUT_MS,
       }),
       dependencies: [RUST_TESTS_ANALYZER_NAME],
       toleratedDependencyErrors: ['tests', 'test-runtime'],
       shardWeight: MUTATION_SHARD_WEIGHT,
     },
-    rustAnalyzer(RUST_DEPENDENCIES_ANALYZER_NAME, { reportedTools: RUST_DEPENDENCY_TOOLS }),
+    rustAnalyzer(RUST_DEPENDENCIES_ANALYZER_NAME, {
+      reportedTools: RUST_DEPENDENCY_TOOLS,
+      partTools: ['deny', 'machete'],
+    }),
   ];
 }

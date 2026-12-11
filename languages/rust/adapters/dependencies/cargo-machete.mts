@@ -14,12 +14,16 @@ const DONE = /^Done!$/mu;
 const MANIFEST = /^\S+ -- (?<manifest>.+Cargo\.toml):$/u;
 const LISTED = /^\t(?<dependency>\S+)$/u;
 
+function groupOf(pattern: RegExp, line: string, name: string): string | undefined {
+  return pattern.exec(line)?.groups?.[name];
+}
+
 function parseMacheteOutput(output: string): Unused[] {
   const unused: Unused[] = [];
   let manifest: string | undefined;
   for (const line of output.split(/\r?\n/u)) {
-    const header = MANIFEST.exec(line)?.groups?.['manifest'];
-    const dependency = LISTED.exec(line)?.groups?.['dependency'];
+    const header = groupOf(MANIFEST, line, 'manifest');
+    const dependency = groupOf(LISTED, line, 'dependency');
     if (header !== undefined) {
       manifest = header;
     } else if (dependency !== undefined && manifest !== undefined) {

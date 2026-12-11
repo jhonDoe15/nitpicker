@@ -110,4 +110,40 @@ describe('rustRuleFindings', () => {
       rustRuleFindings(context(process.execPath), [LIB], () => ({ status: 0, stderr: '' })),
     ).toThrow('the engine wrote no report');
   });
+
+  it('fails the step when the report is not an engine report', () => {
+    const notAReport: EngineRun = (argumentList) => {
+      writeFileSync(argumentList[argumentList.indexOf('--out') + 1] ?? '', '{"findings":[]}');
+      return { status: 0, stderr: '' };
+    };
+
+    expect(() => rustRuleFindings(context(process.execPath), [LIB], notAReport)).toThrow(
+      'the engine report has no schemaVersion',
+    );
+  });
+
+  it('identifies a finding whose file or line the sources do not have by its message', () => {
+    const at = (file: string, line: number) => ({
+      file,
+      rule: 'no-unchecked-byte-slice',
+      line,
+      column: 1,
+      message: 'Sliced.',
+    });
+    const rowsOf = (found: readonly unknown[], sources: readonly RustSource[]) =>
+      rustRuleFindings(context(process.execPath), sources, reporting(found, [])).map(
+        ({ identity }) => identity,
+      );
+
+    const [unknownFile, pastEnd, blankLine, sameLine] = [
+      rowsOf([at('src/other.rs', 2)], [LIB]),
+      rowsOf([at('src/lib.rs', 9)], [LIB]),
+      rowsOf([at('src/lib.rs', 1)], [{ ...LIB, text: '\n' }]),
+      rowsOf([at('src/lib.rs', 2)], [LIB]),
+    ];
+
+    expect(unknownFile).toEqual(pastEnd);
+    expect(blankLine).toEqual(unknownFile);
+    expect(sameLine).not.toEqual(unknownFile);
+  });
 });

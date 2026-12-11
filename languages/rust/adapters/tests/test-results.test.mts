@@ -76,4 +76,35 @@ describe('parseNextestJunit', () => {
     expect(outcomes[1]?.seconds).toBeCloseTo(7.5);
     expect(outcomes[2]?.seconds).toBe(0);
   });
+
+  it('leaves out the time when the report gives none or a blank one', () => {
+    const report = `<testsuites><testsuite name="shop">
+      <testcase name="a"/>
+      <testcase name="b" time=" "/>
+    </testsuite></testsuites>`;
+
+    expect(parseNextestJunit(report)).toEqual([
+      { name: 'a', outcome: 'passed' },
+      { name: 'b', outcome: 'passed' },
+    ]);
+  });
+
+  it('falls back to the failure message, then to nothing, when a failure has no text', () => {
+    const report = `<testsuites><testsuite name="shop">
+      <testcase name="a"><failure message="panicked"/></testcase>
+      <testcase name="b"><error/></testcase>
+    </testsuite></testsuites>`;
+
+    expect(parseNextestJunit(report)).toEqual([
+      { name: 'a', outcome: 'failed', output: 'panicked' },
+      { name: 'b', outcome: 'failed', output: '' },
+    ]);
+  });
+
+  it('names a test without a name by an empty string', () => {
+    const report =
+      '<testsuites><testsuite name="shop"><testcase time="1"/></testsuite></testsuites>';
+
+    expect(parseNextestJunit(report)).toEqual([{ name: '', outcome: 'passed', seconds: 1 }]);
+  });
 });

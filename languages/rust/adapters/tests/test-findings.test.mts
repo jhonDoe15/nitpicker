@@ -67,4 +67,85 @@ describe('testFindings', () => {
 
     expect(finding?.path).toBe('src/price.rs');
   });
+
+  it('lists the failures of a base snapshot with their output, the first twenty only', () => {
+    const noisy = {
+      name: 'a::noisy',
+      outcome: 'failed' as const,
+      output: 'first\n\nnote: run with `RUST_BACKTRACE=1` to see\nsecond',
+    };
+    const silent = { name: 'a::silent', outcome: 'failed' as const };
+    const more = Array.from({ length: 20 }, (_, index) => ({
+      name: `a::more${String(index)}`,
+      outcome: 'failed' as const,
+    }));
+
+    const [finding] = testFindings(
+      { ...RUN, snapshot: 'base' },
+      { testRun: testRun([noisy, silent, ...more]), sources: [] },
+    );
+
+    expect(finding?.message).toBe(
+      [
+        'Tests fail in the base snapshot. Make each failing test pass:',
+        '  a::noisy',
+        '    first',
+        '    second',
+        '  a::silent',
+        ...more.slice(0, 18).map(({ name }) => `  ${name}`),
+        '  and 2 more',
+        'The other checks ran as usual; coverage comes from the tests that ran.',
+      ].join('\n'),
+    );
+  });
+
+  it('shows the first output line of a failure that did not panic at a place', () => {
+    const [finding] = testFindings(RUN, {
+      testRun: testRun([
+        { name: 'a::killed', outcome: 'failed', output: 'killed by signal\nmore' },
+        { name: 'a::empty', outcome: 'failed', output: 'panicked at src/a.rs:3:5:' },
+        { name: 'a::mute', outcome: 'failed' },
+      ]),
+      sources: [],
+    });
+
+    expect(finding?.message).toBe(
+      [
+        '3 tests fail; the other checks ran, and coverage comes from the tests that ran. Fix the tests and rerun:',
+        '  a::killed: killed by signal',
+        '  src/a.rs:3 > a::empty: panicked at src/a.rs:3:5:',
+        '  a::mute',
+      ].join('\n'),
+    );
+  });
+
+  it('reports no slow test for runs without a time, a failure, or a function to place it at', () => {
+    const tests: TestRun['tests'] = [
+      { name: 'price::tests::slow', outcome: 'failed', seconds: 9 },
+      { name: 'price::tests::slow', outcome: 'passed' },
+      { name: 'price::tests::absent', outcome: 'passed', seconds: 9 },
+      { name: 'price::tests::not-a-name', outcome: 'passed', seconds: 9 },
+    ];
+
+    const findings = testFindings(RUN, { testRun: testRun(tests), sources: [SOURCE] });
+
+    expect(findings.map(({ rule }) => rule)).toEqual(['tests-failed']);
+  });
+
+  it('places a slow test by its binary path and reports integration tests by their limit', () => {
+    const integration = {
+      ...SOURCE,
+      path: 'tests/shop/price.rs',
+      text: 'fn slow() {}\n',
+      test: true,
+      testLines: [],
+    };
+    const slow = testRun([
+      { name: 'slow', outcome: 'passed', seconds: 6.2, binary: 'demo::price' },
+    ]);
+
+    const findings = testFindings(RUN, { testRun: slow, sources: [SOURCE, integration] });
+
+    expect(findings.map(({ path, rule }) => [path, rule])).toEqual([['src/price.rs', 'slow-test']]);
+  });
 });
