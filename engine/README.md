@@ -728,7 +728,9 @@ On the engine's own source (2,221 files, 318k lines) `rust-structure` takes abou
 The engine has no TypeScript type system. A check that needs types reads the tree the TypeScript compiler's
 API server (`tsc --api`, TypeScript 7) parsed and asks that server over a pipe: symbols, types, signatures and
 type text, by node, alone or in batches (`src/typescript/types/`). All checks of a run share one server and
-one loaded project.
+one loaded project. `--compiler` takes TypeScript 7's `tsc` or tsrs, a Rust port of it: the engine only talks to
+the TypeScript version its tables were generated from (`src/typescript/types/compiler.rs`), and reads tsrs's
+`Version 7.1.1-rc (tsrs ...)` line as the TypeScript version it pins.
 
 ```
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>

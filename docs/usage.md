@@ -4498,14 +4498,19 @@ TypeScript 7 on more projects:
 { "tools": { "typescript": { "compiler": "tsrs" } } }
 ```
 
-Install `tsrs` 7.1.0-rc.3 where nitpicker can find it, next to nitpicker (for example
-`npm install --save-dev tsrs@7.1.0-rc.3` in a project that has nitpicker as a dev dependency, or
-`npx -p nitpicker -p tsrs@7.1.0-rc.3 nitpicker`), or set `TSRS_BINARY` to the tsrs executable.
-That release pins TypeScript 7.1.1-rc, the version nitpicker's engine speaks. A tsrs that pins
-another TypeScript version is refused by the engine, and its type-aware checks run without it, as
-when no TypeScript 7 compiler is installed. With `"compiler": "tsrs"` and no tsrs binary, the type
-check stops with an error that says what to install. `compiler` has no effect with the `project`
-engine, and Stryker's mutant checks keep TypeScript 7.
+nitpicker looks for the `tsrs` package from its own install folder, so install `tsrs` 7.1.0-rc.3
+next to nitpicker: `npm install --save-dev tsrs@7.1.0-rc.3` in a project that has nitpicker as a
+dev dependency, or `npx -p nitpicker -p tsrs@7.1.0-rc.3 nitpicker`. A global nitpicker, or one that
+cannot see the project's `node_modules`, does not find it; set `TSRS_BINARY` to the tsrs executable
+instead (when it is set, nitpicker uses only that file). That tsrs release pins TypeScript 7.1.1-rc,
+the version nitpicker's engine speaks. A tsrs that pins another TypeScript version is refused by the
+engine.
+
+With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error that says what to
+install, and the engine's type-aware checks run without types, as when no TypeScript 7 compiler is
+installed. The type check uses `compiler` only with the `native` engine; the engine's type-aware
+checks use it with either engine. Stryker's mutant checks and the type-aware lint rules that oxlint
+runs keep TypeScript 7.
 
 ### TypeScript project config
 

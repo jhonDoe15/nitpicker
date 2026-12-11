@@ -119,6 +119,8 @@ describe('the tsrs compiler binary', () => {
       readFileSync(path.join(import.meta.dirname, '../../../../package.json'), 'utf8'),
     );
     expect(manifest).toMatchObject({ devDependencies: { tsrs: TSRS_VERSION } });
+    const usage = readFileSync(path.join(import.meta.dirname, '../../../../docs/usage.md'), 'utf8');
+    expect(usage).toContain(`tsrs@${TSRS_VERSION}`);
   });
 });
 

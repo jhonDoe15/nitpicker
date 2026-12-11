@@ -10,9 +10,9 @@ import {
   ORDERED_PRECEDENCE_TOOLS,
   PRECEDENCE_LAYERS,
   engineOf,
-  TYPESCRIPT_COMPILER,
   nitpickerFirstReason,
   toolSettingKeysOf,
+  TYPESCRIPT_COMPILER,
 } from '../tool-settings.mts';
 import { enumeration, positiveInteger, projectPath, type JsonSchema } from './schema-parts.mts';
 import type { SchemaTable, TextTable } from '../views/schema-views.mts';

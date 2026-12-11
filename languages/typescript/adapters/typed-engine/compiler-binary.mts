@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
@@ -63,7 +64,7 @@ function tsrsCompilerPath(searchFrom: string, environment: Environment): string 
   const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
   return manifest === undefined
     ? undefined
-    : installedIn(path.dirname(manifest), tsrsPlatformPackage(), TSRS_EXECUTABLE);
+    : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
 }
 
 export function nativeCompilerPath(roots?: CompilerRoots): string | undefined {
