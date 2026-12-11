@@ -72,7 +72,6 @@ const IGNORED_FLAGS = ['i', 'm', 's'];
 
 type Group = { readonly rules: Readonly<Record<string, unknown>>; readonly globals?: unknown };
 
-/** Whether no-useless-flag leaves out exactly the `i`, `m` and `s` checks, the ones the engine does not port. */
 function ignoresCaseMultilineDotAll(options: unknown): boolean {
   const ignored = listOf(fieldOf(options, 'ignore'));
   const keys = typeof options === 'object' && options !== null ? Object.keys(options) : [];

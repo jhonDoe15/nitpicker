@@ -15,7 +15,11 @@ const SKIPPED_FILES = new Set(['index.mts', REGISTRY_NAME, EAGER_REGISTRY_NAME])
 const ESLINT_REGISTRY = `${PLUGIN}/${REGISTRY_NAME}`;
 const EAGER_ESLINT_REGISTRY = `${PLUGIN}/${EAGER_REGISTRY_NAME}`;
 
-export const ESLINT_REGISTRY_PARTS = `${PLUGIN}/${PARTS_FOLDER}`;
+const PART_KINDS = { rules: 'lazy', eager: 'eager' };
+
+export const ESLINT_REGISTRY_PART_FOLDERS = Object.values(PART_KINDS).map(
+  (folder) => `${PLUGIN}/${PARTS_FOLDER}/${folder}`,
+);
 
 const RULE_ID = /^[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*$/u;
 
@@ -65,13 +69,13 @@ const LOADERS_TYPE =
   'type RuleLoaders = Readonly<Record<string, () => Promise<{ readonly rule: unknown }>>>;';
 
 function partSource(rules) {
-  const loaders = rules.map(({ id, file }) => `  '${id}': () => import('.${file}'),`);
+  const loaders = rules.map(({ id, file }) => `  '${id}': () => import('../.${file}'),`);
   return `${LOADERS_TYPE}\n\nexport const partLoaders: RuleLoaders = {\n${loaders.join('\n')}\n};\n`;
 }
 
 function eagerPartSource(rules) {
   const imports = rules.map(
-    ({ id, file }) => `import { rule as ${identifier(id)} } from '.${file}';`,
+    ({ id, file }) => `import { rule as ${identifier(id)} } from '../.${file}';`,
   );
   const entries = rules.map(({ id }) => `  '${id}': ${identifier(id)},`);
   return `${imports.join('\n')}\n\nexport const partRules = {\n${entries.join('\n')}\n};\n`;
@@ -97,7 +101,7 @@ function aggregateSource(count) {
 }
 
 function partName(number, kind = 'rules') {
-  return `${kind}-${number}.generated.mts`;
+  return `${PART_KINDS[kind]}/${kind}-${number}.generated.mts`;
 }
 
 /**

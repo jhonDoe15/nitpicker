@@ -140,7 +140,7 @@ function validateToolSettings(
   }
   if (ENGINES.has(name)) {
     validateEngineSettings(name, settings);
-    if (settings[PRECEDENCE] === undefined) {
+    if (!Object.hasOwn(settings, PRECEDENCE)) {
       return;
     }
   }
@@ -161,7 +161,7 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
   if (name === 'tests' && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
-  if (name === 'tests' && settings[PRECEDENCE] !== undefined) {
+  if (name === 'tests' && Object.hasOwn(settings, PRECEDENCE)) {
     validatePrecedence(settings[PRECEDENCE], name);
   }
   if (name === 'typescript') {
@@ -206,7 +206,7 @@ function validatePrecedence(precedence: unknown, name: string): void {
 }
 
 function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
-  if (settings[PRECEDENCE] === undefined) {
+  if (!Object.hasOwn(settings, PRECEDENCE)) {
     return;
   }
   validatePrecedence(settings[PRECEDENCE], 'typescript');
