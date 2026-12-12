@@ -120,3 +120,22 @@ fn a_table_of_lambdas_is_typed_in_time_and_in_any_order() {
         assert_eq!(resolver.inferred_parameter(lambda, 0), builder, "row {}", lambda.start_position().row + 1);
     }
 }
+
+#[test]
+fn every_lambda_of_a_table_is_typed_on_a_fresh_resolver() {
+    let file = source_file(&table(30));
+    let project = build(std::slice::from_ref(&file), &crate::engine::Options::default());
+    let scope = FileScope::of(&file);
+    let mut all = vec![];
+    expressions(file.tree.root_node(), &mut all);
+    let lambdas: Vec<Node> = all.into_iter().filter(|node| node.kind() == "lambda_expression").collect();
+    let builder = Some(crate::java::types::model::Type::class("java.lang.StringBuilder"));
+    let resolver = Resolver::exact(&project.index, &file, &scope);
+    for lambda in &lambdas {
+        assert_eq!(resolver.inferred_parameter(*lambda, 0), builder, "row {}", lambda.start_position().row + 1);
+    }
+    let resolver = Resolver::exact(&project.index, &file, &scope);
+    for lambda in &lambdas {
+        assert!(resolver.lambda_target(*lambda).is_some(), "row {}", lambda.start_position().row + 1);
+    }
+}
