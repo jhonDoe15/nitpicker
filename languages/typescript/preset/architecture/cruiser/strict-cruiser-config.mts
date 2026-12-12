@@ -6,6 +6,8 @@ import { outsideRootsRule } from '../outside-roots/outside-roots.mts';
 import { strictBoundaryRules } from '../strict-boundary-rules.mts';
 import { testFilePaths } from '../strict-layout.mts';
 
+const COMPILED_AWAY = ['type-only', 'pre-compilation-only'];
+
 function cruiserConfigFor({
   sourceRoots,
   testRoots,
@@ -30,7 +32,11 @@ function cruiserConfigFor({
         name: 'no-production-cycles',
         severity: 'error',
         from: productionSource,
-        to: { circular: true },
+        to: {
+          circular: true,
+          dependencyTypesNot: COMPILED_AWAY,
+          viaOnly: { dependencyTypesNot: COMPILED_AWAY },
+        },
       },
       outsideRootsRule({
         productionSource,
