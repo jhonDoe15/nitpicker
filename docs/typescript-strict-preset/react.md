@@ -606,6 +606,11 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   component (`<Flex role="list">`, `<Menu.Title role="heading">`) passes the role to the element it
   renders, so the advice to use another tag cannot be followed where it is called, and a computed
   `role={kind}` is decided at run time. `<div role="list">` is still reported.
+- `jsx-a11y/label-has-associated-control` takes the message components of react-intl and
+  react-i18next (`FormattedMessage`, `FormattedHTMLMessage`, `Trans`) for text, so
+  `<label htmlFor="q"><FormattedMessage defaultMessage="Keywords:" /></label>` has accessible
+  text. The preset's `[A-Z]*` control pattern made them count as controls. An empty label and one
+  that holds only another component (`<label htmlFor="b"><Icon /></label>`) are still reported.
 
 ## Vite, Next.js and other framework conventions
 

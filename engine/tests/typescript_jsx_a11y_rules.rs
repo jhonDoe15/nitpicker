@@ -10,7 +10,7 @@ use std::process::Command;
 type Row = Vec<serde_json::Value>;
 
 const FILES: [&str; 6] = ["aria.tsx", "content.tsx", "forms.tsx", "handback.tsx", "interactions.tsx", "tabbing.tsx"];
-const DIFFERENCES: [&str; 3] = ["differences-cells.tsx", "differences-handlers.tsx", "differences-roles.tsx"];
+const DIFFERENCES: [&str; 4] = ["differences-cells.tsx", "differences-handlers.tsx", "differences-labels.tsx", "differences-roles.tsx"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()

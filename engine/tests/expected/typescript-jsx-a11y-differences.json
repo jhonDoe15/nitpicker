@@ -180,6 +180,24 @@
   48
  ],
  [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  1,
+  1,
+  "A form label must have accessible text.",
+  1,
+  27
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  2,
+  1,
+  "A form label must have accessible text.",
+  2,
+  24
+ ],
+ [
   "differences-roles.tsx",
   "jsx-a11y/prefer-tag-over-role",
   2,
