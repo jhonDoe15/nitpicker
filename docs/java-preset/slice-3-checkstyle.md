@@ -82,3 +82,9 @@ differs from the original tool's:
   its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
   4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the
   level of its statement, not two columns further in. A brace at any other column is still reported.
+- **Underscores in test method names.** google_checks lets a method annotated with a test annotation join
+  lowerCamelCase parts with underscores, but only parts that start with a lowercase letter and a lowercase letter or
+  digit (`parse_rejectsEmpty`). nitpicker keeps that rule for the first part and lets the later parts be any
+  letters and digits (`testElection_CleanStart`, `canStart_1_1_Configs`) on a method annotated `@Test`,
+  `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
+  other method, `@VisibleForTesting` ones included, keeps google_checks' rule.
