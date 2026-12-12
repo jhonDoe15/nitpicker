@@ -61,7 +61,9 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   `Map.copyOf`) or a record, and the exception.
 - **SpotBugs level.** SpotBugs marks lower-confidence findings with SARIF level `note`, which the
   SARIF ingester would classify as report-only. The preset instead fixes the threshold in the init
-  script (`-medium`) and treats everything the tool reports as enforceable.
+  script (`-low` with `security/low-priority.xml`, which keeps priority 3 only for a chosen list of
+  patterns, so the rest of the report matches `-medium`) and treats everything the tool reports as
+  enforceable.
 - **Sources of weakness.** Identity from message text breaks if a tool version changes a message
   (pinned versions make this a deliberate bump, and the bump shows up as old findings resolved and
   new ones appearing, which the gate then flags: re-baseline on a tool bump). Hashed identities
@@ -158,8 +160,9 @@ declarations from the head checkout's build files (`adapters/tool-config/declare
 [Settings the build declares](../usage.md#settings-the-build-declares-java-and-kotlin-presets)) and
 runs its own pinned SpotBugs with them, on Gradle and Maven alike and on the Kotlin preset's Java
 classes: every exclude filter is passed as `-exclude`, and a higher effort or a lower threshold
-replaces `-effort:default` and `-medium` unless `"nitpicker"` comes first. The exclude filter is
-the project's list of reviewed suppressions, so it applies as the project's Checkstyle
+replaces `-effort:default` and the default threshold (`-low` with the low-priority filter, which
+reports what `-medium` reports plus the chosen priority-3 patterns) unless `"nitpicker"` comes
+first. The exclude filter is the project's list of reviewed suppressions, so it applies as the project's Checkstyle
 `SuppressionFilter` files do. Settings that would drop findings
 of the detectors nitpicker runs are never applied: a lower effort, a higher threshold, an include
 filter, `onlyAnalyze`, `visitors`, `omitVisitors` and a baseline file; the run names the ones it left

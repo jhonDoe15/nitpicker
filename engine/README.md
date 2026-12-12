@@ -1191,6 +1191,9 @@ That omits the endpoint and cookie-read detectors (`FILTERED_DETECTORS` in
 `HIDDEN_AT_MEDIUM` lists patterns a `-medium` run never shows: an entry needs a fixture for each documented shape of
 the pattern where a `-low` run gives it priority 3 and a `-medium` run shows nothing. One shape at priority 1 or 2, or
 another detector reporting the same pattern at priority 1 or 2, keeps the pattern off the list (it becomes a port).
+Runs pass `-low` with `languages/java/gradle/security/low-priority.xml`, which keeps priority 3 only for the patterns
+it names (#3759); those patterns are shown, so they never go on `HIDDEN_AT_MEDIUM` and a port reports their
+priority-3 shapes too.
 Both lists live in `languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`.
 
 Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
