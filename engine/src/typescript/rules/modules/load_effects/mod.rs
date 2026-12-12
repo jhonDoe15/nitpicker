@@ -17,7 +17,7 @@ use std::sync::LazyLock;
 
 const RULE: &str = "report-module-load-effects";
 static SETUP_STEM: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:setup[-_.]?tests?|tests?[-_.]?setup|setup[-_.]?(?:jest|vitest)|(?:jest|vitest)[-_.]?setup)(?:[-_.][\w.-]*)?$").expect("valid pattern")
+    Regex::new(r"(?i)^(?:setup[-_.]?tests?|tests?[-_.]?setup|setup[-_.]?(?:jest|vitest)|(?:jest|vitest)[-_.]?setup)(?:[-_.][A-Za-z0-9_.-]*)?$").expect("valid pattern")
 });
 const NOT_STYLESHEET: &str = "not-stylesheet";
 const EFFECT_CALLEES: [&str; 10] =
