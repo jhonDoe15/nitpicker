@@ -40,10 +40,12 @@ const KEPT_MODULE = /(?:Filter|Holder)$/u;
 const SUPPRESSIONS = {
   formatted: 'checkstyle-suppressions.xml',
   unformatted: 'checkstyle-suppressions-unformatted.xml',
+  spring: 'checkstyle-suppressions-spring.xml',
 } as const;
 const SUPPRESSION_PATHS = {
   formatted: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.formatted),
   unformatted: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.unformatted),
+  spring: path.join(GRADLE_DIRECTORY, SUPPRESSIONS.spring),
 } as const;
 export type Formatting = keyof typeof SUPPRESSIONS;
 type Edit = {
@@ -146,6 +148,13 @@ export function withGuardChecks(config: string, files: readonly string[]): strin
   return config
     .replace(CHECKER, (checker) => `${checker}\n  ${GOES_ON}`)
     .replace(TREE_WALKER, () => `${TREE_WALKER}\n${modules}`);
+}
+
+export function formattingOf(javaStyle: unknown): Formatting {
+  if (javaStyle === 'none') {
+    return 'unformatted';
+  }
+  return javaStyle === 'spring' ? 'spring' : 'formatted';
 }
 
 export function suppressionsFile(formatting: Formatting): string {
