@@ -1,6 +1,6 @@
 //! `no-falsy-default`: a parameter or a member read that may be left out is replaced by a default through `||`
 //! or a ternary, so `0`, `''` and `false` count as not given.
-use super::member_defaults::{MemberDefault, is_intentional_member_default};
+use super::member_defaults::{MemberDefault, is_intentional_member_default, is_intentional_text_default};
 use super::nullish_fix::nullish_default;
 use super::operands::{
     BIGINT_CLASS, BOOLEAN_CLASS, NUMBER_CLASS, STRING_CLASS, is_absent_value, is_condition, is_logical, is_member_read, is_outer_chain,
@@ -84,7 +84,7 @@ fn check_default<'v>(scope: &Scope<'_, '_, 'v>, report: Node<'v>, identifiers: &
             continue;
         }
         let use_ = MemberDefault { member: identifier, fallback, classes: &classes, operands: identifiers.len() };
-        if member && is_intentional_member_default(&use_) {
+        if if member { is_intentional_member_default(&use_) } else { is_intentional_text_default(&use_) } {
             continue;
         }
         let equal = classes.len() == 1 && final_class.is_some_and(|class| classes.contains(class));
