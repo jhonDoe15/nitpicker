@@ -20,7 +20,14 @@ function reportedFiles(files: Readonly<Record<string, string>>, generatedFiles: 
     writeFileSync(path.join(root, file), text);
   }
   const names = Object.keys(files).map((file) => path.join(root, file));
-  const program = ts.createProgram(names, { noEmit: true, noLib: true, types: [], allowJs: true });
+  const program = ts.createProgram(names, {
+    noEmit: true,
+    noLib: true,
+    types: [],
+    allowJs: true,
+    checkJs: true,
+    strict: true,
+  });
   const filter = {
     layout: resolveLayout({}, [], { generatedFiles }),
     contextOnly: new Set<string>(),
@@ -46,5 +53,17 @@ describe('type check diagnostics the gate reports', () => {
         'src/api.generated.ts',
       ]),
     ).toEqual(['src/align.ts']);
+  });
+
+  it('leave out JavaScript fixtures and bundles, and keep TypeScript fixtures', () => {
+    const untyped = 'export function f(a) { return a; }\n';
+    expect(
+      reportedFiles({
+        'fixtures/page.js': untyped,
+        'src/case.test/actual.js': untyped,
+        'tests/dist.bundle.js': untyped,
+        'fixtures/typed.ts': WRONG,
+      }),
+    ).toEqual(['fixtures/typed.ts']);
   });
 });

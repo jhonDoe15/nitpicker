@@ -32,6 +32,29 @@ describe('files the lint pass leaves alone', () => {
     expect(await ignored('src/i/page1.ts')).toBe(false);
   });
 
+  it.each([
+    'fixtures/page.ts',
+    'test/regressions/fixtures/Tabs/RTL.js',
+    'src/__fixtures__/dist/index.js',
+    'src/transforms/__testfixtures__/input.js',
+    'src/deprecations/alert-classes/test-cases/actual.js',
+    'src/v5.0.0/rename-prop.test/actual.js',
+    'src/v5.0.0/rename-prop.test/expected.js',
+    'src/theme.actual.js',
+    'src/theme.expected.ts',
+    'tests/javascript/dist.bundle.js',
+    'vendor/chart.min.js',
+  ])('skips the input or expected output of another tool: %s', async (file) => {
+    expect(await ignoredBy({})(file)).toBe(true);
+  });
+
+  it.each(['src/feature.ts', 'src/fixture.ts', 'src/actual.js', 'src/min.js'])(
+    'lints project code with a similar name: %s',
+    async (file) => {
+      expect(await ignoredBy({})(file)).toBe(false);
+    },
+  );
+
   it('keeps the configured excludes', async () => {
     const ignored = ignoredBy({ exclude: ['src/legacy/**'] });
 

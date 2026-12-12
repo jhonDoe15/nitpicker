@@ -145,7 +145,15 @@ describe('package-owned child configs', () => {
       selectFilesAndIgnores,
     );
     expect(sortedUnique(config[0]?.ignores ?? [])).toEqual([
+      '**/*.test/{actual,expected}.*',
+      '**/*.{actual,expected}.*',
+      '**/*.{bundle,min}.{js,cjs,mjs}',
+      '**/__fixtures__/**/*',
+      '**/__testfixtures__/**/*',
+      '**/fixtures/**/*',
       '**/node_modules/**',
+      '**/test-cases/**/*',
+      '**/testdata/**/*',
       'build/**',
       'coverage/**',
       'dist/**',
