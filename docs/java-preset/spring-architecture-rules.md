@@ -37,6 +37,11 @@ app gets one `spring-layout` finding per class, naming the feature package to us
 `<root>.<feature>` whose top-level classes are the feature's public face, and `shared` is the
 TypeScript `shared/` folder.
 
+A module whose path has a smoke-test, sample, example, demo or documentation segment
+(`smoke-test/spring-boot-smoke-test-web`, `samples/basic`, `mall-demo`, `docs`) holds demonstration
+code, not product layout: `spring-layout` and `spring-test-placement` skip it, and the other rules still
+run (the maintainers decided this in #3900).
+
 | Rule                      | Fails when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `spring-layout`           | a class sits directly in the root package (only `@SpringBootApplication`, `@Configuration` and `@ConfigurationProperties` classes and a `SpringBootServletInitializer` subclass may), or in a root sub-package named by layer: `controller(s)`, `service(s)`, `repository`/`repositories`, `entity`/`entities`, `model(s)`, `dto(s)`, `dao(s)`, `util(s)`, `common`, `web`, `api`, `rest`, `resource(s)`, `persistence`, `domain`, `mapper(s)`, `exception(s)`, `adapter(s)`, `application`, `infrastructure`, `infra`, `port(s)`, `usecase(s)`, `helper(s)` |

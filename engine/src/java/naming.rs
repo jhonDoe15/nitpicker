@@ -90,17 +90,26 @@ fn method_names<'t>(file: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) 
     if annotations.iter().any(|name| matches!(*name, "Override" | "java.lang.Override")) {
         return;
     }
-    let test = annotations.iter().any(|name| name.contains("Test"));
+    let google_test = annotations.iter().any(|name| name.contains("Test"));
+    let junit_test = annotations.iter().any(|name| TEST_ANNOTATIONS.contains(&name.rsplit('.').next().unwrap_or(name)));
     let Some(name) = node.field("name") else { return };
-    if test && test_method_format().is_match(file.text_of(name)) {
+    let text = file.text_of(name);
+    if (google_test && google_test_format().is_match(text)) || (junit_test && test_method_format().is_match(text)) {
         return;
     }
     out.push(name);
 }
 
-fn test_method_format() -> &'static Regex {
+const TEST_ANNOTATIONS: [&str; 5] = ["Test", "ParameterizedTest", "RepeatedTest", "TestFactory", "TestTemplate"];
+
+fn google_test_format() -> &'static Regex {
     static FORMAT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     FORMAT.get_or_init(|| Regex::new("^[a-z][a-z0-9][a-zA-Z0-9]*(?:_[a-z][a-z0-9][a-zA-Z0-9]*)*$").expect("format"))
+}
+
+fn test_method_format() -> &'static Regex {
+    static FORMAT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    FORMAT.get_or_init(|| Regex::new("^[a-z][a-z0-9][a-zA-Z0-9]*(?:_[a-zA-Z0-9]+)*$").expect("format"))
 }
 
 fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {

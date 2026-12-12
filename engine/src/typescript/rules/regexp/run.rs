@@ -91,6 +91,27 @@ impl Run<'_, '_, '_, '_, '_> {
         self.context.findings.push(Reported { finding, end, conditions: Vec::new(), offered: Default::default(), halves: None });
     }
 
+    /// Reports over two nodes: from whichever starts first to whichever ends last, as places in the file.
+    pub fn report_union(&mut self, rule: &str, one: Id, other: Id, message: String) {
+        if !self.context.selected.contains(&rule) {
+            return;
+        }
+        let places = |id: Id| {
+            let node = self.pattern.node(id);
+            let (low, high) = self.source.range(self.context.file.text, node.start, node.end);
+            (self.place(low), self.place(high))
+        };
+        let ((one_start, one_end), (other_start, other_end)) = (places(one), places(other));
+        let start = one_start.min(other_start);
+        let end = one_end.max(other_end);
+        let file = self.context.display().to_string();
+        let (line, column, rule) = (start.0, start.1, rule.to_string());
+        let finding =
+            Finding { file, line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
+        let reported = Reported { finding, end: Some(end), conditions: Vec::new(), offered: Default::default(), halves: None };
+        self.context.findings.push(reported);
+    }
+
     /// Reports at a node's own range.
     pub fn report_node(&mut self, rule: &str, id: Id, message: String) {
         let node = self.pattern.node(id);
@@ -100,6 +121,22 @@ impl Run<'_, '_, '_, '_, '_> {
     /// `mention(node)`: the node's text, quoted.
     pub fn mention(&mut self, id: Id) -> String {
         mention(&self.raw(id))
+    }
+
+    /// `mentionChar`: a character or range with its code points.
+    pub fn mention_char(&mut self, id: Id) -> String {
+        let node = self.pattern.node(id);
+        let code = |value: u32| format!("U+{value:04x}");
+        let (kind, value, children) = (node.kind, node.value, node.children.clone());
+        let quoted = self.mention(id);
+        match kind {
+            super::ast::Kind::Character => format!("{quoted} ({})", code(value)),
+            super::ast::Kind::CharacterClassRange => {
+                let (low, high) = (self.pattern.node(children[0]).value, self.pattern.node(children[1]).value);
+                format!("{quoted} ({} - {})", code(low), code(high))
+            }
+            _ => quoted,
+        }
     }
 
     /// Whether `rule` runs, so that a rule skips its work when not selected.

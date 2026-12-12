@@ -25,7 +25,10 @@ sentinel and the sum are often in different files.
 - **Not covered:** test sources, files under `exclude`, call sites that reach a parameter through a
   getter, a lambda or a framework (a `PageRequest` created in one method and read in another), and a maximum documented only in a comment.
   Names are matched by simple name and argument count, not by type, so an unrelated method of the same
-  name can carry the sentinel; the exception route below lifts such a hit.
+  name can carry the sentinel; the exception route below lifts such a hit. A field or accessor read on another
+  object (`set.size()`, `buffer.position()`, `limits.size`) counts only when the same file declares that field or
+  accessor; a constant read through a type name (`Limits.UNLIMITED`) counts across files. A `+` that joins
+  strings (`"call " + host + uri`) is never a sum.
 
 The message names the operand, the sum, the maximum and the allowed forms, and ends with the exception
 sentence for `{ "rule": "pmd/MaxValueOverflow", "paths": ["<file>"], "reason": "..." }`. Tests:

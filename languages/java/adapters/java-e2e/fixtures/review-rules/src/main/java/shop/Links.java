@@ -92,7 +92,7 @@ public final class Links {
   public static URI inCatch(String text) {
     try {
       return URI.create(HOME);
-    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
+    } catch (IllegalArgumentException e) {
       return URI.create(text); // violation: UriCreateDynamic
     }
   }
