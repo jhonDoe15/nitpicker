@@ -36,13 +36,22 @@ fn reset_names(call: Node, reset: &mut HashSet<String>) {
     for argument in call.nodes("arguments") {
         for node in argument.subtree() {
             let name = if hook {
-                node.is("AssignmentExpression").then(|| identifier_name(node.node("left"))).flatten()
+                let plain = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
+                plain.then(|| identifier_name(node.node("left"))).flatten()
             } else {
-                identifier_name(Some(node))
+                identifier_name(Some(node).filter(|node| !is_name_only(*node)))
             };
             reset.extend(name);
         }
     }
+}
+
+/// A property name of a plain member or object key, which reads no variable.
+fn is_name_only(node: Node) -> bool {
+    let Some(parent) = node.parent() else { return false };
+    let plain = !parent.flag("computed");
+    (parent.is("MemberExpression") && parent.node("property") == Some(node) && plain)
+        || (parent.is("Property") && parent.node("key") == Some(node) && plain && !parent.flag("shorthand"))
 }
 
 fn declares_shared_state(declaration: Node) -> bool {
