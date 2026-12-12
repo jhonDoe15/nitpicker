@@ -806,6 +806,25 @@ members or properties in the type text, or in the escaping of names that start w
 (0.08%) differ in substance (index-signature symbols, the declaration node of a property assigned onto a
 function, standard library versions).
 
+### `functional/prefer-immutable-types`
+
+The engine runs eslint-plugin-functional's `prefer-immutable-types` only with the options the domain preset
+gives it (`enforcement: "ReadonlyDeep"`, `variables.ignoreInFunctions`), rating types the way is-immutable-type
+does from the compiler's answers (`src/typescript/rules/functional/immutable/`), and gives the plugin's
+`readonly` suggestion for class properties and parameter properties. A file goes back to the plugin rule when a
+type nests type arguments deeper than the plugin wrapper tells apart, when the compiler answers an error type,
+when a mapped type renames its keys, or when a mapped property is readonly in only some of the types it maps.
+
+Known differences:
+
+- is-immutable-type lowers the rating of an object that has nothing of its own to walk (only readonly index
+  signatures, say) by whatever value the type walked just before it left, often a sibling in a union whose order
+  follows type ids. Such an object can come out Mutable or ReadonlyShallow because of an unrelated type, and
+  the result changes with the declarations around it. The engine does not read that value, so it reports fewer
+  findings there (2 of 9,326 findings on this repository's own files).
+- TypeScript 6 and 7 can infer different parameter types for a callback whose context the checker has not
+  resolved yet (one parameter of 9,326 findings on this repository's own files); the engine follows TypeScript 7.
+
 ## The solver (`src/solver/`)
 
 `nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript

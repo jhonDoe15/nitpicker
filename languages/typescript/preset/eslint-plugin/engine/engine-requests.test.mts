@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
+import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
@@ -193,8 +194,39 @@ describe('requests for plugin rules on the engine', () => {
     expect(
       isFunctionalRuleOnEngine(['functional/no-let', ['error', { allowInFunctions: true }]]),
     ).toBe(false);
-    expect(isFunctionalRuleOnEngine(['functional/prefer-immutable-types', 'error'])).toBe(false);
     expect(isFunctionalRuleOnEngine(['no-let', 'error'])).toBe(false);
+  });
+
+  it('runs prefer-immutable-types on the engine, with types, only with the options of the domain preset', () => {
+    const ported = { enforcement: 'ReadonlyDeep', variables: { ignoreInFunctions: true } };
+    const typed = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/typed/mod.rs', import.meta.url),
+      'utf8',
+    );
+
+    expect(
+      typed.match(/\(super::functional::immutable::RULE, super::functional::immutable::check\)/gu),
+    ).toHaveLength(1);
+    expect(isFunctionalRuleOnEngine(['functional/prefer-immutable-types', ['error', ported]])).toBe(
+      true,
+    );
+    expect(
+      isFunctionalRuleOnEngine([
+        'functional/prefer-immutable-types',
+        domainTypeAwareFunctionalRules['functional/prefer-immutable-types'],
+      ]),
+    ).toBe(true);
+    expect(isFunctionalRuleOnEngine(['functional/prefer-immutable-types', 'error'])).toBe(false);
+    expect(
+      isFunctionalRuleOnEngine([
+        'functional/prefer-immutable-types',
+        ['error', { ...ported, enforcement: 'Immutable' }],
+      ]),
+    ).toBe(false);
+    expect(isTypedOnEngine('functional/prefer-immutable-types')).toBe(true);
+    expect(engineRuleName('functional/prefer-immutable-types')).toBe(
+      'functional/prefer-immutable-types',
+    );
   });
 
   it('hands the lint bridge the regexp rule requests of the regexp config', () => {

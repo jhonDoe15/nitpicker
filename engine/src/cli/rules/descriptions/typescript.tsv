@@ -397,3 +397,4 @@ eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing origin
 functional/no-classes	eslint/functional/no-classes	Disallow classes.
 functional/no-let	eslint/functional/no-let	Disallow mutable variables.
 functional/no-this-expressions	eslint/functional/no-this-expressions	Disallow this access.
+functional/prefer-immutable-types	eslint/functional/prefer-immutable-types	Require function parameters to be typed as certain immutability

@@ -1,5 +1,6 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
+import { isTypedFunctionalRule } from '../type-identity/functional-engine.mts';
 
 export {
   ENGINE_REGEXP_RULES,
@@ -8,6 +9,7 @@ export {
 } from '../../eslint-config/regexp/regexp-engine.mts';
 export {
   ENGINE_FUNCTIONAL_RULES,
+  ENGINE_TYPED_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
 export {
@@ -109,6 +111,7 @@ export function engineRuleName(ruleId: string): string {
 export function isTypedOnEngine(ruleId: string): boolean {
   return (
     TYPED_REACT_X_RULES.has(ruleId) ||
+    isTypedFunctionalRule(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
 }
