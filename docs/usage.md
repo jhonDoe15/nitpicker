@@ -3573,7 +3573,12 @@ own tools do:
   `tsconfig.json` in the repository whose `include` reaches the project. Without either, it uses
   nitpicker's own config, which sets `jsx: "react-jsx"` and takes `jsx`, `jsxImportSource` and `lib`
   from the nearest parent `tsconfig.json` that does not include the project, so a package of `.tsx`
-  files keeps the JSX and DOM settings of its folder. The project keeps its
+  files keeps the JSX and DOM settings of its folder. When the tests run on Vitest, a `vitest.config.*`,
+  `vite.config.*` or `vitest.workspace.*` file in the project folder or a parent folder of the
+  repository sets `globals: true`, and the project's config does not list `vitest/globals` in
+  `types`, the type check adds Vitest's `globals.d.ts` as a root file, so tests that use `describe`,
+  `test` and `expect` without importing them are checked against Vitest's types; `types` itself is
+  left alone. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the

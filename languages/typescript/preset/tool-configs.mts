@@ -20,6 +20,7 @@ import {
 import { readHeadPolicy } from './head-policy.mts';
 import { policyTestRunner } from './test-runner/policy-runner.mts';
 import { withRunnerTypes } from './test-runner/vocabulary/runner-types.mts';
+import { runnerTypeFiles } from './test-runner/vocabulary/runner-type-files.mts';
 import { libsWithTestDom, withTestDom } from './test-environment/dom-code/test-dom-tsconfig.mts';
 import { filesOutsideRootDir } from './project-configs/typescript/solution-resolution.mts';
 import { coveringAncestorTsconfig } from './project-configs/typescript/ancestor-tsconfig.mts';
@@ -88,7 +89,7 @@ function extendedTsconfigText(
 function ancestorTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout }: TsconfigTransform,
+  { name, layout, withRootFiles }: TsconfigTransform,
 ): string | undefined {
   const ancestor =
     name === QUALITY_TSCONFIG ? coveringAncestorTsconfig(projectDirectory) : undefined;
@@ -99,6 +100,7 @@ function ancestorTsconfigText(
     layout,
     projectDirectory,
     withRootFiles: false,
+    forTypecheck: withRootFiles,
   });
   const files = ancestor.hasFiles ? { files: [] } : {};
   return `${JSON.stringify(
@@ -250,11 +252,21 @@ function projectLayeredTsconfig(
     layout,
     projectDirectory,
     withRootFiles,
-  }: { layout: ToolLayout; projectDirectory: string; withRootFiles: boolean },
+    forTypecheck = withRootFiles,
+  }: {
+    layout: ToolLayout;
+    projectDirectory: string;
+    withRootFiles: boolean;
+    forTypecheck?: boolean;
+  },
 ): Record<string, unknown> {
   const javascriptOptions = javascriptProjectOptions(layout, projectDirectory, extended);
   const layered = layoutTsconfig(base, layout);
-  const rootFiles = withRootFiles ? projectRootFiles(projectDirectory, extended) : [];
+  const runner = policyTestRunner(readHeadPolicy(), projectDirectory);
+  const rootFiles = [
+    ...(withRootFiles ? projectRootFiles(projectDirectory, extended) : []),
+    ...(forTypecheck ? runnerTypeFiles(runner, { projectDirectory, extended }) : []),
+  ];
   const lib = libsWithTestDom(projectLibs(projectDirectory, extended), QUALITY_TSCONFIG, {
     projectDirectory,
     layout,
