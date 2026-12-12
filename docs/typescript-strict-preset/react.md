@@ -641,6 +641,12 @@ way, after the same audit:
   `apply({ elements })`) or a prop, and what is read from it (`elements.floating.style`). An element
   from `document` (`document.querySelector('#toast').classList.add('open')`) is still reported, and
   so is `innerHTML` on any element.
+- `react-no-effect-derived-state` leaves a setter alone that is fed a DOM measurement
+  (`setWidth(ref.current.getBoundingClientRect().width)`, `offsetHeight`, `getComputedStyle`), or
+  that runs after the effect started a request, timer or subscription (`startRequest(id);
+  setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter that mirrors a prop
+  (`setCopy(value)`), resets state on a prop change, or copies storage with nothing else in the
+  effect is still reported.
 
 ## Vite, Next.js and other framework conventions
 

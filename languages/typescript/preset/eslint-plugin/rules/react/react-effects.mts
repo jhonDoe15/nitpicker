@@ -104,3 +104,49 @@ export function constFunctionOf(definition: TSESLint.Scope.Definition): Function
     ? init
     : undefined;
 }
+
+const measures = new Set<string | undefined>([
+  'clientHeight',
+  'clientWidth',
+  'innerHeight',
+  'innerWidth',
+  'offsetHeight',
+  'offsetLeft',
+  'offsetTop',
+  'offsetWidth',
+  'scrollHeight',
+  'scrollLeft',
+  'scrollTop',
+  'scrollWidth',
+]);
+const domReads = new Set<string | undefined>([
+  'getBoundingClientRect',
+  'getClientRects',
+  'getComputedStyle',
+  'matchMedia',
+]);
+
+export function descendantsOf(root: TSESTree.Node): TSESTree.Node[] {
+  const found = [root];
+  for (const node of found) {
+    found.push(...nodeChildren(node));
+  }
+  return found.slice(1);
+}
+
+export function calleeNameOf(callee: TSESTree.Node): string | undefined {
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return callee.name;
+  }
+  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
+    ? nameOf(callee.property)
+    : undefined;
+}
+
+export function readsDom(root: TSESTree.Node): boolean {
+  return [root, ...descendantsOf(root)].some((node) =>
+    node.type === AST_NODE_TYPES.MemberExpression
+      ? !node.computed && measures.has(nameOf(node.property))
+      : node.type === AST_NODE_TYPES.CallExpression && domReads.has(calleeNameOf(node.callee)),
+  );
+}

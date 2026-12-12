@@ -1863,6 +1863,42 @@
   44
  ],
  [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  23,
+  5,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  23,
+  19
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  26,
+  5,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  26,
+  19
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  29,
+  5,
+  "Do not copy browser storage into state from an effect: read it during render with `useSyncExternalStore(subscribe, () => localStorage.getItem(key))`, which also follows changes from other tabs. An exception fits only when this effect synchronizes with an external system.",
+  29,
+  55
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  33,
+  5,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  33,
+  26
+ ],
+ [
   "react-no-effect-event-handling/24-panel.tsx",
   "nitpicker/react-no-effect-event-handling",
   1,
@@ -4390,14 +4426,5 @@
   "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
   1,
   37
- ],
- [
-  "react-effect-needs-dependencies/24-panel.tsx",
-  "nitpicker/react-no-effect-derived-state",
-  6,
-  27,
-  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
-  6,
-  61
  ]
 ]
