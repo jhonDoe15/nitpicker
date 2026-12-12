@@ -1575,15 +1575,6 @@
   60
  ],
  [
-  "no-float-equality-in-tests/03.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  35,
-  "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `notStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  68
- ],
- [
   "no-float-equality-in-tests/04.ts",
   "nitpicker/no-float-equality-in-tests",
   1,
@@ -1735,51 +1726,6 @@
   "setTimeout waits BASE_MS (800 ms), a module constant that exported \"stop\" cannot override, so a test must wait it out or fake timers. Accept the delay as an option with BASE_MS as its default, for example \"{ delayMs = BASE_MS } = {}\". An exception fits only when the delay is deliberately fixed.",
   2,
   66
- ],
- [
-  "no-unpinned-assertion/01.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  18
- ],
- [
-  "no-unpinned-assertion/02.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isOk` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  20
- ],
- [
-  "no-unpinned-assertion/03.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.exists` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  22
- ],
- [
-  "no-unpinned-assertion/04.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isDefined` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  25
- ],
- [
-  "no-unpinned-assertion/05.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isNotNull` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  25
  ],
  [
   "no-weak-assertion/01.ts",
@@ -6910,5 +6856,77 @@
   "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
   10,
   23
+ ],
+ [
+  "no-float-equality-in-tests/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  35,
+  "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `notStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  68
+ ],
+ [
+  "no-unpinned-assertion/01.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  18
+ ],
+ [
+  "no-unpinned-assertion/02.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isOk` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  20
+ ],
+ [
+  "no-unpinned-assertion/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.exists` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-unpinned-assertion/04.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isDefined` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-unpinned-assertion/05.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isNotNull` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  16,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  16,
+  19
+ ],
+ [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  18,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  18,
+  19
  ]
 ]
