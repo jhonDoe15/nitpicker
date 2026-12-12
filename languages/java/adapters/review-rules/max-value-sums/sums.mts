@@ -1,6 +1,6 @@
 import { backward, between, forward, frameAt, startsNewLine } from './source/source-file.mts';
 import { accessorName, lookup, refAt, valueKind } from './values/values.mts';
-import { isComparison, usedAsBound, usedLater } from './sinks.mts';
+import { isComparison, joinsText, usedAsBound, usedLater } from './sinks.mts';
 import type {
   CarrierState,
   Context,
@@ -217,6 +217,9 @@ function simpleSum(state: CarrierState, source: SourceFile, index: number): Sum 
     from: spanBack(source, index - 1, []).from,
     to: spanForward(source, index + 1, []).to,
   };
+  if (additive && joinsText(source, whole)) {
+    return undefined;
+  }
   const onLeft = operandOf(state, context, left);
   const operand = onLeft ?? operandOf(state, context, right);
   const safe =
@@ -237,6 +240,7 @@ function assignedSum(state: CarrierState, source: SourceFile, index: number): Su
   const target = source.tokens[index - 1];
   const safe =
     operand === undefined ||
+    joinsText(source, right) ||
     target === undefined ||
     target.kind !== 'identifier' ||
     (operand.kind === 'int' && widened(source, right)) ||
