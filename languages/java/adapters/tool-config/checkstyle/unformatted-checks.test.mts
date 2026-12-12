@@ -34,13 +34,14 @@ describe('unformattedCheckstyle', () => {
     );
   });
 
-  it('checks indentation at four spaces, and only the offsets of the Indentation check', () => {
+  it('checks indentation at four spaces with own-line braces at the block level', () => {
     expect(unformattedCheckstyle(GOOGLE, '4')).toBe(
       GOOGLE.replace('<module name="TreeWalker">', `<module name="TreeWalker">\n${UNUSED_IMPORTS}`)
         .replace(
           '"basicOffset" value="2"/>\n      <property name="braceAdjustment"',
           '"basicOffset" value="4"/>\n      <property name="braceAdjustment"',
         )
+        .replace('"braceAdjustment" value="2"', '"braceAdjustment" value="0"')
         .replace('"caseIndent" value="2"', '"caseIndent" value="4"')
         .replace('"arrayInitIndent" value="2"', '"arrayInitIndent" value="4"'),
     );

@@ -1,0 +1,63 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const CODE = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
+const CONVENTIONAL_ENTRIES = `{index,main,root,entry}.${CODE}`;
+const BUNDLER_CONFIG = /^(?:webpack|rspack|vite)(?:\.[\w-]+)*\.(?:config\.)?[cm]?[jt]s$/u;
+const ENTRY_KEY = /\b(?:entry|input)\s*:\s*/gu;
+const STRING = /(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/gu;
+const CODE_FILE = /\.[cm]?[jt]sx?$/u;
+const NOT_CODE = /\.(?:html?|s?css|less|json|svg|png)$/u;
+const MAX_VALUE = 4000;
+const PAIRS: Readonly<Record<string, string>> = { '[': ']', '{': '}', '(': ')' };
+
+function valueAt(text: string, start: number): string {
+  const open = text[start] ?? '';
+  const close = PAIRS[open];
+  if (close === undefined) {
+    return text.slice(start, text.indexOf('\n', start) + 1 || text.length);
+  }
+  let depth = 0;
+  for (let index = start; index < Math.min(text.length, start + MAX_VALUE); index += 1) {
+    depth += text[index] === open ? 1 : text[index] === close ? -1 : 0;
+    if (depth === 0) {
+      return text.slice(start, index + 1);
+    }
+  }
+  return text.slice(start, start + MAX_VALUE);
+}
+
+function entryPaths(text: string): string[] {
+  return [...text.matchAll(ENTRY_KEY)].flatMap((match) =>
+    [...valueAt(text, match.index + match[0].length).matchAll(STRING)]
+      .map(([, , value = '']) => value)
+      .filter((value) => value.includes('/') && !NOT_CODE.test(value) && !/[\s$]/u.test(value)),
+  );
+}
+
+function entryGlobs(folder: string, entry: string): string[] {
+  const relative = path.posix.normalize(path.posix.join(folder, entry));
+  if (relative.startsWith('..') || path.posix.isAbsolute(relative)) {
+    return [];
+  }
+  return CODE_FILE.test(relative)
+    ? [relative]
+    : [`${relative}.${CODE}`, `${relative}/index.${CODE}`];
+}
+
+export function bundlerEntries(projectRoot: string): string[] {
+  const names = existsSync(projectRoot) ? readdirSync(projectRoot) : [];
+  return names
+    .filter((name) => BUNDLER_CONFIG.test(name))
+    .flatMap((name) =>
+      entryPaths(readFileSync(path.join(projectRoot, name), 'utf8')).flatMap((entry) =>
+        entryGlobs('.', entry),
+      ),
+    );
+}
+
+export function conventionalEntries(sourceRoots: readonly string[]): string[] {
+  return sourceRoots.map((root) =>
+    root === '.' ? CONVENTIONAL_ENTRIES : `${root}/${CONVENTIONAL_ENTRIES}`,
+  );
+}

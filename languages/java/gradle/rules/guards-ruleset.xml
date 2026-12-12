@@ -11,23 +11,33 @@
     <properties><property name="xpath"><value><![CDATA[
 //MethodCall[pmd-java:matchesSig('java.util.Optional#get()')]
   [not(
-    let $get := ., $name := string(*[1][self::VariableAccess]/@Name),
+    let $get := .,
+        $key := function($receiver) {
+          if (empty($receiver) or $receiver/descendant-or-self::*[not(self::VariableAccess or self::FieldAccess
+              or self::ThisExpression or self::AmbiguousName or self::MethodCall[ArgumentList[not(*)]]
+                [not(matches(@MethodName, '^(next|previous|poll|pop|take|remove|read|pull|dequeue|fetch|load|create|new|build|generate|random|compute|call|get)([A-Z]|$)')
+                  and not(matches(@MethodName, '^get[A-Z]')))]
+              or self::ArgumentList[not(*)])]) then ''
+          else string-join($receiver/descendant-or-self::*/concat(local-name(), ':', @Name, @MethodName), '/')
+        },
+        $name := $key(*[1][not(self::ArgumentList)]),
+        $same := function($call) { $key($call/*[1][not(self::ArgumentList)]) = $name },
         $only := function($atom, $root, $op) {
           $atom is $root or ($root/self::InfixExpression[@Operator = $op]
             and not($atom/ancestor::*[ancestor::*[. is $root]][not(self::InfixExpression[@Operator = $op])]))
         },
         $present := function($root) {
           $root/descendant-or-self::*[
-            self::MethodCall[@MethodName = 'isPresent'][*[1][self::VariableAccess][@Name = $name]]
+            self::MethodCall[@MethodName = 'isPresent'][$same(.)]
             or self::UnaryExpression[@Operator = '!']
-              [MethodCall[@MethodName = 'isEmpty'][*[1][self::VariableAccess][@Name = $name]]]
+              [MethodCall[@MethodName = 'isEmpty'][$same(.)]]
           ][$only(., $root, '&&')]
         },
         $empty := function($root, $op) {
           $root/descendant-or-self::*[
-            self::MethodCall[@MethodName = 'isEmpty'][*[1][self::VariableAccess][@Name = $name]]
+            self::MethodCall[@MethodName = 'isEmpty'][$same(.)]
             or self::UnaryExpression[@Operator = '!']
-              [MethodCall[@MethodName = 'isPresent'][*[1][self::VariableAccess][@Name = $name]]]
+              [MethodCall[@MethodName = 'isPresent'][$same(.)]]
           ][$only(., $root, $op)]
         },
         $exits := function($branch) {
@@ -40,9 +50,13 @@
       (some $branch in ancestor-or-self::*[parent::IfStatement or parent::ConditionalExpression]
         satisfies ($branch is $branch/../*[2] and exists($present($branch/../*[1])))
           or ($branch is $branch/../*[3] and exists($empty($branch/../*[1], '||'))))
+      or (some $operand in ancestor::*[parent::InfixExpression[@Operator = ('&&', '||')]]
+        satisfies $operand is $operand/../*[2] and (
+          ($operand/../@Operator = '&&' and exists($present($operand/../*[1])))
+          or ($operand/../@Operator = '||' and exists($empty($operand/../*[1], '||')))))
       or (ancestor::*[parent::Block]/preceding-sibling::IfStatement[$exits(*[2])]
         [exists($empty(*[1], '||'))]
-        [let $guard := . return empty(parent::Block//AssignmentExpression[*[1][self::VariableAccess][@Name = $name]]
+        [let $guard := . return empty(parent::Block//AssignmentExpression[$key(*[1]) = $name]
           [. >> $guard][. << $get][empty(ancestor::*[. is $guard])])])
     )
   )]

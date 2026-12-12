@@ -19,6 +19,7 @@ const STATEMENT = /^(\w+)\s*[:=]/u;
 const STRING_COLUMN = /\b(?:String|Unicode|CHAR|VARCHAR|NVARCHAR)\(\s*(?:length\s*=\s*)?(\d+)/u;
 const ORM_COLUMN = /\b(?:Column|mapped_column)\(/u;
 const DJANGO_COLUMN = /\b(?:Char|Email|Slug|URL)Field\(/u;
+const INPUT_FIELD = /\b(?:serializers|forms)\.\w+Field\(/u;
 const MAX_LENGTH = /\bmax_length\s*=\s*(\d+)/u;
 const MIN_LENGTH = /\bmin_length\s*=\s*(\d+)/u;
 const PATTERN = /\b(?:pattern|regex)\s*=\s*r?(["'])(.+?)\1/u;
@@ -95,8 +96,11 @@ export function pythonFacts(file: string, source: string): Fact[] {
         style: 'python',
       };
       const orm = ORM_COLUMN.test(statement) ? numberFrom(STRING_COLUMN, statement) : undefined;
-      const django = DJANGO_COLUMN.test(statement) ? numberFrom(MAX_LENGTH, statement) : undefined;
-      const validated = VALIDATOR_CALL.test(statement) && !DJANGO_COLUMN.test(statement);
+      const input = INPUT_FIELD.test(statement);
+      const djangoColumn = DJANGO_COLUMN.test(statement) && !input;
+      const django = djangoColumn ? numberFrom(MAX_LENGTH, statement) : undefined;
+      const validated =
+        input || django !== undefined || (VALIDATOR_CALL.test(statement) && !djangoColumn);
       const max = validated ? numberFrom(MAX_LENGTH, statement) : undefined;
       const bounds: Bounds = validated
         ? {
@@ -106,7 +110,7 @@ export function pythonFacts(file: string, source: string): Fact[] {
           }
         : {};
       const width = orm ?? django ?? (isTable ? max : undefined);
-      const stored = ORM_COLUMN.test(statement) || DJANGO_COLUMN.test(statement);
+      const stored = ORM_COLUMN.test(statement) || djangoColumn;
       return [
         ...(stored ? [makeFact({ ...names, kind: 'field' })] : []),
         ...(width === undefined ? [] : [makeFact({ ...names, kind: 'column', width })]),

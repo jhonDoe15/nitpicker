@@ -2645,12 +2645,138 @@
  ],
  [
   "formal.js",
+  "regexp/confusing-quantifier",
+  2,
+  6,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  2,
+  7
+ ],
+ [
+  "formal.js",
+  "regexp/no-misleading-capturing-group",
+  2,
+  3,
+  "The quantifier 'a*' can exchange characters (a) with 'a+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  2,
+  5
+ ],
+ [
+  "formal.js",
+  "regexp/no-misleading-capturing-group",
+  4,
+  3,
+  "The quantifier '\\w+' can exchange characters (\\d) with '\\d+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  4,
+  6
+ ],
+ [
+  "formal.js",
+  "regexp/no-misleading-capturing-group",
+  4,
+  3,
+  "The quantifier '\\w+' can exchange characters (\\d) with '\\d+'. This makes the capturing group misleading, because the quantifier will capture fewer characters than its pattern suggests.",
+  4,
+  6
+ ],
+ [
+  "formal.js",
   "regexp/optimal-quantifier-concatenation",
   1,
   23,
   "'(?:\\s+&allow-other-keys)?' can be removed because it is already included by '(?:\\s+\\S+)*'.",
   1,
   48
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  10,
+  13,
+  "'(?:xy)*' can be removed because it is already included by '(?:\\1y)+'.",
+  10,
+  20
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  13,
+  12,
+  "'(?:ab)?' can be removed because it is already included by '(?:ab|cd)+'.",
+  13,
+  19
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  15,
+  14,
+  "'(?:a\\s)*' can be removed because it is already included by '(?:[^\\s]\\s)+'.",
+  15,
+  22
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  2,
+  7,
+  "'a+' can be replaced with 'a' because of '(a*)+'.",
+  2,
+  9
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  3,
+  9,
+  "'(?:ab)*' can be removed because it is already included by '(?:ab)+'.",
+  3,
+  16
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  4,
+  18,
+  "'\\d+' can be replaced with '\\d' because of '(?:\\s*\\d+)?'.",
+  4,
+  21
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  5,
+  12,
+  "'A{0,2}' can be removed because it is already included by '(A{2}){2,}'.",
+  5,
+  18
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  6,
+  13,
+  "'\\s{0,1}?' can be removed because it is already included by '(\\s{2}){2,}'.",
+  6,
+  21
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  7,
+  13,
+  "'a{0,3}' can be removed because it is already included by '(?:a|b{2})+'.",
+  7,
+  19
+ ],
+ [
+  "formal.js",
+  "regexp/optimal-quantifier-concatenation",
+  8,
+  2,
+  "'(?:\\w{40}){20,}' and '\\w*' can be replaced with '(?:\\w{40}){20}\\w*'.",
+  8,
+  20
  ],
  [
   "quantifiers.js",

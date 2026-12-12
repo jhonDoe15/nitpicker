@@ -230,6 +230,58 @@ describe('field limits that disagree', () => {
     ]);
   });
 
+  it('takes Django field limits and serializer or form fields as validation', () => {
+    const findings = check({
+      'app/models.py':
+        'class Note(models.Model):\n    title = models.CharField(max_length=64)\n    slug = models.SlugField(max_length=20)\n',
+      'app/serializers.py':
+        'class NoteSerializer(serializers.Serializer):\n    title = serializers.CharField(max_length=64)\n',
+      'app/forms.py': 'class NoteForm(forms.Form):\n    title = forms.CharField(max_length=64)\n',
+      'app/views.py':
+        '@api_view(["POST"])\ndef add(request):\n    NoteSerializer(data=request.data)\n',
+      'app/validators.py':
+        'class BlockCreateValidator(serializers.Serializer):\n    title = serializers.CharField(max_length=255)\n',
+    });
+
+    expect(findings).toEqual([]);
+  });
+
+  it('binds JVM entities only through request handler parameters of the same language', () => {
+    const entity = [
+      '@Entity',
+      'public class OrganizationEntity {',
+      '    @Column(name = "ALIAS")',
+      '    private String alias;',
+      '}',
+      '',
+    ].join('\n');
+    const files = {
+      'model/OrganizationEntity.java': entity,
+      'model/changelog.sql': 'CREATE TABLE organization (alias VARCHAR(255));\n',
+      'admin-ui/src/api.ts':
+        'export const save = (organization: Organization) => api.post("/organizations", organization);\n',
+      'rest/OrganizationResource.java':
+        '@Path("/orgs")\nclass OrganizationResource {\n  @GET\n  public OrganizationEntity get() { return organizationEntity; }\n}\n',
+      'rest/OrgController.java':
+        '@RequestMapping("/orgs")\npublic class OrgController {\n  public OrganizationEntity find(OrganizationEntity probe) { return probe; }\n' +
+        '  @RequestMapping(value = "/one", method = RequestMethod.GET)\n  public OrganizationEntity one(OrganizationEntity probe) { return probe; }\n}\n',
+      'client/OrgClient.java':
+        '@FeignClient("orgs")\ninterface OrgClient {\n  @PostMapping("/o")\n  void create(@RequestBody OrganizationEntity organization);\n}\n',
+      'dto/Wrapper.java':
+        'class Wrapper {\n  @Valid\n  private OrganizationEntity organization;\n}\n',
+    };
+
+    expect(check(files)).toEqual([]);
+    for (const handler of [
+      'class Admin {\n  @POST\n  @Consumes("application/json")\n  public void add(OrganizationEntity organization) {}\n}\n',
+      'class Admin {\n  @RequestMapping(value = "/o", method = RequestMethod.POST)\n  void add(@RequestBody OrganizationEntity o) {}\n}\n',
+    ]) {
+      expect(summary(check({ ...files, 'rest/Admin.java': handler }))).toEqual([
+        'model/OrganizationEntity.java:4 OrganizationEntity.alias unbounded',
+      ]);
+    }
+  });
+
   it('reports Go structs with gorm size and validate tags', () => {
     const findings = check({
       'internal/owner.go':
