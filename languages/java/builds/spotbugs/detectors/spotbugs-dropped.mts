@@ -99,4 +99,4 @@ export const FILTERED_PATTERNS: readonly string[] = [
  * Patterns a `-medium` run never shows, because SpotBugs gives them priority 3 in every documented
  * shape. They count as covered. An entry needs a fixture per documented shape (engine/README.md).
  */
-export const HIDDEN_AT_MEDIUM: readonly string[] = [];
+export const HIDDEN_AT_MEDIUM: readonly string[] = ['PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE'];

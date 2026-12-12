@@ -2817,6 +2817,11 @@ that does not start with `this(...)`. A load or store gets the line of the last 
 statement, else of the statement's start (a field initializer: the field's name; `this(...)`, an enum constant and
 a `switch` written as a statement each start a statement of their own).
 
+- PA_PUBLIC_ARRAY_ATTRIBUTE, priority 2, level `note`: a public field (final or static too) of a top-level class,
+  interface or record (not an enum or annotation) whose element of a non-primitive array type is stored into by a
+  method of that class, also through a cast or a local holding the field. A field gets one PA row: the first store
+  of the field or of an element decides between this pattern and PA_PUBLIC_PRIMITIVE_ATTRIBUTE.
+  PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE is always priority 3 and hidden.
 - PA_PUBLIC_PRIMITIVE_ATTRIBUTE, priority 2, level `note`: a public non-final field (any type, static too) of a
   top-level class that is not an enum, interface or annotation, stored into by a method of that class: a lambda
   counts; a constructor, the static initializer, a method named `init` or `initialize`, and nested, local or
@@ -2857,9 +2862,8 @@ difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes` (`PA_PUBLIC_ARRAY_ATTRIBUTE` shows at priority 2, #3914) and `UnreadFields` still run in
-SpotBugs for their other patterns; `MutableStaticFields` is
-omitted from SpotBugs.
+`UnreadFields` still runs in SpotBugs for its other patterns; `FindPublicAttributes` (#3914) and
+`MutableStaticFields` are omitted from SpotBugs.
 
 ### Boolean reference comparisons
 

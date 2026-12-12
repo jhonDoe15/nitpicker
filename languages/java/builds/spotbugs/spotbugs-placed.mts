@@ -218,6 +218,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Primitive field is public',
     levels: { 2: NOTE },
   },
+  PA_PUBLIC_ARRAY_ATTRIBUTE: { text: 'Array-type field is public', levels: { 2: NOTE } },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
     levels: { 2: NOTE },
