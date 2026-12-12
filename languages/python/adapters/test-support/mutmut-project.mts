@@ -4,6 +4,7 @@ import type { RecordedCall } from './typed/fake-call.mts';
 import type { ContextExtras, Files } from './typed/project-types.mts';
 import { parseCall } from './typed/json-views.mts';
 import { createToolContext, type ToolContext } from './typed/tool-context.mts';
+import { spawnFakeToolsAsText } from './fake-toolchain.mts';
 import {
   project as toolsProject,
   setEnvironment,
@@ -34,6 +35,7 @@ export function contextFor(root: string, overrides: ContextExtras = {}): ToolCon
     liveRoot: root,
     reportRoot: temporaryRoot(),
     settings: { testRunner: 'pytest' },
+    spawn: spawnFakeToolsAsText,
     ...overrides,
   });
 }

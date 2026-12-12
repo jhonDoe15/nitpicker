@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FakeSpawnOptions, FakeSpawnResult } from './typed/fake-call.mts';
+import type { SpawnOptions, SpawnResult } from '../execution/typed/process-types.mts';
 import { runFake } from './fake-tools/run-fake.mts';
 
 const fakeTools = path.join(import.meta.dirname, '../fixtures/fake-python-tools.mjs');
@@ -59,4 +60,22 @@ export function spawnFakeTools(
   const tool = path.basename(command).replace('python3', 'python');
   const { status, stdout, stderr } = runFake({ tool, args, cwd: options.cwd, env: options.env });
   return { status, signal: undefined, stdout, stderr, error: undefined };
+}
+
+export function spawnFakeToolsAsText(
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+): SpawnResult {
+  const { status, stdout, stderr, error } = spawnFakeTools(command, args, {
+    ...options,
+    cwd: options.cwd ?? '.',
+    env: options.env ?? {},
+  });
+  return {
+    status: typeof status === 'number' ? status : null,
+    stdout: String(stdout),
+    stderr: String(stderr),
+    error,
+  };
 }
