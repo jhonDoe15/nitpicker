@@ -28,7 +28,6 @@ pub fn normalize(graph: &mut Graph, factory: &mut Factory, base: &mut Nfa) -> Re
     if base.is_final(old) {
         base.add_final(initial);
     }
-    base.initial = initial;
     Ok(())
 }
 
