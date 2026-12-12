@@ -5,6 +5,8 @@ import { outsideRootsRule } from '../outside-roots/outside-roots.mts';
 import { strictBoundaryRules } from '../strict-boundary-rules.mts';
 import { testFilePaths } from '../strict-layout.mts';
 
+const STORY_FILE = '\\.(?:stories|story)\\.[^/]+$';
+
 function cruiserConfigFor({
   sourceRoots,
   testRoots,
@@ -14,7 +16,7 @@ function cruiserConfigFor({
   const testFiles = testFilePaths();
   const productionSource = {
     path: `(?:^|/)${rootPattern(sourceRoots)}`,
-    pathNot: testFiles,
+    pathNot: [...testFiles, STORY_FILE],
   };
   return {
     forbidden: [

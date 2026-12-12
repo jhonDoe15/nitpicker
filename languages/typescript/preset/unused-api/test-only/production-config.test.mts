@@ -62,6 +62,7 @@ describe('the knip config without tests', () => {
         `!__tests__/**/*.${CODE}`,
         `!e2e/**/*.${CODE}`,
         `!src/main/**/*.{test,spec}.${CODE}`,
+        `!src/main/**/*.e2e-spec.${CODE}`,
         '!src/main/**/__tests__/**',
         '!src/main/**/__mocks__/**',
         `!**/*.{stories,story}.${CODE}`,

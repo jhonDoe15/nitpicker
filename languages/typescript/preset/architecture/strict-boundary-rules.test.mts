@@ -239,7 +239,7 @@ describe('the test files of each runner in domain/', () => {
   const BASE_PATTERNS = [
     '^(?:test|tests|__tests__|e2e)/',
     '(?:^|/)(?:src)/.*/(?:__tests__|__mocks__)/',
-    '(?:^|/)(?:src)/.*\\.(?:test|spec)\\.',
+    '(?:^|/)(?:src)/.*\\.(?:test|spec|e2e-spec)\\.',
   ];
 
   function patternsFor(testFiles: LayoutTestFiles): string[] {
