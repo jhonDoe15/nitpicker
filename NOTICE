@@ -102,6 +102,23 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
 
+eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
+Copyright (c) 2019 Mario Beltrán Alarcón
+Licensed under the MIT License; a copy is in engine/licenses/testing-library-MIT.txt.
+
+  The rules in engine/src/typescript/rules/testing_library/ are ports of the eslint-plugin-testing-library 7.16.2
+  rules of the same names, with their messages, and its detection of Testing Library utilities. They were
+  rewritten in Rust for the engine's ESTree-shaped view.
+
+@vitest/eslint-plugin (https://github.com/vitest-dev/eslint-plugin-vitest)
+Copyright (c) 2022 - PRESENT Verité Mugabo  Makuza
+Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugin-MIT.txt.
+
+  The rules in engine/src/typescript/rules/vitest/ are ports of the @vitest/eslint-plugin 1.6.27 rules
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
+  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
+  plugin's list of valid call chains.
+
 Unicode Character Database
 Copyright (c) 1991-2026 Unicode, Inc.
 Licensed under the Unicode License V3; the license text is in engine/licenses/Unicode-3.0.txt.
