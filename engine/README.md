@@ -2313,6 +2313,7 @@ mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
 
 Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/java/spotbugs/tls/`), labs in
 `tests/fixtures/spotbugs/tls_*`, measured the same way as the crypto patterns and left to the engine the same way.
+`WeakTLSDetector`, `WeakTrustManagerDetector` and the two socket detectors are left out of SpotBugs (#2960).
 
 - WEAK_TRUST_MANAGER and WEAK_HOSTNAME_VERIFIER (priority 2): in a class or interface that is an
   `X509TrustManager` (directly, through a superclass or a subinterface; `TrustManager` alone does not count), each
@@ -2346,6 +2347,7 @@ and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.
 
 Four FindSecBugs cookie patterns (#2534, `src/java/spotbugs/cookies/`), labs in `tests/fixtures/spotbugs/cookies`,
 measured and left to the engine like the crypto patterns. Servlet's `javax` and `jakarta` classes behave the same.
+`CookieFlagsDetector` and `PersistentCookieDetector` are left out of SpotBugs (#2960).
 
 - HTTPONLY_COOKIE and INSECURE_COOKIE (priority 2): each `new Cookie(..)` (the class itself) stored straight into a
   local, unless `setHttpOnly(true)` or `setSecure(true)` is called later in the method's code on a local in the
@@ -2369,6 +2371,7 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
 `tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
+The six detectors of these patterns are left out of SpotBugs (#2960).
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
