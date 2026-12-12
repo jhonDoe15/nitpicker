@@ -23,6 +23,7 @@ const temporaries = createTemporaries();
 describe('runJavacLint', () => {
   beforeEach(() => {
     vi.stubEnv('JAVA_TOOL_OPTIONS', undefined);
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
   });
 
   afterEach(() => {
