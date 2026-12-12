@@ -52,6 +52,14 @@ tester.run('no-shared-test-state', noSharedTestState, {
       code: "let seen = []; beforeEach(() => { other = []; }); it('a', () => { seen.push(1); });",
       errors: [{ messageId: 'sharedState', data: { name: 'seen' } }],
     },
+    {
+      code: "let runs = 0; beforeEach(() => { runs += 1; }); it('a', () => { expect(runs).toBe(1); });",
+      errors: [{ messageId: 'sharedState', data: { name: 'runs' } }],
+    },
+    {
+      code: "let seen = []; vi.mock('./x', () => ({ seen: 1, list: other.seen }));",
+      errors: [{ messageId: 'sharedState', data: { name: 'seen' } }],
+    },
   ],
 });
 

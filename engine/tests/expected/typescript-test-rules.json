@@ -5535,6 +5535,24 @@
   18
  ],
  [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  26,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `runs` inside the test, or declare it without a value and set it in `beforeEach`.",
+  26,
+  13
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  31,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `listed` inside the test, or declare it without a value and set it in `beforeEach`.",
+  31,
+  16
+ ],
+ [
   "no-test-retry/05.ts",
   "nitpicker/no-test-retry",
   17,

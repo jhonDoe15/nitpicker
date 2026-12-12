@@ -37,13 +37,27 @@ function namesIn(
 
 function assignedName(node: TSESTree.Node): string | undefined {
   return node.type === AST_NODE_TYPES.AssignmentExpression &&
+    node.operator === '=' &&
     node.left.type === AST_NODE_TYPES.Identifier
     ? node.left.name
     : undefined;
 }
 
+function isNameOnly(node: TSESTree.Identifier): boolean {
+  const { parent } = node;
+  return (
+    (parent.type === AST_NODE_TYPES.MemberExpression &&
+      parent.property === node &&
+      !parent.computed) ||
+    (parent.type === AST_NODE_TYPES.Property &&
+      parent.key === node &&
+      !parent.computed &&
+      !parent.shorthand)
+  );
+}
+
 function identifierName(node: TSESTree.Node): string | undefined {
-  return node.type === AST_NODE_TYPES.Identifier ? node.name : undefined;
+  return node.type === AST_NODE_TYPES.Identifier && !isNameOnly(node) ? node.name : undefined;
 }
 
 function resetNames(call: TSESTree.CallExpression): string[] {

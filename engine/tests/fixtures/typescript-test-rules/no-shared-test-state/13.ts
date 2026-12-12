@@ -22,3 +22,11 @@ describe('cart', () => {
     counter += 1;
   });
 });
+
+let runs = 0;
+beforeEach(() => {
+  runs += 1;
+});
+
+let listed = [];
+jest.mock('./list', () => ({ listed: 1, all: other.listed }));
