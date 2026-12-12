@@ -5,6 +5,7 @@
 //! reads from the field, so each file notes that and the run decides.
 mod constants;
 mod dropped;
+mod elements;
 mod settle;
 mod unread;
 mod writes;
@@ -24,6 +25,7 @@ pub(super) use writes::Phase;
 
 pub const PATTERNS: &[&str] = &[
     "PA_PUBLIC_PRIMITIVE_ATTRIBUTE",
+    elements::ARRAY,
     "MS_SHOULD_BE_FINAL",
     "MS_PKGPROTECT",
     "MS_FINAL_PKGPROTECT",
@@ -69,6 +71,8 @@ pub struct Notes {
     pub writes: Vec<Write>,
     /// Fields declared in the file, with the file and the patterns a `@SuppressFBWarnings` around them turns off.
     pub quiet: Vec<((String, String), (String, Vec<&'static str>))>,
+    /// Stores into an element of a field's array, `f[i] = v`, by the field they load the array from.
+    pub elements: Vec<Write>,
 }
 
 fn quiet(context: &Context, declaration: Node) -> Vec<&'static str> {
@@ -146,12 +150,12 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
     let known = std::cell::RefCell::new(writes::Constructors::new());
     let seen = std::cell::RefCell::new(std::collections::HashMap::new());
     let access =
-        |notes: &mut Notes, key: (String, String), node: Node, value: Option<Node>, store: bool| {
+        |key: (String, String), node: Node, value: Option<Node>, store: bool| {
             let (Some(by), Some(mut order)) = (
                 writes::writer(context, node),
                 writes::order(node, &mut known.borrow_mut()),
             ) else {
-                return;
+                return None;
             };
             if node.kind() == "variable_declarator"
                 && order.0 == Phase::Construct
@@ -169,7 +173,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
             } else {
                 writes::copies_itself(context, node)
             };
-            notes.writes.push(Write {
+            Some(Write {
                 store,
                 package: context.resolver.scope.package.clone(),
                 key,
@@ -182,7 +186,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 empty,
                 collection,
                 setup,
-            });
+            })
         };
     walk(context.file.tree.root_node(), |node| match node.kind() {
         "variable_declarator" => {
@@ -211,7 +215,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                     .index
                     .constant_field(&key.0, &key.1, &|_| false, true, 0);
             if let Some(value) = node.child_by_field_name("value").filter(|_| !constant) {
-                access(&mut notes, key, node, Some(value), true);
+                notes.writes.extend(access(key, node, Some(value), true));
             }
         }
         "assignment_expression" => {
@@ -219,23 +223,20 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 return;
             };
             if let Some(key) = field_key(context, left) {
-                access(
-                    &mut notes,
-                    key,
-                    node,
-                    node.child_by_field_name("right"),
-                    true,
-                );
+                notes.writes.extend(access(key, node, node.child_by_field_name("right"), true));
+            } else if let Some(key) = elements::target(context, left) {
+                notes.elements.extend(access(key, node, None, true));
             }
         }
         "update_expression" => {
             let operand = crate::engine::source::named_children(node)
                 .into_iter()
                 .find(|part| !part.kind().ends_with("comment"));
-            if let Some(key) = operand
-                .and_then(|operand| field_key(context, crate::java::types::expr::unwrap(operand)))
-            {
-                access(&mut notes, key, node, None, true);
+            let operand = operand.map(crate::java::types::expr::unwrap);
+            if let Some(key) = operand.and_then(|operand| field_key(context, operand)) {
+                notes.writes.extend(access(key, node, None, true));
+            } else if let Some(key) = operand.and_then(|operand| elements::target(context, operand)) {
+                notes.elements.extend(access(key, node, None, true));
             }
         }
         "identifier" | "field_access" => {
@@ -251,7 +252,7 @@ pub fn gather(context: &Context, names: &HashSet<String>) -> Notes {
                 && !dropped::dropped(context, node, &mut seen.borrow_mut())
                 && let Some(key) = field_key(context, node)
             {
-                access(&mut notes, key, node, None, false);
+                notes.writes.extend(access(key, node, None, false));
             }
         }
         _ => {}
