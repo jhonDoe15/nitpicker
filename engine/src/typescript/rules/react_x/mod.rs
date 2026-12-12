@@ -4,13 +4,25 @@ mod attributes;
 mod dom;
 mod index_key;
 mod missing_key;
+mod render;
 
 use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
 use super::{Context, Reported};
 use crate::engine::finding::Finding;
 
-pub const RULES: &[&str] = &[dom::INNER_HTML, dom::BUTTON_TYPE, dom::TARGET_BLANK, index_key::RULE, missing_key::RULE];
+pub const RULES: &[&str] = &[
+    dom::INNER_HTML,
+    dom::BUTTON_TYPE,
+    dom::TARGET_BLANK,
+    index_key::RULE,
+    missing_key::RULE,
+    render::IMMUTABILITY,
+    render::PURITY,
+    render::REFS,
+    render::SET_STATE,
+    render::STATIC_COMPONENTS,
+];
 
 pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
 
@@ -24,7 +36,7 @@ pub fn check(context: &mut Context) {
         (index_key::RULE, index_key::check),
         (missing_key::RULE, missing_key::check),
     ];
-    for (rule, run) in checks {
+    for (rule, run) in checks.into_iter().chain(render::CHECKS) {
         if context.selected.contains(&rule) {
             checked(context, rule, run);
         }
@@ -68,7 +80,7 @@ pub fn callee_name(call: Node) -> Option<String> {
 }
 
 /// `Extract.getFullyQualifiedName`.
-fn qualified_name(context: &Context, node: Node) -> String {
+pub(crate) fn qualified_name(context: &Context, node: Node) -> String {
     let expression = unwrap(node);
     let text = || context.file.slice(expression.start(), expression.end()).to_string();
     match expression.kind() {
