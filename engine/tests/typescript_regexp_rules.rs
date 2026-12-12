@@ -104,11 +104,10 @@ fn regexp_rules_follow_the_declared_global_objects() {
 }
 
 #[test]
-fn regexp_rules_on_the_analysis_match_the_plugin_and_leave_automata_to_eslint() {
+fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
     let (engine, left) = split(engine_rows("typescript-regexp-analysis", &ANALYSIS, ""));
-    let rows = expected("typescript-regexp-analysis");
-    let (plugin, thrown) = split(rows.into_iter().filter(|row| file(row) != "formal.js").collect());
+    let (plugin, thrown) = split(expected("typescript-regexp-analysis"));
     assert_eq!(engine, plugin);
-    assert_eq!(left, ["endless.js", "formal.js"]);
+    assert_eq!(left, ["endless.js"]);
     assert_eq!(thrown, ["endless.js"]);
 }

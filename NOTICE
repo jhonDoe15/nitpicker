@@ -59,6 +59,9 @@ Licensed under the MIT License; the license texts with their copyright notices a
   The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
   extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
   read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
+  The automata in engine/src/typescript/rules/regexp/automata/ follow refa 0.12.1: its JS parser into its regular
+  expression tree, its NFA and DFA constructions with their node limits, its DFA minimization (after Valmari's
+  "Fast brief practical DFA minimization") and its structural comparison of DFAs.
 
 eslint-plugin-cypress (https://github.com/cypress-io/eslint-plugin-cypress)
 Copyright (c) 2019 Cypress.io
@@ -105,6 +108,16 @@ Licensed under the MIT License; a copy is in engine/licenses/ts-api-utils-MIT.tx
   engine/src/typescript/rules/typed/immutability/readonly.rs ports ts-api-utils 2.5.0's isPropertyReadonlyInType
   and the checks it uses, rewritten in Rust over the TypeScript compiler's answers.
 
+eslint-react (https://github.com/Rel1cx/eslint-react): eslint-plugin-react-x, eslint-plugin-react-dom and the
+@eslint-react packages
+Copyright (c) 2023 Rel1cx and Other Contributors
+Licensed under the MIT License; a copy is in engine/licenses/eslint-react-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_x/ are ports of the eslint-plugin-react-x and
+  eslint-plugin-react-dom 5.21.0 rules of the same names, with their messages. The component and hook detection
+  in engine/src/typescript/rules/react_x/render/components/ follows @eslint-react/core 5.21.0, and the tree and
+  variable helpers they read through follow @eslint-react/ast, @eslint-react/var and @eslint-react/jsx 5.21.0.
+
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
@@ -118,6 +131,23 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
 
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
+
+eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
+Copyright (c) 2019 Mario Beltrán Alarcón
+Licensed under the MIT License; a copy is in engine/licenses/testing-library-MIT.txt.
+
+  The rules in engine/src/typescript/rules/testing_library/ are ports of the eslint-plugin-testing-library 7.16.2
+  rules of the same names, with their messages, and its detection of Testing Library utilities. They were
+  rewritten in Rust for the engine's ESTree-shaped view.
+
+@vitest/eslint-plugin (https://github.com/vitest-dev/eslint-plugin-vitest)
+Copyright (c) 2022 - PRESENT Verité Mugabo  Makuza
+Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugin-MIT.txt.
+
+  The rules in engine/src/typescript/rules/vitest/ are ports of the @vitest/eslint-plugin 1.6.27 rules
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
+  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
+  plugin's list of valid call chains.
 
 Unicode Character Database
 Copyright (c) 1991-2026 Unicode, Inc.

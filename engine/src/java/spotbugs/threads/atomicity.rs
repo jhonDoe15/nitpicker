@@ -154,7 +154,7 @@ fn holds_slot_zero(context: &Context, method: Node, local: Node) -> bool {
             start.insert(context.text(name).to_string());
         }
     }
-    let graph = cfg::build(context.file, body, &|_| false);
+    let graph = cfg::build(context.file, body, &|_| Vec::new());
     let count = graph.blocks.len();
     let mut entry: Vec<Option<BTreeSet<String>>> = vec![None; count];
     entry[0] = Some(start);

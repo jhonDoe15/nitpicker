@@ -1201,13 +1201,15 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
 `NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
 `CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
 `NoteSuppressedWarnings`, `FindBugsSummaryStats`, `NoteAnnotationRetention`, `NoteJCIPAnnotation`, `Methods`,
-`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`) run while a reporting detector does and do not keep
-SpotBugs running on their own.
+`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`, `ReflectiveClasses`, `PotentialValueTracker`) run while
+a reporting detector does and do not keep SpotBugs running on their own. `ReflectiveClasses` declares no pattern;
+leaving it and `PotentialValueTracker` out changed no row on commons-lang, mybatis-3, jackson-databind or 163 lab
+fixtures (#2962, #3086).
 
 Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
 `FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
@@ -1926,7 +1928,13 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 ### Hard-coded passwords and keys
 
 `src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
-detectors report. Both run on the engine in real runs; SpotBugs filters them out. Measured
+detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
+`IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
+`PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
+commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
+`HardcodedPasswordEqualsDetector`, `JschPasswordDetector`, `GoogleApiKeyDetector` and the two Kotlin detectors still
+run: they report `HARD_CODE_PASSWORD` on shapes the engine does not (a constant compared with a value named like a
+password, a constant JSch passphrase as bytes; #3918). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -2147,7 +2155,9 @@ tainted side is the sink, reported at priority 2 on the method and the line of t
 parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
 `valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
 follows locals without regard to statement order and reads called methods of the same file only. The fixture
-`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements. Recompared with SpotBugs 4.9.8 (#2959):
+the same lines; SpotBugs lists line 48 twice (two comparisons on it) and the engine once, as findings with one
+pattern and message on one line of a method are one.
 
 ### Injection patterns (FindSecBugs)
 
@@ -2179,9 +2189,11 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
   `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
   `package$`, so those two rows have no fixture.
-- The detectors of these patterns stay on SpotBugs until #2633 lets `PathTraversalDetector`,
-  `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
-  on the engine.
+- `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
+  still runs: on commons-lang the engine reports two `PATH_TRAVERSAL_IN` rows at priority 2 that FindSecBugs gives
+  priority 3 (`RuntimeEnvironment`, a path built from a parameter whose callers hand it a constant; #3911).
+  `SqlInjectionDetector` still runs for its patterns that are not on the engine (Hibernate, JDO, Turbine, Vert.x,
+  Slick, Anorm and the generic `SQL_INJECTION`; #3912).
 
 #### Redirects and outgoing requests (#2529)
 
@@ -2207,9 +2219,9 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- The detectors (`SSRFDetector`, `UnvalidatedRedirectDetector`) are FindSecBugs plugin detectors that
-  `-omitVisitors` cannot name until #2633, so they keep running in SpotBugs and the engine's patterns are excluded
-  there, as for the other injection patterns.
+- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
+  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
+  is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -2271,10 +2283,13 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 
 ### Crypto patterns (FindSecBugs)
 
-Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in
+Crypto patterns of FindSecBugs detectors that look at one call, constructor or class (#2534,
+`src/java/spotbugs/crypto/`), labs in
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
-configuration were not read. The detectors still run in SpotBugs (on Gradle `-omitVisitors` cannot name plugin
-detectors yet, #2633); their patterns are excluded there and come from the engine.
+configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
+(`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
+(#2959); `EsapiEncryptorDetector` is left out too (#3917). `PredictableRandomDetector`
+still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine (#3913).
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -2329,6 +2344,8 @@ mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
 
 Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/java/spotbugs/tls/`), labs in
 `tests/fixtures/spotbugs/tls_*`, measured the same way as the crypto patterns and left to the engine the same way.
+`WeakTLSDetector`, `WeakTrustManagerDetector` and the two socket detectors are left out of SpotBugs (#2960).
+`LdapEntryPoisoningDetector` and `InsecureSmtpSslDetector` are left out too (#2961, #3917).
 
 - WEAK_TRUST_MANAGER and WEAK_HOSTNAME_VERIFIER (priority 2): in a class or interface that is an
   `X509TrustManager` (directly, through a superclass or a subinterface; `TrustManager` alone does not count), each
@@ -2362,6 +2379,8 @@ and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.
 
 Four FindSecBugs cookie patterns (#2534, `src/java/spotbugs/cookies/`), labs in `tests/fixtures/spotbugs/cookies`,
 measured and left to the engine like the crypto patterns. Servlet's `javax` and `jakarta` classes behave the same.
+`CookieFlagsDetector` and `PersistentCookieDetector` are left out of SpotBugs (#2960), `UrlRewritingDetector` too
+(#3917).
 
 - HTTPONLY_COOKIE and INSECURE_COOKIE (priority 2): each `new Cookie(..)` (the class itself) stored straight into a
   local, unless `setHttpOnly(true)` or `setSecure(true)` is called later in the method's code on a local in the
@@ -2385,6 +2404,7 @@ Labs: all findings and places the same. Nacos: HTTPONLY_COOKIE 2 and INSECURE_CO
 
 Ten FindSecBugs patterns of XML parsers, factories and `XMLDecoder` (#2534, `src/java/spotbugs/xml/`), labs in
 `tests/fixtures/spotbugs/xml_parsers` and `xml_factories`, measured and left to the engine like the crypto patterns.
+The six detectors of these patterns are left out of SpotBugs (#2960).
 
 - XXE_DOCUMENT `DocumentBuilder.parse`, XXE_SAXPARSER `SAXParser.parse`, XXE_XMLREADER `XMLReader.parse` and
   XXE_XPATH `XPathExpression.evaluate` with an `InputSource` (priority 2, on the line of the call): every overload,
@@ -2856,7 +2876,8 @@ difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes` and `UnreadFields` still run in SpotBugs for their other patterns; `MutableStaticFields` is
+`FindPublicAttributes` (`PA_PUBLIC_ARRAY_ATTRIBUTE` shows at priority 2, #3914) and `UnreadFields` still run in
+SpotBugs for their other patterns; `MutableStaticFields` is
 omitted from SpotBugs.
 
 ### Boolean reference comparisons
@@ -3162,7 +3183,8 @@ labs (`no_side_effect` and the lab notes):
   switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
-The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
+The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns, except
+`RuntimeExceptionCapture`, which reports only REC_CATCH_EXCEPTION and is left out (#2962).
 
 ### Checked return values and format strings
 

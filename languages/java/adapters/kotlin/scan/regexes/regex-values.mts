@@ -14,6 +14,7 @@ import {
 } from '../kotlin-source.mts';
 import type { Scanned, Literal, Subjected } from '../typed/scan-shapes.mts';
 import { REGEX_MESSAGES } from './regex-messages.mts';
+import { endsWithEscape, isManuallyEscaped } from './manual-escapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
 const BRACE_DEPTH: Readonly<Record<string, number>> = { '{': 1, '}': -1 };
@@ -76,7 +77,7 @@ function isEscapedDollar(literal: Literal, index: number): boolean {
 
 function templateEntries(literal: Literal): { text: string; offset: number }[] {
   return [...literal.text.matchAll(TEMPLATE_ENTRY)]
-    .filter(({ index }) => !isEscapedDollar(literal, index))
+    .filter(({ index }) => !isEscapedDollar(literal, index) && !isManuallyEscaped(literal, index))
     .map((match) => {
       if (match[1] !== undefined) {
         return { text: match[1], offset: literal.bodyStart + match.index };
@@ -179,7 +180,10 @@ function unquotedIn(
 ): { text: string; offset: number } | undefined {
   const operands = plusOperands(scanned.code, depths, trimmed(scanned.code, part));
   const alone = operands.length === 1;
-  return operands.map((operand) => runtimeInOperand(scanned, operand, alone)).find(Boolean);
+  return operands
+    .filter((_, at) => !endsWithEscape(scanned, operands[at - 1]))
+    .map((operand) => runtimeInOperand(scanned, operand, alone))
+    .find(Boolean);
 }
 
 function receiverPart(scanned: Scanned, dot: number): Span | undefined {

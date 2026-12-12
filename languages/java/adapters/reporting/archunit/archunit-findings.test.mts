@@ -2,7 +2,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
-import { archunitFindings } from './archunit-findings.mts';
+import { archunitFindings, isDemoModule } from './archunit-findings.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -24,6 +24,29 @@ function project() {
     options: { reportRoot, projectRoot: root, sourceRoots: ['src/test/java'], manifest: {} },
   };
 }
+
+describe('isDemoModule', () => {
+  it('names smoke-test, sample, example, demo and documentation modules', () => {
+    expect(
+      [
+        'smoke-test/spring-boot-smoke-test-web-jsp',
+        'documentation/spring-boot-docs',
+        'samples/basic',
+        'mall-demo',
+        'examples',
+        'samples\\basic',
+      ].map(isDemoModule),
+    ).toEqual([true, true, true, true, true, true]);
+  });
+
+  it('leaves product modules and the root module alone', () => {
+    expect(
+      ['services', 'demographics', 'user-sample-service', 'api-docs', '', undefined].map(
+        isDemoModule,
+      ),
+    ).toEqual([false, false, false, false, false, false]);
+  });
+});
 
 describe('archunitFindings', () => {
   it('reads the reports in file name order, uppercase names first', () => {

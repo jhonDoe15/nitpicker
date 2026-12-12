@@ -221,7 +221,8 @@
   "parameters": 0,
   "complexity": 2,
   "signature": "Shapes.<anonymous>.toString()",
-  "parameterTypes": []
+  "parameterTypes": [],
+  "override": true
  },
  {
   "file": "src/main/java/demo/Shapes.java",
@@ -299,7 +300,8 @@
   "parameters": 0,
   "complexity": 1,
   "signature": "Shapes.Derived.make()",
-  "parameterTypes": []
+  "parameterTypes": [],
+  "override": true
  },
  {
   "file": "src/main/java/demo/Shapes.java",
@@ -327,7 +329,8 @@
   "parameters": 0,
   "complexity": 2,
   "signature": "Shapes.Level.<anonymous>.weight()",
-  "parameterTypes": []
+  "parameterTypes": [],
+  "override": true
  },
  {
   "file": "src/main/java/demo/Shapes.java",

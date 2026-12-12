@@ -122,9 +122,8 @@ fn concrete(context: &Context, receiver: Node) -> bool {
 }
 
 fn unboxed_raw(context: &Context, node: Node) -> bool {
-    if node.kind() == "parenthesized_expression" {
-        let selector = parent(node).filter(|around| matches!(around.kind(), "switch_expression" | "switch_statement") && around.child_by_field_name("condition") == Some(node));
-        return selector.is_some_and(|switch| !patterned(switch)) && boxed(context, node);
+    if node.kind() == "parenthesized_expression" && parent(node).is_none_or(|around| !matches!(around.kind(), "unary_expression" | "update_expression")) {
+        return false;
     }
     let mut node = node;
     while let Some(around) = parent(node).filter(|around| around.kind() == "parenthesized_expression") {
@@ -150,6 +149,8 @@ fn unboxed_raw(context: &Context, node: Node) -> bool {
             field("value") == Some(node) && field("dimensions").is_none() && primitive_name(declared)
         }
         "array_access" => field("index") == Some(node),
+        "dimensions_expr" => true,
+        "assert_statement" => crate::engine::source::named_children(above).into_iter().find(|part| !part.kind().ends_with("comment")) == Some(node),
         "argument_list" => {
             let Some(call) = parent(above) else { return false };
             let at = arguments(call).iter().position(|actual| *actual == node);
@@ -387,9 +388,10 @@ fn unboxing(context: &Context, node: Node) -> bool {
     primitive_result && boxed(context, node)
 }
 
-/// The selector inside the parentheses of a `switch` with type patterns and no `case null`: matching a pattern reads
-/// it, so it is non-null from there on.
-pub fn selected(node: Node) -> bool {
+/// The selector inside the parentheses of a `switch`: the flow graph unboxes it there when its type is a boxed
+/// primitive (`selected`), also with `case null`. Any other selector, also one matched against type patterns, keeps its
+/// value.
+pub fn selector(node: Node) -> bool {
     if node.kind() == "parenthesized_expression" {
         return false;
     }
@@ -397,9 +399,12 @@ pub fn selected(node: Node) -> bool {
     while let Some(around) = parent(place).filter(|around| around.kind() == "parenthesized_expression") {
         place = around;
     }
-    parent(place).is_some_and(|switch| {
-        matches!(switch.kind(), "switch_expression" | "switch_statement") && switch.child_by_field_name("condition") == Some(place) && patterned(switch)
-    })
+    parent(place).is_some_and(|switch| matches!(switch.kind(), "switch_expression" | "switch_statement") && switch.child_by_field_name("condition") == Some(place))
+}
+
+/// A selector the flow graph unboxes, so it is non-null from there on.
+pub fn selected(context: &Context, node: Node) -> bool {
+    selector(node) && boxed(context, node)
 }
 
 /// A name of a class or a package, such as `java.util.Objects` or its `java.util` in `java.util.Objects.equals(..)`:
@@ -418,18 +423,6 @@ pub fn type_name(context: &Context, node: Node) -> bool {
             _ => return false,
         }
     }
-}
-
-/// A `switch` with type patterns and no `case null`: the selector is unboxed inside its parentheses.
-fn patterned(switch: Node) -> bool {
-    let mut labels = Vec::new();
-    crate::engine::source::walk(switch, |node| {
-        if node.kind() == "switch_label" && crate::engine::source::ancestor(node, &["switch_expression", "switch_statement"]) == Some(switch) {
-            labels.push(node);
-        }
-    });
-    let pattern = labels.iter().any(|label| named_children(*label).iter().any(|part| part.kind().contains("pattern")));
-    pattern && !labels.iter().any(|label| named_children(*label).iter().any(|part| part.kind() == "null_literal"))
 }
 
 /// The field a field access reads, and whether it goes through a type name.
@@ -452,9 +445,9 @@ pub fn field_fixed(context: &Context, access: Node) -> bool {
 }
 
 /// The exception types a step can throw, as the Checker Framework's flow graph has them: declared exceptions and the
-/// unchecked roots for a call, a null pointer exception for a dereference (not for a read through `this`). Array
-/// creation, integral division and unboxing carry the unchecked roots too, so a handler for `Error` or `Throwable` is
-/// live after them.
+/// unchecked roots for a call, a null pointer exception for a dereference (not for a read through `this`), also an
+/// index error for an array element, a negative size or out of memory for array creation, an arithmetic exception for
+/// integral division. Unboxing carries the unchecked roots, so a handler for `Error` or `Throwable` is live after it.
 pub fn thrown(context: &Context, node: Node) -> Vec<String> {
     let resolver = context.resolver;
     let unchecked = || vec!["java.lang.RuntimeException".to_string(), "java.lang.Error".to_string()];
@@ -462,8 +455,14 @@ pub fn thrown(context: &Context, node: Node) -> Vec<String> {
     let integral_division = node.kind() == "binary_expression"
         && node.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "/" | "%"))
         && resolver.type_of(node).is_some_and(|kind| matches!(kind.name().as_str(), "int" | "long" | "short" | "byte" | "char"));
-    if node.kind() == "array_creation_expression" || integral_division || unboxing(context, node) {
+    if unboxing(context, node) {
         return unchecked();
+    }
+    if integral_division {
+        return vec!["java.lang.ArithmeticException".to_string()];
+    }
+    if node.kind() == "array_creation_expression" {
+        return vec!["java.lang.NegativeArraySizeException".to_string(), "java.lang.OutOfMemoryError".to_string()];
     }
     match node.kind() {
         "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation" => match resolver.call_formals(node) {
@@ -479,11 +478,7 @@ pub fn thrown(context: &Context, node: Node) -> Vec<String> {
             None => unchecked(),
         },
         "field_access" if !field_fixed(context, node) && node.child_by_field_name("object").is_none_or(|object| unwrap(object).kind() != "this") => vec![null_pointer],
-        "array_access" => {
-            let mut all = vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()];
-            all.extend(unchecked());
-            all
-        }
+        "array_access" => vec![null_pointer, "java.lang.ArrayIndexOutOfBoundsException".to_string()],
         "cast_expression" => vec!["java.lang.ClassCastException".to_string()],
         "throw_statement" => {
             let value = named_children(node).into_iter().find(|part| !part.kind().ends_with("comment"));
@@ -525,4 +520,17 @@ pub fn landings(context: &Context, frames: &[Vec<cfg::Catch>], thrown: &[String]
     found.sort_unstable();
     found.dedup();
     found
+}
+
+/// Whether a handler can catch an unchecked exception (a `finally`, or a type related to `RuntimeException` or
+/// `Error`). The Checker Framework's graph throws those from steps the engine does not model one by one (class name
+/// reads, boxing and unboxing, the iterator of an enhanced `for`, `assert`, ...), each with the store before it, so
+/// such a handler may be reached from any step of its `try` and what it starts from is not sure.
+pub fn broad(context: &Context, handler: &cfg::Catch) -> bool {
+    let index = context.resolver.index;
+    handler.types.is_empty()
+        || handler.types.iter().any(|written| match context.resolver.type_node(*written).map(|kind| kind.name()) {
+            None => true,
+            Some(caught) => ["java.lang.RuntimeException", "java.lang.Error"].iter().any(|root| index.is_subtype(root, &caught) || index.is_subtype(&caught, root)),
+        })
 }

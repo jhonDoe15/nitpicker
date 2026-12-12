@@ -25,10 +25,39 @@ pub struct Flow<'a, 't> {
     pub split: Option<(Store, Store)>,
     /// The last step and what it gave before unboxing or turning into text: parentheses and a postfix `++` report that.
     pub before: Option<(usize, Value)>,
+    /// The handlers some modelled step throws into, which Error Prone surely reaches.
+    pub exact: std::collections::HashSet<usize>,
 }
 
 pub fn read(store: &Store, path: usize) -> Option<Value> {
     store.get(path).copied().flatten()
+}
+
+/// The path that marks a store reached through steps the engine does not model one by one: what it does not hold is
+/// unsure there, not the default.
+pub const DOUBT: usize = 0;
+
+/// The path that marks a store on a path Error Prone may not have at all (a handler only the unmodelled steps reach):
+/// nothing worked out there is sure.
+pub const POISON: usize = 1;
+
+/// What a store holds for a path it was never told about: nothing, or an unsure value where the store is in doubt.
+fn unknown(store: &Store) -> Option<Value> {
+    read(store, DOUBT).map(|_| Value::unsure(Nullness::Nullable))
+}
+
+pub fn poisoned(store: &Store) -> bool {
+    read(store, POISON).is_some()
+}
+
+/// The store with every value unsure and in doubt, and poisoned when Error Prone may not reach where it goes.
+pub fn doubted(store: &Store, poison: bool) -> Store {
+    let mut doubted: Store = store.iter().map(|slot| slot.map(|value| value.tainted(true))).collect();
+    write(&mut doubted, DOUBT, Value::unsure(Nullness::Nullable));
+    if poison {
+        write(&mut doubted, POISON, Value::unsure(Nullness::Nullable));
+    }
+    doubted
 }
 
 fn write(store: &mut Store, path: usize, value: Value) {
@@ -45,10 +74,20 @@ pub fn join(target: &mut Option<Store>, from: &Store) -> bool {
         return true;
     };
     let mut changed = false;
+    let (doubt, doubted) = (unknown(known), unknown(from));
+    for flag in [DOUBT, POISON] {
+        if read(from, flag).is_some() && read(known, flag).is_none() {
+            write(known, flag, Value::unsure(Nullness::Nullable));
+            changed = true;
+        }
+    }
     for (path, slot) in known.iter_mut().enumerate() {
         let joined = match (*slot, read(from, path)) {
+            _ if path == DOUBT || path == POISON => *slot,
             (Some(a), Some(b)) => Some(a.lub(b)),
-            _ => None,
+            (Some(a), None) => doubted.map(|b| a.lub(b)),
+            (None, Some(b)) => doubt.map(|a| a.lub(b)),
+            (None, None) => None,
         };
         if joined != *slot {
             *slot = joined;
@@ -64,7 +103,7 @@ fn primitive(context: &Context, node: Node) -> bool {
 
 impl<'a, 't> Flow<'a, 't> {
     pub fn new(context: &'a Context<'a>, cfg: Cfg<'t>) -> Self {
-        Flow { context, cfg, paths: HashMap::new(), values: HashMap::new(), copy: 0, lost: false, split: None, before: None }
+        Flow { context, cfg, paths: HashMap::from([(String::new(), DOUBT), ("\u{1}".to_string(), POISON)]), values: HashMap::new(), copy: 0, lost: false, split: None, before: None, exact: std::collections::HashSet::new() }
     }
     pub fn lose(&mut self, why: &str) {
         if crate::engine::settings::debugging("nullness-lost") {
@@ -78,7 +117,8 @@ impl<'a, 't> Flow<'a, 't> {
     }
     pub fn set(&mut self, store: &mut Store, name: String, value: Value) {
         let path = self.path(name);
-        write(store, path, value);
+        let poison = poisoned(store);
+        write(store, path, value.tainted(poison));
     }
     /// `setNonnullIfTrackable`: a local variable or a field read is known non-null afterwards.
     pub fn non_null(&mut self, store: &mut Store, node: Node, unsure: bool) {
@@ -92,6 +132,18 @@ impl<'a, 't> Flow<'a, 't> {
             Err(()) => self.lose("transfer:1"),
         }
     }
+    /// The engine cannot tell what the step does to the variable it reads: what the variable holds afterwards is unsure.
+    pub fn doubt(&mut self, store: &mut Store, node: Node, value: Value) {
+        let node = unwrap(node);
+        if !matches!(node.kind(), "identifier" | "field_access") {
+            return;
+        }
+        match paths::trackable(self.context, node) {
+            Ok(Some(name)) => self.set(store, name, value.tainted(true)),
+            Ok(None) => {}
+            Err(()) => self.lose("transfer:2"),
+        }
+    }
     pub fn value(&self, node: Node) -> Value {
         self.values.get(&(node.id(), self.copy)).copied().unwrap_or(Value::unsure(Nullness::Nullable))
     }
@@ -101,12 +153,12 @@ impl<'a, 't> Flow<'a, 't> {
             return NONNULL;
         }
         let path = self.path(paths::local(id));
-        read(store, path).unwrap_or(NULLABLE)
+        read(store, path).or_else(|| unknown(store)).unwrap_or(NULLABLE)
     }
 
     /// `fieldNullness`: what a field read gives, from its kind, its initializer in this file, the store, its annotations.
     fn field(&mut self, store: &Store, node: Node, class: &ClassInfo, field: &Field) -> Value {
-        let enum_constant = field.flags & flag::ENUM != 0 || class.enum_constants.is_some() && field.flags & flag::STATIC != 0 && field.generic.name() == class.name;
+        let enum_constant = field.flags & flag::ENUM != 0;
         if enum_constant || matches!(field.kind, Type::Primitive(_)) || field.constant.is_some() && field.strict {
             return NONNULL;
         }
@@ -128,7 +180,7 @@ impl<'a, 't> Flow<'a, 't> {
             Ok(None) => None,
             Err(()) => return Value::unsure(Nullness::Nullable),
         };
-        if let Some(value) = found {
+        if let Some(value) = found.or_else(|| unknown(store)) {
             return value;
         }
         if let Some(declared) = calls::from_names(field.annotations.iter().map(String::as_str)) {

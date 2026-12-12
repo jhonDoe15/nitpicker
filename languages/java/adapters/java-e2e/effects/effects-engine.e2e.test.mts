@@ -75,15 +75,15 @@ describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
     ]);
   });
 
-  it('allows writes flushed in steps and lists accumulated then queried, and reports the rest', () => {
+  it('allows writes flushed in steps and the write-behind persist and remove, and reports the rest', () => {
     expect(
       methodsOf(run.report, 'IoCallInLoop').filter((method) => method.startsWith('Batches.')),
     ).toEqual([
-      'Batches.persistedEach',
       'Batches.freshListEachTime',
       'Batches.collectedFutures',
       'Batches.streamedFutures',
       'Batches.storedFutures',
+      'Batches.foundEach',
     ]);
   });
 
