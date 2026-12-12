@@ -1191,6 +1191,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
+- `PREDICTABLE_RANDOM` (#3872): `new Random(seed)` with a literal or constant seed is never reported, and another
+  generator only where its numbers may become a secret: the statement, method or class around it, or around a use
+  of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
+  code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
+  count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

@@ -105,3 +105,58 @@ fn constructor_throw_skips_classes_nothing_outside_the_file_can_extend() {
     expected.extend(at("Outer.java", &[7]));
     assert_eq!(lines("CT_CONSTRUCTOR_THROW", &files), expected);
 }
+
+const RANDOMS: &str = "package e;
+
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
+
+class Randoms {
+  static final Random SEEDED = new Random(42L);
+  private final Random random = new Random();
+
+  long delay(long base) {
+    return base + ThreadLocalRandom.current().nextLong(-base / 10, base / 10 + 1);
+  }
+
+  String bust(String url) { return url + \"?v=\" + Math.random(); }
+
+  String token() { return Long.toHexString(new Random().nextLong()); }
+
+  void fill() {
+    byte[] salt = new byte[16];
+    new Random().nextBytes(salt);
+  }
+
+  String verificationCode() {
+    StringBuilder digits = new StringBuilder();
+    for (int i = 0; i < 6; i++) {
+      digits.append(random.nextInt(10));
+    }
+    return digits.toString();
+  }
+
+  static final long SEED = 7L;
+  private final Random tokens = new Random(SEED);
+
+  String resetCode() { return Long.toString(new Random(System.nanoTime()).nextLong()); }
+
+  String generateOTPCode() { return \"\" + new Random().nextInt(); }
+
+  void mail() {
+    int n = (int) (Math.random() * 1e6);
+    sendResetLink(n);
+  }
+
+  void sendResetLink(int n) {}
+
+  static class PasswordGenerator {
+    int next() { return new Random().nextInt(); }
+  }
+}
+";
+
+#[test]
+fn predictable_random_reports_only_generators_that_may_make_a_secret() {
+    assert_eq!(lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]), at("Randoms.java", &[8, 16, 20, 34, 36, 39, 46]));
+}
