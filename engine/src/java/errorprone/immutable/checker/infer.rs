@@ -107,7 +107,7 @@ fn unify(context: &Context, formal: &Type, actual: &Written, own: &[String], bou
                 })
         }
         Type::Array(element) if mentions(formal, own) => match actual {
-            Written::Array(inner) if !matches!(**inner, Written::Primitive(_)) => unify(context, element, inner, own, bound),
+            Written::Array(inner, _) if !matches!(**inner, Written::Primitive(_)) => unify(context, element, inner, own, bound),
             _ => false,
         },
         _ => true,
@@ -155,7 +155,7 @@ fn put_in(context: &Context, kind: &Type, map: &HashMap<String, Written>) -> Opt
     match kind {
         Type::Variable(name) => map.get(name).cloned(),
         Type::Primitive(name) => Some(Written::Primitive((*name).to_string())),
-        Type::Array(element) => Some(Written::Array(Box::new(put_in(context, element, map)?))),
+        Type::Array(element) => Some(Written::array(put_in(context, element, map)?)),
         Type::Class(name, given) => {
             if generic_outer(context, name) {
                 return None;
