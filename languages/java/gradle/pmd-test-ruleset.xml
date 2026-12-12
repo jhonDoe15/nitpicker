@@ -601,7 +601,7 @@ return
     </properties>
   </rule>
   <rule name="RealClockInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This test reads the real clock, so its result depends on when it runs. Pass a fixed time in: a Clock.fixed(...) the subject takes, now(clock) with that clock, or a fixed Instant. An Instant that only marks presence (setDeletedAt(Instant.now())), bases relative values or feeds Clock.fixed is allowed, and so is measuring elapsed time or a polling deadline: System.nanoTime(), a start time subtracted later, or now() compared in a loop.">
+        message="This test reads the real clock, so its result depends on when it runs. Pass a fixed time in: a Clock.fixed(...) the subject takes, now(clock) with that clock, or a fixed Instant. An Instant that only marks presence (setDeletedAt(Instant.now())), bases relative values or feeds Clock.fixed is allowed, so is a read shifted by an amount (System.currentTimeMillis() + 60_000, now().plusDays(1)) or joined into a unique name, and so is measuring elapsed time or a polling deadline: System.nanoTime(), a start time subtracted later, or now() compared in a loop.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -656,7 +656,21 @@ let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/
           $uses := $scope//VariableAccess[@Name = $name]
       return $marker($t)
         or ($name != '' and exists($uses)
-            and (every $use in $uses satisfies ($measured($use) or $marker($relativeTop($use))))) }
+            and (every $use in $uses satisfies ($measured($use) or $marker($relativeTop($use))))) },
+    $shifted := function($n) {
+      let $value := $n/ancestor-or-self::*[not(parent::MethodCall[@MethodName = ('getTime', 'toEpochMilli')]
+                                               and not(preceding-sibling::*))][1]
+      return not($n/ancestor::MethodCall[matches(@MethodName, '^(assert.*|isEqualTo|isEqualByComparingTo|isSameAs|equals)$')])
+        and (not($relativeTop($n) is $n)
+        or exists($value/parent::InfixExpression[@Operator = ('+', '-')]
+                    [not(*[not(. is $value)]/descendant-or-self::MethodCall[@MethodName = ('now', 'currentTimeMillis',
+                                                                                         'nanoTime', 'millis', 'instant')])])) },
+    $shiftedLocal := function($n) {
+      let $declarator := $n/parent::VariableDeclarator[parent::LocalVariableDeclaration],
+          $name := string($declarator/VariableId/@Name),
+          $scope := $declarator/ancestor::*[self::Block or self::LambdaExpression][1],
+          $uses := $scope//VariableAccess[@Name = $name]
+      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) }
 return
 (
   //MethodCall[pmd-java:matchesSig('java.time.Instant#now()')
@@ -679,7 +693,7 @@ return
     or pmd-java:matchesSig('java.time.InstantSource#system()')]
   | //ConstructorCall[pmd-java:typeIsExactly('java.util.Date')][ArgumentList/@Size = 0]
 )
-  [not($measured(.) or $local(.))]
+  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
   [not($mockedStaticTypes = $timeTypes)]
 ]]></value>

@@ -1,4 +1,8 @@
 [
+["clocks/ShiftedClockTest.java", "PathFromParameter", 13, 20],
+["clocks/ShiftedClockTest.java", "RealClockInTest", 33, 22],
+["clocks/ShiftedClockTest.java", "RealClockInTest", 38, 22],
+["clocks/ShiftedClockTest.java", "RealClockInTest", 44, 18],
 ["loops/LiteralLoopTest.java", "AssertionInControlFlow", 36, 9],
 ["loops/LiteralLoopTest.java", "AssertionInControlFlow", 45, 9],
 ["loops/LiteralLoopTest.java", "AssertionInControlFlow", 53, 9]
