@@ -860,6 +860,9 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
   `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
   A method of the project's own that takes a `Date` stays reported, since its signature can change.
+- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+  `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
 
 ## Checks spared in annotated classes
 
