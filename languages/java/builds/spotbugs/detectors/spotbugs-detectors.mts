@@ -190,6 +190,10 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
   HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
+  EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
+  InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
+  UnvalidatedRedirectDetector: ['UNVALIDATED_REDIRECT'],
+  UrlRewritingDetector: ['URL_REWRITING'],
   FindPublicAttributes: [
     'PA_PUBLIC_PRIMITIVE_ATTRIBUTE',
     'PA_PUBLIC_ARRAY_ATTRIBUTE',

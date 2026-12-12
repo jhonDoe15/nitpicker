@@ -1912,7 +1912,10 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
-commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086). Measured
+commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
+`HardcodedPasswordEqualsDetector`, `JschPasswordDetector`, `GoogleApiKeyDetector` and the two Kotlin detectors still
+run: they report `HARD_CODE_PASSWORD` on shapes the engine does not (a constant compared with a value named like a
+password, a constant JSch passphrase as bytes; #3918). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -2198,7 +2201,8 @@ What was measured:
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
 - `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
-  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns.
+  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns. `UnvalidatedRedirectDetector`
+  is left out (#3917).
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -2260,10 +2264,12 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 
 ### Crypto patterns (FindSecBugs)
 
-Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in
+Crypto patterns of FindSecBugs detectors that look at one call, constructor or class (#2534,
+`src/java/spotbugs/crypto/`), labs in
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
-configuration were not read. The twelve detectors of these patterns are left out of SpotBugs (`-omitVisitors` names plugin
-detectors when `-pluginList` comes first) and their patterns come from the engine (#2959). `PredictableRandomDetector`
+configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
+(`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
+(#2959); `EsapiEncryptorDetector` is left out too (#3917). `PredictableRandomDetector`
 still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine (#3913).
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
@@ -2320,7 +2326,7 @@ mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
 Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/java/spotbugs/tls/`), labs in
 `tests/fixtures/spotbugs/tls_*`, measured the same way as the crypto patterns and left to the engine the same way.
 `WeakTLSDetector`, `WeakTrustManagerDetector` and the two socket detectors are left out of SpotBugs (#2960).
-`LdapEntryPoisoningDetector` is left out too (#2961); `InsecureSmtpSslDetector` still runs.
+`LdapEntryPoisoningDetector` and `InsecureSmtpSslDetector` are left out too (#2961, #3917).
 
 - WEAK_TRUST_MANAGER and WEAK_HOSTNAME_VERIFIER (priority 2): in a class or interface that is an
   `X509TrustManager` (directly, through a superclass or a subinterface; `TrustManager` alone does not count), each
@@ -2354,7 +2360,8 @@ and UNENCRYPTED_SERVER_SOCKET 1, same / missed / extra 4 / 0 / 0.
 
 Four FindSecBugs cookie patterns (#2534, `src/java/spotbugs/cookies/`), labs in `tests/fixtures/spotbugs/cookies`,
 measured and left to the engine like the crypto patterns. Servlet's `javax` and `jakarta` classes behave the same.
-`CookieFlagsDetector` and `PersistentCookieDetector` are left out of SpotBugs (#2960).
+`CookieFlagsDetector` and `PersistentCookieDetector` are left out of SpotBugs (#2960), `UrlRewritingDetector` too
+(#3917).
 
 - HTTPONLY_COOKIE and INSECURE_COOKIE (priority 2): each `new Cookie(..)` (the class itself) stored straight into a
   local, unless `setHttpOnly(true)` or `setSecure(true)` is called later in the method's code on a local in the
