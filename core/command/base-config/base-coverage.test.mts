@@ -145,6 +145,20 @@ describe('baseConfigCoveringHead', () => {
     expect(baseConfigCoveringHead({ duplicates: { skippedFolders: ['dist'] } }, {})).toEqual({});
   });
 
+  it('measures the base with the compiler of the head, so both sides ask one compiler', () => {
+    const tsrs = { tools: { typescript: { compiler: 'tsrs', engine: 'native' } } };
+    const base = { preset: 'typescript', tools: { typescript: { engine: 'native' } } };
+
+    expect(baseConfigCoveringHead(base, tsrs)).toEqual({ preset: 'typescript', ...tsrs });
+    expect(baseConfigCoveringHead(tsrs, { tools: { typescript: { compiler: 'tsgo' } } })).toEqual({
+      tools: { typescript: { compiler: 'tsgo', engine: 'native' } },
+    });
+    expect(baseConfigCoveringHead(tsrs, {})).toEqual({
+      tools: { typescript: { engine: 'native' } },
+    });
+    expect(baseConfigCoveringHead(base, {})).toEqual(base);
+  });
+
   it('measures the base with the python entry points both sides declare', () => {
     expect(
       baseConfigCoveringHead(

@@ -12,6 +12,7 @@ import {
   applyThresholds as untypedApplyThresholds,
 } from '../../../languages/typescript/preset/diff/configured-analyzers.mts';
 import { applyCustomRules as untypedApplyCustomRules } from '../../../languages/typescript/preset/diff/custom-rules.mts';
+import { applyCompilerVersion as untypedApplyCompilerVersion } from '../../../languages/typescript/preset/diff/compiler/compiler-version.mts';
 
 export const applyAnalyzerTimeouts: (
   analyzers: readonly ProfiledAnalyzer[],
@@ -31,6 +32,13 @@ export function applyTestRunner(
   headPolicy: object | undefined,
 ): Analyzer[] {
   return analyzersOf(callUntyped(untypedApplyTestRunner, analyzers, headPolicy));
+}
+
+export function applyCompilerVersion(
+  analyzers: readonly Analyzer[],
+  headPolicy: object | undefined,
+): Analyzer[] {
+  return analyzersOf(callUntyped(untypedApplyCompilerVersion, analyzers, headPolicy));
 }
 
 export function applyCustomRules(
