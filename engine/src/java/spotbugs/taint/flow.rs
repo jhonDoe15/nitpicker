@@ -271,6 +271,16 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
         }
     }
 
+    /// A string joined with `+` is of unknown origin, as FindSecBugs sees it. The hardened engine keeps a tainted part
+    /// tainted, so a pattern that reports only input (`PATH_TRAVERSAL_IN`) still sees `"/d/" + request.getParameter(..)`.
+    fn joined(&self, node: Node, copy: usize) -> Value {
+        if !crate::java::spotbugs::hardened() {
+            return Value::UNKNOWN;
+        }
+        let tainted = ["left", "right"].iter().filter_map(|side| node.child_by_field_name(side)).any(|side| self.get(side, copy).level == super::Level::Tainted);
+        if tainted { Value::TAINTED } else { Value::UNKNOWN }
+    }
+
     fn string_plus(&self, node: Node) -> bool {
         self.context().resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.String")
     }
@@ -315,7 +325,7 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 results.into_iter().fold(Value::SAFE, |value, result| value.merge(self.get(result, copy)))
             }
             "binary_expression" => match operator.as_str() {
-                "+" if self.string_plus(node) => if self.folded(node) { Value::SAFE } else { Value::UNKNOWN },
+                "+" if self.string_plus(node) => if self.folded(node) { Value::SAFE } else { self.joined(node, copy) },
                 "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | ">>>" => {
                     let side = |field: &str| node.child_by_field_name(field).map_or(Value::SAFE, |side| self.get(side, copy));
                     side("left").merge(side("right"))
