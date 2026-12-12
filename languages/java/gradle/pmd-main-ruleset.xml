@@ -2916,6 +2916,11 @@ return
          [not(@MethodName = 'contains' and *[1][pmd-java:typeIs('jakarta.persistence.EntityManager')
            or pmd-java:typeIs('javax.persistence.EntityManager') or pmd-java:typeIs('org.hibernate.Session')])]
          [not(matches(@MethodName, '^(is|has|get)[A-Z]') and not(matches(@MethodName, '^get(By|All|One|For)')))]
+         [not(matches(@MethodName, '^(create|new|build)([A-Z]|$)') and empty(ArgumentList/*)
+           and *[1][self::VariableAccess or self::FieldAccess][not(pmd-java:typeIs('java.sql.Connection') or pmd-java:typeIs('org.springframework.data.repository.Repository'))])]
+         [not(matches(@MethodName, '^set[A-Z]') and count(ArgumentList/*) = 1)]
+         [not(@MethodName = ('unwrap', 'jarFile', 'poll', 'ready', 'wakeup', 'disconnect', 'isReady',
+           'inFlightRequestCount', 'leastLoadedNode'))]
          [*[1][(self::VariableAccess or self::FieldAccess) and @Name = $ioNames]
             or *[1][pmd-java:typeIs('org.springframework.data.repository.Repository')
             or pmd-java:typeIs('jakarta.persistence.EntityManager') or pmd-java:typeIs('javax.persistence.EntityManager')
