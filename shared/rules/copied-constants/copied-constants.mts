@@ -6,7 +6,7 @@ type TemplateKind = ConstantLiteral['kind'];
 type ShownLiteral = { readonly kind: TemplateKind; readonly value: string | number };
 
 const CONSTANT_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/u;
-const TRIVIAL_NUMBERS = new Set([-1, 0, 1, 2]);
+const SMALL_COUNT = 10;
 const MINIMUM_STRING_LENGTH = 3;
 const BLANK = /^\s*$/u;
 
@@ -16,7 +16,10 @@ export function isConstantName(name: string): boolean {
 
 export function isTrivialValue(literal: ConstantLiteral): boolean {
   if (literal.kind === 'number') {
-    return !Number.isFinite(literal.value) || TRIVIAL_NUMBERS.has(literal.value);
+    return (
+      !Number.isFinite(literal.value) ||
+      (Number.isInteger(literal.value) && Math.abs(literal.value) <= SMALL_COUNT)
+    );
   }
   return literal.value.length < MINIMUM_STRING_LENGTH || BLANK.test(literal.value);
 }
