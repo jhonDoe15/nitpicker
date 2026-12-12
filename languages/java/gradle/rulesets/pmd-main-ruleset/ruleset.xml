@@ -10,3 +10,11 @@
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
   <description>Nitpicker's PMD rules for main sources.</description>
   <rule ref="category/java/security.xml"/>
+  <!-- Tests write addresses as input for parsers and validators, as loopback hosts and as fake peers, so the
+       rule runs on main sources only. A loopback address names no deployment. -->
+  <rule ref="category/java/bestpractices.xml/AvoidUsingHardCodedIP">
+    <properties>
+      <property name="violationSuppressXPath"
+                value="self::StringLiteral[@Image = ('&quot;127.0.0.1&quot;', '&quot;::1&quot;', '&quot;0:0:0:0:0:0:0:1&quot;')]"/>
+    </properties>
+  </rule>
