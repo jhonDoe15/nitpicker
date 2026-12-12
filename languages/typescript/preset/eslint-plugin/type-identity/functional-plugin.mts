@@ -1,4 +1,7 @@
+import type { Rule } from 'eslint';
 import functional from 'eslint-plugin-functional';
+import { ENGINE_FUNCTIONAL_RULES } from './functional-engine.mts';
+import { replayedByEngine } from '../replay/engine-replay.mts';
 import {
   giveEachInstantiationItsOwnIdentity,
   startIdentityScope,
@@ -27,10 +30,27 @@ function isImmutableContext(context: unknown): context is ImmutableContext {
   );
 }
 
+function isRuleModule(rule: unknown): rule is Rule.RuleModule {
+  return (
+    typeof rule === 'object' && rule !== null && typeof Reflect.get(rule, 'create') === 'function'
+  );
+}
+
+function replayed([name, rule]: readonly [string, unknown]): [string, unknown] {
+  const ruleId = `functional/${name}`;
+  return [
+    name,
+    ENGINE_FUNCTIONAL_RULES.has(ruleId) && isRuleModule(rule)
+      ? replayedByEngine(ruleId, rule)
+      : rule,
+  ];
+}
+
+/** eslint-plugin-functional with the rules the engine runs replayed from its findings on the files it read. */
 export const functionalPlugin = {
   ...functional,
   rules: {
-    ...functional.rules,
+    ...Object.fromEntries(Object.entries(functional.rules).map(replayed)),
     'prefer-immutable-types': {
       ...preferImmutableTypes,
       create(context: unknown): Record<string, (...nodes: unknown[]) => void> {

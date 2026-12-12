@@ -1,5 +1,5 @@
-//! ESLint's no-octal, no-restricted-syntax and preserve-caught-error on the engine against what oxlint reports when
-//! it runs ESLint's rules as a JS plugin, as nitpicker ran them. The expected rows come from
+//! ESLint's no-dupe-args, no-octal, no-restricted-syntax and preserve-caught-error on the engine against what oxlint
+//! reports when it runs ESLint's rules as a JS plugin, as nitpicker ran them. The expected rows come from
 //! `parity/typescript-core-rules-expected.mts tests/fixtures/typescript-core-rules <out>`; the fixture's
 //! options.json gives the options, which the engine gets as one setting per rule on each file's line. A legacy octal
 //! literal is a syntax error to typescript-estree in every file, so the engine hands such a file back and oxlint's
@@ -9,7 +9,7 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 3] = ["no-octal", "no-restricted-syntax", "preserve-caught-error"];
+const RULES: [&str; 4] = ["no-dupe-args", "no-octal", "no-restricted-syntax", "preserve-caught-error"];
 const FINDING_CELLS: usize = 7;
 
 fn sorted(rows: Vec<Row>) -> Vec<Row> {

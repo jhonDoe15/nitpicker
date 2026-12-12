@@ -64,9 +64,17 @@ ESLint (https://eslint.org)
 Copyright OpenJS Foundation and other contributors, <www.openjsf.org>
 Licensed under the MIT License; a copy is in engine/licenses/ESLint-MIT.txt.
 
-  The rules in engine/src/typescript/rules/eslint_core/ are ports of the ESLint 10.9.1 core rules no-octal,
-  no-restricted-syntax and preserve-caught-error. They were rewritten in Rust for the engine's ESTree-shaped
-  view, and their messages are those of ESLint.
+  The rules in engine/src/typescript/rules/eslint_core/ are ports of the ESLint 10.9.1 core rules no-dupe-args,
+  no-octal, no-restricted-syntax and preserve-caught-error. They were rewritten in Rust for the engine's
+  ESTree-shaped view, and their messages are those of ESLint.
+
+eslint-plugin-functional (https://github.com/eslint-functional/eslint-plugin-functional)
+Copyright (c) 2016 Jonas Kello
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-functional-MIT.txt.
+
+  The rules in engine/src/typescript/rules/functional/ are ports of the eslint-plugin-functional 10.0.1 rules
+  no-classes, no-let and no-this-expressions with their default options, and their messages are those of the
+  plugin.
 
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.

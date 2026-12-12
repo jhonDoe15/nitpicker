@@ -29,6 +29,7 @@ import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
   type EngineRequests,
   engineRequests,
+  functionalRulesOnEngine,
   importEngineRequests,
   regexpRulesOnEngine,
 } from './requests/engine-requests.mts';
@@ -132,6 +133,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     ...pluginRulesOnEngine(plan.groups, requests),
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
     ...regexpRulesOnEngine(plan.groups, requests),
+    ...functionalRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,
