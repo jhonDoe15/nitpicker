@@ -155,9 +155,26 @@ function isPageNode(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   );
 }
 
+function rootOf(node: TSESTree.Node): TSESTree.Node {
+  const target = unwrapped(node);
+  return target.type === AST_NODE_TYPES.MemberExpression ? rootOf(target.object) : target;
+}
+
+function isOwnedElement(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const root = rootOf(aliasTarget(sourceCode, node));
+  const definitions =
+    root.type === AST_NODE_TYPES.Identifier ? (variableNamed(sourceCode, root)?.defs ?? []) : [];
+  return (
+    definitions.length > 0 &&
+    definitions.every(({ type }) => type === TSESLint.Scope.DefinitionType.Parameter) &&
+    !isPageNode(sourceCode, node)
+  );
+}
+
 function isChangeable(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   return (
-    changeablePageElements.has(pageElementName(sourceCode, node)) || isRefElement(sourceCode, node)
+    changeablePageElements.has(pageElementName(sourceCode, node)) ||
+    [isRefElement, isOwnedElement].some((test) => test(sourceCode, node))
   );
 }
 

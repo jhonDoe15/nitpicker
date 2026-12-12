@@ -633,6 +633,15 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   `const` set to one. A loading skeleton or a row of spacers has no other key, and its order never
   changes. `items.map((item, index) => <Row key={index} />)` is still reported.
 
+The preset's own React rules have no original to differ from; these exceptions were added the same
+way, after the same audit:
+
+- `react-no-direct-dom` leaves an element alone that the code is handed rather than takes from the
+  page: a parameter (a ref callback's `node`, a transition callback's `node`, floating-ui's
+  `apply({ elements })`) or a prop, and what is read from it (`elements.floating.style`). An element
+  from `document` (`document.querySelector('#toast').classList.add('open')`) is still reported, and
+  so is `innerHTML` on any element.
+
 ## Vite, Next.js and other framework conventions
 
 - **App entry.** The file that mounts the app runs work at import time on purpose. When
