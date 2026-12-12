@@ -616,6 +616,12 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   those act on an imperative handle, not on a value rendering reads. The same calls on a value from
   one of React's own hooks (`useState`, `useMemo`, `useContext`, ...), and any mutation of props or
   state, are still reported.
+- `react-x/refs` does not report "Passing a ref to a function" for a name that only looks like a
+  ref: an import, or a value a call that is neither `useRef`/`createRef` nor a hook makes
+  (`const errorApiRef = createApiRef({ id })`, then `apis.get(errorApiRef)`). It also leaves a ref
+  passed to a function of the file that returns a function (`wrapWithRef(nodeRef, handler)`), which
+  reads the ref only when that function runs. `measure(nodeRef)` that reads `ref.current` right away
+  is still reported.
 
 ## Vite, Next.js and other framework conventions
 
