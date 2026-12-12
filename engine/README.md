@@ -2128,7 +2128,9 @@ tainted side is the sink, reported at priority 2 on the method and the line of t
 parameters, `MessageDigest.digest` results and `hashCode()` are no sources; `trim`, `toLowerCase`, `substring`,
 `valueOf`, `String.format` and builder calls keep the taint, other calls and a string `+` drop it. The engine
 follows locals without regard to statement order and reads called methods of the same file only. The fixture
-`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements; it was not recompared with SpotBugs.
+`tests/fixtures/spotbugs/hash_equals` is written from the lab measurements. Recompared with SpotBugs 4.9.8 (#2959):
+the same lines; SpotBugs lists line 48 twice (two comparisons on it) and the engine once, as findings with one
+pattern and message on one line of a method are one.
 
 ### Injection patterns (FindSecBugs)
 
@@ -2254,8 +2256,9 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 
 Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
-configuration were not read. The detectors still run in SpotBugs (on Gradle `-omitVisitors` cannot name plugin
-detectors yet, #2633); their patterns are excluded there and come from the engine.
+configuration were not read. The twelve detectors of these patterns are left out of SpotBugs (`-omitVisitors` names plugin
+detectors when `-pluginList` comes first) and their patterns come from the engine (#2959). `PredictableRandomDetector`
+still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine.
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
