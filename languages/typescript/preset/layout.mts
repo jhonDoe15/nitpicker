@@ -14,6 +14,7 @@ import {
 export { existingRoots, DEPENDENCY_PATH_PATTERN } from './layout/code-files/project-code-files.mts';
 import { escapeRegExp as untypedEscapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
 import { excludePatternOf } from './layout/exclude/exclude-pattern.mts';
+import { lintIgnoredGlobs } from './layout/tool-inputs/lint-ignores.mts';
 import type {
   ClassifierInput,
   ExcludedGlobs,
@@ -74,7 +75,8 @@ export const builtInExcludedGlobs = [
 const declarationGlobs = ['**/*.d.ts'];
 const ROOT_OUTPUT_PATTERN = `^(?:${ROOT_OUTPUT_FOLDERS.join('|')})(?:/|$)`;
 export const EXCLUDED_PATH_PATTERN = `${ROOT_OUTPUT_PATTERN}|${DEPENDENCY_PATH_PATTERN}`;
-const GENERATED_NAME = '(?:^|/)__generated__(?:/|$)|(?:\\.(?:generated|gen|pb)|_pb)\\.[^/]+$';
+const GENERATED_NAME =
+  '(?:^|/)(?:__generated__|generated)(?:/|$)|(?:\\.(?:generated|gen|pb)|_pb)\\.[^/]+$';
 const GENERATED_CANDIDATE = new RegExp(`${ROOT_OUTPUT_PATTERN}|${GENERATED_NAME}`);
 const DEPENDENCY_PATH = new RegExp(DEPENDENCY_PATH_PATTERN);
 
@@ -246,6 +248,7 @@ export function resolveLayout(
     testRoots,
     exclude,
     excludedGlobs,
+    lintIgnoredGlobs: lintIgnoredGlobs(excludedGlobs, generatedFiles),
     runtimeExcludedGlobs: [...excludedGlobs, ...declarationGlobs],
     ...globs,
     hiddenGlobs,
