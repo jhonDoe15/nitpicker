@@ -12,5 +12,8 @@ function isLibraryFile(source: TypeScript.SourceFile): boolean {
 
 export function isOwnMember(member: TypeScript.Symbol): boolean {
   const declarations = member.declarations ?? [];
-  return !declarations.every((declaration) => isLibraryFile(declaration.getSourceFile()));
+  return (
+    declarations.length === 0 ||
+    !declarations.every((declaration) => isLibraryFile(declaration.getSourceFile()))
+  );
 }
