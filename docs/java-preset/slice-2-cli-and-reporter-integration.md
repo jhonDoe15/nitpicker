@@ -124,7 +124,7 @@ Part of the [Java preset guide](../java-preset.md).
 - **Packaging.** The init script moved to `languages/java/gradle/` and `languages/**` is in the npm `files`;
   the packed-contents test and the installed-package test assert that `languages/java/gradle/nitpicker.init.gradle`
   ships.
-- **Tests.** `core/command/java/java-cli.test.mts` drives the CLI with a fake `gradle` (`languages/java/adapters/fixtures/fake-gradle.mjs`),
+- **Tests.** `core/command/java/java-cli.integration.test.mts` drives the CLI with a fake `gradle` (`languages/java/adapters/fixtures/fake-gradle.mjs`),
   and with a fake `mvn` plus a fake JDK (`core/command/java/test-support/`), so it runs without Java:
   pass, new finding in text/JSON/SARIF/JUnit, build failure on head and on base, an exception entry,
   missing binary, `--all`, the same cases for both builds. The Gradle fake runs in the test process: `runFakeGradle({ args, cwd })`
