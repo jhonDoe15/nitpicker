@@ -81,6 +81,7 @@ mod record_scope;
 mod query_rows;
 mod query_text;
 mod react;
+mod react_x;
 mod react_tests;
 mod recursion;
 mod operands;
@@ -486,7 +487,7 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(browser_tests::RULES.iter().map(|name| (*name, browser_tests::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied()).chain(functional::RULES.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(browser_tests::RULES.iter().map(|name| (*name, browser_tests::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(react_x::RULES.iter().map(|name| (*name, react_x::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied()).chain(functional::RULES.iter().copied())
 }
 
 pub struct Selection {
@@ -510,7 +511,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("cypress/") || name.starts_with("playwright/") || name.starts_with("regexp/") || name.starts_with("eslint/") || name.starts_with("functional/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("cypress/") || name.starts_with("playwright/") || name.starts_with("regexp/") || name.starts_with("eslint/") || react_x::RULES.contains(name) || name.starts_with("functional/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 
