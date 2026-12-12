@@ -2174,8 +2174,10 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
   `package$`, so those two rows have no fixture.
 - `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
-  still runs: on commons-lang the engine reports two `PATH_TRAVERSAL_IN` rows at priority 2 that FindSecBugs gives
-  priority 3 (`RuntimeEnvironment`, a path built from a parameter whose callers hand it a constant; #3911).
+  is left out too (#3911). For class files of release 8 or older, javac builds a `+` of strings with a
+  `StringBuilder`, and FindSecBugs then merges the taint of both sides (a constant and a parameter give priority 3,
+  hidden); from release 9 the concatenation is `invokedynamic` and unknown (priority 2). The engine takes the
+  release from `--release` or `--source` (`tests/fixtures/spotbugs/taint_release8`).
   `SqlInjectionDetector` still runs for its patterns that are not on the engine (Hibernate, JDO, Turbine, Vert.x,
   Slick, Anorm and the generic `SQL_INJECTION`; #3912).
 
