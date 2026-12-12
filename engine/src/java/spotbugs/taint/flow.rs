@@ -325,7 +325,8 @@ impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
                 results.into_iter().fold(Value::SAFE, |value, result| value.merge(self.get(result, copy)))
             }
             "binary_expression" => match operator.as_str() {
-                "+" if self.string_plus(node) => if self.folded(node) { Value::SAFE } else { self.joined(node, copy) },
+                "+" if self.string_plus(node) && self.folded(node) => Value::SAFE,
+                "+" if self.string_plus(node) && self.context().resolver.index.source_level >= 9 => self.joined(node, copy),
                 "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<<" | ">>" | ">>>" => {
                     let side = |field: &str| node.child_by_field_name(field).map_or(Value::SAFE, |side| self.get(side, copy));
                     side("left").merge(side("right"))

@@ -9,7 +9,9 @@
 //!   array or number in: HARD_CODE_PASSWORD when one of them is a `char[]`, HARD_CODE_KEY otherwise.
 //!
 //! The other three report HARD_CODE_PASSWORD at priority 2 on the calling method (`named`): a setter for a password,
-//! a map entry whose key names a password, and the passphrase of `JSch.addIdentity`.
+//! a map entry whose key names a password, the passphrase of `JSch.addIdentity`, and a constant compared with a
+//! value named like a password (`equals`).
+mod equals;
 mod fields;
 mod flow;
 mod named;

@@ -4,8 +4,6 @@
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
   "FindNullDeref",
-  "PredictableRandomDetector",
-  "PathTraversalDetector",
   "WeakFilenameUtilsMethodDetector",
   "TapestryEndpointDetector",
   "WicketEndpointDetector",
@@ -17,7 +15,6 @@
   "SqlInjectionDetector",
   "TDesUsageDetector",
   "GoogleApiKeyDetector",
-  "HardcodedPasswordEqualsDetector",
   "KotlinHardcodedPasswordEqualsDetector",
   "StrutsValidatorFormDetector",
   "XssJspDetector",
@@ -57,7 +54,6 @@
   "WicketXssComponentDetector",
   "OverlyPermissiveFilePermissionDetector",
   "SuspiciousCommandDetector",
-  "JschPasswordDetector",
   "ImproperHandlingUnicodeDetector",
   "ModificationAfterValidationDetector",
   "XmlInjectionDetector",
@@ -113,6 +109,5 @@
   "FindInstanceLockOnSharedStaticData",
   "ThrowingExceptions",
   "FindAssertionsWithSideEffects",
-  "FindPublicAttributes",
   "FindArgumentAssertions"
 ]
