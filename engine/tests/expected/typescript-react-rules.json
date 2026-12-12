@@ -540,15 +540,6 @@
   38
  ],
  [
-  "react-effect-needs-dependencies/24-panel.tsx",
-  "nitpicker/react-no-effect-derived-state",
-  6,
-  27,
-  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
-  6,
-  61
- ],
- [
   "react-effect-needs-dependencies/27-panel.tsx",
   "nitpicker/react-effect-needs-dependencies",
   6,
@@ -1240,6 +1231,51 @@
   "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
   1,
   119
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  12,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  12,
+  35
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  12,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  12,
+  58
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  13,
+  17,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  13,
+  45
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  14,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  14,
+  29
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  33,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  33,
+  25
  ],
  [
   "react-no-direct-dom/use-page.ts",
@@ -4354,5 +4390,14 @@
   "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
   1,
   37
+ ],
+ [
+  "react-effect-needs-dependencies/24-panel.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  6,
+  27,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  6,
+  61
  ]
 ]
