@@ -5,6 +5,7 @@ import type { Layout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
 import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
 import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.mts';
+import { siblingImportEntries } from './entries/sibling-entries.mts';
 import {
   compareText,
   hasProjectFile,
@@ -178,6 +179,7 @@ export function withPackageEntries(
       ...listOf(config['entry']),
       ...publishedSourceEntries(projectRoot, layout.sourceRoots),
       ...bundlerEntries(projectRoot),
+      ...siblingImportEntries(projectRoot, layout),
       ...conventionalEntries(layout.sourceRoots),
       ...testFileEntryGlobs(layout),
     ],

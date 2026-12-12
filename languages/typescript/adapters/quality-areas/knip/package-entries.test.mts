@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -225,5 +226,39 @@ describe('application entries', () => {
     });
 
     expect(unusedFiles(root)).toEqual(['src/unused.ts']);
+  });
+});
+
+const SUBPATH_WORKSPACE = {
+  'package.json': { name: 'repo', private: true, workspaces: ['packages/*', 'apps/*'] },
+  'packages/lib/package.json': { name: '@acme/lib', type: 'module', private: true },
+  'packages/lib/fetchUsername.ts':
+    "import { clean } from './text/clean';\nexport const fetchUsername = clean;\n",
+  'packages/lib/text/clean.ts': 'export const clean = (value: string) => value.trim();\n',
+  'packages/lib/hooks/index.ts': 'export const useLib = () => null;\n',
+  'packages/lib/testOnly.ts': "export const testOnly = 'test';\n",
+  'packages/lib/unused.ts': "export const unused = 'unused';\n",
+  'apps/web/package.json': { name: '@acme/web', private: true },
+  'apps/web/page.ts': [
+    "import { fetchUsername } from '@acme/lib/fetchUsername';",
+    "import { useLib } from '@acme/lib/hooks';",
+    'export const page = [fetchUsername, useLib];',
+    '',
+  ].join('\n'),
+  'apps/web/page.test.ts': "import { testOnly } from '@acme/lib/testOnly';\ntestOnly;\n",
+};
+
+describe('a workspace package that siblings import by subpath', () => {
+  it.each([false, true])('counts the files they import as used (git: %s)', (tracked) => {
+    const root = project(SUBPATH_WORKSPACE);
+    if (tracked) {
+      spawnSync('git', ['init', '-q'], { cwd: root });
+      spawnSync('git', ['add', '-A', 'packages', 'apps'], { cwd: root });
+    }
+
+    expect(unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual([
+      'testOnly.ts',
+      'unused.ts',
+    ]);
   });
 });
