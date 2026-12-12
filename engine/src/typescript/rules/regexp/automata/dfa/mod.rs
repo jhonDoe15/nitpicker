@@ -187,23 +187,36 @@ fn merged(out: impl Iterator<Item = ((u32, u32), usize)>) -> Vec<((u32, u32), us
 /// `structurallyEqual` of two minimized DFAs, with refa's walk: transitions compared in order, and a node of the first
 /// DFA met again counts as equal whatever node of the other it meets.
 pub fn structurally_equal(one: &Dfa, other: &Dfa) -> bool {
-    let count = |dfa: &Dfa| dfa.finals.iter().filter(|last| **last).count();
-    if count(one) != count(other) {
-        return false;
-    }
-    let mut visited = vec![false; one.finals.len()];
-    equal_from(one, other, 0, 0, &mut visited)
+    structurally_equal_within(one, other, usize::MAX).unwrap_or(false)
 }
 
-fn equal_from(one: &Dfa, other: &Dfa, left: usize, right: usize, visited: &mut Vec<bool>) -> bool {
+/// `structurallyEqual`, `None` where its walk goes deeper than `depth`: refa recurses, and deep enough JavaScript
+/// runs out of stack, which the plugin catches as an unknown answer at a depth the engine cannot know.
+pub fn structurally_equal_within(one: &Dfa, other: &Dfa, depth: usize) -> Option<bool> {
+    let count = |dfa: &Dfa| dfa.finals.iter().filter(|last| **last).count();
+    if count(one) != count(other) {
+        return Some(false);
+    }
+    let mut visited = vec![false; one.finals.len()];
+    equal_from(one, other, (0, 0), &mut visited, depth)
+}
+
+fn equal_from(one: &Dfa, other: &Dfa, pair: (usize, usize), visited: &mut Vec<bool>, depth: usize) -> Option<bool> {
+    let (left, right) = pair;
     if visited[left] {
-        return true;
+        return Some(true);
+    }
+    if depth == 0 {
+        return None;
     }
     visited[left] = true;
     if one.finals[left] != other.finals[right] || one.out[left].len() != other.out[right].len() {
-        return false;
+        return Some(false);
     }
-    one.out[left].iter().zip(&other.out[right]).all(|((range, to), (other_range, other_to))| {
-        range == other_range && equal_from(one, other, *to, *other_to, visited)
-    })
+    for ((range, to), (other_range, other_to)) in one.out[left].iter().zip(&other.out[right]) {
+        if range != other_range || !equal_from(one, other, (*to, *other_to), visited, depth - 1)? {
+            return Some(false);
+        }
+    }
+    Some(true)
 }
