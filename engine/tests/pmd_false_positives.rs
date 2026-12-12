@@ -85,3 +85,9 @@ fn loose_coupling_reports_jdk_collections_only() {
 fn proper_class_loader_only_in_container_code_and_not_in_identity_checks() {
     assert_eq!(lines("class-loader", "UseProperClassLoader"), ["Web.java:3"]);
 }
+
+#[test]
+fn unused_formal_parameter_skips_overridable_no_op_hooks() {
+    let expected = ["Hooks.java:20", "Hooks.java:22", "Hooks.java:25", "Hooks.java:27", "Hooks.java:33"];
+    assert_eq!(lines("hooks", "UnusedFormalParameter"), expected);
+}
