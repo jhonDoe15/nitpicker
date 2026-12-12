@@ -1,0 +1,86 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { TSRS_VERSION } from '../../../adapters/typed-engine/compiler-binary.mts';
+import type { AnalyzerBody } from '../typed/analyzer-types.mts';
+import { applyCompilerVersion } from './compiler-version.mts';
+
+const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-compiler-version-'));
+const binary = path.join(root, 'tsrs');
+writeFileSync(binary, 'tsrs');
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function analyzer(
+  name: string,
+  { packaged = true, versioned = true }: { packaged?: boolean; versioned?: boolean } = {},
+): AnalyzerBody {
+  return {
+    name,
+    ...(packaged ? { policyFromPackage: true } : {}),
+    ...(versioned ? { resolveVersion: () => `${name}@1` } : {}),
+    createInvocation: () => ({ args: [] }),
+  };
+}
+
+function versionsOf(
+  analyzers: readonly AnalyzerBody[],
+  policy: unknown,
+  environment: Readonly<Record<string, string>> = {},
+): unknown[] {
+  return applyCompilerVersion(analyzers, policy, environment).map(({ resolveVersion }) =>
+    resolveVersion?.('.'),
+  );
+}
+
+const tsrs = { tools: { typescript: { compiler: 'tsrs' } } };
+
+describe('the compiler part of analyzer versions', () => {
+  it('names the tsrs build in the versions of the checks that ask the compiler', () => {
+    const analyzers = [
+      analyzer('typescript-typecheck'),
+      analyzer('custom-rules', { packaged: false }),
+    ];
+
+    expect(versionsOf(analyzers, tsrs)).toEqual([
+      `typescript-typecheck@1;tsrs@${TSRS_VERSION}`,
+      `custom-rules@1;tsrs@${TSRS_VERSION}`,
+    ]);
+    expect(versionsOf(analyzers, {})).toEqual(['typescript-typecheck@1', 'custom-rules@1']);
+  });
+
+  it('names the TSRS_BINARY file when that is set, so another build reruns the checks', () => {
+    const [version] = versionsOf([analyzer('structure')], tsrs, { TSRS_BINARY: binary });
+
+    expect(String(version)).toContain(`structure@1;TSRS_BINARY=${binary}@4:`);
+  });
+
+  it('leaves tsgo runs, test runs and other languages alone', () => {
+    const analyzers = [
+      analyzer('structure'),
+      analyzer('coverage'),
+      analyzer('prettier-format'),
+      analyzer('pmd', { packaged: false }),
+      analyzer('eslint-lint', { versioned: false }),
+    ];
+    const tsgo = { tools: { typescript: { compiler: 'tsgo' } } };
+
+    expect(versionsOf(analyzers, tsgo)).toEqual([
+      'structure@1',
+      'coverage@1',
+      'prettier-format@1',
+      'pmd@1',
+      undefined,
+    ]);
+    expect(versionsOf(analyzers, tsrs)).toEqual([
+      `structure@1;tsrs@${TSRS_VERSION}`,
+      'coverage@1',
+      'prettier-format@1',
+      'pmd@1',
+      undefined,
+    ]);
+  });
+});

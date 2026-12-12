@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
@@ -10,7 +10,7 @@ import type { ToolOptions } from '../../../../core/tooling/typed/tool-types.mts'
 import { isFile } from '../../../../shared/filesystem.mts';
 import { readHeadPolicyFile } from '../../../../shared/head-policy.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
-import { fieldOf, textsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
 export type TypeScriptCompiler = 'tsgo' | 'tsrs';
 
@@ -30,9 +30,17 @@ export type CompilerRoots = {
   readonly environment?: Environment;
 };
 
+export function compilerSetting(policy: unknown): TypeScriptCompiler | undefined {
+  const named = fieldOf(fieldOf(fieldOf(policy, 'tools'), 'typescript'), 'compiler');
+  return named === 'tsrs' || named === 'tsgo' ? named : undefined;
+}
+
+export function compilerOf(policy: unknown): TypeScriptCompiler {
+  return compilerSetting(policy) ?? 'tsgo';
+}
+
 export function configuredCompiler(environment: Environment): TypeScriptCompiler {
-  const tools = fieldOf(readHeadPolicyFile(environment), 'tools');
-  return fieldOf(fieldOf(tools, 'typescript'), 'compiler') === 'tsrs' ? 'tsrs' : 'tsgo';
+  return compilerOf(readHeadPolicyFile(environment));
 }
 
 function installedApiRoot(tool: ToolOptions | undefined): string | undefined {
@@ -62,15 +70,32 @@ export function tsrsPlatformPackage(platform: string = process.platform): string
   return `@tsrs/${platform}-${process.arch}${libcSuffix(platform)}`;
 }
 
-function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+function overrideOf(environment: Environment): string | undefined {
   const override = environment[TSRS_OVERRIDE];
-  if (override !== undefined && override !== '') {
+  return override === undefined || override === '' ? undefined : override;
+}
+
+function tsrsCompilerPath(searchFrom: string, environment: Environment): string | undefined {
+  const override = overrideOf(environment);
+  if (override !== undefined) {
     return isFile(override) ? override : undefined;
   }
   const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
   return manifest === undefined
     ? undefined
     : installedIn(path.dirname(realpathSync(manifest)), tsrsPlatformPackage(), TSRS_EXECUTABLE);
+}
+
+export function tsrsBuild(environment: Environment, searchFrom: string = PACKAGE_ROOT): string {
+  const override = overrideOf(environment);
+  if (override !== undefined) {
+    const stats = statSync(override, { throwIfNoEntry: false });
+    return `${TSRS_OVERRIDE}=${override}@${stats?.size ?? 0}:${stats?.mtimeMs ?? 0}`;
+  }
+  const manifest = installedIn(searchFrom, TSRS_PACKAGE, 'package.json');
+  const parsed: unknown =
+    manifest === undefined ? undefined : JSON.parse(readFileSync(manifest, 'utf8'));
+  return `tsrs@${manifest === undefined ? 'missing' : textOf(fieldOf(parsed, 'version'))}`;
 }
 
 function tsrsCompilerFor(roots: CompilerRoots): string | undefined {
