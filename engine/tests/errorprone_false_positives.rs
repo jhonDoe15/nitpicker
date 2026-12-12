@@ -268,3 +268,54 @@ class T {
 fn java_util_date_skips_dates_handed_to_date_parameters() {
     assert_eq!(lines("JavaUtilDate", &[("e/T.java", DATES)], &[]), vec![14, 15, 16, 17, 20, 21]);
 }
+
+const MOCKITO: &str = "package org.mockito;
+
+public class Mockito {
+  public static <T> T mock(Class<T> type) { return null; }
+}
+";
+
+const MOCKS: &str = "package e;
+
+import static org.mockito.Mockito.mock;
+
+class ServiceTest {
+  static class Service { int value() { return 1; } }
+
+  Service svc;
+  Service only;
+
+  void a() {
+    svc = mock(Service.class);
+    only = mock(Service.class);
+  }
+
+  void b() {
+    svc = new Service();
+    svc.value();
+    only.value();
+  }
+
+  void c() {
+    svc = null;
+    only = null;
+  }
+
+  Service early = new Service();
+
+  void setUp() {
+    early = mock(Service.class);
+  }
+
+  void d() {
+    early.value();
+  }
+}
+";
+
+#[test]
+fn direct_invocation_on_mock_skips_fields_also_assigned_real_objects() {
+    let files = [("org/mockito/Mockito.java", MOCKITO), ("e/ServiceTest.java", MOCKS)];
+    assert_eq!(lines("DirectInvocationOnMock", &files, &[]), vec![19, 34]);
+}
