@@ -9,7 +9,11 @@ import {
   serveLedger,
   startMemoryBroker,
 } from './memory-broker.mts';
-import { type BrokerSocket, brokerSemaphore, sharedMemoryOf } from '../../../../shared/processes/memory/memory-lease.mts';
+import {
+  type BrokerSocket,
+  brokerSemaphore,
+  sharedMemoryOf,
+} from '../../../../shared/processes/memory/memory-lease.mts';
 import { createWeightedSemaphore } from '../capacity.mts';
 import { runTaskGraph } from '../graph/task-graph.mts';
 import { task } from '../test-support/analyzer-task.mts';
