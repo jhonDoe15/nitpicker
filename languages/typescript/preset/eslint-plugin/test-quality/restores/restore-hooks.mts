@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { ancestorsOf } from '../rules/typed/node-views.mts';
+import { ancestorsOf } from '../../rules/typed/node-views.mts';
 
 const RESTORING_HOOKS = new Set(['afterEach', 'afterAll', 'after', 'onTestFinished']);
 const RESTORE_CALL_HOOKS = new Set([...RESTORING_HOOKS, 'beforeEach']);
