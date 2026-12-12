@@ -1,0 +1,126 @@
+//! `unchecked`: what javac reports as unchecked casts, varargs of a type that is not reifiable, and unchecked
+//! conversions and calls. The engine reports the casts and the varargs it can decide (`casts`, `varargs`). Every other
+//! unchecked warning needs a value of a raw type, a raw type written in the file, or a class that inherits from a raw
+//! type; `gate` hands the file back to javac when any of those can be there, or when a type it would need is not known.
+mod casts;
+mod gate;
+mod uses;
+mod values;
+mod varargs;
+
+use super::Lint;
+use super::cast::{generic_outer, unknown};
+use crate::java::types::model::Type;
+use crate::java::types::scope::Resolver;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use tree_sitter::Node;
+
+pub const UNCHECKED: &str = "unchecked";
+
+/// The rule's view of a file: the lint state and a resolver that keeps type variables.
+pub struct Unchecked<'a, 'r> {
+    pub lint: &'a Lint<'a>,
+    pub resolver: &'a Resolver<'r>,
+    inherits: RefCell<HashMap<String, bool>>,
+}
+
+pub fn check(lint: &Lint) {
+    let resolver = lint.resolver.printing();
+    let unchecked = Unchecked { lint, resolver: &resolver, inherits: RefCell::new(HashMap::new()) };
+    varargs::declarations(&unchecked);
+    casts::check(&unchecked);
+    varargs::calls(&unchecked);
+    varargs::implicit(&unchecked);
+    gate::check(&unchecked);
+}
+
+impl Unchecked<'_, '_> {
+    pub fn hand_back(&self, node: Node, why: &str) {
+        self.lint.hand_back(&[UNCHECKED], node, why);
+    }
+
+    pub fn handed(&self) -> bool {
+        self.lint.handed(UNCHECKED)
+    }
+
+    /// A type the engine knows in full: every class named, no intersection, no inner class of a generic class.
+    pub fn known(&self, kind: &Type) -> bool {
+        !unknown(kind) && !generic_outer(self.lint, kind) && self.named(kind)
+    }
+
+    fn named(&self, kind: &Type) -> bool {
+        match kind {
+            Type::Class(name, arguments) => self.lint.index.get(name).is_some() && arguments.iter().all(|argument| self.named(argument)),
+            Type::Array(element) | Type::Bounded(_, element) => self.named(element),
+            _ => true,
+        }
+    }
+
+    /// Holds a raw type anywhere: at the top, in a type argument, as an array element or a wildcard bound.
+    pub fn holds_raw(&self, kind: &Type) -> bool {
+        match kind {
+            Type::Class(name, arguments) => (arguments.is_empty() && self.lint.index.generic(name)) || arguments.iter().any(|argument| self.holds_raw(argument)),
+            Type::Array(element) | Type::Bounded(_, element) => self.holds_raw(element),
+            _ => false,
+        }
+    }
+
+    /// Whether a value of this type is fine for the gate: known, with no raw type in it, and no class that inherits
+    /// from a raw type at its top.
+    pub fn clean(&self, kind: &Type) -> bool {
+        self.known(kind) && !self.holds_raw(kind) && !self.top_inherits_raw(kind)
+    }
+
+    pub fn top_inherits_raw(&self, kind: &Type) -> bool {
+        match kind {
+            Type::Class(name, _) => self.inherits_raw(name),
+            Type::Array(element) => self.top_inherits_raw(element),
+            _ => false,
+        }
+    }
+
+    /// The class, or a class it extends or implements, names a raw type among its supertypes, or a supertype is not
+    /// known: members reached through it can then be unchecked.
+    pub fn inherits_raw(&self, class: &str) -> bool {
+        if let Some(known) = self.inherits.borrow().get(class) {
+            return *known;
+        }
+        let index = self.lint.index;
+        let lineage = index.lineage(class);
+        let found = !index.complete(class)
+            || std::iter::once(class).chain(lineage.iter().map(String::as_str)).any(|name| {
+                index.get(name).is_none_or(|info| info.generic_supers.iter().any(|kind| self.holds_raw(kind)))
+            });
+        self.inherits.borrow_mut().insert(class.to_string(), found);
+        found
+    }
+}
+
+/// javac's reifiable types: primitives, classes with no type arguments or only `?`, and arrays of those.
+pub fn reifiable(kind: &Type) -> bool {
+    match kind {
+        Type::Primitive(_) | Type::Null => true,
+        Type::Class(_, arguments) => arguments.iter().all(unbounded),
+        Type::Array(element) => reifiable(element),
+        Type::Variable(_) | Type::Wildcard | Type::Bounded(..) => false,
+    }
+}
+
+/// `?`, or `? extends Object`, which javac takes as the same.
+pub fn unbounded(argument: &Type) -> bool {
+    match argument {
+        Type::Wildcard => true,
+        Type::Bounded(false, bound) => matches!(bound.as_ref(), Type::Class(name, arguments) if name == crate::java::types::model::OBJECT && arguments.is_empty()),
+        _ => false,
+    }
+}
+
+/// Whether the modifiers of a declaration carry `@SafeVarargs`.
+pub fn safe_varargs(lint: &Lint, declaration: Node) -> bool {
+    let Some(modifiers) = crate::engine::source::children(declaration).into_iter().find(|part| part.kind() == "modifiers") else { return false };
+    crate::engine::source::children(modifiers).into_iter().any(|part| {
+        matches!(part.kind(), "marker_annotation" | "annotation")
+            && part.child_by_field_name("name").is_some_and(|name| matches!(lint.file.text_of(name), "SafeVarargs" | "java.lang.SafeVarargs"))
+    })
+}

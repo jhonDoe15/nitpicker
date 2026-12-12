@@ -2,9 +2,13 @@
 
 Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 
-The React scope turns on when `react` is in the analyzed project's `dependencies` or
-`devDependencies` (a peer dependency alone does not count), or when `nitpicker.config.json` sets
+The React scope turns on when `react` is in the analyzed project's `dependencies`,
+`devDependencies`, `peerDependencies` or `optionalDependencies` (so a component library that only
+declares React as a peer gets the React rules and PascalCase components), or when `nitpicker.config.json` sets
 `"react": { "enabled": true }`; `"enabled": false` turns it off whatever `package.json` says. A
+published package (not `private`) that declares `react` in `peerDependencies` is checked against the
+lowest React major its range admits, not the installed one, so rules that only apply from React 19
+(`no-forward-ref`, `no-context-provider`) stay off while it still supports React 18. A
 project without React gets none of the rules below and no change to the rules above. The scope covers
 production source under the source roots (every extension the preset lints, `.jsx` included); the test rules at the
 end of this list cover test files. Each rule names the allowed form in its message and, where it can flag legitimate code, says
