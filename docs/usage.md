@@ -3585,7 +3585,8 @@ own tools do:
   the source and test roots are context only: their own diagnostics are not reported. Because `noEmit`
   is set, `.js` files that the project's tsconfig includes no longer fail with TS5055; they get the
   JavaScript lint rules, `no-var` and `prefer-const` among them, and the type-aware `no-unsafe-*`,
-  `restrict-plus-operands` and `restrict-template-expressions` rules (these seven run on a
+  `restrict-plus-operands` and `restrict-template-expressions` rules (these seven, and
+  `no-unnecessary-condition`, which reads the same inferred types, run on a
   JavaScript file only where the tsconfig that covers it sets `checkJs`: without it most values in
   the file are `any` and the rules would only report missing types), so code a change adds to an
   existing `.js` file is held to the types it can see. A new `.js`, `.mjs`, `.cjs` or `.jsx` file
