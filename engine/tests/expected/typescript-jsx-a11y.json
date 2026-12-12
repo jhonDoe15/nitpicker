@@ -2979,6 +2979,141 @@
   7
  ],
  [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  10,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  10,
+  27
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  12,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  12,
+  29
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  13,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  13,
+  64
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  14,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  14,
+  75
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  15,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  15,
+  80
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  8,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  8,
+  51
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  9,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  9,
+  48
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  10,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  10,
+  27
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  11,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  11,
+  38
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  12,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  12,
+  29
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  13,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  13,
+  64
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  14,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  14,
+  75
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  15,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  15,
+  80
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  8,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  8,
+  51
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  9,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  9,
+  48
+ ],
+ [
   "forms.tsx",
   "jsx-a11y/autocomplete-valid",
   23,

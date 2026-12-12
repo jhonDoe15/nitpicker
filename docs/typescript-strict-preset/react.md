@@ -595,6 +595,13 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
 - `jsx-a11y/control-has-associated-label` ignores `<td>`: a table cell is not a control. A spacer
   cell, or one whose text sits deeper than the rule looks, was reported as an unlabelled control.
   `<th>` and `<button type="button"><svg /></button>` are still reported.
+- `jsx-a11y/click-events-have-key-events` and `jsx-a11y/no-static-element-interactions` leave an
+  element alone when each of its handlers only stops the event or moves focus through a ref:
+  `<div onClick={(event) => event.stopPropagation()}>` around a menu, or
+  `<div onClick={() => inputRef.current?.focus()}>` around the input a keyboard user reaches
+  directly. The handler may be inline, a local function or a `const` set to one (or to a
+  `useCallback` of one). A handler that does anything else, `<div onClick={() => save()}>`, is still
+  reported.
 
 ## Vite, Next.js and other framework conventions
 

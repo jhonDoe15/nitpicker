@@ -5,6 +5,7 @@ use super::Tag;
 use crate::typescript::rules::jsx_a11y::data::tables;
 use crate::typescript::rules::jsx_a11y::props::extract::text_of;
 use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
+use crate::typescript::rules::jsx_a11y::props::inert::is_inert_handler;
 use crate::typescript::rules::jsx_a11y::props::{get_prop, has_any_prop, has_prop, literal_prop_value, prop_name, prop_value};
 use crate::typescript::rules::jsx_a11y::traits::elements::{is_interactive_element, is_non_interactive_element};
 use crate::typescript::rules::jsx_a11y::traits::roles::{
@@ -104,6 +105,9 @@ fn click_keys(run: &mut Run, tag: &Tag) -> Checked {
     if !tag.is_dom()? || is_hidden(kind, attributes)? || is_presentation_role(attributes)? || is_interactive_element(kind, attributes)? {
         return Ok(());
     }
+    if is_inert_handler(run.scopes(), get_prop(attributes, "onClick")?) {
+        return Ok(());
+    }
     if !has_any_prop(attributes, &["onkeydown", "onkeyup", "onkeypress"])? {
         let message = "Visible, non-interactive elements with click handlers must have at least one keyboard listener.";
         run.report("jsx-a11y/click-events-have-key-events", tag.node, message.into());
@@ -136,6 +140,17 @@ fn mouse_keys(run: &mut Run, tag: &Tag) -> Checked {
         }
     }
     Ok(())
+}
+
+/// Whether every handler of the list the element has only stops the event or moves focus through a ref.
+fn all_inert(run: &Run, attributes: &[Node], handlers: &[&str]) -> Result<bool, Unsure> {
+    for handler in handlers {
+        let prop = get_prop(attributes, handler)?;
+        if prop.is_some() && !is_inert_handler(run.scopes(), prop) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn has_handler(attributes: &[Node], handlers: &[&str]) -> Result<bool, Unsure> {
@@ -189,6 +204,7 @@ fn static_handlers(run: &mut Run, tag: &Tag) -> Checked {
         || is_non_interactive_role(kind, attributes)?
         || is_abstract_role(kind, attributes)?
         || is_non_literal(attributes, "role")?
+        || all_inert(run, attributes, &STATIC_HANDLERS)?
     {
         return Ok(());
     }
