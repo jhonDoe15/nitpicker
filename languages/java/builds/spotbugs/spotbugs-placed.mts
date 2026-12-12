@@ -90,6 +90,10 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Predictable pseudorandom number generator',
     levels: { 2: WARNING },
   },
+  PREDICTABLE_RANDOM_SCALA: {
+    text: 'Predictable pseudorandom number generator (Scala)',
+    levels: { 2: WARNING },
+  },
   WMI_WRONG_MAP_ITERATOR: {
     text: 'Inefficient use of keySet iterator instead of entrySet iterator',
     levels: { 2: NOTE },
@@ -218,6 +222,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Primitive field is public',
     levels: { 2: NOTE },
   },
+  PA_PUBLIC_ARRAY_ATTRIBUTE: { text: 'Array-type field is public', levels: { 2: NOTE } },
   SS_SHOULD_BE_STATIC: {
     text: 'Unread field: should this field be static?',
     levels: { 2: NOTE },
