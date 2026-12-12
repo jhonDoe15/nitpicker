@@ -48,10 +48,16 @@ describe('requests for plugin rules on the engine', () => {
     const typedRules = [...typedSource.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
-    const plainSource = ['dom.rs', 'index_key.rs', 'missing_key/mod.rs']
-      .map((file) => readFileSync(new URL(`react_x/${file}`, rules), 'utf8'))
+    const plainSource = [
+      'react_x/dom.rs',
+      'react_x/index_key.rs',
+      'react_x/missing_key/mod.rs',
+      'react_hooks/rules_of_hooks/mod.rs',
+      'react_hooks/exhaustive_deps/mod.rs',
+    ]
+      .map((file) => readFileSync(new URL(file, rules), 'utf8'))
       .join('\n');
-    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom)\/[^"]+)"/gu)].map(
+    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom|hooks)\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
 

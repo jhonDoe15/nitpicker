@@ -42,6 +42,8 @@ export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-dom/no-dangerously-set-innerhtml',
   'react-dom/no-missing-button-type',
   'react-dom/no-unsafe-target-blank',
+  'react-hooks/exhaustive-deps',
+  'react-hooks/rules-of-hooks',
   'react-x/no-array-index-key',
   'react-x/no-missing-key',
 ]);
