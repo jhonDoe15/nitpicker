@@ -584,6 +584,18 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   that adopts an icon package does not report every old svg. Existing files are baselined by path. A
   new icon or illustration that is a design decision needs an exception for the file.
 
+## Known differences from the original rules
+
+The maintainers decided in #3900 that a rule is hardened against false positives even where it then
+reports less than the plugin it comes from. These are the places where the preset reports less than
+the original rule, each with a fixture for the left-out shape and one for the case that is still
+reported (`engine/tests/fixtures/`, and the rows the plugin reports that the engine leaves out in
+`engine/tests/expected/*-differences.json`):
+
+- `jsx-a11y/control-has-associated-label` ignores `<td>`: a table cell is not a control. A spacer
+  cell, or one whose text sits deeper than the rule looks, was reported as an unlabelled control.
+  `<th>` and `<button type="button"><svg /></button>` are still reported.
+
 ## Vite, Next.js and other framework conventions
 
 - **App entry.** The file that mounts the app runs work at import time on purpose. When
