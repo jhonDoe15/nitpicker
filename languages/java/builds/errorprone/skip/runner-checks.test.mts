@@ -82,4 +82,12 @@ describe('hasCheckPlugins', () => {
     expect(hasCheckPlugins(['-processorpath', path.join(root, 'own')])).toBe(true);
     expect(hasCheckPlugins([])).toBe(false);
   });
+
+  it('skips a pom.xml on the processor path, which javac leaves out', () => {
+    const root = projectWith({ 'module/pom.xml': '<project/>' });
+    const pom = path.join(root, 'module', 'pom.xml');
+
+    expect(hasCheckPlugins(['-processorpath', pom])).toBe(false);
+    expect(immutableInReach(['-classpath', pom], [])).toBe(false);
+  });
 });
