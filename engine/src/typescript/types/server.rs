@@ -81,8 +81,9 @@ pub struct Server {
     read: HashMap<String, Option<Stamp>>,
     /// When the last project began to load: a file written after that may have been read before the write.
     loading_since: std::time::SystemTime,
-    /// The symbols the server sent, for the questions that name them.
-    references: References,
+    /// The symbols the server sent for the project loaded last, for the questions that name them. A server that
+    /// answers the calls of a whole run would hold every symbol of every project it loaded if they were kept.
+    pub(crate) references: References,
     /// The project of the questions, for symbols that belong to the snapshot rather than a file.
     project: u64,
 }
@@ -158,6 +159,7 @@ impl Server {
 
     fn load(&mut self, tsconfig: &str) -> Result<Project, String> {
         self.loading_since = std::time::SystemTime::now();
+        self.references.forget();
         if self.opened.as_deref() == Some(tsconfig) {
             self.update(json!({ "closeProjects": [tsconfig] }))?;
             self.opened = None;
