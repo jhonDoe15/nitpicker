@@ -12,19 +12,22 @@ mod utils;
 use super::Context;
 use super::support::scope::Scopes;
 use super::support::view::Node;
-use checks::{access, awaits, debug_act, queries, user_events};
+use checks::{access, awaits, debug_act, queries, user_events, waits};
 use detect::Detection;
 use std::sync::OnceLock;
 
-pub const RULES: [&str; 12] = [
+pub const RULES: [&str; 15] = [
     "testing-library/await-async-events",
     "testing-library/await-async-queries",
     "testing-library/await-async-utils",
     "testing-library/no-debugging-utils",
+    "testing-library/no-global-regexp-flag-in-query",
     "testing-library/no-manual-cleanup",
     "testing-library/no-node-access",
     "testing-library/no-test-id-queries",
     "testing-library/no-unnecessary-act",
+    "testing-library/no-wait-for-side-effects",
+    "testing-library/no-wait-for-snapshot",
     "testing-library/prefer-presence-queries",
     "testing-library/prefer-screen-queries",
     "testing-library/prefer-user-event",
@@ -89,6 +92,7 @@ struct Walk<'s, 'a, 'v> {
     debugging: debug_act::Debugging<'v>,
     act: debug_act::Act,
     screen: queries::Screen,
+    global_flag: queries::GlobalFlag,
     user_event: user_events::PreferUserEvent,
     setup: user_events::PreferSetup,
     named_import: Option<user_events::NamedImport>,
@@ -105,6 +109,7 @@ impl<'v> Walk<'_, '_, 'v> {
                 self.async_utils.declarator(node);
                 self.debugging.declarator(node, &tools);
                 self.screen.declarator(node, &tools);
+                self.global_flag.declarator(node);
                 self.user_event.declarator(node, &tools);
                 self.setup.declarator(node);
             }
@@ -115,6 +120,7 @@ impl<'v> Walk<'_, '_, 'v> {
                 self.events.identifier(node, &mut tools);
                 queries::presence(node, &mut tools);
                 self.user_event.identifier(node, &mut tools);
+                waits::snapshot(node, &mut tools);
             }
             "CallExpression" => {
                 self.async_queries.call(node, &mut tools);
@@ -123,6 +129,7 @@ impl<'v> Walk<'_, '_, 'v> {
                 access::event_on_query(node, &mut tools);
                 queries::test_id(node, &mut tools);
                 self.screen.call(node, &mut tools);
+                self.global_flag.call(node, &mut tools);
                 self.setup.call(node, &mut tools);
                 if nodes::is_kind(parent, "VariableDeclarator") {
                     self.act.register(node, &tools);
@@ -131,15 +138,26 @@ impl<'v> Walk<'_, '_, 'v> {
                 if let Some(call) = outer.filter(|outer| outer.is("CallExpression")) {
                     self.act.implicit_return(node, call, &mut tools);
                 }
+                Self::implicit_return(node, &mut tools);
             }
             "BlockStatement" => {
                 let function = parent.filter(|parent| matches!(parent.kind(), "ArrowFunctionExpression" | "FunctionExpression"));
                 let call = function.and_then(|function| function.parent()).filter(|call| call.is("CallExpression"));
                 if let (Some(function), Some(call)) = (function, call) {
                     self.act.block(node, function, call, &mut tools);
+                    waits::block(node, function, &mut tools);
                 }
             }
+            "AssignmentExpression" | "SequenceExpression" => Self::implicit_return(node, &mut tools),
             _ => {}
+        }
+    }
+
+    /// `CallExpression > ArrowFunctionExpression > (CallExpression | AssignmentExpression | SequenceExpression)`.
+    fn implicit_return<'t>(node: Node<'v>, tools: &mut Tools<'t, '_, 'v>) {
+        let arrow = node.parent().filter(|parent| parent.is("ArrowFunctionExpression"));
+        if let Some(arrow) = arrow.filter(|arrow| nodes::is_kind(arrow.parent(), "CallExpression")) {
+            waits::implicit_return(node, arrow, tools);
         }
     }
 
@@ -161,7 +179,9 @@ impl<'v> Walk<'_, '_, 'v> {
 
     fn visit(&mut self, node: Node<'v>) {
         self.enter(node);
-        for child in node.children() {
+        let mut children = node.children();
+        children.sort_by_key(Node::start);
+        for child in children {
             self.visit(child);
         }
     }
@@ -194,6 +214,7 @@ pub fn check(context: &mut Context) {
         debugging: Default::default(),
         act: Default::default(),
         screen: Default::default(),
+        global_flag: Default::default(),
         user_event: Default::default(),
         setup: Default::default(),
         named_import: user_events::NamedImport::of(view.program()).filter(|_| !UPSTREAM_ONLY.get().copied().unwrap_or(false)),
