@@ -69,3 +69,12 @@ legacy method does not take its base.
   (`src/test`, `src/integrationTest`, ...): with `wildcard`, only star findings on a
   `import static` line of a test file are dropped, and the ban stays everywhere else. Pin either in
   `conventions` (see [Configuration](../usage.md#configuration)).
+
+## Known differences from Checkstyle
+
+The maintainers decided in #3900 that a rule is hardened against false positives even where its result then
+differs from the original tool's:
+
+- **A Javadoc parse error is reported once.** Checkstyle reports a comment its Javadoc parser rejects once for
+  every check that reads the parsed comment (up to ten rules at the same line). `ingestCheckstyle` keeps one row
+  per file, line and message, preferring a check from the Javadoc package, so the comment gives one finding.
