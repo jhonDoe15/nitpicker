@@ -3755,6 +3755,11 @@ also when knip cannot load the bundler config itself. Such a file that nothing r
 as unused; this is a known difference from knip
 ([#3784](https://github.com/jhonDoe15/nitpicker/issues/3784)).
 
+In a workspace, a file that another workspace package imports by a subpath of this package's name
+(`@acme/lib/fetchUsername` from `apps/web`, outside its tests) is an entry of this package's run, since
+the run of one package does not see the code of the others. Its exports all count as used, where knip
+analysing the whole workspace at once would still report the ones nobody imports.
+
 Tests, stories, `__mocks__` folders and test setup files (`setupTests.ts`, `jest.setup.ts` and the like) are
 entries too, matched by the layout's test patterns, so a file that only they use is not an unused file
 (the test-only export check still reports it). knip finds tests only through the plugin of a test runner
