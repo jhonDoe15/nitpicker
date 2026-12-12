@@ -140,3 +140,44 @@ class Block {
 fn explicit_array_for_varargs_skips_calls_the_unrolled_fix_would_break() {
     assert_eq!(lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]), vec![17, 19, 20, 21, 22, 23]);
 }
+
+const BUFFERS: &str = "package e;
+
+import java.nio.ByteBuffer;
+
+class T {
+  static ByteBuffer source = ByteBuffer.allocateDirect(8);
+  static ByteBuffer buffer(String v) { return ByteBuffer.wrap(v.getBytes()); }
+  static ByteBuffer make() { return source.slice(); }
+  static final ByteBuffer KEY = buffer(\"k\");
+  static final ByteBuffer OTHER = make();
+
+  byte[] raw() { return KEY.array(); }
+  byte[] other() { return OTHER.array(); }
+  byte[] param(ByteBuffer b) { return b.array(); }
+
+  private static ByteBuffer wrapped() { return ByteBuffer.wrap(new byte[1]); }
+  static ByteBuffer view() { return ByteBuffer.wrap(new byte[1]).asReadOnlyBuffer(); }
+  static final ByteBuffer VIEW = view();
+  byte[] viewed() { return VIEW.array(); }
+}
+
+class U extends Base {
+  static final ByteBuffer INHERITED = wrapped();
+  byte[] inherited() { return INHERITED.array(); }
+}
+";
+
+const BASE: &str = "package e;
+
+import java.nio.ByteBuffer;
+
+class Base {
+  static ByteBuffer wrapped() { return ByteBuffer.allocateDirect(4); }
+}
+";
+
+#[test]
+fn byte_buffer_backing_array_follows_one_same_file_helper() {
+    assert_eq!(lines("ByteBufferBackingArray", &[("e/T.java", BUFFERS), ("e/Base.java", BASE)], &[]), vec![13, 14, 19, 24]);
+}

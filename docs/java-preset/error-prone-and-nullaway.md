@@ -847,6 +847,9 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
   `null` (unrolled, it passes a null array) and a lone element that is itself an array
   (`invoke(null, new Object[] { args })`).
+- `ByteBufferBackingArray` (#3884): a buffer initialized by a call to a `static` or `private` method of the class
+  around the call, with as many parameters as the call has arguments, whose every `return` wraps or allocates a
+  buffer (not a read-only view) counts as wrapped; one level only.
 
 ## Checks spared in annotated classes
 
