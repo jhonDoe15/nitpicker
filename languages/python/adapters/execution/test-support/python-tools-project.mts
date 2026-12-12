@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import path from 'node:path';
 import { fieldOf, parseJson, textOf, textsOf } from '../../../../../shared/values/readers.mts';
 import { createRootTracker } from '../environments/base/test-support/temporary-projects.mts';
-import { installFakeToolchain } from '../../test-support/fake-toolchain.mts';
+import { installFakeToolchain, spawnFakeToolsAsText } from '../../test-support/fake-toolchain.mts';
 import { createToolContext, type ToolContext } from '../../test-support/typed/tool-context.mts';
 import { UNTESTABLE_LINES } from '../../configuration/coverage-config/python-coverage-config.mts';
 
@@ -102,6 +102,7 @@ export function contextFor(
       settings,
       reportRoot,
       exclude,
+      spawn: spawnFakeToolsAsText,
     }),
     reportRoot,
   };
@@ -120,6 +121,7 @@ export function contextWithConventions(
       reportRoot,
       conventions,
       toolPrecedence,
+      spawn: spawnFakeToolsAsText,
     }),
     reportRoot,
   };
