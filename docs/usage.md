@@ -4475,6 +4475,12 @@ that is correct once another error is fixed or that only matters to a build that
   TS4050, TS4053, TS4058, TS4061, TS4068, TS4071, TS4076, TS4095, TS4098 and TS4108) is not reported. These errors depend on how the packages are
   installed and only matter to a build that writes `.d.ts` files; nitpicker never emits. Other
   declaration errors, such as those of `isolatedDeclarations`, stay reported.
+- A file outside the project's `rootDir` (TS6059) is not reported: `rootDir` only steers where
+  emitted files go, and the test and tool files that put such files in the check come from
+  nitpicker's include list, which `tsc -p` on the project's own config never sees. `rootDir` and
+  `outDir` stay set, because module resolution maps a package's `exports` that point at the build
+  output back to the sources through them; the generated config unsets `composite` and
+  `tsBuildInfoFile`.
 
 Config diagnostics, such as a removed or unknown compiler option, are reported against the
 project's own config, the one nitpicker's type check config extends (`tsconfig.json`,
