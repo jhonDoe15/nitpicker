@@ -146,6 +146,67 @@ describe('foreign keys without an index in migrations', () => {
     ).toEqual([]);
   });
 
+  it('leaves a foreign key whose table, column or constraint a later migration drops or renames', () => {
+    const prisma = 'prisma/migrations';
+    const findings = check({
+      [`${prisma}/20230101000000_init/migration.sql`]: [
+        'CREATE TABLE "Item" ("id" INT PRIMARY KEY, "ownerId" INT, "shopId" INT, "tagId" INT, "boxId" INT);',
+        'ALTER TABLE "Item" ADD COLUMN "teamId" INT REFERENCES "Team"("id");',
+        'ALTER TABLE "Item" ADD CONSTRAINT "Item_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "Owner"("id");',
+        'ALTER TABLE "Item" ADD CONSTRAINT "Item_shopId_fkey" FOREIGN KEY ("shopId") REFERENCES "Shop"("id");',
+        'ALTER TABLE "Item" ADD CONSTRAINT "Item_tagId_fkey" FOREIGN KEY ("tagId") REFERENCES "Tag"("id");',
+        'ALTER TABLE "Item" ADD CONSTRAINT "Item_boxId_fkey" FOREIGN KEY ("boxId") REFERENCES "Box"("id");',
+        'CREATE TABLE "Old" ("id" INT, "itemId" INT REFERENCES "Item"("id"));',
+        '',
+      ].join('\n'),
+      [`${prisma}/20230201000000_drop/migration.sql`]: [
+        'ALTER TABLE "Item" DROP COLUMN "teamId";',
+        'ALTER TABLE "Item" DROP CONSTRAINT "Item_ownerId_fkey";',
+        'DROP TABLE IF EXISTS "Old";',
+        'ALTER TABLE "Item" RENAME COLUMN "shopId" TO "storeId";',
+        'CREATE INDEX "Item_storeId_idx" ON "Item"("storeId");',
+        'ALTER TABLE "Item" RENAME TO "Thing";',
+        '',
+      ].join('\n'),
+      'other/migrations/20230301000000_x/migration.sql': 'DROP TABLE "Item";\n',
+    });
+
+    expect(summary(findings)).toEqual([
+      `${prisma}/20230101000000_init/migration.sql:5 item(tagid)`,
+      `${prisma}/20230101000000_init/migration.sql:6 item(boxid)`,
+    ]);
+  });
+
+  it('still reports a foreign key that is dropped before it is added again', () => {
+    const findings = check({
+      [`${FLYWAY}/V1__a.sql`]:
+        'create table orders (id int, owner_id int);\nalter table orders drop column owner_id;\n',
+      [`${FLYWAY}/V2__b.sql`]:
+        'alter table orders add column owner_id int references owners (id);\n',
+      [`${FLYWAY}/V10__c.sql`]: 'alter table orders rename column note to remark;\n',
+    });
+
+    expect(summary(findings)).toEqual([`${FLYWAY}/V2__b.sql:1 orders(owner_id)`]);
+  });
+
+  it('still reports a foreign key that a later function body only drops when it runs', () => {
+    const findings = check({
+      [`${FLYWAY}/V1__a.sql`]:
+        'create table orders (id int, owner_id int references owners (id));\n',
+      [`${FLYWAY}/V2__b.sql`]: [
+        'create function reset_orders() returns void as $body$',
+        'begin',
+        '  alter table orders drop column owner_id;',
+        'end;',
+        '$body$ language plpgsql;',
+        'do $$ begin drop table if exists orders; end $$;',
+        '',
+      ].join('\n'),
+    });
+
+    expect(summary(findings)).toEqual([`${FLYWAY}/V1__a.sql:1 orders(owner_id)`]);
+  });
+
   it('reads Prisma, TypeORM, MikroORM and goose migrations and skips their down parts', () => {
     const findings = check({
       'prisma/migrations/20240101000000_init/migration.sql':

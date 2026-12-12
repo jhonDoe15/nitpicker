@@ -43,7 +43,14 @@ describe('the knip config without tests', () => {
     const layout = resolveLayoutFor({ layout: { sourceRoots: ['src/main'] } });
     const config = layoutKnipProductionConfig(
       {
-        entry: ['src/main/main.ts', 'scripts/*.ts', 'vitest.config.ts', 'test/support.ts'],
+        entry: [
+          'src/main/main.ts',
+          'scripts/*.ts',
+          'vitest.config.ts',
+          'test/support.ts',
+          `src/main/**/*.{test,spec}.${CODE}`,
+          '**/__mocks__/**',
+        ],
         project: ['src/main/**'],
         ignore: ['x'],
         vite: true,
@@ -66,6 +73,8 @@ describe('the knip config without tests', () => {
         '!src/main/**/__tests__/**',
         '!src/main/**/__mocks__/**',
         `!**/*.{stories,story}.${CODE}`,
+        '!**/__mocks__/**',
+        `!**/{setupTests,setup-tests,test-setup,jest.setup,vitest.setup}.${CODE}`,
         '!**/jest*.config.*',
         '!**/vitest*.config.*',
         '!**/vitest.workspace.*',
