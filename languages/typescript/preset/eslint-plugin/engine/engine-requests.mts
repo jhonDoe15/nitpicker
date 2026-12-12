@@ -6,6 +6,10 @@ export {
   isRegexpRuleOnEngine,
   regexpSettings,
 } from '../../eslint-config/regexp/regexp-engine.mts';
+export {
+  ENGINE_FUNCTIONAL_RULES,
+  isFunctionalRuleOnEngine,
+} from '../type-identity/functional-engine.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 
@@ -55,6 +59,7 @@ export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
 ]);
 
 export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
+  'no-dupe-args',
   'no-octal',
   'no-restricted-syntax',
   'preserve-caught-error',

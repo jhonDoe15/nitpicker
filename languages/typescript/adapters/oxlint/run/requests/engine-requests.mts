@@ -18,6 +18,7 @@ export type EngineRequests = {
   readonly isReactXRuleOnEngine: (ruleId: string) => boolean;
   readonly conditionsHold: NodeReplay['conditionsHold'];
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
+  readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
 
@@ -33,6 +34,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isReactXRuleOnEngine',
     'conditionsHold',
     'isRegexpRuleOnEngine',
+    'isFunctionalRuleOnEngine',
     'regexpSettings',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
@@ -49,15 +51,33 @@ export async function engineRequests(load: () => Promise<unknown>): Promise<Engi
   return loaded;
 }
 
-/** The regexp rules every group gives in a form the engine runs: the engine runs those, the plugin the rest. */
+type OnEngine = (entry: readonly [string, unknown]) => boolean;
+
+/** The rules of a plugin that every group gives in a form the engine runs: the engine runs those, the plugin
+ * the rest. */
+function namespaceRulesOnEngine(
+  groups: readonly PlanGroup[],
+  prefix: string,
+  isOnEngine: OnEngine,
+): string[] {
+  const entries = groups.flatMap((group) => Object.entries(group.rules));
+  const named = entries.filter(([ruleId]) => ruleId.startsWith(prefix));
+  const javascript = new Set(named.filter((entry) => !isOnEngine(entry)).map(([ruleId]) => ruleId));
+  return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
+}
+
+/** The regexp rules every group gives in a form the engine runs. */
 export function regexpRulesOnEngine(
   groups: readonly PlanGroup[],
   { isRegexpRuleOnEngine }: EngineRequests,
 ): string[] {
-  const entries = groups.flatMap((group) => Object.entries(group.rules));
-  const regexp = entries.filter(([ruleId]) => ruleId.startsWith('regexp/'));
-  const javascript = new Set(
-    regexp.filter((entry) => !isRegexpRuleOnEngine(entry)).map(([ruleId]) => ruleId),
-  );
-  return [...new Set(regexp.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
+  return namespaceRulesOnEngine(groups, 'regexp/', isRegexpRuleOnEngine);
+}
+
+/** The functional rules every group gives in a form the engine runs. */
+export function functionalRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isFunctionalRuleOnEngine }: EngineRequests,
+): string[] {
+  return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
 }

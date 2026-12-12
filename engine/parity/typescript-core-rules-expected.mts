@@ -1,5 +1,6 @@
-// Writes what oxlint reports when it runs ESLint's no-octal, no-restricted-syntax and preserve-caught-error as a
-// JS plugin, as nitpicker runs them, for comparison with `nitpicker-engine typescript-lint` on the same files.
+// Writes what oxlint reports when it runs ESLint's no-dupe-args, no-octal, no-restricted-syntax and
+// preserve-caught-error as a JS plugin, as nitpicker runs them, for comparison with
+// `nitpicker-engine typescript-lint` on the same files.
 // Usage: node engine/parity/typescript-core-rules-expected.mts <fixture folder> <out.json>
 // The folder's options.json gives each rule's options under `default`, and under a file's name the only rules that
 // file is linted with; every other file in the folder is linted. Rows are
