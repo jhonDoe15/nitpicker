@@ -150,6 +150,10 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - Files in a `__mocks__/` folder below a source root are test support, like `__tests__/`: Jest and
   Vitest load manual mocks from there by name, so they are not reported as test helpers in
   production code and production code may not import them.
+- A file named `*.e2e-spec.*` below a source root (the NestJS end-to-end convention, run by Jest
+  with its own `testRegex`) is a test file like `*.test.*` and `*.spec.*`. Story files
+  (`*.stories.*`, `*.story.*`) are not production sources for `no-production-to-test`, so a story
+  may import mocks and test helpers.
 - Generated files are not linted or type checked: a file named like generated code
   (`*.generated.*`, `*.gen.*`, `*_pb.*`, or under a `generated/` or `__generated__/` folder) with a
   generator marker (`@generated`, `DO NOT EDIT`, `auto-generated`) in its first five lines, and any

@@ -10,7 +10,7 @@ import type {
 } from './layout-types.mts';
 
 const TEST_SUPPORT_DIRECTORY = 'test-support';
-export const TEST_NAME_SUFFIXES = ['test', 'spec'];
+export const TEST_NAME_SUFFIXES = ['test', 'spec', 'e2e-spec'];
 export const SOURCE_TEST_DIRECTORIES = ['__tests__', '__mocks__'];
 
 export function filePatterns({
@@ -65,9 +65,10 @@ export function globsFor({
     sourceGlobs: sourceRoots.map((root) => underRoot(root, `**/*.${extensionGlob}`)),
     testGlobs: [
       ...testRoots.map((root) => underRoot(root, `**/*.${extensionGlob}`)),
-      ...sourceRoots.map((root) =>
-        underRoot(root, `**/*.{${TEST_NAME_SUFFIXES.join(',')}}.${extensionGlob}`),
-      ),
+      ...sourceRoots.flatMap((root) => [
+        underRoot(root, `**/*.{test,spec}.${extensionGlob}`),
+        underRoot(root, `**/*.e2e-spec.${extensionGlob}`),
+      ]),
       ...sourceRootGlobs(sourceRoots, testFiles),
     ],
     runnerSourceTestGlobs: sourceRootGlobs(sourceRoots, testFiles),

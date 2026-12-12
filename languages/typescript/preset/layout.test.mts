@@ -95,6 +95,7 @@ describe('common layout', () => {
     expect([...new Set(testGlobs)].sort()).toEqual([
       '__tests__/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'src/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'src/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'test/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
@@ -241,6 +242,7 @@ describe('repo-root test folders', () => {
       '__tests__/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'src/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'src/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
   });
 
@@ -257,7 +259,14 @@ describe('repo-root test folders', () => {
   });
 });
 
-describe('test sources a mock loader reads by folder', () => {
+describe('test sources a runner or a mock loader reads by name', () => {
+  it.each(['src/app.e2e-spec.ts', 'src/modules/users.controller.e2e-spec.ts'])(
+    'treats a NestJS end-to-end spec as a test file: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
   it.each(['src/billing/__mocks__/client.ts', 'src/__mocks__/api.tsx'])(
     'treats a manual mock as test support: %s',
     (file) => {
@@ -265,7 +274,7 @@ describe('test sources a mock loader reads by folder', () => {
     },
   );
 
-  it.each(['src/users.controller.ts', 'src/mocks/client.ts'])(
+  it.each(['src/users.controller.ts', 'src/e2e-spec.ts', 'src/mocks/client.ts'])(
     'keeps a production file with a similar name as source: %s',
     (file) => {
       expect([isTestFile(file), isSourceFile(file)]).toEqual([false, true]);
