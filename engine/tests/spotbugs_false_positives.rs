@@ -160,3 +160,53 @@ class Randoms {
 fn predictable_random_reports_only_generators_that_may_make_a_secret() {
     assert_eq!(lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]), at("Randoms.java", &[8, 16, 20, 34, 36, 39, 46]));
 }
+
+const HANDLER: &str = "package e;
+
+import java.util.List;
+
+public interface FieldHandler {
+  int addFields(List<String> fields);
+}
+";
+
+const DEFAULT_HANDLER: &str = "package e;
+
+import java.util.List;
+
+public class DefaultFieldHandler implements FieldHandler {
+  public int addFields(List<String> fields) { return 2; }
+}
+";
+
+const CALLER: &str = "package e;
+
+import java.util.List;
+
+class Caller {
+  static int twice(int x) { return x * 2; }
+
+  void run(FieldHandler handler, List<String> fields) {
+    handler.addFields(fields);
+    twice(2);
+  }
+
+  static class Hidden {
+    public interface Calc { int calc(int x); }
+  }
+
+  static class Doubler implements Hidden.Calc {
+    public int calc(int x) { return x * 2; }
+  }
+
+  void hidden(Hidden.Calc calc) {
+    calc.calc(1);
+  }
+}
+";
+
+#[test]
+fn no_side_effect_is_not_inferred_for_extension_points_from_one_implementation() {
+    let files = [("e/FieldHandler.java", HANDLER), ("e/DefaultFieldHandler.java", DEFAULT_HANDLER), ("e/Caller.java", CALLER)];
+    assert_eq!(lines("RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", &files), at("Caller.java", &[10, 22]));
+}

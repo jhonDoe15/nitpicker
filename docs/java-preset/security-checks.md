@@ -47,7 +47,8 @@ false positives even where that departs from the plugin (see the engine README, 
 from SpotBugs"): `PREDICTABLE_RANDOM` is reported only where the generated numbers may become a
 secret (a token, password, key, salt, nonce, session, code, id and similar names), never for
 `new Random(seed)` with a literal or constant seed, so jitter, sampling, benchmarks and test data
-pass.
+pass; `PATH_TRAVERSAL_IN` and `URLCONNECTION_SSRF_FD` are reported only for a value traced to
+request input, not for a directory or endpoint that comes from a parameter, a field or configuration.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the
 other Java e2e tests) runs the plugin through Gradle on the `gradle-project` fixture and expects
