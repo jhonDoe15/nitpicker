@@ -28,6 +28,16 @@ export function coveringAncestorTsconfig(projectDirectory: string): AncestorTsco
   return undefined;
 }
 
+export function nearestAncestorTsconfig(projectDirectory: string): string | undefined {
+  const directory = path.resolve(projectDirectory);
+  if (existsSync(path.join(directory, '.git'))) {
+    return undefined;
+  }
+  return ancestorsUpToRepository(directory)
+    .map((ancestor) => path.join(ancestor, PROJECT_TSCONFIG))
+    .find((file) => existsSync(file) && !isSolutionTsconfig(readJsonc(file)));
+}
+
 function ancestorsUpToRepository(directory: string): string[] {
   const parents = ancestorDirectories(directory).slice(1);
   const repository = parents.findIndex((parent) => existsSync(path.join(parent, '.git')));
