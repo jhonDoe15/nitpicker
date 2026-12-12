@@ -719,7 +719,7 @@ return
     </properties>
   </rule>
   <rule name="ServerOrContainerPerTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Do not start a container, server or process for each test: a non-static @Container field, a @Rule or an instance @RegisterExtension of one, a start in @BeforeEach, @Before or @BeforeMethod (or a method of the class it calls) on an object made for each test, or the same start in two or more tests of a class. Start it once (a static @Container, a @ClassRule, a static @RegisterExtension or @BeforeAll) and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh instance.">
+        message="Do not start a container, server or process for each test: a non-static @Container field, a @Rule or an instance @RegisterExtension of one, a start in @BeforeEach, @Before or @BeforeMethod (or a method of the class it calls) on an object made for each test, or the same start in two or more tests of a class. Start it once (a static @Container, a @ClassRule, a static @RegisterExtension or @BeforeAll) and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh instance. A Spring application that the same method starts with WebApplicationType.NONE (or web-application-type=none) starts no server and is not reported.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -738,9 +738,19 @@ let $perClass := function($type) {
       or pmd-java:hasAnnotation('org.junit.Test')
       or pmd-java:hasAnnotation('org.testng.annotations.Test')
       or pmd-java:hasAnnotation('org.junit.jupiter.params.ParameterizedTest')],
+    $webless := function($call) {
+      exists($call/ancestor::MethodDeclaration[1]//(
+          FieldAccess[@Name = 'NONE'][*[1][self::TypeExpression/ClassType/@SimpleName = 'WebApplicationType'
+                                           or self::AmbiguousName/@Name = 'WebApplicationType']]
+        | VariableAccess[@Name = 'NONE'][ancestor::CompilationUnit/ImportDeclaration[@Static = true()]
+                                           [ends-with(@ImportedName, 'WebApplicationType.NONE')
+                                            or (@ImportOnDemand = true() and ends-with(@ImportedName, 'WebApplicationType'))]]
+        | StringLiteral[matches(lower-case(@Image), 'web-application-type\s*[=:]\s*none')]))
+    },
     $alwaysNew := //MethodCall[
-      pmd-java:matchesSig('org.springframework.boot.SpringApplication#run(_*)')
-      or pmd-java:matchesSig('org.springframework.boot.builder.SpringApplicationBuilder#run(_*)')
+      ((pmd-java:matchesSig('org.springframework.boot.SpringApplication#run(_*)')
+        or pmd-java:matchesSig('org.springframework.boot.builder.SpringApplicationBuilder#run(_*)'))
+       and not($webless(.)))
       or pmd-java:matchesSig('java.lang.ProcessBuilder#start()')
       or pmd-java:matchesSig('java.lang.Runtime#exec(_*)')
       or pmd-java:matchesSig('org.mockserver.integration.ClientAndServer#startClientAndServer(_*)')

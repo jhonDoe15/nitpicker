@@ -384,7 +384,9 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   `@TestInstance(PER_CLASS)` (JUnit makes one instance per test), or a field that an `@AfterEach`,
   `@After` or `@AfterMethod` stops (`stop`, `close`, `shutdown`). A `start()` on a static field,
   or on an instance field of a `PER_CLASS` class, is left alone, since these starts do nothing
-  once the server or container runs. `SpringApplication.run`, `ProcessBuilder.start`,
+  once the server or container runs. A `SpringApplication.run` or `SpringApplicationBuilder.run` in a method that
+  sets `WebApplicationType.NONE` (or the `web-application-type=none` property) starts no server and is not counted.
+  `SpringApplication.run`, `ProcessBuilder.start`,
   `Runtime.exec`, `startClientAndServer` and an `EmbeddedKafkaBroker` start something new on
   every call. A container is also found through a raw or `var` local, a field, or a builder chain
   on a new container (`new GenericContainer<>(...).withEnv(...).start()`). A start in a helper
