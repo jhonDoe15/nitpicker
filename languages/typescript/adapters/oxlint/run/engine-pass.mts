@@ -24,6 +24,7 @@ import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
 import { reactSettings } from '../plan/react-version.mts';
 import { answeredOutside } from './outside-project/outside-project.mts';
+import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
   type EngineRequests,
@@ -225,9 +226,11 @@ function engineOutput(
 ): EngineLint {
   const findings = readEngineFindings(out);
   const outside = answeredOutside(pass, findings);
-  traceLines(pass.trace, fallbackLines(findings, outside));
+  const refused = refusedByEveryParser(pass.projectRoot, findings);
+  const handedBack = findings.filter(({ file }) => !refused.has(file));
+  traceLines(pass.trace, [...fallbackLines(handedBack, outside), ...[...refused].map(refusedLine)]);
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
-  const answered = typedFiles(files, findings, outside);
+  const answered = [...typedFiles(files, findings, outside), ...refused];
   const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
   const file = parsedFiles(files, findings);
