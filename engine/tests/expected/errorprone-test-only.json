@@ -2419,7 +2419,6 @@
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 495, 16],
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 515, 18],
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 550, 16],
-["e/B6Threads.java", "JavaUtilDate", 182, 28],
 ["e/B6Threads.java", "MissingBraces", 114, 9],
 ["e/B6Threads.java", "MissingOverride", 471, 16],
 ["e/B6Threads.java", "MultiVariableDeclaration", 406, 10],

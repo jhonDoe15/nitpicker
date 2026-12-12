@@ -239,3 +239,32 @@ fn unused_method_skips_xstream_hooks_annotation_named_and_stapler_methods() {
     let files = [("org/kohsuke/stapler/StaplerRequest.java", STAPLER), ("e/Settings.java", UNUSED)];
     assert_eq!(lines("UnusedMethod", &files, &[]), vec![18, 20, 27, 34, 39, 44]);
 }
+
+const DATES: &str = "package e;
+
+import java.security.cert.X509Certificate;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Map;
+
+class T {
+  String stamp(long ms) { return new SimpleDateFormat(\"yyyyMMdd\").format(new Date(ms)); }
+  void check(X509Certificate cert) throws Exception { cert.checkValidity(new Date()); }
+  long millis(Calendar calendar) { return calendar.getTime().getTime(); }
+
+  Date field = new Date();
+  void put(Map<String, Object> model) { model.put(\"time\", new Date()); }
+  Date now() { return new Date(); }
+  long own(Date date) { return date.getTime(); }
+
+  void record(Date when) {}
+  void use() { record(new Date()); }
+  long from(java.time.Instant instant) { return Date.from(instant).getTime(); }
+}
+";
+
+#[test]
+fn java_util_date_skips_dates_handed_to_date_parameters() {
+    assert_eq!(lines("JavaUtilDate", &[("e/T.java", DATES)], &[]), vec![14, 15, 16, 17, 20, 21]);
+}

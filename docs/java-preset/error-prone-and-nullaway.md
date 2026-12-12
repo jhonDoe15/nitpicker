@@ -856,6 +856,10 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
   mapping annotations, nor annotations on fields), and Stapler web methods
   (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+- `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
+  (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
+  `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
+  A method of the project's own that takes a `Date` stays reported, since its signature can change.
 
 ## Checks spared in annotated classes
 
