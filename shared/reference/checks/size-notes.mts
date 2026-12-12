@@ -20,7 +20,7 @@ export const SIZE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Return early instead of nesting, or move the nested part into its own function.',
   ],
   'function-parameters-limit': [
-    'A function with more parameters than the limit.',
+    'A function with more parameters than the limit, except a Java @Override method, whose parameters its supertype fixes.',
     'Long parameter lists are easy to call in the wrong order and tend to grow.',
     'Group related parameters into one object (an options object, a record or a data class) instead of adding another.',
   ],
