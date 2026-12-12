@@ -48,7 +48,16 @@ describe('requests for plugin rules on the engine', () => {
     const typedRules = [...typedSource.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
-    const plainSource = ['dom.rs', 'index_key.rs', 'missing_key/mod.rs']
+    const plainSource = [
+      'dom.rs',
+      'index_key.rs',
+      'missing_key/mod.rs',
+      'render/immutability/mod.rs',
+      'render/purity.rs',
+      'render/refs/mod.rs',
+      'render/per_render/set_state.rs',
+      'render/per_render/static_components.rs',
+    ]
       .map((file) => readFileSync(new URL(`react_x/${file}`, rules), 'utf8'))
       .join('\n');
     const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom)\/[^"]+)"/gu)].map(
@@ -57,7 +66,8 @@ describe('requests for plugin rules on the engine', () => {
 
     expect([...ENGINE_REACT_X_RULES].sort()).toEqual([...typedRules, ...plainRules].sort());
     expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(true);
-    expect(isReactXRuleOnEngine('react-x/purity')).toBe(false);
+    expect(isReactXRuleOnEngine('react-x/purity')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/no-unstable-context-value')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
   });
