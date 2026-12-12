@@ -159,7 +159,7 @@ public final class Deadlines {
     Future<String> future = pool.submit(work);
     try {
       return future.get(1, TimeUnit.SECONDS);
-    } catch (TimeoutException e) { // violation: CatchOnlyLogsOrReturnsDefault
+    } catch (TimeoutException e) {
       stop(future);
       return "late";
     }

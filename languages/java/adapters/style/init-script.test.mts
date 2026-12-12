@@ -166,7 +166,8 @@ describe('the Gradle init script and the formatter style', () => {
       "inputs.property('javaIndentation', javaIndentation)",
     ]);
     expect(linesContaining('checkstyle-suppressions')).toEqual([
-      "? 'checkstyle-suppressions-unformatted.xml' : 'checkstyle-suppressions.xml').absolutePath]",
+      "new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',",
+      "spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]",
     ]);
   });
 

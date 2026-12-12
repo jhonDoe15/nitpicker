@@ -21,6 +21,9 @@ describe('catchOnlyLogs', () => {
     ['a log call with the exception', ['log.error("load failed", e)']],
     ['a log and a default', ['logger.warn("load failed: {}", e.message)', 'return ""']],
     ['a default alone', ['return null']],
+    ['an empty-list default', ['return emptyList<String>().toString()']],
+    ['a cleanup call on another object', ['future.cancel(true)', 'return null']],
+    ['a log helper and a default helper', ['logFailure("x")', 'this.reportError()', 'return useDefault()']],
     ['a stack trace print', ['e.printStackTrace()']],
     ['an ignored exception named _', ['log.info("skipped")'], { name: '_' }],
   ])('flags a catch with %s', (_name, handler, options) => {
@@ -40,6 +43,10 @@ describe('catchOnlyLogs', () => {
     ['a TODO', ['TODO()']],
     ['an assertion failure', ['fail("load failed")']],
     ['a cancellation check', ['currentCoroutineContext().ensureActive()']],
+    ['a fallback lookup', ['return fallbackLookup()']],
+    ['a fallback on another object', ['return cache.loadFrom(backup)']],
+    ['a cleanup call and an exit', ['log.error("failed", e)', 'cleanup()', 'Exit.exit(1)']],
+    ['a halt', ['Runtime.getRuntime().halt(1)']],
     [
       'an interrupt, which SwallowedInterrupt reads',
       ['log.warn("stop")'],

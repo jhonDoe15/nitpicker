@@ -71,6 +71,61 @@ describe('Java HTML strings', () => {
   });
 });
 
+describe('Java HTML strings with values that cannot hold user data', () => {
+  it('leaves constants, class names, literal-only locals and enum values alone', () => {
+    expect(
+      java(
+        [
+          'enum Kind { OK, FAIL }',
+          'static final String NOTE = "<p>x</p>";',
+          'static final String DOC = "<p>y</p>" + NOTE + Limits.MAX_NOTE;',
+          'String page(Kind k, boolean cond) {',
+          '  String title = "A";',
+          '  if (cond) title = "B";',
+          '  return "<html><title>" + title + "</title>" + k + Key.class.getName() + "</html>";',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports request values and locals that take another value', () => {
+    expect(
+      java('String q(Request request) {\n  return "<b>" + request.getParameter("q") + "</b>";\n}'),
+    ).toEqual([4]);
+    expect(
+      java(
+        [
+          'String page(String name, boolean cond) {',
+          '  String title = "A";',
+          '  if (cond) title = name;',
+          '  return "<title>" + title + "</title>";',
+          '}',
+          'String other(String title) {',
+          '  return "<b>" + title + "</b>";',
+          '}',
+        ].join('\n'),
+      ),
+    ).toEqual([6, 9]);
+  });
+
+  it('reports names that are only safe somewhere else in the file', () => {
+    expect(
+      java(
+        [
+          'enum Color { RED }',
+          'String a(Color c) { return "<b>" + c + "</b>"; }',
+          'String b(String c) { return "<b>" + c + "</b>"; }',
+          'String link(String URL) { return "<a href=" + URL + ">"; }',
+          'String name = "x";',
+          'void rename(Text other, String value) { other.name = value; }',
+          'String show() { return "<b>" + name + "</b>"; }',
+        ].join('\n'),
+      ),
+    ).toEqual([4, 5, 6, 9]);
+  });
+});
+
 describe('Kotlin HTML strings', () => {
   it('reports a template that puts a value into markup', () => {
     expect(kotlin('fun row(name: String): String =\n  "<td>$name</td>"')).toEqual([4]);
@@ -88,6 +143,8 @@ describe('Kotlin HTML strings', () => {
     );
     expect(kotlin('fun row(): String =\n  "<td>static</td>"')).toEqual([]);
     expect(kotlin('fun row(n: Int): String =\n  "<td>$n</td>"')).toEqual([]);
+    expect(kotlin('fun row(): String =\n  "<td>$TITLE ${Limits.MAX_NOTE}</td>"')).toEqual([]);
+    expect(kotlin('fun row(TITLE: String): String =\n  "<td>$TITLE</td>"')).toEqual([4]);
     expect(
       kotlin('fun row(to: String): Nothing =\n  throw IllegalStateException("<div id=$to>")'),
     ).toEqual([]);

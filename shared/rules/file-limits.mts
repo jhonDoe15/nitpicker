@@ -16,6 +16,11 @@ import { exceptionMatcher } from './exceptions.mts';
 import type { Finding } from '../values/findings.mts';
 import { fieldOf, fieldsOf, optionalText, textOf } from '../values/readers.mts';
 import { hash, occurrenceCounter } from './finding-parts.mts';
+import {
+  isGeneratedText,
+  leadingCommentLines,
+  withoutDirectiveComment,
+} from './size/unwrappable-lines.mts';
 
 type LimitFile = {
   readonly path: string;
@@ -145,14 +150,16 @@ function fileLineFindings(file: LimitFile, context: Context): Finding[] {
 
 function lineFindings(file: LimitFile, context: Context): Finding[] {
   const limit = context.limits.lineLength;
-  if (context.isExcepted(RULE_IDS.lineLength, file.path)) {
+  if (context.isExcepted(RULE_IDS.lineLength, file.path) || isGeneratedText(file.text)) {
     return [];
   }
   const exception = exceptionEntryText({ rule: RULE_IDS.lineLength, path: file.path });
   const nextOccurrence = occurrenceCounter();
-  return file.text.split(/\r?\n/u).flatMap((text, index) => {
+  const lines = file.text.split(/\r?\n/u);
+  const header = leadingCommentLines(lines);
+  return lines.flatMap((text, index) => {
     const value = Array.from(text).length;
-    if (value <= limit || isUnbreakable(text, limit)) {
+    if (value <= limit || index < header || isUnbreakable(text, limit)) {
       return [];
     }
     const digest = hash(text.trim());
@@ -170,7 +177,10 @@ function lineFindings(file: LimitFile, context: Context): Finding[] {
 }
 
 function isUnbreakable(text: string, limit: number): boolean {
-  return IMPORT_LINES.some((pattern) => pattern.test(text.trim())) || countedLength(text) <= limit;
+  return (
+    IMPORT_LINES.some((pattern) => pattern.test(text.trim())) ||
+    countedLength(withoutDirectiveComment(text)) <= limit
+  );
 }
 
 function countedLength(text: string): number {
