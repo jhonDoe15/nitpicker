@@ -82,6 +82,25 @@ describe('dependencyFindings', () => {
     ]);
   });
 
+  it('leaves the Quarkus extensions a Quarkus extension module wires in by its build, not by imports', () => {
+    const quarkus = [
+      declared('io.quarkus', 'quarkus-hibernate-orm-deployment'),
+      declared('io.quarkus', 'quarkus-rest'),
+      declared('commons-io', 'commons-io'),
+    ];
+    const ids = (quarkusExtension: boolean) =>
+      dependencyFindings({ analyzed: true, declared: quarkus, quarkusExtension }).map(
+        ({ identity }) => identity,
+      );
+
+    expect(ids(true)).toEqual(['unused:commons-io:commons-io']);
+    expect(ids(false)).toEqual([
+      'unused:io.quarkus:quarkus-hibernate-orm-deployment',
+      'unused:io.quarkus:quarkus-rest',
+      'unused:commons-io:commons-io',
+    ]);
+  });
+
   it('says nothing when the project has no main classes to compare with', () => {
     expect(dependencyFindings({ analyzed: false, declared: [declared('g', 'a')] })).toEqual([]);
   });
@@ -132,5 +151,23 @@ describe('readDependencyFindings', () => {
     );
 
     expect(readDependencyFindings(root)).toEqual([UNUSED_LANG]);
+  });
+
+  it('reads a Quarkus extension module from the extension file its build writes', () => {
+    const root = trees.tree();
+    mkdirSync(path.join(root, 'classes/META-INF'), { recursive: true });
+    writeFileSync(path.join(root, 'classes/META-INF/quarkus-extension.yaml'), 'name: x\n');
+    writeFileSync(
+      path.join(root, 'dependencies.json'),
+      JSON.stringify({
+        analyzed: true,
+        classDirectories: [path.join(root, 'classes')],
+        declared: [declared('io.quarkus', 'quarkus-arc'), declared('commons-io', 'commons-io')],
+      }),
+    );
+
+    expect(readDependencyFindings(root).map(({ identity }) => identity)).toEqual([
+      'unused:commons-io:commons-io',
+    ]);
   });
 });
