@@ -2,6 +2,7 @@ const NOT_CONTROL = String.raw`(?!(?:else|if|for|while|switch|catch|try|do|synch
 const MODIFIERS = String.raw`(?:(?:public|protected|private|static|final|abstract|synchronized)\s+)*`;
 const BOILERPLATE_LINES = [
   /^[{}]*$/,
+  /^(?:package|import(?:\s+static)?)\s+[\w.]+(?:\.\*)?;$/,
   /^@\w+(?:\(.*\))?$/,
   new RegExp(
     String.raw`^${NOT_CONTROL}${MODIFIERS}(?:[\w<>\[\],.?]+\s+)+\w+\s*\([^)]*\)\s*(?:throws [\w., ]*[\w.,]\s*)?\{$`,

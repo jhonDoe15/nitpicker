@@ -23,6 +23,7 @@ export type ArchOptions = {
   readonly isExcepted?: ((rule: string, file: string | undefined) => boolean) | undefined;
   readonly isFeatureFace?: ((file: string) => boolean) | undefined;
   readonly spring?: false;
+  readonly demoModule?: boolean;
 };
 
 export type ArchKeptOptions = ArchOptions & { readonly shown: ReadonlySet<string> };

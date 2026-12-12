@@ -20,6 +20,7 @@ export type EngineRequests = {
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly isJsxA11yRuleOnEngine: (entry: readonly [string, unknown], settings: unknown) => boolean;
   readonly vitestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
   readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly isBrowserTestRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
@@ -40,6 +41,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
     'regexpSettings',
+    'isJsxA11yRuleOnEngine',
     'vitestRulesOnEngine',
     'vitestSettings',
     'isBrowserTestRuleOnEngine',
@@ -90,6 +92,25 @@ export function functionalRulesOnEngine(
   return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
 }
 
+/** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */
+export function jsxA11yRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isJsxA11yRuleOnEngine }: EngineRequests,
+): string[] {
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules)
+      .filter(([ruleId]) => ruleId.startsWith('jsx-a11y/'))
+      .map((entry) => ({
+        ruleId: entry[0],
+        onEngine: isJsxA11yRuleOnEngine(entry, group.settings),
+      })),
+  );
+  const javascript = new Set(
+    entries.filter(({ onEngine }) => !onEngine).map(({ ruleId }) => ruleId),
+  );
+  return [...new Set(entries.map(({ ruleId }) => ruleId))].filter((id) => !javascript.has(id));
+}
+
 const BROWSER_TEST_NAMESPACES = ['cypress/', 'playwright/'];
 const PLAYWRIGHT_SETTINGS = 'playwright';
 
@@ -123,4 +144,18 @@ export function browserTestRulesOnEngine(
   return [...new Set(entries.map(({ entry: [ruleId] }) => ruleId))].filter(
     (ruleId) => !javascript.has(ruleId),
   );
+}
+
+/** The third-party plugin rules the engine runs, each family with its own option and settings gate. */
+export function thirdPartyRulesOnEngine(
+  groups: readonly PlanGroup[],
+  requests: EngineRequests,
+): string[] {
+  return [
+    ...regexpRulesOnEngine(groups, requests),
+    ...functionalRulesOnEngine(groups, requests),
+    ...jsxA11yRulesOnEngine(groups, requests),
+    ...requests.vitestRulesOnEngine(groups),
+    ...browserTestRulesOnEngine(groups, requests),
+  ];
 }

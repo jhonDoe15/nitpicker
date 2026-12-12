@@ -3,7 +3,12 @@ import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths
 const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
 
 const TREE_WALKER = '<module name="TreeWalker">';
-const INDENTATION_PROPERTIES = ['basicOffset', 'caseIndent', 'arrayInitIndent'];
+const WIDE_PROPERTIES: readonly (readonly [string, string])[] = [
+  ['basicOffset', '4'],
+  ['braceAdjustment', '0'],
+  ['caseIndent', '4'],
+  ['arrayInitIndent', '4'],
+];
 const TAB_MODULES = ['Indentation', 'FileTabCharacter'];
 const WIDE_INDENTATION = '4';
 const TAB_INDENTATION = 'tab';
@@ -38,8 +43,8 @@ export function unformattedCheckstyle(text: string, indentation: unknown): strin
     return TAB_MODULES.reduce(withoutModule, checked);
   }
   return indentation === WIDE_INDENTATION
-    ? INDENTATION_PROPERTIES.reduce(
-        (current, property) => withIndentation(current, property, WIDE_INDENTATION),
+    ? WIDE_PROPERTIES.reduce(
+        (current, [property, width]) => withIndentation(current, property, width),
         checked,
       )
     : checked;
