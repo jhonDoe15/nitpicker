@@ -9,10 +9,10 @@ import {
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
-import { detectorsLeft, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
-import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
-import { DROPPED_DETECTORS } from './spotbugs-dropped.mts';
+import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
+import { DROPPED_DETECTORS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
@@ -23,6 +23,7 @@ function planIn(): SpotbugsEnginePlan {
 }
 
 const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
+const ALWAYS = `${DROPPED},${Object.keys(FILTERED_DETECTORS).join(',')}`;
 const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);
 
 describe('the SpotBugs plan', () => {
@@ -42,6 +43,22 @@ describe('the SpotBugs plan', () => {
       runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
     });
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
+  });
+
+  it('starts no SpotBugs when only a silent early pass is left beside the covered detectors', () => {
+    const plan = planIn();
+    const environment = {
+      ...ENGINE,
+      NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow,FieldItemSummary',
+    };
+
+    const added = spotbugsOnEngine(plan, environment, { run: engineWriting({ findings: [] }) });
+
+    expect(added).toStrictEqual([]);
+    expect(JSON.parse(readFileSync(reportOf(plan), 'utf8'))).toStrictEqual({
+      version: '2.1.0',
+      runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+    });
   });
 
   it('leaves SpotBugs the detectors the engine has not taken over', () => {
@@ -128,20 +145,32 @@ describe('the detectors SpotBugs leaves out', () => {
 
     expect(spotbugsArgumentsFor(reportDir, ['LDAP_INJECTION'])).toStrictEqual([
       '-omitVisitors',
-      `LdapInjectionDetector,${DROPPED}`,
+      `LdapInjectionDetector,${ALWAYS}`,
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
   });
 
-  it('never runs the detectors and patterns the maintainers dropped', () => {
+  it('counts as covered exactly the patterns the exclude filter of every run drops', () => {
+    const filter = readFileSync(
+      new URL('../../../gradle/security/exclude.xml', import.meta.url),
+      'utf8',
+    );
+    const filtered = [...filter.matchAll(/pattern="([^"]+)"/gu)].flatMap(([, names]) =>
+      String(names).split(','),
+    );
+
+    expect(FILTERED_PATTERNS).toStrictEqual(filtered);
+  });
+
+  it('never runs the dropped detectors nor those whose every pattern the exclude filter drops', () => {
     const { reportDir } = planIn();
 
     const added = spotbugsArgumentsFor(reportDir, []);
 
     expect(added).toStrictEqual([
       '-omitVisitors',
-      DROPPED,
+      `${DROPPED},CookieReadDetector,JaxRsEndpointDetector,JaxWsEndpointDetector,ServletEndpointDetector,SpringCsrfProtectionDisabledDetector,SpringCsrfUnrestrictedRequestMappingDetector,SpringMvcEndpointDetector,Struts2EndpointDetector`,
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
@@ -168,6 +197,24 @@ describe('the detectors SpotBugs leaves out', () => {
     expect(
       Object.keys(DROPPED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
     ).toStrictEqual([]);
+  });
+
+  it('keeps every detector the exclude filter silences in the default plan', () => {
+    expect(
+      Object.keys(FILTERED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
+    ).toStrictEqual([]);
+  });
+
+  it('keeps every silent early pass in the default plan', () => {
+    expect(SILENT_PASSES.filter((name) => !SPOTBUGS_PLAN.includes(name))).toStrictEqual([]);
+  });
+
+  it('never omits a silent early pass while SpotBugs runs', () => {
+    const { reportDir } = planIn();
+
+    const omitted = String(spotbugsArgumentsFor(reportDir, ON_ENGINE)[1]).split(',');
+
+    expect(omitted.filter((name) => SILENT_PASSES.includes(name))).toStrictEqual([]);
   });
 });
 
