@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 const SETUP_STEM =
-  /^(?:setup[-_.]?tests?|tests?[-_.]?setup|setup[-_.]?(?:jest|vitest)|(?:jest|vitest)[-_.]?setup)(?:[-_.][\w.-]*)?$/iu;
+  /^(?:setup[-_.]?tests?|tests?[-_.]?setup|setup[-_.]?(?:jest|vitest)|(?:jest|vitest)[-_.]?setup)(?:[-_.][A-Za-z0-9_.-]*)?$/iu;
 
 export function isTestSetupFile(filename: string): boolean {
   const base = path.basename(filename);
