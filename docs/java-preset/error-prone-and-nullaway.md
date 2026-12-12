@@ -863,6 +863,10 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 - `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
   `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
   initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+- `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
+  no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
+  too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
+  A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
 
 ## Checks spared in annotated classes
 

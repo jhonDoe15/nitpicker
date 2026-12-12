@@ -89,4 +89,10 @@ class Certain {
   boolean suppressed(Certain a, Certain b) {
     return a == b;
   }
+
+  @Override
+  @SuppressWarnings("EqualsHashCode")
+  public boolean equals(Object other) {
+    return other instanceof Certain;
+  }
 }
