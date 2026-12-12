@@ -10,6 +10,10 @@ export {
   ENGINE_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
+export {
+  ENGINE_JSX_A11Y_RULES,
+  isJsxA11yRuleOnEngine,
+} from '../../eslint-config/react/rules/accessibility-engine.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 

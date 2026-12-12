@@ -20,6 +20,7 @@ export type EngineRequests = {
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly isJsxA11yRuleOnEngine: (entry: readonly [string, unknown], settings: unknown) => boolean;
 };
 
 const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
@@ -36,6 +37,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
     'regexpSettings',
+    'isJsxA11yRuleOnEngine',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
@@ -80,4 +82,23 @@ export function functionalRulesOnEngine(
   { isFunctionalRuleOnEngine }: EngineRequests,
 ): string[] {
   return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+}
+
+/** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */
+export function jsxA11yRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isJsxA11yRuleOnEngine }: EngineRequests,
+): string[] {
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules)
+      .filter(([ruleId]) => ruleId.startsWith('jsx-a11y/'))
+      .map((entry) => ({
+        ruleId: entry[0],
+        onEngine: isJsxA11yRuleOnEngine(entry, group.settings),
+      })),
+  );
+  const javascript = new Set(
+    entries.filter(({ onEngine }) => !onEngine).map(({ ruleId }) => ruleId),
+  );
+  return [...new Set(entries.map(({ ruleId }) => ruleId))].filter((id) => !javascript.has(id));
 }
