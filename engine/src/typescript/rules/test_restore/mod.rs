@@ -17,6 +17,9 @@ use timers::restored_clock;
 
 const RULE: &str = "fake-timers-require-restore";
 const RESTORING_HOOKS: [&str; 4] = ["afterEach", "afterAll", "after", "onTestFinished"];
+const RESTORE_CALL_HOOKS: [&str; 5] = ["afterEach", "afterAll", "after", "onTestFinished", "beforeEach"];
+const FILE_ISOLATED_CLOCKS: [&str; 2] = ["vitest", "jest"];
+const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const USER_EVENT_PACKAGE: &str = "@testing-library/user-event";
 const NODE_TEST_MODULE: &str = "node:test";
 const UNRESTORED: &str = "Fake timers stay on for the tests that follow. Restore them: {{restore}}.";
@@ -60,6 +63,24 @@ fn is_restoring_hook(node: Node) -> bool {
     callee.and_then(|callee| callee.name()).is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
 }
 
+/// `isRestoreCallHook`: a hook, named alone or as a member (`t.after`, `test.beforeEach`), whose restore calls clean up
+/// before the next test runs; `beforeEach` counts, since it runs before each test that follows.
+fn is_restore_call_hook(node: Node) -> bool {
+    let Some(callee) = node.node("callee").filter(|_| node.is("CallExpression")) else { return false };
+    let name = if callee.is("Identifier") {
+        callee.name()
+    } else if callee.is("MemberExpression") && !callee.flag("computed") {
+        callee.node("property").filter(|property| property.is("Identifier")).and_then(|property| property.name())
+    } else {
+        None
+    };
+    name.is_some_and(|name| RESTORE_CALL_HOOKS.contains(&name.as_ref()))
+}
+
+fn is_module_level(node: Node) -> bool {
+    !node.ancestors().any(|ancestor| FUNCTIONS.contains(&ancestor.kind()))
+}
+
 fn is_root_hook_method(node: Node) -> bool {
     let key = node.node("key").filter(|key| node.is("Property") && key.is("Identifier"));
     key.and_then(|key| key.name()).is_some_and(|name| RESTORING_HOOKS.contains(&name.as_ref()))
@@ -98,11 +119,12 @@ fn restore_of(apis: &Apis, callee: Node) -> Vec<String> {
 }
 
 fn restores_in(apis: &Apis, node: Node) -> Vec<String> {
-    if is_restoring_hook(node) {
+    if is_restore_call_hook(node) {
         return node.nodes("arguments").into_iter().flat_map(|argument| restore_of(apis, argument)).collect();
     }
+    let restore_call = is_restored_by_hook_or_finally(node) || node.ancestors().any(is_restore_call_hook);
     match node.node("callee") {
-        Some(callee) if is_restored_by_hook_or_finally(node) => restore_of(apis, callee),
+        Some(callee) if restore_call => restore_of(apis, callee),
         _ => Vec::new(),
     }
 }
@@ -115,6 +137,9 @@ fn tracked_call<'v>(
 ) -> Option<Tracked<'v>> {
     if let Some(change) = fake_timer_change(apis, node).filter(|change| change.fake) {
         if !is_test_context_clock(node, test_modules) {
+            if FILE_ISOLATED_CLOCKS.contains(&change.kind) && is_module_level(node) {
+                return None;
+            }
             return Some(Tracked { node, kind: Some(change.kind), restored_by: format!("clock:{}", change.kind), stub: None });
         }
     }
