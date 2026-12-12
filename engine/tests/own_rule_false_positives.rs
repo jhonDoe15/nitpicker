@@ -41,3 +41,11 @@ fn optional_get_accepts_guards_on_calls_fields_and_earlier_operands() {
 fn a_catch_that_recovers_or_exits_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"), [40, 50, 60]);
 }
+
+/// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose
+/// type name ends in `Dao`, `Client` or `Connection` are not database or network calls; a lookup, a custom write and a
+/// create call that takes the item still are.
+#[test]
+fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
+    assert_eq!(lines_of("IoCallInLoop", "loop-io"), [33, 34, 35]);
+}
