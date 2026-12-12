@@ -62,3 +62,27 @@ export function stop(): void {
     this.setState({ loading: false });
   }
 }
+
+export function idle(setStatus: (value: string) => void) {
+  try {
+    write();
+  } catch {
+    setStatus('idle');
+  }
+}
+
+export function reset(dispatch: (action: object) => void) {
+  try {
+    write();
+  } catch {
+    dispatch({ type: 'reset' });
+  }
+}
+
+export function failed(dispatch: (action: object) => void) {
+  try {
+    write();
+  } catch {
+    dispatch({ type: 'save-failed' });
+  }
+}
