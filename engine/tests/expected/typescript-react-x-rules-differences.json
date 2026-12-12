@@ -1,5 +1,50 @@
 [
  [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  2,
+  61,
+  "Do not use item index in the array as its key.",
+  2,
+  66
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  3,
+  64,
+  "Do not use item index in the array as its key.",
+  3,
+  69
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  4,
+  63,
+  "Do not use item index in the array as its key.",
+  4,
+  68
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  5,
+  69,
+  "Do not use item index in the array as its key.",
+  5,
+  74
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  7,
+  51,
+  "Do not use item index in the array as its key.",
+  7,
+  56
+ ],
+ [
   "immutability/differences.tsx",
   "react-x/immutability",
   6,
