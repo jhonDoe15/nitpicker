@@ -611,6 +611,11 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   `<label htmlFor="q"><FormattedMessage defaultMessage="Keywords:" /></label>` has accessible
   text. The preset's `[A-Z]*` control pattern made them count as controls. An empty label and one
   that holds only another component (`<label htmlFor="b"><Icon /></label>`) are still reported.
+- `react-x/immutability` leaves `clear()`, `start()`, `stop()`, `cancel()`, `abort()`, `reset()`
+  and `dispose()` alone on what a custom hook returns (`const timer = useTimeout(); timer.clear()`):
+  those act on an imperative handle, not on a value rendering reads. The same calls on a value from
+  one of React's own hooks (`useState`, `useMemo`, `useContext`, ...), and any mutation of props or
+  state, are still reported.
 
 ## Vite, Next.js and other framework conventions
 

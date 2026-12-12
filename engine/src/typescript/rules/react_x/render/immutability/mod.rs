@@ -8,7 +8,7 @@ use crate::typescript::rules::Context;
 use crate::typescript::rules::react_x::{callee_name, unwrap};
 use crate::typescript::rules::support::scope::{ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
-use origins::{Frozen, frozen, is_ref_chain, is_router_call, variable_origin};
+use origins::{Frozen, frozen, is_handle_call, is_ref_chain, is_router_call, variable_origin};
 use std::collections::HashMap;
 
 pub const RULE: &str = "react-x/immutability";
@@ -100,7 +100,8 @@ impl<'v> Facts<'v> {
 }
 
 fn skipped(context: &Context, scopes: &Scopes, mutation: &Mutation) -> bool {
-    let router = mutation.node.is("CallExpression") && is_router_call(context, scopes, mutation.node);
+    let call = mutation.node.is("CallExpression");
+    let router = call && (is_router_call(context, scopes, mutation.node) || is_handle_call(scopes, mutation.node));
     let reference = if mutation.target.is("Identifier") {
         mutation.target.name().is_some_and(|name| is_ref_name(&name))
     } else {
