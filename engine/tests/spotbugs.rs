@@ -33,6 +33,7 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
         .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .args(name.starts_with("lombok").then_some("--lombok"))
+        .args(name.ends_with("release8").then_some(["--release", "8"]).into_iter().flatten())
         .args(compiled_classes(case, name))
         .status()
         .expect("engine runs");
@@ -69,7 +70,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 271);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 273);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names

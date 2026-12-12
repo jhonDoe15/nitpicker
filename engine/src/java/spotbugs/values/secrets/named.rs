@@ -4,7 +4,7 @@
 //! - HardcodePasswordInMapDetector: `put(Object, Object)` or `putIfAbsent(Object, Object)` returning `Object`, or
 //!   `setProperty(String, String)` returning `Object`, on any class, with a constant key that holds `password` or
 //!   `pwd` in any case and a constant value, or `toCharArray()` of one;
-//! - JschPasswordDetector: the passphrase of `com.jcraft.jsch.JSch.addIdentity(String, String)`.
+//! - JschPasswordDetector and HardcodedPasswordEqualsDetector, see `equals`.
 //!
 //! What counts as a constant follows the taint layer of these detectors: literals and constant fields, a local or a
 //! `c ? a : b` that gives the same constant on every path, a static field of the class that its initializer sets to
@@ -35,30 +35,47 @@ fn setter(name: &str) -> bool {
 
 pub fn named<'a>(context: &Context<'a>, own: &str, class: Node<'a>) {
     for method in compiled(context, own, class) {
+        let mut compared = std::collections::HashSet::new();
         for node in method.nodes.iter().filter(|node| node.kind() == "method_invocation") {
-            if reported(context, *node) {
-                let line = node.child_by_field_name("name").map_or_else(|| context.line(*node), |name| context.line(name));
+            let line = node.child_by_field_name("name").map_or_else(|| context.line(*node), |name| context.line(name));
+            let found = match reported(context, *node) {
+                Some(Hit::Call) => true,
+                Some(Hit::Equals) => compared.insert(line),
+                None => false,
+            };
+            if found {
                 context.report_listed(PASSWORD, *node, line, "Hard coded password found".to_string(), place::function(&method.label), 2, Vec::new());
             }
         }
     }
 }
 
-fn reported(context: &Context, node: Node) -> bool {
-    let Some(call) = context.resolver.resolve_call(node) else { return false };
+/// What reports a call: each call, or a comparison, which reports once per line of a method.
+enum Hit {
+    Call,
+    Equals,
+}
+
+fn reported(context: &Context, node: Node) -> Option<Hit> {
+    let call = context.resolver.resolve_call(node)?;
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let returns_object = call.method.returns.erased() == Type::class("java.lang.Object");
     let given = arguments(node);
     let text = |at: usize| given.get(at).and_then(|argument| constant(context, *argument, 0));
-    match (call.method.name.as_str(), parameters.iter().map(String::as_str).collect::<Vec<_>>().as_slice()) {
+    let listed: Vec<&str> = parameters.iter().map(String::as_str).collect();
+    if call.method.name == "equals" {
+        return super::equals::compares(context, node, &call.declaring, &listed).then_some(Hit::Equals);
+    }
+    let found = match (call.method.name.as_str(), listed.as_slice()) {
         (name, ["java.lang.String"]) if setter(name) => text(0).is_some(),
         ("put" | "putIfAbsent", ["java.lang.Object", "java.lang.Object"]) | ("setProperty", ["java.lang.String", "java.lang.String"]) if returns_object => {
             let named = text(0).is_some_and(|key| key.to_ascii_lowercase().contains("password") || key.to_ascii_lowercase().contains("pwd"));
             named && given.get(1).is_some_and(|value| chars_or_constant(context, *value))
         }
-        ("addIdentity", ["java.lang.String", "java.lang.String"]) => returns::made_on(context, &call) == "com.jcraft.jsch.JSch" && text(1).is_some(),
+        ("addIdentity", listed) => returns::made_on(context, &call) == "com.jcraft.jsch.JSch" && super::equals::jsch(context, node, listed),
         _ => false,
-    }
+    };
+    found.then_some(Hit::Call)
 }
 
 fn chars_or_constant(context: &Context, value: Node) -> bool {
