@@ -91,3 +91,8 @@ fn unused_formal_parameter_skips_overridable_no_op_hooks() {
     let expected = ["Hooks.java:20", "Hooks.java:22", "Hooks.java:25", "Hooks.java:27", "Hooks.java:33"];
     assert_eq!(lines("hooks", "UnusedFormalParameter"), expected);
 }
+
+#[test]
+fn unused_local_variable_skips_try_with_resources_variables() {
+    assert_eq!(lines("resources", "UnusedLocalVariable"), ["Res.java:11", "Res.java:12"]);
+}
