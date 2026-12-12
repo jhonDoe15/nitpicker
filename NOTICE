@@ -59,6 +59,9 @@ Licensed under the MIT License; the license texts with their copyright notices a
   The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
   extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
   read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
+  The automata in engine/src/typescript/rules/regexp/automata/ follow refa 0.12.1: its JS parser into its regular
+  expression tree, its NFA and DFA constructions with their node limits, its DFA minimization (after Valmari's
+  "Fast brief practical DFA minimization") and its structural comparison of DFAs.
 
 eslint-plugin-cypress (https://github.com/cypress-io/eslint-plugin-cypress)
 Copyright (c) 2019 Cypress.io
