@@ -842,6 +842,11 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
   for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
   getter of another object returns a collection or a map, which loads a lazy collection.
+- `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
+  call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
+  `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
+  `null` (unrolled, it passes a null array) and a lone element that is itself an array
+  (`invoke(null, new Object[] { args })`).
 
 ## Checks spared in annotated classes
 
