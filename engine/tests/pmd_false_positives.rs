@@ -112,3 +112,8 @@ fn try_with_resources_only_for_a_local_closed_unconditionally() {
 fn literals_in_if_condition_compares_allowed_values_as_numbers() {
     assert_eq!(lines("literals", "AvoidLiteralsInIfCondition"), ["Lits.java:6", "Lits.java:7", "Lits.java:8"]);
 }
+
+#[test]
+fn unused_assignment_keeps_field_writes_around_a_call() {
+    assert_eq!(lines("field-writes", "UnusedAssignment"), ["Job.java:17", "Job.java:25", "Job.java:35"]);
+}

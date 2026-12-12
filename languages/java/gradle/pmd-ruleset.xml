@@ -108,6 +108,7 @@ return .[
     <exclude name="UnitTestShouldUseTestAnnotation"/>
     <exclude name="UnusedFormalParameter"/>
     <exclude name="UnusedLocalVariable"/>
+    <exclude name="UnusedAssignment"/>
     <exclude name="UseTryWithResources"/>
     <exclude name="LooseCoupling"/>
   </rule>
@@ -160,6 +161,37 @@ let $try := .,
        return exists((*[2]/self::ExpressionStatement/MethodCall | *[2]/self::Block[count(*) = 1]/ExpressionStatement
                         /MethodCall)[$closed(.) = $tested])]
 return .[empty($direct[exists($closed(.))]) and empty($guarded)]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedAssignment">
+    <properties>
+      <!-- A field written, then a call, a synchronized block or a lambda, then written again: the call, a callback
+           or another thread can read the first value. Locals and parameters stay reported. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $me := .,
+    $write := parent::AssignmentExpression[*[2] is $me],
+    $name := string($write/*[1][self::FieldAccess[*[1][self::ThisExpression]] or self::VariableAccess]/@Name),
+    $body := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                         or self::LambdaExpression][1],
+    $inside := function($node) as xs:boolean { exists($node/ancestor::*[. is $body]) },
+    $rewrites := function($node) as xs:boolean {
+      exists($node/(following::AssignmentExpression | descendant::AssignmentExpression)[$inside(.)]
+        [*[1][self::FieldAccess[*[1][self::ThisExpression]] or self::VariableAccess][@Name = $name]])
+    }
+return .[$name != '']
+  [exists(ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])]
+  [empty($body/(FormalParameters/FormalParameter | LambdaParameterList/LambdaParameter)/VariableId[@Name = $name])]
+  [empty($body//(LocalVariableDeclaration/VariableDeclarator | CatchParameter | Resource/LocalVariableDeclaration
+                 /VariableDeclarator | ForeachStatement/LocalVariableDeclaration/VariableDeclarator)
+           //VariableId[@Name = $name][$inside(.)])]
+  [exists($write/following::*[self::MethodCall or self::ConstructorCall or self::SynchronizedStatement
+                              or self::LambdaExpression or self::MethodReference][$inside(.)][$rewrites(.)])
+   or exists($write/ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement or self::DoStatement]
+               [$inside(.)]//*[self::MethodCall or self::ConstructorCall or self::SynchronizedStatement
+                               or self::LambdaExpression or self::MethodReference])]
 ]]></value>
       </property>
     </properties>
