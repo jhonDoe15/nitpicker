@@ -2531,7 +2531,6 @@
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 495, 16, "[InputStreamSlowMultibyteRead] Please also override int read(byte[], int, int), otherwise multi-byte reads from this input stream are likely to be slow."],
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 515, 18, "[InputStreamSlowMultibyteRead] Please also override int read(byte[], int, int), otherwise multi-byte reads from this input stream are likely to be slow."],
 ["e/B6Threads.java", "InputStreamSlowMultibyteRead", 550, 16, "[InputStreamSlowMultibyteRead] Please also override int read(byte[], int, int), otherwise multi-byte reads from this input stream are likely to be slow."],
-["e/B6Threads.java", "JavaUtilDate", 182, 28, "[JavaUtilDate] Date has a bad API that leads to bugs; prefer java.time.Instant or LocalDate."],
 ["e/B6Threads.java", "MissingBraces", 114, 9, "[MissingBraces] The Google Java Style Guide requires braces to be used with if, else, for, do and while statements, even when the body is empty or contains only a single statement.\n  Did you mean '{monitor.wait();}'?"],
 ["e/B6Threads.java", "MissingOverride", 471, 16, "[MissingOverride] read overrides method in InputStream; expected @Override\n  Did you mean '@Override public int read(byte[] b) throws IOException {'?"],
 ["e/B6Threads.java", "MultiVariableDeclaration", 406, 10, "[MultiVariableDeclaration] Variable declarations should declare only one variable\n  Did you mean 'Object a1;Object a2;'?"],
