@@ -1,5 +1,113 @@
 [
  [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  132,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  132,
+  26
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  135,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  135,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  154,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  154,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  168,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  168,
+  43
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  169,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  169,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  170,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  170,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  44,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  44,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  45,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  45,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  51,
+  1,
+  "Use <html> instead of the \"document\" role to ensure accessibility across all devices.",
+  51,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  56,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  56,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  82,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  82,
+  88
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  90,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  90,
+  32
+ ],
+ [
   "differences-handlers.tsx",
   "jsx-a11y/click-events-have-key-events",
   10,
@@ -70,5 +178,95 @@
   "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
   9,
   48
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  2,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  2,
+  19
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  3,
+  1,
+  "Use <h1>, <h2>, <h3>, <h4>, <h5>, or <h6> instead of the \"heading\" role to ensure accessibility across all devices.",
+  3,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  122,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  122,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  160,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  160,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  215,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  215,
+  61
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  237,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  237,
+  63
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  95,
+  1,
+  "Use <img alt=...> instead of the \"presentation\" role to ensure accessibility across all devices.",
+  95,
+  34
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  116,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  116,
+  58
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  61,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  61,
+  76
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  71,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  71,
+  74
  ]
 ]

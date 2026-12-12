@@ -602,6 +602,10 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   directly. The handler may be inline, a local function or a `const` set to one (or to a
   `useCallback` of one). A handler that does anything else, `<div onClick={() => save()}>`, is still
   reported.
+- `jsx-a11y/prefer-tag-over-role` reports only an element of the DOM with a literal `role`. A
+  component (`<Flex role="list">`, `<Menu.Title role="heading">`) passes the role to the element it
+  renders, so the advice to use another tag cannot be followed where it is called, and a computed
+  `role={kind}` is decided at run time. `<div role="list">` is still reported.
 
 ## Vite, Next.js and other framework conventions
 
