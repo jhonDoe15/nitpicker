@@ -28,8 +28,17 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/prefer-user-event-setup',
 ]);
 
-export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
+const TYPED_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-x/no-leaked-conditional-rendering',
+]);
+
+export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
+  ...TYPED_REACT_X_RULES,
+  'react-dom/no-dangerously-set-innerhtml',
+  'react-dom/no-missing-button-type',
+  'react-dom/no-unsafe-target-blank',
+  'react-x/no-array-index-key',
+  'react-x/no-missing-key',
 ]);
 
 export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
@@ -94,7 +103,7 @@ export function engineRuleName(ruleId: string): string {
 
 export function isTypedOnEngine(ruleId: string): boolean {
   return (
-    isReactXRuleOnEngine(ruleId) ||
+    TYPED_REACT_X_RULES.has(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
 }

@@ -45,7 +45,7 @@ type Found = (Js, bool);
 
 fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
     if depth > MAX_DEPTH {
-        return None;
+        return calls::unsure();
     }
     let next = |child: Option<Node>| child.and_then(|child| evaluate(scopes, child, depth + 1));
     let value = |child: Option<Node>| next(child).map(|found| found.0);
@@ -66,7 +66,10 @@ fn evaluate(scopes: &Scopes, node: Node, depth: usize) -> Option<Found> {
         }
         "LogicalExpression" => logical(node, next),
         "UnaryExpression" => plain(unary(node, value)?),
-        "BinaryExpression" => plain(binary(&node.text("operator")?, &value(node.node("left"))?, &value(node.node("right"))?)?),
+        "BinaryExpression" => {
+            let (left, right) = (value(node.node("left"))?, value(node.node("right"))?);
+            plain(binary(&node.text("operator")?, &left, &right).or_else(calls::unsure)?)
+        }
         "MemberExpression" => member(scopes, node, depth),
         "CallExpression" => call(scopes, node, depth),
         _ => calls::other(scopes, node, depth),
@@ -84,7 +87,10 @@ fn literal(node: Node) -> Option<Js> {
         Value::Null => Js::Null,
         Value::Bool(flag) => Js::Bool(flag),
         Value::Number(number) => Js::Num(number),
-        Value::Text(..) => Js::Str(node.text("value")?.into_owned()),
+        value @ Value::Text(..) => {
+            let units = node.view.utf16(value).or_else(calls::unsure)?;
+            Js::Str(String::from_utf16(&units).ok().or_else(calls::unsure)?)
+        }
         _ => return None,
     })
 }
@@ -92,6 +98,13 @@ fn literal(node: Node) -> Option<Js> {
 fn template(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
     let expressions = elements(scopes, &node.nodes("expressions").into_iter().map(Some).collect::<Vec<_>>(), depth)?;
     let quasis = node.nodes("quasis");
+    let halves = quasis.iter().any(|quasi| match quasi.get("value") {
+        Value::Node(at) => node.view.utf16(node.view.at(at).get("cooked")).is_some_and(|units| String::from_utf16(&units).is_err()),
+        _ => false,
+    });
+    if halves {
+        return calls::unsure();
+    }
     let cooked = |index: usize| match quasis.get(index).map(|quasi| quasi.get("value")) {
         Some(Value::Node(at)) => node.view.at(at).text("cooked"),
         _ => None,
@@ -144,7 +157,7 @@ fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             match evaluate(scopes, property.node("argument")?, depth + 1)?.0 {
                 Js::Object(spread) => spread.into_iter().for_each(|(key, value)| set(&mut fields, key, value)),
                 Js::Undefined | Js::Null | Js::Bool(_) | Js::Num(_) => {}
-                _ => return None,
+                _ => return calls::unsure(),
             }
             continue;
         }
@@ -152,6 +165,9 @@ fn object(scopes: &Scopes, node: Node, depth: usize) -> Option<Js> {
             return None;
         }
         let key = property_key(scopes, property, property.node("key")?, depth)?;
+        if key == "__proto__" {
+            return calls::unsure();
+        }
         let value = evaluate(scopes, property.node("value")?, depth + 1)?.0;
         set(&mut fields, key, value);
     }
