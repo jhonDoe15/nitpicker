@@ -143,6 +143,18 @@ return .[not(some $type in $jdk satisfies pmd-java:typeIsExactly($type))]
        and FormalParameters/FormalParameter[1]/*[2][self::ArrayType or ../@Varargs = true()])]
 | ./ancestor-or-self::FormalParameter[ModifierList/Annotation]
 | ./ancestor::MethodDeclaration[@Overridden = true()]
+| ./ancestor::MethodDeclaration[1]
+    [not(pmd-java:modifiers() = ('private', 'static', 'final'))]
+    [ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
+                 or self::AnonymousClassDeclaration or self::InterfaceDeclaration][1]
+       [self::ClassDeclaration][not(pmd-java:modifiers() = 'final')]]
+    [Block[empty(*)
+           or (count(*) = 1 and *[1][self::ThrowStatement
+             or self::ReturnStatement[empty(*) or *[1][self::NullLiteral or self::BooleanLiteral
+               or self::NumericLiteral or self::StringLiteral or self::CharLiteral
+               or self::UnaryExpression[@Operator = '-'][NumericLiteral]
+               or self::VariableAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]
+               or self::FieldAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]]]])]]
 ]]></value>
       </property>
     </properties>
