@@ -632,6 +632,17 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   `[...Array(5)]`, `Array(n)` or `new Array(n)` (filled or not), `Array.from({ length: n })`, or a
   `const` set to one. A loading skeleton or a row of spacers has no other key, and its order never
   changes. `items.map((item, index) => <Row key={index} />)` is still reported.
+- `react-hooks/rules-of-hooks` leaves four shapes alone. In a `*.stories.*` file, a hook called
+  straight in a story's `render` function or a named function in its `decorators`: Storybook renders
+  both as components. A hook whose only condition is a build-time `process.env.NODE_ENV` comparison
+  with a string (`if (process.env.NODE_ENV !== 'production') useDebugValue(value)`), with no early
+  return before it: one bundle always takes the same branch. A hook in a static `use()` (or
+  `useX()`) method of a class, which is itself a hook. A call of `use` that is a parameter of the
+  enclosing function, as in a Playwright fixture (`async ({ page }, use) => { await use(page); }`).
+  A conditional hook inside a story's `render`, a hook in another function of a story file, a hook
+  behind any other condition and a hook in an instance method are still reported. Files that import
+  `@playwright/test` also get `no-empty-pattern` with `allowObjectPatternsAsParameters`, so the
+  `async ({}, use)` fixture form passes there as it does under `e2e/`.
 
 The preset's own React rules have no original to differ from; these exceptions were added the same
 way, after the same audit:
