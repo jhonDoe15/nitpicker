@@ -441,6 +441,15 @@
   52
  ],
  [
+  "no-missing-key/03.tsx",
+  "react-x/no-missing-key",
+  12,
+  27,
+  "Missing 'key' for element when rendering list.",
+  12,
+  32
+ ],
+ [
   "no-unsafe-target-blank/01.tsx",
   "react-dom/no-unsafe-target-blank",
   4,
