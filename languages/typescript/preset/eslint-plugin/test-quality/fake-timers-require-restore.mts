@@ -17,7 +17,7 @@ import {
   isRestoreCall,
   isRestoreCallHook,
   isRestoredByHookOrFinally,
-} from './restore-hooks.mts';
+} from './restores/restore-hooks.mts';
 
 type MessageId =
   'unrestored' | 'unrestoredWithUserEvent' | 'unrestoredGlobal' | 'unrestoredEnv' | WriteMessageId;
