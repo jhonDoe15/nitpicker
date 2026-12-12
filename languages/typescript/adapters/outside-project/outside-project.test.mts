@@ -34,7 +34,7 @@ function diagnosticsOf(
 
 describe('a type check diagnostic in a file outside the project', () => {
   const filter = {
-    layout: { isExcluded: () => false, isTestFile: () => false },
+    layout: { isExcluded: () => false, isTestFile: () => false, isGeneratedPath: () => false },
     contextOnly: new Set<string>(),
     projectRoot: member,
     runner: 'vitest',
