@@ -214,6 +214,7 @@ mod call_defects;
 mod collection_self;
 mod source_defects;
 mod nullable_outer;
+mod type_use;
 mod cirv_classes;
 mod array_calls;
 mod do_not_mock;

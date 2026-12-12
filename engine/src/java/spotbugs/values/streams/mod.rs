@@ -227,7 +227,7 @@ fn check<'a>(context: &Context<'a>, declaration: Node<'a>, body: Node<'a>) -> Op
             locals.extend(node.child_by_field_name("name").map(|name| context.text(name).to_string()));
         }
     });
-    let graph = cfg::build(context.file, body, &|_| false);
+    let graph = cfg::build(context.file, body, &|_| Vec::new());
     let mut run = Walk { context, locals, values: HashMap::new(), events: Vec::new(), loops: HashMap::new() };
     let mut entries: Vec<Option<State>> = vec![None; graph.blocks.len()];
     entries[0] = Some(State::new());

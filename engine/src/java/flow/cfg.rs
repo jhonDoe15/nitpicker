@@ -5,6 +5,15 @@ use crate::engine::source::{SourceFile, children, named_children};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
+/// What a call does once it has returned, as NullAway's flow graph adds it after the call: throws unless the
+/// argument at a position holds, throws when it holds, or always throws. Positions count the written arguments.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guard {
+    Unless(usize),
+    When(usize),
+    Always,
+}
+
 pub enum Exit<'t> {
     End,
     Jump(usize),
@@ -59,7 +68,7 @@ struct Target {
 
 struct Builder<'t, 'f> {
     file: &'f SourceFile,
-    guards: &'f dyn Fn(Node) -> bool,
+    guards: &'f dyn Fn(Node) -> Vec<Guard>,
     assertions: bool,
     /// Assertions may or may not be switched on: the test runs on one path and is skipped on the other.
     maybe: bool,
@@ -91,24 +100,24 @@ pub fn unwrap(node: Node) -> Node {
 }
 
 /// The graph of a method, constructor or initializer body, a lambda body, or a field's initial value.
-/// `guards` names the calls that throw unless their first argument holds (Guava's `checkState`, for instance).
-pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+/// `guards` gives what a call does after it returns (Guava's `checkState` throws unless its first argument holds).
+pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>) -> Cfg<'t> {
     build_with(file, body, guards, false)
 }
 
 /// The same graph; with `assertions`, the test of an `assert` is run before the statement's own step, and where
 /// it fails its message is made and the statement ends the method as a `throw` would.
-pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool) -> Cfg<'t> {
+pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool) -> Cfg<'t> {
     lowered(file, body, guards, assertions, false, &|_| false)
 }
 
 /// The same graph with assertions neither assumed on nor off, as Error Prone builds it: after an `assert`, what holds
 /// is what both paths agree on. A `switch` that `covered` accepts never leaves without taking a case.
 pub fn build_either<'t>(file: &SourceFile, body: Node<'t>, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
-    lowered(file, body, &|_| false, false, true, covered)
+    lowered(file, body, &|_| Vec::new(), false, true, covered)
 }
 
-fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
     let mut builder = Builder {
         file,
         guards,
@@ -255,25 +264,26 @@ impl<'t> Builder<'t, '_> {
                     self.expression(object);
                 }
                 let arguments = node.child_by_field_name("arguments");
-                let first = arguments.map(named_children).unwrap_or_default().into_iter().find(|part| !part.kind().ends_with("comment"));
-                match first.filter(|_| (self.guards)(node)) {
-                    Some(first) => {
-                        let (holds, fails) = (self.block(), self.block());
-                        self.test(first, holds, fails);
-                        self.current = holds;
-                        for part in arguments.map(named_children).unwrap_or_default().into_iter().filter(|part| *part != first) {
-                            if !TYPE_PARTS.contains(&part.kind()) {
-                                self.expression(part);
-                            }
-                        }
-                    }
-                    None => {
-                        if let Some(arguments) = arguments {
-                            self.parts(arguments);
-                        }
-                    }
+                if let Some(arguments) = arguments {
+                    self.parts(arguments);
                 }
                 self.step(node);
+                let written: Vec<Node> = arguments.map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+                for guard in (self.guards)(node) {
+                    let (tested, throws_when) = match guard {
+                        Guard::Always => {
+                            self.leave(Exit::End);
+                            self.dead();
+                            continue;
+                        }
+                        Guard::Unless(at) => (written.get(at), false),
+                        Guard::When(at) => (written.get(at), true),
+                    };
+                    let Some(tested) = tested else { continue };
+                    let (after, throws) = (self.block(), self.block());
+                    if throws_when { self.test(*tested, throws, after) } else { self.test(*tested, after, throws) }
+                    self.current = after;
+                }
             }
             "field_access" => {
                 if let Some(object) = node.child_by_field_name("object") {
