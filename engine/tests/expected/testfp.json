@@ -5,5 +5,9 @@
 ["clocks/ShiftedClockTest.java", "RealClockInTest", 44, 18],
 ["loops/LiteralLoopTest.java", "AssertionInControlFlow", 36, 9],
 ["loops/LiteralLoopTest.java", "AssertionInControlFlow", 45, 9],
-["loops/LiteralLoopTest.java", "AssertionInControlFlow", 53, 9]
+["loops/LiteralLoopTest.java", "AssertionInControlFlow", 53, 9],
+["state/LegacyStateTest.java", "SharedTestState", 16, 9],
+["state/LegacyStateTest.java", "SharedTestState", 21, 9],
+["state/LegacyStateTest.java", "SharedTestState", 25, 9],
+["state/LegacyStateTest.java", "SharedTestState", 35, 9]
 ]

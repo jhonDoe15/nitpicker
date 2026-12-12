@@ -967,7 +967,7 @@ return //*[$isCandidate(.)]
     </properties>
   </rule>
   <rule name="SharedTestState" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="All tests of this class share this field, and this test changes it, so a test passes or fails depending on the tests that ran before it. Shared fields are static ones, and every field of a class with @TestInstance(PER_CLASS) or of a TestNG class (one instance runs all its tests). Create the state in the test, or assign it (or clear() it) in @BeforeEach, @Before or @BeforeMethod so every test starts from the same value. State built once in @BeforeAll that the tests only read is fine.">
+        message="All tests of this class share this field, and this test changes it, so a test passes or fails depending on the tests that ran before it. Shared fields are static ones, and every field of a class with @TestInstance(PER_CLASS) or of a TestNG class (one instance runs all its tests). Create the state in the test, or assign it (or clear() it) in @BeforeEach, @Before or @BeforeMethod so every test starts from the same value. State built once in @BeforeAll that the tests only read is fine, and so is a hook or reset helper (reset*, clear*, init*, setUp*) that stores the same constants every time.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -1006,6 +1006,28 @@ let $testMarks := ('Test', 'ParameterizedTest', 'RepeatedTest', 'TestFactory', '
               or self::TypeExpression[ClassType/@SimpleName = $ref/ancestor::ClassDeclaration/@SimpleName]])) then ()
         else if ($ref/self::VariableAccess and exists($member//VariableId[@Name = $name][@Field = false()])) then ()
         else ($ref/ancestor::ClassBody/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name])[last()] },
+    $constant := function($values) {
+      every $value in $values satisfies exists($value[self::NumericLiteral or self::StringLiteral or self::CharLiteral
+        or self::BooleanLiteral or self::NullLiteral
+        or self::UnaryExpression[@Operator = '-'][NumericLiteral]
+        or self::VariableAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]
+        or self::FieldAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]]) },
+    $idempotent := function($ref) {
+      let $site := $ref/ancestor::MethodDeclaration[last()],
+          $class := $site/ancestor::ClassBody[1],
+          $tests := $class/MethodDeclaration[$marked(., $testMarks)],
+          $callsSite := function($method) {
+            exists($method//MethodCall[@MethodName = $site/@Name][*[1][self::ArgumentList or self::ThisExpression]]) }
+      return ($marked($site, ('BeforeEach', 'Before', 'BeforeMethod'))
+              or (matches(string($site/@Name), '^(reset|clear|init|setUp)([A-Z_]|$)')
+                  and not($marked($site, ($testMarks, $onceMarks)))
+                  and (some $hook in $class/MethodDeclaration[$marked(., ('BeforeEach', 'Before', 'BeforeMethod'))]
+                         satisfies $callsSite($hook)
+                       or (exists($tests) and (every $test in $tests satisfies $callsSite($test))))))
+        and (exists($ref/parent::AssignmentExpression[@Operator = '='][$constant(*[2])])
+             or exists($ref/parent::ArrayAccess/parent::AssignmentExpression[@Operator = '='][$constant(*[2])])
+             or exists($ref/parent::MethodCall[@MethodName = ('put', 'set', 'lazySet', 'setProperty')]
+                         [ArgumentList/@Size > 0][$constant(ArgumentList/*)])) },
     $writes := (
       //AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess],
       //UnaryExpression[@Operator = ('++', '--')]/*[1][self::VariableAccess or self::FieldAccess],
@@ -1016,6 +1038,7 @@ $writes
   [let $ref := ., $field := $fieldOf(.), $class := $field/../..,
        $direct := exists(parent::AssignmentExpression | parent::UnaryExpression)
    return exists($field)
+     and not($idempotent($ref))
      and not($field/ModifierList/Annotation)
      and (if ($direct) then not($field/VariableDeclarator/VariableId/@Final = true())
           else if (parent::ArrayAccess) then exists($field/ArrayType)
