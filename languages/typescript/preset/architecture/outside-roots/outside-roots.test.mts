@@ -6,6 +6,7 @@ import { cruiseWithConfig, outputText } from '../test-support/strict-cruise.mts'
 import { outsideRootsRule, type OutsideRootsOptions } from '../test-support/outside-roots-view.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 import { createQualityChecks } from '../../quality-checks.mts';
+import { gatedElsewherePattern } from './gated-elsewhere.mts';
 import { NO_IMPORT_OUTSIDE_ROOTS } from './outside-roots.mts';
 
 const tsConfig = path.resolve(import.meta.dirname, '../fixtures/tsconfig.fixture.json');
@@ -117,6 +118,37 @@ describe('outsideRootsRule', () => {
     expect(violations).toEqual([
       ['src/a.ts', 'dist/b.ts', NO_IMPORT_OUTSIDE_ROOTS],
       ['src/a.ts', 'generated/c.ts', NO_IMPORT_OUTSIDE_ROOTS],
+    ]);
+  });
+
+  it('accepts imports into another workspace project or a vendor folder, not other folders', async () => {
+    const root = project({
+      'package.json': JSON.stringify({ name: 'repo', workspaces: ['packages/*'] }),
+      'packages/app/package.json': JSON.stringify({ name: '@acme/app' }),
+      'packages/app/src/a.ts': [
+        "import { snippet } from '../../embed/src/index';",
+        "import { rpc } from '../vendor/rpc/main';",
+        "import { tool } from '../../../scripts/tool';",
+        'export const a = [snippet, rpc, tool];',
+        '',
+      ].join('\n'),
+      'packages/app/vendor/rpc/main.ts': 'export const rpc = 1;\n',
+      'packages/embed/package.json': JSON.stringify({ name: '@acme/embed' }),
+      'packages/embed/src/index.ts': 'export const snippet = 1;\n',
+      'scripts/tool.ts': 'export const tool = 1;\n',
+    });
+    const baseDir = path.join(root, 'packages/app');
+    const gatedElsewhere = gatedElsewherePattern(baseDir, ['**/node_modules/**']);
+    const result = await cruiseWithConfig(
+      {
+        forbidden: [outsideRootsRule({ path: '^src/' }, ['src'], { gatedElsewhere })],
+        options: { tsConfig: { fileName: tsConfig } },
+      },
+      { baseDir, paths: ['src'], outputType: 'json' },
+    );
+
+    expect(violationsOf(outputText(result))).toEqual([
+      ['src/a.ts', '../../scripts/tool.ts', NO_IMPORT_OUTSIDE_ROOTS],
     ]);
   });
 

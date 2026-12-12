@@ -5,6 +5,7 @@ import { immutableTypesParts } from './immutable-types-hint.mts';
 import { directive, hinted, withStatedForm } from './stated-form.mts';
 import { runnerWord, testRunnerRewriters } from './test-runner/test-runner-hints.mts';
 import { logicRuleHints } from '../../preset/eslint-config/logic/logic-rule-hints.mts';
+import { ERROR_TYPED_TEXT } from '../eslint/messages/error-typed-reports.mts';
 import {
   type HintInput,
   type HintedFields,
@@ -20,9 +21,6 @@ const IMMUTABLE_TYPES_PREFIX =
   /^(Variable|Parameter|Return type|Property) should have an immutability of at least/u;
 
 const FIX_TYPE_ERROR_FIRST = 'fix any TypeScript error on the line first';
-
-const UNRESOLVED_TYPE =
-  /could not be resolved|cannot be resolved|error typed|of type error\b|of an error /u;
 
 const UNRESOLVED_TYPE_HINT =
   ' The type is unresolved because of a TypeScript error, often a failed import: fix that error first.';
@@ -101,7 +99,7 @@ function legacyAnyHint(relativePath: string): string {
 }
 
 function unsafeAnyMessage({ text, relativePath }: RewriteInput): string | HintedFields {
-  if (UNRESOLVED_TYPE.test(text)) {
+  if (ERROR_TYPED_TEXT.test(text)) {
     return hinted(text, UNRESOLVED_TYPE_HINT);
   }
   if (readLayout().isTestFile(relativePath)) {

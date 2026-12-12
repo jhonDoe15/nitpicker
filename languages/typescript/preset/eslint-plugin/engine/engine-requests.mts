@@ -11,6 +11,11 @@ export {
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
 export {
+  ENGINE_VITEST_RULES,
+  vitestRulesOnEngine,
+  vitestSettings,
+} from '../../eslint-config/vitest/vitest-engine.mts';
+export {
   browserTestSettings,
   ENGINE_BROWSER_TEST_RULES,
   isBrowserTestRuleOnEngine,
@@ -23,10 +28,13 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/await-async-queries',
   'testing-library/await-async-utils',
   'testing-library/no-debugging-utils',
+  'testing-library/no-global-regexp-flag-in-query',
   'testing-library/no-manual-cleanup',
   'testing-library/no-node-access',
   'testing-library/no-test-id-queries',
   'testing-library/no-unnecessary-act',
+  'testing-library/no-wait-for-side-effects',
+  'testing-library/no-wait-for-snapshot',
   'testing-library/prefer-presence-queries',
   'testing-library/prefer-screen-queries',
   'testing-library/prefer-user-event',
@@ -42,8 +50,13 @@ export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-dom/no-dangerously-set-innerhtml',
   'react-dom/no-missing-button-type',
   'react-dom/no-unsafe-target-blank',
+  'react-x/immutability',
   'react-x/no-array-index-key',
   'react-x/no-missing-key',
+  'react-x/purity',
+  'react-x/refs',
+  'react-x/set-state-in-render',
+  'react-x/static-components',
 ]);
 
 export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([

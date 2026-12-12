@@ -90,6 +90,7 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
 export const SPRING_ARCH_RULES = Object.keys(SPRING_ARCH_MESSAGES);
 
 const PLACEMENT = 'spring-test-placement';
+const DEMO_SKIPPED = new Set(['spring-layout', PLACEMENT]);
 const REQUEST_STATE = 'spring-request-state';
 const TYPED_FIELD = 'spring-typed-request-field';
 const UNMAPPED = 'spring-unmapped-exception';
@@ -169,6 +170,7 @@ function isKept(
   }
   return (
     (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
+    !(options.demoModule === true && DEMO_SKIPPED.has(rule)) &&
     !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: true })) &&
     !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
   );

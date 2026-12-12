@@ -41,7 +41,7 @@ fn testing_library_findings_match_the_plugin() {
     let _ = std::fs::remove_file(&out);
     assert_eq!(found, expected);
     let reporting: std::collections::BTreeSet<&str> = expected.iter().filter_map(|row| row[1].as_str()).collect();
-    assert_eq!(reporting.len(), 12, "every rule reports in the fixtures");
+    assert_eq!(reporting.len(), 15, "every rule reports in the fixtures");
 }
 
 const SCOPED: [&str; 3] = ["src/direct.test.tsx", "src/no-react.test.ts", "src/through-helper.test.ts"];
