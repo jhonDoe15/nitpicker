@@ -30,6 +30,16 @@ function classLocator(context: ReportContext): unknown {
   ]);
 }
 
+const DEMO_SEGMENT =
+  /^(?:(?:[\w.]+-)?(?:smoke-?tests?|samples?|examples?|demos?)|docs|documentation)$/iu;
+
+export function isDemoModule(modulePath: string | undefined): boolean {
+  return (modulePath ?? '')
+    .replaceAll('\\', '/')
+    .split('/')
+    .some((segment) => DEMO_SEGMENT.test(segment));
+}
+
 function pathResolver(locate: unknown): (className: unknown, fileName: unknown) => unknown {
   return (className, fileName) => callUntyped(sourceFileOf, locate, className, fileName);
 }
@@ -44,6 +54,7 @@ export function springArchFindings(context: ReportContext): unknown {
   return callUntyped(readSpringArchFindings, context.reportRoot, {
     resolvePath: pathResolver(classLocator(context)),
     spring: fieldOf(manifest, 'spring') === true,
+    demoModule: isDemoModule(optionalText(modulePath)),
     isFeatureFace: callUntyped(featureFaceMatcher, context['featureLayout']),
     isExcepted: (rule: unknown, file: unknown) =>
       file !== undefined &&

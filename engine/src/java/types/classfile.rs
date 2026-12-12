@@ -1080,7 +1080,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             let generic = signature.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: false }.kind()).unwrap_or_else(|| kind.clone());
             let field_bounded = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-')));
             if let Some(kept) = field_bounded.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: true }.kind()).filter(kind_has_bounded) {
-                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(field_name).into_owned(), parameters: None, kind: kept });
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(field_name).into_owned(), parameters: None, kind: kept, formals: Vec::new() });
             }
             field_marks.push((fields.len(), marks, descriptor));
             let mut annotations: Vec<String> = found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect();
@@ -1127,10 +1127,11 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 .filter(|(_, generic, _)| generic.len() == parameters.len());
             let kept = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-'))).and_then(|text| {
                 let mut reader = Signature { text, at: 0, written_bounds: Vec::new(), bounded: true };
-                reader.method().filter(|(_, listed, _)| listed.len() == parameters.len()).map(|(_, _, kept)| kept)
+                reader.method().filter(|(_, listed, _)| listed.len() == parameters.len()).map(|(_, listed, kept)| (listed, kept))
             });
-            if let Some(kind) = kept.filter(|kind| kind_has_bounded(kind)) {
-                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(method_name).into_owned(), parameters: Some(parameters.clone()), kind });
+            if let Some((listed, kind)) = kept.filter(|(listed, kind)| kind_has_bounded(kind) || listed.iter().any(kind_has_bounded)) {
+                let formals = if listed.iter().any(kind_has_bounded) { listed } else { Vec::new() };
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(method_name).into_owned(), parameters: Some(parameters.clone()), kind, formals });
             }
             let (type_parameters, generic_parameters, generic_returns) =
                 generic.unwrap_or_else(|| (Vec::new(), parameters.clone(), returns.clone()));

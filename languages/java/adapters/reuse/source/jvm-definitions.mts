@@ -261,7 +261,7 @@ function definition(
       ? { literal: isLiteral(initializer(tokens, structure.close, { from: start, to: end })) }
       : {}),
     ...(found.kind === 'function' ? { overloads: true } : {}),
-    ...(isEntry(found, context.mainTypes) ? { entry: true } : {}),
+    ...(isEntry(found, context.mainTypes, tokens) ? { entry: true } : {}),
   };
 }
 

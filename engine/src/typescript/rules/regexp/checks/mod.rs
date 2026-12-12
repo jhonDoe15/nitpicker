@@ -1,7 +1,9 @@
 //! The rules, each module a group of them that read the same parts of the tree.
 mod assertions;
+mod backtracking;
 mod class_sets;
 pub mod classes;
+mod disjunctions;
 mod groups;
 mod look;
 mod quantifiers;
@@ -20,5 +22,7 @@ pub fn check(run: &mut Run) {
     look::check(run);
     quantity::check(run);
     class_sets::check(run);
+    backtracking::check(run);
     usage::check_pattern(run);
+    disjunctions::check(run);
 }

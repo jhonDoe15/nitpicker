@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  formattingOf as untypedFormattingOf,
   nitpickerCheckstyleConfig as untypedCheckstyleConfig,
   reportingCheckstyleConfig as untypedReportingConfig,
   withGuardChecks as untypedGuardChecks,
@@ -13,6 +14,7 @@ import { compilerOf } from '../typed/lint-plan.mts';
 export type RulesPlan = Readonly<Record<string, unknown>>;
 
 export const nitpickerCheckstyleConfig: (bundled: string) => string = untypedCheckstyleConfig;
+export const formattingOf: (javaStyle: unknown) => Formatting = untypedFormattingOf;
 export const reportingCheckstyleConfig: (config: string, formatting: Formatting) => string =
   untypedReportingConfig;
 export function withGuardChecks(config: string, files: unknown): string {
