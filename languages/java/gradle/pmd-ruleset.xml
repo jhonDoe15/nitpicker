@@ -73,7 +73,9 @@ return .[
         message="Use a named constant instead of this literal in the condition (-1, 0, 1 and 2 are allowed).">
     <properties>
       <property name="ignoreMagicNumbers" value="-1,0,1,2"/>
-      <property name="violationSuppressXPath" value=".[self::StringLiteral or self::CharLiteral]"/>
+      <!-- The allowed values are compared as numbers, so 0L, 1L and 0.0 are allowed like 0 and 1. -->
+      <property name="violationSuppressXPath"
+                value=".[self::StringLiteral or self::CharLiteral or self::NumericLiteral[@ValueAsDouble = (0, 1, 2)]]"/>
     </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/UseProperClassLoader">
