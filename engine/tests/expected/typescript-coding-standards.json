@@ -1156,5 +1156,1202 @@
   "Use 'const' instead of module-level 'let'. Keep state in a parameter or in an object constructed in the composition root and passed in.",
   26,
   38
+ ],
+ [
+  "no-copied-constant.ts",
+  "nitpicker/report-module-load-effects",
+  16,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  26,
+  4
+ ],
+ [
+  "no-copied-constant.ts",
+  "nitpicker/report-module-load-effects",
+  28,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  42,
+  4
+ ],
+ [
+  "no-copied-constant.ts",
+  "nitpicker/report-module-load-effects",
+  6,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  14,
+  4
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  11,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  11,
+  36
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  12,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  12,
+  33
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  13,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  13,
+  39
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  14,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  14,
+  36
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  15,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  15,
+  40
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  16,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  16,
+  32
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  17,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  17,
+  57
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  18,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  18,
+  39
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  19,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  19,
+  34
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  20,
+  1,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  20,
+  40
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  21,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  21,
+  59
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  22,
+  1,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  22,
+  71
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  23,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  23,
+  45
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  24,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  24,
+  26
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  26,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  26,
+  19
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  27,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  27,
+  31
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  28,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  28,
+  40
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  30,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  30,
+  29
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  31,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  31,
+  36
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  32,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  32,
+  26
+ ],
+ [
+  "no-internal-module-mocks.ts",
+  "nitpicker/report-module-load-effects",
+  33,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  33,
+  24
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  16,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  20,
+  2
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  27,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  29,
+  2
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  31,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  33,
+  2
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  5,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  5,
+  17
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  6,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  6,
+  22
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  8,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  8,
+  19
+ ],
+ [
+  "no-process-globals-outside-main-guard.ts",
+  "nitpicker/report-module-load-effects",
+  9,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  9,
+  20
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  12,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  16,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  18,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  23,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  25,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  32,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  34,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  37,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  39,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  43,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  45,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  48,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  50,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  50,
+  39
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  52,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  54,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  56,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  59,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  6,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  10,
+  4
+ ],
+ [
+  "no-wait-for-with-fake-timers.ts",
+  "nitpicker/report-module-load-effects",
+  61,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  64,
+  4
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  10,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  10,
+  89
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  11,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  11,
+  67
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  12,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  12,
+  99
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  13,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  13,
+  92
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  14,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  14,
+  78
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  15,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  15,
+  80
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  17,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  17,
+  78
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  18,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  18,
+  107
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  19,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  19,
+  68
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  20,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  20,
+  108
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  21,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  21,
+  60
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  22,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  22,
+  65
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  23,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  23,
+  55
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  24,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  24,
+  72
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  25,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  25,
+  80
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  26,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  26,
+  88
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  27,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  27,
+  81
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  28,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  28,
+  68
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  4,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  4,
+  81
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  5,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  5,
+  86
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  6,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  6,
+  71
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  7,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  7,
+  56
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  8,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  8,
+  106
+ ],
+ [
+  "preserve-error-cause.ts",
+  "nitpicker/report-module-load-effects",
+  9,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  9,
+  98
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  11,
+  17,
+  "`Date.now()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  11,
+  27
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  113,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  113,
+  32
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  114,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  114,
+  35
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  12,
+  22,
+  "`new Date()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  12,
+  32
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  14,
+  16,
+  "`new WebSocket()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  14,
+  51
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  15,
+  15,
+  "`setTimeout()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  15,
+  38
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  16,
+  16,
+  "`globalThis.fetch()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  16,
+  38
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  17,
+  16,
+  "`Math.random()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  17,
+  29
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  18,
+  16,
+  "`crypto.randomUUID()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  18,
+  35
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  19,
+  16,
+  "`readFileSync()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  19,
+  43
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  20,
+  15,
+  "`exists()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  20,
+  26
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  21,
+  16,
+  "`childProcess.execSync()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  21,
+  43
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  22,
+  14,
+  "`process.cwd()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  22,
+  27
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  35,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  35,
+  36
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  36,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  36,
+  29
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  37,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  37,
+  17
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  39,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  39,
+  29
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  40,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  40,
+  27
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  41,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  41,
+  18
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  42,
+  1,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  42,
+  15
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  43,
+  1,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  43,
+  23
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  54,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  56,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  57,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  59,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  60,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  64,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  66,
+  1,
+  "Top-level ForOfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  68,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  69,
+  1,
+  "Top-level WhileStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  71,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  72,
+  1,
+  "Top-level DoWhileStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  74,
+  19
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  75,
+  1,
+  "Top-level TryStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  79,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  80,
+  1,
+  "Top-level SwitchStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  83,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  84,
+  1,
+  "Top-level BlockStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  86,
+  2
+ ],
+ [
+  "report-module-load-effects.ts",
+  "nitpicker/report-module-load-effects",
+  89,
+  3,
+  "Static initialization block executes during module loading.",
+  91,
+  4
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  127,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  127,
+  79
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  129,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  129,
+  45
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  130,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  130,
+  31
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  133,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  133,
+  29
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  135,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  135,
+  44
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  136,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  136,
+  48
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  137,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  137,
+  45
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  138,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  138,
+  43
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  140,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  140,
+  6
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  151,
+  1,
+  "Top-level ForStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  151,
+  39
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  154,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  154,
+  26
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  24,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  24,
+  21
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  25,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  25,
+  23
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  28,
+  12,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  28,
+  36
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  35,
+  11,
+  "`new WebSocket()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  35,
+  34
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  38,
+  11,
+  "`new Worker()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  38,
+  26
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  43,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  43,
+  25
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  45,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  45,
+  29
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  47,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  47,
+  40
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  49,
+  1,
+  "Top-level await delays and executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  49,
+  24
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  51,
+  1,
+  "Top-level ForOfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  51,
+  33
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  59,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  59,
+  12
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  62,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  62,
+  11
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  64,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  64,
+  22
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  66,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  66,
+  35
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  70,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  70,
+  44
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  72,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  72,
+  26
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  75,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  75,
+  21
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  77,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  77,
+  29
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  79,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  79,
+  14
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  83,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  83,
+  32
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  85,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  85,
+  35
+ ],
+ [
+  "require-error-listener.ts",
+  "nitpicker/report-module-load-effects",
+  89,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  89,
+  27
+ ],
+ [
+  "setupTests.ts",
+  "nitpicker/report-module-load-effects",
+  3,
+  1,
+  "Top-level IfStatement executes control flow during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  5,
+  2
+ ],
+ [
+  "test-must-use-production-runtime.ts",
+  "nitpicker/report-module-load-effects",
+  11,
+  1,
+  "Top-level expression executes work during module loading. Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.",
+  15,
+  4
+ ],
+ [
+  "time-unit-mismatch.ts",
+  "nitpicker/report-module-load-effects",
+  37,
+  17,
+  "`Date.now()` runs when the module is imported. Move it into a function and call that from the composition root, passing the result in. An exception fits only when it must run at import.",
+  37,
+  27
  ]
 ]
