@@ -640,6 +640,9 @@ impl<'a, 't> Collector<'a, 't> {
         if is_private_empty_constructor(node, parameters.len()) {
             extra.push(("privateEmptyConstructor", Value::Bool(true)));
         }
+        if super::helpers::annotation_names(self.file, node).iter().any(|name| matches!(*name, "Override" | "java.lang.Override")) {
+            extra.push(("override", Value::Bool(true)));
+        }
         let metrics = Metrics {
             name: format!("{owner}.{name}"),
             signature: format!("{owner}.{name}({})", printed.join(", ")),

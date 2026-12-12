@@ -117,7 +117,10 @@ similar), chunk calls (the argument is the loop element and itself a collection,
 list created inside each iteration does not count), writes flushed in steps (`persist`, `merge`,
 `save`, `remove`, `flush` and `clear` in a loop that calls `flush()` or `clear()` on the
 `EntityManager`, a Hibernate session or a repository under a modulo test such as
-`if (++count % 50 == 0)`), `Optional` callbacks and file calls. I/O that a callee reaches only inside
+`if (++count % 50 == 0)`), `Optional` callbacks and file calls. `EntityManager.persist` and `remove` are
+exempt in any loop, flushed in steps or not: they only queue a write for the next flush and have no batch
+form (the maintainers decided this in #3900, a known difference from PMD's `IoCallInLoop`, which still
+reports them where the effects pass does not run). I/O that a callee reaches only inside
 once-per-class initialisation is not per item: a static field tested for `null` or a flag and
 assigned in the same branch (plain, double-checked or `synchronized`), a lambda given to
 `computeIfAbsent` on a static map with a literal or constant key (`Model.class`), and static

@@ -39,3 +39,11 @@ Part of the [Java preset guide](../java-preset.md).
 
 Editing the cloned text changes its hash, so a clone that was changed (not only moved) counts as a
 resolved plus a new finding, as in the TypeScript check.
+
+## Known differences from jscpd and CPD
+
+The maintainers decided in #3900 that a rule is hardened against false positives even where its result then
+differs from the original tool's. jscpd and PMD CPD report a copied license header with the `package` and `import`
+lines below it as a clone. nitpicker drops a Java or Kotlin clone made only of comments (including a comment the
+clone starts or ends inside), `package` and `import` lines, and the CPD guard counts `package` and `import`
+lines as boilerplate. A clone that reaches into a method body is still reported.
