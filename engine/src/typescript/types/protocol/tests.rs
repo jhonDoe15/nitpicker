@@ -49,3 +49,14 @@ fn other_objects_and_texts_stay_as_they_are() {
     references.write(&mut question, 1, 1).expect("nothing to change");
     assert_eq!(question, json!({ "name": "1.2.#3.x", "type": 3, "locations": ["1.#3", "4.#3"] }));
 }
+
+#[test]
+fn forgotten_symbols_are_refused() {
+    let mut references = References::default();
+    let reference = json!({ "kind": 0, "file": file("12"), "id": 7 });
+    references.read(&mut json!({ "reference": reference, "parent": { "id": 9, "file": "12" } }));
+    assert_eq!(references.remembered(), 3);
+    references.forget();
+    assert_eq!(references.remembered(), 0);
+    assert!(references.write(&mut json!({ "symbol": 7 }), 1, 1).is_err());
+}

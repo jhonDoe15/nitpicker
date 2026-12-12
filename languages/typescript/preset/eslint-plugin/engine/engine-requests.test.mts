@@ -2,24 +2,31 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
+import * as accessibility from '../../eslint-config/react/rules/accessibility-engine.mts';
+import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_FUNCTIONAL_RULES,
+  ENGINE_JSX_A11Y_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
+  ENGINE_VITEST_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
   fixesOnEngine,
   isFunctionalRuleOnEngine,
+  isJsxA11yRuleOnEngine,
   isReactXRuleOnEngine,
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
   regexpSettings,
   runsOnEngine,
+  vitestRulesOnEngine,
+  vitestSettings,
 } from './engine-requests.mts';
 
 describe('requests for plugin rules on the engine', () => {
@@ -39,7 +46,7 @@ describe('requests for plugin rules on the engine', () => {
 
     expect([...ENGINE_TESTING_LIBRARY_RULES]).toEqual(engineRules);
     expect(isTestingLibraryRuleOnEngine('testing-library/no-debugging-utils')).toBe(true);
-    expect(isTestingLibraryRuleOnEngine('testing-library/no-wait-for-snapshot')).toBe(false);
+    expect(isTestingLibraryRuleOnEngine('testing-library/no-container')).toBe(false);
   });
 
   it('knows the React rules the engine has, typed or not', () => {
@@ -52,6 +59,11 @@ describe('requests for plugin rules on the engine', () => {
       'react_x/dom.rs',
       'react_x/index_key.rs',
       'react_x/missing_key/mod.rs',
+      'react_x/render/immutability/mod.rs',
+      'react_x/render/purity.rs',
+      'react_x/render/refs/mod.rs',
+      'react_x/render/per_render/set_state.rs',
+      'react_x/render/per_render/static_components.rs',
       'react_hooks/rules_of_hooks/mod.rs',
       'react_hooks/exhaustive_deps/mod.rs',
     ]
@@ -63,7 +75,8 @@ describe('requests for plugin rules on the engine', () => {
 
     expect([...ENGINE_REACT_X_RULES].sort()).toEqual([...typedRules, ...plainRules].sort());
     expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(true);
-    expect(isReactXRuleOnEngine('react-x/purity')).toBe(false);
+    expect(isReactXRuleOnEngine('react-x/purity')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/no-unstable-context-value')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
   });
@@ -207,5 +220,16 @@ describe('requests for plugin rules on the engine', () => {
     expect(ENGINE_REGEXP_RULES).toBe(regexp.ENGINE_REGEXP_RULES);
     expect(isRegexpRuleOnEngine).toBe(regexp.isRegexpRuleOnEngine);
     expect(regexpSettings).toBe(regexp.regexpSettings);
+  });
+
+  it('hands the lint bridge the jsx-a11y rule requests of the React config', () => {
+    expect(ENGINE_JSX_A11Y_RULES).toBe(accessibility.ENGINE_JSX_A11Y_RULES);
+    expect(isJsxA11yRuleOnEngine).toBe(accessibility.isJsxA11yRuleOnEngine);
+  });
+
+  it('hands the lint bridge the vitest rule requests of the vitest config', () => {
+    expect(ENGINE_VITEST_RULES).toBe(vitest.ENGINE_VITEST_RULES);
+    expect(vitestRulesOnEngine).toBe(vitest.vitestRulesOnEngine);
+    expect(vitestSettings).toBe(vitest.vitestSettings);
   });
 });

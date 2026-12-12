@@ -153,6 +153,26 @@ describe('committed private keys', () => {
       'ssl/server.pem holds a private key',
     ]);
   });
+
+  it('leaves throwaway keys and key stores in test and fixture folders', () => {
+    const key = `${PRIVATE_KEY_HEADER}\n${KEY_BODY}\n${PRIVATE_KEY_FOOTER}\n`;
+    const findings = check({
+      'src/test/resources/ssl/test-key.pem': key,
+      'src/intTest/resources/keystore.jks': 'x\n',
+      'module/src/dockerTest/resources/server.p12': 'x\n',
+      'packages/auth/__fixtures__/id_rsa': key,
+      'tests/keys/client.pem': key,
+      'config/server.pem': key,
+      'config/server.p12': 'x\n',
+      'src/attestation/signing.pem': key,
+    });
+
+    expect(summary(findings)).toEqual([
+      'committed-private-key config/server.p12',
+      'committed-private-key config/server.pem',
+      'committed-private-key src/attestation/signing.pem',
+    ]);
+  });
 });
 
 describe('binaries and large files', () => {
@@ -198,6 +218,24 @@ describe('binaries and large files', () => {
     });
 
     expect(summary(findings)).toEqual(['committed-binary vendor/other-1.0.0.tgz']);
+  });
+
+  it('leaves binary fixtures in test and fixture folders', () => {
+    const findings = check({
+      'src/test/resources/plugins/sample.jar': 'x',
+      'packages/core/__fixtures__/sample.bin': 'x',
+      'core/src/testFixtures/resources/archive.zip': 'x',
+      'testdata/module.so': 'x',
+      'libs/tool.jar': 'x',
+      'src/main/resources/latest.zip': 'x',
+      'src/latest/bundle.zip': 'x',
+    });
+
+    expect(summary(findings)).toEqual([
+      'committed-binary libs/tool.jar',
+      'committed-binary src/latest/bundle.zip',
+      'committed-binary src/main/resources/latest.zip',
+    ]);
   });
 
   it('does not exempt an archive that no dependency spec points at', () => {

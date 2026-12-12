@@ -15,6 +15,41 @@ handler-entity-type	eslint/nitpicker/handler-entity-type	Keep ORM entities out o
 hermetic-git-in-tests	eslint/nitpicker/hermetic-git-in-tests	Run git in tests with a hermetic environment: pass an `env` object, written in this file, that sets GIT_CONFIG_GLOBAL (for example to '/dev/null') and GIT_CONFIG_NOSYSTEM=1, so the developer's global git config (commit signing, hooks) does not apply.
 hover-test-needs-keyboard	eslint/nitpicker/hover-test-needs-keyboard	Require a keyboard test in every component test file that hovers.
 integration-test-uses-approved-harness	eslint/nitpicker/integration-test-uses-approved-harness	Require integration tests to execute an approved production harness.
+jsx-a11y/alt-text	eslint/jsx-a11y/alt-text	Enforce all elements that require alternative text have meaningful information to relay back to end user.
+jsx-a11y/anchor-ambiguous-text	eslint/jsx-a11y/anchor-ambiguous-text	Enforce `<a>` text to not exactly match "click here", "here", "link", or "a link".
+jsx-a11y/anchor-has-content	eslint/jsx-a11y/anchor-has-content	Enforce all anchors to contain accessible content.
+jsx-a11y/anchor-is-valid	eslint/jsx-a11y/anchor-is-valid	Enforce all anchors are valid, navigable elements.
+jsx-a11y/aria-activedescendant-has-tabindex	eslint/jsx-a11y/aria-activedescendant-has-tabindex	Enforce elements with aria-activedescendant are tabbable.
+jsx-a11y/aria-props	eslint/jsx-a11y/aria-props	Enforce all `aria-*` props are valid.
+jsx-a11y/aria-proptypes	eslint/jsx-a11y/aria-proptypes	Enforce ARIA state and property values are valid.
+jsx-a11y/aria-role	eslint/jsx-a11y/aria-role	Enforce that elements with ARIA roles must use a valid, non-abstract ARIA role.
+jsx-a11y/aria-unsupported-elements	eslint/jsx-a11y/aria-unsupported-elements	Enforce that elements that do not support ARIA roles, states, and properties do not have those attributes.
+jsx-a11y/autocomplete-valid	eslint/jsx-a11y/autocomplete-valid	Enforce that autocomplete attributes are used correctly.
+jsx-a11y/click-events-have-key-events	eslint/jsx-a11y/click-events-have-key-events	Enforce a clickable non-interactive element has at least one keyboard event listener.
+jsx-a11y/control-has-associated-label	eslint/jsx-a11y/control-has-associated-label	Enforce that a control (an interactive element) has a text label.
+jsx-a11y/heading-has-content	eslint/jsx-a11y/heading-has-content	Enforce heading (`h1`, `h2`, etc) elements contain accessible content.
+jsx-a11y/html-has-lang	eslint/jsx-a11y/html-has-lang	Enforce `<html>` element has `lang` prop.
+jsx-a11y/iframe-has-title	eslint/jsx-a11y/iframe-has-title	Enforce iframe elements have a title attribute.
+jsx-a11y/img-redundant-alt	eslint/jsx-a11y/img-redundant-alt	Enforce `<img>` alt prop does not contain the word "image", "picture", or "photo".
+jsx-a11y/interactive-supports-focus	eslint/jsx-a11y/interactive-supports-focus	Enforce that elements with interactive handlers like `onClick` must be focusable.
+jsx-a11y/label-has-associated-control	eslint/jsx-a11y/label-has-associated-control	Enforce that a `label` tag has a text label and an associated control.
+jsx-a11y/media-has-caption	eslint/jsx-a11y/media-has-caption	Enforces that `<audio>` and `<video>` elements must have a `<track>` for captions.
+jsx-a11y/mouse-events-have-key-events	eslint/jsx-a11y/mouse-events-have-key-events	Enforce that `onMouseOver`/`onMouseOut` are accompanied by `onFocus`/`onBlur` for keyboard-only users.
+jsx-a11y/no-access-key	eslint/jsx-a11y/no-access-key	Enforce that the `accessKey` prop is not used on any element to avoid complications with keyboard commands used by a screen reader.
+jsx-a11y/no-aria-hidden-on-focusable	eslint/jsx-a11y/no-aria-hidden-on-focusable	Disallow `aria-hidden="true"` from being set on focusable elements.
+jsx-a11y/no-autofocus	eslint/jsx-a11y/no-autofocus	Enforce autoFocus prop is not enabled.
+jsx-a11y/no-distracting-elements	eslint/jsx-a11y/no-distracting-elements	Enforce distracting elements are not used.
+jsx-a11y/no-interactive-element-to-noninteractive-role	eslint/jsx-a11y/no-interactive-element-to-noninteractive-role	Disallow interactive elements being assigned non-interactive roles.
+jsx-a11y/no-noninteractive-element-interactions	eslint/jsx-a11y/no-noninteractive-element-interactions	Disallow non-interactive elements being assigned mouse or keyboard event listeners.
+jsx-a11y/no-noninteractive-element-to-interactive-role	eslint/jsx-a11y/no-noninteractive-element-to-interactive-role	Disallow non-interactive elements being assigned interactive roles.
+jsx-a11y/no-noninteractive-tabindex	eslint/jsx-a11y/no-noninteractive-tabindex	Enforce `tabIndex` only be declared on interactive elements.
+jsx-a11y/no-redundant-roles	eslint/jsx-a11y/no-redundant-roles	Enforce explicit role property is not the same as implicit/default role property on element.
+jsx-a11y/no-static-element-interactions	eslint/jsx-a11y/no-static-element-interactions	Enforce that non-interactive, visible elements (such as `<div>`) that have click handlers use the role attribute.
+jsx-a11y/prefer-tag-over-role	eslint/jsx-a11y/prefer-tag-over-role	Enforces using semantic DOM elements over the ARIA `role` property.
+jsx-a11y/role-has-required-aria-props	eslint/jsx-a11y/role-has-required-aria-props	Enforce that elements with ARIA roles must have all required attributes for that role.
+jsx-a11y/role-supports-aria-props	eslint/jsx-a11y/role-supports-aria-props	Enforce that elements with explicit or implicit roles defined contain only `aria-*` properties supported by that `role`.
+jsx-a11y/scope	eslint/jsx-a11y/scope	Enforce `scope` prop is only used on `<th>` elements.
+jsx-a11y/tabindex-no-positive	eslint/jsx-a11y/tabindex-no-positive	Enforce `tabIndex` value is not greater than zero.
 naming-convention	eslint/nitpicker/naming-convention	Enforce naming conventions for everything across a codebase.
 no-accumulating-group-spread	eslint/nitpicker/no-accumulating-group-spread	Disallow copying a whole group of a Map or object into a new array on every step of a loop.
 no-accumulating-spread	eslint/nitpicker/no-accumulating-spread	Disallow spreading a reduce accumulator or a loop accumulator into its own next value.
@@ -310,6 +345,7 @@ react-x/no-missing-key	eslint/react-x/no-missing-key	Disallows missing 'key' on 
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-contradiction-with-assertion	eslint/regexp/no-contradiction-with-assertion	Disallow elements that contradict assertions.
 regexp/no-dupe-characters-character-class	eslint/regexp/no-dupe-characters-character-class	Disallow duplicate characters in the RegExp character class.
+regexp/no-dupe-disjunctions	eslint/regexp/no-dupe-disjunctions	Disallow duplicate disjunctions.
 regexp/no-empty-alternative	eslint/regexp/no-empty-alternative	Disallow alternatives without elements.
 regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	disallow capturing group that captures empty.
 regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
@@ -322,6 +358,7 @@ regexp/no-missing-g-flag	eslint/regexp/no-missing-g-flag	Disallow missing `g` fl
 regexp/no-obscure-range	eslint/regexp/no-obscure-range	Disallow obscure character ranges.
 regexp/no-optional-assertion	eslint/regexp/no-optional-assertion	Disallow optional assertions.
 regexp/no-potentially-useless-backreference	eslint/regexp/no-potentially-useless-backreference	Disallow backreferences that reference a group that might not be matched.
+regexp/no-super-linear-backtracking	eslint/regexp/no-super-linear-backtracking	Disallow exponential and polynomial backtracking.
 regexp/no-trivially-nested-assertion	eslint/regexp/no-trivially-nested-assertion	Disallow trivially nested assertions.
 regexp/no-trivially-nested-quantifier	eslint/regexp/no-trivially-nested-quantifier	Disallow nested quantifiers that can be rewritten as one quantifier.
 regexp/no-useless-assertions	eslint/regexp/no-useless-assertions	Disallow assertions that are known to always accept (or reject).
@@ -378,10 +415,13 @@ testing-library/await-async-events	eslint/testing-library/await-async-events	Enf
 testing-library/await-async-queries	eslint/testing-library/await-async-queries	Enforce promises from async queries to be handled.
 testing-library/await-async-utils	eslint/testing-library/await-async-utils	Enforce promises from async utils to be awaited properly.
 testing-library/no-debugging-utils	eslint/testing-library/no-debugging-utils	Disallow the use of debugging utilities like `debug`.
+testing-library/no-global-regexp-flag-in-query	eslint/testing-library/no-global-regexp-flag-in-query	Disallow the use of the global RegExp flag (/g) in queries.
 testing-library/no-manual-cleanup	eslint/testing-library/no-manual-cleanup	Disallow the use of `cleanup`.
 testing-library/no-node-access	eslint/testing-library/no-node-access	Disallow direct Node access.
 testing-library/no-test-id-queries	eslint/testing-library/no-test-id-queries	Ensure no `data-testid` queries are used.
 testing-library/no-unnecessary-act	eslint/testing-library/no-unnecessary-act	Disallow wrapping Testing Library utils or empty callbacks in `act`.
+testing-library/no-wait-for-side-effects	eslint/testing-library/no-wait-for-side-effects	Disallow the use of side effects in `waitFor`.
+testing-library/no-wait-for-snapshot	eslint/testing-library/no-wait-for-snapshot	Ensures no snapshot is generated inside of a `waitFor` call.
 testing-library/prefer-presence-queries	eslint/testing-library/prefer-presence-queries	Ensure appropriate `get*`/`query*` queries are used with their respective matchers.
 testing-library/prefer-screen-queries	eslint/testing-library/prefer-screen-queries	Suggest using `screen` while querying.
 testing-library/prefer-user-event	eslint/testing-library/prefer-user-event	Suggest using `userEvent` over `fireEvent` for simulating user interactions.
@@ -399,3 +439,8 @@ eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing origin
 functional/no-classes	eslint/functional/no-classes	Disallow classes.
 functional/no-let	eslint/functional/no-let	Disallow mutable variables.
 functional/no-this-expressions	eslint/functional/no-this-expressions	Disallow this access.
+vitest/expect-expect	eslint/vitest/expect-expect	Enforce having expectation in test body.
+vitest/no-conditional-expect	eslint/vitest/no-conditional-expect	Disallow conditional expects.
+vitest/no-conditional-in-test	eslint/vitest/no-conditional-in-test	Disallow conditional tests.
+vitest/no-identical-title	eslint/vitest/no-identical-title	Disallow identical titles.
+vitest/valid-expect	eslint/vitest/valid-expect	Enforce valid `expect()` usage.

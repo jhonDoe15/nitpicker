@@ -25,6 +25,7 @@ import org.objectweb.asm.tree.analysis.SourceValue;
 
 public final class LoopIo {
   public static final String RULE = "IoCallInLoop";
+  private static final Set<String> WRITE_BEHIND = Set.of("EntityManager.persist()", "EntityManager.remove()");
   private static final Set<String> BATCH = Set.of("saveAll", "saveAllAndFlush", "deleteAll", "deleteAllById",
       "deleteAllInBatch", "deleteAllByIdInBatch", "findAllById", "batchUpdate", "batchInsert", "batchStore",
       "insertMany", "bulkWrite", "bulkOps", "multiGet", "multiSet", "batchGetItem", "batchWriteItem",
@@ -102,7 +103,9 @@ public final class LoopIo {
     boolean batch = BATCH.contains(name) || BATCH.contains(last.substring(last.indexOf('.') + 1, last.indexOf('(')));
     boolean stepped = direct != null && flow.insns[index] instanceof MethodInsnNode at
         && batching.flushedInSteps(flow, index, at);
-    boolean exempt = kind.equals(Kinds.MESSAGE) || batch || stepped || (ctx.concurrent() && !kind.equals(Kinds.DATABASE));
+    boolean writeBehind = WRITE_BEHIND.contains(last);
+    boolean exempt = kind.equals(Kinds.MESSAGE) || batch || stepped || writeBehind
+        || (ctx.concurrent() && !kind.equals(Kinds.DATABASE));
     String form = ctx.concurrent() ? "concurrent" : "loop";
     if (direct != null) {
       report.cover(RULE, flow, index, kind, form, !exempt);

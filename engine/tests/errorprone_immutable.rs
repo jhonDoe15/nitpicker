@@ -12,6 +12,7 @@ type Row = (String, u64, u64, String);
 /// The files the engine gives back to Error Prone: types it cannot tell, constant suppressions and javac's names for
 /// anonymous and intersection types.
 const HANDED: &[(&str, &str)] = &[
+    ("probe-diamond-targets", "Undecided.java"),
     ("probe-g1", "A.java"),
     ("probe-h1", "A.java"),
     ("probe-i1", "A.java"),

@@ -13,11 +13,12 @@ recursive call.
 - **Allowed forms, not reported:** a retry or poll written as a loop over attempt numbers; a tree walk (directories,
   AST, JSON) written as a loop over a worklist (`Deque`, `ArrayDeque`) that each step adds the node's children to; flat
   data handled with a stream (`map`, `flatMap`) or, in Kotlin, `map`, `flatMap` or `fold`.
-- **Not reported:** an overload that delegates to another overload with a different number of arguments, a name that two
-  methods of the file share with the same number of arguments (the call cannot be told apart without types), a call
-  on another receiver (`child.walk()`), a call inside a callback handed to `schedule`, `scheduleAtFixedRate`,
-  `addListener`, `subscribe` and the like, test sources, and a method whose body has no condition, loop, `try` or
-  `throw`, which Error Prone `InfiniteRecursion` already reports.
+- **Not reported:** an overload that delegates to another overload with a different number of arguments, a name that
+  two methods of the file share with the same number of arguments (the call cannot be told apart without types), a
+  call on another receiver (`child.walk()`), a call on a call result, an array element or a cast (`inner().find(id)`,
+  `kids[i].walk()`, `((Node) o).walk()`), a call on a variable that is not declared with the class's type inside that class, a call inside a
+  callback handed to `schedule`, `scheduleAtFixedRate`, `addListener`, `subscribe` and the like, test sources, and a
+  method whose body has no condition, loop, `try` or `throw`, which Error Prone `InfiniteRecursion` already reports.
 
 The message names the function and the allowed forms, and ends with the exception sentence for
 `{ "rule": "pmd/SelfRecursion", "paths": ["<file>"], "reason": "..." }`; an exception fits only when the recursion

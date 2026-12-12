@@ -48,6 +48,10 @@ describe('SelfRecursion in Java', () => {
     );
   });
 
+  it('reports a receiver declared as the same class in the method', () => {
+    expect(java('  int size(Walker other) { return other.size(null); }')).toHaveLength(1);
+  });
+
   it.each([
     [
       'a worklist loop',
@@ -61,6 +65,22 @@ describe('SelfRecursion in Java', () => {
     ['a scheduled callback', '  void poll() { executor.schedule(() -> poll(), 1, SECONDS); }'],
     ['the unconditional case Error Prone reports', '  int f(int n) { return f(n + 1); }'],
     ['a call without a matching method', '  void run() { helper(1); }'],
+    [
+      'a delegator on a call result',
+      '  Walker inner() { return this; }\n  void merge(Walker other) {}\n  int find(String id) { return inner().find(id); }',
+    ],
+    [
+      'equals on getClass()',
+      '  void merge(Walker other) {}\n  public boolean equals(Object o) { return o.getClass().equals(getClass()); }',
+    ],
+    [
+      'a call on a cast',
+      '  int size(Object o) { return ((Walker) o).size(o); }',
+    ],
+    [
+      'a receiver declared as the class in another class of the file',
+      '  int find(Store store) { return store.find(store); }\n}\nclass Other {\n  Walker store;',
+    ],
   ])('allows %s', (_name, body) => {
     expect(java(body)).toEqual([]);
   });
