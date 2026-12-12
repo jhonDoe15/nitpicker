@@ -825,6 +825,12 @@ method-level scan drops its `mutant-nocoverage` findings; branch coverage still 
 in the class is spared. `SystemOut` also reports `printStackTrace()`, which Error Prone gives the
 same message as `System.out`; a line of the body that calls `printStackTrace()` stays a finding.
 
+Both rules check main sources only. Their message is about production code, and printing from a test
+or benchmark is not, so test source sets compile with `-Xep:SystemOut:OFF` (`testOff` in
+`languages/java/gradle/errorprone/checks.json`) and `SystemPrintln` sits in `pmd-main-ruleset.xml`.
+Known difference: Error Prone and PMD report both in any source they read; the maintainers decided in
+#3900 to drop false positives even where that departs from the original tool.
+
 ## Checks spared in annotated classes
 
 `classExemptions` in `checks.json`; a unit test checks that this table lists exactly its checks.
