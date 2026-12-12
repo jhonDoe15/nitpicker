@@ -9,7 +9,7 @@ import {
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
-import { detectorsLeft, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
@@ -42,6 +42,22 @@ describe('the SpotBugs plan', () => {
       runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
     });
     expect(existsSync(path.join(plan.reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
+  });
+
+  it('starts no SpotBugs when only a silent early pass is left beside the covered detectors', () => {
+    const plan = planIn();
+    const environment = {
+      ...ENGINE,
+      NITPICKER_SPOTBUGS_DETECTORS: 'ConstructorThrow,FieldItemSummary',
+    };
+
+    const added = spotbugsOnEngine(plan, environment, { run: engineWriting({ findings: [] }) });
+
+    expect(added).toStrictEqual([]);
+    expect(JSON.parse(readFileSync(reportOf(plan), 'utf8'))).toStrictEqual({
+      version: '2.1.0',
+      runs: [{ tool: { driver: { name: 'SpotBugs', rules: [] } }, results: [] }],
+    });
   });
 
   it('leaves SpotBugs the detectors the engine has not taken over', () => {
@@ -180,6 +196,18 @@ describe('the detectors SpotBugs leaves out', () => {
     expect(
       Object.keys(DROPPED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
     ).toStrictEqual([]);
+  });
+
+  it('keeps every silent early pass in the default plan', () => {
+    expect(SILENT_PASSES.filter((name) => !SPOTBUGS_PLAN.includes(name))).toStrictEqual([]);
+  });
+
+  it('never omits a silent early pass while SpotBugs runs', () => {
+    const { reportDir } = planIn();
+
+    const omitted = String(spotbugsArgumentsFor(reportDir, ON_ENGINE)[1]).split(',');
+
+    expect(omitted.filter((name) => SILENT_PASSES.includes(name))).toStrictEqual([]);
   });
 });
 
