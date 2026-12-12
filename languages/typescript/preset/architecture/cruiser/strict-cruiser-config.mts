@@ -1,6 +1,7 @@
 import { EXCLUDED_PATH_PATTERN, codeExtensionNames } from '../../layout.mts';
 import { rootPattern } from '../../layout/source-root/root-paths.mts';
 import { readLayout } from '../../head-policy.mts';
+import { gatedElsewherePattern } from '../outside-roots/gated-elsewhere.mts';
 import { outsideRootsRule } from '../outside-roots/outside-roots.mts';
 import { strictBoundaryRules } from '../strict-boundary-rules.mts';
 import { testFilePaths } from '../strict-layout.mts';
@@ -10,6 +11,7 @@ function cruiserConfigFor({
   testRoots,
   excludePattern,
   generatedFilePattern,
+  excludedGlobs,
 }: ReturnType<typeof readLayout>) {
   const testFiles = testFilePaths();
   const productionSource = {
@@ -35,6 +37,7 @@ function cruiserConfigFor({
         roots: [...sourceRoots, ...testRoots],
         excludePattern,
         generatedFilePattern,
+        gatedElsewhere: gatedElsewherePattern(process.cwd(), excludedGlobs),
       }),
       ...strictBoundaryRules(),
     ],

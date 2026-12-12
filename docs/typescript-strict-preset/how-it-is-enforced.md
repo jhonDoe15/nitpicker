@@ -65,7 +65,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   drops only `node_modules` from the graph (`DEPENDENCY_PATH_PATTERN`) and leaves the output folders
   unfollowed but visible. Generated code is commonly imported from `generated/`, so that folder stays
   allowed. Its message names the ways out: move the file under a source root or add its folder to
-  `layout.sourceRoots`; to leave it unchecked, list it in `exclude`.
+  `layout.sourceRoots`; to leave it unchecked, list it in `exclude`. Imports into another package of the
+  same workspace and into `vendor/`, `vendored/` or `third_party/` folders are not reported either: those
+  files belong to the run of their own package, or are third-party code
+  ([#3810](https://github.com/jhonDoe15/nitpicker/issues/3810)). This also lets a deep relative import
+  into a sibling package through; the import rules of that package do not see it.
 - `src/main/composition-root.{ts,tsx,mts,js,jsx,mjs}` and `src/main/composition-root/index.*` are knip entry
   points, since nothing imports the composition root.
 - Touched code is enforced by the diff engine (see "How touched code is detected").
