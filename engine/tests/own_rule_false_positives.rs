@@ -33,3 +33,11 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
 fn optional_get_accepts_guards_on_calls_fields_and_earlier_operands() {
     assert_eq!(lines_of("OptionalGet", "optional-get"), [36, 41, 46, 51, 57]);
 }
+
+/// A catch that calls a fallback or cleanup method, or ends the process through any `exit` or `halt` call, is real
+/// handling and is not reported; a catch that only logs (also with a call inside the log arguments or through a
+/// `log...` helper) and returns a default, directly or from a `...Default` method, is.
+#[test]
+fn a_catch_that_recovers_or_exits_is_not_reported() {
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"), [40, 50, 60]);
+}
