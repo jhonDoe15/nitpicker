@@ -5,6 +5,7 @@ import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
+  ENGINE_FUNCTIONAL_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
@@ -12,6 +13,7 @@ import {
   engineRuleName,
   engineSettings,
   fixesOnEngine,
+  isFunctionalRuleOnEngine,
   isReactXRuleOnEngine,
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
@@ -160,6 +162,34 @@ describe('requests for plugin rules on the engine', () => {
       'eslint/no-octal.options=[]',
     ]);
     expect(engineSettings({ ...request, rules: {}, chosen: new Set(['no-octal']) })).toEqual([]);
+  });
+
+  it('knows the functional rules the engine has, each one under its plugin id', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/functional/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const named = new Map(
+      [...source.matchAll(/^const (\w+): &str = "([^"]+)";$/gmu)].map(([, key, id]) => [key, id]),
+    );
+    const listed = /pub const RULES: [^=]+= \[([^\]]*)\]/u.exec(source)?.[1] ?? '';
+    const engineRules = [...listed.matchAll(/\((\w+), check\)/gu)].map(
+      ([, key]) => named.get(key ?? '') ?? '',
+    );
+
+    expect([...ENGINE_FUNCTIONAL_RULES]).toEqual(engineRules);
+    expect(engineRuleName('functional/no-let')).toBe('functional/no-let');
+    expect(isTypedOnEngine('functional/no-let')).toBe(false);
+  });
+
+  it('runs a functional rule on the engine only with its default options', () => {
+    expect(isFunctionalRuleOnEngine(['functional/no-let', 'error'])).toBe(true);
+    expect(isFunctionalRuleOnEngine(['functional/no-let', ['error']])).toBe(true);
+    expect(
+      isFunctionalRuleOnEngine(['functional/no-let', ['error', { allowInFunctions: true }]]),
+    ).toBe(false);
+    expect(isFunctionalRuleOnEngine(['functional/prefer-immutable-types', 'error'])).toBe(false);
+    expect(isFunctionalRuleOnEngine(['no-let', 'error'])).toBe(false);
   });
 
   it('hands the lint bridge the regexp rule requests of the regexp config', () => {

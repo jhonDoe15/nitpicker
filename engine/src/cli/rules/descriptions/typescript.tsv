@@ -377,6 +377,10 @@ unbounded-fan-out	eslint/nitpicker/unbounded-fan-out	Bound the concurrency of re
 unbounded-reactive-fan-out	eslint/nitpicker/unbounded-reactive-fan-out	Bound the concurrency of remote calls that RxJS subscribes per element.
 untested-round-trip	eslint/nitpicker/untested-round-trip	Require a test that runs each exported inverse pair on its own output.
 unused-api	own	Options and props that no real caller passes (needs the compiler's types).
+eslint/no-dupe-args	eslint/no-dupe-args	Disallow duplicate arguments in `function` definitions.
 eslint/no-octal	eslint/no-octal	Disallow octal literals.
 eslint/no-restricted-syntax	eslint/no-restricted-syntax	Disallow specified syntax.
 eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing originally caught error when re-throwing custom errors.
+functional/no-classes	eslint/functional/no-classes	Disallow classes.
+functional/no-let	eslint/functional/no-let	Disallow mutable variables.
+functional/no-this-expressions	eslint/functional/no-this-expressions	Disallow this access.
