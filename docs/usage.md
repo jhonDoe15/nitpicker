@@ -3749,6 +3749,12 @@ folder that contains a source or test root, or is one (every folder when a root 
 whether or not the workspace list names it. Neither is a package that has a source or test root folder of its
 own (`packages/lib/src`) or that your knip config lists under `workspaces`.
 
+The `entry` (or `input`) paths of a `webpack`, `rspack` or `vite` config at the project root, and
+`index`, `main`, `root` and `entry` files directly under a source root, are application entries as well,
+also when knip cannot load the bundler config itself. Such a file that nothing runs is no longer reported
+as unused; this is a known difference from knip
+([#3784](https://github.com/jhonDoe15/nitpicker/issues/3784)).
+
 Tests, stories, `__mocks__` folders and test setup files (`setupTests.ts`, `jest.setup.ts` and the like) are
 entries too, matched by the layout's test patterns, so a file that only they use is not an unused file
 (the test-only export check still reports it). knip finds tests only through the plugin of a test runner

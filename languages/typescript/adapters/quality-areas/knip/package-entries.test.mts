@@ -39,7 +39,11 @@ function project(files: Readonly<Record<string, unknown>>) {
   return root;
 }
 
-function unusedFiles(root: string, layout: { sourceRoots: string[] } = { sourceRoots: ['src'] }) {
+function unusedFiles(
+  root: string,
+  layout: { sourceRoots: string[] } = { sourceRoots: ['src'] },
+  rules: readonly string[] = ['files'],
+) {
   const policyFile = path.join(root, '.nitpicker-test-policy.json');
   writeFileSync(
     policyFile,
@@ -62,8 +66,8 @@ function unusedFiles(root: string, layout: { sourceRoots: string[] } = { sourceR
     mutationScope: undefined,
     environment: {},
   })
-    .filter(({ rule }) => rule === 'files')
-    .map(({ path: file }) => file)
+    .filter(({ rule }) => rules.includes(rule))
+    .map(({ rule, path: file }) => (rules.length === 1 ? file : `${rule} ${file}`))
     .toSorted(compareText);
 }
 
@@ -183,5 +187,43 @@ describe('tests, stories, mocks and fixtures', () => {
     });
 
     expect(unusedFiles(root)).toEqual(['src/old.ts']);
+  });
+});
+
+describe('application entries', () => {
+  it('come from a bundler config and the conventional entry names', () => {
+    const root = project({
+      'package.json': { name: 'web', type: 'module', private: true },
+      'webpack.config.js': [
+        "const path = require('path');",
+        'module.exports = {',
+        "  entry: { app: ['./src/root.tsx'], admin: path.resolve(__dirname, 'src/admin') },",
+        "  plugins: [new HtmlPlugin({ template: './src/index.html' })],",
+        '};',
+        '',
+      ].join('\n'),
+      'src/root.tsx': "import { Panel } from './Panel';\nexport default Panel;\n",
+      'src/Panel.tsx': 'export const Panel = () => null;\n',
+      'src/admin/index.ts': "export const admin = 'admin';\n",
+      'src/Orphan.tsx': 'export const Orphan = () => null;\n',
+      'src/Orphan.test.tsx': "import { Orphan } from './Orphan';\nOrphan();\n",
+      'src/unused.ts': "export const unused = 'unused';\n",
+    });
+
+    expect(unusedFiles(root, { sourceRoots: ['src'] }, ['files', 'test-only-export'])).toEqual([
+      'files src/unused.ts',
+      'test-only-export src/Orphan.tsx',
+    ]);
+  });
+
+  it('take a conventional src/index file when no bundler config names it', () => {
+    const root = project({
+      'package.json': { name: 'web', type: 'module', private: true },
+      'src/index.tsx': "import { App } from './App';\nexport default App;\n",
+      'src/App.tsx': 'export const App = () => null;\n',
+      'src/unused.ts': "export const unused = 'unused';\n",
+    });
+
+    expect(unusedFiles(root)).toEqual(['src/unused.ts']);
   });
 });
