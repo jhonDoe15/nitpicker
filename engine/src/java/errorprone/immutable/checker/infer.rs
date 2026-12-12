@@ -107,7 +107,7 @@ fn unify(context: &Context, formal: &Type, actual: &Written, own: &[String], bou
                 })
         }
         Type::Array(element) if mentions(formal, own) => match actual {
-            Written::Array(inner) if !matches!(**inner, Written::Primitive(_)) => unify(context, element, inner, own, bound),
+            Written::Array(inner, _) if !matches!(**inner, Written::Primitive(_)) => unify(context, element, inner, own, bound),
             _ => false,
         },
         _ => true,
@@ -155,7 +155,7 @@ fn put_in(context: &Context, kind: &Type, map: &HashMap<String, Written>) -> Opt
     match kind {
         Type::Variable(name) => map.get(name).cloned(),
         Type::Primitive(name) => Some(Written::Primitive((*name).to_string())),
-        Type::Array(element) => Some(Written::Array(Box::new(put_in(context, element, map)?))),
+        Type::Array(element) => Some(Written::array(put_in(context, element, map)?)),
         Type::Class(name, given) => {
             if generic_outer(context, name) {
                 return None;
@@ -229,6 +229,7 @@ enum Target {
 /// The type the place of a diamond writes for it: the result type of the method it is returned from, or the
 /// declared type of the variable it initializes; a statement of its own asks for nothing.
 fn target(context: &Context, expression: Node, class: &str) -> Target {
+    let bare = expression.child_by_field_name("arguments").is_none_or(|list| named_children(list).iter().all(|part| part.kind().ends_with("comment")));
     let mut inner = expression;
     let Some(mut holder) = crate::engine::source::parent(expression) else { return Target::Unknown };
     while holder.kind() == "parenthesized_expression" {
@@ -238,6 +239,12 @@ fn target(context: &Context, expression: Node, class: &str) -> Target {
     }
     let written_type = match holder.kind() {
         "expression_statement" => return Target::Free,
+        "argument_list" => return argument_target(context, holder, inner, class, bare),
+        "assignment_expression" if holder.child_by_field_name("right") == Some(inner) && holder.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=") => {
+            let left = holder.child_by_field_name("left").filter(|left| left.kind() == "identifier");
+            let kind = left.and_then(|left| super::closed::variable_type(context, left).or_else(|| own_field_type(context, left)));
+            return same_target(context, kind, class, bare);
+        }
         "return_statement" => {
             let method = crate::engine::source::ancestor(holder, &["lambda_expression", "method_declaration", "class_body"]);
             method.filter(|method| method.kind() == "method_declaration" && method.child_by_field_name("dimensions").is_none()).and_then(|method| method.child_by_field_name("type"))
@@ -247,11 +254,99 @@ fn target(context: &Context, expression: Node, class: &str) -> Target {
         }
         _ => None,
     };
-    match written_type.and_then(|kind| written(context, kind)) {
-        Some(Written::Class(name, Some(given), _)) if name == class && given.iter().all(|part| matches!(part, Argument::Is(_))) => Target::Same(given),
-        Some(Written::Class(name, None, _)) if context.resolver.index.get(&name).is_some_and(|info| info.type_parameters.is_empty()) => Target::Free,
+    same_target(context, written_type.and_then(|kind| written(context, kind)), class, bare)
+}
+
+/// The declared type of a field of the class the code is in, assigned by its simple name; an inherited field, or one
+/// of a class inside a generic class, is left unknown.
+fn own_field_type(context: &Context, usage: Node) -> Option<Written> {
+    let Some(crate::java::types::expr::Binding::Field(_, info, _)) = context.resolver.binding(usage, context.text(usage)) else { return None };
+    let scope = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, usage)?;
+    (info.name == scope && !generic_outer(context, &scope)).then(|| field_type(context, usage)).flatten()
+}
+
+/// What a written target type makes of a diamond's type arguments: `? extends X` and `? super X` give `X`, a bare `?`
+/// the bound of the class's type parameter when that is a plain class. With constructor arguments (not `bare`) javac
+/// infers from those too, so a wildcard in the target leaves the arguments unknown.
+fn same_target(context: &Context, kind: Option<Written>, class: &str, bare: bool) -> Target {
+    let index = context.resolver.index;
+    match kind {
+        Some(Written::Class(name, Some(given), _)) if name == class => {
+            let Some(info) = index.get(class).filter(|info| info.type_parameters.len() == given.len()) else { return Target::Unknown };
+            if !bare && given.iter().any(|part| !matches!(part, Argument::Is(_))) {
+                return Target::Unknown;
+            }
+            let mut arguments = Vec::new();
+            for (part, (_, bound)) in given.into_iter().zip(&info.type_parameters) {
+                match part {
+                    Argument::Is(kind) | Argument::Extends(kind) => arguments.push(Argument::Is(kind)),
+                    Argument::Open(text) if text == "?" && matches!(bound, Type::Class(_, given) if given.is_empty()) => {
+                        arguments.push(Argument::Is(super::super::written::from_type(context, bound, class)));
+                    }
+                    Argument::Open(_) => return Target::Unknown,
+                }
+            }
+            Target::Same(arguments)
+        }
+        Some(Written::Class(name, None, _)) if index.get(&name).is_some_and(|info| info.type_parameters.is_empty()) => Target::Free,
         _ => Target::Unknown,
     }
+}
+
+/// Whether every type argument, at any depth, is a plain type: no wildcard of any kind.
+fn proper_arguments(kind: &Type) -> Option<bool> {
+    match kind {
+        Type::Class(_, given) => Some(given.iter().all(|part| proper_arguments(part) == Some(true))),
+        Type::Array(element) => proper_arguments(element),
+        Type::Wildcard | Type::Bounded(..) => Some(false),
+        _ => Some(true),
+    }
+}
+
+/// The method's generic parameter types with their wildcards kept.
+fn index_formals(context: &Context, resolved: &crate::java::types::expr::Call) -> Vec<Type> {
+    let method = &resolved.method;
+    let declaring = context.resolver.index.get(&resolved.declaring);
+    declaring.and_then(|info| info.bounded_formals(&method.name, &method.parameters)).unwrap_or(&method.generic_parameters).to_vec()
+}
+
+/// The formal parameter a diamond is passed for, when the method is not generic in it: its type as the receiver sees it.
+fn argument_target(context: &Context, list: Node, inner: Node, class: &str, bare: bool) -> Target {
+    let Some(call) = crate::engine::source::parent(list).filter(|call| call.kind() == "method_invocation") else { return Target::Unknown };
+    let Some(resolved) = context.resolver.resolve_call(call) else { return Target::Unknown };
+    let method = &resolved.method;
+    let arguments: Vec<Node> = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let Some(at) = arguments.iter().position(|part| part.id() == inner.id()) else { return Target::Unknown };
+    let kept = index_formals(context, &resolved);
+    let Some(formal) = kept.get(at).filter(|_| !resolved.raw && !(method.varargs && at + 1 >= method.generic_parameters.len())) else { return Target::Unknown };
+    if mentions(formal, &method.type_parameters) || arguments.len() != method.generic_parameters.len() {
+        return Target::Unknown;
+    }
+    let index = context.resolver.index;
+    if generic_outer(context, &resolved.declaring) {
+        return Target::Unknown;
+    }
+    let generic = index.get(&resolved.declaring).is_some_and(|info| !info.type_parameters.is_empty());
+    let formal = match call.child_by_field_name("object") {
+        _ if method.is_static || !generic => formal.clone(),
+        Some(object) => match context.resolver.printing().type_of(object) {
+            Some(receiver @ Type::Class(..)) if !receiver.mentions_variable() && proper_arguments(&receiver) == Some(true) => {
+                formal.substitute(&index.member_map(&receiver, &resolved.declaring))
+            }
+            _ => return Target::Unknown,
+        },
+        None => return Target::Unknown,
+    };
+    let formal = match formal {
+        Type::Class(name, given) if bare => Type::Class(name, given.into_iter().map(|part| if let Type::Bounded(_, bound) = part { *bound } else { part }).collect()),
+        other => other,
+    };
+    let plain = |part: &Type| matches!(part, Type::Wildcard) || proper_arguments(part) == Some(true);
+    if formal.mentions_variable() || !matches!(&formal, Type::Class(_, given) if given.iter().all(plain)) {
+        return Target::Unknown;
+    }
+    let scope = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, call).unwrap_or_default();
+    same_target(context, Some(super::super::written::from_type_at(context, &formal, &scope, Some(call))), class, bare)
 }
 
 /// The type arguments of `new C<>(...)`: those of the type the place asks for when it is the same class, or, when

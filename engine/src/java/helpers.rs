@@ -89,6 +89,18 @@ pub fn declarators<'t>(declaration: Node<'t>) -> Vec<Node<'t>> {
     children(declaration).into_iter().filter(|child| child.kind() == "variable_declarator").collect()
 }
 
+/// Whether the array of a variable arity parameter may be null: `Object @Nullable ... rest`, an annotation NullAway
+/// reads as "may be null" written before the `...`, which the grammar does not see.
+pub fn spread_marked_nullable(file: &SourceFile, parameter: Node) -> bool {
+    if parameter.kind() != "spread_parameter" {
+        return false;
+    }
+    let parts = children(parameter);
+    let Some(kind) = parts.iter().find(|part| part.is_named() && !matches!(part.kind(), "modifiers" | "variable_declarator")) else { return false };
+    let Some((found, _)) = crate::java::annotations_run::before_spread(&file.text, kind.end_byte()) else { return false };
+    found.iter().any(|written| matches!(file.text[written.name.0..written.name.1].rsplit('.').next().map(str::trim), Some("Nullable" | "CheckForNull" | "ParametricNullness")))
+}
+
 /// Whether a declaration carries an annotation that NullAway reads as "may be null". An annotation that can
 /// only sit on a type (JSpecify's, the Checker Framework's) marks the elements when the type is an array.
 pub fn marked_nullable(file: &SourceFile, declaration: Node) -> bool {

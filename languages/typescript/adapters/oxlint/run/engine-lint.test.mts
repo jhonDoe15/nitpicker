@@ -70,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       '--rules',
       'no-mutating-method-in-domain,no-silent-catch',
       '--compiler',
-      nativeCompilerPath(),
+      nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
       path.join(root, 'tsconfig.json'),
       '--out',
@@ -232,14 +232,14 @@ describe.skipIf(process.platform === 'win32')('testing-library rules on the engi
 
   it('leaves the testing-library rules the engine lacks to the bridge', async () => {
     const { engineArguments, listed } = await run({
-      rules: { [RULE]: 'error', 'testing-library/no-wait-for-snapshot': 'error' },
+      rules: { [RULE]: 'error', 'testing-library/no-container': 'error' },
     });
     expect(engineArguments).toEqual(ENGINE_ARGUMENTS);
     expect(listed).toBe('<root>/src/a.ts\tsrc/a.ts\ttesting-library/fallback-utils-module=\n');
   });
 
   it('starts no engine run when the engine has none of the testing-library rules', async () => {
-    const outcome = await run({ rules: { 'testing-library/no-wait-for-snapshot': 'error' } });
+    const outcome = await run({ rules: { 'testing-library/no-container': 'error' } });
     expect(outcome).toEqual({ engineArguments: [], listed: '' });
   });
 

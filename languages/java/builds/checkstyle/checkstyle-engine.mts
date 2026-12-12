@@ -52,16 +52,18 @@ export function checkstyleEnginePlanOf(plan: unknown): CheckstyleEnginePlan {
   };
 }
 
+const ENGINE_FORMATTINGS = ['formatted', 'spring'] as const;
+
 export function engineCoversConfig(
   config: string,
   bundled: string,
   guards: readonly string[],
 ): boolean {
-  const covered = withGuardChecks(
-    reportingCheckstyleConfig(nitpickerCheckstyleConfig(bundled), 'formatted'),
-    guards,
+  const nitpicker = nitpickerCheckstyleConfig(bundled);
+  return ENGINE_FORMATTINGS.some(
+    (formatting) =>
+      config === withGuardChecks(reportingCheckstyleConfig(nitpicker, formatting), guards),
   );
-  return config === covered;
 }
 
 function moduleOf(source: string): string {

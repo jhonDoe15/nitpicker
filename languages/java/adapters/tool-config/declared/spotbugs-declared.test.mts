@@ -6,6 +6,7 @@ import {
   spotbugsDeclarations,
   spotbugsLayers,
 } from './test-support/declared-views.mts';
+import { LOW_PRIORITY_FILTER } from './spotbugs-declared.mts';
 
 const declarationsOf = (files: Readonly<Record<string, string>>) =>
   spotbugsDeclarations(readDeclaredBuild(sourceOf(files))).map(
@@ -138,7 +139,9 @@ describe('the SpotBugs settings each precedence runs with', () => {
     ]);
     expect(spotbugsArguments(nitpickerFirst, ['/head/x.xml'])).toEqual([
       '-effort:default',
-      '-medium',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
       '-exclude',
       '/head/x.xml',
     ]);
@@ -159,7 +162,12 @@ describe('the SpotBugs settings each precedence runs with', () => {
       { projectWins: true },
     );
 
-    expect(spotbugsArguments(lowered)).toEqual(['-effort:default', '-medium']);
+    expect(spotbugsArguments(lowered)).toEqual([
+      '-effort:default',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
+    ]);
     expect(lowered.notApplied.map(({ value }) => value)).toEqual(['min', 'high']);
   });
 

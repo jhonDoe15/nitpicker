@@ -63,8 +63,8 @@ const ENGINES = new Map<string, EngineSetting>([
 export const TYPESCRIPT_COMPILER = {
   values: ['tsgo', 'tsrs'],
   meaning:
-    '"tsgo" runs TypeScript 7 (the default); "tsrs" runs tsrs, a Rust port of TypeScript 7 ' +
-    'that answers like the TypeScript version it pins and must be installed next to nitpicker',
+    '"tsrs" runs tsrs, a Rust port of TypeScript 7 that answers like the TypeScript version it ' +
+    'pins (the default when its binary is installed); "tsgo" runs TypeScript 7',
 };
 const PRECEDENCE_KEYS = [PRECEDENCE];
 const NITPICKER_FIRST_REJECTED = new Map([

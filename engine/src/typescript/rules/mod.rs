@@ -133,6 +133,7 @@ mod text_splits;
 mod whole_lists;
 mod repeated_runs;
 mod collection_merges;
+mod browser_tests;
 mod repeated_work;
 mod resolvers;
 mod service_locator;
@@ -150,6 +151,7 @@ pub mod typed;
 mod union_members;
 mod unknown_types;
 mod urls;
+mod vitest;
 mod whole_rows;
 mod widening;
 mod wildcards;
@@ -231,7 +233,7 @@ impl<'a> Context<'a, '_> {
     }
 
     /// Line and 1-based UTF-16 column, as ESLint counts them: it drops a byte order mark before it counts.
-    fn place(&self, offset: u32) -> (usize, usize) {
+    pub fn place(&self, offset: u32) -> (usize, usize) {
         let line = self.file.lines.line(offset) as usize;
         let column = self.file.lines.column_utf16(self.file.text, offset) as usize + 1;
         let mark = usize::from(line == 1 && self.file.text.starts_with('\u{feff}') && offset > 0);
@@ -241,6 +243,13 @@ impl<'a> Context<'a, '_> {
     /// Reports from `start`, up to `end` when the rule reports a range and not a point.
     pub fn report_range(&mut self, rule: &str, start: u32, end: Option<u32>, message: String) {
         self.report_when(rule, start, end, message, Vec::new());
+    }
+
+    /// Reports between two places given as ESLint's lines and 1-based columns, for a rule that works out its own `loc`.
+    pub fn report_between(&mut self, rule: &str, (line, column): (usize, usize), end: (usize, usize), message: String) {
+        let rule = reported_name(rule);
+        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
+        self.findings.push(Reported { finding, end: Some(end), conditions: Vec::new(), offered: Default::default(), halves: None });
     }
 
     /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
@@ -487,7 +496,7 @@ pub const ALL: &[(&str, Rule)] = &[
 ];
 
 pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(jsx_a11y::RULES.iter().map(|name| (*name, jsx_a11y::check as Rule))).chain(react_x::RULES.iter().map(|name| (*name, react_x::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied()).chain(functional::RULES.iter().copied())
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(browser_tests::RULES.iter().map(|name| (*name, browser_tests::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(jsx_a11y::RULES.iter().map(|name| (*name, jsx_a11y::check as Rule))).chain(react_x::RULES.iter().map(|name| (*name, react_x::check as Rule))).chain(vitest::RULES.iter().map(|name| (*name, vitest::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied()).chain(functional::RULES.iter().copied())
 }
 
 pub struct Selection {
@@ -511,7 +520,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/") || name.starts_with("jsx-a11y/") || name.starts_with("eslint/") || react_x::RULES.contains(name) || name.starts_with("functional/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("cypress/") || name.starts_with("playwright/") || name.starts_with("regexp/") || name.starts_with("vitest/") || name.starts_with("jsx-a11y/") || name.starts_with("eslint/") || react_x::RULES.contains(name) || name.starts_with("functional/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 

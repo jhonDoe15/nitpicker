@@ -65,6 +65,7 @@ struct SourceField<'t> {
     fixed: bool,
     lazy: bool,
     suppress_from: Node<'t>,
+    printable: bool,
 }
 
 fn marked_lazy(context: &Context, declaration: Node) -> bool {
@@ -73,11 +74,16 @@ fn marked_lazy(context: &Context, declaration: Node) -> bool {
     })
 }
 
-fn wrap(mut kind: Written, extra: Option<Node>) -> Written {
-    for _ in extra.map(children).unwrap_or_default().iter().filter(|part| part.kind() == "[") {
-        kind = Written::Array(Box::new(kind));
-    }
-    kind
+/// A declared type with the brackets after the name, which are the outermost dimensions, and the type-use
+/// annotations among the declaration's modifiers, which annotate the innermost element type.
+fn declared(context: &Context, declaration: Node, kind: Written, extra: Option<Node>) -> Written {
+    let kind = super::written::with_dimensions(context, kind, extra);
+    let marks: Vec<String> = super::super::inject_checks::annotations_of(declaration)
+        .into_iter()
+        .filter(|annotation| super::super::type_use::annotates_type(context, *annotation) == Some(true))
+        .filter_map(|annotation| super::super::type_use::type_annotation(context, annotation))
+        .collect();
+    super::written::annotated(kind, &marks)
 }
 
 /// The instance fields a class body declares, in order; a record starts with its components.
@@ -86,8 +92,9 @@ fn source_fields<'t>(context: &Context, class: Node<'t>) -> Vec<SourceField<'t>>
     if class.kind() == "record_declaration" {
         for component in class.child_by_field_name("parameters").map(children).unwrap_or_default() {
             let Some(name) = component.child_by_field_name("name").or_else(|| children(component).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))) else { continue };
-            let kind = component.child_by_field_name("type").and_then(|kind| written(context, kind)).map(|kind| if component.kind() == "spread_parameter" { Written::Array(Box::new(kind)) } else { kind });
-            found.push(SourceField { declaration: component, name, kind, fixed: true, lazy: false, suppress_from: component });
+            let kind = component.child_by_field_name("type").and_then(|kind| written(context, kind)).map(|kind| if component.kind() == "spread_parameter" { Written::array(kind) } else { declared(context, component, kind, None) });
+            let printable = component.child_by_field_name("type").is_some_and(|kind| super::super::type_use::printable_type(context, component, kind, None));
+            found.push(SourceField { declaration: component, name, kind, fixed: true, lazy: false, suppress_from: component, printable });
         }
     }
     let Some(body) = class.child_by_field_name("body").or_else(|| children(class).into_iter().find(|part| part.kind() == "class_body")) else { return found };
@@ -97,8 +104,10 @@ fn source_fields<'t>(context: &Context, class: Node<'t>) -> Vec<SourceField<'t>>
         let (fixed, lazy) = (has_modifier(field, "final"), marked_lazy(context, field));
         for declarator in children(field).into_iter().filter(|part| part.kind() == "variable_declarator") {
             let Some(name) = declarator.child_by_field_name("name") else { continue };
-            let kind = kind.clone().map(|kind| wrap(kind, declarator.child_by_field_name("dimensions")));
-            found.push(SourceField { declaration: field, name, kind, fixed, lazy, suppress_from: field });
+            let kind = kind.clone().map(|kind| declared(context, field, kind, declarator.child_by_field_name("dimensions")));
+            let extra = declarator.child_by_field_name("dimensions");
+            let printable = field.child_by_field_name("type").is_some_and(|kind| super::super::type_use::printable_type(context, field, kind, extra));
+            found.push(SourceField { declaration: field, name, kind, fixed, lazy, suppress_from: field, printable });
         }
     }
     found
@@ -123,6 +132,12 @@ fn fields_of_tree(context: &Context, reporter: &Reporter, class: Node, name: &st
         }
         let Some(kind) = field.kind else { continue };
         if let Some(why) = thread_safe(context, true, containers, &kind, &mut Vec::new()) {
+            if !field.printable {
+                if !reporter.quiet(context, field.name) {
+                    context.hand_back(reporter.check, field.name);
+                }
+                continue;
+            }
             let why = plus(why, format!("'{pretty}' has field '{label}' of type '{}'", text(&kind)));
             reporter.report(context, field.name, field.name.start_byte(), &why, &[]);
         }

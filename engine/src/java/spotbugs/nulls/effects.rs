@@ -511,7 +511,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         locks: bool,
     ) -> Self {
         let context = shared.context;
-        let cfg = cfg::build_with(context.file, body, &|_| false, true);
+        let cfg = cfg::build_with(context.file, body, &|_| Vec::new(), true);
         let mut unit = Unit {
             body,
             finder: Finder::new(context, class),

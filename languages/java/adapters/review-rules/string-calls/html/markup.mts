@@ -4,6 +4,14 @@ import type { Token } from '../../../reuse/jvm-reuse-types.mts';
 import { isDiagnosticText, numericNames } from './context.mts';
 import { isOperator, methodCalls, stringValue } from '../calls.mts';
 import type { MethodCall } from '../calls.mts';
+import {
+  constantNames,
+  enumValueNames,
+  isClassNameTokens,
+  isConstantName,
+  isConstantTokens,
+  literalNames,
+} from './safe-values.mts';
 
 export type MarkupHit = {
   readonly line: number;
@@ -39,6 +47,9 @@ function isSafeTokens(tokens: readonly Token[], numbers: Numbers): boolean {
   }
   if (only?.kind === 'string') {
     return (only.names?.length ?? 0) === 0;
+  }
+  if (isConstantTokens(tokens) || isClassNameTokens(tokens)) {
+    return true;
   }
   return words.some((word) => SAFE.test(word) || NUMBERS.test(word));
 }
@@ -113,6 +124,7 @@ function templateFinding(token: Token | undefined, numbers: Numbers): string | u
   const bad = parts.find(
     ([, code = '', name]) =>
       !numbers.has(name ?? code.trim()) &&
+      !(name === undefined && code.includes('.') && isConstantName(lastSegment(code))) &&
       (name !== undefined || !(SAFE.test(code) || NUMBERS.test(lastSegment(code)))),
   );
   return bad === undefined ? undefined : (bad[1] ?? bad[2]);
@@ -202,7 +214,13 @@ function formatMarkup(source: SourceFile, numbers: Numbers): MarkupHit[] {
 }
 
 export function findUnescapedMarkup(source: SourceFile): MarkupHit[] {
-  const state: MarkupState = { seen: new Set<number>(), numbers: numericNames(source) };
+  const numbers = new Set([
+    ...numericNames(source),
+    ...literalNames(source),
+    ...enumValueNames(source),
+    ...constantNames(source),
+  ]);
+  const state: MarkupState = { seen: new Set<number>(), numbers };
   const candidates = [...source.tokens.entries()].filter(
     ([index, token]) =>
       token.kind === 'string' && isMarkupToken(token) && !isDiagnosticText(source, index),

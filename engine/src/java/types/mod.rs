@@ -1,6 +1,7 @@
 pub mod annotation_values;
 pub mod classfile;
 pub mod constant;
+pub mod deprecation;
 pub mod compiled;
 mod compiled_members;
 pub mod expr;
