@@ -1402,5 +1402,23 @@
   "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
   44,
   14
+ ],
+ [
+  "static-components/differences.tsx",
+  "react-x/static-components",
+  21,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  21,
+  13
+ ],
+ [
+  "static-components/differences.tsx",
+  "react-x/static-components",
+  22,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  22,
+  14
  ]
 ]

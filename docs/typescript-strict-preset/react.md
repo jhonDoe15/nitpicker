@@ -622,6 +622,12 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   passed to a function of the file that returns a function (`wrapWithRef(nodeRef, handler)`), which
   reads the ref only when that function runs. `measure(nodeRef)` that reads `ref.current` right away
   is still reported.
+- `react-x/static-components` leaves a component that a hook returns alone
+  (`const [Root, rootProps] = useSlot('root', Anchor)`), and one a `useMemo` picks from existing
+  components (`useMemo(() => (external ? Anchor : Bold), [external])`): neither is a new type on
+  each render. A `useCallback`, whose callback is the component, a `useMemo` that builds one
+  (`useMemo(() => withTheme(Anchor), [])`) and `withTheme(Bold)` in the render body are still
+  reported.
 
 ## Vite, Next.js and other framework conventions
 

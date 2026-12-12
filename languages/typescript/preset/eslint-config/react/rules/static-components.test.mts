@@ -30,6 +30,30 @@ describe('components created during render', () => {
     ]);
   });
 
+  it.each([
+    ['a hook result', 'const [Root, rootProps] = useSlot(Card); return <Root {...rootProps} />;'],
+    [
+      'a useMemo pick',
+      'const open = useOpen(); const Tag = useMemo(() => (open ? Card : Row), [open]); return <Tag />;',
+    ],
+    [
+      'a useMemo pick behind a type assertion',
+      'const open = useOpen(); const Tag = useMemo(() => (open ? Card : Row) as typeof Card, [open]); return <Tag />;',
+    ],
+  ])('leave a component from %s alone', (_name, body) => {
+    expect(ruleIdsFor(body)).toEqual([]);
+  });
+
+  it.each([
+    ['always', 'const Themed = useMemo(() => withTheme(Card), []); return <Themed />;'],
+    [
+      'in one branch',
+      'const on = useOn(); const Themed = useMemo(() => { if (on) { return withTheme(Card); } return Card; }, [on]); return <Themed />;',
+    ],
+  ])('report a useMemo that builds a component %s', (_name, body) => {
+    expect(ruleIdsFor(body)).toEqual(['react-x/static-components']);
+  });
+
   it('leave a module-level component alone', () => {
     expect(ruleIdsFor('return <Card />;')).toEqual([]);
   });
