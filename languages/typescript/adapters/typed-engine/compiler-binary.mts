@@ -35,12 +35,16 @@ export function compilerSetting(policy: unknown): TypeScriptCompiler | undefined
   return named === 'tsrs' || named === 'tsgo' ? named : undefined;
 }
 
-export function compilerOf(policy: unknown): TypeScriptCompiler {
-  return compilerSetting(policy) ?? 'tsgo';
+export function compilerOf(policy: unknown, environment: Environment): TypeScriptCompiler {
+  const named = compilerSetting(policy);
+  if (named !== undefined) {
+    return named;
+  }
+  return tsrsCompilerPath(PACKAGE_ROOT, environment) === undefined ? 'tsgo' : 'tsrs';
 }
 
 export function configuredCompiler(environment: Environment): TypeScriptCompiler {
-  return compilerOf(readHeadPolicyFile(environment));
+  return compilerOf(readHeadPolicyFile(environment), environment);
 }
 
 function installedApiRoot(tool: ToolOptions | undefined): string | undefined {

@@ -4489,22 +4489,21 @@ compile errors, so the choice changes how long mutation takes, not its findings.
 
 ### TypeScript compiler
 
-With the `native` engine, the type check and the type-aware checks on nitpicker's engine run
-TypeScript 7 (`tsgo`). tsrs, a Rust port of TypeScript 7 that pins one TypeScript version and is
-meant to answer exactly like it, can run them instead. It is opt-in while it is checked against
-TypeScript 7 on more projects:
+With the `native` engine, the type check and the type-aware checks on nitpicker's engine run tsrs,
+a Rust port of TypeScript 7 that pins one TypeScript version and answers exactly like it, with
+less CPU and memory. nitpicker installs `tsrs@7.1.0-rc.3` as a
+dependency, which pins TypeScript 7.1.1-rc, the version nitpicker's engine speaks. To run
+TypeScript 7 (`tsgo`) instead:
 
 ```json
-{ "tools": { "typescript": { "compiler": "tsrs" } } }
+{ "tools": { "typescript": { "compiler": "tsgo" } } }
 ```
 
-nitpicker looks for the `tsrs` package from its own install folder, so install `tsrs` 7.1.0-rc.3
-next to nitpicker: `npm install --save-dev tsrs@7.1.0-rc.3` in a project that has nitpicker as a
-dev dependency, or `npx -p nitpicker -p tsrs@7.1.0-rc.3 nitpicker`. A global nitpicker, or one that
-cannot see the project's `node_modules`, does not find it; set `TSRS_BINARY` to the tsrs executable
-instead (when it is set, nitpicker uses only that file). That tsrs release pins TypeScript 7.1.1-rc,
-the version nitpicker's engine speaks. A tsrs that pins another TypeScript version is refused by the
-engine.
+Without a `compiler` setting, nitpicker uses tsgo when no tsrs binary is installed for the
+platform (tsrs publishes Windows, macOS and Linux builds for x64 and arm64, glibc and musl). Set
+`TSRS_BINARY` to a tsrs executable to use that file instead (nitpicker then uses only that file,
+and uses tsgo when it does not exist). A tsrs that pins another TypeScript version is refused by the engine. A comparison of a change
+checks its base with the compiler the head names, and cached results are keyed on the tsrs build.
 
 With `"compiler": "tsrs"` and no usable tsrs, the type check stops with an error that says what to
 install, and the engine's type-aware checks run without types, as when no TypeScript 7 compiler is
