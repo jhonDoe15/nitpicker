@@ -167,3 +167,21 @@ describe('published entries built with an outDir and rootDir', () => {
     ]);
   });
 });
+
+describe('tests, stories, mocks and fixtures', () => {
+  it('are entries or skipped, so only code nothing reaches is reported', () => {
+    const root = project({
+      'package.json': { name: 'app', type: 'module', private: true },
+      'src/main.ts': "export const main = 'main';\n",
+      'src/format.ts': 'export const format = (value: number) => String(value);\n',
+      'src/format.test.ts': "import { format } from './format';\nformat(1);\n",
+      'src/Button.tsx': 'export const Button = () => null;\n',
+      'src/Button.stories.tsx': "import { Button } from './Button';\nexport default { Button };\n",
+      'src/__mocks__/api.ts': "import { format } from '../format';\nexport const api = format;\n",
+      'src/__fixtures__/data.ts': "export const data = 'data';\n",
+      'src/old.ts': "export const old = 'old';\n",
+    });
+
+    expect(unusedFiles(root)).toEqual(['src/old.ts']);
+  });
+});
