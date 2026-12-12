@@ -197,6 +197,14 @@ ruleTester.run(
         filename: testFile,
         code: "writeFileSync(file, JSON.stringify({ name: 'fixture', private: true }));",
       },
+      {
+        filename: testFile,
+        code: "spawnAPI({ '/tsconfig.json': JSON.stringify({ compilerOptions: { jsx: 'react' } }), '/src/main.ts': 'x' });",
+      },
+      {
+        filename: testFile,
+        code: 'writeFileSync(file, JSON.stringify({ compilerOptions: { noLib: true } }));',
+      },
     ],
     invalid: [
       {
@@ -226,6 +234,16 @@ ruleTester.run(
       {
         filename: testFile,
         code: 'const tsconfig = { compilerOptions: { types: [] } }; writeFileSync(file, JSON.stringify(tsconfig, undefined, 2));',
+        errors: [{ messageId: 'unpinnedTsconfig' }],
+      },
+      {
+        filename: testFile,
+        code: "fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: {} }));",
+        errors: [{ messageId: 'unpinnedTsconfig' }],
+      },
+      {
+        filename: testFile,
+        code: "writeFiles(dir, { 'tsconfig.json': JSON.stringify({ compilerOptions: {} }) });",
         errors: [{ messageId: 'unpinnedTsconfig' }],
       },
     ],
