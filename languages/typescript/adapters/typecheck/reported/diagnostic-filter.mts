@@ -7,8 +7,10 @@ import {
 } from '../../../preset/test-runner/vocabulary/runner-types.mts';
 import { isProjectFile, projectFile } from '../../static-checks/shared.mts';
 
+const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
+
 export type DiagnosticFilter = {
-  readonly layout: Pick<Layout, 'isExcluded' | 'isTestFile' | 'isGeneratedPath'>;
+  readonly layout: Pick<Layout, 'isExcluded' | 'isTestFile' | 'isGeneratedPath' | 'isFixturePath'>;
   readonly contextOnly: ReadonlySet<string>;
   readonly projectRoot: string;
   readonly runner: string;
@@ -43,6 +45,7 @@ export function isReportedDiagnostic(
   return !(
     filter.layout.isExcluded(file) ||
     filter.layout.isGeneratedPath(file) ||
+    (filter.layout.isFixturePath(file) && JAVASCRIPT_FILE.test(file)) ||
     filter.contextOnly.has(file) ||
     untypedGlobal
   );

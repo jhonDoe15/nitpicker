@@ -14,7 +14,7 @@ import {
 export { existingRoots, DEPENDENCY_PATH_PATTERN } from './layout/code-files/project-code-files.mts';
 import { escapeRegExp as untypedEscapeRegExp, globMatcher } from '../../../shared/paths/glob.mts';
 import { excludePatternOf } from './layout/exclude/exclude-pattern.mts';
-import { lintIgnoredGlobs } from './layout/tool-inputs/lint-ignores.mts';
+import { FIXTURE_PATH, lintIgnoredGlobs } from './layout/tool-inputs/lint-ignores.mts';
 import type {
   ClassifierInput,
   ExcludedGlobs,
@@ -84,7 +84,7 @@ export function mayBeGenerated(file: string): boolean {
   return GENERATED_CANDIDATE.test(toPosix(file)) && !DEPENDENCY_PATH.test(toPosix(file));
 }
 
-export const FIXTURE_PATH = /(?:^|\/)(?:fixtures|__fixtures__)\//;
+export { FIXTURE_PATH } from './layout/tool-inputs/lint-ignores.mts';
 
 export function prettierPatterns(layout: {
   readonly formatExtensions: readonly string[];
