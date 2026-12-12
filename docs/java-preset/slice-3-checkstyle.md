@@ -78,3 +78,7 @@ differs from the original tool's:
 - **A Javadoc parse error is reported once.** Checkstyle reports a comment its Javadoc parser rejects once for
   every check that reads the parsed comment (up to ten rules at the same line). `ingestCheckstyle` keeps one row
   per file, line and message, preferring a check from the Javadoc package, so the comment gives one finding.
+- **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
+  its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
+  4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the
+  level of its statement, not two columns further in. A brace at any other column is still reported.
