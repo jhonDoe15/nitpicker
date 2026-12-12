@@ -65,3 +65,10 @@ fn a_manually_escaped_value_is_not_reported() {
 fn a_held_context_without_bean_lookups_is_not_a_service_locator() {
     assert_eq!(lines_of("SpringNoServiceLocator", "spring"), [31, 43, 44, 50, 55]);
 }
+
+/// A method-level `@RequestMapping` without `method` or with several methods accepts more verbs than the handler
+/// needs, a state-changing handler then also answers GET, so every method-level `@RequestMapping` stays reported.
+#[test]
+fn every_method_level_request_mapping_is_reported() {
+    assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
+}
