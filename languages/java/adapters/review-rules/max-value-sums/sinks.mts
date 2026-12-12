@@ -74,3 +74,14 @@ export function usedLater(
     );
   });
 }
+
+const OPENERS = new Set(['(', '[', '{']);
+const CLOSERS = new Set([')', ']', '}']);
+
+export function joinsText(source: SourceFile, { from, to }: Span): boolean {
+  let depth = 0;
+  return source.tokens.slice(from, to).some(({ kind, text }) => {
+    depth += OPENERS.has(text) ? 1 : CLOSERS.has(text) ? -1 : 0;
+    return depth === 0 && kind === 'string';
+  });
+}
