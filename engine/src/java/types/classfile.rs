@@ -219,6 +219,10 @@ struct Attributes<'a> {
     guards: Vec<u16>,
     /// Constant pool index of the value of `optional` on `@Inject`.
     optional: Option<u16>,
+    /// The constant pool entry of the `forRemoval` element of `@Deprecated`.
+    removal: Option<u16>,
+    /// Carries a `Deprecated` attribute.
+    tagged: bool,
     parameter_annotations: Vec<Vec<&'a [u8]>>,
     targets: Option<u16>,
     annotated_parameters: usize,
@@ -356,6 +360,20 @@ const NONNULL_MAYBE_DESCRIPTOR: &[u8] = b"Ljavax/annotation/Nonnull#maybe;";
 const DEFAULT_PARAMETERS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#PARAMETER;";
 const DEFAULT_RESULTS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#METHOD;";
 
+/// Stand in the annotations of a member for what javac reads about its deprecation beyond `@Deprecated`, read back
+/// as `model::DEPRECATED_FOR_REMOVAL` and `model::DEPRECATED_BY_TAG`.
+const DEPRECATED_FOR_REMOVAL_DESCRIPTOR: &[u8] = b"Ljava/lang/Deprecated#forRemoval;";
+const DEPRECATED_BY_TAG_DESCRIPTOR: &[u8] = b"Ljava/lang/Deprecated#tag;";
+
+fn mark_deprecation(found: &mut Attributes, pool: &[Constant]) {
+    if found.removal.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
+        found.annotations.push(DEPRECATED_FOR_REMOVAL_DESCRIPTOR);
+    }
+    if found.tagged && !found.deprecated {
+        found.annotations.push(DEPRECATED_BY_TAG_DESCRIPTOR);
+    }
+}
+
 fn annotation_name(descriptor: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(descriptor).ok()?.strip_prefix('L')?.strip_suffix(';')?;
     Some(text.replace(['/', '$'], "."))
@@ -459,6 +477,8 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
         let end = reader.at + length;
         if name == b"Signature" && length == 2 {
             found.signature = utf8(reader.u2()?);
+        } else if name == b"Deprecated" {
+            found.tagged = true;
         } else if name == b"ConstantValue" && length == 2 {
             found.constant = Some(reader.u2()?);
         } else if name == b"RuntimeVisibleAnnotations" || name == b"RuntimeInvisibleAnnotations" {
@@ -502,6 +522,17 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
                     for _ in 0..reader.u2()? {
                         if utf8(reader.u2()?) == Some(b"value") {
                             element_strings(reader, &mut found.guards)?;
+                        } else {
+                            skip_element(reader)?;
+                        }
+                    }
+                }
+                if kind == b"Ljava/lang/Deprecated;" {
+                    reader.at = begin + 2;
+                    for _ in 0..reader.u2()? {
+                        if utf8(reader.u2()?) == Some(b"forRemoval") && reader.data.get(reader.at) == Some(&b'Z') {
+                            reader.skip(1)?;
+                            found.removal = Some(reader.u2()?);
                         } else {
                             skip_element(reader)?;
                         }
@@ -1028,6 +1059,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         let field_name = utf8(reader.u2()?)?;
         let descriptor = utf8(reader.u2()?)?;
         let mut found = attributes(&mut reader, &utf8)?;
+        mark_deprecation(&mut found, &pool);
         nickname(&found);
         let (signature, constant) = (found.signature, found.constant);
         let marks = std::mem::take(&mut found.type_marks);
@@ -1072,6 +1104,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             && std::str::from_utf8(method_name).is_ok_and(super::model::setter_name)
             && !descriptor.ends_with(returns_own.as_bytes());
         let mut found = attributes(&mut reader, &utf8)?;
+        mark_deprecation(&mut found, &pool);
         nickname(&found);
         let signature = found.signature;
         let marks = std::mem::take(&mut found.type_marks);
@@ -1156,7 +1189,8 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             });
         }
     }
-    let found = attributes(&mut reader, &utf8)?;
+    let mut found = attributes(&mut reader, &utf8)?;
+    mark_deprecation(&mut found, &pool);
     let signature = found.signature;
     let mut class_flags = member_flags(access, &found);
     let inner: typemarks::Inner = found.inner.iter().filter(|(_, access)| access & ACC_STATIC == 0).filter_map(|(class, _)| match pool.get(*class as usize)? {

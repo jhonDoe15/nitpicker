@@ -1,14 +1,15 @@
 import { type Socket, createServer } from 'node:net';
 import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
-import { messageLines } from './message-lines.mts';
+import { messageLines } from '../../../../shared/processes/memory/message-lines.mts';
+import { MEMORY_BROKER_VARIABLE } from '../../../../shared/processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
   removeSocketFolder,
 } from '../../../../shared/processes/sockets/local-socket.mts';
 
-export const MEMORY_BROKER_VARIABLE = 'NITPICKER_MEMORY_BROKER';
+export { MEMORY_BROKER_VARIABLE };
 
 export type MemoryBroker = {
   readonly environment: Readonly<Record<string, string>>;
@@ -89,11 +90,15 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-export async function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
-  const ledger = {
+export function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
+  return serveLedger({
     semaphore: createWeightedSemaphore(capacityMegabytes),
     capacity: capacityMegabytes,
-  };
+  });
+}
+
+/** Serves leases of `ledger` to other processes, which find it through `environment`. */
+export async function serveLedger(ledger: Ledger): Promise<MemoryBroker> {
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);

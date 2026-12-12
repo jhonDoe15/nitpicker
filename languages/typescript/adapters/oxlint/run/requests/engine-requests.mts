@@ -22,6 +22,8 @@ export type EngineRequests = {
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly vitestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
   readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly isBrowserTestRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
+  readonly browserTestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
 
 const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
@@ -40,6 +42,8 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'regexpSettings',
     'vitestRulesOnEngine',
     'vitestSettings',
+    'isBrowserTestRuleOnEngine',
+    'browserTestSettings',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
@@ -84,4 +88,39 @@ export function functionalRulesOnEngine(
   { isFunctionalRuleOnEngine }: EngineRequests,
 ): string[] {
   return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+}
+
+const BROWSER_TEST_NAMESPACES = ['cypress/', 'playwright/'];
+const PLAYWRIGHT_SETTINGS = 'playwright';
+
+function isBrowserTestRule(ruleId: string): boolean {
+  return BROWSER_TEST_NAMESPACES.some((namespace) => ruleId.startsWith(namespace));
+}
+
+/**
+ * The Cypress and Playwright rules the engine runs for every group that enables them: a group that gives a rule
+ * options, or gives the Playwright plugin settings (aliases, messages), leaves that rule to the plugin everywhere.
+ */
+export function browserTestRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isBrowserTestRuleOnEngine }: EngineRequests,
+): string[] {
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules)
+      .filter(([ruleId]) => isBrowserTestRule(ruleId))
+      .map((entry) => ({ group, entry })),
+  );
+  const javascript = new Set(
+    entries
+      .filter(
+        ({ group, entry }) =>
+          !isBrowserTestRuleOnEngine(entry) ||
+          (entry[0].startsWith('playwright/') &&
+            fieldOf(group.settings, PLAYWRIGHT_SETTINGS) !== undefined),
+      )
+      .map(({ entry: [ruleId] }) => ruleId),
+  );
+  return [...new Set(entries.map(({ entry: [ruleId] }) => ruleId))].filter(
+    (ruleId) => !javascript.has(ruleId),
+  );
 }

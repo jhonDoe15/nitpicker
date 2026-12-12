@@ -16,6 +16,7 @@ import { withoutHostCiOutputs } from '../../tooling/host-environment.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { withCompileCache } from '../../../shared/processes/environment.mts';
 import { withNodeHeap } from '../../../shared/processes/memory/node-heap.mts';
+import { MEMORY_BROKER_VARIABLE } from '../../../shared/processes/memory/memory-lease.mts';
 import {
   FITTED_ANALYZER_STDOUT_BYTES,
   MAX_ANALYZER_STDOUT_BYTES,
@@ -80,6 +81,7 @@ function analyzerEnvironment(
       ? withNodeHeap(base, { admittedMegabytes: task.memoryMegabytes ?? 0 })
       : base),
     ...taskLimitEnvironment(task, FITTED_ANALYZER_STDOUT_BYTES),
+    ...(task.memoryLeases === undefined ? {} : { [MEMORY_BROKER_VARIABLE]: task.memoryLeases }),
   };
 }
 

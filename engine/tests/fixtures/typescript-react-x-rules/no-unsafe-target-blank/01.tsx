@@ -1,0 +1,18 @@
+const external = 'https://example.com';
+const blank = '_blank';
+const safe = { rel: 'noopener noreferrer' };
+export const A = () => <a href="https://example.com" target="_blank">x</a>;
+export const B = () => <a href="https://example.com" target="_blank" rel="noreferrer">x</a>;
+export const C = () => <a href="//example.com" target="_blank" rel="noopener">x</a>;
+export const D = () => <a href="/local" target="_blank">x</a>;
+export const E = () => <a href={external} target={blank}>x</a>;
+export const F = () => <a href="mailto:x@y.z" target="_blank" {...safe}>x</a>;
+export const G = () => <a href="http://x" target="_blank" rel={dynamic}>x</a>;
+export const H = () => <Link as="a" href="ftp://x" target="_blank" />;
+export const I = () => <a href="https://x" target="_blank" rel="xnoreferrer">x</a>;
+export const J = () => <a href="https://x" target="_blank" rel="no-referrer noreferrer-x">x</a>;
+export const K = () => <a href="https://x" target="_blank" rel="noreferrer_x">x</a>;
+export const L = () => <a href="é:x" target="_blank">x</a>;
+export const M = () => <a href={'data' + ':x'} target="_blank" rel={undefined}>x</a>;
+export const N = () => <a href="https://x" target="_BLANK">x</a>;
+declare const dynamic: string, Link: any;

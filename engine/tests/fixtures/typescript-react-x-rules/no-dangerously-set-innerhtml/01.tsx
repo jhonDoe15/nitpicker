@@ -1,0 +1,20 @@
+import React, { createElement } from 'react';
+const props = { dangerouslySetInnerHTML: { __html: 'x' } };
+const alias = props;
+const KEY = 'dangerouslySetInnerHTML';
+const computed = { [KEY]: { __html: 'x' } };
+const nested = { ...{ dangerouslySetInnerHTML: { __html: 'x' } } };
+export const A = () => <div dangerouslySetInnerHTML={{ __html: 'x' }} />;
+export const B = () => <Panel dangerouslySetInnerHTML={{ __html: 'x' }} />;
+export const C = () => <div {...props} />;
+export const D = () => React.createElement('div', { dangerouslySetInnerHTML: { __html: 'x' } });
+export const E = () => createElement('div', { dangerouslySetInnerHTML: { __html: 'x' } });
+export const F = () => <div {...{ dangerouslySetInnerHTML: { __html: 'x' } }} />;
+export const G = () => <a.b dangerouslySetInnerHTML={{ __html: 'x' }} />;
+export const H = () => <div {...alias} />;
+export const I = () => <div {...computed} />;
+export const J = () => <div {...nested} />;
+export const K = () => <custom-el dangerouslySetInnerHTML="x" />;
+export const L = ({ rest }: { rest: object }) => <div {...rest} />;
+export function M() { return <div {...M} />; }
+const Panel = (p: object) => <span {...p} />;

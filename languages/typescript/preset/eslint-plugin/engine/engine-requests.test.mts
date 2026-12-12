@@ -46,19 +46,24 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTestingLibraryRuleOnEngine('testing-library/no-container')).toBe(false);
   });
 
-  it('knows the React rules the engine has, all of them typed', () => {
-    const source = readFileSync(
-      new URL('../../../../../engine/src/typescript/rules/typed/mod.rs', import.meta.url),
-      'utf8',
+  it('knows the React rules the engine has, typed or not', () => {
+    const rules = new URL('../../../../../engine/src/typescript/rules/', import.meta.url);
+    const typedSource = readFileSync(new URL('typed/mod.rs', rules), 'utf8');
+    const typedRules = [...typedSource.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
     );
-    const engineRules = [...source.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+    const plainSource = ['dom.rs', 'index_key.rs', 'missing_key/mod.rs']
+      .map((file) => readFileSync(new URL(`react_x/${file}`, rules), 'utf8'))
+      .join('\n');
+    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom)\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
 
-    expect([...ENGINE_REACT_X_RULES]).toEqual(engineRules);
-    expect(isReactXRuleOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
-    expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(false);
+    expect([...ENGINE_REACT_X_RULES].sort()).toEqual([...typedRules, ...plainRules].sort());
+    expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/purity')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+    expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
   });
 
   it.each([...ENGINE_FIX_RULES])(
