@@ -128,6 +128,10 @@ export function traceLines(trace: Trace | undefined, lines: readonly string[]): 
   }
 }
 
+export function isParseFailure({ rule }: EngineFinding): boolean {
+  return rule === PARSE_FAILURE_RULE;
+}
+
 export function isOutsideProject({ rule, message }: EngineFinding): boolean {
   return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
 }
