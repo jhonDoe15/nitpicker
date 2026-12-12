@@ -734,7 +734,8 @@ the TypeScript version its tables were generated from (`src/typescript/types/com
 
 ```
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
-    [--input <check>=<json file>] [--all-reads] [--out <file>]
+    [--input <check>=<json file>] [--all-reads] [--out <file>] [--server <address>]
+nitpicker-engine typescript-typed-serve
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json>
 ```
 
@@ -746,6 +747,13 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
+
+A parallel run starts one `typescript-typed-serve` and keeps its compiler for the whole run, so a file that
+several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
+--server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
+alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
+their findings back in the answer, so it starts no compiler of its own. A lint call with custom rules always runs
+alone.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option

@@ -16,6 +16,10 @@ import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
+import {
+  QUEUED_CALL_LIMIT_MS,
+  sharedTypedServer,
+} from '../../../../../shared/engine/typed-server/typed-server.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
@@ -177,7 +181,13 @@ function engineArguments(
   const types =
     rules.types === undefined
       ? []
-      : ['--compiler', rules.types.compiler, '--project', rules.types.project];
+      : [
+          '--compiler',
+          rules.types.compiler,
+          '--project',
+          rules.types.project,
+          ...serverArguments(pass),
+        ];
   return {
     argumentList: [
       'typescript-lint',
@@ -197,10 +207,24 @@ function engineArguments(
   };
 }
 
+function serverArguments({ environment }: EnginePass): string[] {
+  const server = sharedTypedServer(environment);
+  return server === undefined ? [] : ['--server', server];
+}
+
+function callLimitMs(
+  { environment, timeoutMs }: EnginePass,
+  rules: EngineRules,
+): number | undefined {
+  const queued = rules.types !== undefined && sharedTypedServer(environment) !== undefined;
+  return queued && timeoutMs !== undefined ? Math.max(timeoutMs, QUEUED_CALL_LIMIT_MS) : timeoutMs;
+}
+
 function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
+  const timeoutMs = callLimitMs(pass, rules);
   function launch(given: EngineRules) {
     const { argumentList, files, out } = engineArguments(pass, given);
-    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs: pass.timeoutMs }) };
+    return { files, out, run: runEngineSync(argumentList, { binary, timeoutMs }) };
   }
   const { types } = rules;
   return types === undefined
