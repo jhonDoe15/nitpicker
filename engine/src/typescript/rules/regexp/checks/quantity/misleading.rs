@@ -8,7 +8,9 @@ use crate::typescript::rules::regexp::analysis::chars::print::source;
 use crate::typescript::rules::regexp::analysis::first::follow::{Ops, follow_after};
 use crate::typescript::rules::regexp::analysis::{is_empty, is_potentially_zero_length, matches_backward};
 use crate::typescript::rules::regexp::ast::{Id, Kind};
+use crate::typescript::rules::regexp::automata::parser::Parser;
 use crate::typescript::rules::regexp::run::Run;
+use std::cell::RefCell;
 
 const RULE: &str = "regexp/no-misleading-capturing-group";
 const MISLEADING: &str = "This makes the capturing group misleading, because";
@@ -94,18 +96,19 @@ pub fn check(run: &mut Run) {
     if !run.wants(RULE) {
         return;
     }
+    let parser = RefCell::new(Parser::new(run.pattern, run.flags));
     for group in 0..run.pattern.nodes.len() {
         if run.pattern.node(group).kind == Kind::CapturingGroup {
-            starts(run, group);
+            starts(run, &parser, group);
             ends(run, group);
         }
     }
 }
 
-fn starts(run: &mut Run, group: Id) {
+fn starts(run: &mut Run, parser: &RefCell<Parser>, group: Id) {
     let backward = matches_backward(run.pattern, group);
     for quantifier in starts_of(&run.analysis, group, backward) {
-        let Some(dependencies) = can_simplify(&run.analysis, quantifier) else { return };
+        let Some(dependencies) = can_simplify(&run.analysis, parser, quantifier) else { return };
         let cause = cause(run, &dependencies);
         let fix = replacement(&run.analysis, quantifier).unwrap_or_else(|| {
             run.refused = true;

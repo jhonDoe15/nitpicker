@@ -25,6 +25,7 @@ const ERROR_CALLS = [
   'sendError',
   'exitProcess',
   'exit',
+  'halt',
   'respond',
   'respondText',
   'ResponseEntity',
@@ -32,6 +33,17 @@ const ERROR_CALLS = [
 ];
 const ERROR_RESPONSE = new RegExp(String.raw`\b(?:${ERROR_CALLS.join('|')})\s*[.(<]`);
 const FAILS = /(?<![\w.])(?:error|TODO|fail)\s*\(|\bensureActive\s*\(/;
+const OWN_CALL = String.raw`(?:^|[\n;{])\s*(?:return\s+)?(?:this\s*\.\s*)?([A-Za-z_]\w*)\s*\(`;
+const RETURNED_CALL = String.raw`\breturn\s+[\w.]+\s*\.\s*([A-Za-z_]\w*)\s*\(`;
+const RECOVERY_CALLS = new RegExp(`${OWN_CALL}|${RETURNED_CALL}`, 'g');
+const DEFAULT_NAMES = [
+  String.raw`if|when|while|for|return|throw|lazy|requireNotNull`,
+  String.raw`empty\w*|listOf|mapOf|setOf|mutable\w*Of|arrayOf|of|ofNullable|valueOf|singleton\w*|asList|copyOf`,
+  'none|absent|format|toString|equals|hashCode|name|ordinal|size|length',
+  'success|ok|just|completedFuture|noContent',
+];
+const REPORTING = 'assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit';
+const DEFAULT_CALLS = new RegExp(`^(?:${DEFAULT_NAMES.join('|')})$|^(?:get|is|has)[A-Z]|^(?:${REPORTING})|[Dd]efault`);
 const FUNCTION = /(?<![\w.])fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?]+\.)?([A-Za-z_]\w*)\s*\(/g;
 const HIDING_MODIFIERS = new Set(['private', 'internal', 'protected', 'override']);
 const BUILDER_NAME = /^(?:set|with)[A-Z]|^(?:of|from|valueOf|builder)$/;
@@ -58,8 +70,14 @@ function tryBlockBefore(code: string, catchIndex: number): Block | undefined {
   return /\btry\s*$/.test(code.slice(0, open)) ? { open, close } : undefined;
 }
 
+function recovers(body: string): boolean {
+  return [...body.matchAll(RECOVERY_CALLS)].some(
+    ([, own, returned]) => !DEFAULT_CALLS.test(own ?? returned ?? ''),
+  );
+}
+
 function handles(body: string, name: string): boolean {
-  if (/\bthrow\b/.test(body) || ERROR_RESPONSE.test(body) || FAILS.test(body)) {
+  if (/\bthrow\b/.test(body) || ERROR_RESPONSE.test(body) || FAILS.test(body) || recovers(body)) {
     return true;
   }
   return name !== '_' && new RegExp(`(?<![\\w.])${escapeRegExp(name)}\\b`).test(body);

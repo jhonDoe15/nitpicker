@@ -4,6 +4,21 @@ export type ForeignKeyFact = {
   readonly table: string | undefined;
   readonly columns: readonly ColumnName[];
   readonly at: number;
+  readonly name?: string | undefined;
+};
+
+export type SchemaChange = {
+  readonly kind:
+    | 'drop-table'
+    | 'drop-column'
+    | 'drop-constraint'
+    | 'rename-table'
+    | 'rename-column'
+    | 'rename-constraint';
+  readonly table: string | undefined;
+  readonly name?: string | undefined;
+  readonly to?: string | undefined;
+  readonly at: number;
 };
 
 export type NamedForeignKey = ForeignKeyFact & { readonly table: string };
@@ -13,7 +28,11 @@ export type IndexFact = {
   readonly columns: ColumnName[];
 };
 
-export type SchemaFacts = { readonly foreignKeys: ForeignKeyFact[]; readonly indexes: IndexFact[] };
+export type SchemaFacts = {
+  readonly foreignKeys: ForeignKeyFact[];
+  readonly indexes: IndexFact[];
+  readonly changes?: SchemaChange[];
+};
 
 export type SchemaEntry = {
   readonly file: string;

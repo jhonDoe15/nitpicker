@@ -243,6 +243,8 @@ type LimitViolations = {
   readonly messageOptions: MessageOptions;
 };
 
+const OVERRIDE_FIXED = 'parameters';
+
 function addLimitViolations(
   findings: Finding[],
   { analyzerName, entry, numbering, messageOptions: { hints } }: LimitViolations,
@@ -252,7 +254,11 @@ function addLimitViolations(
   );
   for (const [metricName, { limit, ruleId }] of Object.entries(FUNCTION_STRUCTURE_LIMITS)) {
     const metricValue = entry[metricName];
-    if (typeof metricValue !== 'number' || metricValue <= limit) {
+    if (
+      typeof metricValue !== 'number' ||
+      metricValue <= limit ||
+      (metricName === OVERRIDE_FIXED && entry['override'] === true)
+    ) {
       continue;
     }
     const occurrence =

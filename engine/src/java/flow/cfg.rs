@@ -5,6 +5,15 @@ use crate::engine::source::{SourceFile, children, named_children};
 use std::collections::HashMap;
 use tree_sitter::Node;
 
+/// What a call does once it has returned, as NullAway's flow graph adds it after the call: throws unless the
+/// argument at a position holds, throws when it holds, or always throws. Positions count the written arguments.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guard {
+    Unless(usize),
+    When(usize),
+    Always,
+}
+
 pub enum Exit<'t> {
     End,
     Jump(usize),
@@ -59,11 +68,12 @@ struct Target {
 
 struct Builder<'t, 'f> {
     file: &'f SourceFile,
-    guards: &'f dyn Fn(Node) -> bool,
+    guards: &'f dyn Fn(Node) -> Vec<Guard>,
     assertions: bool,
     /// Assertions may or may not be switched on: the test runs on one path and is skipped on the other.
     maybe: bool,
-    /// A `switch` without `default` that still matches every value, such as all constants of an enum.
+    /// A `switch` without `default` that still matches every value, such as all constants of an enum. In `maybe`
+    /// mode: a `switch` whose last case the Checker Framework takes without a test when there is no `default`.
     covered: &'f dyn Fn(Node) -> bool,
     cfg: Cfg<'t>,
     current: usize,
@@ -91,24 +101,24 @@ pub fn unwrap(node: Node) -> Node {
 }
 
 /// The graph of a method, constructor or initializer body, a lambda body, or a field's initial value.
-/// `guards` names the calls that throw unless their first argument holds (Guava's `checkState`, for instance).
-pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+/// `guards` gives what a call does after it returns (Guava's `checkState` throws unless its first argument holds).
+pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>) -> Cfg<'t> {
     build_with(file, body, guards, false)
 }
 
 /// The same graph; with `assertions`, the test of an `assert` is run before the statement's own step, and where
 /// it fails its message is made and the statement ends the method as a `throw` would.
-pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool) -> Cfg<'t> {
+pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool) -> Cfg<'t> {
     lowered(file, body, guards, assertions, false, &|_| false)
 }
 
 /// The same graph with assertions neither assumed on nor off, as Error Prone builds it: after an `assert`, what holds
 /// is what both paths agree on. A `switch` that `covered` accepts never leaves without taking a case.
 pub fn build_either<'t>(file: &SourceFile, body: Node<'t>, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
-    lowered(file, body, &|_| false, false, true, covered)
+    lowered(file, body, &|_| Vec::new(), false, true, covered)
 }
 
-fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> Vec<Guard>, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
     let mut builder = Builder {
         file,
         guards,
@@ -182,10 +192,11 @@ impl<'t> Builder<'t, '_> {
         }
     }
 
-    /// A loop condition. One that is the literal `true` never lets the loop end by itself.
-    fn until(&mut self, condition: Node<'t>, body: usize, after: usize) {
+    /// A loop condition. One that is the literal `true` never lets the loop end by itself, except in `maybe` mode
+    /// where only a `while` loop knows it (`tested`: a `do` or `for` loop's condition is always tested there).
+    fn until(&mut self, condition: Node<'t>, body: usize, after: usize, tested: bool) {
         let plain = unwrap(condition);
-        if plain.kind() == "true" {
+        if plain.kind() == "true" && !(tested && self.maybe) {
             self.step(plain);
             self.jump(body);
         } else {
@@ -255,25 +266,26 @@ impl<'t> Builder<'t, '_> {
                     self.expression(object);
                 }
                 let arguments = node.child_by_field_name("arguments");
-                let first = arguments.map(named_children).unwrap_or_default().into_iter().find(|part| !part.kind().ends_with("comment"));
-                match first.filter(|_| (self.guards)(node)) {
-                    Some(first) => {
-                        let (holds, fails) = (self.block(), self.block());
-                        self.test(first, holds, fails);
-                        self.current = holds;
-                        for part in arguments.map(named_children).unwrap_or_default().into_iter().filter(|part| *part != first) {
-                            if !TYPE_PARTS.contains(&part.kind()) {
-                                self.expression(part);
-                            }
-                        }
-                    }
-                    None => {
-                        if let Some(arguments) = arguments {
-                            self.parts(arguments);
-                        }
-                    }
+                if let Some(arguments) = arguments {
+                    self.parts(arguments);
                 }
                 self.step(node);
+                let written: Vec<Node> = arguments.map(named_children).unwrap_or_default().into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+                for guard in (self.guards)(node) {
+                    let (tested, throws_when) = match guard {
+                        Guard::Always => {
+                            self.leave(Exit::End);
+                            self.dead();
+                            continue;
+                        }
+                        Guard::Unless(at) => (written.get(at), false),
+                        Guard::When(at) => (written.get(at), true),
+                    };
+                    let Some(tested) = tested else { continue };
+                    let (after, throws) = (self.block(), self.block());
+                    if throws_when { self.test(*tested, throws, after) } else { self.test(*tested, after, throws) }
+                    self.current = after;
+                }
             }
             "field_access" => {
                 if let Some(object) = node.child_by_field_name("object") {
@@ -410,7 +422,7 @@ impl<'t> Builder<'t, '_> {
                 let (head, body, after) = (self.block(), self.block(), self.block());
                 self.jump(head);
                 self.current = head;
-                self.until(field("condition").expect("condition"), body, after);
+                self.until(field("condition").expect("condition"), body, after, false);
                 self.current = body;
                 self.label = label;
                 self.looped(after, head, field("body"));
@@ -425,7 +437,7 @@ impl<'t> Builder<'t, '_> {
                 self.looped(after, tail, field("body"));
                 self.jump(tail);
                 self.current = tail;
-                self.until(field("condition").expect("condition"), body, after);
+                self.until(field("condition").expect("condition"), body, after, true);
                 self.current = after;
             }
             "for_statement" => {
@@ -438,7 +450,7 @@ impl<'t> Builder<'t, '_> {
                 self.jump(head);
                 self.current = head;
                 match field("condition") {
-                    Some(condition) => self.until(condition, body, after),
+                    Some(condition) => self.until(condition, body, after, true),
                     None => self.jump(body),
                 }
                 self.current = body;
@@ -647,6 +659,9 @@ impl<'t> Builder<'t, '_> {
 
     /// A `switch` used as a statement can match no case when it has no `default`, with arrows too.
     fn switch(&mut self, node: Node<'t>, statement: bool) {
+        if self.maybe {
+            return self.tested_switch(node);
+        }
         if let Some(condition) = node.child_by_field_name("condition") {
             self.expression(condition);
         }
@@ -696,6 +711,68 @@ impl<'t> Builder<'t, '_> {
             } else {
                 self.statement(*case);
                 self.jump(blocks.get(position + 1).copied().unwrap_or(after));
+            }
+        }
+        self.switches.pop();
+        self.targets.pop();
+        self.current = after;
+        self.step(node);
+    }
+
+    /// A `switch` as the Checker Framework lowers it for Error Prone: the labels are tested one after the other in
+    /// source order with `default` last, each test evaluating the label's constants and its guard on every path
+    /// that reaches it, then going to the case body or to the next test; the guard's value decides nothing. The
+    /// `default` case, and the last case of one `covered` accepts that has no `default`, are taken without a test.
+    /// A statement group runs into the next body, except the `default` one, which leaves the `switch`.
+    fn tested_switch(&mut self, node: Node<'t>) {
+        if let Some(condition) = node.child_by_field_name("condition") {
+            self.expression(condition);
+        }
+        let after = self.block();
+        let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+        let cases: Vec<Node> = cases.into_iter().filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule")).collect();
+        let bodies: Vec<usize> = cases.iter().map(|_| self.block()).collect();
+        let defaulted = |label: Node| label.child(0).is_some_and(|word| word.kind() == "default") || children(label).iter().any(|part| part.kind() == "default");
+        let mut labels: Vec<(Node, usize)> = Vec::new();
+        let mut defaults: Vec<(Node, usize)> = Vec::new();
+        for (position, case) in cases.iter().enumerate() {
+            for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
+                if defaulted(label) { defaults.push((label, position)) } else { labels.push((label, position)) }
+            }
+        }
+        let assumed = defaults.is_empty() && (self.covered)(node);
+        let terminal = if assumed { labels.pop() } else { None };
+        for (label, position) in labels {
+            self.step(label);
+            if let Some(guard) = named_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| guard.named_child(0)) {
+                self.expression(guard);
+            }
+            let next = self.block();
+            self.leave(Exit::Any(vec![bodies[position], next]));
+            self.current = next;
+        }
+        let last = defaults.first().or(terminal.as_ref()).map(|(_, position)| *position);
+        self.jump(last.map_or(after, |position| bodies[position]));
+        self.targets.push(Target { label: None, breaks: after, continues: None, plain: true, finals: self.finals.len() });
+        self.switches.push((node.id(), after));
+        for (position, case) in cases.iter().enumerate() {
+            self.current = bodies[position];
+            if case.kind() == "switch_rule" {
+                for part in named_children(*case).into_iter().filter(|part| part.kind() != "switch_label") {
+                    match part.kind() {
+                        "expression_statement" => {
+                            self.parts(part);
+                            let value = named_children(part).into_iter().find(|value| !value.kind().ends_with("comment"));
+                            self.cfg.results.entry(node.id()).or_default().extend(value);
+                        }
+                        _ => self.statement(part),
+                    }
+                }
+                self.jump(after);
+            } else {
+                self.statement(*case);
+                let leaves = Some(position) == defaults.first().map(|(_, at)| *at) || Some(position) == terminal.map(|(_, at)| at);
+                self.jump(if leaves { after } else { bodies.get(position + 1).copied().unwrap_or(after) });
             }
         }
         self.switches.pop();

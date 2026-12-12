@@ -559,5 +559,185 @@
   "Avoid destructuring queries from `render` result, use `screen.findByText` instead",
   7,
   13
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/await-async-events",
+  23,
+  5,
+  "Promise returned from async event method `click` must be handled",
+  23,
+  20
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/await-async-events",
+  31,
+  5,
+  "Promise returned from async event method `click` must be handled",
+  31,
+  20
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/await-async-queries",
+  12,
+  10,
+  "promise returned from `findByLabelText` query must be handled",
+  12,
+  25
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-global-regexp-flag-in-query",
+  10,
+  43,
+  "Avoid using the global RegExp flag (/g) in queries",
+  10,
+  50
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-global-regexp-flag-in-query",
+  12,
+  26,
+  "Avoid using the global RegExp flag (/g) in queries",
+  12,
+  36
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-global-regexp-flag-in-query",
+  14,
+  42,
+  "Avoid using the global RegExp flag (/g) in queries",
+  14,
+  47
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-global-regexp-flag-in-query",
+  9,
+  20,
+  "Avoid using the global RegExp flag (/g) in queries",
+  9,
+  28
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  19,
+  5,
+  "Avoid using side effects within `waitFor` callback",
+  19,
+  49
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  23,
+  5,
+  "Avoid using side effects within `waitFor` callback",
+  23,
+  49
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  24,
+  5,
+  "Avoid using side effects within `waitFor` callback",
+  24,
+  34
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  26,
+  23,
+  "Avoid using side effects within `waitFor` callback",
+  26,
+  73
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  28,
+  24,
+  "Avoid using side effects within `waitFor` callback",
+  28,
+  46
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-side-effects",
+  29,
+  24,
+  "Avoid using side effects within `waitFor` callback",
+  29,
+  51
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-snapshot",
+  39,
+  45,
+  "A snapshot can't be generated inside of a `waitFor` call",
+  39,
+  60
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/no-wait-for-snapshot",
+  41,
+  27,
+  "A snapshot can't be generated inside of a `waitForElementToBeRemoved` call",
+  41,
+  48
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/prefer-user-event",
+  19,
+  5,
+  "Prefer using userEvent.click, userEvent.type, userEvent.selectOptions, or userEvent.deselectOptions over fireEvent.click",
+  19,
+  20
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/prefer-user-event",
+  26,
+  23,
+  "Prefer using userEvent.type, or userEvent.tab over fireEvent.keyDown",
+  26,
+  40
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/prefer-user-event",
+  34,
+  20,
+  "Prefer using userEvent.click, userEvent.type, userEvent.selectOptions, or userEvent.deselectOptions over fireEvent.click",
+  34,
+  35
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/prefer-user-event-setup",
+  23,
+  5,
+  "Prefer using userEvent with setup() instead of direct click() call. Use: const user = userEvent.setup(); await user.click(...)",
+  23,
+  20
+ ],
+ [
+  "waits.test.tsx",
+  "testing-library/prefer-user-event-setup",
+  31,
+  5,
+  "Prefer using userEvent with setup() instead of direct click() call. Use: const user = userEvent.setup(); await user.click(...)",
+  31,
+  20
  ]
 ]
