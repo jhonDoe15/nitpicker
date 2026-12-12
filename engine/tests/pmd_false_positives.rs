@@ -80,3 +80,8 @@ fn lines(fixture: &str, name: &str) -> Vec<String> {
 fn loose_coupling_reports_jdk_collections_only() {
     assert_eq!(lines("loose-coupling", "LooseCoupling"), ["Lc.java:14", "Lc.java:15", "Lc.java:16", "Lc.java:17"]);
 }
+
+#[test]
+fn proper_class_loader_only_in_container_code_and_not_in_identity_checks() {
+    assert_eq!(lines("class-loader", "UseProperClassLoader"), ["Web.java:3"]);
+}

@@ -19,6 +19,7 @@
     <exclude name="CloseResource"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
+    <exclude name="UseProperClassLoader"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
          declaration line of a local, next to the one on its first use, and nothing else. -->
@@ -73,6 +74,18 @@ return .[
     <properties>
       <property name="ignoreMagicNumbers" value="-1,0,1,2"/>
       <property name="violationSuppressXPath" value=".[self::StringLiteral or self::CharLiteral]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/UseProperClassLoader">
+    <properties>
+      <!-- The context class loader matters in a J2EE container only; an identity check needs the defining loader. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[not(ancestor::CompilationUnit/ImportDeclaration
+       [matches(@ImportedName, '^(javax|jakarta)\.(servlet|ejb|enterprise|ws\.rs)(\.|$)')])]
+| .[parent::InfixExpression[@Operator = ('==', '!=')]]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/AssignmentInOperand"
