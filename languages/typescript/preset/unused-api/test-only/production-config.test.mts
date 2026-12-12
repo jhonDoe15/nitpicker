@@ -63,6 +63,7 @@ describe('the knip config without tests', () => {
         `!e2e/**/*.${CODE}`,
         `!src/main/**/*.{test,spec}.${CODE}`,
         '!src/main/**/__tests__/**',
+        '!src/main/**/__mocks__/**',
         `!**/*.{stories,story}.${CODE}`,
         '!**/jest*.config.*',
         '!**/vitest*.config.*',

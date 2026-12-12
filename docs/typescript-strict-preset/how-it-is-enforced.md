@@ -147,6 +147,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   you list yourself is always run, so list `e2e` to keep a vitest or supertest suite there.
 - A Jest project with tests in a root `__tests__/` gets them run by Jest, with the project's Jest
   config, like every other test root (see [Test runners](../usage.md#test-runners)).
+- Files in a `__mocks__/` folder below a source root are test support, like `__tests__/`: Jest and
+  Vitest load manual mocks from there by name, so they are not reported as test helpers in
+  production code and production code may not import them.
 - Generated files are not linted or type checked: a file named like generated code
   (`*.generated.*`, `*.gen.*`, `*_pb.*`, or under a `generated/` or `__generated__/` folder) with a
   generator marker (`@generated`, `DO NOT EDIT`, `auto-generated`) in its first five lines, and any

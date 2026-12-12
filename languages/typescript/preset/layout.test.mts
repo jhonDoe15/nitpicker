@@ -257,6 +257,22 @@ describe('repo-root test folders', () => {
   });
 });
 
+describe('test sources a mock loader reads by folder', () => {
+  it.each(['src/billing/__mocks__/client.ts', 'src/__mocks__/api.tsx'])(
+    'treats a manual mock as test support: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
+  it.each(['src/users.controller.ts', 'src/mocks/client.ts'])(
+    'keeps a production file with a similar name as source: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([false, true]);
+    },
+  );
+});
+
 describe('layout.excludedGlobs', () => {
   it('replaces the built-in excluded globs and keeps the config exclude globs', () => {
     const layout = layoutFor({

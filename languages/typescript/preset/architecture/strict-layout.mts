@@ -6,6 +6,7 @@ import {
   typescriptFeatureLayout,
 } from '../coupling/feature-layout.mts';
 import { rootPattern } from '../layout/source-root/root-paths.mts';
+import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from '../layout/path-patterns.mts';
 import { perLayout, perPolicy } from '../head-policy.mts';
 import type { LayoutFeatures, TestPathLayout } from './typed/rule-types.mts';
 import type { RoleLayout } from '../../../../shared/rules/features/typed/role-types.mts';
@@ -35,8 +36,8 @@ export function testFilePathPatterns(resolved: TestPathLayout, projectRoot: stri
     .map((file) => `(?:^|/)${escapeRegExp(file)}$`);
   return [
     `^(?:${resolved.testRoots.join('|')})/`,
-    `(?:^|/)${roots}.*/__tests__/`,
-    `(?:^|/)${roots}.*\\.(?:test|spec)\\.`,
+    `(?:^|/)${roots}.*/(?:${SOURCE_TEST_DIRECTORIES.join('|')})/`,
+    `(?:^|/)${roots}.*\\.(?:${TEST_NAME_SUFFIXES.join('|')})\\.`,
     ...colocated,
   ];
 }
