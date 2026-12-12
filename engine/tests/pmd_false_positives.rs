@@ -123,3 +123,8 @@ fn octal_values_allow_permission_modes() {
     let expected = ["Modes.java:10", "Modes.java:11", "Modes.java:13", "Modes.java:14", "Modes.java:9"];
     assert_eq!(lines("octal", "AvoidUsingOctalValues"), expected);
 }
+
+#[test]
+fn guard_log_statement_allows_a_java_util_logging_array_of_plain_values() {
+    assert_eq!(lines("jul-arrays", "GuardLogStatement"), ["Jul.java:10", "Jul.java:11", "Jul.java:12"]);
+}
