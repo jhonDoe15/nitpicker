@@ -18,7 +18,7 @@ import {
   FILTERED_DETECTORS,
   spotbugsArgumentsFor,
 } from './detectors/spotbugs-detectors.mts';
-import { DROPPED_DETECTORS } from './detectors/spotbugs-dropped.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './detectors/spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
@@ -393,7 +393,7 @@ describe('spotbugsOnEngine', () => {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<FindBugsFilter>',
         '  <Match>',
-        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
+        `    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,${DROPPED_PATTERNS.join(',')}"/>`,
         '  </Match>',
         '</FindBugsFilter>',
         '',
