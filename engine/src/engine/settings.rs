@@ -65,6 +65,7 @@ pub const DEBUG: &[Debug] = &[
     debug("errorprone-profile", "NP_EP_PROFILE", ": time per Error Prone check"),
     debug("nullness", "NP_EP_NULLNESS", "=<file>: the nullness dataflow's values"),
     debug("nullness-lost", "NP_LOST", ": where the nullness dataflow loses a value"),
+    debug("javac-lint", "", ": where _JavacLint leaves a file to javac, and why"),
     debug("javac-tree-out", "NP_JAVAC_TREE_OUT", "=<folder>: javac's tree as DeeplyNested sees it"),
     debug("spotbugs-calls", "NP_SB_CALLS", "=<file>: the call edges SpotBugs' summaries use"),
     debug("test-panic", "NITPICKER_ENGINE_TEST_PANIC", "=<text>: panic on every file whose path holds the text (tests)"),
