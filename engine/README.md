@@ -2102,6 +2102,8 @@ What was measured (fixtures `tests/fixtures/spotbugs/stmt_*`):
 - `PREDICTABLE_RANDOM`: `new Random(...)`, `ThreadLocalRandom.current()`, `Math.random()`, also inside lambdas, and
   every constructor of a class that extends `java.util.Random` (at `super(...)`, or at the constructor or class
   line when the call is implicit).
+- `PREDICTABLE_RANDOM_SCALA`: `new scala.util.Random(...)` and the `next*` methods of the `scala.util.Random`
+  object (`scala.util.Random$`), also in classes that extend it; the message names the Scala generator.
 - `VO_VOLATILE_INCREMENT`: `++`, `--`, `+= 1`, `-= 1` (only `+= 1` for `long`) and `f = f + 1` on a volatile
   `int` or `long` instance field, when the value is not used.
 - `WMI_WRONG_MAP_ITERATOR`: a `get(key)` on the map whose `keySet()` produced the key (enhanced `for`, an
@@ -2274,8 +2276,9 @@ Crypto patterns of FindSecBugs detectors that look at one call, constructor or c
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
 configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
 (`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
-(#2959); `EsapiEncryptorDetector` is left out too (#3917). `PredictableRandomDetector`
-still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine (#3913).
+(#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
+`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
+client, Scala class attributes), so the engine has nothing measured to match.
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in

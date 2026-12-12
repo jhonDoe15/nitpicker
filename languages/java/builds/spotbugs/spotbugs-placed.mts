@@ -90,6 +90,10 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Predictable pseudorandom number generator',
     levels: { 2: WARNING },
   },
+  PREDICTABLE_RANDOM_SCALA: {
+    text: 'Predictable pseudorandom number generator (Scala)',
+    levels: { 2: WARNING },
+  },
   WMI_WRONG_MAP_ITERATOR: {
     text: 'Inefficient use of keySet iterator instead of entrySet iterator',
     levels: { 2: NOTE },
