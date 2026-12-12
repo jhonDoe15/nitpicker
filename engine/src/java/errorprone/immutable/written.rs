@@ -18,7 +18,8 @@ pub enum Written {
     Primitive(String),
     /// The class, its type arguments unless it is raw, and the text javac prints for it.
     Class(String, Option<Vec<Argument>>, String),
-    Array(Box<Written>),
+    /// The element type, and the type-use annotations of this dimension as the type's text shows them.
+    Array(Box<Written>, String),
     Variable(String, Decl),
 }
 
@@ -30,12 +31,86 @@ pub enum Argument {
     Open(String),
 }
 
+impl Written {
+    pub fn array(element: Written) -> Written {
+        Written::Array(Box::new(element), String::new())
+    }
+}
+
+/// The text javac's `Type.toString` gives: the innermost element type, then each dimension from the outermost with
+/// its annotations.
 pub fn text(written: &Written) -> String {
     match written {
         Written::Primitive(name) | Written::Variable(name, _) => name.clone(),
         Written::Class(_, _, shown) => shown.clone(),
-        Written::Array(element) => format!("{}[]", text(element)),
+        Written::Array(..) => {
+            let mut dimensions = String::new();
+            let mut current = written;
+            while let Written::Array(element, annotations) = current {
+                if !annotations.is_empty() {
+                    dimensions.push_str(&format!(" {annotations} "));
+                }
+                dimensions.push_str("[]");
+                current = element;
+            }
+            format!("{}{dimensions}", text(current))
+        }
     }
+}
+
+/// The same type with type-use annotations on its innermost element type, written before the simple name of a
+/// class as javac prints an annotated class type. Variables and primitives are left as they are.
+pub fn annotated(written: Written, annotations: &[String]) -> Written {
+    if annotations.is_empty() {
+        return written;
+    }
+    match written {
+        Written::Array(element, own) => Written::Array(Box::new(annotated(*element, annotations)), own),
+        Written::Class(name, given, shown) => {
+            let base_end = if given.is_some() && shown.ends_with('>') { arguments_start(&shown).unwrap_or(shown.len()) } else { shown.len() };
+            let at = last_dot(&shown[..base_end]).map_or(0, |dot| dot + 1);
+            let shown = format!("{}{} {}", &shown[..at], annotations.join(" "), &shown[at..]);
+            Written::Class(name, given, shown)
+        }
+        other => other,
+    }
+}
+
+/// Where the type arguments that end a printed class start.
+fn arguments_start(shown: &str) -> Option<usize> {
+    let mut depth = 0;
+    for (at, character) in shown.char_indices().rev() {
+        match character {
+            '>' => depth += 1,
+            '<' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn last_dot(base: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut found = None;
+    for (at, character) in base.char_indices() {
+        match character {
+            '<' => depth += 1,
+            '>' => depth -= 1,
+            '.' if depth == 0 => found = Some(at),
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The type-use annotations among a node's annotation children, as a type's text shows them.
+fn annotation_texts(context: &Context, node: Node) -> Vec<String> {
+    super::super::type_use::annotations_in(node).into_iter().filter_map(|annotation| super::super::type_use::type_annotation(context, annotation)).collect()
 }
 
 pub fn shown(name: &str, arguments: Option<&Vec<Argument>>) -> String {
@@ -74,14 +149,13 @@ pub fn written(context: &Context, node: Node) -> Option<Written> {
     match node.kind() {
         "integral_type" | "floating_point_type" | "boolean_type" | "void_type" => Some(Written::Primitive(context.text(node).to_string())),
         "array_type" => {
-            let mut kind = written(context, node.child_by_field_name("element")?)?;
-            let dimensions = node.child_by_field_name("dimensions")?;
-            for _ in children(dimensions).iter().filter(|part| part.kind() == "[") {
-                kind = Written::Array(Box::new(kind));
-            }
-            Some(kind)
+            let element = written(context, node.child_by_field_name("element")?)?;
+            Some(with_dimensions(context, element, node.child_by_field_name("dimensions")))
         }
-        "annotated_type" => written(context, named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("annotation"))?),
+        "annotated_type" => {
+            let kind = written(context, named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("annotation"))?)?;
+            Some(annotated(kind, &annotation_texts(context, node)))
+        }
         "generic_type" => {
             let parts = named_children(node);
             let base = written(context, *parts.first()?)?;
@@ -101,12 +175,27 @@ pub fn written(context: &Context, node: Node) -> Option<Written> {
                     Some(outer) => format!("{}.{}", text(&outer), simple_name(&name)),
                     None => implicit_outer(context, node, &name),
                 };
-                Some(Written::Class(name, None, print))
+                let marks = if node.kind() == "scoped_type_identifier" { annotation_texts(context, node) } else { Vec::new() };
+                Some(annotated(Written::Class(name, None, print), &marks))
             }
             _ => None,
         },
         _ => None,
     }
+}
+
+/// An element type with the brackets of a `dimensions` node, the first pair being the outermost array.
+pub fn with_dimensions(context: &Context, element: Written, dimensions: Option<Node>) -> Written {
+    let mut groups: Vec<Vec<String>> = Vec::new();
+    let mut pending = Vec::new();
+    for part in dimensions.map(children).unwrap_or_default() {
+        if matches!(part.kind(), "annotation" | "marker_annotation") {
+            pending.extend(super::super::type_use::type_annotation(context, part));
+        } else if part.kind() == "[" {
+            groups.push(std::mem::take(&mut pending));
+        }
+    }
+    groups.into_iter().rev().fold(element, |kind, marks| Written::Array(Box::new(kind), marks.join(" ")))
 }
 
 /// The text javac prints for a class named without its outer type: an inner class of a generic class shows the
@@ -162,7 +251,7 @@ pub fn from_type(context: &Context, kind: &Type, scope: &str) -> Written {
 pub fn from_type_at(context: &Context, kind: &Type, scope: &str, at: Option<Node>) -> Written {
     match kind {
         Type::Primitive(name) => Written::Primitive((*name).to_string()),
-        Type::Array(element) => Written::Array(Box::new(from_type_at(context, element, scope, at))),
+        Type::Array(element) => Written::array(from_type_at(context, element, scope, at)),
         Type::Variable(name) => variable_in(context, name, scope, at),
         Type::Class(name, given) => {
             let given: Option<Vec<Argument>> = (!given.is_empty()).then(|| given.iter().map(|part| argument_of(context, part, scope, at)).collect());
@@ -177,7 +266,7 @@ pub fn from_type_at(context: &Context, kind: &Type, scope: &str, at: Option<Node
 pub fn erased_bound(kind: &Type) -> Written {
     match kind {
         Type::Primitive(name) => Written::Primitive((*name).to_string()),
-        Type::Array(element) => Written::Array(Box::new(erased_bound(element))),
+        Type::Array(element) => Written::array(erased_bound(element)),
         other => {
             let name = other.erased().name();
             Written::Class(name.clone(), None, name)

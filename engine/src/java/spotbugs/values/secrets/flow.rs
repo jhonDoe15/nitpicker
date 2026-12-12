@@ -97,7 +97,7 @@ impl<'c, 'a> Visit<'c, 'a> {
     /// Works out a body until nothing changes, then goes through it once more to report and to mark fields. Gives
     /// the value of the body when it is an expression.
     fn run(&mut self, body: Node<'a>) -> Option<Held> {
-        let cfg = cfg::build(self.context.file, body, &|_| false);
+        let cfg = cfg::build(self.context.file, body, &|_| Vec::new());
         let blocks = cfg.blocks.len();
         let mut entry: Vec<Option<State>> = vec![None; blocks];
         entry[0] = Some(State::new());
