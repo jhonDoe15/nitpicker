@@ -87,6 +87,7 @@ const RESOURCE_FILES = [
   'languages/java/gradle/pmd-test-ruleset.xml',
   'languages/java/gradle/spring-test-ruleset.xml',
   'languages/java/gradle/security/exclude.xml',
+  'languages/java/gradle/security/low-priority.xml',
   'languages/java/gradle/security/jakarta-sinks.txt',
   'languages/java/gradle/security/path-sinks.txt',
   'languages/java/gradle/security/spring-jdbc-sinks.txt',
