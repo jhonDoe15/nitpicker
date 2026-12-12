@@ -4458,6 +4458,14 @@ Findings match the project's own TypeScript, with the same messages, positions a
 Switching engines therefore shows those findings as new once. Paths inside messages are relative
 to the project, so they are the same on both sides of the comparison.
 
+Some diagnostics are left out on purpose, as known differences from `tsc`, because they report code
+that is correct once another error is fixed or that only matters to a build that emits files:
+
+- In a file with an unresolved import (TS2307, TS2305, TS2792 or TS7016), the errors that follow
+  from the lost types are not reported: implicit `any` parameters (TS7006, TS7031), values of type
+  `unknown` (TS18046) and unused `@ts-expect-error` directives (TS2578). The unresolved import is
+  reported, and the rest comes back once it resolves.
+
 Config diagnostics, such as a removed or unknown compiler option, are reported against the
 project's own config, the one nitpicker's type check config extends (`tsconfig.json`,
 `jsconfig.json` in a JavaScript project, the config `tools.typescript.project` names, or the
