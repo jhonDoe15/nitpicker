@@ -55,6 +55,23 @@ return .[
       </property>
     </properties>
   </rule>
+  <rule ref="category/java/errorprone.xml/DetachedTestCase">
+    <properties>
+      <!-- A JUnit 3 class runs its public testXxx methods by name, and a public helper that a method of the
+           class calls is a helper, not a test that lost its annotation. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[starts-with(@Name, 'test')]
+  [ancestor::ClassDeclaration[1][pmd-java:typeIs('junit.framework.TestCase')
+                                 or ExtendsList/ClassType[@SimpleName = 'TestCase']]]
+| .[let $name := string(@Name), $method := .
+    return exists(ancestor::ClassBody[1]//MethodCall[@MethodName = $name]
+                    [*[1][self::ArgumentList[@Size = 0] or self::ThisExpression]][ArgumentList/@Size = 0]
+                    [not(ancestor::MethodDeclaration[1] is $method)])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule ref="category/java/errorprone.xml/AvoidFieldNameMatchingMethodName"
         message="Field {0} has the same name as a method. Rename one of them; a method named exactly like its field with at most one parameter (an accessor, a fluent setter or builder step) is allowed.">
     <properties>
