@@ -36,6 +36,7 @@ import { collapseAnyChains } from './chains/any-chain.mts';
 import { withCatchParameterWording } from './messages/catch-parameter.mts';
 import { type Positions, reportedPositions } from './messages/message-positions.mts';
 import { isFatal, unparsedNotes } from './messages/unparsed-file.mts';
+import { withoutErrorTypedReports } from './messages/error-typed-reports.mts';
 
 type NormalizedMessage = {
   readonly finding: EslintFinding;
@@ -109,7 +110,9 @@ function normalizeResult({
     throw new TypeError(`ESLint result ${String(resultIndex)} must contain messages`);
   }
   const projectFile = validatedProjectFile(projectRoot, result.filePath);
-  const unsuperseded = withoutFatalDirectives(withoutSupersededMessages(result.messages));
+  const unsuperseded = withoutErrorTypedReports(
+    withoutFatalDirectives(withoutSupersededMessages(result.messages)),
+  );
   if (unsuperseded.length === 0) {
     return [];
   }
