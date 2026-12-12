@@ -106,3 +106,37 @@ fn return_value_ignored_skips_bdd_verification_probes_and_lazy_loads() {
     let found = lines("ReturnValueIgnored", &[("org/mockito/BDDMockito.java", BDD), ("e/T.java", RETURNS)], &[]);
     assert_eq!(found, vec![33, 37, 38, 39, 44, 48, 49, 52]);
 }
+
+const VARARGS: &str = "package e;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+
+class Block {
+  Block(byte... data) {}
+
+  static int sum(int... xs) { return 0; }
+
+  static void chars(char... cs) {}
+
+  void t(String[] args, Method main, byte b) throws Exception {
+    new Block(new byte[] { 0x50, 0x4b, 0x05 });
+    sum(new int[2 * 8]);
+    Arrays.asList(new String[1]);
+    String.format(\"%s %s\", new Object[2]);
+    main.invoke(null, new Object[] { args });
+    Arrays.asList(new String[] { \"a\", \"b\" });
+    String.format(\"%s\", new Object[] { \"x\" });
+    sum(new int[] { 1, 2 });
+    new Block(new byte[] { b });
+    chars(new char[] { 'a', 'b' });
+    Arrays.asList(new Object[] { null });
+    chars(new char[] { 65 });
+  }
+}
+";
+
+#[test]
+fn explicit_array_for_varargs_skips_calls_the_unrolled_fix_would_break() {
+    assert_eq!(lines("ExplicitArrayForVarargs", &[("e/Block.java", VARARGS)], &[]), vec![17, 19, 20, 21, 22, 23]);
+}
