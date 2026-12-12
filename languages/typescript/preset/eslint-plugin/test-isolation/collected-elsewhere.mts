@@ -93,7 +93,7 @@ export function projectFolders(filename: string): readonly Folder[] {
       return found;
     }
   }
-  return found;
+  return found.slice(0, 1);
 }
 
 function isInside(directory: string, cwd: string): boolean {
