@@ -20,6 +20,7 @@
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
     <exclude name="AvoidUsingOctalValues"/>
+    <exclude name="ConstructorCallsOverridableMethod"/>
     <exclude name="UseProperClassLoader"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
@@ -77,6 +78,30 @@ return .[
       <!-- The allowed values are compared as numbers, so 0L, 1L and 0.0 are allowed like 0 and 1. -->
       <property name="violationSuppressXPath"
                 value=".[self::StringLiteral or self::CharLiteral or self::NumericLiteral[@ValueAsDouble = (0, 1, 2)]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/ConstructorCallsOverridableMethod">
+    <properties>
+      <!-- Gradle implements a task's or extension's abstract property and service getters at run time and
+           subclasses the class itself, so neither they nor the getters a task inherits from Gradle can be made
+           final. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $name := string(@MethodName),
+    $arity := count(ArgumentList/*),
+    $own := ancestor::ClassBody[1]/MethodDeclaration[@Name = $name][@Abstract = true()]
+              [FormalParameters/@Size = $arity]
+return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
+  [exists($own[ModifierList/Annotation[pmd-java:typeIs('javax.inject.Inject')
+                                       or pmd-java:typeIs('jakarta.inject.Inject')]])
+   or exists($own[ClassType[pmd-java:typeIs('org.gradle.api.provider.Provider')
+                            or pmd-java:typeIs('org.gradle.api.file.FileCollection')
+                            or pmd-java:typeIs('org.gradle.api.NamedDomainObjectCollection')]])
+   or (starts-with($name, 'get') and $arity = 0
+       and empty(ancestor::CompilationUnit//MethodDeclaration[@Name = $name])
+       and exists(ancestor::ClassDeclaration[1][pmd-java:typeIs('org.gradle.api.Task')]))]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/AvoidUsingOctalValues">

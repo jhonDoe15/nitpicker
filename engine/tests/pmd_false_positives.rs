@@ -128,3 +128,9 @@ fn octal_values_allow_permission_modes() {
 fn guard_log_statement_allows_a_java_util_logging_array_of_plain_values() {
     assert_eq!(lines("jul-arrays", "GuardLogStatement"), ["Jul.java:10", "Jul.java:11", "Jul.java:12"]);
 }
+
+#[test]
+fn constructor_calls_skip_gradle_managed_getters() {
+    let expected = ["Gradle.java:18", "Gradle.java:24", "Gradle.java:34", "Gradle.java:35", "Gradle.java:42"];
+    assert_eq!(lines("gradle-constructors", "ConstructorCallsOverridableMethod"), expected);
+}
