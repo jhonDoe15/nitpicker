@@ -6134,6 +6134,7 @@ return (
     [ancestor::*[not(self::InfixExpression[@Operator = '+'])][1] is $argument/..]
     [pmd-java:typeIs('java.lang.String')]
     [not(@CompileTimeConstant = true())]
+    [not(preceding-sibling::*[1][self::StringLiteral][matches(string(@ConstValue), '(^|[^\\])(\\\\)*\\$')])]
     [not(self::MethodCall[pmd-java:matchesSig($quote)])]
     [not(descendant-or-self::MethodReference[@MethodName = 'quote']
                                             [*[1][pmd-java:typeIs('java.util.regex.Pattern')]])]
