@@ -1176,6 +1176,13 @@ purpose, and its source is not read. A finding carries the SpotBugs pattern name
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
 
+Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
+`FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
+`HIDDEN_AT_MEDIUM` lists patterns a `-medium` run never shows: an entry needs a fixture for each documented shape of
+the pattern where a `-low` run gives it priority 3 and a `-medium` run shows nothing. One shape at priority 1 or 2, or
+another detector reporting the same pattern at priority 1 or 2, keeps the pattern off the list (it becomes a port).
+Both lists live in `languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`.
+
 Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
 instead of rebuilding them. `DROPPED_DETECTORS` (`languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`)
 lists them and they are omitted whenever the engine runs (a module the engine does not run on, or an
