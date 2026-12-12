@@ -1199,6 +1199,10 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
 - `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
   abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never taken as free of side effects
   because the only implementation the run has is pure.
+- `PATH_TRAVERSAL_IN`, `URLCONNECTION_SSRF_FD` (#3805): reported only for a value the taint model marks as input
+  (a request parameter, header, cookie or body, and the other sources it lists); FindSecBugs reports a value of
+  unknown origin (a parameter, field or configuration value) at medium priority too. A string joined with `+` from
+  such input stays input, where FindSecBugs takes it for unknown.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

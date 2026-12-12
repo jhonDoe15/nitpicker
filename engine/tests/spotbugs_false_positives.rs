@@ -210,3 +210,61 @@ fn no_side_effect_is_not_inferred_for_extension_points_from_one_implementation()
     let files = [("e/FieldHandler.java", HANDLER), ("e/DefaultFieldHandler.java", DEFAULT_HANDLER), ("e/Caller.java", CALLER)];
     assert_eq!(lines("RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", &files), at("Caller.java", &[10, 22]));
 }
+
+const SERVLET_REQUEST: &str = "package javax.servlet;
+
+public interface ServletRequest {
+  String getParameter(String name);
+}
+";
+
+const REQUEST: &str = "package javax.servlet.http;
+
+public interface HttpServletRequest extends javax.servlet.ServletRequest {}
+";
+
+const PATHS: &str = "package e;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
+import javax.servlet.http.HttpServletRequest;
+
+class Paths {
+  private final URL endpoint;
+  private final File file;
+
+  Paths(URL endpoint, String directory) {
+    this.endpoint = endpoint;
+    this.file = new File(directory, \"state.lock\");
+  }
+
+  Object fetch() throws IOException {
+    return endpoint.openConnection();
+  }
+
+  File requested(HttpServletRequest request) {
+    return new File(request.getParameter(\"f\"));
+  }
+
+  Object proxied(HttpServletRequest request) throws IOException {
+    return new URL(request.getParameter(\"u\")).openConnection();
+  }
+
+  File joined(HttpServletRequest request) {
+    return new File(\"/d/\" + request.getParameter(\"a\"));
+  }
+}
+";
+
+#[test]
+fn path_and_url_sinks_report_only_values_from_request_input() {
+    let files = [
+        ("javax/servlet/ServletRequest.java", SERVLET_REQUEST),
+        ("javax/servlet/http/HttpServletRequest.java", REQUEST),
+        ("e/Paths.java", PATHS),
+    ];
+    let mut found = lines("PATH_TRAVERSAL_IN", &files);
+    found.extend(lines("URLCONNECTION_SSRF_FD", &files));
+    assert_eq!(found, at("Paths.java", &[22, 30, 26]));
+}
