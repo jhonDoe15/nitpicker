@@ -342,9 +342,15 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
 - `GlobalStateLeakInTest` treats a class as the project's when it has no import (the same package) or is imported
   from a package under the test's package root: the first two segments for a root such as `com`, `org`, `io` or a
   country code (`com.acme`), three under `io.github` and the other code hosts, otherwise the first segment (`shop`). A
-  library's statics (`RestAssured.baseURI = ...`) and a class declared in the test file are not checked. The JDK forms
-  match by resolved type. A restore in a superclass, in another class or through a static import is not followed: give
-  the test class its own `@AfterEach`, or add an exception. In a class without a test method (a helper or an
+  library's statics (`RestAssured.baseURI = ...`) and a class declared in the test file are not checked, nor a reflection
+  helper that sets a field of an object the test holds (`ReflectionTestUtils.setField(foo, ...)`, `FieldUtils.setFieldValue`,
+  `Whitebox.setInternalState` with a new object, `this` or a lower-case local or parameter that is not a `Class` as the
+  target; a class literal, a field or a call such as `Registry.getInstance()` as the target still counts). The JDK forms match by resolved type. A restore in an after-hook of
+  a superclass declared in the project (found by import or package under the source roots, up to five levels, with the
+  methods of those classes the hook calls up to two levels) counts when it sets the same state again (any of `setProperty`, `clearProperty` and
+  `setProperties` for system properties), calls `reset...`, `restore...` or `clear...` on the changed class, or calls a
+  static method of a project class whose body does one of these (`Main.reset(saved)` that calls `System.setProperties`). A restore in another class or through a static import is not followed: give the
+  test class its own `@AfterEach`, or add an exception. In a class without a test method (a helper or an
   extension), a restore anywhere in the class counts. The Kotlin preset has the same rule id, and the TypeScript
   (`nitpicker/fake-timers-require-restore`) and Python (`global-state-leak-in-test`) presets the same check for their
   globals.
