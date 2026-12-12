@@ -179,7 +179,9 @@ impl<'v> Walk<'_, '_, 'v> {
 
     fn visit(&mut self, node: Node<'v>) {
         self.enter(node);
-        for child in node.children() {
+        let mut children = node.children();
+        children.sort_by_key(Node::start);
+        for child in children {
             self.visit(child);
         }
     }
