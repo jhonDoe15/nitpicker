@@ -31,12 +31,10 @@ import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
-  browserTestRulesOnEngine,
   type EngineRequests,
   engineRequests,
-  functionalRulesOnEngine,
   importEngineRequests,
-  regexpRulesOnEngine,
+  thirdPartyRulesOnEngine,
 } from './requests/engine-requests.mts';
 
 type EnginePass = {
@@ -139,10 +137,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const plugin = [
     ...pluginRulesOnEngine(plan.groups, requests),
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
-    ...regexpRulesOnEngine(plan.groups, requests),
-    ...functionalRulesOnEngine(plan.groups, requests),
-    ...requests.vitestRulesOnEngine(plan.groups),
-    ...browserTestRulesOnEngine(plan.groups, requests),
+    ...thirdPartyRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,

@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
+import * as accessibility from '../../eslint-config/react/rules/accessibility-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_FUNCTIONAL_RULES,
+  ENGINE_JSX_A11Y_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
@@ -16,6 +18,7 @@ import {
   engineSettings,
   fixesOnEngine,
   isFunctionalRuleOnEngine,
+  isJsxA11yRuleOnEngine,
   isReactXRuleOnEngine,
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
@@ -215,6 +218,11 @@ describe('requests for plugin rules on the engine', () => {
     expect(ENGINE_REGEXP_RULES).toBe(regexp.ENGINE_REGEXP_RULES);
     expect(isRegexpRuleOnEngine).toBe(regexp.isRegexpRuleOnEngine);
     expect(regexpSettings).toBe(regexp.regexpSettings);
+  });
+
+  it('hands the lint bridge the jsx-a11y rule requests of the React config', () => {
+    expect(ENGINE_JSX_A11Y_RULES).toBe(accessibility.ENGINE_JSX_A11Y_RULES);
+    expect(isJsxA11yRuleOnEngine).toBe(accessibility.isJsxA11yRuleOnEngine);
   });
 
   it('hands the lint bridge the vitest rule requests of the vitest config', () => {

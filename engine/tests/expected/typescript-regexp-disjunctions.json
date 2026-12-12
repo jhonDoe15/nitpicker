@@ -1,0 +1,767 @@
+[
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  102,
+  4,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  102,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  105,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w' and can be removed.",
+  105,
+  14
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  105,
+  15,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w' and can be removed.",
+  105,
+  20
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  105,
+  5,
+  "Unexpected useless alternative. This alternative is already covered by '\\w' and can be removed.",
+  105,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  105,
+  9,
+  "Unexpected useless alternative. This alternative is already covered by '\\w' and can be removed.",
+  105,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  108,
+  21,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\W' and can be removed.",
+  108,
+  23
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  108,
+  24,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\W' and can be removed.",
+  108,
+  25
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  111,
+  24,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\s' and can be removed.",
+  111,
+  25
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  114,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\S' and can be removed.",
+  114,
+  14
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  114,
+  15,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\S' and can be removed.",
+  114,
+  20
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  114,
+  21,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\S' and can be removed.",
+  114,
+  23
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  114,
+  5,
+  "Unexpected useless alternative. This alternative is already covered by '\\S' and can be removed.",
+  114,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  114,
+  9,
+  "Unexpected useless alternative. This alternative is already covered by '\\S' and can be removed.",
+  114,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  117,
+  27,
+  "Unexpected useless alternative. This alternative is a strict subset of '[^\\S]' and can be removed.",
+  117,
+  28
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  120,
+  8,
+  "Unexpected useless alternative. This alternative is a strict subset of '[^\\r]' and can be removed.",
+  120,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  123,
+  8,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\s|\\S' and can be removed.",
+  123,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  126,
+  11,
+  "Unexpected useless alternative. This alternative is a strict subset of 'ya?ml' and can be removed.",
+  126,
+  14
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  129,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'ya?ml' and can be removed.",
+  129,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  132,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'ya?ml' and can be removed.",
+  132,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  135,
+  18,
+  "Unexpected useless alternative. This alternative is already covered by '\\p{Lu}\\p{L}*' and can be removed.",
+  135,
+  26
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  138,
+  6,
+  "Unexpected useless alternative. This alternative is already covered by 'FOO' and can be removed.",
+  138,
+  17
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  141,
+  14,
+  "Unexpected useless alternative. This alternative is a strict subset of 'foo(?:bar)?' and can be removed.",
+  141,
+  17
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  144,
+  20,
+  "Unexpected useless alternative. This alternative is a strict subset of '[\\t ]+[\\S]{1,}' and can be removed.",
+  144,
+  34
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  147,
+  10,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w+' and can be removed.",
+  147,
+  13
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  147,
+  7,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w+' and can be removed.",
+  147,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  150,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\d|[a-z]|_' and can be removed.",
+  150,
+  15
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  153,
+  16,
+  "Unexpected useless element. All paths of '(?:ba|ac)' that go through 'ba' are a strict subset of '(?:ab|ba)'. This element can be removed.",
+  153,
+  18
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  156,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'a+' and can be removed.",
+  156,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  159,
+  8,
+  "Unexpected useless element. All paths of '(?:a|b|c)' that go through 'a' are a strict subset of 'a+'. This element can be removed.",
+  159,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  162,
+  6,
+  "Unexpected useless element. All paths of '[abc]' that go through 'a' (U+0061) are a strict subset of 'a+'. This element can be removed.",
+  162,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  165,
+  6,
+  "Unexpected useless element. All paths of '[a-c]' that go through 'a' (U+0061) are a strict subset of 'a+'. This element can be removed.",
+  165,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  168,
+  4,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  168,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  171,
+  5,
+  "Unexpected useless element. All paths of '(a|b)a' that go through 'a' are already covered by 'a'. This element can be removed.",
+  171,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  174,
+  7,
+  "Unexpected useless element. All paths of '(?:(a)|b)a' that go through '(a)' are already covered by 'a'. This element can be removed. Careful! This alternative contains capturing groups which might be difficult to remove.",
+  174,
+  10
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  177,
+  5,
+  "Unexpected useless element. All paths of '[ab]a' that go through 'a' (U+0061) are already covered by 'a'. This element can be removed.",
+  177,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  180,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'jso?n?' and can be removed.",
+  180,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  183,
+  2,
+  "Unexpected useless alternative. This alternative is a strict subset of 'A*_' and can be removed.",
+  183,
+  5
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  186,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'A*' and can be removed.",
+  186,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  189,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of '[\\q{a|bb}]' and can be removed.",
+  189,
+  15
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  192,
+  10,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w+' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  192,
+  13
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  194,
+  4,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  194,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  195,
+  7,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  195,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  196,
+  11,
+  "Unexpected useless alternative. This alternative is a strict subset of '[a-c]' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  196,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  197,
+  15,
+  "Unexpected useless alternative. This alternative is a strict subset of 'a(?:b|c)' and can be removed.",
+  197,
+  17
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  198,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of 'a[bc]d' and can be removed.",
+  198,
+  16
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  199,
+  7,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  199,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  201,
+  6,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  201,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  202,
+  4,
+  "Unexpected duplicate alternative. This alternative can be removed. Careful! This alternative contains capturing groups which might be difficult to remove.",
+  202,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  203,
+  13,
+  "Unexpected useless alternative. This alternative is a strict subset of '[\\q{ab|c}]' and can be removed.",
+  203,
+  15
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  204,
+  7,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w+' and can be removed.",
+  204,
+  10
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  205,
+  9,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w+' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  205,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  206,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of '[ab]' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  206,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  207,
+  7,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  207,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  208,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of 'a(?:x|b)' and can be removed.",
+  208,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  209,
+  9,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  209,
+  10
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  210,
+  8,
+  "Unexpected useless alternative. This alternative is a strict subset of 'a+' and can be removed.",
+  210,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  211,
+  10,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  211,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  213,
+  9,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\da' and can be removed.",
+  213,
+  15
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  214,
+  20,
+  "Unexpected useless alternative. This alternative is a strict subset of '[a-f]' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  214,
+  21
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  214,
+  6,
+  "Unexpected useless alternative. This alternative is a strict subset of '[\\dA-F]' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  214,
+  11
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  218,
+  11,
+  "Unexpected useless alternative. This alternative is a strict subset of '[ab]c' and can be removed.",
+  218,
+  13
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  219,
+  8,
+  "Unexpected useless alternative. This alternative is a strict subset of '[a-c]' and can be removed.",
+  219,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  222,
+  29,
+  "Unexpected useless alternative. This alternative is already covered by 'c' and can be removed.",
+  222,
+  31
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  223,
+  7,
+  "Unexpected superset. This alternative is a superset of 'a'. It might be possible to remove the other alternative(s). This ambiguity is likely to cause exponential backtracking.",
+  223,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  224,
+  8,
+  "Unexpected superset. This alternative is a superset of 'ab'. It might be possible to remove the other alternative(s). This ambiguity is likely to cause exponential backtracking.",
+  224,
+  11
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  225,
+  5,
+  "Unexpected useless alternative. This alternative is a strict subset of '\\w' and can be removed. This ambiguity is likely to cause exponential backtracking.",
+  225,
+  7
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  54,
+  4,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  54,
+  5
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  57,
+  5,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  57,
+  6
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  60,
+  7,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  60,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  63,
+  12,
+  "Unexpected useless alternative. This alternative is a strict subset of '(?=[a-c])' and can be removed.",
+  63,
+  17
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  66,
+  7,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  66,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  69,
+  8,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  69,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  72,
+  10,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  72,
+  14
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  75,
+  10,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  75,
+  14
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  78,
+  13,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  78,
+  20
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  81,
+  13,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  81,
+  22
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  84,
+  13,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  84,
+  22
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  87,
+  13,
+  "Unexpected duplicate alternative. This alternative can be removed.",
+  87,
+  22
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  90,
+  9,
+  "Unexpected duplicate alternative. This alternative can be removed. Careful! This alternative contains capturing groups which might be difficult to remove.",
+  90,
+  12
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  93,
+  7,
+  "Unexpected useless alternative. This alternative is already covered by 'a' and can be removed.",
+  93,
+  9
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  96,
+  7,
+  "Unexpected useless alternative. This alternative is a strict subset of '.' and can be removed.",
+  96,
+  8
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  96,
+  9,
+  "Unexpected useless alternative. This alternative is a strict subset of '.' and can be removed.",
+  96,
+  10
+ ],
+ [
+  "cases.js",
+  "regexp/no-dupe-disjunctions",
+  99,
+  4,
+  "Unexpected useless alternative. This alternative is already covered by '.' and can be removed.",
+  99,
+  7
+ ],
+ [
+  "overlap.js",
+  "regexp/no-dupe-disjunctions",
+  1,
+  32,
+  "Unexpected overlap. This alternative overlaps with 'ac?'. The overlap is 'a'. This ambiguity might cause exponential backtracking.",
+  1,
+  36
+ ],
+ [
+  "overlap.js",
+  "regexp/no-dupe-disjunctions",
+  2,
+  36,
+  "Unexpected overlap. This alternative overlaps with 'ac?'. The overlap is 'a'. This ambiguity is likely to cause exponential backtracking.",
+  2,
+  57
+ ]
+]

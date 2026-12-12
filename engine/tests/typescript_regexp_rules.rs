@@ -43,6 +43,8 @@ const FILES: [&str; 6] = ["crlf.js", "handback.js", "patterns.js", "sets.js", "s
 
 const ANALYSIS: [&str; 5] = ["assertions.js", "classes.js", "endless.js", "formal.js", "quantifiers.js"];
 
+const DISJUNCTIONS: [&str; 1] = ["regexp/no-dupe-disjunctions"];
+
 fn tests() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
 }
@@ -64,11 +66,15 @@ fn split(rows: Vec<Row>) -> (Vec<String>, Vec<String>) {
 }
 
 fn engine_rows(folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
+    engine_rows_of(&RULES, folder, files, setting)
+}
+
+fn engine_rows_of(rules: &[&str], folder: &str, files: &[&str], setting: &str) -> Vec<Row> {
     let fixtures = tests().join("fixtures").join(folder);
     let list = std::env::temp_dir().join(format!("nitpicker-engine-regexp-{}-{}.tsv", files.join("-"), std::process::id()));
     let lines: Vec<String> = files.iter().map(|name| format!("{}\t{name}{setting}", fixtures.join(name).display())).collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     serde_json::from_slice(&output.stdout).expect("json")
@@ -110,4 +116,14 @@ fn regexp_rules_on_the_analysis_and_automata_match_the_plugin() {
     assert_eq!(engine, plugin);
     assert_eq!(left, ["endless.js"]);
     assert_eq!(thrown, ["endless.js"]);
+}
+
+#[test]
+fn duplicate_disjunctions_match_the_plugin_and_overlaps_go_back() {
+    let (engine, left) = split(engine_rows_of(&DISJUNCTIONS, "typescript-regexp-disjunctions", &["cases.js", "overlap.js"], ""));
+    let rows: Vec<Row> = expected("typescript-regexp-disjunctions").into_iter().filter(|row| file(row) != "overlap.js").collect();
+    let (plugin, thrown) = split(rows);
+    assert_eq!(engine, plugin);
+    assert_eq!(left, ["overlap.js"]);
+    assert!(thrown.is_empty());
 }
