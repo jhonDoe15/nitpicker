@@ -17,6 +17,14 @@ const SCRIPT_EXTENSION = /\.(?:[cm]?js|jsx|d\.[cm]?ts|[cm]?ts|tsx)$/u;
 const MAX_FILES = 2000;
 const packages = new Map<string, ReadonlySet<string> | undefined>();
 
+function readText(file: string): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 function readManifest(file: string): unknown {
   try {
     return parseJson(readFileSync(file, 'utf8'));
