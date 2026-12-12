@@ -56,10 +56,18 @@ export const DROPPED_DETECTORS: Readonly<Record<string, readonly string[]>> = Ob
   [...ANDROID, ...LEGACY_AND_NICHE, ...STYLE_AND_DECLARATIONS].map((name) => [name, []]),
 );
 
-/** Patterns of a detector that stays on SpotBugs, dropped by the same decision. */
+/**
+ * Patterns dropped by the same decision that SpotBugs still reports: `UnreadFields` stays for its other patterns,
+ * and SpotBugs itself reports a `@SuppressFBWarnings` that matched no row, which every omitted detector causes.
+ */
 export const DROPPED_PATTERNS: readonly string[] = [
   'UUF_UNUSED_FIELD',
   'UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD',
+  'US_USELESS_SUPPRESSION_ON_CLASS',
+  'US_USELESS_SUPPRESSION_ON_FIELD',
+  'US_USELESS_SUPPRESSION_ON_METHOD',
+  'US_USELESS_SUPPRESSION_ON_METHOD_PARAMETER',
+  'US_USELESS_SUPPRESSION_ON_PACKAGE',
 ];
 
 /**
