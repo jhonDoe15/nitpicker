@@ -61,3 +61,28 @@ export const DROPPED_PATTERNS: readonly string[] = [
   'UUF_UNUSED_FIELD',
   'UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD',
 ];
+
+/**
+ * Patterns `languages/java/gradle/security/exclude.xml` removes from every SpotBugs report. They are
+ * never visible, so they count as covered: a detector that reports nothing else is omitted.
+ */
+export const FILTERED_PATTERNS: readonly string[] = [
+  'SPRING_ENDPOINT',
+  'JAXRS_ENDPOINT',
+  'JAXWS_ENDPOINT',
+  'STRUTS1_ENDPOINT',
+  'STRUTS2_ENDPOINT',
+  'TAPESTRY_ENDPOINT',
+  'WICKET_ENDPOINT',
+  'SERVLET_PARAMETER',
+  'SERVLET_CONTENT_TYPE',
+  'SERVLET_SERVER_NAME',
+  'SERVLET_SESSION_ID',
+  'SERVLET_QUERY_STRING',
+  'SERVLET_HEADER',
+  'SERVLET_HEADER_REFERER',
+  'SERVLET_HEADER_USER_AGENT',
+  'COOKIE_USAGE',
+  'SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING',
+  'SPRING_CSRF_PROTECTION_DISABLED',
+];
