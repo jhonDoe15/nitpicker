@@ -12,8 +12,13 @@ use bindings::{Bindings, imported_callee_name, module_bindings};
 use main_guard::{guarded_by_main, is_main_guard};
 use member_definitions::is_member_definition;
 use paths::{callee_text, member_path};
+use regex::Regex;
+use std::sync::LazyLock;
 
 const RULE: &str = "report-module-load-effects";
+static SETUP_STEM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:setup[-_.]?tests?|tests?[-_.]?setup|setup[-_.]?(?:jest|vitest)|(?:jest|vitest)[-_.]?setup)(?:[-_.][\w.-]*)?$").expect("valid pattern")
+});
 const NOT_STYLESHEET: &str = "not-stylesheet";
 const EFFECT_CALLEES: [&str; 10] =
     ["fetch", "setTimeout", "setInterval", "setImmediate", "queueMicrotask", "randomUUID", "randomBytes", "randomInt", "getRandomValues", "addEventListener"];
@@ -25,6 +30,17 @@ const TOP_LEVEL_CONTROL: [&str; 10] = [
     "WhileStatement", "WithStatement",
 ];
 const ENTRY_HINT: &str = " Move the work into a function that the app entry calls. The entry (the module script in Vite's index.html, else src/main.tsx, and the NestJS entry in nest-cli.json) is detected; for another entry file, list it under `layout.entryPoints` in nitpicker.config.json.";
+
+/// A test runner's setup file (`setupTests.ts`, `jest.setup.js`, `test-setup.ts`): its imports and statements are
+/// the setup it exists for.
+fn is_test_setup_file(path: &str) -> bool {
+    let base = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let stem = match base.rfind('.') {
+        Some(dot) if dot > 0 => &base[..dot],
+        _ => base,
+    };
+    SETUP_STEM.is_match(stem)
+}
 
 fn executes_at_module_load(scopes: &Scopes, node: Node) -> bool {
     for current in node.ancestors() {
@@ -74,9 +90,9 @@ fn is_common_js_export(expression: Node) -> bool {
 
 type Report<'v> = (Node<'v>, String, Vec<(String, String)>);
 
-fn statement<'v>(reports: &mut Vec<Report<'v>>, scopes: &Scopes, node: Node<'v>, common_js_exports: bool) {
+fn statement<'v>(reports: &mut Vec<Report<'v>>, scopes: &Scopes, node: Node<'v>, (common_js_exports, setup_file): (bool, bool)) {
     let Some(parent) = node.parent() else { return };
-    if node.is("ExpressionStatement") && parent.is("Program") {
+    if node.is("ExpressionStatement") && parent.is("Program") && !setup_file {
         let expression = node.node("expression");
         let skipped = node.text("directive").is_some()
             || expression.is_none_or(|expression| expression.is("AwaitExpression"))
@@ -96,11 +112,12 @@ fn statement<'v>(reports: &mut Vec<Report<'v>>, scopes: &Scopes, node: Node<'v>,
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let common_js_exports = context.setting(&format!("{RULE}.common-js-exports")) == Some("true");
+    let setup_file = is_test_setup_file(&context.file.path);
     let bindings = module_bindings(view.program());
     let mut reports: Vec<Report> = Vec::new();
     for node in view.nodes() {
         match node.kind() {
-            "ImportDeclaration" if node.nodes("specifiers").is_empty() => {
+            "ImportDeclaration" if node.nodes("specifiers").is_empty() && !setup_file => {
                 let source = string_literal(node.node("source")).unwrap_or_default();
                 let message = format!("Side-effect-only import executes code during module loading.{ENTRY_HINT}");
                 reports.push((node, message, vec![(NOT_STYLESHEET.into(), source)]));
@@ -122,7 +139,7 @@ pub fn check(context: &mut Context) {
             }
             _ => {}
         }
-        statement(&mut reports, scopes, node, common_js_exports);
+        statement(&mut reports, scopes, node, (common_js_exports, setup_file));
     }
     reports.sort_by_key(|(node, _, _)| (node.start(), std::cmp::Reverse(node.end()), node.ancestors().count()));
     for (node, message, conditions) in reports {
