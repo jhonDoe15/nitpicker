@@ -60,3 +60,24 @@ class OtherType {
         return "é";
     }
 }
+
+class NamesTest {
+    @org.junit.jupiter.api.Test
+    void parse_RejectsEmptyInput_2() {
+    }
+
+    @Test
+    void parse_rejectsEmpty() {
+    }
+
+    @Test
+    void xCoord_isSet() {
+    }
+
+    void helper_method() {
+    }
+
+    @VisibleForTesting
+    void helper_Two() {
+    }
+}

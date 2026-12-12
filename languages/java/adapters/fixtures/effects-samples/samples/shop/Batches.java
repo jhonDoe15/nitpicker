@@ -66,4 +66,16 @@ class Batches {
       pending.add(executor.submit(() -> repo.findById(id).orElseThrow()));
     }
   }
+
+  void removedEach(List<Order> orders) {
+    for (Order order : orders) {
+      em.remove(order);
+    }
+  }
+
+  void foundEach(List<Long> ids) {
+    for (long id : ids) {
+      em.find(Order.class, id);
+    }
+  }
 }

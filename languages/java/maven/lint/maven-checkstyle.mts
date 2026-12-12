@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  formattingOf,
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
   suppressionsFile,
@@ -84,8 +85,8 @@ function checkstyleSetup(
   );
   const google = bundledGoogleChecks(jar);
   const bundled = textOf(nitpickerCheckstyleConfig(google));
-  const unformatted = fieldOf(style, 'javaStyle') === 'none';
-  const formatting = unformatted ? 'unformatted' : 'formatted';
+  const formatting = formattingOf(fieldOf(style, 'javaStyle'));
+  const unformatted = formatting === 'unformatted';
   const declared = fieldsOf(fieldOf(configs, CHECKSTYLE));
   const directory = path.join(reportDir, test ? 'checkstyle-test-config' : 'checkstyle-config');
   const guards = ['checkstyle-all.xml', ...(test ? [] : ['checkstyle-main.xml'])];
