@@ -2094,7 +2094,7 @@ return //MethodCall[
 ]]></value></property></properties>
   </rule>
   <rule name="SpringComposedMapping" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on methods. @RequestMapping belongs only on the class, for the path prefix.">
+        message="Use @GetMapping, @PostMapping, @PutMapping, @PatchMapping or @DeleteMapping on methods, one per HTTP verb. A method-level @RequestMapping without a single method accepts every verb it lists, or all of them, so a state-changing handler also answers GET. @RequestMapping belongs only on the class, for the path prefix.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //MethodDeclaration/ModifierList/Annotation[pmd-java:typeIs('org.springframework.web.bind.annotation.RequestMapping')]
