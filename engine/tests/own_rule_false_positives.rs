@@ -1,0 +1,35 @@
+use std::path::Path;
+use std::process::Command;
+
+fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{}.json", std::process::id());
+    let out = std::env::temp_dir().join(name);
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["--format", "legacy"])
+        .arg(root.join("fixtures").join("own-rule-fp").join(fixture))
+        .args(["--rules", "_XPath", "--out"])
+        .arg(&out)
+        .arg("--xpath-rules")
+        .arg(root.join("rules").join("all.json"))
+        .arg("--xpath-only")
+        .arg(rule)
+        .status()
+        .expect("engine runs");
+    assert!(status.success());
+    let text = std::fs::read_to_string(&out).expect("report");
+    let report: serde_json::Value = serde_json::from_str(&text).expect("json");
+    let _ = std::fs::remove_file(&out);
+    let findings = report["findings"].as_array().expect("findings");
+    let mut lines: Vec<u64> = findings.iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    lines.sort_unstable();
+    lines
+}
+
+/// `get()` guarded by `isPresent()` on a call result or a field chain, or by an earlier `&&` operand, or after an
+/// early exit on `isEmpty()` of the same call, is not reported; an unguarded `get()`, a guard on another receiver, a
+/// guard after the `get()`, a call with arguments and a call that moves on (`next()`) as the receiver still are.
+#[test]
+fn optional_get_accepts_guards_on_calls_fields_and_earlier_operands() {
+    assert_eq!(lines_of("OptionalGet", "optional-get"), [36, 41, 46, 51, 57]);
+}
