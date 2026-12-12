@@ -628,6 +628,10 @@ reported (`engine/tests/fixtures/`, and the rows the plugin reports that the eng
   each render. A `useCallback`, whose callback is the component, a `useMemo` that builds one
   (`useMemo(() => withTheme(Anchor), [])`) and `withTheme(Bold)` in the render body are still
   reported.
+- `react-x/no-array-index-key` leaves the index alone as the key of a list with no data:
+  `[...Array(5)]`, `Array(n)` or `new Array(n)` (filled or not), `Array.from({ length: n })`, or a
+  `const` set to one. A loading skeleton or a row of spacers has no other key, and its order never
+  changes. `items.map((item, index) => <Row key={index} />)` is still reported.
 
 ## Vite, Next.js and other framework conventions
 
