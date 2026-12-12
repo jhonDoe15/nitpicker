@@ -39,7 +39,7 @@ describe('requests for plugin rules on the engine', () => {
 
     expect([...ENGINE_TESTING_LIBRARY_RULES]).toEqual(engineRules);
     expect(isTestingLibraryRuleOnEngine('testing-library/no-debugging-utils')).toBe(true);
-    expect(isTestingLibraryRuleOnEngine('testing-library/no-wait-for-snapshot')).toBe(false);
+    expect(isTestingLibraryRuleOnEngine('testing-library/no-container')).toBe(false);
   });
 
   it('knows the React rules the engine has, all of them typed', () => {

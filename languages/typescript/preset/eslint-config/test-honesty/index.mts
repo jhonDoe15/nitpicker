@@ -1,5 +1,4 @@
 import path from 'node:path';
-import vitest from '@vitest/eslint-plugin';
 import type { ESLint, Linter } from 'eslint';
 import jest from 'eslint-plugin-jest';
 import { nitpickerRules } from '../../eslint-plugin/index.mts';
@@ -7,6 +6,7 @@ import { codeExtensions } from '../../layout.mts';
 import { escapeHatchLinterOptions } from '../strict/strict-escape-hatches.mts';
 import { type ScopeLayout, linterConfigs } from '../typed/config-types.mts';
 import { testAreaGlobsFor } from '../typed/glob-views.mts';
+import { vitestPlugin } from '../vitest/vitest-plugin.mts';
 import { restrictedMatchers } from './restricted-matchers.mts';
 import { browserTestPlugins, browserTestRuleIds } from './browser-tests/browser-test-rules.mts';
 
@@ -33,7 +33,7 @@ type StubOptions = {
 const ERROR = 'error';
 
 const MATCHER_PLUGINS: Readonly<Record<string, Readonly<Record<string, ESLint.Plugin>>>> = {
-  vitest: { vitest },
+  vitest: { vitest: vitestPlugin },
   jest: { jest },
 };
 

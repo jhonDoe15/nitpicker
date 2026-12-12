@@ -20,6 +20,8 @@ export type EngineRequests = {
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly vitestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
+  readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
 
 const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
@@ -36,6 +38,8 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
     'regexpSettings',
+    'vitestRulesOnEngine',
+    'vitestSettings',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 

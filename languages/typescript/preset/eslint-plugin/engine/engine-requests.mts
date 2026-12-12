@@ -10,6 +10,11 @@ export {
   ENGINE_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
+export {
+  ENGINE_VITEST_RULES,
+  vitestRulesOnEngine,
+  vitestSettings,
+} from '../../eslint-config/vitest/vitest-engine.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 
@@ -18,10 +23,13 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/await-async-queries',
   'testing-library/await-async-utils',
   'testing-library/no-debugging-utils',
+  'testing-library/no-global-regexp-flag-in-query',
   'testing-library/no-manual-cleanup',
   'testing-library/no-node-access',
   'testing-library/no-test-id-queries',
   'testing-library/no-unnecessary-act',
+  'testing-library/no-wait-for-side-effects',
+  'testing-library/no-wait-for-snapshot',
   'testing-library/prefer-presence-queries',
   'testing-library/prefer-screen-queries',
   'testing-library/prefer-user-event',

@@ -92,6 +92,7 @@ function listedLine(
     ...fallback,
     ...reactSettings(group, projectRoot, chosen),
     ...requests.regexpSettings(group, chosen),
+    ...requests.vitestSettings(group, chosen),
   ].join('\t');
 }
 
@@ -138,6 +139,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
     ...regexpRulesOnEngine(plan.groups, requests),
     ...functionalRulesOnEngine(plan.groups, requests),
+    ...requests.vitestRulesOnEngine(plan.groups),
   ];
   const groups = typedGroups(
     plan,
