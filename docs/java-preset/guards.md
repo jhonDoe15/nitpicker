@@ -286,7 +286,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `rangeClosed`, also through `map`, `mapToObj` or `boxed`, but not through `filter`, `limit`, `skip` or
   `takeWhile`, which can leave no element), and so is `do ... while`. A for-each loop or an iterating callback is also
   fine over a literal with at least one element (`List.of("a", "b")`, `Arrays.asList(...)`, `Set.of(...)`,
-  `Stream.of(...)`, an array initializer), over a variable whose size the test asserted before the loop
+  `Stream.of(...)`, an array initializer), over a local of the method declared once with such a literal and never
+  assigned again (`String[] uris = { "http://a", "https://a" };`; for-each only), over a variable whose size the test asserted before the loop
   (for-each and `forEach` only: `assertEquals(3, rows.size())`, `assertFalse(rows.isEmpty())`, `assertThat(rows).hasSize(3)`, `isNotEmpty()`,
   `containsExactly(...)`), and when a variable the loop writes is asserted after it (a found flag or a counter).
   The guarding assertion must itself be unconditional. An `if` with an `else` in which both branches
