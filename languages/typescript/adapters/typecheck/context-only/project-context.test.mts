@@ -46,3 +46,28 @@ describe('context-only files of a config nitpicker cannot read', () => {
     expect(contextOnlyFiles(configPath, root, { layout: readLayout(), ts })).toEqual(new Set());
   });
 });
+
+describe('context roots of a config that lists installed declaration files', () => {
+  it('counts a node_modules declaration file as a checked root, so no scoped program is needed', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'context-only-installed-')));
+    roots.push(root);
+    const configPath = path.join(root, 'tsconfig.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        files: ['node_modules/vitest/globals.d.ts', '../../node_modules/a/b.d.ts'],
+      }),
+    );
+
+    expect(contextRoots(configPath, root, readLayout())).toBeUndefined();
+  });
+
+  it('keeps a project declaration file outside the layout as context', () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'context-only-installed-')));
+    roots.push(root);
+    const configPath = path.join(root, 'tsconfig.json');
+    writeFileSync(configPath, JSON.stringify({ files: ['types/env.d.ts'] }));
+
+    expect(contextRoots(configPath, root, readLayout())).toEqual([]);
+  });
+});

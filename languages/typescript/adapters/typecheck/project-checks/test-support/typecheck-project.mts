@@ -13,11 +13,9 @@ const resolveHeadPolicy: (
 ) => unknown = untypedResolveHeadPolicy;
 
 const roots: string[] = [];
-const ownModules = new Set<string>();
 
 export function removeTypecheckProjects(): void {
   vi.unstubAllEnvs();
-  ownModules.clear();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 }
 
@@ -35,8 +33,6 @@ export function typecheckProject(
   }
   if (linkModules) {
     symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
-  } else {
-    ownModules.add(root);
   }
   return root;
 }
@@ -54,7 +50,7 @@ export async function typecheckFindings(
     projectRoot: root,
     policyRoot: PACKAGE_ROOT,
     toolRoot: PACKAGE_ROOT,
-    liveProjectRoot: ownModules.has(root) ? root : PACKAGE_ROOT,
+    liveProjectRoot: root,
     configRelativePath: 'languages/typescript/preset/defaults/tsconfig.quality.json',
     ignoreRelativePath: undefined,
     includeOnly: undefined,

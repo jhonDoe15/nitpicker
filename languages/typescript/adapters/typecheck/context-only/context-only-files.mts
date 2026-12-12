@@ -5,6 +5,8 @@ import { valueOr } from '../../../../../shared/values/attempt/attempt.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import type { Layout } from '../../typed/head-policy.mts';
 
+const INSTALLED_DECLARATIONS = /(?:^|\/)node_modules\/.+\.d\.[cm]?ts$/u;
+
 type ProgramContext = {
   readonly ts: typeof TypeScript;
   readonly configPath: string;
@@ -51,8 +53,9 @@ function layoutRoots(config: object, scope: FileScope): readonly string[] {
     const absolute = path.resolve(path.dirname(scope.configPath), file);
     const relative = path.relative(scope.projectRoot, absolute).replaceAll('\\', '/');
     return (
-      !scope.layout.isExcluded(relative) &&
-      (scope.layout.isSourceFile(relative) || scope.layout.isTestFile(relative))
+      INSTALLED_DECLARATIONS.test(relative) ||
+      (!scope.layout.isExcluded(relative) &&
+        (scope.layout.isSourceFile(relative) || scope.layout.isTestFile(relative)))
     );
   });
 }
