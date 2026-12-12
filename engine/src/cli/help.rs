@@ -40,6 +40,7 @@ nitpicker-engine typescript-lint --files <list> [flags]
   --rules <name,...>          rules to run (`list-rules --language typescript`), custom/<id>
   --custom-rules <path>       custom rule file or folder (repeatable)
   --compiler <tsc> --project <tsconfig.json>   run the rules that need types
+  --server <address>          run them on the run's shared compiler server when one listens there
   --testing-library-utils-module <suffix>  --testing-library-scope  --end-to-end-root <folder>
   --testing-library-upstream
   --format json|sarif|legacy  the findings report (default), SARIF 2.1.0, or the rows before schemaVersion 1

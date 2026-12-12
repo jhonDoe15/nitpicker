@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../shared/engine/engine-binary.mts';
 import { traceArguments } from '../../../../shared/engine/engine-rows.mts';
@@ -7,8 +7,9 @@ import { runEngineSync } from '../../../../shared/engine/engine-run.mts';
 import { pathInside, readTextIfExists } from '../../../../shared/filesystem.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
+  QUEUED_CALL_LIMIT_MS,
   TYPED_CALL_LIMIT_MS,
-  TYPED_SERVER_VARIABLE,
+  sharedTypedServer,
 } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { fieldOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { configuredCompiler, nativeCompilerPath, type CompilerRoots } from './compiler-binary.mts';
@@ -37,8 +38,6 @@ export type TypedChecksOutcome =
 
 const TYPES_UNAVAILABLE = 3;
 const SWITCH = 'NITPICKER_TYPED_ENGINE';
-const NO_SERVER = new Set(['', 'off']);
-const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism() + 1);
 
 type Tools = { readonly engine: string; readonly compiler: string };
 
@@ -63,11 +62,6 @@ function inputArguments(folder: string, inputs: Readonly<Record<string, unknown>
     writeFileSync(file, JSON.stringify(input));
     return ['--input', `${check}=${file}`];
   });
-}
-
-function sharedServer(environment: Environment): string | undefined {
-  const address = environment[TYPED_SERVER_VARIABLE];
-  return address === undefined || NO_SERVER.has(address) ? undefined : address;
 }
 
 type CallPlan = {
@@ -108,7 +102,7 @@ function engineOutcome(
   request: TypedChecksRequest,
   folder: string,
 ): TypedChecksOutcome {
-  const server = sharedServer(request.environment);
+  const server = sharedTypedServer(request.environment);
   const out = path.join(folder, 'report.json');
   const { status, stderr } = runEngineSync(
     engineArguments(compiler, request, { folder, out, server }),

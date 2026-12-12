@@ -615,33 +615,53 @@ fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Report
 /// Lints every file with the untyped rules, in parallel, then with the typed ones against `types`, one file after
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
+    lint_files_typed_by(files, rules, |typed_files| match types {
+        Some(types) => typed_findings(typed_files, rules, &std::cell::RefCell::new(types)),
+        None => without_types(typed_files, "the TypeScript 7 compiler did not open the project"),
+    })
+}
+
+/// The findings of every rule, with the typed rules' findings on the files they run on from `typed`.
+pub fn lint_files_typed_by(files: &[Listed], rules: &Selection, typed: impl FnOnce(&[&Listed]) -> Vec<Reported>) -> Vec<Reported> {
     let untyped = (&rules.names[..], &rules.rules[..], rules.view);
     let mut findings: Vec<Reported> = files.par_iter().flat_map_iter(|file| guarded(file, untyped)).collect();
-    match types {
-        Some(types) if rules.has_typed() => {
-            let types = std::cell::RefCell::new(types);
-            let mut failed: Option<String> = None;
-            for file in files.iter().filter(|file| rules.runs_on(file, true)) {
-                if let Some(reason) = &failed {
-                    findings.extend(unparsed(&file.display, "!types", reason));
-                    continue;
-                }
-                let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types));
-                match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
-                    Ok(found) => findings.extend(found),
-                    Err(reason) => {
-                        findings.extend(unparsed(&file.display, "!types", &reason));
-                        failed = Some(format!("the compiler session was left unusable on {}", file.display));
-                    }
-                }
-            }
-            if crate::engine::settings::debugging("trace") {
-                eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+    if rules.has_typed() {
+        let typed_files: Vec<&Listed> = files.iter().filter(|file| rules.runs_on(file, true)).collect();
+        findings.extend(typed(&typed_files));
+    }
+    sorted(findings)
+}
+
+/// A `!types` row for each file: the typed rules on it are left to ESLint.
+pub fn without_types(files: &[&Listed], reason: &str) -> Vec<Reported> {
+    files.iter().flat_map(|file| unparsed(&file.display, "!types", reason)).collect()
+}
+
+/// The typed rules' findings on the files, one file after another against one compiler session.
+pub fn typed_findings(files: &[&Listed], rules: &Selection, types: &std::cell::RefCell<typed::types::Types>) -> Vec<Reported> {
+    let mut findings = Vec::new();
+    let mut failed: Option<String> = None;
+    for file in files {
+        if let Some(reason) = &failed {
+            findings.extend(unparsed(&file.display, "!types", reason));
+            continue;
+        }
+        let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(types));
+        match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
+            Ok(found) => findings.extend(found),
+            Err(reason) => {
+                findings.extend(unparsed(&file.display, "!types", &reason));
+                failed = Some(format!("the compiler session was left unusable on {}", file.display));
             }
         }
-        _ if rules.has_typed() => findings.extend(files.iter().filter(|file| rules.runs_on(file, true)).flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
-        _ => {}
     }
+    if crate::engine::settings::debugging("trace") {
+        eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
+    }
+    findings
+}
+
+fn sorted(mut findings: Vec<Reported>) -> Vec<Reported> {
     findings.sort_by(|left, right| {
         let (left, right) = (&left.finding, &right.finding);
         left.file.cmp(&right.file).then(left.line.cmp(&right.line)).then(left.column.cmp(&right.column))

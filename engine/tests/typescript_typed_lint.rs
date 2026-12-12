@@ -72,3 +72,57 @@ fn every_file_stays_with_the_plugin_without_the_compiler() {
     assert_eq!(rules, ["!types"; 33]);
     assert!(rows.iter().all(|row| row[4].as_str().is_some_and(|message| !message.is_empty())), "{rows:?}");
 }
+
+/// Hands each connection's job line to the server and its answer line back, and tells `jobs` what it handed on.
+#[cfg(unix)]
+fn relay(listener: std::os::unix::net::UnixListener, mut server: std::process::Child, jobs: std::sync::mpsc::Sender<String>) {
+    use std::io::{BufRead, BufReader, Write};
+    let mut input = server.stdin.take().expect("stdin");
+    let mut output = BufReader::new(server.stdout.take().expect("stdout"));
+    for stream in listener.incoming() {
+        let mut stream = stream.expect("connection");
+        let mut job = String::new();
+        BufReader::new(&stream).read_line(&mut job).expect("job");
+        input.write_all(job.as_bytes()).expect("to server");
+        input.flush().expect("flush");
+        let mut answer = String::new();
+        output.read_line(&mut answer).expect("answer");
+        jobs.send(format!("{job}{answer}")).expect("jobs");
+        stream.write_all(answer.as_bytes()).expect("to caller");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_shared_server_runs_the_typed_rules_as_the_call_itself_would() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; the served typed lint rules are not compared");
+        return;
+    };
+    let socket = std::env::temp_dir().join(format!("nitpicker-engine-typed-lint-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&socket);
+    let listener = std::os::unix::net::UnixListener::bind(&socket).expect("socket");
+    let server = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg("typescript-typed-serve")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("server");
+    let pid = server.id();
+    let (sender, jobs) = std::sync::mpsc::channel();
+    std::thread::spawn(move || relay(listener, server, sender));
+
+    let alone = lint(&[std::ffi::OsStr::new("--compiler"), compiler.as_os_str()], "alone");
+    let served = [compiler.as_os_str(), std::ffi::OsStr::new("--server"), socket.as_os_str()];
+    let served = |name| lint(&[&[std::ffi::OsStr::new("--compiler")][..], &served[..]].concat(), name);
+    assert_eq!(served("served"), alone);
+    assert_eq!(served("served-again"), alone);
+
+    let handed: Vec<String> = jobs.try_iter().collect();
+    assert_eq!(handed.len(), 2, "{handed:?}");
+    assert!(handed.iter().all(|job| job.contains(r#""command":"typescript-lint""#)), "{handed:?}");
+    let answered = |exchange: &String| exchange.contains(r#"{"status":0,"#) && exchange.contains(r#""findings":[{"#);
+    assert!(handed.iter().all(answered), "{handed:?}");
+    let _ = Command::new("kill").arg(pid.to_string()).status();
+    let _ = std::fs::remove_file(&socket);
+}
