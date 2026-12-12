@@ -62,6 +62,11 @@ export const UNSAFE_ANY_RULES = [
   '@typescript-eslint/restrict-plus-operands',
 ];
 
+export const UNTYPED_JAVASCRIPT_RULES = [
+  ...UNSAFE_ANY_RULES,
+  '@typescript-eslint/no-unnecessary-condition',
+];
+
 const JAVASCRIPT_FILES = ['**/*.{js,mjs,cjs,jsx}'];
 const JAVASCRIPT_FILE = /\.(?:jsx?|[cm]js)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
@@ -155,7 +160,7 @@ export function untypedJavascriptConfig({
     {
       files: JAVASCRIPT_FILES,
       ...(ignores === undefined || ignores.length === 0 ? {} : { ignores }),
-      rules: Object.fromEntries(UNSAFE_ANY_RULES.map((rule) => [rule, 'off'])),
+      rules: Object.fromEntries(UNTYPED_JAVASCRIPT_RULES.map((rule) => [rule, 'off'])),
     },
   ];
 }

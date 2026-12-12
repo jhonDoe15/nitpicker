@@ -6,12 +6,17 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const RULES: [&str; 5] = [
+const RULES: [&str; 10] = [
     "react-dom/no-dangerously-set-innerhtml",
     "react-dom/no-missing-button-type",
     "react-dom/no-unsafe-target-blank",
     "react-x/no-array-index-key",
     "react-x/no-missing-key",
+    "react-x/immutability",
+    "react-x/purity",
+    "react-x/refs",
+    "react-x/set-state-in-render",
+    "react-x/static-components",
 ];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {

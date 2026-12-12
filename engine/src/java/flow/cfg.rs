@@ -72,7 +72,8 @@ struct Builder<'t, 'f> {
     assertions: bool,
     /// Assertions may or may not be switched on: the test runs on one path and is skipped on the other.
     maybe: bool,
-    /// A `switch` without `default` that still matches every value, such as all constants of an enum.
+    /// A `switch` without `default` that still matches every value, such as all constants of an enum. In `maybe`
+    /// mode: a `switch` whose last case the Checker Framework takes without a test when there is no `default`.
     covered: &'f dyn Fn(Node) -> bool,
     cfg: Cfg<'t>,
     current: usize,
@@ -191,10 +192,11 @@ impl<'t> Builder<'t, '_> {
         }
     }
 
-    /// A loop condition. One that is the literal `true` never lets the loop end by itself.
-    fn until(&mut self, condition: Node<'t>, body: usize, after: usize) {
+    /// A loop condition. One that is the literal `true` never lets the loop end by itself, except in `maybe` mode
+    /// where only a `while` loop knows it (`tested`: a `do` or `for` loop's condition is always tested there).
+    fn until(&mut self, condition: Node<'t>, body: usize, after: usize, tested: bool) {
         let plain = unwrap(condition);
-        if plain.kind() == "true" {
+        if plain.kind() == "true" && !(tested && self.maybe) {
             self.step(plain);
             self.jump(body);
         } else {
@@ -420,7 +422,7 @@ impl<'t> Builder<'t, '_> {
                 let (head, body, after) = (self.block(), self.block(), self.block());
                 self.jump(head);
                 self.current = head;
-                self.until(field("condition").expect("condition"), body, after);
+                self.until(field("condition").expect("condition"), body, after, false);
                 self.current = body;
                 self.label = label;
                 self.looped(after, head, field("body"));
@@ -435,7 +437,7 @@ impl<'t> Builder<'t, '_> {
                 self.looped(after, tail, field("body"));
                 self.jump(tail);
                 self.current = tail;
-                self.until(field("condition").expect("condition"), body, after);
+                self.until(field("condition").expect("condition"), body, after, true);
                 self.current = after;
             }
             "for_statement" => {
@@ -448,7 +450,7 @@ impl<'t> Builder<'t, '_> {
                 self.jump(head);
                 self.current = head;
                 match field("condition") {
-                    Some(condition) => self.until(condition, body, after),
+                    Some(condition) => self.until(condition, body, after, true),
                     None => self.jump(body),
                 }
                 self.current = body;
@@ -657,6 +659,9 @@ impl<'t> Builder<'t, '_> {
 
     /// A `switch` used as a statement can match no case when it has no `default`, with arrows too.
     fn switch(&mut self, node: Node<'t>, statement: bool) {
+        if self.maybe {
+            return self.tested_switch(node);
+        }
         if let Some(condition) = node.child_by_field_name("condition") {
             self.expression(condition);
         }
@@ -706,6 +711,68 @@ impl<'t> Builder<'t, '_> {
             } else {
                 self.statement(*case);
                 self.jump(blocks.get(position + 1).copied().unwrap_or(after));
+            }
+        }
+        self.switches.pop();
+        self.targets.pop();
+        self.current = after;
+        self.step(node);
+    }
+
+    /// A `switch` as the Checker Framework lowers it for Error Prone: the labels are tested one after the other in
+    /// source order with `default` last, each test evaluating the label's constants and its guard on every path
+    /// that reaches it, then going to the case body or to the next test; the guard's value decides nothing. The
+    /// `default` case, and the last case of one `covered` accepts that has no `default`, are taken without a test.
+    /// A statement group runs into the next body, except the `default` one, which leaves the `switch`.
+    fn tested_switch(&mut self, node: Node<'t>) {
+        if let Some(condition) = node.child_by_field_name("condition") {
+            self.expression(condition);
+        }
+        let after = self.block();
+        let cases: Vec<Node> = node.child_by_field_name("body").map(named_children).unwrap_or_default();
+        let cases: Vec<Node> = cases.into_iter().filter(|case| matches!(case.kind(), "switch_block_statement_group" | "switch_rule")).collect();
+        let bodies: Vec<usize> = cases.iter().map(|_| self.block()).collect();
+        let defaulted = |label: Node| label.child(0).is_some_and(|word| word.kind() == "default") || children(label).iter().any(|part| part.kind() == "default");
+        let mut labels: Vec<(Node, usize)> = Vec::new();
+        let mut defaults: Vec<(Node, usize)> = Vec::new();
+        for (position, case) in cases.iter().enumerate() {
+            for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
+                if defaulted(label) { defaults.push((label, position)) } else { labels.push((label, position)) }
+            }
+        }
+        let assumed = defaults.is_empty() && (self.covered)(node);
+        let terminal = if assumed { labels.pop() } else { None };
+        for (label, position) in labels {
+            self.step(label);
+            if let Some(guard) = named_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| guard.named_child(0)) {
+                self.expression(guard);
+            }
+            let next = self.block();
+            self.leave(Exit::Any(vec![bodies[position], next]));
+            self.current = next;
+        }
+        let last = defaults.first().or(terminal.as_ref()).map(|(_, position)| *position);
+        self.jump(last.map_or(after, |position| bodies[position]));
+        self.targets.push(Target { label: None, breaks: after, continues: None, plain: true, finals: self.finals.len() });
+        self.switches.push((node.id(), after));
+        for (position, case) in cases.iter().enumerate() {
+            self.current = bodies[position];
+            if case.kind() == "switch_rule" {
+                for part in named_children(*case).into_iter().filter(|part| part.kind() != "switch_label") {
+                    match part.kind() {
+                        "expression_statement" => {
+                            self.parts(part);
+                            let value = named_children(part).into_iter().find(|value| !value.kind().ends_with("comment"));
+                            self.cfg.results.entry(node.id()).or_default().extend(value);
+                        }
+                        _ => self.statement(part),
+                    }
+                }
+                self.jump(after);
+            } else {
+                self.statement(*case);
+                let leaves = Some(position) == defaults.first().map(|(_, at)| *at) || Some(position) == terminal.map(|(_, at)| at);
+                self.jump(if leaves { after } else { bodies.get(position + 1).copied().unwrap_or(after) });
             }
         }
         self.switches.pop();
