@@ -35,7 +35,7 @@ const readLayout: (environment: NodeJS.ProcessEnv) => { readonly entryPoints: re
   untypedReadLayout;
 
 const layoutFor: (policy?: {
-  layout?: { testRoots?: string[]; excludedGlobs?: string[] };
+  layout?: { sourceRoots?: string[]; testRoots?: string[]; excludedGlobs?: string[] };
   exclude?: string[];
   generatedFiles?: string[];
 }) => ReturnType<typeof resolveLayoutFor> = resolveLayoutFor;
@@ -280,6 +280,26 @@ describe('test sources a runner or a mock loader reads by name', () => {
       expect([isTestFile(file), isSourceFile(file)]).toEqual([false, true]);
     },
   );
+});
+
+describe('a package that is a test folder of its repository', () => {
+  const layout = layoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
+
+  it.each(['regressions/index.jsx', 'utils/render.ts', 'setup.js'])(
+    'holds only test files: %s',
+    (file) => {
+      expect([layout.isTestFile(file), layout.isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
+  it('keeps production code production in a package at the project root', () => {
+    const root = layoutFor({ layout: { sourceRoots: ['.'] } });
+
+    expect([root.isTestFile('utils/render.ts'), root.isSourceFile('utils/render.ts')]).toEqual([
+      false,
+      true,
+    ]);
+  });
 });
 
 describe('layout.excludedGlobs', () => {

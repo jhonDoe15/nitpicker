@@ -154,6 +154,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   with its own `testRegex`) is a test file like `*.test.*` and `*.spec.*`. Story files
   (`*.stories.*`, `*.story.*`) are not production sources for `no-production-to-test`, so a story
   may import mocks and test helpers.
+- A workspace package that sits inside a test folder of the repository (`test/`, `tests/js/`,
+  `__tests__/`, `e2e/`) and sets no `layout` is a test harness: its own folder is both its source
+  and its test root, so every file in it is a test file and the production rules skip it.
 - Generated files are not linted or type checked: a file named like generated code
   (`*.generated.*`, `*.gen.*`, `*_pb.*`, or under a `generated/` or `__generated__/` folder) with a
   generator marker (`@generated`, `DO NOT EDIT`, `auto-generated`) in its first five lines, and any

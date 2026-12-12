@@ -35,7 +35,7 @@ export function testFilePathPatterns(resolved: TestPathLayout, projectRoot: stri
     .filter((file) => resolved.isTestFile(file) && !resolved.isTestPath(file))
     .map((file) => `(?:^|/)${escapeRegExp(file)}$`);
   return [
-    `^(?:${resolved.testRoots.join('|')})/`,
+    `^${rootPattern(resolved.testRoots)}`,
     `(?:^|/)${roots}.*/(?:${SOURCE_TEST_DIRECTORIES.join('|')})/`,
     `(?:^|/)${roots}.*\\.(?:${TEST_NAME_SUFFIXES.join('|')})\\.`,
     ...colocated,

@@ -1,5 +1,10 @@
 import { escapeRegExp } from '../../../../shared/paths/glob.mts';
-import { PROJECT_ROOT, rootPrefixPattern, underRoot } from './source-root/root-paths.mts';
+import {
+  isProjectRoot,
+  PROJECT_ROOT,
+  rootPrefixPattern,
+  underRoot,
+} from './source-root/root-paths.mts';
 import { rootScopedGlobs, sourceRootGlobs } from '../test-runner/test-files/test-file-patterns.mts';
 import type {
   FilePatterns,
@@ -20,11 +25,13 @@ export function filePatterns({
   colocatedTests,
 }: FilePatternsInput): FilePatterns {
   const sourcePrefixes = rootPrefixPattern(sourceRoots);
-  const testAlternatives = testRoots.map(escapeRegExp).join('|');
+  const namedTestRoots = testRoots.filter((root) => !isProjectRoot(root));
+  const testAlternatives = namedTestRoots.map(escapeRegExp).join('|');
   const suffix = `(?:${extensions.map(escapeRegExp).join('|')})$`;
   const testPattern = new RegExp(
     [
-      `^(?:${testAlternatives})/`,
+      ...(namedTestRoots.length < testRoots.length ? ['^'] : []),
+      ...(namedTestRoots.length > 0 ? [`^(?:${testAlternatives})/`] : []),
       `^(?:${sourcePrefixes}).*\\.(?:${TEST_NAME_SUFFIXES.join('|')})\\.${suffix}`,
       `^(?:${sourcePrefixes})(?:.*/)?(?:${SOURCE_TEST_DIRECTORIES.join('|')})/`,
       ...(colocatedTests ? [`^(?:${sourcePrefixes})(?:.*/)?${TEST_SUPPORT_DIRECTORY}/`] : []),
