@@ -10,6 +10,8 @@ import { replayHook } from './replay-pass.mts';
 const PLAIN = 'nitpicker/no-silent-catch';
 const TYPED = 'nitpicker/no-mutating-method-in-domain';
 const OTHER = 'react-x/no-leaked-render';
+const REGEXP = 'regexp/no-empty-group';
+const CORE = 'no-restricted-syntax';
 
 function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
   return {
@@ -93,6 +95,62 @@ describe('rules Node replays', () => {
       ]);
       expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual(['kept']);
       expect(readFileSync(file, 'utf8')).not.toContain('_HandBack');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('take the engine rows of regexp and ESLint core rules, but not of rules a host wrapper changes', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
+    try {
+      const found = { file: 'a.ts', line: 1, column: 1 };
+      const rules = [REGEXP, CORE, OTHER, PLAIN];
+      const replay = writtenReplay(
+        path.join(folder, 'replay.jsonl'),
+        {
+          findings: [
+            ...rules.map((rule) => ({ ...found, rule, message: rule })),
+            { ...found, rule: '!parse', message: 'b.ts' },
+            { ...found, rule: 'nitpicker/not-asked', message: 'not asked' },
+          ],
+          sections: { file: ['a.ts'], rule: rules, typedFile: [], typedRule: [] },
+        },
+        () => true,
+      );
+      const { groups } = withNodeReplay(
+        planOf(Object.fromEntries(rules.map((rule) => [rule, 'error']))),
+        replay,
+      );
+
+      expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual([REGEXP, CORE, PLAIN]);
+      expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+        [['a.ts'], [REGEXP, CORE, PLAIN]],
+        [['b.ts', 'c.ts'], undefined],
+      ]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('replay a third-party row only without conditions, as the plugin host does', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
+    try {
+      const sections = { file: ['a.ts'], rule: [REGEXP, PLAIN], typedFile: [], typedRule: [] };
+      const asked: string[] = [];
+      const { conditionsHold } = writtenReplay(
+        path.join(folder, 'replay.jsonl'),
+        { findings: [], sections },
+        (ruleId) => {
+          asked.push(ruleId);
+          return true;
+        },
+      );
+      const conditions = [['kind', 'value'] as const];
+
+      expect(conditionsHold(REGEXP, conditions, 'a.ts')).toBe(false);
+      expect(conditionsHold(REGEXP, [], 'a.ts')).toBe(true);
+      expect(conditionsHold(PLAIN, conditions, 'a.ts')).toBe(true);
+      expect(asked).toEqual([PLAIN]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
