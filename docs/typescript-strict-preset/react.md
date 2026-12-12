@@ -647,6 +647,12 @@ way, after the same audit:
   setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter that mirrors a prop
   (`setCopy(value)`), resets state on a prop change, or copies storage with nothing else in the
   effect is still reported.
+- `react-no-effect-event-handling` leaves a prop callback alone when there is no event handler to
+  move it into: a registration with a parent (`registerSaveAction(handler)`, names starting with
+  `register`, `subscribe` or `attach`), a DOM measurement handed on (`onSize(ref.current.offsetHeight)`),
+  or data that arrived from outside, read in the call's arguments or in the condition that guards it
+  (a value from a custom hook such as `useQuery`, or state that a promise callback or an `async`
+  function sets). `if (submitted) onSave(form)`, where a click sets `submitted`, is still reported.
 
 ## Vite, Next.js and other framework conventions
 

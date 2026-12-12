@@ -2052,6 +2052,33 @@
   124
  ],
  [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  19,
+  5,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  19,
+  14
+ ],
+ [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  34,
+  20,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  34,
+  32
+ ],
+ [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  37,
+  5,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  37,
+  25
+ ],
+ [
   "react-no-hardcoded-colors/100-panel.tsx",
   "nitpicker/react-no-hardcoded-colors",
   1,
