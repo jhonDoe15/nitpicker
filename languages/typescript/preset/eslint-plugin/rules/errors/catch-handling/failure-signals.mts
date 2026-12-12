@@ -14,8 +14,19 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
 const COMPARISONS = new Set(['===', '!==', '==', '!=', '<', '>', '<=', '>=', 'instanceof', 'in']);
 const STATE_SETTER = /^set[A-Z]\w*$/u;
 const FAILURE_STATE = /error|fail|invalid|valid|status|success|warning|problem/iu;
-const NOTIFIERS =
-  /^(?:toast|notify|alert|showError|addError|reportError|addToast|showToast|showNotification|enqueueSnackbar|dispatch)$/u;
+const NOTIFIERS: ReadonlySet<string> = new Set([
+  'toast',
+  'notify',
+  'alert',
+  'showError',
+  'addError',
+  'reportError',
+  'addToast',
+  'showToast',
+  'showNotification',
+  'enqueueSnackbar',
+  'dispatch',
+]);
 
 function isFunctionNode(node: TSESTree.Node): node is FunctionNode {
   return FUNCTION_TYPES.has(node.type);
@@ -88,7 +99,7 @@ export function recordsFailureState(call: TSESTree.CallExpression): boolean {
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return (
       (STATE_SETTER.test(callee.name) && FAILURE_STATE.test(callee.name.slice(3))) ||
-      NOTIFIERS.test(callee.name)
+      NOTIFIERS.has(callee.name)
     );
   }
   if (callee.type !== AST_NODE_TYPES.MemberExpression) {
@@ -98,5 +109,5 @@ export function recordsFailureState(call: TSESTree.CallExpression): boolean {
   if (name === 'setState') {
     return setsFailureState(call.arguments[0]);
   }
-  return lastName(callee.object) === 'toast' || NOTIFIERS.test(name);
+  return lastName(callee.object) === 'toast' || NOTIFIERS.has(name);
 }
