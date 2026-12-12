@@ -35,6 +35,7 @@ import {
   engineRequests,
   functionalRulesOnEngine,
   importEngineRequests,
+  jsxA11yRulesOnEngine,
   regexpRulesOnEngine,
 } from './requests/engine-requests.mts';
 
@@ -138,6 +139,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
     ...regexpRulesOnEngine(plan.groups, requests),
     ...functionalRulesOnEngine(plan.groups, requests),
+    ...jsxA11yRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,
