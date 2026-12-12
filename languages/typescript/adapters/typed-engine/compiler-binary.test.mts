@@ -135,24 +135,31 @@ describe('the tsrs compiler binary', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(import.meta.dirname, '../../../../package.json'), 'utf8'),
     );
-    expect(fieldOf(fieldOf(manifest, 'devDependencies'), 'tsrs')).toBe(TSRS_VERSION);
+    expect(fieldOf(fieldOf(manifest, 'dependencies'), 'tsrs')).toBe(TSRS_VERSION);
     expect(installedTsrsVersion).toBe(TSRS_VERSION);
     const usage = readFileSync(path.join(import.meta.dirname, '../../../../docs/usage.md'), 'utf8');
     const pinned = `tsrs@${TSRS_VERSION}`;
-    expect(usage.match(/tsrs@[\w.-]+/gu)).toEqual([pinned, pinned]);
+    expect(usage.match(/tsrs@[\w.-]+/gu)).toEqual([pinned]);
   });
 });
 
 const missingTsrs = { TSRS_BINARY: path.join(root, 'missing-tsrs') };
 
 describe('the configured compiler', () => {
-  it('is tsrs only when the policy asks for it', () => {
-    const policy = path.join(root, 'policy.json');
+  const policy = path.join(root, 'policy.json');
+
+  it('is the one the policy names', () => {
     writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));
-    expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsrs');
-    writeFileSync(policy, JSON.stringify({ tools: { typescript: { engine: 'native' } } }));
+    expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy, ...missingTsrs })).toBe('tsrs');
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsgo' } } }));
     expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsgo');
-    expect(configuredCompiler({})).toBe('tsgo');
+  });
+
+  it('is tsrs by default, and tsgo when no tsrs is installed', () => {
+    writeFileSync(policy, JSON.stringify({ tools: { typescript: { engine: 'native' } } }));
+    expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsrs');
+    expect(configuredCompiler({})).toBe('tsrs');
+    expect(configuredCompiler(missingTsrs)).toBe('tsgo');
     expect(compilerSetting({ tools: { typescript: { compiler: 'tsc' } } })).toBeUndefined();
   });
 });

@@ -49,7 +49,11 @@ describe('the compiler part of analyzer versions', () => {
       `typescript-typecheck@1;tsrs@${TSRS_VERSION}`,
       `custom-rules@1;tsrs@${TSRS_VERSION}`,
     ]);
-    expect(versionsOf(analyzers, {})).toEqual(['typescript-typecheck@1', 'custom-rules@1']);
+    expect(versionsOf(analyzers, {})).toEqual(versionsOf(analyzers, tsrs));
+    expect(versionsOf(analyzers, {}, { TSRS_BINARY: path.join(root, 'missing') })).toEqual([
+      'typescript-typecheck@1',
+      'custom-rules@1',
+    ]);
   });
 
   it('names the TSRS_BINARY file when that is set, so another build reruns the checks', () => {
