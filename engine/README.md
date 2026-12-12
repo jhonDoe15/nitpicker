@@ -1222,8 +1222,11 @@ declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `Dont
 `FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
-`DROPPED_PATTERNS` (`UUF_UNUSED_FIELD`, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD`) belong to `UnreadFields`, which
-stays: they are filtered out and count as covered when that detector is omitted. Duplicate branches, uncalled
+`DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
+`UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
+`US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
+which every omitted detector causes (#3915). That also hides a suppression that is useless for a detector that still
+runs; useless suppressions were dropped with `UselessSuppressionDetector` above. Duplicate branches, uncalled
 private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
 `SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
 (`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
