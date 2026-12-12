@@ -48,7 +48,7 @@ type question the resolver gave up on.
 What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
-`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
+`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
 `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
@@ -1181,6 +1181,16 @@ some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, 
 pattern is rebuilt from its documented meaning and from what SpotBugs reports on test code written for the
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
+
+### Known differences from SpotBugs
+
+The maintainers decided in #3900 to harden patterns against false positives even where the result then differs from
+SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
+SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
+
+- `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
+  annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
+  else can subclass it to catch the half-built object.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

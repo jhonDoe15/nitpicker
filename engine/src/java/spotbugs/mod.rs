@@ -60,6 +60,12 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
+/// Whether the detectors drop the false positives the engine departs from SpotBugs for (#3900); off with
+/// `--spotbugs-exact`, which parity checks use to compare with what SpotBugs reports.
+pub fn hardened() -> bool {
+    !crate::engine::settings::on("--spotbugs-exact")
+}
+
 /// What a detector gets: the file, its types and a place to report.
 pub struct Context<'a> {
     pub resolver: &'a Resolver<'a>,
