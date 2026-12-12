@@ -8,7 +8,19 @@ use tree_sitter::Node;
 
 pub fn check(lint: &Lint) {
     crate::engine::source::walk(lint.file.tree.root_node(), |node| {
-        if !matches!(node.kind(), "type_identifier" | "scoped_type_identifier") || !whole_type(node) {
+        if node.kind() == "method_reference" && raw_qualifier(lint, node) {
+            lint.hand_back(&[RAWTYPES], node, "javac reports a raw method reference qualifier only when inference keeps it raw");
+        }
+        if !matches!(node.kind(), "type_identifier" | "scoped_type_identifier") || reference_qualifier(node) {
+            return;
+        }
+        if !whole_type(node) || argument_of_class(lint, node) {
+            return;
+        }
+        if node.kind() == "scoped_type_identifier" && node.child(0).is_some_and(|first| first.kind() == "generic_type") {
+            if parent(node).is_none_or(|holder| holder.kind() != "generic_type") && generic_member(lint, node) {
+                lint.hand_back(&[RAWTYPES], node, "a member type of a parameterized type, which javac checks on its own");
+            }
             return;
         }
         let Some(name) = raw_name(lint.index, lint.resolver, lint.file, node) else { return };
@@ -16,14 +28,80 @@ pub fn check(lint: &Lint) {
         // javac reports the components of a record twice: once for the field and once for the accessor.
         let times = if is_record_component(node) { 2 } else { 1 };
         for _ in 0..times {
-            lint.report(line, "rawtypes", format!("found raw type: {name}"));
+            lint.report(line, RAWTYPES, format!("found raw type: {name}"));
         }
     });
 }
 
+pub const RAWTYPES: &str = "rawtypes";
+
+/// Whether `Outer<String>.Inner` names a generic member type, or one the engine does not know.
+fn generic_member(lint: &Lint, node: Node) -> bool {
+    let mut depth = 0;
+    let plain: String = lint.file.text_of(node).chars().filter(|letter| {
+        depth += i32::from(*letter == '<') - i32::from(*letter == '>');
+        depth == 0 && !matches!(letter, '>' | ' ' | '\n' | '\r' | '\t')
+    }).collect();
+    lint.resolver.class_name(node, &plain).is_none_or(|class| lint.index.get(&class).is_none() || lint.index.generic(&class))
+}
+
+/// The type a method reference is written on: `List::isEmpty`.
+fn reference_qualifier(node: Node) -> bool {
+    parent(node).is_some_and(|holder| holder.kind() == "method_reference" && holder.named_child(0) == Some(node))
+}
+
+/// A method reference written on a generic class without type arguments, `List::isEmpty`, whose qualifier the code
+/// may also spell as a plain name.
+fn raw_qualifier(lint: &Lint, reference: Node) -> bool {
+    let Some(qualifier) = reference.named_child(0) else { return false };
+    if !matches!(qualifier.kind(), "identifier" | "type_identifier" | "scoped_identifier" | "scoped_type_identifier" | "field_access") {
+        return false;
+    }
+    let text: String = lint.file.text_of(qualifier).split_whitespace().collect();
+    let first = text.split('.').next().unwrap_or_default();
+    if lint.resolver.binding(qualifier, first).is_some() {
+        return false;
+    }
+    lint.resolver.class_name(qualifier, &text).is_some_and(|class| lint.index.generic(&class))
+}
+
+/// A type argument of `java.lang.Class` written as a whole type, `Class<List> c` or `Class<List>[]`, which javac leaves
+/// out of the raw type check, as are `Class<List[]>` and a method's explicit `<Class<List>>`; inside another type's
+/// arguments, `Map<String, Class<List>>`, it is checked.
+fn argument_of_class(lint: &Lint, node: Node) -> bool {
+    let mut argument = node;
+    while let Some(array) = parent(argument).filter(|holder| matches!(holder.kind(), "array_type" | "annotated_type")) {
+        argument = array;
+    }
+    let Some(generic) = parent(argument).filter(|list| list.kind() == "type_arguments").and_then(parent).filter(|holder| holder.kind() == "generic_type") else { return false };
+    let mut whole = generic;
+    while let Some(array) = parent(whole).filter(|holder| holder.kind() == "array_type") {
+        whole = array;
+    }
+    let of_call = |list: Node| parent(list).is_some_and(|call| matches!(call.kind(), "method_invocation" | "explicit_constructor_invocation"));
+    if parent(whole).is_some_and(|outer| outer.kind() == "wildcard" || (outer.kind() == "type_arguments" && !of_call(outer))) {
+        return false;
+    }
+    let Some(head) = generic.named_child(0) else { return false };
+    lint.resolver.class_name(head, lint.file.text_of(head)).is_some_and(|class| class == "java.lang.Class")
+}
+
 /// Whether the node is a type in its own right: not the name inside `List<String>`, not a part of a
-/// qualified name, not the name of a type parameter, and not a place javac does not check for raw types.
+/// qualified name, not the name of a type parameter, and not a place javac does not check for raw types: a cast's
+/// type and the element of an array class literal, arrays included.
 fn whole_type(node: Node) -> bool {
+    let mut holder = parent(node);
+    while let Some(array) = holder.filter(|holder| holder.kind() == "array_type") {
+        let unchecked_place = |outer: Node| match outer.kind() {
+            "cast_expression" | "class_literal" | "method_reference" => true,
+            "instanceof_expression" => outer.child_by_field_name("name").is_none() && outer.child_by_field_name("pattern").is_none(),
+            _ => false,
+        };
+        if parent(array).is_some_and(unchecked_place) {
+            return false;
+        }
+        holder = parent(array);
+    }
     let Some(holder) = parent(node) else { return false };
     match holder.kind() {
         "generic_type" => holder.named_child(0) != Some(node),
@@ -37,7 +115,7 @@ fn whole_type(node: Node) -> bool {
 /// The name javac prints for a raw type at `node`, when it is one: the simple name, with the classes around
 /// it for a class that is not static. A class that is not static also counts as raw when it is written through
 /// a generic outer class without type arguments, `Outer.Inner`.
-fn raw_name(index: &TypeIndex, resolver: &Resolver, file: &SourceFile, node: Node) -> Option<String> {
+pub(super) fn raw_name(index: &TypeIndex, resolver: &Resolver, file: &SourceFile, node: Node) -> Option<String> {
     let class = resolver.class_name(node, file.text_of(node))?;
     index.get(&class)?;
     let through_raw_outer = node.kind() == "scoped_type_identifier"
