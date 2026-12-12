@@ -1,4 +1,5 @@
 import { type Server, type Socket, createServer } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
 import {
@@ -12,6 +13,9 @@ import { type Engine, type Served, type State, accept } from './typed-queue.mts'
 export const TYPED_SERVER_VARIABLE = 'NITPICKER_TYPED_SERVER';
 export const TYPED_CALL_LIMIT_MS = 20 * 60 * 1000;
 const SWITCH_OFF = 'off';
+const NO_ADDRESS = new Set(['', SWITCH_OFF]);
+/** How long a call that waits for its turn on the shared server may take. */
+export const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism() + 1);
 const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
@@ -119,4 +123,10 @@ export async function startTypedServer(
     environment: { [TYPED_SERVER_VARIABLE]: chosen.address },
     close: () => closeAll(served.state, listening),
   };
+}
+
+/** The address of the run's shared typed server, when the run started one. */
+export function sharedTypedServer(environment: Environment): string | undefined {
+  const address = environment[TYPED_SERVER_VARIABLE];
+  return address === undefined || NO_ADDRESS.has(address) ? undefined : address;
 }

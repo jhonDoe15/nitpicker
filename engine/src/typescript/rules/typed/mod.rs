@@ -15,6 +15,7 @@ pub mod regex;
 pub mod relations;
 pub mod retries;
 pub mod rows;
+pub mod served;
 pub mod streams;
 pub mod time;
 pub mod types;

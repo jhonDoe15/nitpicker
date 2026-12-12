@@ -69,7 +69,7 @@ impl Fixes {
 }
 
 /// One edit in ESLint's units: `[start, end, text]`.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct Resolved {
     pub start: usize,
     pub end: usize,

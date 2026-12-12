@@ -99,6 +99,21 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     );
   });
 
+  it.each([
+    ['/tmp/nitpicker-typed.sock', ['--server', '/tmp/nitpicker-typed.sock']],
+    ['off', []],
+  ])('names the run shared typed server %s to the typed rules', async (address, expected) => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    await withEngineLint(
+      { ...pass, environment: { ...pass.environment, NITPICKER_TYPED_SERVER: address } },
+      () => Promise.resolve(undefined),
+    );
+
+    const engineArguments = readFileSync(argumentsFile, 'utf8').trim().split(' ');
+    const project = engineArguments.indexOf('--project');
+    expect(engineArguments.slice(project + 2, -2)).toEqual(expected);
+  });
+
   it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
     const legacy = createProject('nitpicker-engine-lint-legacy-', {
       'tsconfig.json': JSON.stringify({

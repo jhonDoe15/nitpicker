@@ -20,7 +20,7 @@ const FIRST_LOW_SURROGATE: u32 = 0xDC00;
 const ASTRAL: u32 = 0x1_0000;
 
 /// Where lone surrogate halves of one file are kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Halves {
     base: u32,
 }

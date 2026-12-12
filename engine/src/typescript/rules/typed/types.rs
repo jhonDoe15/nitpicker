@@ -51,9 +51,18 @@ pub fn compiler_path(path: &str) -> String {
 
 impl Types {
     pub fn open(compiler: &std::path::Path, tsconfig: &str) -> Result<Types, String> {
-        let session = Session::open(compiler, tsconfig)?;
+        Session::open(compiler, tsconfig).map(Types::on)
+    }
+
+    /// The rules' questions against a session that is open already.
+    pub fn on(session: Session) -> Types {
         let program = session.files.iter().cloned().collect();
-        Ok(Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None })
+        Types { session, program, file: String::new(), offsets: Utf16::of(""), apparent: HashMap::new(), parts: HashMap::new(), owners: HashMap::new(), answers: HashMap::new(), files: HashMap::new(), located: HashMap::new(), kept: HashMap::new(), sequelize_inits: HashMap::new(), stores: HashMap::new(), refused: None }
+    }
+
+    /// The session, for the next project of a shared server.
+    pub fn into_session(self) -> Session {
+        self.session
     }
 
     /// Whether the program has this file, and if so, makes it the file that later questions are about.
