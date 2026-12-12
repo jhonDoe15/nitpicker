@@ -50,7 +50,7 @@ pub fn unsatisfied(context: &Context) {
         if !WORDS.iter().any(|word| text.contains(word)) {
             continue;
         }
-        let graph = cfg::build_with(context.file, body, &|_| false, true);
+        let graph = cfg::build_with(context.file, body, &|_| Vec::new(), true);
         let steps: Vec<Node> = graph.blocks.iter().flat_map(|block| block.steps.iter().copied()).collect();
         let rank: BTreeMap<usize, (usize, usize)> = steps.iter().zip(ranks(&graph, &steps)).map(|(step, rank)| (step.id(), (line(context, *step), rank))).collect();
         let outcome = flow::run(context, &graph, &rank, closing::Closing::of(context, body, &graph));

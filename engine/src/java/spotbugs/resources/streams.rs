@@ -411,7 +411,7 @@ pub fn open(context: &Context) {
             continue;
         }
         let Some(label) = names::around(context, body) else { continue };
-        let graph = cfg::build_with(context.file, body, &|_| false, true);
+        let graph = cfg::build_with(context.file, body, &|_| Vec::new(), true);
         for (mode, pattern) in [(Mode::Stream, PATTERNS[0]), (Mode::Database, PATTERNS[1])] {
             if !context.wants(&[pattern]) {
                 continue;
