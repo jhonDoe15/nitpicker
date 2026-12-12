@@ -6,9 +6,11 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { HEAD_POLICY_ENV } from '../../../../shared/head-policy.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import {
+  compilerSetting,
   configuredCompiler,
   nativeCompilerPath,
   TSRS_VERSION,
+  tsrsBuild,
   tsrsPlatformPackage,
 } from './compiler-binary.mts';
 
@@ -141,6 +143,8 @@ describe('the tsrs compiler binary', () => {
   });
 });
 
+const missingTsrs = { TSRS_BINARY: path.join(root, 'missing-tsrs') };
+
 describe('the configured compiler', () => {
   it('is tsrs only when the policy asks for it', () => {
     const policy = path.join(root, 'policy.json');
@@ -149,5 +153,22 @@ describe('the configured compiler', () => {
     writeFileSync(policy, JSON.stringify({ tools: { typescript: { engine: 'native' } } }));
     expect(configuredCompiler({ [HEAD_POLICY_ENV]: policy })).toBe('tsgo');
     expect(configuredCompiler({})).toBe('tsgo');
+    expect(compilerSetting({ tools: { typescript: { compiler: 'tsc' } } })).toBeUndefined();
+  });
+});
+
+describe('the tsrs build', () => {
+  it('is the installed tsrs version', () => {
+    expect(tsrsBuild({})).toBe(`tsrs@${TSRS_VERSION}`);
+    expect(tsrsBuild({}, root)).toBe('tsrs@missing');
+  });
+
+  it('is the TSRS_BINARY file, its size and change time, when that is set', () => {
+    const binary = path.join(root, 'tsrs-build');
+    writeFileSync(binary, 'tsrs');
+    const build = tsrsBuild({ TSRS_BINARY: binary });
+    expect(build.slice(0, build.lastIndexOf(':'))).toBe(`TSRS_BINARY=${binary}@4`);
+    expect(Number(build.slice(build.lastIndexOf(':') + 1))).toBeGreaterThan(0);
+    expect(tsrsBuild(missingTsrs)).toBe(`TSRS_BINARY=${missingTsrs.TSRS_BINARY}@0:0`);
   });
 });
