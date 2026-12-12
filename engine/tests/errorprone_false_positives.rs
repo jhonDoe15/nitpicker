@@ -319,3 +319,37 @@ fn direct_invocation_on_mock_skips_fields_also_assigned_real_objects() {
     let files = [("org/mockito/Mockito.java", MOCKITO), ("e/ServiceTest.java", MOCKS)];
     assert_eq!(lines("DirectInvocationOnMock", &files, &[]), vec![19, 34]);
 }
+
+const EQUALITY: &str = "package e;
+
+class T {
+  static class Node {}
+  static class Id {
+    @Override public boolean equals(Object o) { return o instanceof Id; }
+    @Override public int hashCode() { return 1; }
+  }
+  static class Base {}
+  static class Sub extends Base {
+    @Override public boolean equals(Object o) { return o instanceof Sub; }
+    @Override public int hashCode() { return 1; }
+  }
+
+  boolean nodes(Node a, Node b) { return a == b; }
+  boolean ids(Id a, Id b) { return a == b; }
+  boolean bases(Base a, Base b) { return a == b; }
+  boolean numbers(Number a, Number b) { return a == b; }
+
+  interface Shape {}
+  record Circle(int r) implements Shape {}
+  boolean shapes(Shape a, Shape b) { return a == b; }
+
+  @lombok.Data
+  static class Person {}
+  boolean people(Person a, Person b) { return a == b; }
+}
+";
+
+#[test]
+fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
+    assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
+}
