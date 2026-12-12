@@ -117,3 +117,9 @@ fn literals_in_if_condition_compares_allowed_values_as_numbers() {
 fn unused_assignment_keeps_field_writes_around_a_call() {
     assert_eq!(lines("field-writes", "UnusedAssignment"), ["Job.java:17", "Job.java:25", "Job.java:35"]);
 }
+
+#[test]
+fn octal_values_allow_permission_modes() {
+    let expected = ["Modes.java:10", "Modes.java:11", "Modes.java:13", "Modes.java:14", "Modes.java:9"];
+    assert_eq!(lines("octal", "AvoidUsingOctalValues"), expected);
+}

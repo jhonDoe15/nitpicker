@@ -19,6 +19,7 @@
     <exclude name="CloseResource"/>
     <exclude name="AvoidLiteralsInIfCondition"/>
     <exclude name="AssignmentInOperand"/>
+    <exclude name="AvoidUsingOctalValues"/>
     <exclude name="UseProperClassLoader"/>
     <!-- The forbiddenapis legacy-date-time signature bans the same classes in every declaration and call, with the
          java.time replacement and the toInstant() conversion in its message; these two add a second finding on the
@@ -76,6 +77,13 @@ return .[
       <!-- The allowed values are compared as numbers, so 0L, 1L and 0.0 are allowed like 0 and 1. -->
       <property name="violationSuppressXPath"
                 value=".[self::StringLiteral or self::CharLiteral or self::NumericLiteral[@ValueAsDouble = (0, 1, 2)]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/errorprone.xml/AvoidUsingOctalValues">
+    <properties>
+      <!-- A file permission mode (0644, 0755, 0600, 01777) is written in octal on purpose: three digits that are each
+           0, 4, 5, 6 or 7, after an optional special-bits digit. A zero-padded decimal such as 0100 or 0123 stays. -->
+      <property name="violationSuppressXPath" value=".[matches(@Image, '^0[0-7]?[04-7]{3}[lL]?$')]"/>
     </properties>
   </rule>
   <rule ref="category/java/errorprone.xml/UseProperClassLoader">
