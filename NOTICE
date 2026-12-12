@@ -88,6 +88,15 @@ Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-funct
   no-classes, no-let and no-this-expressions with their default options, and their messages are those of the
   plugin.
 
+eslint-plugin-react-hooks (https://github.com/facebook/react/tree/main/packages/eslint-plugin-react-hooks)
+Copyright (c) Meta Platforms, Inc. and affiliates.
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-react-hooks-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_hooks/ are ports of the eslint-plugin-react-hooks 7.1.1 rules
+  rules-of-hooks and exhaustive-deps with their default options, and their messages and suggestions are those of
+  the plugin. The plugin's bundled copy of ESLint's code path analysis is followed by walk_bundled in
+  engine/src/typescript/rules/support/code_path/.
+
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
