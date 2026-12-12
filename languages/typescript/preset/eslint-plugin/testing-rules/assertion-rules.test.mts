@@ -117,8 +117,31 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
       filename: '/repo/src/main/feature/__tests__/feature.test.ts',
       code: "import { execute } from '../feature.js'; import { vi } from 'vitest'; vi.mock('../infrastructure/http-seam.js'); execute();",
     },
+    {
+      filename: '/repo/src/main/post-view.test.ts',
+      code: "import { PostView } from './post-view'; import { PostList } from './post-list'; vi.mock('./post-list');",
+    },
+    {
+      filename: '/repo/src/main/task_worker.test.ts',
+      code: "import { TaskWorker } from './task_worker'; import { WorkflowRunner } from './workflow_runner'; vi.mock('./workflow_runner');",
+    },
   ],
   invalid: [
+    {
+      filename: '/repo/src/main/post-view.test.ts',
+      code: "import { PostView } from './post-view'; import { PostList } from './post-list'; vi.mock('./post-view');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './post-view' } }],
+    },
+    {
+      filename: '/repo/src/main/post_view.spec.tsx',
+      code: "import { PostView } from './postView'; jest.mock('./postView');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './postView' } }],
+    },
+    {
+      filename: '/repo/src/main/cart.test.ts',
+      code: "import { Cart } from './cart/index.js'; vi.mock('./cart/index.js');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './cart/index.js' } }],
+    },
     {
       filename: '/repo/src/main/feature/__tests__/feature.test.ts',
       code: "import { execute } from '../feature.js'; import { vi } from 'vitest'; vi.mock('../feature.js'); execute();",
