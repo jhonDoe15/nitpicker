@@ -41,10 +41,12 @@ describe('layout-aware tsconfig', () => {
     expect(layered.extends).toBe('./tsconfig.json');
     expect(layered.compilerOptions).toEqual({
       allowJs: true,
+      composite: false,
       isolatedDeclarations: false,
       noCheck: false,
       noEmit: true,
       skipLibCheck: true,
+      tsBuildInfoFile: null,
       strict: true,
       noImplicitAny: true,
       strictNullChecks: true,

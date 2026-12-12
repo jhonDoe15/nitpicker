@@ -174,7 +174,7 @@ fn local_type(context: &Context, declared: Node, usage: Node) -> Option<Written>
         "formal_parameter" | "catch_formal_parameter" | "enhanced_for_statement" | "resource" => (declared, declared.child_by_field_name("dimensions")),
         "spread_parameter" => {
             let element = children(declared).into_iter().find(|part| part.kind() != "modifiers" && part.is_named())?;
-            return written(context, element).map(|kind| Written::Array(Box::new(kind)));
+            return written(context, element).map(|kind| Written::array(kind));
         }
         "instanceof_expression" => return declared.child_by_field_name("right").and_then(|kind| written(context, kind)),
         "type_pattern" | "record_pattern_component" => return declared.named_child(0).filter(|kind| kind.kind() != "identifier").and_then(|kind| written(context, kind)),
@@ -199,7 +199,7 @@ fn local_type(context: &Context, declared: Node, usage: Node) -> Option<Written>
     }
     let mut kind = written(context, written_type)?;
     for _ in extra.map(children).unwrap_or_default().iter().filter(|part| part.kind() == "[") {
-        kind = Written::Array(Box::new(kind));
+        kind = Written::array(kind);
     }
     Some(kind)
 }

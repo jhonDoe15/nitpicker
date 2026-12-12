@@ -15,6 +15,7 @@ import {
 } from '../../eslint-plugin/engine/engine-requests.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
 import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
+import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility-engine.mts';
 import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-party-rules.mts';
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
@@ -134,7 +135,9 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
 };
 
 function accessibilityRule(name: string): Rule.RuleModule {
-  return ruleNamed(fieldOf(accessibility, 'rules'), name);
+  const ruleId = `jsx-a11y/${name}`;
+  const rule = ruleNamed(fieldOf(accessibility, 'rules'), name);
+  return ENGINE_JSX_A11Y_RULES.has(ruleId) ? replayedByEngine(ruleId, rule) : rule;
 }
 
 function accessibilityHintFor(name: string): string | undefined {

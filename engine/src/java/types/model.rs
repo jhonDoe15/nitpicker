@@ -397,12 +397,20 @@ pub struct BoundedMember {
     pub name: String,
     pub parameters: Option<Vec<Type>>,
     pub kind: Type,
+    /// For a method whose parameter types hold a bounded wildcard: those types with it kept; empty otherwise.
+    pub formals: Vec<Type>,
 }
 
 impl ClassInfo {
     /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
     pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
         self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+    }
+
+    /// The generic parameter types of a method with their bounded wildcards kept, when one of them holds one.
+    pub fn bounded_formals(&self, name: &str, parameters: &[Type]) -> Option<&[Type]> {
+        let member = self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == Some(parameters))?;
+        (!member.formals.is_empty()).then_some(member.formals.as_slice())
     }
 }
 

@@ -24,8 +24,10 @@ object`. Instance methods are left to the duplicates check, as class methods are
   TypeScript preset. A member is named `Owner.name` (`Money.of`), with its parameter types when it
   is overloaded (`Money.of(long)`), so two classes' copies of a helper stay apart in findings;
   copies are grouped by the plain name. Everything but `private` counts as exported, since
-  package-private Java code is usable from the package. A `main` function, and a type that holds
-  one, is an entry, which `sibling-copy-edit` skips.
+  package-private Java code is usable from the package. A `main` function, a type that holds
+  one, and a type that a framework finds by annotation (`@Extension`, `@Mojo`, `@Plugin`,
+  `@AutoService`, on the type or on a member or nested type in it) is an entry, which
+  `sibling-copy-edit` skips and `test-only-export` counts as used in production.
 - **Uses.** A name in a file resolves the way javac and kotlinc resolve it: an explicit import
   first, then a type (or Kotlin top-level declaration) of the same package, then a star import; a
   fully qualified name (`shop.billing.Money`) resolves directly. `Type.member` and `Type::member`

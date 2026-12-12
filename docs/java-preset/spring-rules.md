@@ -529,7 +529,11 @@ true)` class in the same file converts, directly or through a generic base class
   file names, and in a private helper (two levels deep) that only those call.
   `SmartInitializingSingleton.afterSingletonsInstantiated()` runs once every singleton is ready, so
   I/O there is accepted. `SpringNoServiceLocator` skips an `ApplicationContextInitializer` or
-  `EnvironmentPostProcessor`, which runs before the context exists and has no injection.
+  `EnvironmentPostProcessor`, which runs before the context exists and has no injection, and
+  reports a class only when it looks a bean up (`getBean`, `getBeansOfType`, `getBeanProvider`,
+  `containsBean` and the other lookup calls, also in a nested class) or keeps the context in a
+  `static` field for other code to read; a class that holds the context only to publish events or
+  read the environment passes.
 
 **Limits.** `JpaVersion` checks each `@Entity` or `@MappedSuperclass` that declares the `@Id`,
 and each entity without a superclass, so the `@Version` field belongs next to the `@Id`. A finding

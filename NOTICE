@@ -42,7 +42,7 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.tx
   The ordered producer sets in engine/src/java/effects/frames/source.rs follow ASM 9.9's SmallSet and
   SourceInterpreter.merge.
 
-eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa,
+eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa, scslre,
 @eslint-community/regexpp, @eslint-community/eslint-utils, comment-parser and jsdoc-type-pratt-parser
 Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima; comment-parser Copyright (c) 2014 Sergii
 Iavorskyi; jsdoc-type-pratt-parser Copyright (c) 2021 Simon Seyock.
@@ -59,6 +59,11 @@ Licensed under the MIT License; the license texts with their copyright notices a
   The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
   extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
   read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
+  The backtracking analysis in engine/src/typescript/rules/regexp/checks/backtracking/ follows scslre 0.3.0's
+  analyse and the cases where its trade fix throws.
+  The automata in engine/src/typescript/rules/regexp/automata/ follow refa 0.12.1: its JS parser into its regular
+  expression tree, its NFA and DFA constructions with their node limits, its DFA minimization (after Valmari's
+  "Fast brief practical DFA minimization") and its structural comparison of DFAs.
 
 eslint-plugin-cypress (https://github.com/cypress-io/eslint-plugin-cypress)
 Copyright (c) 2019 Cypress.io
@@ -88,6 +93,16 @@ Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-funct
   no-classes, no-let and no-this-expressions with their default options, and their messages are those of the
   plugin.
 
+eslint-react (https://github.com/Rel1cx/eslint-react): eslint-plugin-react-x, eslint-plugin-react-dom and the
+@eslint-react packages
+Copyright (c) 2023 Rel1cx and Other Contributors
+Licensed under the MIT License; a copy is in engine/licenses/eslint-react-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_x/ are ports of the eslint-plugin-react-x and
+  eslint-plugin-react-dom 5.21.0 rules of the same names, with their messages. The component and hook detection
+  in engine/src/typescript/rules/react_x/render/components/ follows @eslint-react/core 5.21.0, and the tree and
+  variable helpers they read through follow @eslint-react/ast, @eslint-react/var and @eslint-react/jsx 5.21.0.
+
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
@@ -102,6 +117,23 @@ Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
   engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
   as plain node types, its child keys (keys.rs is generated from them) and its node classes.
 
+eslint-plugin-testing-library (https://github.com/testing-library/eslint-plugin-testing-library)
+Copyright (c) 2019 Mario Beltrán Alarcón
+Licensed under the MIT License; a copy is in engine/licenses/testing-library-MIT.txt.
+
+  The rules in engine/src/typescript/rules/testing_library/ are ports of the eslint-plugin-testing-library 7.16.2
+  rules of the same names, with their messages, and its detection of Testing Library utilities. They were
+  rewritten in Rust for the engine's ESTree-shaped view.
+
+@vitest/eslint-plugin (https://github.com/vitest-dev/eslint-plugin-vitest)
+Copyright (c) 2022 - PRESENT Verité Mugabo  Makuza
+Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugin-MIT.txt.
+
+  The rules in engine/src/typescript/rules/vitest/ are ports of the @vitest/eslint-plugin 1.6.27 rules
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
+  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
+  plugin's list of valid call chains.
+
 Unicode Character Database
 Copyright (c) 1991-2026 Unicode, Inc.
 Licensed under the Unicode License V3; the license text is in engine/licenses/Unicode-3.0.txt.
@@ -109,3 +141,33 @@ Licensed under the Unicode License V3; the license text is in engine/licenses/Un
   The property and case folding tables in engine/src/typescript/rules/regexp/analysis/chars/data/ are the tables
   refa 0.12.1 ships, which it derives from the Unicode 15.0.0 character database, written out by
   engine/parity/regexp-refa-tables.mts.
+
+eslint-plugin-jsx-a11y-x (https://github.com/es-tooling/eslint-plugin-jsx-a11y-x) and jsx-ast-utils-x
+Copyright (c) 2024-present ES Community Tooling; Copyright (c) 2025-present eslinter; Copyright (c) 2016-2024
+Ethan Cohen.
+Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/jsx-a11y-MIT.txt.
+
+  The rules in engine/src/typescript/rules/jsx_a11y/ are ports of the eslint-plugin-jsx-a11y-x 0.2.0 rules of the
+  same names, with their messages, and the prop readers in its props/ folder are ports of jsx-ast-utils-x 0.1.0.
+  Most lines of engine/tests/fixtures/typescript-jsx-a11y/ are inputs of the plugin's own rule tests.
+
+aria-query (https://github.com/A11yance/aria-query) and axobject-query (https://github.com/A11yance/axobject-query)
+Copyright 2020 A11yance
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  engine/src/typescript/rules/jsx_a11y/data/tables.jsonl holds the role, property, element and accessibility
+  object tables of aria-query 5.3.2 and axobject-query 4.1.0, written out by engine/parity/jsx-a11y-tables.mts.
+
+damerau-levenshtein (https://github.com/tad-lispy/node-damerau-levenshtein)
+Copyright (c) 2018, Tadeusz Łazurski. All rights reserved.
+Licensed under the BSD 2-Clause License; a copy is in engine/licenses/damerau-levenshtein-BSD.txt.
+
+  The edit distance in engine/src/typescript/rules/jsx_a11y/traits/suggest.rs, which picks the suggestions of
+  aria-props, follows damerau-levenshtein 1.0.8.
+
+axe-core (https://github.com/dequelabs/axe-core)
+Licensed under the Mozilla Public License 2.0; no axe-core code is included.
+
+  The autocomplete-valid rule in engine/src/typescript/rules/jsx_a11y/checks/forms.rs gives the answers of the
+  axe-core check the plugin runs; it was written from that check's behaviour and the autofill tokens of the HTML
+  standard, not from axe-core's code.

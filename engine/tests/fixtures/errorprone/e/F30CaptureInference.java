@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 @CheckReturnValue
-class F30CaptureHandedBack {
+class F30CaptureInference {
     static class Base {
         Base add(int value) {
             return this;

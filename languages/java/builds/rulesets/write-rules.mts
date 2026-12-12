@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import {
+  formattingOf,
   nitpickerCheckstyleConfig,
   planText,
   readPlan,
@@ -61,12 +62,12 @@ function writeSpotbugsEngine(plan: RulesPlan): void {
 
 function writeCheckstyleConfig(plan: RulesPlan): void {
   const config = nitpickerCheckstyleConfig(readFileSync(planText(plan, 'source'), 'utf8'));
-  const unformatted = plan['javaStyle'] === 'none';
+  const formatting = formattingOf(plan['javaStyle']);
   writeFileSync(
     planText(plan, 'output'),
     reportingCheckstyleConfig(
-      unformatted ? unformattedCheckstyle(config, plan['indentation']) : config,
-      unformatted ? 'unformatted' : 'formatted',
+      formatting === 'unformatted' ? unformattedCheckstyle(config, plan['indentation']) : config,
+      formatting,
     ),
   );
 }

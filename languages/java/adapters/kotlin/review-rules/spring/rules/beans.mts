@@ -1,5 +1,5 @@
 import { annotationIn, argumentOf } from '../spring-names.mts';
-import { has, lockedScope, startupScopes } from '../spring-scopes.mts';
+import { has, lockedScope, ownerOf, startupScopes } from '../spring-scopes.mts';
 import {
   AUTOWIRED,
   BEAN,
@@ -127,8 +127,47 @@ function immutableBeans(view: SpringView): Reported[] {
   ]);
 }
 
+const BEAN_LOOKUPS = new Set([
+  'getBean',
+  'getBeansOfType',
+  'getBeanNamesForType',
+  'getBeanProvider',
+  'getBeansWithAnnotation',
+  'getBeanNamesForAnnotation',
+  'containsBean',
+]);
+
+function lookingUpClasses(view: SpringView): Set<string> {
+  return new Set(
+    view.file.invocations
+      .filter(({ name }) => BEAN_LOOKUPS.has(name))
+      .map((invocation) => ownerOf(view, invocation)),
+  );
+}
+
+function staticHolders(view: SpringView): string[] {
+  const singletons = new Set(
+    view.file.classes
+      .filter(({ kind }) => kind === 'object' || kind === 'companion')
+      .map(({ qualified }) => qualified),
+  );
+  return view.file.properties
+    .filter(({ owner, type }) => singletons.has(owner) && view.is(type, BEAN_FACTORIES))
+    .map(({ owner }) => owner);
+}
+
+function locates(declared: { qualified: string }, owners: string[]): boolean {
+  return owners.some(
+    (owner) => owner === declared.qualified || owner.startsWith(`${declared.qualified}.`),
+  );
+}
+
 function serviceLocator(view: SpringView): Reported[] {
+  const locators = [...lookingUpClasses(view), ...staticHolders(view)];
   return view.file.classes.flatMap((declared) => {
+    if (!locates(declared, locators)) {
+      return [];
+    }
     const aware = declared.supers.some((type) => view.is(type, LOCATOR_INTERFACES))
       ? [report('SpringNoServiceLocator', declared, declared.qualified)]
       : [];
