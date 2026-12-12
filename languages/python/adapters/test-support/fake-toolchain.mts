@@ -67,15 +67,9 @@ export function spawnFakeToolsAsText(
   args: readonly string[],
   options: SpawnOptions,
 ): SpawnResult {
-  const { status, stdout, stderr, error } = spawnFakeTools(command, args, {
-    ...options,
-    cwd: options.cwd ?? '.',
-    env: options.env ?? {},
-  });
-  return {
-    status: typeof status === 'number' ? status : null,
-    stdout: String(stdout),
-    stderr: String(stderr),
-    error,
-  };
+  if (!isInstalledFake(command)) {
+    return spawnSync(command, args, { ...options, encoding: 'utf8' });
+  }
+  const tool = path.basename(command).replace('python3', 'python');
+  return runFake({ tool, args, cwd: String(options.cwd), env: { ...options.env } });
 }
