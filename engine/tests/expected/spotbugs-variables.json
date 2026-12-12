@@ -160,5 +160,6 @@
 ["naming5/p/S.java", "EI_EXPOSE_REP2", 15, "new p.S$StatusOrException(Exception)#exception"],
 ["tail_enums1/p/A.java", "EI_EXPOSE_REP2", 27, "p.A.setDate(Date)#d"],
 ["expose_buffers/p/S.java", "EI_EXPOSE_REP2", 33, "p.S.setBuf(ByteBuffer)#b"],
-["expose_buffers/p/T.java", "EI_EXPOSE_REP2", 80, "new p.T$Rec(byte[])#data"]
+["expose_buffers/p/T.java", "EI_EXPOSE_REP2", 80, "new p.T$Rec(byte[])#data"],
+["attr_public_arrays/r/R.java", "EI_EXPOSE_REP2", 2, "new r.R(String[])#parts"]
 ]

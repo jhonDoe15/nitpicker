@@ -87,7 +87,15 @@ describe('package-owned child configs', () => {
       entry.files === undefined ? (entry.ignores ?? []) : [],
     );
     expect(sortedUnique(ignores)).toEqual([
+      '**/*.test/{actual,expected}.*',
+      '**/*.{actual,expected}.*',
+      '**/*.{bundle,min}.{js,cjs,mjs}',
+      '**/__fixtures__/**/*',
+      '**/__testfixtures__/**/*',
+      '**/fixtures/**/*',
       '**/node_modules/**',
+      '**/test-cases/**/*',
+      '**/testdata/**/*',
       '.stryker-tmp/**',
       'build/**',
       'coverage/**',
@@ -107,9 +115,11 @@ describe('package-owned child configs', () => {
         '**/*.{js,mjs,cjs,jsx}',
         '**/*.{test,spec}-d.?(c|m)[jt]s?(x)',
         'lib/**/*.config.*',
+        'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'lib/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'lib/**/.*rc.*',
+        'lib/**/__mocks__/**',
         'lib/**/__tests__/**',
         'lib/**/__tests__/**/*.ts',
         'lib/**/test-support/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
@@ -145,7 +155,15 @@ describe('package-owned child configs', () => {
       selectFilesAndIgnores,
     );
     expect(sortedUnique(config[0]?.ignores ?? [])).toEqual([
+      '**/*.test/{actual,expected}.*',
+      '**/*.{actual,expected}.*',
+      '**/*.{bundle,min}.{js,cjs,mjs}',
+      '**/__fixtures__/**/*',
+      '**/__testfixtures__/**/*',
+      '**/fixtures/**/*',
       '**/node_modules/**',
+      '**/test-cases/**/*',
+      '**/testdata/**/*',
       'build/**',
       'coverage/**',
       'dist/**',
@@ -155,6 +173,7 @@ describe('package-owned child configs', () => {
       'target/**',
     ]);
     expect([...new Set(config.flatMap((entry) => entry.files ?? []).flat())].sort()).toEqual([
+      'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/__tests__/**/*.ts',
@@ -171,7 +190,9 @@ describe('package-owned child configs', () => {
       'coverage/**',
       'dist/**',
       'generated/**',
+      'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'lib/**/__mocks__/**',
       'lib/**/__tests__/**',
       'lib/legacy/**',
       'reports/quality/**',
@@ -207,8 +228,10 @@ describe('package-owned child configs', () => {
     );
     const ignores = [
       'lib/**/__tests__/**',
+      'lib/**/__mocks__/**',
       'spec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       '.stryker-tmp/**',
     ];
 
@@ -286,6 +309,7 @@ describe('package-owned child configs', () => {
       'coverage/**',
       'dist/**',
       'generated/**',
+      'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/legacy/**',
       'reports/quality/**',
@@ -302,7 +326,9 @@ describe('package-owned child configs', () => {
       '!coverage/**',
       '!dist/**',
       '!generated/**',
+      '!lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       '!lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      '!lib/**/__mocks__/**',
       '!lib/**/__tests__/**',
       '!lib/legacy/**',
       '!reports/quality/**',

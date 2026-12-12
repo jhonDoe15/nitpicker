@@ -9,10 +9,13 @@ import productionConfig from '../defaults/dependency-cruiser.config.mts';
 
 const TEST_PATHS = [
   '^(?:test|tests|__tests__|e2e)/',
-  '(?:^|/)(?:src)/.*/__tests__/',
-  '(?:^|/)(?:src)/.*\\.(?:test|spec)\\.',
+  '(?:^|/)(?:src)/.*/(?:__tests__|__mocks__)/',
+  '(?:^|/)(?:src)/.*\\.(?:test|spec|e2e-spec)\\.',
 ];
-const PRODUCTION_SOURCE = { path: '(?:^|/)(?:src)/', pathNot: TEST_PATHS };
+const PRODUCTION_SOURCE = {
+  path: '(?:^|/)(?:src)/',
+  pathNot: [...TEST_PATHS, '\\.(?:stories|story)\\.[^/]+$'],
+};
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 

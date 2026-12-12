@@ -172,6 +172,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieFlagsDetector: ['INSECURE_COOKIE', 'HTTPONLY_COOKIE'],
   PersistentCookieDetector: ['COOKIE_PERSISTENT'],
   CommandInjectionDetector: ['COMMAND_INJECTION', 'SCALA_COMMAND_INJECTION'],
+  PathTraversalDetector: ['PATH_TRAVERSAL_IN', 'PATH_TRAVERSAL_OUT', 'SCALA_PATH_TRAVERSAL_IN'],
   SqlInjectionDetector: [
     'SQL_INJECTION',
     'SQL_INJECTION_VERTX',
@@ -189,6 +190,8 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ConstantPasswordDetector: [HARD_CODE_PASSWORD, 'HARD_CODE_KEY'],
   IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
   HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
+  HardcodedPasswordEqualsDetector: [HARD_CODE_PASSWORD],
+  JschPasswordDetector: [HARD_CODE_PASSWORD],
   RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
   EsapiEncryptorDetector: ['ESAPI_ENCRYPTOR'],
   InsecureSmtpSslDetector: ['INSECURE_SMTP_SSL'],
