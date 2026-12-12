@@ -7,10 +7,10 @@ use std::sync::LazyLock;
 
 const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"];
 const COMPARISONS: [&str; 10] = ["===", "!==", "==", "!=", "<", ">", "<=", ">=", "instanceof", "in"];
-static STATE_SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z]\w*$").expect("setter"));
-static FAILURE_STATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)error|fail|invalid|valid|status|success|warning|problem").expect("state"));
+static STATE_SETTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^set[A-Z][A-Za-z0-9_]*$").expect("setter"));
+static FAILURE_STATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)error|fail|invalid|warning|problem").expect("state"));
 static NOTIFIERS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:toast|notify|alert|showError|addError|reportError|addToast|showToast|showNotification|enqueueSnackbar|dispatch)$").expect("notifiers")
+    Regex::new(r"^(?:toast|notify|showError|addError|reportError|addToast|showToast|showNotification|enqueueSnackbar)$").expect("notifiers")
 });
 
 fn enclosing_function(node: Node) -> Option<Node> {
@@ -54,9 +54,25 @@ fn sets_failure_state(argument: Option<Node>) -> bool {
     })
 }
 
-/// `recordsFailureState`: a state setter or `setState` with a failure field, a toast, a notification or a dispatch.
+fn names_failure(node: Node) -> bool {
+    if node.is("Literal") {
+        return matches!(node.get("value"), Value::Text(..)) && node.text("value").is_some_and(|text| FAILURE_STATE.is_match(&text));
+    }
+    node.is("Identifier") && node.name().is_some_and(|name| FAILURE_STATE.is_match(&name))
+}
+
+/// A `dispatch` whose action names a failure (`dispatch({ type: 'save-failed' })`).
+fn dispatches_failure(call: Node) -> bool {
+    call.nodes("arguments").into_iter().any(|argument| argument.subtree().any(names_failure))
+}
+
+/// `recordsFailureState`: a state setter or `setState` with a failure field, a toast or a notification.
 pub fn records_failure_state(call: Node) -> bool {
     let Some(callee) = call.node("callee") else { return false };
+    let callee_name = if callee.is("MemberExpression") { property_name(callee) } else { last_name(callee) };
+    if callee_name.as_deref() == Some("dispatch") {
+        return dispatches_failure(call);
+    }
     if callee.is("Identifier") {
         let name = callee.name().unwrap_or_default();
         return (STATE_SETTER.is_match(&name) && FAILURE_STATE.is_match(&name[3..])) || NOTIFIERS.is_match(&name);

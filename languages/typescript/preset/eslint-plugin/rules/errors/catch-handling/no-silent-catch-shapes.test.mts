@@ -49,6 +49,9 @@ ruleTester.run('no-silent-catch', noSilentCatch, {
       'function save() { try { write(); } catch { setLoading(false); } }',
       "function save() { try { write(); } catch { res.setHeader('x', '1'); } }",
       'class Form { save() { try { write(); } catch { this.setState({ loading: false }); } } }',
+      "function save() { try { write(); } catch { setStatus('idle'); } }",
+      "function save() { try { write(); } catch { dispatch({ type: 'reset' }); } }",
+      'class Form { save() { try { write(); } catch { this.setState({ isValid: true }); } } }',
     ].map((code) => ({ filename, code, errors: [{ messageId: 'silent' as const }] })),
   ],
 });

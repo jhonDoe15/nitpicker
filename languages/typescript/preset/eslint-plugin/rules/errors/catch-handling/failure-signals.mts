@@ -13,11 +13,11 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
 ]);
 const COMPARISONS = new Set(['===', '!==', '==', '!=', '<', '>', '<=', '>=', 'instanceof', 'in']);
 const STATE_SETTER = /^set[A-Z]\w*$/u;
-const FAILURE_STATE = /error|fail|invalid|valid|status|success|warning|problem/iu;
+const FAILURE_STATE = /error|fail|invalid|warning|problem/iu;
+const DISPATCH = 'dispatch';
 const NOTIFIERS: ReadonlySet<string> = new Set([
   'toast',
   'notify',
-  'alert',
   'showError',
   'addError',
   'reportError',
@@ -25,7 +25,6 @@ const NOTIFIERS: ReadonlySet<string> = new Set([
   'showToast',
   'showNotification',
   'enqueueSnackbar',
-  'dispatch',
 ]);
 
 function isFunctionNode(node: TSESTree.Node): node is FunctionNode {
@@ -94,8 +93,28 @@ function setsFailureState(argument: TSESTree.Node | undefined): boolean {
   );
 }
 
+function namesFailure(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.Literal) {
+    return typeof node.value === 'string' && FAILURE_STATE.test(node.value);
+  }
+  return node.type === AST_NODE_TYPES.Identifier && FAILURE_STATE.test(node.name);
+}
+
+function dispatchesFailure(call: TSESTree.CallExpression): boolean {
+  return call.arguments.some((argument) =>
+    [...depthFirst<object>(argument, objectChildren)].some(
+      (node) => isNode(node) && namesFailure(node),
+    ),
+  );
+}
+
 export function recordsFailureState(call: TSESTree.CallExpression): boolean {
   const { callee } = call;
+  const calleeName =
+    callee.type === AST_NODE_TYPES.MemberExpression ? propertyName(callee) : lastName(callee);
+  if (calleeName === DISPATCH) {
+    return dispatchesFailure(call);
+  }
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return (
       (STATE_SETTER.test(callee.name) && FAILURE_STATE.test(callee.name.slice(3))) ||
