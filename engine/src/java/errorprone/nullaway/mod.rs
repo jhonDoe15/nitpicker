@@ -528,6 +528,12 @@ impl<'a, 't> Flow<'a, 't> {
                 self.settle(store, target, NONNULL);
             }
         }
+        if self.carried(&call, &arguments).is_some() {
+            let (holds, fails) = self.sides(node, &store.clone());
+            let mut merged = Some(holds);
+            join(&mut merged, &fails);
+            *store = merged.unwrap_or_default();
+        }
         if (map_method(resolver, &call, "put", 2) || map_method(resolver, &call, "putIfAbsent", 2)) && arguments.len() == 2 {
             let value = self.value(arguments[1]);
             if let Some(path) = self.map_path(node, arguments[0]) {
@@ -561,6 +567,25 @@ impl<'a, 't> Flow<'a, 't> {
             return self.known_or(store, node, NULLABLE);
         }
         NONNULL
+    }
+
+    /// The last argument whose then and else stores a boolean call keeps as its own, as the Checker Framework's
+    /// flow passes a test's two stores on to the next step: none when the varargs array is built for the call.
+    fn carried(&self, call: &Call, arguments: &[Node<'t>]) -> Option<Node<'t>> {
+        if call.method.returns.name() != "boolean" {
+            return None;
+        }
+        let context = self.context;
+        let whole = || arguments.last().is_some_and(|last| whole_array(context, call, *last));
+        if contracts::packed(call, arguments.len(), whole) {
+            return None;
+        }
+        let last = unwrap(*arguments.last()?);
+        let test = match last.kind() {
+            "binary_expression" => last.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "==" | "!=")),
+            kind => matches!(kind, "instanceof_expression" | "method_invocation"),
+        };
+        test.then_some(last)
     }
 
     /// The arguments a contract clause fixes to non-null, with the side where it does; a cast has no access path.
@@ -617,6 +642,9 @@ impl<'a, 't> Flow<'a, 't> {
             "method_invocation" => {
                 let Some(call) = resolver.resolve_call(test) else { return (holds, fails) };
                 let arguments = Self::arguments(test);
+                if let Some(last) = self.carried(&call, &arguments) {
+                    (holds, fails) = self.sides(last, store);
+                }
                 for position in modelled(resolver, models::NULL_IMPLIES_TRUE_PARAMETERS, &call) {
                     if let Some(argument) = arguments.get(position) {
                         self.settle(&mut fails, *argument, NONNULL);
