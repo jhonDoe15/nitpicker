@@ -10,8 +10,12 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   sites with a message that names the allowed form.
 - The unsafe-any checks (`no-unsafe-member-access`, `no-unsafe-assignment`, `no-unsafe-call`,
   `no-unsafe-argument`, `no-unsafe-return`, `restrict-template-expressions` and
-  `restrict-plus-operands`) run on TypeScript files and JavaScript files covered by a project
-  tsconfig with `checkJs: true`, including inherited options and referenced projects. Untyped
+  `restrict-plus-operands`) and `no-unnecessary-condition` run on TypeScript files and JavaScript
+  files covered by a project tsconfig with `checkJs: true`, including inherited options and
+  referenced projects. Known difference from typescript-eslint, which runs `no-unnecessary-condition`
+  on every JavaScript file: in an unchecked file the types come from literals alone (a property
+  set to `null` is typed `null` although other code stores numbers in it), so the rule would call a
+  live check "always nullish". Untyped
   JavaScript in a TypeScript project is still reported by `javascript-in-typescript-project`.
   The JavaScript preset keeps its own type-checked policy.
 - A project that opts in with `tools.eslint.precedence` has its own `eslint.config.*` layered over these

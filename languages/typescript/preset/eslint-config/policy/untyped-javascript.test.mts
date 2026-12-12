@@ -10,6 +10,7 @@ import { createProject } from '../../../adapters/oxlint/test-support/oxlint-proj
 import { oxlintOptions } from '../../../adapters/oxlint/test-support/oxlint-runs.mts';
 import {
   UNSAFE_ANY_RULES,
+  UNTYPED_JAVASCRIPT_RULES,
   untypedJavascriptConfig,
   type JavascriptLayout,
 } from './untyped-javascript.mts';
@@ -104,18 +105,28 @@ function project(options: Readonly<Record<string, unknown>>): string {
   return root;
 }
 
-function located(root: string, results: unknown): string[] {
+function located(
+  root: string,
+  results: unknown,
+  rules: readonly string[] = UNSAFE_ANY_RULES,
+): string[] {
   return normalizeEslintResults({ value: results, projectRoot: root, analyzerName: 'eslint-lint' })
-    .filter(({ rule }) => UNSAFE_ANY_RULES.includes(rule))
+    .filter(({ rule }) => rules.includes(rule))
     .map(({ path: file }) => file);
 }
 
-async function eslintFiles(root: string): Promise<string[]> {
+async function eslintFiles(
+  root: string,
+  rules: readonly string[] = UNSAFE_ANY_RULES,
+): Promise<string[]> {
   const eslint = new ESLint({ cwd: root, overrideConfigFile: path.join(root, 'policy.mjs') });
-  return located(root, await eslint.lintFiles(PATTERNS));
+  return located(root, await eslint.lintFiles(PATTERNS), rules);
 }
 
-async function oxlintFiles(root: string): Promise<string[]> {
+async function oxlintFiles(
+  root: string,
+  rules: readonly string[] = UNSAFE_ANY_RULES,
+): Promise<string[]> {
   const results = await lintWithOxlint({
     options: oxlintOptions(root, PATTERNS),
     projectConfigPath: undefined,
@@ -126,7 +137,7 @@ async function oxlintFiles(root: string): Promise<string[]> {
     },
     runEslintCli: () => Promise.resolve([]),
   });
-  return located(root, results);
+  return located(root, results, rules);
 }
 
 describe('unsafe-any rules on JavaScript in a TypeScript project', () => {
@@ -216,6 +227,47 @@ describe('unsafe-any rules on JavaScript in a TypeScript project', () => {
   );
 });
 
+const NULL_STATE = [
+  'const state = { index: null };',
+  'export function next(i) {',
+  '  state.index = i;',
+  '}',
+  'export function read() {',
+  '  return (state.index ?? -1) + 1;',
+  '}',
+].join('\n');
+
+const TYPED_NULL_STATE = [
+  'const state = { index: null };',
+  'export function read(): number {',
+  '  return (state.index ?? -1) + 1;',
+  '}',
+].join('\n');
+
+describe('no-unnecessary-condition on JavaScript in a TypeScript project', () => {
+  const RULE = ['@typescript-eslint/no-unnecessary-condition'];
+
+  it('skips a literal-inferred value in unchecked JavaScript but reports the typed twin', async () => {
+    const root = project({ checkJs: false });
+    writeFileSync(path.join(root, 'src/state.mjs'), NULL_STATE);
+    writeFileSync(path.join(root, 'src/state.ts'), TYPED_NULL_STATE);
+    const [fromEslint, fromOxlint] = await Promise.all([
+      eslintFiles(root, RULE),
+      oxlintFiles(root, RULE),
+    ]);
+
+    expect(new Set(fromEslint)).toEqual(new Set(['src/state.ts']));
+    expect(new Set(fromOxlint)).toEqual(new Set(['src/state.ts']));
+  });
+
+  it('keeps reporting checked JavaScript', async () => {
+    const root = project({ checkJs: true });
+    writeFileSync(path.join(root, 'src/state.mjs'), TYPED_NULL_STATE.replace(': number', ''));
+
+    expect(new Set(await eslintFiles(root, RULE))).toEqual(new Set(['src/state.mjs']));
+  });
+});
+
 describe('untypedJavascriptConfig', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'nitpicker-untyped-config-'));
   roots.push(dir);
@@ -228,10 +280,10 @@ describe('untypedJavascriptConfig', () => {
     return untypedJavascriptConfig({ tsconfigFile: path.join(dir, 'tsconfig.json'), layout });
   }
 
-  it('turns the seven rules off for JavaScript files without checkJs', () => {
+  it('turns the type-driven rules off for JavaScript files without checkJs', () => {
     const entry = firstEntry(config({}));
 
-    expect(Object.keys(entry.rules ?? {}).sort()).toEqual([...UNSAFE_ANY_RULES].sort());
+    expect(Object.keys(entry.rules ?? {}).sort()).toEqual([...UNTYPED_JAVASCRIPT_RULES].sort());
     expect(new Set(Object.values(entry.rules ?? {}))).toEqual(new Set(['off']));
     expect(entry.files).toEqual(['**/*.{js,mjs,cjs,jsx}']);
   });
