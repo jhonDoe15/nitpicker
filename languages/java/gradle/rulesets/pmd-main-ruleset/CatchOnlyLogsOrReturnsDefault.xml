@@ -28,6 +28,13 @@
                                                 'setStatusCode', 'forStatus', 'forStatusAndDetail', 'fail')
                                  or starts-with(@MethodName, 'assert')])
      and empty(Block//MethodCall[pmd-java:matchesSig('java.lang.System#exit(int)')])
+     and empty(Block//MethodCall[@MethodName = 'exit'][*[1][self::TypeExpression or self::AmbiguousName[matches(@Name, '^[A-Z]')]]])
+     and empty(Block//MethodCall[@MethodName = 'halt'][*[1][self::MethodCall][@MethodName = 'getRuntime']])
+     and empty(Block//MethodCall[ancestor::CatchClause[1] is $catch][not($reports(.))]
+       [parent::ReturnStatement or (parent::ExpressionStatement and empty(*[not(self::ArgumentList or self::ThisExpression)]))]
+       [not(*[1][self::VariableAccess][@Name = $caught])]
+       [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|format|toString|equals|hashCode|name|ordinal|size|length|success|ok|just|completedFuture|noContent|fail)$|^(get|is|has)[A-Z]|^empty[A-Z]|[Dd]efault'))]
+       [not(matches(@MethodName, '^(assert|print|log|warn|info|debug|trace|error|report|record|ignore|swallow|track|count|increment|metric|audit|alert|notify|emit)'))])
      and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
      and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
      and empty(Block//VariableAccess[@Name = $caught]

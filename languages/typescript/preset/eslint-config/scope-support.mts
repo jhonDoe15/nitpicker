@@ -1,13 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
-import { fieldsOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
 import { codeExtensions } from '../layout.mts';
 import { projectConfigFile } from '../test-environment/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
-import { detectedMajor } from '../dependency-versions/detected-version.mts';
+import { detectedMajor, lowestPeerMajor } from '../dependency-versions/detected-version.mts';
 
 const REACT_PACKAGE = 'react';
 type Scope = 'react' | 'i18n' | 'icons';
@@ -208,8 +208,19 @@ export function isScopePackage(scope: Scope, name: string): boolean {
   return scopePackages[scope].includes(name);
 }
 
+function supportedPackageNames(projectRoot: string): string[] {
+  const manifest = readManifest(projectRoot);
+  return [
+    ...readDependencyNames(projectRoot),
+    ...Object.keys(fieldsOf(manifest['peerDependencies'])).filter(
+      (name) => fieldOf(fieldsOf(manifest['peerDependenciesMeta'])[name], 'optional') !== true,
+    ),
+    ...Object.keys(fieldsOf(manifest['optionalDependencies'])),
+  ];
+}
+
 export function scopePackage(projectRoot: string, scope: Scope): string | undefined {
-  return readDependencyNames(projectRoot).find((name) => scopePackages[scope].includes(name));
+  return supportedPackageNames(projectRoot).find((name) => scopePackages[scope].includes(name));
 }
 
 export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
@@ -219,7 +230,7 @@ export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
 export { detectedMajor as packageMajorOf };
 
 export function reactMajorOf(projectRoot: string): number | undefined {
-  return detectedMajor(projectRoot, REACT_PACKAGE);
+  return lowestPeerMajor(projectRoot, REACT_PACKAGE) ?? detectedMajor(projectRoot, REACT_PACKAGE);
 }
 
 export function isReactProject({

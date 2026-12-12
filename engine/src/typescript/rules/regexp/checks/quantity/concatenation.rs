@@ -4,7 +4,9 @@ use super::pairs::{Found, Pairs};
 use super::simplify::{can_simplify, replacement};
 use super::{cause, has_capturing_group, quoted};
 use crate::typescript::rules::regexp::ast::{Id, Kind};
+use crate::typescript::rules::regexp::automata::parser::Parser;
 use crate::typescript::rules::regexp::run::Run;
+use std::cell::RefCell;
 
 const RULE: &str = "regexp/optimal-quantifier-concatenation";
 
@@ -28,17 +30,18 @@ pub fn check(run: &mut Run) {
     let mut order = Vec::new();
     events(run, 0, &mut order);
     let mut simplified: Vec<Id> = Vec::new();
+    let parser = RefCell::new(Parser::new(run.pattern, run.flags));
     for (id, leaving) in order {
         match (run.pattern.node(id).kind, leaving) {
-            (Kind::Quantifier, false) => quantifier(run, id, &mut simplified),
+            (Kind::Quantifier, false) => quantifier(run, &parser, id, &mut simplified),
             (Kind::Alternative, true) => alternative(run, id, &simplified),
             _ => {}
         }
     }
 }
 
-fn quantifier(run: &mut Run, id: Id, simplified: &mut Vec<Id>) {
-    let Some(dependencies) = can_simplify(&run.analysis, id) else { return };
+fn quantifier(run: &mut Run, parser: &RefCell<Parser>, id: Id, simplified: &mut Vec<Id>) {
+    let Some(dependencies) = can_simplify(&run.analysis, parser, id) else { return };
     let stack = groups_around(run, id);
     let crosses = dependencies.iter().any(|at| groups_around(run, *at) != stack);
     let min = run.pattern.node(id).min;

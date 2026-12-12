@@ -15,9 +15,24 @@ const DEPENDENCIES_TOOL = 'dependencies';
 const UNUSED_RULE = 'unused-declared-dependency';
 const DEPENDENCIES_REPORT = 'dependencies.json';
 const WIRING_ONLY = /(?:^|-)starter(?:-|$)|(?:^|-)bom$|-platform$|-dependencies$/;
+const QUARKUS_GROUP = /^io\.quark(?:us|iverse)(?:\.|$)/u;
+const QUARKUS_EXTENSION_FILES = [
+  'META-INF/quarkus-extension.yaml',
+  'META-INF/quarkus-extension.properties',
+  'META-INF/quarkus-build-steps.list',
+];
 
-function isUnused(entry: Entry): boolean {
-  return (entry.archives ?? []).length > 0 && !entry.used && !WIRING_ONLY.test(entry.name);
+function isQuarkusWiring(entry: Entry, quarkusExtension: boolean): boolean {
+  return quarkusExtension && QUARKUS_GROUP.test(entry.group);
+}
+
+function isUnused(entry: Entry, quarkusExtension: boolean): boolean {
+  return (
+    (entry.archives ?? []).length > 0 &&
+    !entry.used &&
+    !WIRING_ONLY.test(entry.name) &&
+    !isQuarkusWiring(entry, quarkusExtension)
+  );
 }
 
 const ALTERNATIVES: Readonly<Record<Build, (entry: Entry) => string>> = {
@@ -53,7 +68,8 @@ export function dependencyFindings(report: DependencyReport): DependencyFinding[
   }
   const build = report.build ?? 'gradle';
   const buildFile = report.buildFile ?? (build === 'maven' ? 'pom.xml' : 'build.gradle');
-  const unused = (report.declared ?? []).filter((entry) => isUnused(entry));
+  const extension = report.quarkusExtension === true;
+  const unused = (report.declared ?? []).filter((entry) => isUnused(entry, extension));
   const byId = new Map(unused.map((entry) => [`${entry.group}:${entry.name}`, entry]));
   return [...byId.values()].map((entry) => unusedFinding(entry, { buildFile, build }));
 }
@@ -65,6 +81,9 @@ function withUsage(report: DependencyReport): DependencyReport {
   const names = referenced(report.classDirectories);
   return {
     ...report,
+    quarkusExtension: report.classDirectories.some((directory) =>
+      QUARKUS_EXTENSION_FILES.some((file) => existsSync(path.join(directory, file))),
+    ),
     declared: (report.declared ?? []).map((entry) => ({
       ...entry,
       used: (entry.archivePaths ?? []).some((archive) => archiveUsed(archive, names)),

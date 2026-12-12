@@ -4,6 +4,7 @@ pub mod cache;
 pub mod chars;
 pub mod first;
 pub mod lengths;
+pub mod reorder;
 pub mod sets;
 
 use super::ast::{Id, Kind, Look, Pattern};

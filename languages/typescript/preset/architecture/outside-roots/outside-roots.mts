@@ -31,11 +31,13 @@ export function outsideRootsRule({
   roots,
   excludePattern,
   generatedFilePattern,
+  gatedElsewhere,
 }: {
   readonly productionSource: { readonly path: string; readonly pathNot?: PathPattern };
   readonly roots: readonly string[];
   readonly excludePattern: string | undefined;
   readonly generatedFilePattern: string | undefined;
+  readonly gatedElsewhere?: string | undefined;
 }): OutsideRootsRule {
   const insideRoots = `^${rootPattern(roots)}`;
   return {
@@ -50,6 +52,7 @@ export function outsideRootsRule({
         generatedFilePattern,
         '\\.json$',
         excludePattern,
+        gatedElsewhere,
       ]
         .filter((pattern) => pattern !== undefined)
         .join('|'),

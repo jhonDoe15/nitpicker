@@ -1,0 +1,7761 @@
+[
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  105,
+  1,
+  "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  105,
+  40
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  108,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  108,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  117,
+  1,
+  "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  117,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  120,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  120,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  141,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  141,
+  38
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  145,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  145,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  149,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  149,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  55,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  55,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  57,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  57,
+  47
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  59,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  59,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/alt-text",
+  61,
+  1,
+  "Prefer alt=\"\" over a presentational role. First rule of aria is to not use aria if it can be achieved via native HTML.",
+  61,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-has-content",
+  119,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  119,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-has-content",
+  124,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  124,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-has-content",
+  96,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  96,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-is-valid",
+  119,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  119,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-is-valid",
+  124,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  124,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/anchor-is-valid",
+  96,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  96,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-activedescendant-has-tabindex",
+  26,
+  1,
+  "An element that manages focus with `aria-activedescendant` must have a tabindex",
+  26,
+  45
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-activedescendant-has-tabindex",
+  37,
+  1,
+  "An element that manages focus with `aria-activedescendant` must have a tabindex",
+  37,
+  44
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-props",
+  1,
+  6,
+  "aria-labeledby: This attribute is an invalid ARIA attribute. Did you mean to use aria-labelledby?",
+  1,
+  29
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-props",
+  5,
+  6,
+  "aria-: This attribute is an invalid ARIA attribute.",
+  5,
+  20
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-props",
+  7,
+  6,
+  "aria-skldjfaria-klajsd: This attribute is an invalid ARIA attribute.",
+  7,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-props",
+  79,
+  22,
+  "aria-chcked: This attribute is an invalid ARIA attribute. Did you mean to use aria-checked?",
+  79,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-props",
+  84,
+  22,
+  "aria-expandd: This attribute is an invalid ARIA attribute. Did you mean to use aria-expanded?",
+  84,
+  34
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  101,
+  26,
+  "The value for aria-relevant must be a list of one or more tokens from the following: additions,all,removals,text.",
+  101,
+  39
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  102,
+  21,
+  "The value for aria-orientation must be a single token from the following: vertical,undefined,horizontal.",
+  102,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  105,
+  21,
+  "The value for aria-describedby must be a list of strings that represent DOM element IDs (idlist)",
+  105,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  106,
+  27,
+  "The value for aria-owns must be a list of strings that represent DOM element IDs (idlist)",
+  106,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  110,
+  24,
+  "The value for aria-owns must be a list of strings that represent DOM element IDs (idlist)",
+  110,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  111,
+  22,
+  "The value for aria-relevant must be a list of one or more tokens from the following: additions,all,removals,text.",
+  111,
+  35
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  120,
+  16,
+  "The value for aria-controls must be a list of strings that represent DOM element IDs (idlist)",
+  120,
+  29
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  121,
+  26,
+  "The value for aria-describedby must be a list of strings that represent DOM element IDs (idlist)",
+  121,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  123,
+  21,
+  "The value for aria-relevant must be a list of one or more tokens from the following: additions,all,removals,text.",
+  123,
+  34
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  124,
+  13,
+  "The value for aria-describedby must be a list of strings that represent DOM element IDs (idlist)",
+  124,
+  29
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  16,
+  6,
+  "The value for aria-sort must be a single token from the following: ascending,descending,none,other.",
+  16,
+  15
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  17,
+  6,
+  "The value for aria-hidden must be a boolean.",
+  17,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  27,
+  6,
+  "The value for aria-level must be a integer.",
+  27,
+  27
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  28,
+  6,
+  "The value for aria-level must be a integer.",
+  28,
+  26
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  33,
+  6,
+  "The value for aria-sort must be a single token from the following: ascending,descending,none,other.",
+  33,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  34,
+  6,
+  "The value for aria-checked must be a boolean or the string \"mixed\".",
+  34,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  35,
+  6,
+  "The value for aria-valuemax must be a number.",
+  35,
+  24
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  80,
+  20,
+  "The value for aria-valuemax must be a number.",
+  80,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  87,
+  23,
+  "The value for aria-valuemax must be a number.",
+  87,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  87,
+  37,
+  "The value for aria-valuenow must be a number.",
+  87,
+  50
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  88,
+  23,
+  "The value for aria-valuemax must be a number.",
+  88,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  91,
+  23,
+  "The value for aria-valuemin must be a number.",
+  91,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  91,
+  37,
+  "The value for aria-valuenow must be a number.",
+  91,
+  50
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  93,
+  23,
+  "The value for aria-valuemax must be a number.",
+  93,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  93,
+  37,
+  "The value for aria-valuemin must be a number.",
+  93,
+  50
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  94,
+  20,
+  "The value for aria-valuemax must be a number.",
+  94,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  94,
+  34,
+  "The value for aria-valuemin must be a number.",
+  94,
+  47
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  95,
+  24,
+  "The value for aria-labelledby must be a list of strings that represent DOM element IDs (idlist)",
+  95,
+  39
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  97,
+  22,
+  "The value for aria-label must be a string.",
+  97,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-proptypes",
+  98,
+  21,
+  "The value for aria-setsize must be a integer.",
+  98,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  128,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  128,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  129,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  129,
+  20
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  136,
+  9,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  136,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  151,
+  9,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  151,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  164,
+  7,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  164,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  46,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  46,
+  31
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  47,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  47,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  48,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  48,
+  13
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  49,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  49,
+  17
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  50,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  50,
+  31
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  52,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  52,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  53,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  53,
+  16
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  54,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  54,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  55,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  55,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  57,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  57,
+  44
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  59,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  59,
+  34
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  60,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  60,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  64,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  64,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  65,
+  20,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  65,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  66,
+  10,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  66,
+  20
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  67,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  67,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  68,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  68,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  70,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  70,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-role",
+  74,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  74,
+  18
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/aria-unsupported-elements",
+  125,
+  1,
+  "This element does not support ARIA roles, states and properties. Try removing the prop 'aria-hidden'.",
+  125,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  100,
+  1,
+  "A control must be associated with a text label.",
+  100,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  101,
+  1,
+  "A control must be associated with a text label.",
+  101,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  106,
+  1,
+  "A control must be associated with a text label.",
+  106,
+  39
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  108,
+  1,
+  "A control must be associated with a text label.",
+  108,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  110,
+  1,
+  "A control must be associated with a text label.",
+  110,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  113,
+  1,
+  "A control must be associated with a text label.",
+  113,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  115,
+  1,
+  "A control must be associated with a text label.",
+  115,
+  39
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  116,
+  1,
+  "A control must be associated with a text label.",
+  116,
+  43
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  118,
+  1,
+  "A control must be associated with a text label.",
+  118,
+  40
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  119,
+  1,
+  "A control must be associated with a text label.",
+  119,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  120,
+  1,
+  "A control must be associated with a text label.",
+  120,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  121,
+  1,
+  "A control must be associated with a text label.",
+  121,
+  45
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  124,
+  1,
+  "A control must be associated with a text label.",
+  124,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  130,
+  1,
+  "A control must be associated with a text label.",
+  130,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  134,
+  1,
+  "A control must be associated with a text label.",
+  134,
+  31
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  150,
+  1,
+  "A control must be associated with a text label.",
+  150,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  151,
+  1,
+  "A control must be associated with a text label.",
+  151,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  152,
+  1,
+  "A control must be associated with a text label.",
+  152,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  166,
+  1,
+  "A control must be associated with a text label.",
+  166,
+  62
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  47,
+  1,
+  "A control must be associated with a text label.",
+  47,
+  20
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  69,
+  1,
+  "A control must be associated with a text label.",
+  69,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  77,
+  1,
+  "A control must be associated with a text label.",
+  77,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  79,
+  1,
+  "A control must be associated with a text label.",
+  79,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  80,
+  1,
+  "A control must be associated with a text label.",
+  80,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  81,
+  1,
+  "A control must be associated with a text label.",
+  81,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  84,
+  1,
+  "A control must be associated with a text label.",
+  84,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  87,
+  1,
+  "A control must be associated with a text label.",
+  87,
+  53
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  88,
+  1,
+  "A control must be associated with a text label.",
+  88,
+  39
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  91,
+  1,
+  "A control must be associated with a text label.",
+  91,
+  53
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  93,
+  1,
+  "A control must be associated with a text label.",
+  93,
+  53
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  94,
+  1,
+  "A control must be associated with a text label.",
+  94,
+  50
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/control-has-associated-label",
+  96,
+  1,
+  "A control must be associated with a text label.",
+  96,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/iframe-has-title",
+  167,
+  1,
+  "<iframe> elements must have a unique title property.",
+  167,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  99,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  99,
+  40
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  152,
+  9,
+  "Interactive elements should not be assigned non-interactive roles.",
+  152,
+  20
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  138,
+  1,
+  "The element select has an implicit role of listbox. Defining this explicitly is redundant and should be avoided.",
+  138,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  139,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  139,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  140,
+  1,
+  "The element ul has an implicit role of list. Defining this explicitly is redundant and should be avoided.",
+  140,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  141,
+  1,
+  "The element img has an implicit role of img. Defining this explicitly is redundant and should be avoided.",
+  141,
+  38
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  142,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  142,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  143,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  143,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  144,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  144,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  145,
+  1,
+  "The element img has an implicit role of img. Defining this explicitly is redundant and should be avoided.",
+  145,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  146,
+  1,
+  "The element select has an implicit role of listbox. Defining this explicitly is redundant and should be avoided.",
+  146,
+  35
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  147,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  147,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  148,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  148,
+  46
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  150,
+  1,
+  "The element button has an implicit role of button. Defining this explicitly is redundant and should be avoided.",
+  150,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  153,
+  1,
+  "The element ol has an implicit role of list. Defining this explicitly is redundant and should be avoided.",
+  153,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  155,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  155,
+  35
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  156,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  156,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  158,
+  1,
+  "The element select has an implicit role of listbox. Defining this explicitly is redundant and should be avoided.",
+  158,
+  35
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  160,
+  1,
+  "The element select has an implicit role of listbox. Defining this explicitly is redundant and should be avoided.",
+  160,
+  40
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  163,
+  1,
+  "The element select has an implicit role of combobox. Defining this explicitly is redundant and should be avoided.",
+  163,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  164,
+  1,
+  "The element body has an implicit role of document. Defining this explicitly is redundant and should be avoided.",
+  164,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/no-redundant-roles",
+  86,
+  1,
+  "The element input has an implicit role of checkbox. Defining this explicitly is redundant and should be avoided.",
+  86,
+  109
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  130,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  130,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  132,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  132,
+  26
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  134,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  134,
+  31
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  135,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  135,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  152,
+  1,
+  "Use <main> instead of the \"main\" role to ensure accessibility across all devices.",
+  152,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  154,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  154,
+  30
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  161,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  161,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  166,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  166,
+  62
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  168,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  168,
+  43
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  169,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  169,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  170,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  170,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  44,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  44,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  45,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  45,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  51,
+  1,
+  "Use <html> instead of the \"document\" role to ensure accessibility across all devices.",
+  51,
+  42
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  56,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  56,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  72,
+  1,
+  "Use <tr> instead of the \"row\" role to ensure accessibility across all devices.",
+  72,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  77,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  77,
+  33
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  78,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  78,
+  79
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  79,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  79,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  80,
+  1,
+  "Use <input type=\"range\"> instead of the \"slider\" role to ensure accessibility across all devices.",
+  80,
+  36
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  81,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  81,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  82,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  82,
+  88
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  83,
+  1,
+  "Use <h1>, <h2>, <h3>, <h4>, <h5>, or <h6> instead of the \"heading\" role to ensure accessibility across all devices.",
+  83,
+  38
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  84,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  84,
+  37
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  85,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  85,
+  58
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  90,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  90,
+  32
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  92,
+  1,
+  "Use <h1>, <h2>, <h3>, <h4>, <h5>, or <h6> instead of the \"heading\" role to ensure accessibility across all devices.",
+  92,
+  38
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  94,
+  1,
+  "Use <input type=\"range\"> instead of the \"slider\" role to ensure accessibility across all devices.",
+  94,
+  50
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  130,
+  7,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  130,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  133,
+  8,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  133,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  134,
+  6,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  134,
+  28
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  69,
+  6,
+  "Elements with the ARIA role \"switch\" must have the following attributes defined: aria-checked",
+  69,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  77,
+  6,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  77,
+  21
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  79,
+  6,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  79,
+  21
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  80,
+  6,
+  "Elements with the ARIA role \"slider\" must have the following attributes defined: aria-valuenow",
+  80,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  81,
+  6,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  81,
+  21
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  84,
+  6,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  84,
+  21
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  85,
+  7,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  85,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  87,
+  6,
+  "Elements with the ARIA role \"scrollbar\" must have the following attributes defined: aria-controls,aria-valuenow",
+  87,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  88,
+  6,
+  "Elements with the ARIA role \"scrollbar\" must have the following attributes defined: aria-controls,aria-valuenow",
+  88,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  91,
+  6,
+  "Elements with the ARIA role \"scrollbar\" must have the following attributes defined: aria-controls,aria-valuenow",
+  91,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  93,
+  6,
+  "Elements with the ARIA role \"scrollbar\" must have the following attributes defined: aria-controls,aria-valuenow",
+  93,
+  22
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  94,
+  6,
+  "Elements with the ARIA role \"slider\" must have the following attributes defined: aria-valuenow",
+  94,
+  19
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  103,
+  1,
+  "The attribute aria-expanded is not supported by the role dialog. This role is implicit on the element dialog.",
+  103,
+  25
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  104,
+  1,
+  "The attribute aria-checked is not supported by the role complementary. This role is implicit on the element aside.",
+  104,
+  23
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  112,
+  1,
+  "The attribute aria-expanded is not supported by the role listitem. This role is implicit on the element li.",
+  112,
+  21
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  118,
+  1,
+  "The attribute aria-selected is not supported by the role menuitemradio. This role is implicit on the element menuitem.",
+  118,
+  40
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  122,
+  1,
+  "The attribute aria-expanded is not supported by the role rowgroup. This role is implicit on the element tfoot.",
+  122,
+  24
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  165,
+  1,
+  "The attribute aria-checked is not supported by the role textbox. This role is implicit on the element input.",
+  165,
+  60
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  168,
+  1,
+  "The attribute aria-checked is not supported by the role button.",
+  168,
+  43
+ ],
+ [
+  "aria.tsx",
+  "jsx-a11y/role-supports-aria-props",
+  96,
+  1,
+  "The attribute aria-checked is not supported by the role link. This role is implicit on the element a.",
+  96,
+  28
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  1,
+  1,
+  "Embedded <object> elements must have alternative text by providing inner text, aria-label or aria-labelledby props.",
+  1,
+  11
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  10,
+  1,
+  "The aria-labelledby attribute must have a value. The alt attribute is preferred over aria-labelledby for images.",
+  10,
+  36
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  17,
+  1,
+  "The aria-labelledby attribute must have a value. The alt attribute is preferred over aria-labelledby for images.",
+  17,
+  27
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  18,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  18,
+  23
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  2,
+  1,
+  "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  2,
+  21
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  21,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  21,
+  37
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  25,
+  1,
+  "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  25,
+  37
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  30,
+  1,
+  "<input> elements with type=\"image\" must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  30,
+  39
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/alt-text",
+  6,
+  1,
+  "Invalid alt value for img. Use alt=\"\" for presentational images.",
+  6,
+  32
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  103,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  103,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  104,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  104,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  106,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  106,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  109,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  109,
+  28
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  110,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  110,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  112,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  112,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  113,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  113,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  115,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  115,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  116,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  116,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  117,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  117,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  119,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  119,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  121,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  121,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  122,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  122,
+  51
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  123,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  123,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  126,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  126,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  127,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  127,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  128,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  128,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  130,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  130,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-ambiguous-text",
+  131,
+  1,
+  "Ambiguous text within anchor. Screen reader users rely on link text for context; the words \"click here\", \"here\", \"link\", \"a link\", \"learn more\" are ambiguous and do not provide enough context.",
+  131,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  155,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  155,
+  34
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  157,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  157,
+  28
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  158,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  158,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  159,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  159,
+  38
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  160,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  160,
+  46
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  165,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  165,
+  47
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  166,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  166,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  170,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  170,
+  42
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  175,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  175,
+  37
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  176,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  176,
+  55
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  180,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  180,
+  21
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  182,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  182,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  183,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  183,
+  32
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  31,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  31,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-has-content",
+  43,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  43,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  102,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  102,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  103,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  103,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  104,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  104,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  106,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  106,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  107,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  107,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  108,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  108,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  109,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  109,
+  28
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  110,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  110,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  111,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  111,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  112,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  112,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  113,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  113,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  115,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  115,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  116,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  116,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  117,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  117,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  119,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  119,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  120,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  120,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  121,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  121,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  122,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  122,
+  51
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  123,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  123,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  125,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  125,
+  58
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  126,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  126,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  127,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  127,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  128,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  128,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  129,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  129,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  130,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  130,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  131,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  131,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  155,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  155,
+  34
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  158,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  158,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  159,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  159,
+  38
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  160,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  160,
+  46
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  165,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  165,
+  47
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  166,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  166,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  170,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  170,
+  42
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  175,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  175,
+  37
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  176,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  176,
+  55
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  180,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  180,
+  21
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  182,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  182,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  183,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  183,
+  32
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  31,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  31,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  32,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  32,
+  50
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  34,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  34,
+  26
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  36,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  36,
+  29
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  38,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  38,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  39,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  39,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  40,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  40,
+  43
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  41,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  41,
+  20
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  42,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  42,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  43,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  43,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/anchor-is-valid",
+  44,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  44,
+  4
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  158,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  158,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  160,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  160,
+  46
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  165,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  165,
+  47
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  166,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  166,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  170,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  170,
+  42
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  182,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  182,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/control-has-associated-label",
+  155,
+  1,
+  "A control must be associated with a text label.",
+  155,
+  34
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/control-has-associated-label",
+  157,
+  1,
+  "A control must be associated with a text label.",
+  157,
+  28
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/control-has-associated-label",
+  176,
+  1,
+  "A control must be associated with a text label.",
+  176,
+  55
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/control-has-associated-label",
+  183,
+  1,
+  "A control must be associated with a text label.",
+  183,
+  32
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/heading-has-content",
+  58,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  58,
+  5
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/heading-has-content",
+  62,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  62,
+  5
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/heading-has-content",
+  65,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  65,
+  5
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/html-has-lang",
+  133,
+  1,
+  "<html> elements must have the lang prop.",
+  133,
+  20
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/html-has-lang",
+  136,
+  1,
+  "<html> elements must have the lang prop.",
+  136,
+  9
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/html-has-lang",
+  137,
+  1,
+  "<html> elements must have the lang prop.",
+  137,
+  26
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  142,
+  1,
+  "<iframe> elements must have a unique title property.",
+  142,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  144,
+  1,
+  "<iframe> elements must have a unique title property.",
+  144,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  145,
+  1,
+  "<iframe> elements must have a unique title property.",
+  145,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  148,
+  1,
+  "<iframe> elements must have a unique title property.",
+  148,
+  24
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  149,
+  1,
+  "<iframe> elements must have a unique title property.",
+  149,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  150,
+  1,
+  "<iframe> elements must have a unique title property.",
+  150,
+  25
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  152,
+  1,
+  "<iframe> elements must have a unique title property.",
+  152,
+  29
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  153,
+  1,
+  "<iframe> elements must have a unique title property.",
+  153,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/iframe-has-title",
+  154,
+  1,
+  "<iframe> elements must have a unique title property.",
+  154,
+  20
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  74,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  74,
+  57
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  75,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  75,
+  55
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  77,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  77,
+  31
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  78,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  78,
+  31
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  79,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  79,
+  54
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  81,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  81,
+  57
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  82,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  82,
+  31
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  85,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  85,
+  55
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  87,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  87,
+  31
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  90,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  90,
+  54
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  92,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  92,
+  33
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  96,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  96,
+  22
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  98,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  98,
+  53
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/img-redundant-alt",
+  99,
+  1,
+  "Redundant alt attribute. Screen-readers already announce `img` tags as an image. You don’t need to use the words `image`, `photo,` or `picture` (or any specified custom words) in the alt prop.",
+  99,
+  36
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  189,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  189,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  192,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  192,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  199,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  199,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  203,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  203,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  205,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  205,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  208,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  208,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/media-has-caption",
+  211,
+  1,
+  "Media elements such as <audio> and <video> must have a <track> for captions.",
+  211,
+  8
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  158,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  158,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  160,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  160,
+  46
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  165,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  165,
+  47
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  166,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  166,
+  45
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  170,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  170,
+  42
+ ],
+ [
+  "content.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  182,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  182,
+  45
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/autocomplete-valid",
+  23,
+  1,
+  "the autocomplete attribute is incorrectly formatted",
+  23,
+  50
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/autocomplete-valid",
+  24,
+  1,
+  "the autocomplete attribute is incorrectly formatted",
+  24,
+  46
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/autocomplete-valid",
+  5,
+  1,
+  "the autocomplete attribute is incorrectly formatted",
+  5,
+  41
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/autocomplete-valid",
+  9,
+  1,
+  "the autocomplete attribute is incorrectly formatted",
+  9,
+  50
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  100,
+  1,
+  "A control must be associated with a text label.",
+  100,
+  9
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  125,
+  1,
+  "A control must be associated with a text label.",
+  125,
+  27
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  151,
+  1,
+  "A control must be associated with a text label.",
+  151,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  159,
+  1,
+  "A control must be associated with a text label.",
+  159,
+  25
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  163,
+  1,
+  "A control must be associated with a text label.",
+  163,
+  13
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  172,
+  1,
+  "A control must be associated with a text label.",
+  172,
+  9
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/control-has-associated-label",
+  91,
+  1,
+  "A control must be associated with a text label.",
+  91,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/heading-has-content",
+  106,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  106,
+  7
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/heading-has-content",
+  153,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  153,
+  7
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  26,
+  1,
+  "A form label must have accessible text.",
+  26,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  31,
+  1,
+  "A form label must have accessible text.",
+  31,
+  26
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  32,
+  1,
+  "A form label must have accessible text.",
+  32,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  37,
+  1,
+  "A form label must have accessible text.",
+  37,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  38,
+  1,
+  "A form label must have accessible text.",
+  38,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  39,
+  1,
+  "A form label must have accessible text.",
+  39,
+  26
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  42,
+  1,
+  "A form label must have accessible text.",
+  42,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  45,
+  6,
+  "A form label must either have a valid htmlFor attribute or a control as a descendant.",
+  45,
+  25
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  46,
+  1,
+  "A form label must have accessible text.",
+  46,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  48,
+  1,
+  "A form label must have accessible text.",
+  48,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  49,
+  1,
+  "A form label must have accessible text.",
+  49,
+  40
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  50,
+  6,
+  "A form label must have accessible text.",
+  50,
+  29
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  54,
+  1,
+  "A form label must have accessible text.",
+  54,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  56,
+  1,
+  "A form label must have accessible text.",
+  56,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  57,
+  1,
+  "A form label must either have a valid htmlFor attribute or a control as a descendant.",
+  57,
+  48
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  60,
+  6,
+  "A form label must have accessible text.",
+  60,
+  15
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  61,
+  1,
+  "A form label must have accessible text.",
+  61,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  65,
+  1,
+  "A form label must have accessible text.",
+  65,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  70,
+  1,
+  "A form label must have accessible text.",
+  70,
+  42
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  72,
+  1,
+  "A form label must either have a valid htmlFor attribute or a control as a descendant.",
+  72,
+  43
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  74,
+  1,
+  "A form label must have accessible text.",
+  74,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  76,
+  6,
+  "A form label must either have a valid htmlFor attribute or a control as a descendant.",
+  76,
+  13
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  77,
+  1,
+  "A form label must have accessible text.",
+  77,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/label-has-associated-control",
+  81,
+  1,
+  "A form label must either have a valid htmlFor attribute or a control as a descendant.",
+  81,
+  8
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  105,
+  1,
+  "Use <input type=\"number\"> instead of the \"spinbutton\" role to ensure accessibility across all devices.",
+  105,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  108,
+  1,
+  "Use <input type=\"number\"> instead of the \"spinbutton\" role to ensure accessibility across all devices.",
+  108,
+  44
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  109,
+  1,
+  "Use <hr> instead of the \"separator\" role to ensure accessibility across all devices.",
+  109,
+  25
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  111,
+  1,
+  "Use <math> instead of the \"math\" role to ensure accessibility across all devices.",
+  111,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  112,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  112,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  114,
+  1,
+  "Use <th scope=\"row\">, or <th scope=\"rowgroup\"> instead of the \"rowheader\" role to ensure accessibility across all devices.",
+  114,
+  48
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  115,
+  1,
+  "Use <input type=\"range\"> instead of the \"slider\" role to ensure accessibility across all devices.",
+  115,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  116,
+  1,
+  "Use <input list=...> instead of the \"searchbox\" role to ensure accessibility across all devices.",
+  116,
+  23
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  117,
+  1,
+  "Use <details>, <fieldset>, <optgroup>, or <address> instead of the \"group\" role to ensure accessibility across all devices.",
+  117,
+  21
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  118,
+  1,
+  "Use <input type=\"number\"> instead of the \"spinbutton\" role to ensure accessibility across all devices.",
+  118,
+  49
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  122,
+  1,
+  "Use <input type=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <textarea> instead of the \"textbox\" role to ensure accessibility across all devices.",
+  122,
+  21
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  125,
+  1,
+  "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices.",
+  125,
+  27
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  129,
+  1,
+  "Use <progress> instead of the \"progressbar\" role to ensure accessibility across all devices.",
+  129,
+  25
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  131,
+  1,
+  "Use <a href=...>, or <area href=...> instead of the \"link\" role to ensure accessibility across all devices.",
+  131,
+  18
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  133,
+  1,
+  "Use <option> instead of the \"option\" role to ensure accessibility across all devices.",
+  133,
+  45
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  134,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  134,
+  42
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  136,
+  1,
+  "Use <td> instead of the \"gridcell\" role to ensure accessibility across all devices.",
+  136,
+  42
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  138,
+  1,
+  "Use <input type=\"range\"> instead of the \"slider\" role to ensure accessibility across all devices.",
+  138,
+  40
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  142,
+  1,
+  "Use <tr> instead of the \"row\" role to ensure accessibility across all devices.",
+  142,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  143,
+  1,
+  "Use <input type=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <textarea> instead of the \"textbox\" role to ensure accessibility across all devices.",
+  143,
+  41
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  147,
+  1,
+  "Use <th scope=\"row\">, or <th scope=\"rowgroup\"> instead of the \"rowheader\" role to ensure accessibility across all devices.",
+  147,
+  23
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  151,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  151,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  157,
+  1,
+  "Use <h1>, <h2>, <h3>, <h4>, <h5>, or <h6> instead of the \"heading\" role to ensure accessibility across all devices.",
+  157,
+  23
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  159,
+  1,
+  "Use <input list=...> instead of the \"searchbox\" role to ensure accessibility across all devices.",
+  159,
+  25
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  160,
+  1,
+  "Use <html> instead of the \"document\" role to ensure accessibility across all devices.",
+  160,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  161,
+  1,
+  "Use <tbody>, <tfoot>, or <thead> instead of the \"rowgroup\" role to ensure accessibility across all devices.",
+  161,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  162,
+  1,
+  "Use <option> instead of the \"option\" role to ensure accessibility across all devices.",
+  162,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  164,
+  1,
+  "Use <dialog> instead of the \"dialog\" role to ensure accessibility across all devices.",
+  164,
+  22
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  166,
+  1,
+  "Use <footer> instead of the \"contentinfo\" role to ensure accessibility across all devices.",
+  166,
+  27
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  168,
+  1,
+  "Use <input type=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <textarea> instead of the \"textbox\" role to ensure accessibility across all devices.",
+  168,
+  46
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  171,
+  1,
+  "Use <th>, <th scope=\"col\">, or <th scope=\"colgroup\"> instead of the \"columnheader\" role to ensure accessibility across all devices.",
+  171,
+  51
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  85,
+  1,
+  "Use <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <select multiple=...> instead of the \"combobox\" role to ensure accessibility across all devices.",
+  85,
+  22
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  87,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  87,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  89,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  89,
+  24
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  94,
+  1,
+  "Use <td> instead of the \"cell\" role to ensure accessibility across all devices.",
+  94,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  115,
+  6,
+  "Elements with the ARIA role \"slider\" must have the following attributes defined: aria-valuenow",
+  115,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  133,
+  6,
+  "Elements with the ARIA role \"option\" must have the following attributes defined: aria-selected",
+  133,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  134,
+  6,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  134,
+  21
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  138,
+  6,
+  "Elements with the ARIA role \"slider\" must have the following attributes defined: aria-valuenow",
+  138,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  139,
+  6,
+  "Elements with the ARIA role \"switch\" must have the following attributes defined: aria-checked",
+  139,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  151,
+  6,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  151,
+  21
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  157,
+  6,
+  "Elements with the ARIA role \"heading\" must have the following attributes defined: aria-level",
+  157,
+  20
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  162,
+  6,
+  "Elements with the ARIA role \"option\" must have the following attributes defined: aria-selected",
+  162,
+  19
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  85,
+  6,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  85,
+  21
+ ],
+ [
+  "forms.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  98,
+  6,
+  "Elements with the ARIA role \"menuitemradio\" must have the following attributes defined: aria-checked",
+  98,
+  26
+ ],
+ [
+  "handback.tsx",
+  "!crash",
+  1,
+  1,
+  "TypeError: propValue.lastIndexOf is not a function\nOccurred while linting handback.tsx:1\nRule: \"jsx-a11y/prefer-tag-over-role\""
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/alt-text",
+  117,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  117,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/alt-text",
+  128,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  128,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/alt-text",
+  130,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  130,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/alt-text",
+  157,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  157,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  10,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  10,
+  62
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  116,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  116,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  123,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  123,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  138,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  138,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  140,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  140,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  152,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  152,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  16,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  16,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  180,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  180,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  30,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  30,
+  49
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-has-content",
+  84,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  84,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  116,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  116,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  123,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  123,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  138,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  138,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  140,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  140,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  152,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  152,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  16,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  16,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  180,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  180,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/anchor-is-valid",
+  84,
+  1,
+  "The href attribute is required for an anchor to be keyboard accessible. Provide a valid, navigable address as the href value. If you cannot provide an href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  84,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/aria-role",
+  165,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  165,
+  18
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/aria-role",
+  185,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  185,
+  19
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/aria-role",
+  235,
+  6,
+  "Elements with ARIA roles must use a valid, non-abstract ARIA role.",
+  235,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/aria-unsupported-elements",
+  112,
+  1,
+  "This element does not support ARIA roles, states and properties. Try removing the prop 'role'.",
+  112,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/aria-unsupported-elements",
+  99,
+  1,
+  "This element does not support ARIA roles, states and properties. Try removing the prop 'role'.",
+  99,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  1,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  1,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  12,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  12,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  14,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  14,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  16,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  16,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  161,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  161,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  162,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  162,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  165,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  165,
+  40
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  167,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  167,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  168,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  168,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  169,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  169,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  171,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  171,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  172,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  172,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  173,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  173,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  174,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  174,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  175,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  175,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  176,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  176,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  177,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  177,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  178,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  178,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  179,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  179,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  180,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  180,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  181,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  181,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  184,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  184,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  185,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  185,
+  41
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  186,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  186,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  187,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  187,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  19,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  19,
+  34
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  190,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  190,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  191,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  191,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  193,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  193,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  194,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  194,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  195,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  195,
+  41
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  198,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  198,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  199,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  199,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  201,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  201,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  202,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  202,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  203,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  203,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  204,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  204,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  205,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  205,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  21,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  21,
+  34
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  211,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  211,
+  59
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  215,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  215,
+  61
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  230,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  230,
+  41
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  235,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  235,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  237,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  237,
+  63
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  26,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  26,
+  48
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  29,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  29,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  31,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  31,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  34,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  34,
+  51
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  10,
+  1,
+  "A control must be associated with a text label.",
+  10,
+  62
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  100,
+  1,
+  "A control must be associated with a text label.",
+  100,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  102,
+  1,
+  "A control must be associated with a text label.",
+  102,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  105,
+  1,
+  "A control must be associated with a text label.",
+  105,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  106,
+  1,
+  "A control must be associated with a text label.",
+  106,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  108,
+  1,
+  "A control must be associated with a text label.",
+  108,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  109,
+  1,
+  "A control must be associated with a text label.",
+  109,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  112,
+  1,
+  "A control must be associated with a text label.",
+  112,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  114,
+  1,
+  "A control must be associated with a text label.",
+  114,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  120,
+  1,
+  "A control must be associated with a text label.",
+  120,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  121,
+  1,
+  "A control must be associated with a text label.",
+  121,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  123,
+  1,
+  "A control must be associated with a text label.",
+  123,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  125,
+  1,
+  "A control must be associated with a text label.",
+  125,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  127,
+  1,
+  "A control must be associated with a text label.",
+  127,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  128,
+  1,
+  "A control must be associated with a text label.",
+  128,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  130,
+  1,
+  "A control must be associated with a text label.",
+  130,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  131,
+  1,
+  "A control must be associated with a text label.",
+  131,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  133,
+  1,
+  "A control must be associated with a text label.",
+  133,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  136,
+  1,
+  "A control must be associated with a text label.",
+  136,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  137,
+  1,
+  "A control must be associated with a text label.",
+  137,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  140,
+  1,
+  "A control must be associated with a text label.",
+  140,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  147,
+  1,
+  "A control must be associated with a text label.",
+  147,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  151,
+  1,
+  "A control must be associated with a text label.",
+  151,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  154,
+  1,
+  "A control must be associated with a text label.",
+  154,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  155,
+  1,
+  "A control must be associated with a text label.",
+  155,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  156,
+  1,
+  "A control must be associated with a text label.",
+  156,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  199,
+  1,
+  "A control must be associated with a text label.",
+  199,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  205,
+  1,
+  "A control must be associated with a text label.",
+  205,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  28,
+  1,
+  "A control must be associated with a text label.",
+  28,
+  50
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  30,
+  1,
+  "A control must be associated with a text label.",
+  30,
+  49
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  4,
+  1,
+  "A control must be associated with a text label.",
+  4,
+  50
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  71,
+  1,
+  "A control must be associated with a text label.",
+  71,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  72,
+  1,
+  "A control must be associated with a text label.",
+  72,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  73,
+  1,
+  "A control must be associated with a text label.",
+  73,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  75,
+  1,
+  "A control must be associated with a text label.",
+  75,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  79,
+  1,
+  "A control must be associated with a text label.",
+  79,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  80,
+  1,
+  "A control must be associated with a text label.",
+  80,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  81,
+  1,
+  "A control must be associated with a text label.",
+  81,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  82,
+  1,
+  "A control must be associated with a text label.",
+  82,
+  19
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  83,
+  1,
+  "A control must be associated with a text label.",
+  83,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  86,
+  1,
+  "A control must be associated with a text label.",
+  86,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  89,
+  1,
+  "A control must be associated with a text label.",
+  89,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  91,
+  1,
+  "A control must be associated with a text label.",
+  91,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  93,
+  1,
+  "A control must be associated with a text label.",
+  93,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  94,
+  1,
+  "A control must be associated with a text label.",
+  94,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  96,
+  1,
+  "A control must be associated with a text label.",
+  96,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  97,
+  1,
+  "A control must be associated with a text label.",
+  97,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/control-has-associated-label",
+  99,
+  1,
+  "A control must be associated with a text label.",
+  99,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  109,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  109,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  137,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  137,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  143,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  143,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  147,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  147,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  148,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  148,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  155,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  155,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  156,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  156,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  158,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  158,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/heading-has-content",
+  177,
+  1,
+  "Headings must have content and the content must be accessible by a screen reader.",
+  177,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/interactive-supports-focus",
+  190,
+  1,
+  "Elements with the 'menu' interactive role must be focusable.",
+  190,
+  39,
+  null,
+  null,
+  [
+   [
+    "tabIndex=0",
+    [
+     6619,
+     6619,
+     " tabIndex={0}"
+    ],
+    null
+   ],
+   [
+    "tabIndex=-1",
+    [
+     6619,
+     6619,
+     " tabIndex={-1}"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/interactive-supports-focus",
+  199,
+  1,
+  "Elements with the 'checkbox' interactive role must be tabbable.",
+  199,
+  43,
+  null,
+  null,
+  [
+   [
+    "tabIndex=0",
+    [
+     6949,
+     6949,
+     " tabIndex={0}"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/interactive-supports-focus",
+  205,
+  1,
+  "Elements with the 'menuitem' interactive role must be focusable.",
+  205,
+  43,
+  null,
+  null,
+  [
+   [
+    "tabIndex=0",
+    [
+     7189,
+     7189,
+     " tabIndex={0}"
+    ],
+    null
+   ],
+   [
+    "tabIndex=-1",
+    [
+     7189,
+     7189,
+     " tabIndex={-1}"
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  209,
+  6,
+  "onMouseLeave must be accompanied by onBlur for accessibility.",
+  209,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  222,
+  6,
+  "onMouseEnter must be accompanied by onFocus for accessibility.",
+  222,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  234,
+  6,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  234,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  36,
+  6,
+  "onMouseOver must be accompanied by onFocus for accessibility.",
+  36,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  40,
+  29,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  40,
+  50
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  40,
+  6,
+  "onMouseOver must be accompanied by onFocus for accessibility.",
+  40,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  41,
+  6,
+  "onMouseOver must be accompanied by onFocus for accessibility.",
+  41,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  50,
+  6,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  50,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  53,
+  6,
+  "onMouseLeave must be accompanied by onBlur for accessibility.",
+  53,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  54,
+  6,
+  "onMouseOver must be accompanied by onFocus for accessibility.",
+  54,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  55,
+  6,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  55,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  59,
+  6,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  59,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  69,
+  6,
+  "onMouseOut must be accompanied by onBlur for accessibility.",
+  69,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/mouse-events-have-key-events",
+  70,
+  6,
+  "onMouseOver must be accompanied by onFocus for accessibility.",
+  70,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  103,
+  5,
+  "Interactive elements should not be assigned non-interactive roles.",
+  103,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  111,
+  21,
+  "Interactive elements should not be assigned non-interactive roles.",
+  111,
+  36
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  115,
+  20,
+  "Interactive elements should not be assigned non-interactive roles.",
+  115,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  73,
+  11,
+  "Interactive elements should not be assigned non-interactive roles.",
+  73,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  77,
+  24,
+  "Interactive elements should not be assigned non-interactive roles.",
+  77,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  85,
+  20,
+  "Interactive elements should not be assigned non-interactive roles.",
+  85,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  88,
+  30,
+  "Interactive elements should not be assigned non-interactive roles.",
+  88,
+  45
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  90,
+  22,
+  "Interactive elements should not be assigned non-interactive roles.",
+  90,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-interactive-element-to-noninteractive-role",
+  98,
+  22,
+  "Interactive elements should not be assigned non-interactive roles.",
+  98,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  1,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  1,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  166,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  166,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  167,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  167,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  168,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  168,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  169,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  169,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  170,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  170,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  171,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  171,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  174,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  174,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  175,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  175,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  176,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  176,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  177,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  177,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  179,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  179,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  181,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  181,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  186,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  186,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  187,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  187,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  191,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  191,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  194,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  194,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  195,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  195,
+  41
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  201,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  201,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  202,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  202,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  203,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  203,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  21,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  21,
+  34
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-interactions",
+  29,
+  1,
+  "Non-interactive elements should not be assigned mouse or keyboard event listeners.",
+  29,
+  32
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  108,
+  8,
+  "Non-interactive elements should not be assigned interactive roles.",
+  108,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  109,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  109,
+  18
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  121,
+  10,
+  "Non-interactive elements should not be assigned interactive roles.",
+  121,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  125,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  125,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  127,
+  8,
+  "Non-interactive elements should not be assigned interactive roles.",
+  127,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  128,
+  6,
+  "Non-interactive elements should not be assigned interactive roles.",
+  128,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  133,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  133,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  136,
+  6,
+  "Non-interactive elements should not be assigned interactive roles.",
+  136,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  137,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  137,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  147,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  147,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  151,
+  8,
+  "Non-interactive elements should not be assigned interactive roles.",
+  151,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  154,
+  6,
+  "Non-interactive elements should not be assigned interactive roles.",
+  154,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  155,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  155,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  156,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  156,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  72,
+  10,
+  "Non-interactive elements should not be assigned interactive roles.",
+  72,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  93,
+  7,
+  "Non-interactive elements should not be assigned interactive roles.",
+  93,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  94,
+  8,
+  "Non-interactive elements should not be assigned interactive roles.",
+  94,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  96,
+  5,
+  "Non-interactive elements should not be assigned interactive roles.",
+  96,
+  18
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role",
+  97,
+  8,
+  "Non-interactive elements should not be assigned interactive roles.",
+  97,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  138,
+  4,
+  "`tabIndex` should only be declared on interactive elements.",
+  138,
+  16
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  16,
+  4,
+  "`tabIndex` should only be declared on interactive elements.",
+  16,
+  16
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  84,
+  4,
+  "`tabIndex` should only be declared on interactive elements.",
+  84,
+  16
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-redundant-roles",
+  134,
+  1,
+  "The element li has an implicit role of listitem. Defining this explicitly is redundant and should be avoided.",
+  134,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-redundant-roles",
+  150,
+  1,
+  "The element ul has an implicit role of list. Defining this explicitly is redundant and should be avoided.",
+  150,
+  19
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  11,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  11,
+  45
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  12,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  12,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  14,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  14,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  16,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  16,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  161,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  161,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  162,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  162,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  17,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  17,
+  71
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  172,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  172,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  178,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  178,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  180,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  180,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  184,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  184,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  19,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  19,
+  34
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  193,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  193,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  198,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  198,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  204,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  204,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  218,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  218,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  23,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  23,
+  47
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  24,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  24,
+  46
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  241,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  241,
+  29
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  25,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  25,
+  58
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  26,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  26,
+  48
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  31,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  31,
+  31
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  32,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  32,
+  61
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  34,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  34,
+  51
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  6,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  6,
+  67
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  100,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  100,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  101,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  101,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  102,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  102,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  103,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  103,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  104,
+  1,
+  "Use <html> instead of the \"document\" role to ensure accessibility across all devices.",
+  104,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  105,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  105,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  106,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  106,
+  27
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  107,
+  1,
+  "Use <hr> instead of the \"separator\" role to ensure accessibility across all devices.",
+  107,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  108,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  108,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  109,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  109,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  110,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  110,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  111,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  111,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  112,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  112,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  114,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  114,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  115,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  115,
+  38
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  116,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  116,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  117,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  117,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  118,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  118,
+  28
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  119,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  119,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  122,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  122,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  123,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  123,
+  20
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  124,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  124,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  129,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  129,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  132,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  132,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  138,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  138,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  139,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  139,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  141,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  141,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  142,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  142,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  143,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  143,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  144,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  144,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  145,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  145,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  146,
+  1,
+  "Use <tr> instead of the \"row\" role to ensure accessibility across all devices.",
+  146,
+  18
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  148,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  148,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  149,
+  1,
+  "Use <img alt=...> instead of the \"presentation\" role to ensure accessibility across all devices.",
+  149,
+  33
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  152,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  152,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  157,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  157,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  158,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  158,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  159,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  159,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  160,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  160,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  166,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  166,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  170,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  170,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  174,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  174,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  181,
+  1,
+  "Use <math> instead of the \"math\" role to ensure accessibility across all devices.",
+  181,
+  39
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  182,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  182,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  192,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  192,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  196,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  196,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  197,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  197,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  199,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  199,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  200,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  200,
+  46
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  201,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  201,
+  43
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  203,
+  1,
+  "Use <hr> instead of the \"separator\" role to ensure accessibility across all devices.",
+  203,
+  44
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  215,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  215,
+  61
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  22,
+  1,
+  "Use <img alt=...> instead of the \"presentation\" role to ensure accessibility across all devices.",
+  22,
+  51
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  237,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  237,
+  63
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  71,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  71,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  72,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  72,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  73,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  73,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  74,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  74,
+  41
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  75,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  75,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  77,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  77,
+  42
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  78,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  78,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  79,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  79,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  80,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  80,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  81,
+  1,
+  "Use <td> instead of the \"gridcell\" role to ensure accessibility across all devices.",
+  81,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  84,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  84,
+  30
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  85,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  85,
+  33
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  88,
+  1,
+  "Use <li> instead of the \"listitem\" role to ensure accessibility across all devices.",
+  88,
+  48
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  89,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  89,
+  25
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  90,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  90,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  91,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  91,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  92,
+  1,
+  "Use <output> instead of the \"status\" role to ensure accessibility across all devices.",
+  92,
+  22
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  93,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  93,
+  23
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  94,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  94,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  95,
+  1,
+  "Use <img alt=...> instead of the \"presentation\" role to ensure accessibility across all devices.",
+  95,
+  34
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  96,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  96,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  97,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  97,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  98,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  98,
+  35
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  99,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  99,
+  24
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  199,
+  6,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  199,
+  21
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  83,
+  6,
+  "Elements with the ARIA role \"menuitemradio\" must have the following attributes defined: aria-checked",
+  83,
+  26
+ ],
+ [
+  "interactions.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  86,
+  6,
+  "Elements with the ARIA role \"scrollbar\" must have the following attributes defined: aria-controls,aria-valuenow",
+  86,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/alt-text",
+  122,
+  1,
+  "Each area of an image map must have a text alternative through the `alt`, `aria-label`, or `aria-labelledby` prop.",
+  122,
+  48
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/alt-text",
+  94,
+  1,
+  "img elements must have an alt prop, either with meaningful text, or an empty string for decorative images.",
+  94,
+  27
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-has-content",
+  100,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  100,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-has-content",
+  106,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  106,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-has-content",
+  121,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  121,
+  62
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-has-content",
+  92,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  92,
+  15
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-has-content",
+  98,
+  1,
+  "Anchors must have content and the content must be accessible by a screen reader.",
+  98,
+  34
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-is-valid",
+  100,
+  1,
+  "The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  100,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-is-valid",
+  106,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  106,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-is-valid",
+  117,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  117,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/anchor-is-valid",
+  126,
+  1,
+  "Anchor used as a button. Anchors are primarily expected to navigate. Use the button element instead. Learn more: https://github.com/es-tooling/eslint-plugin-jsx-a11y-x/blob/HEAD/docs/rules/anchor-is-valid.md",
+  126,
+  51
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/aria-activedescendant-has-tabindex",
+  88,
+  1,
+  "An element that manages focus with `aria-activedescendant` must have a tabindex",
+  88,
+  39
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  103,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  103,
+  57
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  104,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  104,
+  45
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  105,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  105,
+  59
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  106,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  106,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  107,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  107,
+  52
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  108,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  108,
+  62
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  109,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  109,
+  31
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  111,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  111,
+  46
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  114,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  114,
+  68
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  115,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  115,
+  45
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  120,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  120,
+  60
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  122,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  122,
+  48
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  124,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  124,
+  67
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  126,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  126,
+  51
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  127,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  127,
+  46
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  129,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  129,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  130,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  130,
+  58
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  55,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  55,
+  71
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  61,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  61,
+  76
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  66,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  66,
+  54
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  67,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  67,
+  59
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  71,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  71,
+  74
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  100,
+  1,
+  "A control must be associated with a text label.",
+  100,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  103,
+  1,
+  "A control must be associated with a text label.",
+  103,
+  57
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  105,
+  1,
+  "A control must be associated with a text label.",
+  105,
+  59
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  108,
+  1,
+  "A control must be associated with a text label.",
+  108,
+  62
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  110,
+  1,
+  "A control must be associated with a text label.",
+  110,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  114,
+  1,
+  "A control must be associated with a text label.",
+  114,
+  68
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  120,
+  1,
+  "A control must be associated with a text label.",
+  120,
+  60
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  121,
+  1,
+  "A control must be associated with a text label.",
+  121,
+  62
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  124,
+  1,
+  "A control must be associated with a text label.",
+  124,
+  67
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  129,
+  1,
+  "A control must be associated with a text label.",
+  129,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  130,
+  1,
+  "A control must be associated with a text label.",
+  130,
+  58
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  37,
+  1,
+  "A control must be associated with a text label.",
+  37,
+  13
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  38,
+  1,
+  "A control must be associated with a text label.",
+  38,
+  19
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  41,
+  1,
+  "A control must be associated with a text label.",
+  41,
+  19
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  56,
+  1,
+  "A control must be associated with a text label.",
+  56,
+  24
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  62,
+  1,
+  "A control must be associated with a text label.",
+  62,
+  24
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  72,
+  1,
+  "A control must be associated with a text label.",
+  72,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/control-has-associated-label",
+  92,
+  1,
+  "A control must be associated with a text label.",
+  92,
+  15
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  42,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  42,
+  47
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  43,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  43,
+  48
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  44,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  44,
+  30
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  46,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  46,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  47,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  47,
+  24
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  48,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  48,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  49,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  49,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  51,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  51,
+  33
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  52,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  52,
+  27
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  53,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  53,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-access-key",
+  54,
+  1,
+  "No access key attribute allowed. Inconsistencies between keyboard shortcuts and keyboard commands used by screen readers and keyboard-only users create a11y complications.",
+  54,
+  37
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  90,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  90,
+  36
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  93,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  93,
+  32
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  95,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  95,
+  29
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  96,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  96,
+  30
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  98,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  98,
+  34
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-aria-hidden-on-focusable",
+  99,
+  1,
+  "aria-hidden=\"true\" must not be set on focusable elements.",
+  99,
+  40
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  20,
+  6,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  20,
+  15
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  22,
+  8,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  22,
+  17
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  23,
+  6,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  23,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  26,
+  6,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  26,
+  27
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  27,
+  6,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  27,
+  15
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  28,
+  6,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  28,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-autofocus",
+  30,
+  9,
+  "The autoFocus prop should not be enabled, as it can reduce usability and accessibility for users.",
+  30,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-distracting-elements",
+  132,
+  1,
+  "Do not use <blink> elements as they can create visual accessibility issues and are deprecated.",
+  132,
+  26
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-distracting-elements",
+  133,
+  1,
+  "Do not use <blink> elements as they can create visual accessibility issues and are deprecated.",
+  133,
+  10
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-distracting-elements",
+  134,
+  1,
+  "Do not use <blink> elements as they can create visual accessibility issues and are deprecated.",
+  134,
+  21
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-distracting-elements",
+  136,
+  1,
+  "Do not use <marquee> elements as they can create visual accessibility issues and are deprecated.",
+  136,
+  29
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-distracting-elements",
+  140,
+  1,
+  "Do not use <marquee> elements as they can create visual accessibility issues and are deprecated.",
+  140,
+  23
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  104,
+  32,
+  "`tabIndex` should only be declared on interactive elements.",
+  104,
+  44
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  11,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  11,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  115,
+  32,
+  "`tabIndex` should only be declared on interactive elements.",
+  115,
+  44
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  13,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  13,
+  20
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  16,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  16,
+  20
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  2,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  2,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  58,
+  10,
+  "`tabIndex` should only be declared on interactive elements.",
+  58,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  6,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  6,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  65,
+  10,
+  "`tabIndex` should only be declared on interactive elements.",
+  65,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  70,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  70,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  73,
+  21,
+  "`tabIndex` should only be declared on interactive elements.",
+  73,
+  33
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  74,
+  37,
+  "`tabIndex` should only be declared on interactive elements.",
+  74,
+  49
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  78,
+  6,
+  "`tabIndex` should only be declared on interactive elements.",
+  78,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  84,
+  37,
+  "`tabIndex` should only be declared on interactive elements.",
+  84,
+  49
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  85,
+  37,
+  "`tabIndex` should only be declared on interactive elements.",
+  85,
+  49
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  90,
+  4,
+  "`tabIndex` should only be declared on interactive elements.",
+  90,
+  16
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-noninteractive-tabindex",
+  99,
+  25,
+  "`tabIndex` should only be declared on interactive elements.",
+  99,
+  37
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  104,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  104,
+  45
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  106,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  106,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  107,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  107,
+  52
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  109,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  109,
+  31
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  111,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  111,
+  46
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  115,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  115,
+  45
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  122,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  122,
+  48
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  126,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  126,
+  51
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  127,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  127,
+  46
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  103,
+  1,
+  "Use <input type=\"radio\"> instead of the \"radio\" role to ensure accessibility across all devices.",
+  103,
+  57
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  105,
+  1,
+  "Use <input type=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <textarea> instead of the \"textbox\" role to ensure accessibility across all devices.",
+  105,
+  59
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  108,
+  1,
+  "Use <input type=\"number\"> instead of the \"spinbutton\" role to ensure accessibility across all devices.",
+  108,
+  62
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  116,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  116,
+  58
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  120,
+  1,
+  "Use <input type=\"checkbox\"> instead of the \"checkbox\" role to ensure accessibility across all devices.",
+  120,
+  60
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  124,
+  1,
+  "Use <input type=...>, <input list=...>, <input list=...>, <input list=...>, <input list=...>, or <textarea> instead of the \"textbox\" role to ensure accessibility across all devices.",
+  124,
+  67
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  129,
+  1,
+  "Use <a href=...>, or <area href=...> instead of the \"link\" role to ensure accessibility across all devices.",
+  129,
+  56
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  130,
+  1,
+  "Use <option> instead of the \"option\" role to ensure accessibility across all devices.",
+  130,
+  58
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  61,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  61,
+  76
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  63,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  63,
+  37
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  71,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  71,
+  74
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  72,
+  1,
+  "Use <input type=\"button\">, <input type=\"image\">, <input type=\"reset\">, <input type=\"submit\">, or <button> instead of the \"button\" role to ensure accessibility across all devices.",
+  72,
+  35
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  73,
+  1,
+  "Use <article> instead of the \"article\" role to ensure accessibility across all devices.",
+  73,
+  36
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  103,
+  6,
+  "Elements with the ARIA role \"radio\" must have the following attributes defined: aria-checked",
+  103,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  114,
+  6,
+  "Elements with the ARIA role \"menuitemcheckbox\" must have the following attributes defined: aria-checked",
+  114,
+  29
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  120,
+  6,
+  "Elements with the ARIA role \"checkbox\" must have the following attributes defined: aria-checked",
+  120,
+  21
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  130,
+  6,
+  "Elements with the ARIA role \"option\" must have the following attributes defined: aria-selected",
+  130,
+  19
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/role-has-required-aria-props",
+  131,
+  31,
+  "Elements with the ARIA role \"combobox\" must have the following attributes defined: aria-controls,aria-expanded",
+  131,
+  46
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/scope",
+  39,
+  6,
+  "The scope prop can only be used on <th> elements.",
+  39,
+  11
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  11,
+  6,
+  "Avoid positive integer values for tabIndex.",
+  11,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  13,
+  6,
+  "Avoid positive integer values for tabIndex.",
+  13,
+  20
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  15,
+  6,
+  "Avoid positive integer values for tabIndex.",
+  15,
+  22
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  16,
+  6,
+  "Avoid positive integer values for tabIndex.",
+  16,
+  20
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  6,
+  6,
+  "Avoid positive integer values for tabIndex.",
+  6,
+  18
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  74,
+  37,
+  "Avoid positive integer values for tabIndex.",
+  74,
+  49
+ ],
+ [
+  "tabbing.tsx",
+  "jsx-a11y/tabindex-no-positive",
+  86,
+  39,
+  "Avoid positive integer values for tabIndex.",
+  86,
+  51
+ ]
+]

@@ -12,13 +12,12 @@ import {
   readLayout,
   typecheckEngine,
 } from '../typed/head-policy.mts';
-import { policyTestRunner } from '../../preset/test-runner/policy-runner.mts';
-import {
-  isUntypedRunnerGlobal,
-  missingRunnerTypes,
-} from '../../preset/test-runner/vocabulary/runner-types.mts';
 import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
-import { type Finding, isProjectFile, projectFile, hash, policyFile } from './shared.mts';
+import { type Finding, projectFile, hash, policyFile } from './shared.mts';
+import {
+  diagnosticFilter,
+  isReportedDiagnostic,
+} from '../typecheck/reported/diagnostic-filter.mts';
 import {
   type LinkedPolicyFile,
   linkPolicyFile,
@@ -32,6 +31,7 @@ import {
   projectTypeScript,
 } from '../typecheck/typescript-program.mts';
 import { withAssetImportHint } from '../typecheck/asset-import-hint.mts';
+import { withoutDependentDiagnostics } from '../typecheck/dependent-diagnostics.mts';
 import { configuredCompiler } from '../typed-engine/compiler-binary.mts';
 import {
   type ProgramFileLists,
@@ -41,6 +41,7 @@ import {
 } from '../typecheck/context-only/context-only-files.mts';
 
 export { contextOnlyFiles } from '../typecheck/context-only/context-only-files.mts';
+export { isReportedDiagnostic } from '../typecheck/reported/diagnostic-filter.mts';
 
 const SCOPED_CONFIG = '.nitpicker-diff-typecheck-scoped.json';
 
@@ -51,24 +52,6 @@ type TypeScriptDiagnostics = {
   readonly configRelativePath: string;
   readonly ts: typeof TypeScript;
 };
-
-type DiagnosticFilter = {
-  readonly layout: Pick<ReturnType<typeof readLayout>, 'isExcluded' | 'isTestFile'>;
-  readonly contextOnly: ReadonlySet<string>;
-  readonly projectRoot: string;
-  readonly runner: string;
-  readonly untyped: boolean;
-};
-
-function diagnosticFilter(
-  contextOnly: ReadonlySet<string>,
-  projectRoot: string,
-  layout: DiagnosticFilter['layout'],
-): DiagnosticFilter {
-  const runner = policyTestRunner(readHeadPolicy(), projectRoot);
-  const untyped = missingRunnerTypes(runner, projectRoot) !== undefined;
-  return { layout, contextOnly, projectRoot, runner, untyped };
-}
 
 function scopedConfig(
   targetPath: string,
@@ -91,24 +74,6 @@ function scopedConfig(
       rmSync(scopedPath, { force: true });
     },
   };
-}
-
-export function isReportedDiagnostic(
-  diagnostic: TypeScript.Diagnostic,
-  filter: DiagnosticFilter,
-): boolean {
-  if (diagnostic.file === undefined) {
-    return true;
-  }
-  if (!isProjectFile(filter.projectRoot, diagnostic.file.fileName)) {
-    return false;
-  }
-  const file = projectFile(filter.projectRoot, diagnostic.file.fileName);
-  const untypedGlobal =
-    filter.untyped &&
-    filter.layout.isTestFile(file) &&
-    isUntypedRunnerGlobal(diagnostic, filter.runner);
-  return !(filter.layout.isExcluded(file) || filter.contextOnly.has(file) || untypedGlobal);
 }
 
 type TypecheckRun = {
@@ -158,7 +123,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
     });
     const contextOnly = contextOnlyFor({ roots, files, targetPath, projectRoot, layout, ts });
     const filter = diagnosticFilter(contextOnly, projectRoot, layout);
-    return diagnostics
+    return withoutDependentDiagnostics(diagnostics)
       .map((diagnostic) => withProjectConfigFile(diagnostic, targetPath, options))
       .filter((diagnostic) => isReportedDiagnostic(diagnostic, filter));
   } finally {

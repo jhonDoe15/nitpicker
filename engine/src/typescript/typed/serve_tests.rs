@@ -94,3 +94,47 @@ fn a_forwarded_call_reads_one_answer_and_fails_on_none() {
 fn a_call_runs_alone_when_nothing_listens() {
     assert!(connect("/nonexistent/nitpicker-typed-server").is_err());
 }
+
+fn installed_compiler() -> Option<PathBuf> {
+    let named = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER").map(PathBuf::from);
+    let package = "../node_modules/@typescript/typescript-linux-x64";
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join(package).join("lib/tsc");
+    named.or(Some(installed)).filter(|path| path.is_file())
+}
+
+fn project_with(folder: &Path, source: &str) -> String {
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(folder.join("a.ts"), source).unwrap();
+    let config = r#"{"compilerOptions":{"strict":true,"noEmit":true},"files":["a.ts"]}"#;
+    std::fs::write(folder.join("tsconfig.json"), config).unwrap();
+    folder.join("tsconfig.json").to_string_lossy().to_string()
+}
+
+fn remembered(server: &Server) -> usize {
+    server.references.remembered()
+}
+
+#[test]
+fn the_server_forgets_the_symbols_of_the_project_before() {
+    let Some(compiler) = installed_compiler() else {
+        eprintln!("skipped: no TypeScript 7 compiler installed");
+        return;
+    };
+    let folder = std::env::temp_dir().join(format!("nitpicker-serve-forget-{}", std::process::id()));
+    let mut kept = None;
+    for (name, source) in [("one", "export const first = 1;\n"), ("two", "export const second = 2;\n")] {
+        let project = project_with(&folder.join(name), source);
+        let mut session = session_for(&compiler, &project, &mut kept).expect("types");
+        assert_eq!(remembered(&session.server), 0, "{name}: loading forgets the project before");
+        let file = session.files.iter().find(|file| file.ends_with("/a.ts")).cloned().expect("a.ts");
+        let found = session.server.symbols_at_positions(&session.project, &file, &[13]).expect("symbols");
+        assert!(found[0].is_some(), "{name}");
+        assert!(remembered(&session.server) > 0);
+        let version = session.version.clone();
+        kept = Some(Kept { compiler: compiler.clone(), version, server: session.into_server() });
+    }
+    let session = session_for(&compiler, &project_with(&folder.join("one"), "export const first = 1;\n"), &mut kept);
+    let session = session.expect("types");
+    assert_eq!(remembered(&Kept::of(&compiler, session).server), 0, "a kept server holds no symbols");
+    let _ = std::fs::remove_dir_all(folder);
+}

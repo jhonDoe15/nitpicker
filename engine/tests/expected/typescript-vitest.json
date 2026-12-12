@@ -1,0 +1,344 @@
+[
+ [
+  "expects.test.ts",
+  "vitest/no-conditional-expect",
+  35,
+  55,
+  "Avoid calling `expect` inside conditional statements",
+  35,
+  98
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  10,
+  13,
+  "Matchers must be called to assert",
+  10,
+  17
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  11,
+  13,
+  "Expect must have a corresponding matcher call",
+  11,
+  16
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  12,
+  3,
+  "Expect has an unknown modifier",
+  12,
+  28
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  13,
+  3,
+  "Expect has an unknown modifier",
+  13,
+  37
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  14,
+  3,
+  "Expect has an unknown modifier",
+  14,
+  24
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  15,
+  3,
+  "Async assertions must be awaited or returned",
+  15,
+  46
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  17,
+  3,
+  "Promises which return async assertions must be awaited or returned",
+  17,
+  106
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  19,
+  3,
+  "Async assertions must be awaited or returned",
+  19,
+  61
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  20,
+  19,
+  "Async assertions must be awaited or returned",
+  20,
+  63
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  24,
+  3,
+  "Expect has an unknown modifier",
+  24,
+  50
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  25,
+  19,
+  "Matchers must be called to assert",
+  25,
+  29
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  4,
+  3,
+  "Expect must have a corresponding matcher call",
+  4,
+  11
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  7,
+  16,
+  "Expect takes at most 2 arguments",
+  7,
+  18
+ ],
+ [
+  "expects.test.ts",
+  "vitest/valid-expect",
+  9,
+  3,
+  "Expect must have a corresponding matcher call",
+  9,
+  12
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/expect-expect",
+  12,
+  1,
+  "Test has no assertions",
+  12,
+  5
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/expect-expect",
+  16,
+  1,
+  "Test has no assertions",
+  16,
+  5
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/expect-expect",
+  33,
+  3,
+  "Test has no assertions",
+  33,
+  7
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/expect-expect",
+  34,
+  3,
+  "Test has no assertions",
+  34,
+  7
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/expect-expect",
+  4,
+  3,
+  "Test has no assertions",
+  4,
+  8
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/no-identical-title",
+  27,
+  3,
+  "Test is used multiple times in the same describe(suite) block",
+  29,
+  5
+ ],
+ [
+  "scopes.test.ts",
+  "vitest/no-identical-title",
+  34,
+  3,
+  "Test is used multiple times in the same describe(suite) block",
+  34,
+  24
+ ],
+ [
+  "structure.test.ts",
+  "vitest/expect-expect",
+  15,
+  3,
+  "Test has no assertions",
+  15,
+  11
+ ],
+ [
+  "structure.test.ts",
+  "vitest/expect-expect",
+  36,
+  1,
+  "Test has no assertions",
+  36,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "vitest/expect-expect",
+  37,
+  1,
+  "Test has no assertions",
+  37,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "vitest/expect-expect",
+  7,
+  3,
+  "Test has no assertions",
+  7,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  42,
+  7,
+  "Avoid calling `expect` inside conditional statements",
+  42,
+  24
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  44,
+  40,
+  "Avoid calling `expect` inside conditional statements",
+  44,
+  57
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  47,
+  9,
+  "Avoid calling `expect` inside conditional statements",
+  47,
+  32
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  53,
+  7,
+  "Avoid calling `expect` inside conditional statements",
+  53,
+  42
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  57,
+  59,
+  "Avoid calling `expect` inside conditional statements",
+  57,
+  86
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  62,
+  7,
+  "Avoid calling `expect` inside conditional statements",
+  62,
+  24
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-expect",
+  70,
+  7,
+  "Avoid calling `expect` inside conditional statements",
+  70,
+  32
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-in-test",
+  41,
+  5,
+  "Remove conditional tests",
+  43,
+  6
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-in-test",
+  61,
+  5,
+  "Remove conditional tests",
+  63,
+  6
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-conditional-in-test",
+  69,
+  5,
+  "Remove conditional tests",
+  71,
+  6
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-identical-title",
+  10,
+  3,
+  "Test is used multiple times in the same describe(suite) block",
+  12,
+  5
+ ],
+ [
+  "structure.test.ts",
+  "vitest/no-identical-title",
+  23,
+  3,
+  "Describe is used multiple times in the same describe(suite) block",
+  23,
+  32
+ ]
+]

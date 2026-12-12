@@ -232,7 +232,8 @@ public final class StructureMetrics {
               tree.getParameters().size(),
               "\"parameterTypes\":"
                   + parameterTypes(tree, typeVariables(tree))
-                  + (isPrivateEmptyConstructor(tree) ? ",\"privateEmptyConstructor\":true" : "")));
+                  + (isPrivateEmptyConstructor(tree) ? ",\"privateEmptyConstructor\":true" : "")
+                  + (isOverride(tree) ? ",\"override\":true" : "")));
     }
 
     private void add(Tree node, Metrics metrics) {
@@ -429,6 +430,12 @@ public final class StructureMetrics {
     Map<String, TypeParameterTree> outer = new HashMap<>(variables);
     outer.remove(variable.getName().toString());
     return variable.getBounds().isEmpty() ? "Object" : erasedName(variable.getBounds().get(0), outer);
+  }
+
+  private static boolean isOverride(MethodTree tree) {
+    return tree.getModifiers().getAnnotations().stream()
+        .map(annotation -> annotation.getAnnotationType().toString())
+        .anyMatch(name -> name.equals("Override") || name.equals("java.lang.Override"));
   }
 
   private static boolean isPrivateEmptyConstructor(MethodTree tree) {

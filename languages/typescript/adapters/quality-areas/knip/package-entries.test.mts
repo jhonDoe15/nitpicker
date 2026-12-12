@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -39,7 +40,11 @@ function project(files: Readonly<Record<string, unknown>>) {
   return root;
 }
 
-function unusedFiles(root: string, layout: { sourceRoots: string[] } = { sourceRoots: ['src'] }) {
+function unusedFiles(
+  root: string,
+  layout: { sourceRoots: string[] } = { sourceRoots: ['src'] },
+  rules: readonly string[] = ['files'],
+) {
   const policyFile = path.join(root, '.nitpicker-test-policy.json');
   writeFileSync(
     policyFile,
@@ -62,8 +67,8 @@ function unusedFiles(root: string, layout: { sourceRoots: string[] } = { sourceR
     mutationScope: undefined,
     environment: {},
   })
-    .filter(({ rule }) => rule === 'files')
-    .map(({ path: file }) => file)
+    .filter(({ rule }) => rules.includes(rule))
+    .map(({ rule, path: file }) => (rules.length === 1 ? file : `${rule} ${file}`))
     .toSorted(compareText);
 }
 
@@ -165,5 +170,160 @@ describe('published entries built with an outDir and rootDir', () => {
       'lib-src/a.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib-src/deep/b.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
+  });
+});
+
+describe('tests, stories, mocks and fixtures', () => {
+  it('are entries or skipped, so only code nothing reaches is reported', () => {
+    const root = project({
+      'package.json': { name: 'app', type: 'module', private: true },
+      'src/main.ts': "export const main = 'main';\n",
+      'src/format.ts': 'export const format = (value: number) => String(value);\n',
+      'src/format.test.ts': "import { format } from './format';\nformat(1);\n",
+      'src/Button.tsx': 'export const Button = () => null;\n',
+      'src/Button.stories.tsx': "import { Button } from './Button';\nexport default { Button };\n",
+      'src/__mocks__/api.ts': "import { format } from '../format';\nexport const api = format;\n",
+      'src/__fixtures__/data.ts': "export const data = 'data';\n",
+      'src/old.ts': "export const old = 'old';\n",
+    });
+
+    expect(unusedFiles(root)).toEqual(['src/old.ts']);
+  });
+});
+
+describe('application entries', () => {
+  it('come from a bundler config and the conventional entry names', () => {
+    const root = project({
+      'package.json': { name: 'web', type: 'module', private: true },
+      'webpack.config.js': [
+        "const path = require('path');",
+        'module.exports = {',
+        "  entry: { app: ['./src/root.tsx'], admin: path.resolve(__dirname, 'src/admin') },",
+        "  plugins: [new HtmlPlugin({ template: './src/index.html' })],",
+        '};',
+        '',
+      ].join('\n'),
+      'src/root.tsx': "import { Panel } from './Panel';\nexport default Panel;\n",
+      'src/Panel.tsx': 'export const Panel = () => null;\n',
+      'src/admin/index.ts': "export const admin = 'admin';\n",
+      'src/Orphan.tsx': 'export const Orphan = () => null;\n',
+      'src/Orphan.test.tsx': "import { Orphan } from './Orphan';\nOrphan();\n",
+      'src/unused.ts': "export const unused = 'unused';\n",
+    });
+
+    expect(unusedFiles(root, { sourceRoots: ['src'] }, ['files', 'test-only-export'])).toEqual([
+      'files src/unused.ts',
+      'test-only-export src/Orphan.tsx',
+    ]);
+  });
+
+  it('take a conventional src/index file when no bundler config names it', () => {
+    const root = project({
+      'package.json': { name: 'web', type: 'module', private: true },
+      'src/index.tsx': "import { App } from './App';\nexport default App;\n",
+      'src/App.tsx': 'export const App = () => null;\n',
+      'src/unused.ts': "export const unused = 'unused';\n",
+    });
+
+    expect(unusedFiles(root)).toEqual(['src/unused.ts']);
+  });
+});
+
+const SUBPATH_WORKSPACE = {
+  'package.json': { name: 'repo', private: true, workspaces: ['packages/*', 'apps/*'] },
+  'packages/lib/package.json': { name: '@acme/lib', type: 'module', private: true },
+  'packages/lib/fetchUsername.ts':
+    "import { clean } from './text/clean';\nexport const fetchUsername = clean;\n",
+  'packages/lib/text/clean.ts': 'export const clean = (value: string) => value.trim();\n',
+  'packages/lib/hooks/index.ts': 'export const useLib = () => null;\n',
+  'packages/lib/testOnly.ts': "export const testOnly = 'test';\n",
+  'packages/lib/unused.ts': "export const unused = 'unused';\n",
+  'apps/web/package.json': { name: '@acme/web', private: true },
+  'apps/web/page.ts': [
+    "import { fetchUsername } from '@acme/lib/fetchUsername';",
+    "import { useLib } from '@acme/lib/hooks';",
+    'export const page = [fetchUsername, useLib];',
+    '',
+  ].join('\n'),
+  'apps/web/page.test.ts': "import { testOnly } from '@acme/lib/testOnly';\ntestOnly;\n",
+};
+
+describe('a workspace package that siblings import by subpath', () => {
+  it.each([false, true])('counts the files they import as used (git: %s)', (tracked) => {
+    const root = project(SUBPATH_WORKSPACE);
+    if (tracked) {
+      spawnSync('git', ['init', '-q'], { cwd: root });
+      spawnSync('git', ['add', '-A', 'packages', 'apps'], { cwd: root });
+    }
+
+    expect(unusedFiles(path.join(root, 'packages/lib'), { sourceRoots: ['.'] })).toEqual([
+      'testOnly.ts',
+      'unused.ts',
+    ]);
+  });
+});
+
+describe('exports that point at TypeScript sources', () => {
+  const CORE = {
+    'package.json': {
+      name: '@acme/core',
+      type: 'module',
+      private: true,
+      exports: {
+        './ast': { '@acme/source': './src/ast/index.ts', default: './dist/ast/index.js' },
+        './ast/*': { '@acme/source': './src/ast/*.ts' },
+      },
+    },
+    'src/ast/index.ts': "export { isNode } from './is.generated';\n",
+    'src/ast/is.generated.ts': 'export const isNode = (value: unknown) => value !== null;\n',
+    'src/ast/factory.ts': 'export const create = () => ({});\n',
+    'src/helper.ts': 'export const helper = () => 1;\n',
+    'src/helper.test.ts':
+      "import { helper } from './helper';\nimport { isNode } from './ast';\nhelper();\nisNode(1);\n",
+  };
+
+  it('are entries, also in a private package', () => {
+    expect(publishedSourceEntries(project(CORE), ['src'])).toEqual([
+      'src/ast/*.ts',
+      'src/ast/index.ts',
+      'src/ast/index.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+    ]);
+  });
+
+  it('keep their exports out of the test-only report, and still report a helper only tests use', () => {
+    expect(
+      unusedFiles(project(CORE), { sourceRoots: ['src'] }, ['files', 'test-only-export']),
+    ).toEqual(['test-only-export src/helper.ts']);
+  });
+});
+
+describe('a package tool config whose plugins the workspace root lists', () => {
+  it('does not report plugins the root package.json lists, and still reports source imports', () => {
+    const root = project({
+      'package.json': {
+        name: 'repo',
+        private: true,
+        workspaces: ['packages/*'],
+        devDependencies: { 'eslint-plugin-react': '7.0.0' },
+      },
+      'packages/ui/package.json': {
+        name: '@acme/ui',
+        type: 'module',
+        private: true,
+        devDependencies: { vitest: '3.0.0' },
+      },
+      'packages/ui/vitest.config.ts':
+        "import react from 'eslint-plugin-react';\nexport default { plugins: [react] };\n",
+      'packages/ui/src/main.ts':
+        "import chunk from 'lodash/chunk';\nimport { config } from './config.js';\nexport const main = [chunk, config];\n",
+      'packages/ui/src/config.ts':
+        "import react from 'eslint-plugin-react';\nexport const config = react;\n",
+    });
+
+    expect(
+      unusedFiles(path.join(root, 'packages/ui'), { sourceRoots: ['src'] }, [
+        'unlisted-dependency',
+      ]),
+    ).toEqual(['src/config.ts', 'src/main.ts']);
   });
 });

@@ -84,6 +84,20 @@ describe('engineCoversConfig', () => {
     expect(engineCoversConfig(covered(main), GOOGLE_CHECKS, main)).toBe(true);
   });
 
+  it('covers the configuration of a Spring Java Format project, which drops two Javadoc layout checks', () => {
+    const google = GOOGLE_CHECKS.replace(
+      '<module name="TreeWalker">',
+      '$&<module name="JavadocParagraph"/><module name="RequireEmptyLineBeforeBlockTagGroup"/>',
+    );
+    const guards = ['checkstyle-all.xml'];
+    const spring = withGuardChecks(
+      reportingCheckstyleConfig(nitpickerCheckstyleConfig(google), 'spring'),
+      guards,
+    );
+    expect(spring).not.toContain('JavadocParagraph');
+    expect(engineCoversConfig(spring, google, guards)).toBe(true);
+  });
+
   it('does not cover a configuration with any other module or property', () => {
     const guards = ['checkstyle-all.xml'];
     const changed = covered(guards).replace('<module name="TreeWalker">', '$&<module name="X"/>');

@@ -64,6 +64,16 @@ describe.each(['java', 'kotlin'])('import-only fragments in %s', (format) => {
     ],
     ['imports and a comment where the clone ends', 'import a.b.C;\nimport a.b.D;\n\n/**'],
     [
+      'a license header, the package line and imports',
+      '/*\n * Copyright 2020 Example Org\n * Licensed under the Apache License, Version 2.0\n */\n' +
+        'package com.example.a;\n\nimport java.util.List;\nimport java.util.Map;',
+    ],
+    [
+      'the end of a license header and the start of a class comment',
+      ' * Licensed under the Apache License, Version 2.0\n */\n\npackage a.b;\n\n/**\n * Explains A.',
+    ],
+    ['only a license header', '/*\n * Copyright 2020 Example Org\n * All rights reserved.\n */'],
+    [
       'imports and a modified declaration where the clone ends',
       'import a.b.C;\nimport a.b.D;\n\nabstract class Alpha {',
     ],
@@ -78,6 +88,13 @@ describe.each(['java', 'kotlin'])('import-only fragments in %s', (format) => {
     ['one real line after the imports', 'import a.b.C;\nimport a.b.D;\nSystem.out.println(1);'],
     ['a bare name', 'x'],
     ['a keyword line between imports', 'import a.b.C;\nclass\nimport a.b.D;\nimport a.b.E;'],
+    [
+      'a license header and a method body',
+      '/*\n * Licensed under the Apache License\n */\npackage a.b;\n\nclass A {\n  int x() {\n    return 1;\n  }\n}',
+    ],
+    ['code after the end of a comment', ' * note\n */\nint x = 1;\nint y = 2;'],
+    ['code between two comments', ' */\nclass A { int f() { return 1; } }\n/* x */'],
+    ['code after a comment line', ' * note\nint x = 1;\n/* x */'],
   ])('treats %s as code', (_, fragment) => {
     expect(importsOnly(fragment, format)).toBe(false);
   });
