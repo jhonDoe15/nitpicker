@@ -5,6 +5,7 @@ import { resolveInside as untypedResolveInside } from '../../../../../shared/con
 import { missingProjectConfig as untypedMissingProjectConfig } from '../../../../../shared/conventions/tool-precedence.mts';
 import { fieldOf, messageOf, textOf } from '../../../../../shared/values/readers.mts';
 import { mavenTextsOf } from '../../../builds/narrowing/maven-sources.mts';
+import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import {
   declarationText,
   gradlePath,
@@ -193,11 +194,25 @@ function notApplied(
   );
 }
 
+/**
+ * The filter a `medium` run passes with `-low`: it keeps the priority-3 rows of the patterns the maintainers chose to
+ * show (#3759) and drops every other priority-3 row, so the rest of the report is what `-medium` gives.
+ */
+export const LOW_PRIORITY_FILTER = path.join(GRADLE_DIRECTORY, 'security', 'low-priority.xml');
+
+function thresholdArguments(threshold: string): string[] {
+  return threshold === 'medium' ? ['-low', '-exclude', LOW_PRIORITY_FILTER] : [`-${threshold}`];
+}
+
 export function spotbugsArguments(
   { effort, threshold }: { effort: string; threshold: string },
   filters: readonly string[] = [],
 ): string[] {
-  return [`-effort:${effort}`, `-${threshold}`, ...filters.flatMap((file) => ['-exclude', file])];
+  return [
+    `-effort:${effort}`,
+    ...thresholdArguments(threshold),
+    ...filters.flatMap((file) => ['-exclude', file]),
+  ];
 }
 
 export function spotbugsLayers(
