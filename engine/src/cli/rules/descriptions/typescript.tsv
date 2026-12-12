@@ -320,6 +320,7 @@ regexp/no-missing-g-flag	eslint/regexp/no-missing-g-flag	Disallow missing `g` fl
 regexp/no-obscure-range	eslint/regexp/no-obscure-range	Disallow obscure character ranges.
 regexp/no-optional-assertion	eslint/regexp/no-optional-assertion	Disallow optional assertions.
 regexp/no-potentially-useless-backreference	eslint/regexp/no-potentially-useless-backreference	Disallow backreferences that reference a group that might not be matched.
+regexp/no-super-linear-backtracking	eslint/regexp/no-super-linear-backtracking	Disallow exponential and polynomial backtracking.
 regexp/no-trivially-nested-assertion	eslint/regexp/no-trivially-nested-assertion	Disallow trivially nested assertions.
 regexp/no-trivially-nested-quantifier	eslint/regexp/no-trivially-nested-quantifier	Disallow nested quantifiers that can be rewritten as one quantifier.
 regexp/no-useless-assertions	eslint/regexp/no-useless-assertions	Disallow assertions that are known to always accept (or reject).
