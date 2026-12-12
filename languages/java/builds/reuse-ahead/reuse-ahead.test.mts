@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from 'node:child_process';
+import { ChildProcess } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -122,20 +122,15 @@ describe('reuse facts computed ahead in a child process', () => {
     ).toBeUndefined();
   });
 
-  it('removes the folder of a child that already exited without killing it', async () => {
+  it('removes the folder of a child that already exited without killing it', () => {
     stopReuseAhead();
     const folders: string[] = [];
-    const children: ChildProcess[] = [];
+    const exited = Object.assign(new ChildProcess(), { exitCode: 0 });
+    const kill = vi.spyOn(exited, 'kill');
     startReuseAhead(requestFor(reuseProject()), (folder) => {
       folders.push(folder);
-      const child = spawn(process.execPath, ['--eval', ''], { stdio: 'ignore' });
-      children.push(child);
-      return child;
+      return exited;
     });
-    await vi.waitFor(() => {
-      expect(children[0]?.exitCode).toBe(0);
-    });
-    const kill = vi.spyOn(ChildProcess.prototype, 'kill');
 
     stopReuseAhead();
 
@@ -143,7 +138,6 @@ describe('reuse facts computed ahead in a child process', () => {
       killed: 0,
       folder: false,
     });
-    kill.mockRestore();
   });
 });
 
