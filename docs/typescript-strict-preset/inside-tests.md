@@ -71,6 +71,10 @@ hop, and type-only imports do not count. Its message sends a shared helper to a 
 not run as a test, named the runner's way: not `*.test.*` or `*.spec.*` (and not under `__tests__`
 for Jest), not one of Node's default patterns (`*-test.*`, `test/`, ...) for `node:test`, outside
 the spec for Mocha.
+A module of the test's own package counts as production code wherever the source roots are, when
+the import resolves to it (a relative path, a `baseUrl` or `paths` alias, the package's own name)
+and it is not a test, test helper, fixture or generated file; the `test-runtime` analysis also
+counts code of another workspace package.
 
 - `nitpicker/no-git-repository-per-test`: no `git init` or `git clone` per test. This covers direct
   `child_process`/`execa` calls and same-file wrappers such as `git(root, ['init'])` or
