@@ -45,7 +45,7 @@ export async function typecheckFindings(
   root: string,
   config: Readonly<Record<string, unknown>> = {},
 ): Promise<Finding[]> {
-  const policy = path.join(path.dirname(root), 'policy.json');
+  const policy = `${root}.policy.json`;
   writeFileSync(policy, JSON.stringify(resolveHeadPolicy(config, root)));
   vi.stubEnv('NITPICKER_POLICY', policy);
   return runTypecheck({

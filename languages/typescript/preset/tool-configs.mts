@@ -23,6 +23,7 @@ import { withRunnerTypes } from './test-runner/vocabulary/runner-types.mts';
 import { libsWithTestDom, withTestDom } from './test-environment/dom-code/test-dom-tsconfig.mts';
 import { filesOutsideRootDir } from './project-configs/typescript/solution-resolution.mts';
 import { coveringAncestorTsconfig } from './project-configs/typescript/ancestor-tsconfig.mts';
+import { withAncestorSourceOptions } from './project-configs/typescript/ancestor-options.mts';
 import { selectedProjectTsconfig } from './modules/selected-project-tsconfig.mts';
 import { fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { withoutMutantStrictness } from './typed/mutant-strictness.mts';
@@ -121,8 +122,13 @@ function policyTsconfigText(
   projectDirectory: string,
   { name, layout, layoutTransform, strictMutants }: TsconfigTransform,
 ): string {
+  const transformed = layoutTransform?.(text) ?? text;
+  const sourced =
+    name === QUALITY_TSCONFIG
+      ? withAncestorSourceOptions(transformed, projectDirectory)
+      : transformed;
   const rewritten = withProjectStrictness(
-    withTestDom(layoutTransform?.(text) ?? text, name, { projectDirectory, layout }),
+    withTestDom(sourced, name, { projectDirectory, layout }),
     layout,
   );
   const runner = policyTestRunner(readHeadPolicy(), projectDirectory);

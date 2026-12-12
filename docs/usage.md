@@ -3569,7 +3569,11 @@ by ordinary edits. Add an `exceptions` entry for a rule you cannot adopt yet.
 nitpicker builds on the project's own configs, so type checking and tests see the project as its
 own tools do:
 
-- **Type checking** extends the project's `tsconfig.json` when there is one. The project keeps its
+- **Type checking** extends the project's `tsconfig.json` when there is one, or the nearest parent
+  `tsconfig.json` in the repository whose `include` reaches the project. Without either, it uses
+  nitpicker's own config, which sets `jsx: "react-jsx"` and takes `jsx`, `jsxImportSource` and `lib`
+  from the nearest parent `tsconfig.json` that does not include the project, so a package of `.tsx`
+  files keeps the JSX and DOM settings of its folder. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the
