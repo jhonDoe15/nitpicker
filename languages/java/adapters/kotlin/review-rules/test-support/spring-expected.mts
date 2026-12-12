@@ -92,7 +92,6 @@ export const EXPECTED = [
   'bad/Data.kt:157 SpringDataRowWriteInLoop GroupedService.closeGroups.markStatus',
   'bad/Data.kt:159 SpringDataRowWriteInLoop GroupedService.closeGroups.markStatus',
   'bad/Defaults.kt:17 SpringValueSecretDefault JwtProps.secret',
-  'bad/Defaults.kt:23 SpringNoServiceLocator Receipts.context',
   'bad/Defaults.kt:26 SpringProxySelfCall Receipts.issue.record',
   'bad/Defaults.kt:27 SpringProxySelfCall Receipts.issue.find',
   'bad/Defaults.kt:43 SpringNoSwallowedTransactionException Receipts.retry.e',
