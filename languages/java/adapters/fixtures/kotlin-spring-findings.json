@@ -93,7 +93,6 @@
   "src/main/kotlin/shop/bad/Data.kt:94 SpringDataNamedParameters ArchiveRepository.longPositional",
   "src/main/kotlin/shop/bad/Defaults.kt:117 SpringProxyMethodVisibility Invoicing.charge",
   "src/main/kotlin/shop/bad/Defaults.kt:17 SpringValueSecretDefault JwtProps.secret",
-  "src/main/kotlin/shop/bad/Defaults.kt:23 SpringNoServiceLocator Receipts.context",
   "src/main/kotlin/shop/bad/Defaults.kt:26 SpringProxySelfCall Receipts.issue.record",
   "src/main/kotlin/shop/bad/Defaults.kt:27 SpringProxySelfCall Receipts.issue.find",
   "src/main/kotlin/shop/bad/Defaults.kt:43 SpringNoSwallowedTransactionException Receipts.retry.e",

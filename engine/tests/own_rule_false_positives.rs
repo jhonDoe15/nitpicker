@@ -57,3 +57,11 @@ fn factories_setters_and_accessors_in_a_loop_are_not_io_calls() {
 fn a_manually_escaped_value_is_not_reported() {
     assert_eq!(lines_of("UnquotedRegexValue", "regex-values"), [13, 13, 21, 25]);
 }
+
+/// A class that only stores, compares or hands on a context or bean factory is not a service locator; a class that
+/// looks beans up through it, or keeps it in a static field for others to read, is reported on the field, parameter
+/// or `Aware` interface as before.
+#[test]
+fn a_held_context_without_bean_lookups_is_not_a_service_locator() {
+    assert_eq!(lines_of("SpringNoServiceLocator", "spring"), [31, 43, 44, 50, 55]);
+}
