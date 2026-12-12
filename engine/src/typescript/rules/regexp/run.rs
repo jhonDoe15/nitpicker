@@ -123,6 +123,22 @@ impl Run<'_, '_, '_, '_, '_> {
         mention(&self.raw(id))
     }
 
+    /// `mentionChar`: a character or range with its code points.
+    pub fn mention_char(&mut self, id: Id) -> String {
+        let node = self.pattern.node(id);
+        let code = |value: u32| format!("U+{value:04x}");
+        let (kind, value, children) = (node.kind, node.value, node.children.clone());
+        let quoted = self.mention(id);
+        match kind {
+            super::ast::Kind::Character => format!("{quoted} ({})", code(value)),
+            super::ast::Kind::CharacterClassRange => {
+                let (low, high) = (self.pattern.node(children[0]).value, self.pattern.node(children[1]).value);
+                format!("{quoted} ({} - {})", code(low), code(high))
+            }
+            _ => quoted,
+        }
+    }
+
     /// Whether `rule` runs, so that a rule skips its work when not selected.
     pub fn wants(&self, rule: &str) -> bool {
         self.context.selected.contains(&rule)
