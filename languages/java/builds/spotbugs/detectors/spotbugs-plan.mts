@@ -139,6 +139,7 @@ export const SILENT_PASSES: readonly string[] = [
   'Methods',
   'NoteCheckReturnValueAnnotations',
   'NoteNonnullReturnValues',
+  'ReflectiveClasses',
 ];
 
 export function detectorsLeft(

@@ -1182,13 +1182,14 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 17 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
 `NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
 `CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
 `NoteSuppressedWarnings`, `FindBugsSummaryStats`, `NoteAnnotationRetention`, `NoteJCIPAnnotation`, `Methods`,
-`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`) run while a reporting detector does and do not keep
-SpotBugs running on their own.
+`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`, `ReflectiveClasses`) run while a reporting detector
+does and do not keep SpotBugs running on their own. `ReflectiveClasses` declares no pattern, and leaving it out
+changed no row on commons-lang, mybatis-3, jackson-databind or 163 lab fixtures (#2962).
 
 Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
 `FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
@@ -2846,7 +2847,8 @@ difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes` and `UnreadFields` still run in SpotBugs for their other patterns; `MutableStaticFields` is
+`FindPublicAttributes` (`PA_PUBLIC_ARRAY_ATTRIBUTE` shows at priority 2, #3914) and `UnreadFields` still run in
+SpotBugs for their other patterns; `MutableStaticFields` is
 omitted from SpotBugs.
 
 ### Boolean reference comparisons
@@ -3152,7 +3154,8 @@ labs (`no_side_effect` and the lab notes):
   switch with its padding, `$SwitchMap` for enums of other classes, the slots of earlier `case` groups); `switch`
   expressions and `String`, pattern, `null`-label and qualified-enum switches still count as large (`assert`, the `goto` after an `if` whose then part cannot complete, and the sizes of hex, negative and `2f`-style literals are modelled). A size next to 30 or 300 bytes can be
   judged wrong.
-The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
+The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns, except
+`RuntimeExceptionCapture`, which reports only REC_CATCH_EXCEPTION and is left out (#2962).
 
 ### Checked return values and format strings
 

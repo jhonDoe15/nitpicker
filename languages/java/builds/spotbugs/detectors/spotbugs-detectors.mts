@@ -189,6 +189,12 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   ConstantPasswordDetector: [HARD_CODE_PASSWORD, 'HARD_CODE_KEY'],
   IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
   HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
+  RuntimeExceptionCapture: ['REC_CATCH_EXCEPTION'],
+  FindPublicAttributes: [
+    'PA_PUBLIC_PRIMITIVE_ATTRIBUTE',
+    'PA_PUBLIC_ARRAY_ATTRIBUTE',
+    'PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE',
+  ],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',

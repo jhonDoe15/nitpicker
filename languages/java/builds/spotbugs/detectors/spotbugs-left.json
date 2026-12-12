@@ -1,6 +1,5 @@
 [
   "OverridingEqualsNotSymmetrical",
-  "ReflectiveClasses",
   "FindUseOfNonSerializableValue",
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
@@ -101,7 +100,6 @@
   "BadResultSetAccess",
   "SuperfluousInstanceOf",
   "InstantiateStaticClass",
-  "RuntimeExceptionCapture",
   "UnnecessaryMath",
   "RedundantInterfaces",
   "MultithreadedInstanceAccess",
