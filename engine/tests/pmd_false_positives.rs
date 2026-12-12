@@ -107,3 +107,8 @@ fn try_with_resources_only_for_a_local_closed_unconditionally() {
     let expected = ["Twr.java:27", "Twr.java:31", "Twr.java:35", "Twr.java:38", "Twr.java:42"];
     assert_eq!(lines("finally-closes", "UseTryWithResources"), expected);
 }
+
+#[test]
+fn literals_in_if_condition_compares_allowed_values_as_numbers() {
+    assert_eq!(lines("literals", "AvoidLiteralsInIfCondition"), ["Lits.java:6", "Lits.java:7", "Lits.java:8"]);
+}
