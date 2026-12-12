@@ -13,13 +13,18 @@ const resolveHeadPolicy: (
 ) => unknown = untypedResolveHeadPolicy;
 
 const roots: string[] = [];
+const ownModules = new Set<string>();
 
 export function removeTypecheckProjects(): void {
   vi.unstubAllEnvs();
+  ownModules.clear();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 }
 
-export function typecheckProject(files: Readonly<Record<string, string>>): string {
+export function typecheckProject(
+  files: Readonly<Record<string, string>>,
+  { linkModules = true }: { readonly linkModules?: boolean } = {},
+): string {
   const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-typecheck-fp-')));
   roots.push(directory);
   const root = path.join(directory, 'head');
@@ -28,7 +33,11 @@ export function typecheckProject(files: Readonly<Record<string, string>>): strin
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  if (linkModules) {
+    symlinkSync(path.join(PACKAGE_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  } else {
+    ownModules.add(root);
+  }
   return root;
 }
 
@@ -45,7 +54,7 @@ export async function typecheckFindings(
     projectRoot: root,
     policyRoot: PACKAGE_ROOT,
     toolRoot: PACKAGE_ROOT,
-    liveProjectRoot: PACKAGE_ROOT,
+    liveProjectRoot: ownModules.has(root) ? root : PACKAGE_ROOT,
     configRelativePath: 'languages/typescript/preset/defaults/tsconfig.quality.json',
     ignoreRelativePath: undefined,
     includeOnly: undefined,

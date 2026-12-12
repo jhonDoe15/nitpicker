@@ -4465,6 +4465,12 @@ that is correct once another error is fixed or that only matters to a build that
   from the lost types are not reported: implicit `any` parameters (TS7006, TS7031), values of type
   `unknown` (TS18046) and unused `@ts-expect-error` directives (TS2578). The unresolved import is
   reported, and the rest comes back once it resolves.
+- On a config with `declaration`, an exported value whose inferred type cannot be named without a
+  reference into another package's `node_modules` (TS2742, TS2883, and the "has or is using name
+  ... from external module ... but cannot be named" errors TS4023, TS4026, TS4029, TS4038, TS4041,
+  TS4050, TS4053, TS4058, TS4061, TS4068, TS4071, TS4076, TS4095, TS4098 and TS4108) is not reported. These errors depend on how the packages are
+  installed and only matter to a build that writes `.d.ts` files; nitpicker never emits. Other
+  declaration errors, such as those of `isolatedDeclarations`, stay reported.
 
 Config diagnostics, such as a removed or unknown compiler option, are reported against the
 project's own config, the one nitpicker's type check config extends (`tsconfig.json`,
