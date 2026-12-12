@@ -1815,123 +1815,6 @@
   29
  ],
  [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  10,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  10,
-  18
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  11,
-  9,
-  "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
-  11,
-  33
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  12,
-  3,
-  "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable.",
-  12,
-  21
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  15,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  15,
-  45
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  17,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  17,
-  43
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  18,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  18,
-  42
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  7,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  7,
-  59
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  8,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  8,
-  72
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  9,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  9,
-  18
- ],
- [
-  "no-fixed-sleep-synchronization/02.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  1,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  17
- ],
- [
-  "no-fixed-sleep-synchronization/02.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  4,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  4,
-  20
- ],
- [
-  "no-fixed-sleep-synchronization/03.test.js",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  15,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  31
- ],
- [
-  "no-fixed-sleep-synchronization/03.test.js",
-  "nitpicker/no-fixed-sleep-synchronization",
-  4,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  4,
-  20
- ],
- [
   "no-node-process-per-test/03.ts",
   "nitpicker/no-partial-output-assertion",
   4,
@@ -2038,24 +1921,6 @@
   "Assert the whole output with `toEqual` or `toBe` instead of checking that it contains a fragment (`toContain`, or `toMatch` with a pattern that is not anchored `^...$`): a fragment passes even when the rest is wrong. An exception fits only when the output is too large or unordered to pin.",
   9,
   29
- ],
- [
-  "no-unowned-async-assertion/56.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  109,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  121
- ],
- [
-  "no-unowned-async-assertion/57.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  117,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  129
  ],
  [
   "no-float-equality-in-tests/01.ts",
@@ -2344,15 +2209,6 @@
   "Prefer vi.waitFor / expect.poll over setInterval polling in tests.",
   2,
   81
- ],
- [
-  "no-uninjectable-delay/04.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  3,
-  40,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  3,
-  62
  ],
  [
   "no-fixed-port-in-tests/01.ts",
@@ -6841,5 +6697,158 @@
   "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
   7,
   28
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  10,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  10,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  11,
+  9,
+  "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
+  11,
+  33
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  12,
+  3,
+  "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable.",
+  12,
+  21
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  15,
+  45
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  17,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  17,
+  43
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  18,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  18,
+  42
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  7,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  7,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  8,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  8,
+  72
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  9,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  9,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  1,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  17
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  15,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  31
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  14,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  14,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  15,
+  19
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  16,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  16,
+  18
+ ],
+ [
+  "no-uninjectable-delay/04.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  3,
+  40,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  3,
+  62
  ]
 ]
