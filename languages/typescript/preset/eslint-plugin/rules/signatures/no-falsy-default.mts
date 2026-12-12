@@ -6,7 +6,11 @@ import { nullishDefaultFix } from '../../fixes/code/nullish-default-fix.mts';
 import { partsOf } from '../analysis/narrowing/type-parts.mts';
 import { typedScopeOf, type TypedScope } from '../promises/cannot-reject.mts';
 import { ancestorsOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
-import { isComputedMember, isIntentionalMemberDefault } from '../truthiness/falsy-members.mts';
+import {
+  isComputedMember,
+  isIntentionalMemberDefault,
+  isIntentionalTextDefault,
+} from '../truthiness/falsy-members.mts';
 import { ts } from '../typed/typescript-views.mts';
 
 type Docs = { readonly requiresTypeChecking: boolean };
@@ -171,14 +175,9 @@ function checkDefault(
     ) {
       continue;
     }
+    const use = { member: identifier, fallback, classes, operands: identifiers.length };
     if (
-      isMemberRead(identifier) &&
-      isIntentionalMemberDefault({
-        member: identifier,
-        fallback,
-        classes,
-        operands: identifiers.length,
-      })
+      isMemberRead(identifier) ? isIntentionalMemberDefault(use) : isIntentionalTextDefault(use)
     ) {
       continue;
     }
