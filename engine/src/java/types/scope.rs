@@ -680,6 +680,7 @@ impl<'a> Resolver<'a> {
             .collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
         let mut annotations = self.annotation_names(member);
+        annotations.extend(super::deprecation::marks(self.file, member));
         if self.nonnull_maybe(member) {
             annotations.push(super::model::NONNULL_MAYBE.to_string());
         }
@@ -861,7 +862,8 @@ impl<'a> Resolver<'a> {
             })
             .collect();
         let (container_of, immutable_parameters) = self.immutable_marks(declaration);
-        let (class_annotations, do_not_mock) = self.class_marks(declaration);
+        let (mut class_annotations, do_not_mock) = self.class_marks(declaration);
+        class_annotations.extend(super::deprecation::marks(self.file, declaration));
         ClassInfo {
             name,
             superclass: parent.as_ref().map(Type::name),
@@ -999,6 +1001,7 @@ impl<'a> Resolver<'a> {
     /// The full names of the annotations on a field, and `com.google.inject.Inject#optional` for `@Inject(optional = true)`.
     fn field_annotations(&self, declaration: Node) -> Vec<String> {
         let mut names = self.class_marks(declaration).0;
+        names.extend(super::deprecation::marks(self.file, declaration));
         let optional = super::super::helpers::modifiers(declaration).map(children).unwrap_or_default().into_iter().any(|part| {
             part.kind() == "annotation"
                 && part.child_by_field_name("name").is_some_and(|name| self.class_name(declaration, self.file.text_of(name)).as_deref() == Some("com.google.inject.Inject"))
@@ -1280,7 +1283,7 @@ impl<'a> Resolver<'a> {
                             strict: false,
                             is_private: false,
                             mock: false,
-                            annotations: Vec::new(),
+                            annotations: super::deprecation::marks(self.file, member),
                             guards: self.guard_exprs(member),
                             folded: None,
                             null_constant: false,
