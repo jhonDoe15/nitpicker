@@ -110,7 +110,7 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: HYGIENE_RULE_IDS.foreignKeyIndex,
     check: REPOSITORY_HYGIENE,
     limit:
-      'a foreign key that a migration adds, or a Prisma relation, with no index that starts with its columns, unless the project uses MySQL or MariaDB (which index foreign keys themselves)',
+      'a foreign key that a migration adds (and no later migration drops), or a Prisma relation, with no index that starts with its columns, unless the project uses MySQL or MariaDB (which index foreign keys themselves)',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
