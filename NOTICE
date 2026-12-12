@@ -42,7 +42,7 @@ Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.tx
   The ordered producer sets in engine/src/java/effects/frames/source.rs follow ASM 9.9's SmallSet and
   SourceInterpreter.merge.
 
-eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa,
+eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa, scslre,
 @eslint-community/regexpp, @eslint-community/eslint-utils, comment-parser and jsdoc-type-pratt-parser
 Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima; comment-parser Copyright (c) 2014 Sergii
 Iavorskyi; jsdoc-type-pratt-parser Copyright (c) 2021 Simon Seyock.
@@ -59,6 +59,8 @@ Licensed under the MIT License; the license texts with their copyright notices a
   The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
   extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
   read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
+  The backtracking analysis in engine/src/typescript/rules/regexp/checks/backtracking/ follows scslre 0.3.0's
+  analyse and the cases where its trade fix throws.
 
 eslint-plugin-cypress (https://github.com/cypress-io/eslint-plugin-cypress)
 Copyright (c) 2019 Cypress.io

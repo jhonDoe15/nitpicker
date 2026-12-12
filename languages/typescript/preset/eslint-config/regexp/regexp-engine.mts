@@ -16,6 +16,7 @@ export const ENGINE_REGEXP_RULES: ReadonlySet<string> = new Set([
   'regexp/no-obscure-range',
   'regexp/no-optional-assertion',
   'regexp/no-potentially-useless-backreference',
+  'regexp/no-super-linear-backtracking',
   'regexp/no-trivially-nested-assertion',
   'regexp/no-trivially-nested-quantifier',
   'regexp/no-useless-assertions',
