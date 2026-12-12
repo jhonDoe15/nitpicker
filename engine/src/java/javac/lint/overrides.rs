@@ -236,7 +236,12 @@ fn no_effect(lint: &Lint, declaration: Node) {
         "spread_parameter" => children(declaration).into_iter().filter(|part| part.kind() == "variable_declarator").filter_map(|part| part.field("name")).collect(),
         _ => declaration.field("name").into_iter().collect(),
     };
+    let record = parent(declaration).filter(|list| list.kind() == "formal_parameters").and_then(parent).filter(|holder| holder.kind() == "record_declaration");
     for name in names {
-        lint.report(Lint::line(name), DEPRECATION, "@Deprecated annotation has no effect on this variable declaration".to_string());
+        let line = record.map_or_else(|| Lint::line(name), |record| {
+            let at = crate::java::errorprone::nodes::class_position(record);
+            record.descendant_for_byte_range(at, at).map_or(Lint::line(record), Lint::line)
+        });
+        lint.report(line, DEPRECATION, "@Deprecated annotation has no effect on this variable declaration".to_string());
     }
 }

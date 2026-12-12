@@ -1,13 +1,15 @@
-//! `_JavacLint` reports what `javac -Xlint:rawtypes,deprecation,removal,cast` reports, from the type index instead of
-//! a compile, with javac's line and text. `@SuppressWarnings` is not honored, as in the lint compile, which blanks it.
+//! `_JavacLint` reports what `javac -Xlint:rawtypes,unchecked,deprecation,removal,cast` reports, with the categories
+//! javac keeps on by default (`default_on`), from the type index instead of a compile, with javac's line and text. `@SuppressWarnings` is not honored, as in the lint compile, which blanks it.
 //! Where an answer depends on a type or a member the engine does not work out, the file gets a `_HandBack` row that
 //! names the categories left to javac. The cases and the warnings `javac` 21 gives for them are in
 //! `tests/fixtures/javac-lint`, `tests/expected/javac-lint.json`.
 mod cast;
+mod default_on;
 mod overrides;
 mod raw;
 mod shown;
 mod uses;
+mod unchecked;
 
 use crate::engine::source::{SourceFile, children, parent};
 use crate::engine::{FileRule, Project, finding::Finding};
@@ -39,11 +41,14 @@ impl FileRule for JavacLint {
         let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
         raw::check(&lint);
         if file.tree.root_node().has_error() {
-            lint.hand_back(&[cast::CAST, DEPRECATION, REMOVAL], file.tree.root_node(), "the file does not parse");
+            let all = [cast::CAST, DEPRECATION, REMOVAL, unchecked::UNCHECKED, default_on::DEP_ANN, default_on::STRICTFP, default_on::SYNCHRONIZATION];
+            lint.hand_back(&all, file.tree.root_node(), "the file does not parse");
         } else {
             cast::check(&lint);
             uses::check(&lint);
             overrides::check(&lint);
+            unchecked::check(&lint);
+            default_on::check(&lint);
         }
         let finding = |line: usize, rule: &str, message: String| Finding { file: file.path.clone(), line, column: 0, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None };
         out.extend(lint.found.take().into_iter().map(|(line, rule, message)| finding(line, rule, message)));
@@ -80,6 +85,11 @@ impl Lint<'_> {
                 handed.push(category);
             }
         }
+    }
+
+    /// Whether the file is already left to javac for that category.
+    pub fn handed(&self, category: &str) -> bool {
+        self.handed.borrow().contains(&category)
     }
 
     pub fn line(node: Node) -> usize {

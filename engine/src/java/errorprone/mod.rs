@@ -72,7 +72,7 @@ mod doctags;
 mod equality;
 mod equals_methods;
 mod equals_broken_for_null;
-mod nodes;
+pub(crate) mod nodes;
 mod inference;
 mod threads;
 mod symbols;
