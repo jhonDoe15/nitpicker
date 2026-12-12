@@ -77,7 +77,7 @@ impl Trade<'_, '_> {
         let elements = pattern.children(parent);
         let index = |id: Id| elements.iter().position(|element| *element == id).unwrap_or(0);
         let (low, high) = (index(start).min(index(end)), index(start).max(index(end)));
-        match &elements[low + 1..high] {
+        match elements.get(low + 1..high).unwrap_or_default() {
             [] => self.neighbors(),
             [single] if self.node(*single).kind == Kind::Quantifier => self.quantifier_between(*single, backward),
             [single] if is_character(self.node(*single).kind) => self.character_between(*single),
