@@ -1940,7 +1940,12 @@ the two Kotlin detectors still run: no lab made them report. Measured
   methods of the file that return a constant or their argument.
 - `HARD_CODE_PASSWORD` at priority 2, once per line and method, for `String.equals(Object)` between a non-empty
   constant (folded, so `"x" + 1` counts) and a local or parameter whose name holds `password` or `pwd` in any case,
-  or a value made from one by a JDK call, a cast or an operator. Fields and empty strings report nothing.
+  or a value made from one: an array element, a cast, a JDK call or constructor whose taint table row
+  (`jdk-taint.tsv`) takes its result from that receiver or argument (`trim()`, `String.valueOf(Object)`,
+  `new String(String)`; not `Map.get(key)`, `valueOf(int)`, `Objects.toString` or `strip()`), and for release 8 and
+  older a string `+` with a non-primitive side. Fields and empty strings report nothing. SpotBugs also follows
+  `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
+  argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
 
 ### Useless conditions

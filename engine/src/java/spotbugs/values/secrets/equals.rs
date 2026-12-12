@@ -1,15 +1,19 @@
 //! Two FindSecBugs detectors that report HARD_CODE_PASSWORD at priority 2 on the calling method, from lab runs:
 //! - HardcodedPasswordEqualsDetector: `String.equals(Object)` between a non-empty constant (as `named::constant` sees
 //!   one) and a value that comes from a local or parameter whose name holds `password` or `pwd` in any case, on
-//!   either side. The value may be copied through other locals or passed through JDK calls on it (`trim()`,
-//!   `concat(..)`); a field, a getter, `equalsIgnoreCase`, `contentEquals`, `Objects.equals`, `""` and `null` are
-//!   quiet. One row per line of a method.
+//!   either side. The value may be copied through other locals, read from an array, or handed on by a JDK call as
+//!   the taint table (`jdk-taint.tsv`) says its result comes from the receiver or an argument (`trim()`,
+//!   `String.valueOf(Object)`, `concat(..)`; not `Map.get(key)`, `valueOf(int)` or methods without a row). A string
+//!   `+` hands it on only for release 8 and older, where javac appends to a `StringBuilder`, and not from a primitive
+//!   side. A field, a getter, `equalsIgnoreCase`, `contentEquals`, `Objects.equals`, `""` and `null` are quiet. One
+//!   row per line of a method.
 //! - JschPasswordDetector: the last argument of `com.jcraft.jsch.JSch.addIdentity` with two or more parameters,
 //!   the passphrase: a constant `String`, or for a `byte[]` passphrase `getBytes()` of a constant (also through a
 //!   local). `getBytes(Charset)`, an array literal and a `byte[]` constant field are quiet.
 use super::named::constant;
 use crate::engine::source::named_children;
-use crate::java::spotbugs::{Context, observed};
+use crate::java::spotbugs::taint::{THIS, jdk};
+use crate::java::spotbugs::{Context, observed, returns};
 use crate::java::types::expr::{Binding, unwrap};
 use tree_sitter::Node;
 
@@ -75,15 +79,41 @@ fn named(context: &Context, node: Node, depth: usize) -> bool {
             }
             _ => false,
         },
-        "method_invocation" => {
-            let jdk = context.resolver.resolve_call(node).is_some_and(|call| call.declaring.starts_with("java."));
-            jdk && (node.child_by_field_name("object").is_some_and(|object| named(context, object, depth + 1))
-                || arguments(node).into_iter().any(|argument| named(context, argument, depth + 1)))
+        "method_invocation" | "object_creation_expression" => passes(context, node, depth),
+        "array_access" => node.child_by_field_name("array").is_some_and(|array| named(context, array, depth + 1)),
+        "binary_expression" => {
+            let plus = node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "+");
+            plus && string(context, node) && context.resolver.index.source_level < 9
+                && ["left", "right"].iter().any(|side| {
+                    node.child_by_field_name(side).is_some_and(|side| !primitive(context, side) && named(context, side, depth + 1))
+                })
         }
-        "binary_expression" => ["left", "right"].iter().any(|side| node.child_by_field_name(side).is_some_and(|side| named(context, side, depth + 1))),
         "cast_expression" => node.child_by_field_name("value").is_some_and(|value| named(context, value, depth + 1)),
         _ => false,
     }
+}
+
+fn primitive(context: &Context, node: Node) -> bool {
+    context.resolver.type_of(node).is_none_or(|kind| matches!(kind, crate::java::types::model::Type::Primitive(_)))
+}
+
+/// Whether a JDK call hands on a named value: the taint table says which of the receiver and the arguments its
+/// result comes from; a method without a row hands on nothing.
+fn passes(context: &Context, node: Node, depth: usize) -> bool {
+    let creation = node.kind() == "object_creation_expression";
+    let call = if creation { context.resolver.resolve_constructor(node) } else { context.resolver.resolve_call(node) };
+    let Some(call) = call else { return false };
+    let listed: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
+    let (on, name) = if creation { (call.declaring.clone(), "<init>") } else { (returns::made_on(context, &call), call.method.name.as_str()) };
+    let Some(row) = jdk::row(&context.resolver.index, &on, name, &listed.join(",")) else { return false };
+    let bits = row.result.params;
+    let receiver = bits & THIS != 0 && node.child_by_field_name("object").is_some_and(|object| named(context, object, depth + 1));
+    let last = listed.len().saturating_sub(1);
+    receiver
+        || arguments(node).into_iter().enumerate().any(|(at, argument)| {
+            let position = if listed.get(last).is_some_and(|kind| kind.ends_with("[]")) { at.min(last) } else { at };
+            position < 63 && bits & (1 << position) != 0 && named(context, argument, depth + 1)
+        })
 }
 
 /// Whether a JSch `addIdentity` call is handed a hard-coded passphrase.

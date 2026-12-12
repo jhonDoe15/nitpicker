@@ -21581,5 +21581,21 @@
 ["random_scala/r/T.java", "PREDICTABLE_RANDOM_SCALA", 16, "This Scala random generator (scala.util.Random) is predictable"],
 ["random_scala/scala/util/Random$.java", "PREDICTABLE_RANDOM_SCALA", 4, "This Scala random generator (scala.util.Random) is predictable"],
 ["taint_release8/p/R.java", "PATH_TRAVERSAL_IN", 21, "This API (java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;) reads a file whose location might be specified by user input"],
-["taint_release8/v/V4.java", "PATH_TRAVERSAL_IN", 5, "This API (java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;) reads a file whose location might be specified by user input"]
+["taint_release8/v/V4.java", "PATH_TRAVERSAL_IN", 5, "This API (java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;) reads a file whose location might be specified by user input"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 4, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 5, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 6, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 7, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 8, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 13, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 14, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 15, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 19, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 20, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 21, "Hard coded password found"],
+["secrets_equals_jsch/p/U.java", "HARD_CODE_PASSWORD", 22, "Hard coded password found"],
+["secrets_equals_jsch/p/V.java", "DM_STRING_CTOR", 10, "p.V.a8(String) invokes inefficient new String(String) constructor"],
+["secrets_equals_jsch/p/V.java", "HARD_CODE_PASSWORD", 5, "Hard coded password found"],
+["secrets_equals_jsch/p/V.java", "HARD_CODE_PASSWORD", 10, "Hard coded password found"],
+["secrets_equals_jsch/p/V.java", "HARD_CODE_PASSWORD", 12, "Hard coded password found"]
 ]
