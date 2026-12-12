@@ -12,6 +12,7 @@ const TYPED = 'nitpicker/no-mutating-method-in-domain';
 const OTHER = 'react-x/no-leaked-render';
 const REGEXP = 'regexp/no-empty-group';
 const CORE = 'no-restricted-syntax';
+const VITEST = 'vitest/valid-expect';
 
 function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
   return {
@@ -100,11 +101,11 @@ describe('rules Node replays', () => {
     }
   });
 
-  it('take the engine rows of regexp and ESLint core rules, but not of rules a host wrapper changes', () => {
+  it('take the engine rows of regexp, vitest and ESLint core rules, but not of rules a host wrapper changes', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
     try {
       const found = { file: 'a.ts', line: 1, column: 1 };
-      const rules = [REGEXP, CORE, OTHER, PLAIN];
+      const rules = [REGEXP, CORE, VITEST, OTHER, PLAIN];
       const replay = writtenReplay(
         path.join(folder, 'replay.jsonl'),
         {
@@ -122,9 +123,14 @@ describe('rules Node replays', () => {
         replay,
       );
 
-      expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual([REGEXP, CORE, PLAIN]);
+      expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual([
+        REGEXP,
+        CORE,
+        VITEST,
+        PLAIN,
+      ]);
       expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
-        [['a.ts'], [REGEXP, CORE, PLAIN]],
+        [['a.ts'], [REGEXP, CORE, VITEST, PLAIN]],
         [['b.ts', 'c.ts'], undefined],
       ]);
     } finally {
