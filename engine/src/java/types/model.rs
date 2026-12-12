@@ -305,6 +305,12 @@ pub struct Detail {
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
 pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
 
+/// Stands in the annotations of a class, method or field for `@Deprecated(forRemoval = true)`.
+pub const DEPRECATED_FOR_REMOVAL: &str = "java.lang.Deprecated#forRemoval";
+/// Stands in the annotations of a class, method or field that javac takes as deprecated without `@Deprecated`: a
+/// `@deprecated` Javadoc tag in source, or a `Deprecated` attribute in a class file.
+pub const DEPRECATED_BY_TAG: &str = "java.lang.Deprecated#tag";
+
 /// Stand in `ClassInfo::class_annotations` of an annotation type for a JSR-305 `@TypeQualifierDefault` that lists
 /// `PARAMETER` or `METHOD`: the annotation then marks the parameters or the results of what it is put on.
 pub const DEFAULT_PARAMETERS: &str = "javax.annotation.meta.TypeQualifierDefault#PARAMETER";

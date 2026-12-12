@@ -1,12 +1,15 @@
 #!/bin/bash
-# lint.sh : compiles each folder of tests/fixtures/javac-lint with javac 21 and writes its `-Xlint:rawtypes`
-# warnings as [file, line, rule, text] rows to tests/expected/javac-lint.json.
+# lint.sh : compiles each folder of tests/fixtures/javac-lint with javac 21 and writes its
+# `-Xlint:rawtypes,deprecation,removal,cast` warnings as [file, line, rule, text] rows to tests/expected/javac-lint.json.
+# A folder whose name starts with `release8` compiles with `--release 8`, the others with `--release 21`.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; tests="$here/../../tests"; work="$(mktemp -d)"
 for case in "$tests"/fixtures/javac-lint/*/; do
   name="$(basename "$case")"; mkdir -p "$work/$name"
+  release=21; case "$name" in release8*) release=8 ;; esac
   find "$case" -name '*.java' | sort > "$work/$name.sources"
-  (cd "$case" && javac -J-Duser.language=en -Xlint:rawtypes -implicit:none -d "$work/$name" @"$work/$name.sources" 2>&1 || true) | sed "s|^$case||; s|^|$name/|" >> "$work/warnings.txt"
+  (cd "$case" && javac -J-Duser.language=en --release "$release" -Xlint:rawtypes,deprecation,removal,cast -Xmaxwarns 100000 \
+    -implicit:none -d "$work/$name" @"$work/$name.sources" 2>&1 || true) | sed "s|^$case||; s|^|$name/|" >> "$work/warnings.txt"
 done
 python3 - "$work/warnings.txt" > "$tests/expected/javac-lint.json" <<'PY'
 import json, re, sys
