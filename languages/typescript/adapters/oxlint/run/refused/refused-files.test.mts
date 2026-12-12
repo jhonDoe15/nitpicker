@@ -20,11 +20,12 @@ function row(file: string, rule: string) {
 }
 
 describe('files no parser accepts', () => {
-  it('answers files ESLint could not parse either, and hands back the ones it parses', () => {
+  it('answers files ESLint could not parse either, and hands back the ones it parses or cannot read', () => {
     const findings = [
       row('map.sourcemap.js', '!parse'),
       row('decorated.ts', '!parse'),
       row('fine.ts', '!types'),
+      row('missing.ts', '!parse'),
     ];
 
     expect([...refusedByEveryParser('/project', findings, read)]).toEqual(['map.sourcemap.js']);

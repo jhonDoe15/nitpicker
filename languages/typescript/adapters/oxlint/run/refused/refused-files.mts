@@ -12,9 +12,21 @@ function readSource(filename: string): string {
   return readFileSync(filename, 'utf8');
 }
 
-function parserRefuses(filename: string, read: ReadSource): boolean {
+function sourceOf(filename: string, read: ReadSource): string | undefined {
   try {
-    parseForESLint(read(filename), { filePath: filename });
+    return read(filename);
+  } catch {
+    return undefined;
+  }
+}
+
+function parserRefuses(filename: string, read: ReadSource): boolean {
+  const source = sourceOf(filename, read);
+  if (source === undefined) {
+    return false;
+  }
+  try {
+    parseForESLint(source, { filePath: filename });
     return false;
   } catch {
     return true;
