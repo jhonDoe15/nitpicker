@@ -42,7 +42,12 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
-import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
+import {
+  DROPPED_DETECTORS,
+  DROPPED_PATTERNS,
+  FILTERED_PATTERNS,
+  HIDDEN_AT_MEDIUM,
+} from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
@@ -138,7 +143,12 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
-  const covered = new Set([...patterns, ...DROPPED_PATTERNS, ...FILTERED_PATTERNS]);
+  const covered = new Set([
+    ...patterns,
+    ...DROPPED_PATTERNS,
+    ...FILTERED_PATTERNS,
+    ...HIDDEN_AT_MEDIUM,
+  ]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
     reported.every((pattern) => covered.has(pattern)),
   );
