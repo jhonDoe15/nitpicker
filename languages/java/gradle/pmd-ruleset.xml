@@ -100,6 +100,8 @@ return .[
   </rule>
   <rule ref="category/java/bestpractices.xml">
     <exclude name="AbstractClassWithoutAbstractMethod"/>
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
+    <exclude name="AvoidUsingHardCodedIP"/>
     <exclude name="GuardLogStatement"/>
     <!-- A single-method port or use-case interface that classes implement is a common, valid design, and
          @FunctionalInterface on it would misstate that lambdas are intended. -->
