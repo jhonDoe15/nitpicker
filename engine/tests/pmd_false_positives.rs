@@ -134,3 +134,8 @@ fn constructor_calls_skip_gradle_managed_getters() {
     let expected = ["Gradle.java:18", "Gradle.java:24", "Gradle.java:34", "Gradle.java:35", "Gradle.java:42"];
     assert_eq!(lines("gradle-constructors", "ConstructorCallsOverridableMethod"), expected);
 }
+
+#[test]
+fn empty_collection_not_asked_of_a_nullable_method() {
+    assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
+}
