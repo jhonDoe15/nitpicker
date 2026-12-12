@@ -22,6 +22,7 @@ import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
+import { unstableValuesReplayed } from './rules/engine/unstable-values.mts';
 import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
@@ -76,7 +77,9 @@ function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
       const ruleId = `${prefix}/${name}`;
       const typed = isTypedOnEngine(ruleId);
       const upstream = ruleNamed(rules, name);
-      const source = isReactXRuleOnEngine(ruleId) ? replayedByEngine(ruleId, upstream) : upstream;
+      const source = isReactXRuleOnEngine(ruleId)
+        ? unstableValuesReplayed(ruleId, upstream)
+        : upstream;
       const rule = withoutFixes(withHint(source, hint));
       return [name, typed ? typeChecked(rule) : rule];
     }),

@@ -1,7 +1,7 @@
 //! The render rules of `eslint-plugin-react-x`: `immutability`, `purity`, `refs`, `set-state-in-render` and
 //! `static-components`, on the components and hooks `@eslint-react/core` finds, with the `@eslint-react/ast` helpers
 //! they read the tree through.
-mod components;
+pub(crate) mod components;
 mod immutability;
 mod per_render;
 mod purity;

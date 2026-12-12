@@ -58,6 +58,10 @@ describe('requests for plugin rules on the engine', () => {
     const plainSource = [
       'dom.rs',
       'index_key.rs',
+      'keys.rs',
+      'legacy/mod.rs',
+      'legacy/nested.rs',
+      'legacy/unstable.rs',
       'missing_key/mod.rs',
       'render/immutability/mod.rs',
       'render/purity.rs',
@@ -74,7 +78,8 @@ describe('requests for plugin rules on the engine', () => {
     expect([...ENGINE_REACT_X_RULES].sort()).toEqual([...typedRules, ...plainRules].sort());
     expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(true);
     expect(isReactXRuleOnEngine('react-x/purity')).toBe(true);
-    expect(isReactXRuleOnEngine('react-x/no-unstable-context-value')).toBe(false);
+    expect(isReactXRuleOnEngine('react-x/no-unstable-context-value')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/no-unused-state')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
     expect(isTypedOnEngine('react-x/no-missing-key')).toBe(false);
   });

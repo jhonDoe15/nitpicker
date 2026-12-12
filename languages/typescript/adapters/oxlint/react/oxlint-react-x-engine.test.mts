@@ -48,6 +48,32 @@ const render = [
   '}',
 ].join('\n');
 
+const legacy = [
+  "import { Component, createContext, createRef, forwardRef, lazy } from 'react';",
+  'const ThemeContext = createContext({});',
+  'export class Old extends Component {',
+  '  render() {',
+  '    return null;',
+  '  }',
+  '}',
+  'export const Field = forwardRef<HTMLInputElement>((props, ref) => <input ref={ref} />);',
+  'export function Shell({ style = {}, items = [] }: { style?: object; items?: string[] }) {',
+  '  const ref = createRef();',
+  '  const Page = lazy(() => import("./page"));',
+  '  const Row = () => <li />;',
+  '  return (',
+  '    <ThemeContext.Provider value={{ style }}>',
+  '      <ThemeContext value={() => items}>',
+  '        <a href="javascript:void(0)">x</a>',
+  '        <Row key="a" />',
+  '        <Row key="a" />',
+  '        <Page ref={ref} />',
+  '      </ThemeContext>',
+  '    </ThemeContext.Provider>',
+  '  );',
+  '}',
+].join('\n');
+
 const root = createProject('nitpicker-oxlint-react-x-engine-', {
   'policy.mjs': policy,
   'package.json': JSON.stringify({ name: 'app', dependencies: { react: '19.0.0' } }),
@@ -56,6 +82,16 @@ const root = createProject('nitpicker-oxlint-react-x-engine-', {
   }),
   'src/list.tsx': list,
   'src/render.tsx': render,
+  'src/legacy.tsx': legacy,
+});
+
+const before19 = createProject('nitpicker-oxlint-react-x-engine-18-', {
+  'policy.mjs': policy,
+  'package.json': JSON.stringify({ name: 'app', dependencies: { react: '18.3.1' } }),
+  'tsconfig.json': JSON.stringify({
+    compilerOptions: { types: [], lib: ['ES2022'], jsx: 'react-jsx' },
+  }),
+  'src/legacy.tsx': legacy,
 });
 
 const stub = writeStubEngine(root, [
@@ -63,10 +99,11 @@ const stub = writeStubEngine(root, [
 ]);
 
 removedAfterAll(root);
+removedAfterAll(before19);
 
-function reported(engine: string): Promise<string[]> {
+function reported(engine: string, project = root): Promise<string[]> {
   return reportedLines(
-    { root, patterns: ['src/**/*.tsx'], engine, environment: process.env },
+    { root: project, patterns: ['src/**/*.tsx'], engine, environment: process.env },
     (file, { ruleId, line, column, endLine, endColumn, message }) =>
       ruleId?.startsWith('react-x/') === true || ruleId?.startsWith('react-dom/') === true
         ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
@@ -102,15 +139,42 @@ describe('react-x and react-dom rules handed to the engine', () => {
       expect([...rules].sort()).toEqual([
         'react-dom/no-dangerously-set-innerhtml',
         'react-dom/no-missing-button-type',
+        'react-dom/no-script-url',
         'react-dom/no-unsafe-target-blank',
         'react-x/immutability',
         'react-x/no-array-index-key',
+        'react-x/no-class-component',
+        'react-x/no-context-provider',
+        'react-x/no-create-ref',
+        'react-x/no-duplicate-key',
+        'react-x/no-forward-ref',
         'react-x/no-missing-key',
+        'react-x/no-nested-component-definitions',
+        'react-x/no-nested-lazy-component-declarations',
+        'react-x/no-unstable-context-value',
+        'react-x/no-unstable-default-props',
         'react-x/purity',
         'react-x/refs',
         'react-x/set-state-in-render',
         'react-x/static-components',
       ]);
+    },
+  );
+
+  it.skipIf(findEngine(process.env) === undefined)(
+    'keeps the React 18 answers: providers named as contexts and the upgrade notes',
+    async () => {
+      const [fromEngine, fromRules] = await Promise.all([
+        reported(String(findEngine(process.env)), before19),
+        reported('off', before19),
+      ]);
+      const contextValues = fromEngine.filter((line) => line.includes('no-unstable-context-value'));
+
+      expect(fromEngine).toEqual(fromRules);
+      expect(contextValues.map((line) => line.split(' | ')[1])).toEqual(['14']);
+      expect(fromEngine.some((line) => line.includes('Applies when you upgrade react to 19'))).toBe(
+        true,
+      );
     },
   );
 });
