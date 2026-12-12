@@ -1184,6 +1184,10 @@ SpotBugs running on their own.
 
 Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
 `FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
+That omits the endpoint and cookie-read detectors (`FILTERED_DETECTORS` in
+`languages/java/builds/spotbugs/detectors/spotbugs-detectors.mts`: `CookieReadDetector`, `JaxRsEndpointDetector`,
+`JaxWsEndpointDetector`, `ServletEndpointDetector`, `SpringCsrfProtectionDisabledDetector`,
+`SpringCsrfUnrestrictedRequestMappingDetector`, `SpringMvcEndpointDetector`, `Struts2EndpointDetector`).
 `HIDDEN_AT_MEDIUM` lists patterns a `-medium` run never shows: an entry needs a fixture for each documented shape of
 the pattern where a `-low` run gives it priority 3 and a `-medium` run shows nothing. One shape at priority 1 or 2, or
 another detector reporting the same pattern at priority 1 or 2, keeps the pattern off the list (it becomes a port).

@@ -50,6 +50,25 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
+  CookieReadDetector: ['COOKIE_USAGE'],
+  JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
+  JaxWsEndpointDetector: ['JAXWS_ENDPOINT'],
+  ServletEndpointDetector: [
+    'SERVLET_CONTENT_TYPE',
+    'SERVLET_HEADER',
+    'SERVLET_HEADER_REFERER',
+    'SERVLET_HEADER_USER_AGENT',
+    'SERVLET_PARAMETER',
+    'SERVLET_QUERY_STRING',
+    'SERVLET_SERVER_NAME',
+    'SERVLET_SESSION_ID',
+  ],
+  SpringCsrfProtectionDisabledDetector: ['SPRING_CSRF_PROTECTION_DISABLED'],
+  SpringCsrfUnrestrictedRequestMappingDetector: ['SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING'],
+  SpringMvcEndpointDetector: ['SPRING_ENDPOINT'],
+  Struts2EndpointDetector: ['STRUTS2_ENDPOINT'],
+};
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MultipleInstantiationsOfSingletons: [
     'SING_SINGLETON_GETTER_NOT_SYNCHRONIZED',
@@ -136,6 +155,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
     'NP_METHOD_RETURN_RELAXING_ANNOTATION',
   ],
   ...DROPPED_DETECTORS,
+  ...FILTERED_DETECTORS,
 };
 
 export function omittedDetectorNames(patterns: readonly string[]): string[] {

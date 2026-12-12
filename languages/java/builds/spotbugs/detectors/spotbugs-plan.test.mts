@@ -11,7 +11,7 @@ import {
 import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
-import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
+import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
 import { DROPPED_DETECTORS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
@@ -23,6 +23,7 @@ function planIn(): SpotbugsEnginePlan {
 }
 
 const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
+const ALWAYS = `${DROPPED},${Object.keys(FILTERED_DETECTORS).join(',')}`;
 const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);
 
 describe('the SpotBugs plan', () => {
@@ -144,7 +145,7 @@ describe('the detectors SpotBugs leaves out', () => {
 
     expect(spotbugsArgumentsFor(reportDir, ['LDAP_INJECTION'])).toStrictEqual([
       '-omitVisitors',
-      `LdapInjectionDetector,${DROPPED}`,
+      `LdapInjectionDetector,${ALWAYS}`,
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
@@ -162,14 +163,14 @@ describe('the detectors SpotBugs leaves out', () => {
     expect(FILTERED_PATTERNS).toStrictEqual(filtered);
   });
 
-  it('never runs the detectors and patterns the maintainers dropped', () => {
+  it('never runs the dropped detectors nor those whose every pattern the exclude filter drops', () => {
     const { reportDir } = planIn();
 
     const added = spotbugsArgumentsFor(reportDir, []);
 
     expect(added).toStrictEqual([
       '-omitVisitors',
-      DROPPED,
+      `${DROPPED},CookieReadDetector,JaxRsEndpointDetector,JaxWsEndpointDetector,ServletEndpointDetector,SpringCsrfProtectionDisabledDetector,SpringCsrfUnrestrictedRequestMappingDetector,SpringMvcEndpointDetector,Struts2EndpointDetector`,
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
@@ -195,6 +196,12 @@ describe('the detectors SpotBugs leaves out', () => {
   it('keeps every dropped detector in the default plan', () => {
     expect(
       Object.keys(DROPPED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
+    ).toStrictEqual([]);
+  });
+
+  it('keeps every detector the exclude filter silences in the default plan', () => {
+    expect(
+      Object.keys(FILTERED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
     ).toStrictEqual([]);
   });
 
