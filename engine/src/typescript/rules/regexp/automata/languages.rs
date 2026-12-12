@@ -11,6 +11,13 @@ use crate::typescript::rules::regexp::ast::Id;
 
 const MAX_DFA_NODES: usize = 100_000;
 
+/// Past this depth of `structurallyEqual`'s walk the plugin may run out of stack: the file goes back to ESLint.
+const MAX_EQUAL_DEPTH: usize = 2_000;
+
+fn equal(one: &Dfa, other: &Dfa) -> Result<bool, Fail> {
+    dfa::structurally_equal_within(one, other, MAX_EQUAL_DEPTH).ok_or(Fail::Refused)
+}
+
 /// An element's NFA, `partial` when assertions or backreferences were left out of it.
 pub struct Made {
     pub nfa: Nfa,
@@ -78,7 +85,7 @@ fn minimal(graph: &Graph, nfa: &Nfa) -> Result<Dfa, Fail> {
 pub fn is_subset_of(graph: &Graph, superset: &Nfa, subset: &Nfa) -> Result<bool, Fail> {
     let attempt = (|| {
         let both = dfa::minimize(&intersection(graph, superset, subset)?);
-        Ok(dfa::structurally_equal(&both, &minimal(graph, subset)?))
+        equal(&both, &minimal(graph, subset)?)
     })();
     match attempt {
         Err(Fail::Thrown) => Ok(false),
@@ -101,7 +108,7 @@ pub fn subset_relation(graph: &Graph, left: &Nfa, right: &Nfa) -> Result<Relatio
         let both = dfa::minimize(&intersection(graph, left, right)?);
         let left = minimal(graph, left)?;
         let right = minimal(graph, right)?;
-        Ok((dfa::structurally_equal(&left, &both), dfa::structurally_equal(&right, &both)))
+        Ok((equal(&left, &both)?, equal(&right, &both)?))
     })();
     Ok(match attempt {
         Ok((true, true)) => Relation::Equal,
