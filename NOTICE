@@ -139,3 +139,33 @@ Licensed under the Unicode License V3; the license text is in engine/licenses/Un
   The property and case folding tables in engine/src/typescript/rules/regexp/analysis/chars/data/ are the tables
   refa 0.12.1 ships, which it derives from the Unicode 15.0.0 character database, written out by
   engine/parity/regexp-refa-tables.mts.
+
+eslint-plugin-jsx-a11y-x (https://github.com/es-tooling/eslint-plugin-jsx-a11y-x) and jsx-ast-utils-x
+Copyright (c) 2024-present ES Community Tooling; Copyright (c) 2025-present eslinter; Copyright (c) 2016-2024
+Ethan Cohen.
+Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/jsx-a11y-MIT.txt.
+
+  The rules in engine/src/typescript/rules/jsx_a11y/ are ports of the eslint-plugin-jsx-a11y-x 0.2.0 rules of the
+  same names, with their messages, and the prop readers in its props/ folder are ports of jsx-ast-utils-x 0.1.0.
+  Most lines of engine/tests/fixtures/typescript-jsx-a11y/ are inputs of the plugin's own rule tests.
+
+aria-query (https://github.com/A11yance/aria-query) and axobject-query (https://github.com/A11yance/axobject-query)
+Copyright 2020 A11yance
+Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apache-2.0.txt.
+
+  engine/src/typescript/rules/jsx_a11y/data/tables.jsonl holds the role, property, element and accessibility
+  object tables of aria-query 5.3.2 and axobject-query 4.1.0, written out by engine/parity/jsx-a11y-tables.mts.
+
+damerau-levenshtein (https://github.com/tad-lispy/node-damerau-levenshtein)
+Copyright (c) 2018, Tadeusz Łazurski. All rights reserved.
+Licensed under the BSD 2-Clause License; a copy is in engine/licenses/damerau-levenshtein-BSD.txt.
+
+  The edit distance in engine/src/typescript/rules/jsx_a11y/traits/suggest.rs, which picks the suggestions of
+  aria-props, follows damerau-levenshtein 1.0.8.
+
+axe-core (https://github.com/dequelabs/axe-core)
+Licensed under the Mozilla Public License 2.0; no axe-core code is included.
+
+  The autocomplete-valid rule in engine/src/typescript/rules/jsx_a11y/checks/forms.rs gives the answers of the
+  axe-core check the plugin runs; it was written from that check's behaviour and the autofill tokens of the HTML
+  standard, not from axe-core's code.

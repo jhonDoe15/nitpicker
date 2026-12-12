@@ -11,6 +11,10 @@ export {
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
 export {
+  ENGINE_JSX_A11Y_RULES,
+  isJsxA11yRuleOnEngine,
+} from '../../eslint-config/react/rules/accessibility-engine.mts';
+export {
   ENGINE_VITEST_RULES,
   vitestRulesOnEngine,
   vitestSettings,
