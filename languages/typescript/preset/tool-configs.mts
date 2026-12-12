@@ -199,10 +199,12 @@ function javascriptProjectOptions(
 
 const ANALYSIS_OPTIONS = {
   allowJs: true,
+  composite: false,
   isolatedDeclarations: false,
   noCheck: false,
   noEmit: true,
   skipLibCheck: true,
+  tsBuildInfoFile: null,
 };
 
 function projectLayeredMutationTsconfig(
