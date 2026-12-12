@@ -6,9 +6,14 @@ import {
   type MemoryBroker,
   MEMORY_BROKER_VARIABLE,
   leaseRequests,
+  serveLedger,
   startMemoryBroker,
 } from './memory-broker.mts';
-import { type BrokerSocket, brokerSemaphore, sharedMemoryOf } from './memory-lease.mts';
+import {
+  type BrokerSocket,
+  brokerSemaphore,
+  sharedMemoryOf,
+} from '../../../../shared/processes/memory/memory-lease.mts';
 import { createWeightedSemaphore } from '../capacity.mts';
 import { runTaskGraph } from '../graph/task-graph.mts';
 import { task } from '../test-support/analyzer-task.mts';
@@ -104,6 +109,38 @@ describe('memory broker', () => {
     await Promise.all([project('atoms'), project('base')]);
 
     expect(most).toBe(2);
+  });
+
+  it("makes a task's own processes wait for the memory other tasks hold", async () => {
+    const memory = ledger(1000);
+    const served = await serveLedger(memory);
+    brokers.push(served);
+    const order: string[] = [];
+    const tasks = [
+      { ...task('lint'), memoryMegabytes: 400 },
+      { ...task('structure'), memoryMegabytes: 400 },
+    ];
+
+    await runTaskGraph(tasks, {
+      maxParallel: 4,
+      memory,
+      memoryLeases: served.environment[MEMORY_BROKER_VARIABLE],
+      execute: async ({ name, memoryLeases }: AnalyzerTask) => {
+        if (name === 'lint' && memoryLeases !== undefined) {
+          await settle();
+          const release = await brokerSemaphore(memoryLeases).acquire(600);
+          order.push('lint leased');
+          release();
+        } else {
+          await settle();
+          await settle();
+          order.push(`${name} done`);
+        }
+        return { findings: [] };
+      },
+    });
+
+    expect(order).toEqual(['structure done', 'lint leased']);
   });
 
   it('reports a failure when no socket folder can be made', async () => {

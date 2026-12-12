@@ -9,14 +9,13 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
 import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
+import {
+  isReactXRuleOnEngine,
+  isTypedOnEngine,
+} from '../../eslint-plugin/engine/engine-requests.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
 import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
-import {
-  reactDomHints,
-  reactWebApiHints,
-  reactXHints,
-  typedReactXRules,
-} from './rules/third-party-rules.mts';
+import { reactDomHints, reactWebApiHints, reactXHints } from './rules/third-party-rules.mts';
 import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
 import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
@@ -70,12 +69,13 @@ function typeChecked(rule: Rule.RuleModule): Rule.RuleModule {
   };
 }
 
-function hintedRules(rules: unknown, hints: Hints, typedNames: readonly string[] = []): RuleTable {
+function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
-      const typed = typedNames.includes(name);
+      const ruleId = `${prefix}/${name}`;
+      const typed = isTypedOnEngine(ruleId);
       const upstream = ruleNamed(rules, name);
-      const source = typed ? replayedByEngine(`react-x/${name}`, upstream) : upstream;
+      const source = isReactXRuleOnEngine(ruleId) ? replayedByEngine(ruleId, upstream) : upstream;
       const rule = withoutFixes(withHint(source, hint));
       return [name, typed ? typeChecked(rule) : rule];
     }),
@@ -101,12 +101,13 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
       ),
     },
   },
-  'react-dom': { rules: hintedRules(reactDom.rules, reactDomHints) },
-  'react-web-api': { rules: hintedRules(reactWebApi.rules, reactWebApiHints) },
+  'react-dom': { rules: hintedRules('react-dom', reactDom.rules, reactDomHints) },
+  'react-web-api': { rules: hintedRules('react-web-api', reactWebApi.rules, reactWebApiHints) },
   'react-x': {
     rules: versionGated(
       'react-x',
       hintedRules(
+        'react-x',
         {
           ...reactX.rules,
           purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
@@ -117,7 +118,6 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
           ),
         },
         reactXHints,
-        typedReactXRules,
       ),
     ),
   },

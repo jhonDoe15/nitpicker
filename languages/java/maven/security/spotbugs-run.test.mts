@@ -15,6 +15,7 @@ import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
 import { runSpotbugs } from './spotbugs-run.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 
 const EMPTY_SARIF = '{"version":"2.1.0","runs":[]}';
 const roots: string[] = [];
@@ -216,8 +217,20 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
 
   describe('when the engine runs beside SpotBugs', () => {
     function between(tokens: readonly string[] | undefined, from: string, to: string): string[] {
-      return (tokens ?? []).slice(tokens?.indexOf(from), tokens?.indexOf(to));
+      const start = tokens?.indexOf(from) ?? 0;
+      return (tokens ?? []).slice(start, tokens?.indexOf(to, start));
     }
+
+    it('runs a project without SpotBugs settings at -low, keeping only the chosen low-priority patterns', () => {
+      const run = analyzed({ engine: { fails: false, alone: false } });
+
+      expect(between(run.spotbugsRuns[0], '-effort:default', '-sarif')).toEqual([
+        '-effort:default',
+        '-low',
+        '-exclude',
+        path.join(GRADLE_DIRECTORY, 'security', 'low-priority.xml'),
+      ]);
+    });
 
     it('hands SpotBugs the engine arguments after the plugin list and before the exclude filter', () => {
       const run = analyzed({ engine: { fails: false, alone: false } });

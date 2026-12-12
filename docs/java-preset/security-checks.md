@@ -5,7 +5,9 @@ Part of the [Java preset guide](../java-preset.md).
 SpotBugs runs with the [find-sec-bugs](https://find-sec-bugs.github.io/) plugin, pinned exactly in
 the init script's map (`findSecBugs`) and downloaded at run time like the other tools; it is
 LGPL-3.0, run unmodified (see [CONTRIBUTING.md](../../CONTRIBUTING.md#licenses)). It is on for every
-Java project, at the same `-medium` confidence as SpotBugs itself, and costs about two seconds of CPU
+Java project, at the same confidence as SpotBugs itself (`-medium`, plus the priority-3 rows of the
+patterns `languages/java/gradle/security/low-priority.xml` names, such as `CRLF_INJECTION_LOGS`,
+`TDES_USAGE`, `LDAP_ANONYMOUS` and `IMPROPER_UNICODE`), and costs about two seconds of CPU
 on a small project plus a taint analysis that grows with the code. Its findings print as
 `spotbugs/<PATTERN>` (for example `spotbugs/SQL_INJECTION_SPRING_JDBC`), which is also the `rule` of a
 config exception.
@@ -68,8 +70,8 @@ that find-sec-bugs cannot see is constant (an `in (?, ?)` list joined from `nCop
 two literals) is still reported when no PMD finding covers it; bind a collection as `in (:ids)` or
 choose the column from a fixed set. Identity ignores the counters of lambdas and anonymous classes
 (`lambda$run$3` is `lambda$run`), so an unrelated new lambda does not re-report old findings.
-`IMPROPER_UNICODE` is below the `-medium` threshold and not reported, while `CRLF_INJECTION_LOGS`
-is reported for a log line built from a tainted value. Not detected: a view or response body
+`IMPROPER_UNICODE` is reported at low priority, and `CRLF_INJECTION_LOGS` is reported for a log
+line built from a tainted value. Not detected: a view or response body
 written from input in a `@ResponseBody` string, a value stored in a field and used later, and
 taint that leaves the analyzed classes through a library call.
 

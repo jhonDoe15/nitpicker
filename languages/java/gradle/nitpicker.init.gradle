@@ -1004,7 +1004,8 @@ allprojects {
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
                 def spotbugsArguments = { List added ->
-                    nitpickerSettings('spotbugs', ['-effort:default', '-medium']) + ['-sarif',
+                    nitpickerSettings('spotbugs', ['-effort:default', '-low', '-exclude',
+                      new File(initScriptDir, 'security/low-priority.xml').absolutePath]) + ['-sarif',
                       '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)] +
                     added + [
                       '-exclude', new File(initScriptDir, 'security/exclude.xml').absolutePath,

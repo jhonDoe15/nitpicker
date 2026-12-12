@@ -46,7 +46,7 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
             _ => None,
         };
         let Some(label) = label else { continue };
-        let graph = cfg::build_with(context.file, code, &|_| false, true);
+        let graph = cfg::build_with(context.file, code, &|_| Vec::new(), true);
         let (verdicts, _) = flow::verdicts(context, &graph);
         let dead: HashSet<(usize, usize)> = verdicts.iter().filter_map(|verdict| dead_edge(&graph, verdict)).collect();
         let mut kept: Vec<Found> = Vec::new();
@@ -70,7 +70,7 @@ pub fn conditions<'a>(context: &Context<'a>, class: Node<'a>) {
 pub fn nonnegative_tests(context: &Context, body: Node) -> HashSet<usize> {
     let code = body.child_by_field_name("body").filter(|_| matches!(body.kind(), "method_declaration" | "constructor_declaration"));
     let Some(code) = code else { return HashSet::new() };
-    let graph = cfg::build_with(context.file, code, &|_| false, true);
+    let graph = cfg::build_with(context.file, code, &|_| Vec::new(), true);
     flow::verdicts(context, &graph).1
 }
 

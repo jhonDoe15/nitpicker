@@ -162,7 +162,7 @@ function spotbugsText(rule: string, texts: ToolText<SpotbugsText>): TextFields {
   const [title, what] = SPOTBUGS_CATEGORIES[text.category] ?? ['', ''];
   return {
     summary: `A SpotBugs ${title} pattern, \`${rule}\`.`,
-    why: `SpotBugs reports ${what}, in the compiled classes of the main sources at medium confidence and above; every pattern it reports fails the gate when the change adds it.`,
+    why: `SpotBugs reports ${what}, in the compiled classes of the main sources at medium confidence and above, plus the low-confidence rows of a chosen list of patterns; every pattern it reports fails the gate when the change adds it.`,
     links: [{ label: 'SpotBugs bug description', url: `${SPOTBUGS_DOCUMENTATION}#${text.anchor}` }],
   };
 }

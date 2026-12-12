@@ -73,7 +73,7 @@ fn is_fixed(kind: &Type) -> bool {
 impl<'s, 'c, 'a> Flow<'s, 'c, 'a> {
     pub fn new(shared: &'s Shared<'c, 'a>, own: &'c str, body: Node<'a>, parameters: Option<Node<'a>>, mode: Mode) -> Self {
         let context = shared.context;
-        let cfg = cfg::build(context.file, body, &|_| false);
+        let cfg = cfg::build(context.file, body, &|_| Vec::new());
         let start = Level::Safe;
         let mut listed = Vec::new();
         let declared = parameters.map(children).unwrap_or_default();

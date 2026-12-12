@@ -70,7 +70,7 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
       '--rules',
       'no-mutating-method-in-domain,no-silent-catch',
       '--compiler',
-      nativeCompilerPath(),
+      nativeCompilerPath({ compiler: 'tsrs' }),
       '--project',
       path.join(root, 'tsconfig.json'),
       '--out',

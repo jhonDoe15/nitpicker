@@ -12,6 +12,8 @@ const TYPED = 'nitpicker/no-mutating-method-in-domain';
 const OTHER = 'react-x/no-leaked-render';
 const REGEXP = 'regexp/no-empty-group';
 const CORE = 'no-restricted-syntax';
+const CYPRESS = 'cypress/no-pause';
+const PLAYWRIGHT = 'playwright/no-page-pause';
 
 function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
   return {
@@ -186,6 +188,25 @@ describe('rules Node replays', () => {
     expect([...translation.replayed]).toEqual([
       ['a.ts', [PLAIN]],
       ['b.ts', [PLAIN]],
+    ]);
+  });
+
+  it('take the Cypress and Playwright rules the engine ran, so their plugins are not staged', () => {
+    const replay = replayOf({ plainRules: new Set([CYPRESS, PLAYWRIGHT]) });
+    const rules = { [CYPRESS]: 'error', [PLAYWRIGHT]: 'error' };
+    const plan = withNodeReplay(planOf(rules), replay);
+    const translation = translatePlan(plan, { nativeRules: new Map(), bridgedRules: new Set() });
+
+    expect(plan.groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+      [
+        ['a.ts', 'b.ts'],
+        [CYPRESS, PLAYWRIGHT],
+      ],
+      [['c.ts'], undefined],
+    ]);
+    expect(translation.partitions[0]?.overrides.map(({ rules: staged }) => staged)).toEqual([
+      {},
+      { 'js-cypress/no-pause': 'error', 'js-playwright/no-page-pause': 'error' },
     ]);
   });
 });

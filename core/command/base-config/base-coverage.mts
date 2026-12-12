@@ -9,7 +9,7 @@ import {
   THRESHOLD_DEFAULTS,
   thresholdsOf,
 } from './base-config-views.mts';
-import { textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
 import type {
   BaseConfig as PolicyConfig,
   ExceptionEntry,
@@ -156,6 +156,22 @@ function withHeadAnalysisSettings(
   };
 }
 
+function withHeadCompiler(baseConfig: PolicyConfig, headConfig: PolicyConfig): PolicyConfig {
+  const compiler = fieldOf(fieldOf(headConfig.tools, 'typescript'), 'compiler');
+  const baseTypeScript = fieldOf(baseConfig.tools, 'typescript');
+  if (fieldOf(baseTypeScript, 'compiler') === compiler) {
+    return baseConfig;
+  }
+  const typescript = Object.fromEntries(
+    Object.entries(objectOf(baseTypeScript) ?? {}).filter(([key]) => key !== 'compiler'),
+  );
+  const tools = {
+    ...baseConfig.tools,
+    typescript: compiler === undefined ? typescript : { ...typescript, compiler },
+  };
+  return { ...baseConfig, tools };
+}
+
 export function baseConfigCoveringHead(
   baseConfig: PolicyConfig,
   headConfig: PolicyConfig,
@@ -165,5 +181,5 @@ export function baseConfigCoveringHead(
   if (Object.keys(layout).length > 0) {
     covering.layout = layout;
   }
-  return withHeadAnalysisSettings(covering, headConfig);
+  return withHeadCompiler(withHeadAnalysisSettings(covering, headConfig), headConfig);
 }
