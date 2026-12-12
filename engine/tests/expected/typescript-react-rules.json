@@ -3339,6 +3339,60 @@
   40
  ],
  [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  14,
+  47,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ff0000. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  14,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  15,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ff0000. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  15,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  15,
+  54,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #00ff00. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  15,
+  63
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  3,
+  47,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #123456. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  3,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  8,
+  19,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #abcdef. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  8,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-single-styling-approach",
+  14,
+  31,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  14,
+  59
+ ],
+ [
   "react-no-leaked-effect-resource/33-panel.tsx",
   "nitpicker/react-no-leaked-effect-resource",
   5,
