@@ -1,6 +1,7 @@
 import collections
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -30,7 +31,15 @@ def runs_here(found):
     return None
 
 
-def prepare(source_root, work, classpath):
+MARKED_FROM = (1, 18, 34)
+
+
+def marks_generated(version):
+    parts = re.findall(r'\d+', version)[:3]
+    return bool(parts) and tuple(int(part) for part in parts) >= MARKED_FROM
+
+
+def prepare(source_root, work, classpath, version, package=None):
     before = os.path.join(source_root, 'test/transform/resource/before')
     skipped = {}
     for name in sorted(os.listdir(before)):
@@ -44,16 +53,29 @@ def prepare(source_root, work, classpath):
             continue
         folder = os.path.join(work, name[:-5])
         os.makedirs(folder, exist_ok=True)
-        shutil.copy(os.path.join(before, name), folder)
+        with open(os.path.join(folder, name), 'w', encoding='utf-8') as copy:
+            copy.write(packaged(text, package) if package else text)
         conf = [d[5:].strip() for d in found if d.lower().startswith('conf:')]
         with open(os.path.join(folder, 'lombok.config'), 'w') as out:
-            out.write('\n'.join(['config.stopBubbling = true'] + conf) + '\n')
+            mark = [] if marks_generated(version) else ['lombok.addLombokGeneratedAnnotation = true']
+            out.write('\n'.join(['config.stopBubbling = true'] + mark + conf) + '\n')
         with open(os.path.join(folder, 'sources.txt'), 'w') as out:
             out.write(os.path.join(folder, name) + '\n')
         with open(os.path.join(folder, 'cp.txt'), 'w') as out:
             out.write('\n'.join(classpath) + '\n')
     json.dump(skipped, open(os.path.join(work, 'skipped.json'), 'w'), indent=1)
     print('prepared', len(os.listdir(work)) - 1, 'skipped', len(skipped))
+
+
+def packaged(text, package):
+    first, _, rest = text.partition('\n')
+    if first.startswith('package ') or '\npackage ' in text:
+        return text
+    return 'package %s; %s\n%s' % (package, first, rest)
+
+
+def inside_generated(finding):
+    return finding.get('generated') and finding['check'] != 'NullAway'
 
 
 def suggestion(message):
@@ -79,7 +101,8 @@ def compare(work, checks):
         if os.path.exists(os.path.join(folder, 'crashed.txt')):
             status['Error Prone crashed (check switched off, run again)'] += 1
         engine = json.load(open(engine_path)) if os.path.exists(engine_path) else None
-        if engine is None or engine.get('syntaxErrorFiles'):
+        unparsed = engine and any(hand_back['reason'] == 'unparsed' for hand_back in engine.get('handBacks', []))
+        if engine is None or unparsed or engine.get('syntaxErrorFiles'):
             status['engine could not parse'] += 1
             continue
         rewrites = collections.Counter(f['message'] for f in engine['findings'] if f['rule'] == '_LombokRewrite')
@@ -91,16 +114,20 @@ def compare(work, checks):
         status['compared'] += 1
         crashed_path = os.path.join(folder, 'crashed.txt')
         off = set(open(crashed_path).read().strip().split(',')) if os.path.exists(crashed_path) else set()
-        checks_here = checks - off
+        handed = {rule for hand_back in engine.get('handBacks', []) if hand_back['reason'] == 'not-answered'
+                  for rule in hand_back['rules']}
+        if handed:
+            status['checks handed back to Error Prone'] += 1
+        checks_here = checks - off - handed
         key = lambda f: (f['check'], f['line'], f['col'], f['message'], f.get('suggest', ''))
         theirs = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here)
-        generated = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here and f.get('generated'))
+        generated = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here and inside_generated(f))
         shared = collections.Counter(key(f) for f in ep['findings'] if f['check'] in checks_here and f.get('shared'))
         places = {k[1:3] for k in generated}
         ours = collections.Counter((f['rule'], f['line'], f['column'], f['message'].split('\n')[0],
                                     suggestion(f['message'])) for f in engine['findings'] if f['rule'] in checks_here)
         rows[name] = sorted('%s:%d:%d %s %s' % k for k in theirs.elements())
-        inside = lambda counter: collections.Counter({k: v for k, v in counter.items() if k[1:3] in places})
+        inside = lambda counter: collections.Counter({k: v for k, v in counter.items() if k[1:3] in places and k[0] != 'NullAway'})
         if inside(ours):
             status['engine reports inside generated code'] += 1
         theirs, ours = theirs - generated, ours - inside(ours)
@@ -156,7 +183,7 @@ def versions(root, names):
 def expected(ep_report, root, out):
     findings = json.load(open(ep_report))['findings']
     row = lambda f: [os.path.relpath(f['file'], root), f['check'], f['line'], f['col']]
-    for name, keep in (('', lambda f: not f.get('generated')), ('-generated', lambda f: f.get('generated'))):
+    for name, keep in (('', lambda f: not inside_generated(f)), ('-generated', inside_generated)):
         rows = sorted(row(f) for f in findings if f['check'] != '_error' and keep(f))
         with open(out + name + '.json', 'w') as written:
             written.write('[\n' + ',\n'.join(json.dumps(r) for r in rows) + '\n]\n')
@@ -167,9 +194,9 @@ def main():
     if command == 'expected':
         expected(sys.argv[2], sys.argv[3], sys.argv[4])
     elif command == 'prepare':
-        prepare(sys.argv[2], sys.argv[3], [p for p in sys.argv[4].split(':') if p])
+        prepare(sys.argv[2], sys.argv[3], [p for p in sys.argv[4].split(':') if p], sys.argv[5], (sys.argv[6:] or [None])[0])
     elif command == 'table':
-        checks = set(json.load(open(sys.argv[3]))) - {'NullAway'}
+        checks = set(json.load(open(sys.argv[3]))) - {'NullAway'} | set(sys.argv[4:])
         print(table(sys.argv[2], checks))
     elif command == 'versions':
         print(versions(sys.argv[2], sys.argv[3:]))

@@ -1,0 +1,11 @@
+import { stats } from '../store';
+export const s0 = stats.filter((s) => !s.deleted);
+export const s1 = stats.filter((s) => !s.deleted);
+export const s2 = stats.filter((s) => !s.deleted);
+export const s3 = stats.filter((s) => !s.deleted);
+export const s4 = stats.filter((s) => !s.deleted);
+export const s5 = stats.filter((s) => !s.deleted);
+export const s6 = stats.filter((s) => !s.deleted);
+export const s7 = stats.filter((s) => !s.deleted);
+export const s8 = stats.filter((s) => !s.deleted);
+export const s9 = stats.filter((s) => !s.deleted);

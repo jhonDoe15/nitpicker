@@ -5,12 +5,15 @@ import { isTypeScriptApi } from '../../../../shared/values/boundaries/typescript
 
 export { isTypeScriptApi };
 
-export function typescriptApi(): typeof TypeScript {
-  const api: unknown = untypedTs;
+export function checkedTypescriptApi(api: unknown): typeof TypeScript {
   if (!isTypeScriptApi(api)) {
     throw new TypeError('The selected TypeScript API does not load');
   }
   return api;
+}
+
+export function typescriptApi(): typeof TypeScript {
+  return checkedTypescriptApi(untypedTs);
 }
 
 export function parentOf(node: TypeScript.Node): TypeScript.Node | undefined {

@@ -1,0 +1,2 @@
+import { setTimeout as delay } from "node:timers/promises"; async function timeoutAfter(ms) { await delay(ms); throw new Error("timeout"); }
+export const run = () => Promise.race([sendPayment(), timeoutAfter(10)]);

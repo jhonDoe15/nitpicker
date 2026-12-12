@@ -1,0 +1,1 @@
+class Client { async shutdown() { try { await a.close(); await b.destroy(); } finally { done(); } } }

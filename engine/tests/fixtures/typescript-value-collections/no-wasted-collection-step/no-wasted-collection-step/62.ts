@@ -1,0 +1,1 @@
+const done = items.length === 0 || items.every(isPaid);

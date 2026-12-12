@@ -1,5 +1,6 @@
+import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { ROUND_TRIP_RULE, roundTripFindings } from './round-trips.mts';
+import { roundTripFindings } from './round-trips.mts';
 import { roundTripMessage as untypedRoundTripMessage } from '../../../../../shared/rules/round-trips/round-trips.mts';
 import type { TripSource } from './trip-types.mts';
 import { callUntyped } from '../../typed/java-values.mts';

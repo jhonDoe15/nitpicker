@@ -1,0 +1,1 @@
+const head = result.stdout.slice(0, LIMIT); throw new ToolError(head);

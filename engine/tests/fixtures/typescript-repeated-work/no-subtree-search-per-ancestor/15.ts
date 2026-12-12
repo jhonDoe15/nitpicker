@@ -1,0 +1,2 @@
+export function f(start: N | undefined, name: string) { let at = start; do { if (at?.children.some((child) => child.name === name)) return at; at = at?.parent; } while (at); return undefined; }
+type N = { name: string; parent?: N; children: N[] };

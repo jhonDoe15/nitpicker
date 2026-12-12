@@ -148,7 +148,7 @@ export function layoutTransformFor(
   layout: ToolLayout,
   { strictMutants = true, projectRootFiles: withRootFiles = false }: TransformOptions = {},
 ): ((text: string, targetPath: string) => string) | undefined {
-  const name = policyFileName.split('/').at(-1) ?? policyFileName;
+  const name = policyFileName.slice(policyFileName.lastIndexOf('/') + 1);
   const rewrite = REWRITES.get(name);
   const layoutTransform = rewrite === undefined ? undefined : jsonTransform(rewrite, layout);
   if (!TSCONFIG_POLICY_FILES.has(name)) {

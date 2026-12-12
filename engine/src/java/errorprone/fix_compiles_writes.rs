@@ -8,7 +8,11 @@ use tree_sitter::Node;
 /// The field `name` of the object being built, written as the name alone or as `this.name`.
 fn own_field(context: &Context, target: Node, name: &str) -> bool {
     match target.kind() {
-        "identifier" => context.text(target) == name && matches!(context.resolver.binding(target, name), Some(Binding::Field(..))),
+        "identifier" => {
+            context.text(target) == name
+                && matches!(context.resolver.binding(target, name), Some(Binding::Field(..)))
+                && !context.resolver.surely_pattern(target, name)
+        }
         "field_access" => {
             target.child_by_field_name("object").is_some_and(|object| object.kind() == "this")
                 && target.child_by_field_name("field").is_some_and(|field| context.text(field) == name)

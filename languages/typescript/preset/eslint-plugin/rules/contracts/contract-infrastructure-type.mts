@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
 import type TypeScript from 'typescript';
 import { layoutFeatures as untypedLayoutFeatures } from '../../../architecture/strict-layout.mts';
+import { perLayout } from '../../../head-policy.mts';
 import { hasTypeInformation } from '../promises/cannot-reject.mts';
 import { exportLeaks } from './contract-members.mts';
 
@@ -18,12 +19,14 @@ type DeclarationNode =
   | TSESTree.TSTypeAliasDeclaration
   | TSESTree.TSDeclareFunction;
 
-const layoutFeatures: { readonly feature: string } = untypedLayoutFeatures;
+const layoutFeatures: () => { readonly feature: string } = untypedLayoutFeatures;
 
-const FEATURE_INDEX = new RegExp(`${layoutFeatures.feature}/index\\.[cm]?[jt]sx?$`, 'u');
+const featureIndex: () => RegExp = perLayout(
+  () => new RegExp(`${layoutFeatures().feature}/index\\.[cm]?[jt]sx?$`, 'u'),
+);
 
 export function featureOf(filename: string): string {
-  return FEATURE_INDEX.test(filename.replaceAll('\\', '/'))
+  return featureIndex().test(filename.replaceAll('\\', '/'))
     ? path.basename(path.dirname(filename))
     : '';
 }
@@ -150,7 +153,7 @@ export const rule: TSESLint.RuleModule<'persistence' | 'transport', [], Docs> = 
   create(context) {
     const services = context.sourceCode.parserServices;
     if (!(
-      FEATURE_INDEX.test(context.filename.replaceAll('\\', '/')) && hasTypeInformation(services)
+      featureIndex().test(context.filename.replaceAll('\\', '/')) && hasTypeInformation(services)
     )) {
       return {};
     }

@@ -2,7 +2,7 @@ import type { FailureMessageCase, SignatureOptions } from '../typed/case-types.m
 import { strictSyntaxConfig } from '../../../eslint-config/strict.mts';
 
 function syntaxCase([name = '', banned = '', allowed = '']: string[]): FailureMessageCase {
-  return { name, config: strictSyntaxConfig, filename: 'src/fixture.ts', banned, allowed };
+  return { name, config: strictSyntaxConfig(), filename: 'src/fixture.ts', banned, allowed };
 }
 
 export function signatureFailureMessageCases({

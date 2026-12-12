@@ -44,3 +44,25 @@ fn static_alt_name_suppresses() {
     assert_eq!(rows(&static_access(""), "StaticQualifiedUsingExpression").len(), 1);
     assert!(rows(&static_access("@SuppressWarnings(\"static\")"), "StaticQualifiedUsingExpression").is_empty());
 }
+
+fn ignored_result(annotation: &str) -> String {
+    format!("package p;\nclass A {{\n  int value() {{ return 1; }}\n  {annotation}\n  void f() {{\n    value();\n  }}\n}}\n")
+}
+
+#[test]
+fn check_return_value_alt_names_suppress() {
+    assert_eq!(rows(&ignored_result(""), "CheckReturnValue").len(), 1);
+    assert!(rows(&ignored_result("@SuppressWarnings(\"ResultOfMethodCallIgnored\")"), "CheckReturnValue").is_empty());
+    assert!(rows(&ignored_result("@SuppressWarnings(\"ReturnValueIgnored\")"), "CheckReturnValue").is_empty());
+}
+
+fn ignored_trim(annotation: &str) -> String {
+    format!("class A {{\n  {annotation}\n  void f(String text) {{\n    text.trim();\n  }}\n}}\n")
+}
+
+#[test]
+fn return_value_ignored_alt_names_suppress() {
+    assert_eq!(rows(&ignored_trim(""), "ReturnValueIgnored").len(), 1);
+    assert!(rows(&ignored_trim("@SuppressWarnings(\"ResultOfMethodCallIgnored\")"), "ReturnValueIgnored").is_empty());
+    assert!(rows(&ignored_trim("@SuppressWarnings(\"CheckReturnValue\")"), "ReturnValueIgnored").is_empty());
+}

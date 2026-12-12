@@ -1,0 +1,1 @@
+import { "parse" as read } from "yaml"; export async function load(files: string[]) { return Promise.all(files.map(async (file) => read(file))); }

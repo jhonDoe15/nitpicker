@@ -1,0 +1,1 @@
+if (route.startsWith(basePath) && route.length === basePath.length) {}

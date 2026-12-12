@@ -157,4 +157,5 @@ export const PRESET_TOOLS: Readonly<Record<string, readonly string[]>> = {
     FACTS_TOOL,
   ],
   go: [...SHARED_TOOLS, FACTS_TOOL],
+  rust: [STRUCTURE_TOOL, REPOSITORY_HYGIENE_TOOL, CHANGE_HISTORY_TOOL],
 };

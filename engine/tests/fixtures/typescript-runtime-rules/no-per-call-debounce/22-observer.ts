@@ -1,0 +1,1 @@
+import { throttle } from 'lodash-es'; class A { onScroll() { el.addEventListener('x', throttle(() => this.sync(), 50)); } }

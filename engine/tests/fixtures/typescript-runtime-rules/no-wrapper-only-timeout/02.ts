@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execFileSync('java', ['-jar', 'tool.jar'], { timeout: 60_000 });

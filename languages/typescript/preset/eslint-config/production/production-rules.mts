@@ -21,6 +21,23 @@ export const productionSourceRules: Record<string, Linter.RuleEntry> = {
   'nitpicker/untested-round-trip': 'error',
   'nitpicker/no-type-lookup-per-node': 'error',
   'nitpicker/no-union-order-dependence': 'error',
+  'nitpicker/no-known-value-widening': 'error',
+  'nitpicker/effect-no-manual-error-tag': 'error',
+  'nitpicker/effect-no-manual-tag-comparison': 'error',
+  'nitpicker/effect-no-manual-tagged-construction': 'error',
+  'nitpicker/effect-no-service-constructor-imports': 'error',
+  'nitpicker/effect-prefer-match': 'error',
+};
+
+export const transactionGuardEntries: Record<string, Linter.RuleEntry> = {
+  'nitpicker/no-remote-call-in-transaction': 'error',
+  'nitpicker/no-cache-write-in-transaction': 'error',
+  'nitpicker/no-dataloader-batch-mismatch': 'error',
+  'nitpicker/no-whole-rows-for-one-value': 'error',
+  'nitpicker/no-remote-call-under-lock': 'error',
+  'nitpicker/no-retry-without-idempotency': 'error',
+  'nitpicker/no-stale-retry-after-conflict': 'error',
+  'nitpicker/no-dual-write': 'error',
 };
 
 export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
@@ -28,6 +45,7 @@ export const productionGuardEntries: Record<string, Linter.RuleEntry> = {
   'nitpicker/no-constant-lookup-in-loop': 'error',
   'nitpicker/no-package-lookup-per-item': 'error',
   'nitpicker/no-subtree-search-per-ancestor': 'error',
+  'nitpicker/no-recursive-walk-per-visited-node': 'error',
   'nitpicker/no-repeated-call': 'error',
   'nitpicker/no-work-before-early-exit': 'error',
   'nitpicker/no-read-all-before-pass': 'error',

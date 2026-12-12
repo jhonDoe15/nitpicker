@@ -13,6 +13,9 @@ import {
   structureChangeChecks,
   testOnlyFacadeChecks,
 } from './__tests__/kotlin-coverage-expectations.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset coverage and structure end to end', () => {
   const fixture = useKotlinCoverageProject();

@@ -1,0 +1,136 @@
+//! Hand-written questions, one for each thing the solver has to know.
+use super::facts::solve_facts;
+use super::{decide, Options, Verdict};
+use crate::typescript::rules::logic_terms::{logical, not, Term, ValueModel};
+
+fn name(value: &str) -> Term {
+    Term::new("name", Some(value), Vec::new())
+}
+
+fn number(value: &str) -> Term {
+    Term::new("literal", Some(value), Vec::new())
+}
+
+fn binary(operator: &str, left: Term, right: Term) -> Term {
+    Term::new("binary", Some(operator), vec![left, right])
+}
+
+fn size(owner: &str) -> Term {
+    let mut term = Term::new("member", Some("length"), vec![name(owner)]);
+    term.model = Some(ValueModel::Size);
+    term
+}
+
+fn whole(value: &str) -> Term {
+    let mut term = name(value);
+    term.integer = true;
+    term
+}
+
+fn asked(conditions: &[Term], query: &Term) -> Verdict {
+    decide(conditions, query, Options::default())
+}
+
+#[test]
+fn a_bound_decides_a_weaker_bound_and_refutes_a_contrary_one() {
+    let known = [binary(">", name("n"), number("5"))];
+    assert_eq!(asked(&known, &binary(">", name("n"), number("3"))), Verdict::True);
+    assert_eq!(asked(&known, &binary("<=", name("n"), number("5"))), Verdict::False);
+    assert_eq!(asked(&known, &binary(">", name("n"), number("7"))), Verdict::Open);
+}
+
+#[test]
+fn a_failed_comparison_may_be_not_a_number() {
+    let known = [not(binary(">", name("n"), number("5")))];
+    assert_eq!(asked(&known, &binary("<=", name("n"), number("5"))), Verdict::Open);
+    assert_eq!(asked(&known, &binary(">", name("n"), number("7"))), Verdict::False);
+}
+
+#[test]
+fn a_size_is_a_whole_number_that_is_never_negative() {
+    assert_eq!(asked(&[], &binary(">=", size("items"), number("0"))), Verdict::True);
+    let not_empty = [not(binary("===", size("items"), number("0")))];
+    assert_eq!(asked(&not_empty, &binary("<", size("items"), number("1"))), Verdict::False);
+    let between = [binary(">", size("items"), number("0")), binary("<", size("items"), number("1"))];
+    assert_eq!(asked(&between, &name("p")), Verdict::Unreachable);
+    assert_eq!(asked(&[binary(">", name("x"), number("0"))], &binary("<", name("x"), number("1"))), Verdict::Open);
+}
+
+#[test]
+fn two_sizes_that_differ_are_at_least_one_apart() {
+    let shorter = [binary("<", size("items"), size("rows"))];
+    let next = binary("+", size("items"), number("1"));
+    assert_eq!(asked(&shorter, &binary("<=", next.clone(), size("rows"))), Verdict::True);
+    assert_eq!(asked(&shorter, &binary("<", size("rows"), next.clone())), Verdict::False);
+    let squeezed = [shorter[0].clone(), binary("<", size("rows"), next)];
+    assert_eq!(asked(&squeezed, &name("p")), Verdict::Unreachable);
+}
+
+#[test]
+fn whole_number_mode_reads_a_whole_decimal_and_refuses_a_fraction() {
+    let whole_numbers = Options { integers: true, ..Options::default() };
+    let known = [binary(">", name("n"), number("1.0"))];
+    assert_eq!(decide(&known, &binary(">=", name("n"), number("2")), whole_numbers), Verdict::True);
+    let halves = [binary(">", name("n"), number("1.5"))];
+    assert_eq!(decide(&halves, &binary(">=", name("n"), number("2")), whole_numbers), Verdict::Open);
+}
+
+#[test]
+fn whole_number_equalities_are_solved_exactly() {
+    let twice = |operand: Term| binary("*", number("2"), operand);
+    let odd = [binary("===", twice(whole("i")), binary("+", twice(whole("j")), number("1")))];
+    assert_eq!(asked(&odd, &name("p")), Verdict::Unreachable);
+    let even = [binary("===", twice(whole("i")), binary("+", twice(whole("j")), number("2")))];
+    assert_eq!(asked(&even, &binary(">", whole("i"), whole("j"))), Verdict::True);
+}
+
+#[test]
+fn literals_with_different_text_are_different_values() {
+    let text = |value: &str| number(&format!("\"{value}\""));
+    let known = [binary("===", name("kind"), text("a"))];
+    assert_eq!(asked(&known, &binary("===", name("kind"), text("b"))), Verdict::False);
+    assert_eq!(asked(&known, &binary("!==", name("kind"), number("null"))), Verdict::True);
+}
+
+#[test]
+fn the_sign_of_a_product_follows_the_signs_of_its_factors() {
+    let product = binary("*", size("rows"), size("columns"));
+    assert_eq!(asked(&[], &binary(">=", product.clone(), number("0"))), Verdict::True);
+    let filled = [binary(">", size("rows"), number("1")), binary(">", size("columns"), number("2"))];
+    assert_eq!(asked(&filled, &binary(">=", product.clone(), number("6"))), Verdict::True);
+    assert_eq!(asked(&filled, &binary(">=", product, number("7"))), Verdict::Open);
+}
+
+#[test]
+fn a_choice_between_whole_numbers_is_followed_both_ways() {
+    let chosen = Term::new("conditional", None, vec![name("p"), size("left"), binary("+", size("right"), number("1"))]);
+    assert_eq!(asked(&[], &binary(">=", chosen.clone(), number("0"))), Verdict::True);
+    assert_eq!(asked(&[not(name("p"))], &binary(">", chosen, number("0"))), Verdict::True);
+}
+
+#[test]
+fn a_fraction_among_whole_numbers_leaves_the_question_open() {
+    let options = Options { integers: true, same_calls: false };
+    let query = binary(">", name("n"), number("0.5"));
+    assert_eq!(decide(&[binary(">", name("n"), number("1"))], &query, options), Verdict::Open);
+}
+
+#[test]
+fn the_same_call_is_another_value_unless_calls_are_trusted() {
+    let call = || Term::new("call", None, vec![name("read")]);
+    let known = [binary(">", call(), number("5"))];
+    let query = binary(">", call(), number("3"));
+    assert_eq!(asked(&known, &query), Verdict::Open);
+    assert_eq!(decide(&known, &query, Options { same_calls: true, integers: false }), Verdict::True);
+}
+
+#[test]
+fn the_truth_table_answers_before_any_number_is_read() {
+    let both = logical(Some("&&"), vec![name("a"), name("b")]);
+    assert_eq!(solve_facts(&[both], &name("a")), Verdict::True);
+    assert_eq!(solve_facts(&[not(name("a"))], &name("a")), Verdict::False);
+    assert_eq!(solve_facts(&[name("a")], &name("b")), Verdict::Open);
+    let known = [binary(">", name("n"), number("5"))];
+    assert_eq!(solve_facts(&known, &binary(">", name("n"), number("3"))), Verdict::True);
+    assert_eq!(solve_facts(&known, &binary(">", name("m"), number("3"))), Verdict::Open);
+}

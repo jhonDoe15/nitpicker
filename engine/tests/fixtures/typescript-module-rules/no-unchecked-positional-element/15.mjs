@@ -1,0 +1,1 @@
+const f = () => { const rows = load(); return rows.map(([, second]) => keyOf(second)); };

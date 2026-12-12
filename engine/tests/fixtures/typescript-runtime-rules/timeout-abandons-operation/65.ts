@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+export async function run(db) { const result = await Promise.race([sendPayment(), rejectAfter(10)]); db.destroy(); return result; }

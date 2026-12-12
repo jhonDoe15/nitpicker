@@ -1,0 +1,1 @@
+function f(date) { const time = date.getTime(); return isNaN(time); }

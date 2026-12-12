@@ -1,0 +1,9 @@
+# Builds go to a dot folder, which the rule loader skips, so this folder can sit in .nitpicker/rules as it is.
+[build]
+target = "wasm32-unknown-unknown"
+target-dir = ".target"
+
+# A 64 KiB stack instead of Rust's 1 MiB: the engine starts a fresh instance, memory included, for each file, so a
+# smaller memory makes every file cheaper.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-zstack-size=65536"]

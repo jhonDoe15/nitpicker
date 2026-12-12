@@ -1,0 +1,1 @@
+import { execaCommand } from 'execa'; export function run() { return execaCommand('make all').then((result) => result.stdout); }

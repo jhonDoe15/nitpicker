@@ -10,7 +10,7 @@ use std::rc::Rc;
 /// PMD's `--suppress-marker`: `NP_SUPPRESS_MARKER` when set, else PMD's own default.
 fn marker() -> &'static str {
     static MARKER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    MARKER.get_or_init(|| std::env::var("NP_SUPPRESS_MARKER").ok().filter(|marker| !marker.is_empty()).unwrap_or_else(|| "NOPMD".to_string()))
+    MARKER.get_or_init(|| crate::engine::settings::text("--suppress-marker").filter(|marker| !marker.is_empty()).unwrap_or("NOPMD").to_string())
 }
 
 /// The javac warning names PMD also takes as silencing some of its own rules.

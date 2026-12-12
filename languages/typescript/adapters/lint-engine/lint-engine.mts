@@ -14,7 +14,7 @@ import type { TestEnvironments } from '../eslint/typed/engine.mts';
 import { type LintEngineOptions, projectLayerValue, troubleshootingError } from './typed/tools.mts';
 import { type CollectedRun, spawnCollected } from '../oxlint/oxlint-process.mts';
 import { lintWithOxlint } from '../oxlint/oxlint-runner.mts';
-import { withRejectedFilesRelinted } from '../oxlint/run/compiler-rejections.mts';
+import { withRejectionsTraced } from '../oxlint/run/compiler-rejections.mts';
 import type { Trace } from '../../../../shared/engine/engine-rows.mts';
 import {
   describeProcessEnd,
@@ -80,12 +80,7 @@ export async function runLintEngine({
     runEslintCli: (patterns, extraEnvironment) =>
       runEslintCli(invocation, patterns, extraEnvironment),
   });
-  const results = await withRejectedFilesRelinted(linted, {
-    projectRoot: options.projectRoot,
-    lintFiles: (patterns) => runEslintCli(invocation, patterns),
-    trace,
-  });
-  return { results, crashes: invocation.crashes };
+  return { results: withRejectionsTraced(linted, trace), crashes: invocation.crashes };
 }
 
 function lintEngine(options: LintEngineOptions): string {

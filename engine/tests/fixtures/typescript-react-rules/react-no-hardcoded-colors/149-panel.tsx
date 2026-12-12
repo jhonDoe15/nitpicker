@@ -1,0 +1,1 @@
+const spin = keyframes`from { color: #fff } to { color: ${end} }`;

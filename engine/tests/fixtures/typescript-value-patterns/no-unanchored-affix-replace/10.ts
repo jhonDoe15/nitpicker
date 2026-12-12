@@ -1,0 +1,1 @@
+const short = p.startsWith(home) ? p.replace(home, '~') : p;

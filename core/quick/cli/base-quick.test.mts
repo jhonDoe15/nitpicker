@@ -4,6 +4,9 @@ import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import type { ProfiledAnalyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { applyRunProfile } from '../profile.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 

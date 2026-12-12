@@ -1,0 +1,1 @@
+class Client { private readonly items = new Set<number>(); onChange() { this.items.add(new Monitor()); } }

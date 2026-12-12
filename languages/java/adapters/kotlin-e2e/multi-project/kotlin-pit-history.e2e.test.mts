@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pitStatuses } from '../../java-e2e/test-support/pit/pit-statuses.mts';
 import { gradle, kotlinE2eEnabled, kotlinPolicy } from '../__tests__/kotlin-e2e-project.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/kotlin-multi-project');
 const BRIDGE = 'lib/src/main/java/demo/lib/Bridge.java';

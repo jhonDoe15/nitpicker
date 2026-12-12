@@ -1,11 +1,12 @@
 import { entryForFinding, referenceLinks } from '../../shared/reference/store.mts';
 import type { EntryIndex, RuleEntry } from '../../shared/reference/typed/entry-types.mts';
 import { goLabels } from './go-labels.mts';
+import { rustLabels } from '../../languages/rust/catalog/rust-labels.mts';
 import { LABELS } from './taxonomy.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';
 
 type Labels = readonly string[];
-type Located = { readonly tool?: unknown; readonly rule?: unknown };
+type Located = { readonly tool?: unknown; readonly rule?: unknown; readonly labels?: unknown };
 
 export type LabelsOf = (finding: Located) => Labels;
 
@@ -61,13 +62,21 @@ export function perRule<T>(compute: (tool: string, rule: string) => T): (finding
   };
 }
 
+function ownLabels(finding: Located): Labels | undefined {
+  const custom = typeof finding.rule === 'string' && finding.rule.startsWith('custom/');
+  const labels = custom && Array.isArray(finding.labels) ? textsOf(finding.labels) : [];
+  return labels.length === 0 ? undefined : labels;
+}
+
 export function findingLabeler({ areaOf, index = referenceIndex }: LabelerSource): LabelsOf {
-  return perRule(
+  const byRule = perRule(
     (toolName, ruleName) =>
       goLabels(toolName, ruleName) ??
+      rustLabels(toolName, ruleName) ??
       entryLabels(index(), toolName, ruleName) ??
       fallbackLabels(areaOf(toolName)),
   );
+  return (finding) => ownLabels(finding) ?? byRule(finding);
 }
 
 export function withLabels<T extends Located>(findings: readonly T[], labelsOf: LabelsOf): T[] {

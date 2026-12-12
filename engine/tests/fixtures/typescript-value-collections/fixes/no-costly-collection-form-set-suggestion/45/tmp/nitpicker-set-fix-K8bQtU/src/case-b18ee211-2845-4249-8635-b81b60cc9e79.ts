@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } export function f(rows: App[]) { const Set = 1; const seen: string[] = []; for (const row of rows) { if (!seen.includes(row.c)) { seen.push(row.c); } } return [seen, Set]; }

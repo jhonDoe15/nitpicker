@@ -1,0 +1,1 @@
+export function f(start: Element | null, other: Element) { for (let el = start; el; el = el.parentElement) { if (other.querySelector("[data-scope]")) return el; } return null; }

@@ -13,17 +13,20 @@
 //! - a null-marked scope is the nearest element, from the symbol outwards (method, classes, package, module), that has
 //!   exactly one of `NullMarked` and `NullUnmarked` (JSpecify's, by full name).
 //!
-//! The classifier answers `Row`, `NoRow` or `Unsure`. It is unsure wherever the engine does not model the answer (a
-//! member of another source file, a record component, a pattern binding, a local the walk does not find, a call with
-//! several candidates that disagree, a nullable annotation inside an array type, a mark that is not JSpecify's): the
-//! check then leaves the file to Error Prone.
+//! Annotations are read as `null_check_annotations` says; records, pattern bindings and other source files as
+//! `null_check_places` says. The classifier answers `Row`, `NoRow` or `Unsure`. It is unsure wherever the engine does
+//! not model the answer (a local the walk does not find, a pattern binding whose scope the gate does not prove, a call
+//! it cannot resolve whose candidates disagree, a member Lombok writes, an annotation class it does not know on an
+//! array, a `NullMarked` name it cannot resolve): the check then leaves the file to Error Prone.
 use crate::engine::source::{SourceFile, children, named_children, parent, walk};
-use crate::java::helpers::{declarators, has_modifier, modifiers};
+use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::{Binding, Receiver, unwrap};
+use super::null_check_annotations::said;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Field, Method, Type, flag};
 use crate::java::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS, enclosing_types, type_parameter};
 use std::cell::Cell;
+use std::collections::HashMap;
 use tree_sitter::Node;
 
 const NULL_MARKED: &str = "org.jspecify.annotations.NullMarked";
@@ -42,10 +45,6 @@ const LITERALS: &[&str] = &[
     "true",
     "false",
 ];
-
-fn simple(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
 
 /// `(Recently)?<stem>(Decl|Type)?`, matched whole.
 fn suffixed(name: &str, stem: &str) -> bool {
@@ -68,10 +67,6 @@ pub fn nullable(name: &str) -> bool {
 enum Mark {
     Marked,
     Unmarked,
-}
-
-fn is_annotation(node: Node) -> bool {
-    matches!(node.kind(), "marker_annotation" | "annotation")
 }
 
 /// The expression a `==` or `!=` null check tests, and the offset of its operator (javac's position of a binary).
@@ -106,11 +101,30 @@ pub struct Gate<'a> {
     resolver: Resolver<'a>,
     /// Set when an answer was given without the engine modelling it.
     unsure: Cell<bool>,
+    /// The source file that declares each class of the run.
+    sources: Option<&'a HashMap<String, String>>,
 }
 
 impl<'a> Gate<'a> {
     pub fn new(file: &'a SourceFile, index: &'a TypeIndex, scope: &'a FileScope) -> Self {
-        Gate { file, index, scope, resolver: Resolver::new(index, file, scope), unsure: Cell::new(false) }
+        Gate { file, index, scope, resolver: Resolver::exact(index, file, scope), unsure: Cell::new(false), sources: None }
+    }
+
+    /// Lets the gate read the declarations of other source files of the run.
+    pub fn with_sources(self, sources: Option<&'a HashMap<String, String>>) -> Self {
+        Gate { sources, ..self }
+    }
+
+    pub(super) fn sources(&self) -> Option<&'a HashMap<String, String>> {
+        self.sources
+    }
+
+    pub(super) fn file_path(&self) -> &'a str {
+        &self.file.path
+    }
+
+    pub(super) fn was_unsure(&self) -> bool {
+        self.unsure.get()
     }
 
     /// Whether Error Prone flags a null check of this expression.
@@ -125,21 +139,21 @@ impl<'a> Gate<'a> {
     }
 
     /// An answer the engine does not model: it says "row" and the verdict becomes unsure.
-    fn guess(&self) -> bool {
+    pub(super) fn guess(&self) -> bool {
         self.unsure.set(true);
         true
     }
 
     /// A mark by the names of the annotations on one element. Only JSpecify's `NullMarked` and `NullUnmarked` count for
-    /// Error Prone; another `NullMarked` makes the verdict unsure.
+    /// Error Prone; another one is ignored, and a name left unresolved makes the verdict unsure.
     fn mark_of<'n>(&self, names: impl IntoIterator<Item = &'n str>) -> Option<Mark> {
         let (mut marked, mut unmarked) = (false, false);
         for name in names {
-            if simple(name) == "NullMarked" {
+            // Error Prone reads JSpecify's by full name only; a name the engine could not resolve may still be it.
+            if name == NULL_MARKED {
                 marked = true;
-                if name != NULL_MARKED {
-                    self.guess();
-                }
+            } else if !name.contains('.') && matches!(name, "NullMarked" | "NullUnmarked") {
+                self.guess();
             }
             unmarked |= name == NULL_UNMARKED;
         }
@@ -150,8 +164,24 @@ impl<'a> Gate<'a> {
         }
     }
 
-    fn text(&self, node: Node) -> &str {
+    pub(super) fn text(&self, node: Node) -> &'a str {
         self.file.text_of(node)
+    }
+
+    pub(super) fn file(&self) -> &'a SourceFile {
+        self.file
+    }
+
+    pub(super) fn file_text(&self) -> &'a str {
+        &self.file.text
+    }
+
+    pub(super) fn resolver(&self) -> &Resolver<'a> {
+        &self.resolver
+    }
+
+    pub(super) fn index(&self) -> &'a TypeIndex {
+        self.index
     }
 
     /// Whether Error Prone could flag a null check of this expression.
@@ -174,7 +204,7 @@ impl<'a> Gate<'a> {
         }
         match self.resolver.binding(usage, name) {
             Some(Binding::Field(_, class, field)) => self.field(class, field),
-            _ => self.guess(),
+            _ => self.own_record_field(usage, name).unwrap_or_else(|| self.guess()),
         }
     }
 
@@ -193,6 +223,12 @@ impl<'a> Gate<'a> {
     /// The answer for a name that a declaration of this file introduces around the usage: `Some(may report)`. A name
     /// the walk does not find (a field, a local of an enclosing class, a `for` header variable) gives `None`.
     fn declared_here(&self, usage: Node<'a>, name: &str) -> Option<bool> {
+        match self.binding_in_scope(usage, name) {
+            Some((binding, false)) => return Some(self.variable(binding, None)),
+            // A binding seen through a class body: the class may have a member of the name.
+            Some((_, true)) => return Some(self.guess()),
+            None => {}
+        }
         let mut inner = usage;
         let mut current = parent(usage);
         while let Some(at) = current {
@@ -223,6 +259,11 @@ impl<'a> Gate<'a> {
                     }
                     _ => {
                         if let Some(parameter) = self.parameter(at, name) {
+                            // `(var x) -> ...` declares no type: Error Prone takes the parameter as nullable.
+                            let implicit = parameter.child_by_field_name("type").is_some_and(|written| self.text(written) == "var");
+                            if implicit {
+                                return Some(self.annotated(parameter, None).unwrap_or(false));
+                            }
                             return Some(self.variable(parameter, None));
                         }
                     }
@@ -258,7 +299,13 @@ impl<'a> Gate<'a> {
                         return Some(!self.type_variable(resource.child_by_field_name("type"), resource) && self.initializer(resource.child_by_field_name("value")));
                     }
                 }
-                "class_body" => return None,
+                // A class written in a method sees that method's variables, unless the class itself has a field of the name.
+                // Enums, interfaces and records written in a method are static: they see none of its variables.
+                "enum_body" | "interface_body" | "annotation_type_body" => return None,
+                "class_body" => match self.resolver.binding(usage, name) {
+                    Some(Binding::Local(_)) if parent(at).is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "class_declaration")) => {}
+                    _ => return None,
+                },
                 _ => {}
             }
             if member_scope(at) {
@@ -266,8 +313,9 @@ impl<'a> Gate<'a> {
                     return Some(found);
                 }
                 if at.kind() == "compact_constructor_declaration" {
-                    // A name that is no local there is a record component, whose annotations propagate in ways this gate does not model.
-                    return Some(self.guess());
+                    if let Some(found) = self.compact_parameter(at, name) {
+                        return Some(found);
+                    }
                 }
             }
             inner = at;
@@ -332,65 +380,23 @@ impl<'a> Gate<'a> {
     }
 
     /// A type written as one identifier that names a type parameter in scope.
-    fn type_variable(&self, written: Option<Node>, from: Node) -> bool {
+    pub(super) fn type_variable(&self, written: Option<Node>, from: Node) -> bool {
         written.is_some_and(|written| written.kind() == "type_identifier" && type_parameter(self.file, from, self.text(written)).is_some())
     }
 
     /// Variable rule: a parameter, catch parameter, pattern binding, field, enum constant or method result, from its
     /// declaration node.
     fn variable(&self, declaration: Node, declarator: Option<Node>) -> bool {
-        let modified: Vec<&str> = modifiers(declaration)
-            .map(children)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|part| is_annotation(*part))
-            .filter_map(|part| part.child_by_field_name("name"))
-            .map(|name| simple(self.text(name)))
-            .collect();
+        if let Some(said) = self.annotated(declaration, declarator) {
+            return said;
+        }
         let written = match declaration.kind() {
             "enum_constant" => None,
             "instanceof_expression" => declaration.child_by_field_name("right"),
+            "type_pattern" | "record_pattern_component" => named_children(declaration).into_iter().next(),
             _ => declaration.child_by_field_name("type"),
         };
-        let regions: Vec<Node> = match declaration.kind() {
-            "spread_parameter" | "catch_formal_parameter" | "type_pattern" | "record_pattern_component" => children(declaration),
-            _ => written.into_iter().collect(),
-        };
-        // The annotations written inside the type, outside its type arguments (they are not the variable's own) and not
-        // among the modifiers read above.
-        let mut inside = Vec::new();
-        for region in regions {
-            walk(region, |node| {
-                let named = is_annotation(node).then(|| node.child_by_field_name("name")).flatten();
-                if named.is_some() && !in_modifiers_or_type_arguments(node, region) {
-                    inside.extend(named.map(|name| simple(self.text(name))));
-                }
-            });
-        }
-        if modified.iter().chain(&inside).any(|name| non_null(name)) {
-            return true;
-        }
-        let array = written.is_some_and(|written| written.kind() == "array_type")
-            || declaration.child_by_field_name("dimensions").is_some()
-            || declarator.is_some_and(|part| part.child_by_field_name("dimensions").is_some());
-        // A type-use `@Nullable String[]` sits on the element, and Error Prone flags the array in a null-marked scope.
-        if !array && declaration.kind() != "spread_parameter" && modified.iter().any(|name| nullable(name)) {
-            return false;
-        }
-        // A nullable annotation inside the type: `java.lang.@Nullable String` makes the variable nullable, and on an array
-        // (`String @Nullable []`) it is a case the engine does not model.
-        if inside.iter().any(|name| nullable(name)) {
-            if array {
-                self.guess();
-            } else {
-                return false;
-            }
-        }
-        let typed = written.or_else(|| match declaration.kind() {
-            "type_pattern" | "record_pattern_component" => named_children(declaration).into_iter().next(),
-            _ => None,
-        });
-        if self.type_variable(typed, declaration) {
+        if self.type_variable(written, declaration) {
             return false;
         }
         self.marked_around(declaration)
@@ -398,7 +404,7 @@ impl<'a> Gate<'a> {
 
     /// Scope rule for a node of this file: the annotations of the methods, constructors and classes around it, then
     /// the package and the module.
-    fn marked_around(&self, start: Node) -> bool {
+    pub(super) fn marked_around(&self, start: Node) -> bool {
         let mut current = Some(start);
         while let Some(node) = current {
             let element = matches!(node.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration")
@@ -423,7 +429,7 @@ impl<'a> Gate<'a> {
         loop {
             if let Some(info) = self.index.get(&current) {
                 let named = self.mark_of(info.class_annotations.iter().map(String::as_str));
-                let mark = if named.is_none() && info.flags & flag::NULL_MARKED != 0 { Some(Mark::Marked) } else { named };
+                let mark = if named.is_none() && flag_marked(info) { Some(Mark::Marked) } else { named };
                 if let Some(mark) = mark {
                     return mark == Mark::Marked;
                 }
@@ -439,7 +445,7 @@ impl<'a> Gate<'a> {
     /// After the classes: a `package-info` that is marked (an unmarked one is not looked for), then the module.
     fn beyond(&self, package: &str, source: bool) -> bool {
         let name = if package.is_empty() { "package-info".to_string() } else { format!("{package}.package-info") };
-        let on_package = self.index.get(&name).is_some_and(|info| info.flags & flag::NULL_MARKED != 0 || self.mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked));
+        let on_package = self.index.get(&name).is_some_and(|info| flag_marked(info) || self.mark_of(info.class_annotations.iter().map(String::as_str)) == Some(Mark::Marked));
         on_package || if source { self.index.module_flags & flag::NULL_MARKED != 0 } else { self.index.module_marked(package) }
     }
 
@@ -465,18 +471,38 @@ impl<'a> Gate<'a> {
         if class.flags & flag::SOURCE != 0 {
             return self.source_field(class, &field.name);
         }
-        let names: Vec<&str> = field.annotations.iter().chain(&field.type_marks).map(|name| simple(name)).collect();
-        if names.iter().any(|name| non_null(name)) {
-            return true;
+        if let Some(said) = said(&field.type_marks).or_else(|| said(&field.annotations)) {
+            return said;
         }
-        if names.iter().any(|name| nullable(name)) || matches!(field.generic, Type::Variable(_)) {
+        if matches!(field.generic, Type::Variable(_)) {
             return false;
         }
         self.marked_by_class(class, &[])
     }
 
-    fn source_field(&self, class: &ClassInfo, name: &str) -> bool {
-        let Some(declaration) = self.class_node(&class.name) else { return self.guess() };
+    /// Whether a method declaration's parameters erase to the types of an index method.
+    fn same_parameters(&self, member: Node, method: &Method) -> bool {
+        let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+        let parameters = list.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
+        parameters.zip(&method.parameters).all(|(parameter, wanted)| {
+            let written = parameter.child_by_field_name("type").or_else(|| named_children(parameter).into_iter().find(|part| part.kind() != "modifiers"));
+            let spread = parameter.kind() == "spread_parameter" || parameter.child_by_field_name("dimensions").is_some();
+            let found = written.and_then(|written| self.resolver.type_node(written)).map(|found| found.erased());
+            match (found, spread) {
+                (Some(found), false) => found == *wanted,
+                (Some(found), true) => matches!(wanted, Type::Array(element) if **element == found) || found == *wanted,
+                (None, _) => false,
+            }
+        })
+    }
+
+    pub(super) fn source_field(&self, class: &ClassInfo, name: &str) -> bool {
+        let Some(declaration) = self.class_node(&class.name) else {
+            return self.elsewhere(&class.name, |other| other.source_field(class, name)).unwrap_or_else(|| self.guess());
+        };
+        if let Some(found) = self.record_field(declaration, name) {
+            return found;
+        }
         for member in self.members(declaration) {
             match member.kind() {
                 "field_declaration" => {
@@ -558,19 +584,20 @@ impl<'a> Gate<'a> {
         if info.flags & flag::SOURCE != 0 {
             return self.source_method(info, method);
         }
-        let names: Vec<&str> = method.detail.annotations.iter().chain(&method.detail.result_marks).map(|name| simple(name)).collect();
-        if names.iter().any(|name| non_null(name)) {
-            return true;
+        if let Some(said) = said(&method.detail.result_marks).or_else(|| said(&method.detail.annotations)) {
+            return said;
         }
-        if names.iter().any(|name| nullable(name)) || matches!(method.generic_returns, Type::Variable(_)) {
+        if matches!(method.generic_returns, Type::Variable(_)) {
             return false;
         }
         self.marked_by_class(info, &method.detail.annotations)
     }
 
-    fn source_method(&self, class: &ClassInfo, method: &Method) -> bool {
-        let Some(declaration) = self.class_node(&class.name) else { return self.guess() };
-        let declared: Vec<Node> = self
+    pub(super) fn source_method(&self, class: &ClassInfo, method: &Method) -> bool {
+        let Some(declaration) = self.class_node(&class.name) else {
+            return self.elsewhere(&class.name, |other| other.source_method(class, method)).unwrap_or_else(|| self.guess());
+        };
+        let mut declared: Vec<Node> = self
             .members(declaration)
             .into_iter()
             .filter(|member| {
@@ -580,25 +607,27 @@ impl<'a> Gate<'a> {
                         == method.parameters.len()
             })
             .collect();
+        if declared.len() > 1 {
+            let same: Vec<Node> = declared.iter().copied().filter(|member| self.same_parameters(*member, method)).collect();
+            if !same.is_empty() {
+                declared = same;
+            }
+        }
+        if declared.is_empty() {
+            if let Some(found) = self.record_accessor(method, declaration) {
+                return found;
+            }
+        }
         // Nothing written for it: a method Lombok or the compiler adds.
         let answers: Vec<bool> = declared.into_iter().map(|member| self.variable(member, None)).collect();
         self.agreed(&answers)
     }
 }
 
-/// Whether an annotation inside `region` sits among the modifiers or in type arguments.
-fn in_modifiers_or_type_arguments(annotation: Node, region: Node) -> bool {
-    let mut current = parent(annotation);
-    while let Some(node) = current {
-        if matches!(node.kind(), "modifiers" | "type_arguments") {
-            return true;
-        }
-        if node.id() == region.id() {
-            return false;
-        }
-        current = parent(node);
-    }
-    false
+/// The index's null-marked flag, which it sets by simple name: not when the name it saw is another package's.
+fn flag_marked(info: &ClassInfo) -> bool {
+    let foreign = info.class_annotations.iter().any(|name| name.rsplit('.').next() == Some("NullMarked") && name != NULL_MARKED);
+    info.flags & flag::NULL_MARKED != 0 && !foreign
 }
 
 /// The nodes in which a pattern binding's scope is searched whole.

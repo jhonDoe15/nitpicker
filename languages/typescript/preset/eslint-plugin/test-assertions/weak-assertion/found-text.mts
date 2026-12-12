@@ -3,8 +3,6 @@ import type { SourceCode } from '../../rules/typed/node-views.mts';
 import type { ExpectForm } from './expect-forms.mts';
 import { lengthName, nonEmptyComparison, nullishName } from './values.mts';
 
-export const EXCEPTION_ROUTE = 'An exception fits only when the value cannot be pinned.';
-
 function sideText(sourceCode: SourceCode, node: TSESTree.Node | undefined): string {
   const length = lengthName(node);
   if (length !== undefined) {

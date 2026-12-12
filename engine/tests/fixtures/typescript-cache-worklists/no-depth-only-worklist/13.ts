@@ -1,0 +1,1 @@
+export function reach(root) { const pending = [{ node: root, depth: 0 }]; for (const { node, depth } of pending) { if (depth < 6) { pending.push({ node: node.left, depth: depth + 1 }); pending.push({ node: node.right, depth: depth + 1 }); } } }

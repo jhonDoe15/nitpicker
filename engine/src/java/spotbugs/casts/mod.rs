@@ -105,7 +105,7 @@ fn strip(shown: String) -> String {
 }
 
 fn report(context: &Context, unit: &flow::Unit, at: &judge::Where, label: &str) {
-    let limit = if std::env::var("NP_SB_LOW").is_ok() { 3 } else { 2 };
+    let limit = if crate::engine::settings::on("--spotbugs-low-priority") { 3 } else { 2 };
     let checks = flow::checks(context, unit);
     let mut earlier: Vec<(usize, bool, (String, String))> = Vec::new();
     walk(unit.body, |node| {

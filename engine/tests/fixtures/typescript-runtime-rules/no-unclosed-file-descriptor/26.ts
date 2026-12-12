@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { const fd = fs.openSync(file, 'r'); const buffer = Buffer.alloc(4); fs.readSync(fd, buffer); return buffer; }

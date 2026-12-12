@@ -1,6 +1,7 @@
 //! Fields: those a type body declares, those an access names through a qualifier (`o.f`, `C.F`), and those a type
 //! inherits from a supertype, which hide a variable of the same name around the type.
 use super::Walk;
+use crate::java::types::expr::Binding;
 use crate::java::types::model::{ClassInfo, Field, flag};
 use std::collections::HashMap;
 
@@ -59,6 +60,10 @@ impl Walk<'_, '_, '_, '_> {
             if self.found.declared.contains_key(&access) {
                 continue;
             }
+            if ctx.nth(access, 0).is_some_and(|qualifier| self.lost_pattern(qualifier)) {
+                self.found.lost.insert(access);
+                continue;
+            }
             let classes = ctx.nth(access, 0).map(|qualifier| self.qualifier_classes(qualifier)).unwrap_or_default();
             let name = ctx.text(access, "Name");
             let found = classes.iter().find_map(|class| {
@@ -82,6 +87,36 @@ impl Walk<'_, '_, '_, '_> {
         let Some(class) = ctx.type_of(named).map(|kind| kind.erased().name()) else { return Vec::new() };
         let parent = ctx.machine.resolver.index.get(&class).and_then(|info| info.superclass.clone());
         std::iter::once(class).chain(parent).collect()
+    }
+
+    /// Whether a qualifier starts from a name PMD ties to nothing, though an earlier pattern of the same body
+    /// declares it outside the name's scope (`(s).f`): PMD gives such a receiver no type.
+    fn lost_pattern(&self, qualifier: u32) -> bool {
+        let ctx = self.ctx;
+        let mut base = qualifier;
+        while matches!(ctx.name(base), "FieldAccess" | "ArrayAccess" | "MethodCall") {
+            match ctx.nth(base, 0).filter(|first| !ctx.is(*first, "ArgumentList")) {
+                Some(first) => base = first,
+                None => return false,
+            }
+        }
+        if !ctx.is(base, "VariableAccess") || self.found.declared.contains_key(&base) {
+            return false;
+        }
+        let name = ctx.text(base, "Name");
+        let resolver = ctx.machine.resolver;
+        let source = ctx.tree.nodes[base as usize].source;
+        if source.and_then(|source| resolver.binding(source, &name)).is_some_and(|found| matches!(found, Binding::Field(..))) {
+            return false;
+        }
+        let bodies = ["MethodDeclaration", "ConstructorDeclaration", "ClassBody", "EnumBody", "RecordBody"];
+        let Some(body) = ctx.ancestors(base).find(|at| bodies.contains(&ctx.name(*at))) else { return false };
+        ctx.all("VariableId").iter().any(|variable| {
+            *variable > body
+                && *variable < base
+                && ctx.parent(*variable).is_some_and(|owner| ctx.is(owner, "TypePattern"))
+                && ctx.text(*variable, "Name") == name
+        })
     }
 
     /// When a type body between an access and the variable it seems to name (or any body around it, when no

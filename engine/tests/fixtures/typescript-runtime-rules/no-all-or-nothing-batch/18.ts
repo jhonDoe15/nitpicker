@@ -1,0 +1,1 @@
+export async function load(files: string[]) { return Promise.all(files.map(async (file) => { const parse = () => JSON.parse(file); return parse; })); }

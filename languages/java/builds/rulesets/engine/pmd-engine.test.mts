@@ -90,15 +90,12 @@ describe('pmdRulesetsWithEngine', () => {
       '_XPath',
       '--classpath',
       plan.auxClasspath,
+      ...['--xpath-rules', path.join(plan.reportDir, 'pmd-engine-rules.json')],
+      ...['--suppress-marker', 'NO-MARKER', '--jdk', plan.javaHome],
       '--out',
       path.join(plan.reportDir, 'pmd-engine-report.json'),
     ]);
-    expect(started[0]?.environment).toStrictEqual({
-      ...environment,
-      NP_XPATH_RULES: path.join(plan.reportDir, 'pmd-engine-rules.json'),
-      NP_SUPPRESS_MARKER: 'NO-MARKER',
-      NITPICKER_JDK: plan.javaHome,
-    });
+    expect(started[0]?.environment).toStrictEqual(environment);
     expect(
       parseJson(readFileSync(path.join(plan.reportDir, 'pmd-engine-rules.json'), 'utf8')),
     ).toEqual([

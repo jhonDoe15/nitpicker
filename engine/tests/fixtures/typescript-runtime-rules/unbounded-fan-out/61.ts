@@ -1,0 +1,1 @@
+export async function run(urls) { for (;;) { await Promise.all(urls.map((url) => fetch(url))); } }

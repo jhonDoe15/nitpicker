@@ -17,7 +17,7 @@ import {
   isUntypedRunnerGlobal,
   missingRunnerTypes,
 } from '../../preset/test-runner/vocabulary/runner-types.mts';
-import type { StaticCheckOptions } from './arguments.mts';
+import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
 import { type Finding, isProjectFile, projectFile, hash, policyFile } from './shared.mts';
 import {
   type LinkedPolicyFile,
@@ -32,6 +32,7 @@ import {
   projectTypeScript,
 } from '../typecheck/typescript-program.mts';
 import { withAssetImportHint } from '../typecheck/asset-import-hint.mts';
+import { configuredCompiler } from '../typed-engine/compiler-binary.mts';
 import {
   type ProgramFileLists,
   contextOnlyFiles,
@@ -111,7 +112,7 @@ export function isReportedDiagnostic(
 }
 
 type TypecheckRun = {
-  readonly options: StaticCheckOptions;
+  readonly options: TypecheckOptions;
   readonly ts: typeof TypeScript;
   readonly native: string | undefined;
   readonly targetPath: string;
@@ -139,7 +140,7 @@ function contextOnlyFor(request: ContextOnlyRequest): ReadonlySet<string> {
 
 async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagnostic[]> {
   const { options, ts, native, targetPath, configRelativePath } = run;
-  const { projectRoot } = options;
+  const { projectRoot, environment } = options;
   const layout = readLayout();
   const roots = contextRoots(targetPath, projectRoot, layout);
   const scoped = scopedConfig(targetPath, roots);
@@ -147,6 +148,8 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
     const { diagnostics, files } = await preEmitResult({
       ts,
       engine: typecheckEngine(),
+      compiler: configuredCompiler(environment),
+      environment,
       configPath: targetPath,
       configName: configRelativePath,
       projectRoot,
@@ -163,7 +166,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
   }
 }
 
-export async function runTypecheck(options: StaticCheckOptions): Promise<Finding[]> {
+export async function runTypecheck(options: TypecheckOptions): Promise<Finding[]> {
   const { ts, native } = projectTypeScript(options.liveProjectRoot);
   const preparedDependencies = prepareSnapshotDependencies(options);
   let installedConfig: LinkedPolicyFile | undefined;

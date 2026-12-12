@@ -58,7 +58,7 @@
     "tool": "eslint-errors",
     "rule": "nitpicker/no-silent-catch",
     "path": "src/main/features/pricing/domain/helpers.ts",
-    "message": "This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended. If this is intended, add {\"rule\":\"nitpicker/no-silent-catch\",\"paths\":[\"src/main/features/pricing/domain/helpers.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
+    "message": "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended. If this is intended, add {\"rule\":\"nitpicker/no-silent-catch\",\"paths\":[\"src/main/features/pricing/domain/helpers.ts\"],\"reason\":\"...\"} to \"exceptions\" in nitpicker.config.json.",
     "classification": "enforceable",
     "location": {
       "line": 4,

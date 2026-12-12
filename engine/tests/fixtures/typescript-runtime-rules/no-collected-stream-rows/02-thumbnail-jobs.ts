@@ -1,0 +1,1 @@
+async function f(repo) { const page = []; for await (const a of repo.streamAssets()) { page.push(a); if (page.length >= 10) break; } return page; }

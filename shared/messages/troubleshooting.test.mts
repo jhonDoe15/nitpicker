@@ -1,8 +1,8 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fieldOf } from '../values/readers.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
@@ -28,6 +28,11 @@ import {
   read,
   root,
 } from './test-support/troubleshooting-page.mts';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, readFileSync: vi.fn(actual.readFileSync) };
+});
 
 const DOC_URL = 'https://github.com/jhonDoe15/nitpicker/blob/main/docs/troubleshooting.md';
 const ANCHOR_REFERENCE = /TROUBLESHOOTING_ANCHORS\.([A-Za-z0-9]+)/gu;
@@ -239,5 +244,21 @@ describe('the message helpers', () => {
     );
     expect(helpers.troubleshootingSentence('tests-fail')).toBeUndefined();
     expect(helpers.toolErrorHelpLine(['Build failed'])).toBeUndefined();
+  });
+});
+
+describe('the message helpers when the manifest cannot be read', () => {
+  function unreadableManifest() {
+    vi.mocked(readFileSync).mockImplementationOnce(() => {
+      throw new Error('unreadable');
+    });
+  }
+
+  it('print the messages without a link', () => {
+    unreadableManifest();
+    expect(troubleshootingSentence('tests-fail')).toBeUndefined();
+
+    unreadableManifest();
+    expect(withTroubleshooting('Tests fail', 'tests-fail')).toBe('Tests fail');
   });
 });

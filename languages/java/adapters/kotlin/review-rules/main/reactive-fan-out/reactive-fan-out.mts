@@ -1,3 +1,4 @@
+import { UNBOUNDED_REACTIVE_FAN_OUT } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { SpringView } from '../../spring/typed/spring-shapes.mts';
 import type {
   FanOutReport,
@@ -12,7 +13,6 @@ import { target, workText } from '../fan-out/work-text.mts';
 import { reactiveSites, workerOf } from './reactive-sites.mts';
 import type { Worker } from './reactive-sites.mts';
 
-const RULE = 'UnboundedReactiveFanOut';
 const MAX_LABEL = 50;
 const EXCEPTION = 'An exception fits only when the collection is always small.';
 const ALLOWED = {
@@ -28,7 +28,7 @@ const ALLOWED = {
 };
 
 export const REACTIVE_FAN_OUT_MESSAGES = {
-  [RULE]: [
+  [UNBOUNDED_REACTIVE_FAN_OUT]: [
     'A Reactor or Flow operator subscribes to a remote or message call for every element of a collection',
     '(`Mono.zip`, `Mono.when`, `flatMapMerge(Int.MAX_VALUE)`), or up to 256 at once (`flatMap` and `Flux.merge`',
     'without a concurrency argument), so a large collection exhausts the connections or rate limit of the',
@@ -92,7 +92,7 @@ export function reactiveFindingsOf(project: ProjectIndex, view: SpringView): Fan
       const owner = view.chain(site.scope).find(({ k }) => k === 'fun')?.name ?? '';
       const subject = `${owner} ${collection} ${site.operator} ${work.helper ?? work.call}`;
       return fanOutReport(view, {
-        rule: RULE,
+        rule: UNBOUNDED_REACTIVE_FAN_OUT,
         subject,
         nextOccurrence,
         message: reactiveFanOutMessage({ ...site, collection, work }),

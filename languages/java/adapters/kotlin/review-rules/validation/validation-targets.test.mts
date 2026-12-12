@@ -1,10 +1,14 @@
+import {
+  REVIEW_TOOL,
+  VALIDATION_TARGET_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ParameterFact } from '../test-support/facts.mts';
 import { routed, run, summary } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import { file, klass, parameter, recordedFiles, testFile } from '../test-support/loose-facts.mts';
-import { VALIDATION_TARGET_RULE, validationTargetFindings } from './validation-targets.mts';
+import { validationTargetFindings } from './validation-targets.mts';
 
 const FACTS = path.resolve(import.meta.dirname, '../../../fixtures/kotlin-spring-facts.json');
 const CONSTRAINTS = { path: 'jakarta.validation.constraints.NotBlank' };
@@ -31,7 +35,7 @@ describe('validation annotations on Kotlin constructor properties', () => {
     const findings = findingsFor([member([annotation('NotBlank')])]);
 
     expect(summary(findings)).toEqual([`${VALIDATION_TARGET_RULE} OrderRequest.item 4`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(findings[0]?.message).toBe(
       routed(
         'Write @field:NotBlank on this constructor property. Without a use-site target Kotlin puts the annotation on the constructor parameter, where Bean Validation does not look, so @Valid checks nothing.',

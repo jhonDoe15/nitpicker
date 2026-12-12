@@ -1,0 +1,1 @@
+class Client { schedule(t: T[]) { for (const x of t) { this.track(x); } } track(x: T) { process.on("exit", () => x.kill()); } }

@@ -26,6 +26,7 @@ import {
 import { covers, crashLog, isCrashed, onlyFiles, renderedRuleset, sarifOf } from './pmd-render.mts';
 import { engineRule, type EngineRule, ruleLevel } from './pmd-rule-parts.mts';
 import {
+  ENGINE_FALLBACK,
   fellBack,
   handBackReason,
   logFallback,
@@ -34,6 +35,7 @@ import {
   type LoadCheck,
 } from './pmd-fallback.mts';
 import { engineSplits, type Split } from './pmd-splits.mts';
+import { javaReport } from '../../../../../shared/engine/report/engine-report.mts';
 
 export type PmdEnginePlan = {
   readonly reportDir: string;
@@ -119,10 +121,10 @@ function engineRun(
   writeFileSync(path.join(plan.reportDir, ENGINE_RULES), JSON.stringify(rules));
   const { status, stderr } = start();
   if (status !== 0) {
-    logFallback(log, [stderr]);
+    logFallback(plan.reportDir, log, [stderr]);
     return undefined;
   }
-  return parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'));
+  return javaReport(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8')));
 }
 
 function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCall): EngineRun {
@@ -130,17 +132,11 @@ function engineStart(plan: PmdEnginePlan, { binary, environment, run }: EngineCa
     [
       ...plan.sources,
       ...['--rules', XPATH_RULE_KIND, '--classpath', plan.auxClasspath],
+      ...['--xpath-rules', path.join(plan.reportDir, ENGINE_RULES)],
+      ...['--suppress-marker', plan.suppressMarker, '--jdk', plan.javaHome],
       ...['--out', path.join(plan.reportDir, ENGINE_REPORT)],
     ],
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_XPATH_RULES: path.join(plan.reportDir, ENGINE_RULES),
-        NP_SUPPRESS_MARKER: plan.suppressMarker,
-        NITPICKER_JDK: plan.javaHome,
-      },
-    },
+    { binary, environment },
   );
 }
 
@@ -165,7 +161,7 @@ function writeEngineReports(
 }
 
 export function withoutEngineReports(reportDir: string): void {
-  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT]) {
+  for (const name of [ENGINE_SARIF, ENGINE_LOG, ENGINE_REPORT, ENGINE_FALLBACK]) {
     rmSync(path.join(reportDir, name), { force: true });
   }
 }
@@ -179,18 +175,16 @@ type EngineReport = {
 
 function withEngineReport({ plan, splits, report, log }: EngineReport): string[] {
   const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  const all = listOf(fieldOf(report, 'findings')).map(engineFindingOf);
+  const all = listOf(fieldOf(report, 'findings'))
+    .map(engineFindingOf)
+    .filter(({ file }) => !unparsed.includes(file));
   const handedBack = handBackReason(all);
   if (handedBack !== undefined) {
     withoutEngineReports(plan.reportDir);
     return fellBack(plan, log, [handedBack]);
   }
   const forPmd = pmdRulesets(plan, splits, unparsed);
-  writeEngineReports(
-    plan.reportDir,
-    all.filter(({ file }) => !unparsed.includes(file)),
-    splits,
-  );
+  writeEngineReports(plan.reportDir, all, splits);
   return forPmd;
 }
 

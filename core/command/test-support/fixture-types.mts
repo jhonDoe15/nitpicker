@@ -87,6 +87,7 @@ type SharedFixtures = {
 };
 
 type GradleFixtures = SharedFixtures & {
+  readonly stubEnvironment: () => void;
   readonly gradleRepository: (files?: RepositoryFiles) => string;
   readonly kotlinRepository: (files?: RepositoryFiles) => string;
   readonly build: {
@@ -109,6 +110,7 @@ type GradleFixtures = SharedFixtures & {
 };
 
 type MavenFixtures = SharedFixtures & {
+  readonly stubEnvironment: () => void;
   readonly build: {
     readonly failure: {
       readonly files: RepositoryFiles;

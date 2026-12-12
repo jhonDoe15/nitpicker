@@ -1,0 +1,1 @@
+const ready = options.startDate && new Date().toISOString().split("T")[0];

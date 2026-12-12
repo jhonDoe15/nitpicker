@@ -1,0 +1,149 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
+import { RUST_RULE_IDS } from '../../reference/rule-entries.mts';
+import { rustRuleFindings, type EngineRun } from './engine-rules.mts';
+import type { RustContext, RustSource } from '../rust-types.mts';
+
+const tree = scratchTrees('nitpicker-rust-rules-');
+
+function context(engine: string): RustContext {
+  const root = tree({});
+  return {
+    projectRoot: root,
+    environment: { NITPICKER_ENGINE: engine },
+    timeoutMs: 1000,
+    targetDirectory: path.join(root, 'target'),
+    snapshot: 'head',
+  };
+}
+
+const LIB: RustSource = {
+  path: 'src/lib.rs',
+  text: 'fn cut(text: &str, at: usize) -> &str {\n    &text[at..]\n}\n#[cfg(test)]\nmod tests {}\n',
+  test: false,
+  testLines: [[4, 5]],
+};
+const TESTS: RustSource = { path: 'tests/cut.rs', text: 'fn t() {}\n', test: true, testLines: [] };
+
+function reporting(
+  findings: readonly unknown[],
+  calls: string[][],
+  handBacks: readonly unknown[] = [],
+): EngineRun {
+  return (argumentList) => {
+    calls.push([...argumentList]);
+    const list = argumentList[argumentList.indexOf('--files') + 1] ?? '';
+    calls.push(readFileSync(list, 'utf8').trim().split('\n'));
+    writeFileSync(
+      argumentList[argumentList.indexOf('--out') + 1] ?? '',
+      JSON.stringify({ schemaVersion: 1, findings, handBacks }),
+    );
+    return { status: 0, stderr: '' };
+  };
+}
+
+describe('rustRuleFindings', () => {
+  it('runs the engine on the production sources and reports its findings as rust-rules', () => {
+    const calls: string[][] = [];
+    const given = context(process.execPath);
+    const found = [
+      {
+        file: 'src/lib.rs',
+        rule: 'no-unchecked-byte-slice',
+        line: 2,
+        column: 6,
+        message: 'Sliced.',
+      },
+      {
+        file: 'src/lib.rs',
+        rule: 'no-unchecked-byte-slice',
+        line: 5,
+        column: 1,
+        message: 'In tests.',
+      },
+    ];
+    const rows = rustRuleFindings(given, [LIB, TESTS], reporting(found, calls));
+
+    const folder = path.join(given.targetDirectory, 'rust-rules');
+    expect(calls[0]).toEqual([
+      'rust',
+      '--files',
+      path.join(folder, 'files.txt'),
+      '--rules',
+      RUST_RULE_IDS.join(','),
+      '--out',
+      path.join(folder, 'findings.json'),
+    ]);
+    expect(calls[1]).toEqual([`${path.join(given.projectRoot, 'src/lib.rs')}\tsrc/lib.rs`]);
+    expect(
+      rows.map(({ tool, rule, path: file, location }) => [tool, rule, file, location]),
+    ).toEqual([['rust-rules', 'no-unchecked-byte-slice', 'src/lib.rs', { line: 2, column: 6 }]]);
+    expect(rows[0]?.message).toBe(
+      'Sliced. If the code is right as it is, add an exception with a reason to nitpicker.config.json.',
+    );
+    expect(rows[0]?.identity).toMatch(/^[0-9a-f]+:occurrence:1$/u);
+  });
+
+  it('does not run without the engine, and fails the step when the engine fails', () => {
+    const never: EngineRun = () => {
+      throw new Error('ran');
+    };
+
+    expect(rustRuleFindings(context('off'), [LIB], never)).toEqual([]);
+    expect(() =>
+      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: 2, stderr: 'broken\n' })),
+    ).toThrow('the Rust rules did not run: broken');
+    expect(() =>
+      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: undefined, stderr: '' })),
+    ).toThrow('the engine did not start or timed out');
+  });
+
+  it('fails the step for a file the engine handed back, and for a missing report', () => {
+    const handedBack = [{ file: 'src/lib.rs', rules: ['*'], reason: 'unparsed' }];
+
+    expect(() =>
+      rustRuleFindings(context(process.execPath), [LIB], reporting([], [], handedBack)),
+    ).toThrow('the Rust rules could not check src/lib.rs (unparsed)');
+    expect(() =>
+      rustRuleFindings(context(process.execPath), [LIB], () => ({ status: 0, stderr: '' })),
+    ).toThrow('the engine wrote no report');
+  });
+
+  it('fails the step when the report is not an engine report', () => {
+    const notAReport: EngineRun = (argumentList) => {
+      writeFileSync(argumentList[argumentList.indexOf('--out') + 1] ?? '', '{"findings":[]}');
+      return { status: 0, stderr: '' };
+    };
+
+    expect(() => rustRuleFindings(context(process.execPath), [LIB], notAReport)).toThrow(
+      'the engine report has no schemaVersion',
+    );
+  });
+
+  it('identifies a finding whose file or line the sources do not have by its message', () => {
+    const at = (file: string, line: number) => ({
+      file,
+      rule: 'no-unchecked-byte-slice',
+      line,
+      column: 1,
+      message: 'Sliced.',
+    });
+    const rowsOf = (found: readonly unknown[], sources: readonly RustSource[]) =>
+      rustRuleFindings(context(process.execPath), sources, reporting(found, [])).map(
+        ({ identity }) => identity,
+      );
+
+    const [unknownFile, pastEnd, blankLine, sameLine] = [
+      rowsOf([at('src/other.rs', 2)], [LIB]),
+      rowsOf([at('src/lib.rs', 9)], [LIB]),
+      rowsOf([at('src/lib.rs', 1)], [{ ...LIB, text: '\n' }]),
+      rowsOf([at('src/lib.rs', 2)], [LIB]),
+    ];
+
+    expect(unknownFile).toEqual(pastEnd);
+    expect(blankLine).toEqual(unknownFile);
+    expect(sameLine).not.toEqual(unknownFile);
+  });
+});

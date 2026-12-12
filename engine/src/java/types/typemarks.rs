@@ -20,6 +20,21 @@ pub struct Mark {
     pub name: String,
 }
 
+/// Whether Error Prone's nullness analysis reads an annotation of this full name (`ANNOTATION_RELEVANT_TO_NULLNESS`, by
+/// simple name).
+pub fn nullness_relevant(name: &str) -> bool {
+    let simple = name.rsplit(['.', '$']).next().unwrap_or(name);
+    let bare = simple.strip_prefix("Recently").unwrap_or(simple);
+    let suffixed = |base: &str| bare == base || bare.strip_prefix(base).is_some_and(|rest| matches!(rest, "Decl" | "Type"));
+    suffixed("NonNull") || suffixed("Nullable") || matches!(simple, "NotNull" | "Nonnull" | "CheckForNull" | "PolyNull" | "MonotonicNonNull" | "MonotonicNonNullDecl")
+        || matches!(simple, "ProtoMethodMayReturnNull" | "ProtoMethodAcceptsNullParameter" | "ProtoPassThroughNullness")
+}
+
+/// Whether a class or method declares a type parameter, or a bound of one, with a nullness type annotation.
+pub fn marked_parameters(marks: &[Mark], parameter: u8, bound: u8) -> bool {
+    marks.iter().any(|mark| (mark.target == parameter || mark.target == bound) && nullness_relevant(&mark.name))
+}
+
 pub fn nullable(name: &str) -> bool {
     [".Nullable", ".CheckForNull", ".ParametricNullness"].iter().any(|end| name.ends_with(end))
 }

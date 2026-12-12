@@ -219,7 +219,7 @@ fn simple_name(kind: &Type) -> String {
         Type::Array(element) => format!("{}[]", simple_name(element)),
         Type::Class(name, _) => {
             let erased = name.split('&').next().unwrap_or(name);
-            erased.rsplit(['.', '$']).next().unwrap_or(erased).to_string()
+            erased.rsplit(['.', '$']).next().unwrap_or(erased).trim_start_matches(|c: char| c.is_ascii_digit()).to_string()
         }
         other => other.name(),
     }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { importClosure as untypedImportClosure } from '../../../shared/import-closure.mts';
 import { hashConfigurationFiles } from '../../../shared/input-sets/configuration-hash.mts';
 import { toolVersions } from './execution/go-tools.mts';
-import { GO_LINTER_TOOLS } from './configuration/go-config.mts';
+import { GO_LINTER_TOOLS } from '../catalog/go-config.mts';
 import { PROBE_TIMEOUT_MS } from '../../../shared/processes/deadlines.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import type { GoSettings } from './go-types.mts';

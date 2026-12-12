@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { layerPmdRulesets } from './pmd-layers.mts';
 import type { LayerFilesOptions, PmdLayerFiles } from './pmd-types.mts';
 

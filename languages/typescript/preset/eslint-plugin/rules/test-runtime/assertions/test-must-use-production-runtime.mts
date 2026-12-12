@@ -9,7 +9,8 @@ import {
   statementSources as untypedStatementSources,
 } from '../../../../modules/module-sources.mts';
 import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
-import { readLayout } from '../../typed/policy-views.mts';
+import { perLayout, readLayout } from '../../typed/policy-views.mts';
+import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
 
 type Options = readonly [{ readonly exemptPattern?: string; readonly runner?: string }?];
@@ -35,13 +36,17 @@ const resolveModuleSpecifier: (
 const moduleReferencesOf: (file: string) => ModuleReference[] = untypedModuleReferencesOf;
 const statementSources: (statement: TSESTree.Node) => string[] = untypedStatementSources;
 
-const layout = readLayout();
-const { testRoots } = layout;
+function testRootPatternsFor({ testRoots }: { readonly testRoots: readonly string[] }) {
+  const roots = testRoots.map(escapeRegExp).join('|');
+  return {
+    exempt: String.raw`/(?:${roots})/contract/|\.policy\.test\.[cm]?[jt]s$`,
+    testSupport: new RegExp(
+      `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^(?:${roots})(?:/|$)|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
+    ),
+  };
+}
 
-const DEFAULT_EXEMPT_PATTERN = String.raw`/(?:${testRoots.join('|')})/contract/|\.policy\.test\.[cm]?[jt]s$`;
-const TEST_SUPPORT = new RegExp(
-  `(?:^|/)(?:__tests__|fixtures)(?:/|$)|^(?:${testRoots.join('|')})(?:/|$)|\\.(?:test|spec)\\.[cm]?[jt]sx?$`,
-);
+const testRootPatterns = perLayout(testRootPatternsFor);
 
 const relativeModule = /^\.{1,2}\//u;
 const MAX_REEXPORT_DEPTH = 3;
@@ -94,12 +99,12 @@ function isRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
 }
 
 function isProductionModule(filename: string, source: string): boolean {
-  const sourceRoot = layout.sourceRoots.find(
+  const sourceRoot = readLayout().sourceRoots.find(
     (root) => source.includes(`/${root}/`) || source.startsWith(`${root}/`),
   );
   if (
     sourceRoot !== undefined &&
-    layout.isSourceFile(source.slice(source.indexOf(`${sourceRoot}/`)))
+    readLayout().isSourceFile(source.slice(source.indexOf(`${sourceRoot}/`)))
   ) {
     return true;
   }
@@ -108,11 +113,13 @@ function isProductionModule(filename: string, source: string): boolean {
       ? path.resolve(path.dirname(filename), source)
       : (resolveModule(filename, source) ?? '')
   ).replaceAll('\\', '/');
-  const rootRelative = layout.sourcePathOf(`${resolved}/`);
+  const rootRelative = readLayout().sourcePathOf(`${resolved}/`);
   if (rootRelative === undefined) {
     return false;
   }
-  return !(TEST_SUPPORT.test(rootRelative) || layout.isTestFile(rootRelative));
+  return !(
+    testRootPatterns().testSupport.test(rootRelative) || readLayout().isTestFile(rootRelative)
+  );
 }
 
 export function reachesProduction(filename: string, source: string): boolean {
@@ -135,7 +142,7 @@ function isProductionRequire(filename: string, node: TSESTree.CallExpression): b
 
 function exemptPatternOf(options: readonly unknown[]): string {
   const pattern: unknown = Reflect.get(Object(options[0]), 'exemptPattern');
-  return typeof pattern === 'string' ? pattern : DEFAULT_EXEMPT_PATTERN;
+  return typeof pattern === 'string' ? pattern : testRootPatterns().exempt;
 }
 
 export function isExemptPath(
@@ -145,9 +152,9 @@ export function isExemptPath(
   const exemptTest = new RegExp(exemptPatternOf(context.options));
   const projectFile = path.relative(context.cwd, filename).replaceAll('\\', '/');
   return (
-    !(layout.isRunnerTestFile(projectFile) || layout.isRunnerTestFile(filename)) ||
+    !(readLayout().isRunnerTestFile(projectFile) || readLayout().isRunnerTestFile(filename)) ||
     exemptTest.test(filename) ||
-    layout.isEndToEndTest(projectFile)
+    readLayout().isEndToEndTest(projectFile)
   );
 }
 
@@ -158,7 +165,7 @@ function isExemptTest(context: Context, filename: string): boolean {
     isBrowserEndToEndTest({
       sources: context.sourceCode.ast.body.flatMap(statementSources),
       projectFile,
-      layout,
+      layout: readLayout(),
     })
   );
 }

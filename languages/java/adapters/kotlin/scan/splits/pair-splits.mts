@@ -1,10 +1,9 @@
+import { PAIR_SPLIT_DROPS_REST } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 
-const PAIR_RULE = 'PairSplitDropsRest';
-
 const PAIR_MESSAGES = {
-  [PAIR_RULE]:
+  [PAIR_SPLIT_DROPS_REST]:
     'Cut at the first separator: `text.substringBefore(":")` and `text.substringAfter(":")`, or ' +
     '`text.split(":", limit = 2)` and read both parts. `split(":")` returns every part, so `[1]` or a ' +
     'two-name destructuring keeps the second one and silently drops everything after the next separator, ' +
@@ -53,7 +52,7 @@ export function pairSplits(scanned: Scanned): Ruled[] {
     const reported =
       (indexed || (pair !== undefined && STATEMENT_END.test(rest))) &&
       !isClockPair({ names: pair?.names ?? [], receiver: receiver ?? '' });
-    return reported ? [{ rule: PAIR_RULE, offset: match.index }] : [];
+    return reported ? [{ rule: PAIR_SPLIT_DROPS_REST, offset: match.index }] : [];
   });
 }
 

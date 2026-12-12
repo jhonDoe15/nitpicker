@@ -57,6 +57,9 @@ pub struct Scopes<'a, 's> {
     /// For each of `spans`, the closest span that holds it: scopes nested as the text nests them, which is how
     /// ESLint scopes a function written inside a parameter decorator.
     holders: Vec<usize>,
+    /// The identifiers oxc gives no reference that ESLint reads in a type, in view order: the entity of
+    /// `import x = name` and the parameter name of a type predicate.
+    type_names: Vec<Node<'s>>,
 }
 
 const FUNCTIONS: [&str; 5] = ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "TSDeclareFunction", "TSEmptyBodyFunctionExpression"];
@@ -69,8 +72,12 @@ impl<'a, 's> Scopes<'a, 's> {
     pub fn of(semantic: &'s Semantic<'a>, view: &'s View) -> Scopes<'a, 's> {
         let mut identifiers = HashMap::new();
         let mut blocks = HashMap::new();
+        let mut type_names = Vec::new();
         for node in view.nodes() {
             let kind = node.kind();
+            if kind == "TSImportEqualsDeclaration" || kind == "TSTypePredicate" {
+                type_names.extend(Self::type_name(node));
+            }
             if kind == "Identifier" || kind == "JSXIdentifier" {
                 let exported_alias = node.parent().is_some_and(|parent| parent.is("ExportSpecifier") && parent.node("exported") == Some(node));
                 if !(exported_alias && identifiers.contains_key(&node.start())) {
@@ -104,7 +111,7 @@ impl<'a, 's> Scopes<'a, 's> {
             .collect();
         spans.sort_by_key(|(start, end, scope)| (*start, std::cmp::Reverse(*end), depths[scope.index()]));
         let holders = Self::holders(&spans);
-        Scopes { semantic, view, identifiers, blocks, uses, spans, holders }
+        Scopes { semantic, view, identifiers, blocks, uses, spans, holders, type_names }
     }
 
     fn holders(spans: &[(u32, u32, ScopeId)]) -> Vec<usize> {
@@ -120,7 +127,8 @@ impl<'a, 's> Scopes<'a, 's> {
         holders
     }
 
-    fn scope_at(&self, offset: u32) -> ScopeId {
+    /// The innermost scope that holds an offset, as `getScope` finds it for a node that starts there.
+    pub fn scope_at(&self, offset: u32) -> ScopeId {
         let scoping = self.semantic.scoping();
         let mut at = self.spans.partition_point(|(start, _, _)| *start <= offset).wrapping_sub(1);
         while let Some(&(start, end, scope)) = self.spans.get(at) {
@@ -144,12 +152,17 @@ impl<'a, 's> Scopes<'a, 's> {
                 })
             }
         };
-        found.filter(|symbol| !self.only_dotted_namespace_head(*symbol))
+        let referenced = matches!(self.uses.get(&identifier.start()), Some(Use::Reference(_)));
+        match found {
+            Some(symbol) if self.only_dotted_namespace_head(symbol) && referenced => self.variable_by_name(&identifier.name()?, identifier.start()),
+            Some(symbol) if self.only_dotted_namespace_head(symbol) => None,
+            found => found,
+        }
     }
 
     /// Whether a symbol exists only because oxc binds the first name of `namespace a.b {}`, which typescript-eslint's
     /// scope manager does not: the outer or global `a` stays the one rules see.
-    fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
+    pub fn only_dotted_namespace_head(&self, symbol: SymbolId) -> bool {
         let scoping = self.semantic.scoping();
         let nodes = self.semantic.nodes();
         let redeclared = scoping.symbol_redeclarations(symbol);
@@ -165,6 +178,66 @@ impl<'a, 's> Scopes<'a, 's> {
         })
     }
 
+    /// The scopes from `getScope(node)` outwards as ESLint scopes catch clauses, with the catch scopes whose body the
+    /// node is not in, each with the span of its body, whose declarations the parameter does not see. oxc scopes a
+    /// parameter and its body as one scope held by the body, inside an empty scope of the clause, so a walk up from
+    /// a node in the parameter (or in a function there) meets the clause's scope without passing the body's.
+    fn node_scopes(&self, node: Node) -> (Vec<ScopeId>, Vec<(ScopeId, u32, u32)>) {
+        let scoping = self.semantic.scoping();
+        let mut chain = Vec::new();
+        let mut hidden = Vec::new();
+        for scope in scoping.scope_ancestors(self.scope_at(node.start())) {
+            if let AstKind::CatchClause(clause) = self.semantic.nodes().kind(scoping.get_node_id(scope)) {
+                let span = clause.body.span;
+                let body = self.scope_at(span.start);
+                if body != scope && chain.last() != Some(&body) {
+                    chain.push(body);
+                    hidden.push((body, span.start, span.end));
+                }
+            }
+            chain.push(scope);
+        }
+        (chain, hidden)
+    }
+
+    /// The variables of each scope from `getScope(node)` outwards, the root scope left out, as `node_scopes` sees them.
+    pub fn visible_variables(&self, node: Node) -> Vec<Vec<SymbolId>> {
+        let scoping = self.semantic.scoping();
+        let (chain, catch) = self.node_scopes(node);
+        let root = scoping.root_scope_id();
+        chain
+            .into_iter()
+            .take_while(|scope| *scope != root)
+            .map(|scope| {
+                let symbols = scoping.get_bindings(scope).values().copied().filter(|symbol| !self.only_dotted_namespace_head(*symbol));
+                symbols.filter(|symbol| !Self::in_body(scoping.symbol_span(*symbol).start, scope, &catch)).collect()
+            })
+            .collect()
+    }
+
+    fn in_body(offset: u32, scope: ScopeId, hidden: &[(ScopeId, u32, u32)]) -> bool {
+        hidden.iter().any(|(held, start, end)| *held == scope && *start <= offset && offset < *end)
+    }
+
+    /// `findVariable(context, node, name)`: the name looked up along the scopes from `getScope(node)`.
+    pub fn find_by_name(&self, name: &str, node: Node) -> Option<SymbolId> {
+        let scoping = self.semantic.scoping();
+        let (chain, catch) = self.node_scopes(node);
+        chain.into_iter().find_map(|scope| {
+            let symbol = scoping.get_binding(scope, name.into())?;
+            (!self.only_dotted_namespace_head(symbol) && !Self::in_body(scoping.symbol_span(symbol).start, scope, &catch)).then_some(symbol)
+        })
+    }
+
+    /// The variable an identifier reads or writes, when it is a reference: not a declared name, a property name or a
+    /// name no scope binds.
+    pub fn referenced(&self, identifier: Node) -> Option<SymbolId> {
+        match self.uses.get(&identifier.start()) {
+            Some(Use::Reference(reference)) => self.semantic.scoping().get_reference(*reference).symbol_id(),
+            _ => None,
+        }
+    }
+
     /// The variable a name has in the scope at an offset, as `scope.set` looked up along the chain.
     pub fn variable_by_name(&self, name: &str, offset: u32) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
@@ -178,6 +251,17 @@ impl<'a, 's> Scopes<'a, 's> {
     /// reference symbol, and is found along the scope chain instead.
     pub fn declared_named(&self, identifier: Node) -> Option<SymbolId> {
         self.variable_named(identifier).or_else(|| self.variable_by_name(&identifier.name()?, identifier.start()))
+    }
+
+    /// Whether the binding comes from an import, `import type` included.
+    pub fn is_import(&self, symbol: SymbolId) -> bool {
+        self.semantic.scoping().symbol_flags(symbol).is_import()
+    }
+
+    /// Whether the binding is declared at the top level of the file.
+    pub fn is_top_level(&self, symbol: SymbolId) -> bool {
+        let scoping = self.semantic.scoping();
+        scoping.symbol_scope_id(symbol) == scoping.root_scope_id()
     }
 
     pub fn name(&self, symbol: SymbolId) -> &str {
@@ -247,7 +331,9 @@ impl<'a, 's> Scopes<'a, 's> {
             .get_resolved_references(symbol)
             .filter_map(|reference| {
                 let identifier = self.identifier_at(nodes.kind(reference.node_id()).span().start)?;
-                Some(Reference { identifier, read: reference.is_read(), write: reference.is_write(), as_type: reference.flags().is_type() })
+                let unwritten = reference.is_write() && !writes_through_wrappers(identifier);
+                let (read, write) = (reference.is_read() || unwritten, reference.is_write() && !unwritten);
+                Some(Reference { identifier, read, write, as_type: reference.flags().is_type() })
             })
             .collect();
         let written = self.defs(symbol).into_iter().filter(Self::initialized);
@@ -260,26 +346,27 @@ impl<'a, 's> Scopes<'a, 's> {
     /// the entity of `import x = name` and the parameter name of a type predicate, as reads in a type.
     pub fn references_with_types(&self, symbol: SymbolId) -> Vec<Reference<'s>> {
         let mut found = self.references(symbol);
-        for node in self.view.nodes() {
-            let named = if node.is("TSImportEqualsDeclaration") {
-                let mut entity = node.node("moduleReference");
-                while let Some(qualified) = entity.filter(|entity| entity.is("TSQualifiedName")) {
-                    entity = qualified.node("left");
-                }
-                entity
-            } else if node.is("TSTypePredicate") {
-                node.node("parameterName")
-            } else {
-                None
-            };
-            let Some(identifier) = named.filter(|named| named.is("Identifier")) else { continue };
+        for identifier in &self.type_names {
             let resolved = identifier.name().and_then(|name| self.variable_by_name(&name, identifier.start()));
             if resolved == Some(symbol) {
-                found.push(Reference { identifier, read: false, write: false, as_type: true });
+                found.push(Reference { identifier: *identifier, read: false, write: false, as_type: true });
             }
         }
         found.sort_by_key(|reference| reference.identifier.start());
         found
+    }
+
+    fn type_name(node: Node<'s>) -> Option<Node<'s>> {
+        let named = if node.is("TSImportEqualsDeclaration") {
+            let mut entity = node.node("moduleReference");
+            while let Some(qualified) = entity.filter(|entity| entity.is("TSQualifiedName")) {
+                entity = qualified.node("left");
+            }
+            entity
+        } else {
+            node.node("parameterName")
+        };
+        named.filter(|named| named.is("Identifier"))
     }
 
     fn block_of(&self, scope: ScopeId) -> Option<(ScopeKind, Node<'s>)> {
@@ -339,7 +426,7 @@ mod tests {
     fn answers(path: &str, text: &str, name: &str) -> (bool, bool) {
         crate::typescript::with_parsed(path, text, |file| {
             let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let identifier = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some(name)).last().expect("identifier");
             (scopes.variable_named(identifier).is_some(), scopes.declared_named(identifier).is_some())
@@ -350,6 +437,12 @@ mod tests {
     fn a_value_use_of_a_name_only_a_type_declares_is_still_declared() {
         assert_eq!(answers("a.ts", "interface Math { tau: number }\ndeclare const xs: number[];\nMath.max(...xs);", "Math"), (false, true));
         assert_eq!(answers("a.ts", "export type load = { cached: boolean };\nexport const run = () => load(1);", "load"), (false, true));
+    }
+
+    /// typescript-eslint binds no name of a dotted namespace, so a use of a name its tail repeats is the outer name.
+    #[test]
+    fn a_use_inside_a_dotted_namespace_sees_past_its_tail_name() {
+        assert_eq!(answers("a.ts", "import { z } from 'zod';\nnamespace N.z { z.object({}); }", "z"), (true, true));
     }
 
     #[test]
@@ -377,11 +470,27 @@ mod tests {
     fn a_catch_parameter_is_scoped_by_its_clause() {
         crate::typescript::with_parsed("a.ts", "try {} catch (e) { e; }", |file| {
             let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-            let view = View::of(file.program.to_estree_json(true, true), file.halves);
+            let view = View::of(file.program, file.halves);
             let scopes = Scopes::of(&built.semantic, &view);
             let parameter = view.nodes().find(|node| node.is("Identifier") && node.name().as_deref() == Some("e")).expect("identifier");
             let (kind, block) = scopes.scope_of(scopes.variable_named(parameter).expect("variable")).expect("scope");
             assert_eq!((kind, block.kind()), (ScopeKind::Block, "CatchClause"));
+        });
+    }
+
+    #[test]
+    fn a_function_in_a_catch_parameter_default_sees_its_own_scope_first() {
+        let text = "try {} catch ({a = (Array) => Array.from(z)}) { let z; }";
+        crate::typescript::with_parsed("a.ts", text, |file| {
+            let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
+            let view = View::of(file.program, file.halves);
+            let scopes = Scopes::of(&built.semantic, &view);
+            let used = view.nodes().filter(|node| node.is("Identifier") && node.name().as_deref() == Some("Array")).last().expect("identifier");
+            let found = scopes.find_by_name("Array", used).expect("parameter");
+            assert_eq!(scopes.scope_of(found).map(|(kind, _)| kind), Some(ScopeKind::Function));
+            assert!(scopes.find_by_name("a", used).is_some());
+            assert!(scopes.find_by_name("z", used).is_none());
+            assert_eq!(scopes.visible_variables(used).iter().map(Vec::len).collect::<Vec<_>>(), vec![1, 1, 0]);
         });
     }
 
@@ -397,11 +506,11 @@ mod tests {
         let depth = 200_000;
         let text = format!("{}{}", "{".repeat(depth), "}".repeat(depth));
         let spent = std::thread::Builder::new()
-            .stack_size(crate::typescript::rules::STACK)
+            .stack_size(crate::engine::guard::STACK)
             .spawn(move || {
                 crate::typescript::with_parsed("a.ts", &text, |file| {
                     let built = SemanticBuilder::new().with_build_nodes(true).build(file.program);
-                    let view = View::of(file.program.to_estree_json(true, true), file.halves);
+                    let view = View::of(file.program, file.halves);
                     let started = std::time::Instant::now();
                     Scopes::of(&built.semantic, &view);
                     started.elapsed()
@@ -412,4 +521,24 @@ mod tests {
             .expect("scopes");
         assert!(spent < std::time::Duration::from_secs(4), "scopes of {depth} nested blocks took {spent:?}");
     }
+}
+
+/// typescript-eslint unwraps one `as`, `<T>` or `!` around a direct `x = v`, `x += v` or `x++` target; behind
+/// `satisfies` or two wrappers the name is only read.
+fn writes_through_wrappers(identifier: Node) -> bool {
+    let mut outer = identifier;
+    let (mut wrappers, mut satisfies) = (0, false);
+    while let Some(parent) = outer.parent().filter(|parent| parent.node("expression") == Some(outer)) {
+        match parent.kind() {
+            "TSSatisfiesExpression" => satisfies = true,
+            "TSAsExpression" | "TSNonNullExpression" | "TSTypeAssertion" => {}
+            _ => break,
+        }
+        wrappers += 1;
+        outer = parent;
+    }
+    let target = outer.parent().is_some_and(|parent| {
+        parent.is("UpdateExpression") || (parent.is("AssignmentExpression") && parent.node("left") == Some(outer))
+    });
+    !(target && (satisfies || wrappers > 1))
 }

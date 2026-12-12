@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const node = ref.current; node.style.setProperty("--x", "1px"); Object.assign(node.style, s); return <div />; }

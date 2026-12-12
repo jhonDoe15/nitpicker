@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { packageVersion } from '../help/package-version.mts';
 import { INIT_USAGE_TEXT } from '../help/usage-text.mts';
-import { detectProject } from './detection/detect-project.mts';
+import { detectProject, initLanguages } from './detection/detect-project.mts';
 import { appendSnippet, hasSnippet, INSTRUCTION_FILES } from './files/agents-md.mts';
 import { placeWorkflow, workflowPath } from './files/ci-workflow.mts';
 import { placeConfig } from './files/config-file.mts';
@@ -13,7 +13,8 @@ import { assertNothingInTheWay, hasProjectFile } from './support/inside-project.
 import { assertSupportedNode, requireRepository } from './support/preconditions.mts';
 import { runMonorepoInit } from './monorepo/run-monorepo-init.mts';
 import type { MonorepoLayoutOf } from './monorepo/monorepo-types.mts';
-import type { TextOutput } from '../cli-context.mts';
+import type { ExitCode, TextOutput } from '../cli-context.mts';
+import { withLanguages } from '../languages/language-table.mts';
 import { CONFIG_FILE_NAME } from '../../shared/config.mts';
 
 type InitCli = {
@@ -64,7 +65,7 @@ function initProject(
   return placed.some((result) => result?.status === 'differs') ? 1 : 0;
 }
 
-export function runInitCommand(cli: InitCli): number {
+export function runInitCommand(cli: InitCli): ExitCode {
   const options = parseInitArguments(cli.arguments_);
   if (options.help) {
     cli.stdout.write(INIT_USAGE_TEXT);
@@ -73,12 +74,14 @@ export function runInitCommand(cli: InitCli): number {
   const run = prepared(cli, options);
   const layout = cli.monorepoLayout?.(run.projectRoot, run.repository);
   if (layout === undefined) {
-    return initProject(cli, run);
+    return withLanguages(initLanguages(run.projectRoot), () => initProject(cli, run));
   }
   const { projectRoot: root, repository, nodeVersion } = run;
-  const result = runMonorepoInit(layout, { root, repository, nodeVersion, options });
-  cli.stdout.write(result.text);
-  return result.exitCode;
+  return withLanguages(['python'], () => {
+    const result = runMonorepoInit(layout, { root, repository, nodeVersion, options });
+    cli.stdout.write(result.text);
+    return result.exitCode;
+  });
 }
 
 function checkTargets(

@@ -1,0 +1,1 @@
+const style = { display: 'red' };

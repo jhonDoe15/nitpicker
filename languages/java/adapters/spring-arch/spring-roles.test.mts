@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { validateConfig } from '../../../../core/configuration/validate.mts';
 import { readRunnerPolicy } from '../java-runner.mts';
 import { gradleStages } from '../gradle-wrapper/gradle-stages.mts';
-import { springRolesFact, writeSpringRoles } from './spring-roles.mts';
+import { springRolesFact, writeSpringRoles } from '../../catalog/settings/spring-roles.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 
 const { temporaryRoot } = useGitFixtures();

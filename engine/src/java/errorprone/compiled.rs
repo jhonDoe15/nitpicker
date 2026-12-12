@@ -50,6 +50,14 @@ pub fn static_class(context: &Context, declaration: tree_sitter::Node) -> bool {
     compiled.and_then(|compiled| compiled.nested).is_some_and(|access| access & ACC_STATIC != 0)
 }
 
+/// Whether a member class Lombok made static still has an outer instance: Lombok before 1.18.38 sets the modifier of
+/// a member `@UtilityClass` but not its type, so the constructor it writes takes the outer instance.
+pub fn keeps_outer_instance(compiled: &CompiledClass) -> bool {
+    let Some(outer) = &compiled.outer else { return false };
+    let first = format!("(L{};", outer.replace('.', "/"));
+    compiled.methods.iter().any(|method| method.name == "<init>" && method.generated && method.descriptor.starts_with(&first))
+}
+
 /// Whether code Lombok wrote into a member class at any depth inside the class names `this`: Lombok spells out
 /// `this.` for every field it reads or writes, and `this` there belongs to that member class. A constructor Lombok
 /// wrote names it when it takes parameters (`this.field = field`); field initializers javac copies into it do not.
@@ -57,7 +65,7 @@ pub fn this_in_members(context: &Context, compiled: &CompiledClass) -> bool {
     use crate::java::types::compiled::ACC_STATIC;
     let mut pending: Vec<&CompiledClass> = compiled.members.iter().filter_map(|name| context.project.compiled.get(name)).collect();
     while let Some(next) = pending.pop() {
-        let outer = usize::from(next.nested.is_some_and(|access| access & ACC_STATIC == 0));
+        let outer = usize::from(next.nested.is_some_and(|access| access & ACC_STATIC == 0) || keeps_outer_instance(next));
         let names_this = |method: &CompiledMethod| {
             let parameters = crate::java::types::compiled::shown_parameters(&method.descriptor).len();
             let uses = if method.name == "<init>" { parameters > outer } else { method.loads_this };
@@ -94,4 +102,28 @@ pub fn static_member(context: &Context, compiled: Option<&CompiledClass>, member
         }
         _ => false,
     }
+}
+
+/// A constructor Lombok wrote: whether it takes no arguments (an inner class's outer instance aside), the instance
+/// fields of the class its code stores, and the line javac gives it (the annotation that asked for it).
+pub struct WrittenConstructor {
+    pub bare: bool,
+    pub stored: Vec<String>,
+    pub line: Option<usize>,
+}
+
+/// The constructors Lombok wrote into a class. Empty without the class file.
+pub fn written_constructors(context: &Context, class: &str) -> Vec<WrittenConstructor> {
+    use crate::java::types::compiled::{ACC_STATIC, shown_parameters};
+    let Some(compiled) = self::class(context, class) else { return Vec::new() };
+    let binary = crate::java::javac::binary(context.resolver.index, class);
+    let inner = compiled.nested.is_some_and(|access| access & ACC_STATIC == 0);
+    let constructors = compiled.methods.iter().filter(|method| method.generated && method.name == "<init>");
+    constructors
+        .map(|method| {
+            let bare = shown_parameters(&method.descriptor).len() == usize::from(inner);
+            let stored = method.accesses.iter().filter(|access| access.store && !access.is_static && access.owner == binary);
+            WrittenConstructor { bare, stored: stored.map(|access| access.name.clone()).collect(), line: method.line }
+        })
+        .collect()
 }

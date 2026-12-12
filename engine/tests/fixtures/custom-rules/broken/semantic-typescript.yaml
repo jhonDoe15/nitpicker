@@ -1,0 +1,10 @@
+id: semantic-typescript
+language: typescript
+message: "m"
+match:
+  any:
+    - type: "Promise<string>"
+    - annotated: Decorator
+    - imports: { name: create }
+    - imports: { module: axios, nam: create }
+    - imports: axios

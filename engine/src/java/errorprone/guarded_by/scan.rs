@@ -95,6 +95,7 @@ impl<'c, 't> Scanner<'c, 't> {
             let owner = enclosing_type(self.context.file, self.context.resolver.scope, node).unwrap_or_default();
             locks = locks.plus(if has_modifier(node, "static") { Lock::Class(owner) } else { Lock::This });
         }
+        locks = self.lombok_held(node, locks);
         let guards = self.context.resolver.guard_values(node);
         if !guards.is_empty() {
             if let Some(env) = method_env(self.context, node) {
@@ -106,6 +107,15 @@ impl<'c, 't> Scanner<'c, 't> {
             }
         }
         self.scan_children(node, &locks);
+    }
+
+    /// The locks Lombok's `@Synchronized` or `@Locked` hold in the body it wraps: the lock field, and for
+    /// `@Locked.Read` and `@Locked.Write` also the lock of `readLock()` or `writeLock()` on it.
+    fn lombok_held(&self, node: Node<'t>, locks: Held) -> Held {
+        let Some(lock) = self.context.resolver.lombok_lock(node) else { return locks };
+        let Some(env) = method_env(self.context, node) else { return locks };
+        let texts = std::iter::once(lock.name.clone()).chain(lock.kind.accessor().map(|call| format!("{}.{call}()", lock.name)));
+        texts.filter_map(|text| parse(&text).and_then(|ast| bind(&env, &ast))).fold(locks, |held, found| held.plus(found))
     }
 
     fn try_statement(&self, node: Node<'t>, locks: &Held) {

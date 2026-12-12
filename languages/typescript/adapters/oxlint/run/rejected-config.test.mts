@@ -33,7 +33,12 @@ const root = createProject('nitpicker-oxlint-rejected-', {
   'src/plain.ts': 'debugger;\n',
 });
 
-const DECORATOR_POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
+const TYPED_POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
+
+const typed = {
+  meta: { docs: { requiresTypeChecking: true }, schema: [], messages: {} },
+  create: () => ({}),
+};
 
 export default [
   {
@@ -42,40 +47,24 @@ export default [
       parser: tseslint.parser,
       parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname },
     },
-    plugins: { '@typescript-eslint': tseslint.plugin },
-    rules: { '@typescript-eslint/consistent-type-imports': 'error' },
+    plugins: { local: { rules: { typed } } },
+    rules: { 'local/typed': 'error' },
   },
 ];
 `;
 
-const decoratedRoot = createProject('nitpicker-oxlint-residual-failure-', {
-  'policy.mjs': DECORATOR_POLICY,
+const typedRoot = createProject('nitpicker-oxlint-residual-failure-', {
+  'policy.mjs': TYPED_POLICY,
   'tsconfig.json': JSON.stringify({
-    compilerOptions: {
-      experimentalDecorators: true,
-      emitDecoratorMetadata: true,
-      types: [],
-      lib: ['ES2022'],
-    },
+    compilerOptions: { types: [], lib: ['ES2022'] },
     include: ['src'],
   }),
   'src/store.ts': 'export type Store = { size: number };\n',
-  'src/cats.ts': [
-    "import { Store } from './store';",
-    'function Injectable() {',
-    '  return (target: object) => target;',
-    '}',
-    '@Injectable()',
-    'export class Cats {',
-    '  constructor(private readonly store: Store) {}',
-    '}',
-    '',
-  ].join('\n'),
 });
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
-  rmSync(decoratedRoot, { recursive: true, force: true });
+  rmSync(typedRoot, { recursive: true, force: true });
 });
 
 function linted(patterns: readonly string[]) {
@@ -111,7 +100,7 @@ describe('oxlint configurations rejected while linting', () => {
   it('stops when the residual ESLint pass fails', async () => {
     await expect(
       lintProject({
-        root: decoratedRoot,
+        root: typedRoot,
         patterns: ['src/**/*.ts'],
         runEslintCli: () => Promise.reject(new Error('ESLint failed')),
       }),

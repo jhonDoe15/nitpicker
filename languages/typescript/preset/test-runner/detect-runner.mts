@@ -30,7 +30,7 @@ const testsCleanUpAutomatically: (projectRoot: string, runner?: string) => boole
 type RunnerFacts = { detectedRunner?: string; runnerAmbiguity?: string };
 
 function manifestFields(projectRoot: string): PackageManifest {
-  return fieldsOf(readManifest(projectRoot) ?? {});
+  return fieldsOf(readManifest(projectRoot));
 }
 
 export function runnerDetection(

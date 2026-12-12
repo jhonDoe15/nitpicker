@@ -1,3 +1,4 @@
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import type TypeScript from 'typescript';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -7,14 +8,15 @@ import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import {
-  configFailure,
-  isNonFatalConfigCode,
-  nativeDiagnostics,
-  ownNativeDiagnostics,
-} from './native-diagnostics.mts';
+import { nativeDiagnostics, ownNativeDiagnostics } from './native-diagnostics.mts';
 import { withTypescript7Options } from './removed-options/typescript7-config.mts';
-import type { ProgramFiles } from './native-api.mts';
+import { type ProgramFiles, configFailure, isNonFatalConfigCode } from './native-api.mts';
+import {
+  nativeCompilerPath,
+  TSRS_VERSION,
+  tsrsPlatformPackage,
+  type TypeScriptCompiler,
+} from '../typed-engine/compiler-binary.mts';
 
 type ProjectTypeScript = { readonly ts: typeof TypeScript; readonly native?: string };
 
@@ -33,6 +35,8 @@ export type PreEmitRequest = {
   readonly projectRoot: string;
   readonly projectNative: string | undefined;
   readonly scopedConfigPath?: string | undefined;
+  readonly compiler?: TypeScriptCompiler;
+  readonly environment?: Environment;
 };
 
 const NO_INPUTS_CODE = 18003;
@@ -87,8 +91,11 @@ async function engineDiagnostics({
   projectRoot,
   projectNative,
   scopedConfigPath,
+  compiler = 'tsgo',
+  environment = {},
 }: PreEmitRequest): Promise<PreEmitResult> {
   if (engine === 'native') {
+    const tsserverPath = compilerServer(compiler, environment);
     function bundled(): ReturnType<typeof nativeDiagnostics> {
       return nativeDiagnostics({
         ts,
@@ -96,6 +103,7 @@ async function engineDiagnostics({
         projectRoot,
         engineHint: projectNative === undefined,
         scopedConfigPath,
+        tsserverPath,
       });
     }
     const native = await (projectNative === undefined
@@ -115,6 +123,23 @@ async function engineDiagnostics({
     });
   }
   return { diagnostics: projectDiagnostics(ts, configPath, projectRoot) };
+}
+
+function compilerServer(
+  compiler: TypeScriptCompiler,
+  environment: Environment,
+): string | undefined {
+  if (compiler === 'tsgo') {
+    return undefined;
+  }
+  const server = nativeCompilerPath({ compiler, environment });
+  if (server === undefined) {
+    throw new Error(
+      `"tools.typescript.compiler" is "tsrs", but no tsrs binary for ${tsrsPlatformPackage()} is installed. ` +
+        `Install tsrs ${TSRS_VERSION} next to nitpicker, or set TSRS_BINARY to the tsrs executable.`,
+    );
+  }
+  return server;
 }
 
 function projectDiagnostics(

@@ -4,26 +4,33 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
-  type EngineFinding,
   parsedFiles,
   fallbackLines,
   readEngineFindings,
   type Trace,
+  traceArguments,
   traceLines,
   typedFiles,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
 import type { Environment } from '../../../../../shared/processes/environment.mts';
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { ENGINE_FINDINGS_FILE } from '../../../../../shared/engine/engine-findings-file.mts';
-import { writeReplay } from '../../../preset/eslint-plugin/replay/replay-file.mts';
 import { trackTemporaryPath, untrackTemporaryPath } from '../../typed/tooling.mts';
 import { isFile } from '../../../../../shared/filesystem.mts';
 import { withTypescript7Config } from '../../typecheck/removed-options/typescript7-config.mts';
-import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
+import { configuredCompiler, nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import type { OxlintPlan, PlanGroup } from '../plan/oxlint-shapes.mts';
 import { residualRules, type TypedCoverage, typedGroups } from '../plan/typed-groups.mts';
+import { reactSettings } from '../plan/react-version.mts';
+import { answeredOutside } from './outside-project/outside-project.mts';
+import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
+import {
+  type EngineRequests,
+  engineRequests,
+  importEngineRequests,
+  regexpRulesOnEngine,
+} from './requests/engine-requests.mts';
 
 type EnginePass = {
   readonly plan: OxlintPlan;
@@ -36,46 +43,13 @@ type EnginePass = {
   readonly trace?: Trace | undefined;
 };
 
-type EngineRequests = {
-  readonly engineRuleName: (ruleId: string) => string;
-  readonly engineSettings: (request: {
-    readonly rules: Readonly<Record<string, unknown>>;
-    readonly filename: string;
-    readonly chosen: ReadonlySet<string>;
-    readonly project: { readonly root: string; readonly environment: Environment };
-  }) => string[];
-  readonly runsOnEngine: (entry: readonly [string, unknown]) => boolean;
-  readonly isTypedOnEngine: (ruleId: string) => boolean;
-  readonly isTestingLibraryRuleOnEngine: (ruleId: string) => boolean;
+type EngineLint = {
+  readonly environment: Environment;
+  readonly coverage: TypedCoverage;
+  readonly replay?: NodeReplay | undefined;
 };
 
-type EngineLint = { readonly environment: Environment; readonly coverage: TypedCoverage };
-
 const NO_COVERAGE: TypedCoverage = { rules: new Set(), files: new Set() };
-
-const REQUESTS_MODULE = '../../../preset/eslint-plugin/engine/engine-requests.mjs';
-
-function isEngineRequests(value: unknown): value is EngineRequests {
-  return [
-    'engineRuleName',
-    'engineSettings',
-    'runsOnEngine',
-    'isTypedOnEngine',
-    'isTestingLibraryRuleOnEngine',
-  ].every((name) => typeof fieldOf(value, name) === 'function');
-}
-
-function importEngineRequests(): Promise<unknown> {
-  return import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href);
-}
-
-async function engineRequests(load: () => Promise<unknown>): Promise<EngineRequests> {
-  const loaded = await load();
-  if (!isEngineRequests(loaded)) {
-    throw new Error(`${REQUESTS_MODULE} does not export the engine requests`);
-  }
-  return loaded;
-}
 
 const TESTING_LIBRARY_PREFIX = 'testing-library/';
 const UTILS_MODULE_SETTING = 'testing-library/utils-module';
@@ -100,8 +74,8 @@ function listedLine(
   { group, file, chosen }: { group: PlanGroup; file: string; chosen: ReadonlySet<string> },
 ) {
   const filename = path.join(projectRoot, file);
-  const project = { root: projectRoot, environment };
-  const value = utilsModuleOf(group);
+  const project = { root: projectRoot, environment, globals: group.globals ?? {} };
+  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
   const fallback = Object.keys(group.rules).some((id) => chosen.has(id) && isTestingLibraryRule(id))
     ? [`testing-library/fallback-utils-module=${typeof value === 'string' ? value : ''}`]
     : [];
@@ -110,11 +84,9 @@ function listedLine(
     file,
     ...requests.engineSettings({ rules: group.rules, filename, chosen, project }),
     ...fallback,
+    ...reactSettings(group, projectRoot, chosen),
+    ...requests.regexpSettings(group, chosen),
   ].join('\t');
-}
-
-function utilsModuleOf(group: PlanGroup): unknown {
-  return fieldOf(group.settings, UTILS_MODULE_SETTING);
 }
 
 function hasEngineSettings(group: PlanGroup): boolean {
@@ -122,7 +94,7 @@ function hasEngineSettings(group: PlanGroup): boolean {
   const others = Object.keys(settings ?? {}).filter(
     (key) => key.startsWith(TESTING_LIBRARY_PREFIX) && key !== UTILS_MODULE_SETTING,
   );
-  const value = utilsModuleOf(group);
+  const value = fieldOf(group.settings, UTILS_MODULE_SETTING);
   return others.length === 0 && (value === undefined || typeof value === 'string');
 }
 
@@ -143,8 +115,9 @@ function pluginRulesOnEngine(
   return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
 }
 
-function typesSource({ projectRoot, projectConfigPath }: EnginePass): TypesSource | undefined {
-  const compiler = nativeCompilerPath();
+function typesSource(pass: EnginePass): TypesSource | undefined {
+  const { projectRoot, projectConfigPath, environment } = pass;
+  const compiler = nativeCompilerPath({ compiler: configuredCompiler(environment), environment });
   const project = projectConfigPath ?? path.join(projectRoot, 'tsconfig.json');
   return compiler === undefined || !isFile(project) ? undefined : { compiler, project };
 }
@@ -154,7 +127,11 @@ function engineRulesOf(pass: EnginePass): EngineRules {
   const testingLibrary = testingLibraryOnEngine(plan.groups);
   const ruleIds = plan.groups.flatMap((group) => Object.keys(group.rules));
   const library = testingLibrary ? ruleIds.filter(requests.isTestingLibraryRuleOnEngine) : [];
-  const plugin = pluginRulesOnEngine(plan.groups, requests);
+  const plugin = [
+    ...pluginRulesOnEngine(plan.groups, requests),
+    ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
+    ...regexpRulesOnEngine(plan.groups, requests),
+  ];
   const groups = typedGroups(
     plan,
     pass.environment[TYPED_SWITCH],
@@ -208,6 +185,7 @@ function engineArguments(
       ...scope,
       ...endToEnd,
       ...types,
+      ...traceArguments(pass.environment),
       '--out',
       out,
     ],
@@ -237,53 +215,50 @@ function engineLint(pass: EnginePass): EngineLint {
     return unchanged;
   }
   const { files, out, run } = runEngine(pass, rules, binary);
-  if (run.status !== 0) {
-    return unchanged;
-  }
+  return run.status === 0 ? engineOutput(pass, rules, { files, out }) : unchanged;
+}
+
+function engineOutput(
+  pass: EnginePass,
+  rules: EngineRules,
+  { files, out }: Pick<ReturnType<typeof runEngine>, 'files' | 'out'>,
+): EngineLint {
   const findings = readEngineFindings(out);
-  traceLines(pass.trace, fallbackLines(findings));
+  const outside = answeredOutside(pass, findings);
+  traceLines(pass.trace, fallbackLines(findings, outside));
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);
-  const covered = typedFiles(files, findings).filter((file) => rules.typedFiles.has(file));
+  const answered = typedFiles(files, findings, outside);
+  const covered = answered.filter((file) => rules.typedFiles.has(file));
   const replay = path.join(pass.directory, 'replay.jsonl');
-  writeReplay(replay, {
-    file: parsedFiles(files, findings),
-    rule: rules.ids,
-    typedFile: covered,
-    typedRule: typed,
-    finding: findings.map(replayRow),
-  });
+  const file = parsedFiles(files, findings);
+  const sections = { file, rule: rules.ids, typedFile: covered, typedRule: typed };
   return {
     environment: { ...pass.environment, [ENGINE_FINDINGS_FILE]: replay },
     coverage: { rules: new Set(typed), files: new Set(covered) },
+    replay: writtenReplay(replay, { findings, sections }, pass.requests.conditionsHold),
   };
 }
 
-function replayRow({ file, rule, line, column, message, end, conditions }: EngineFinding) {
-  const ends = end === undefined ? [undefined, undefined] : [end.line, end.column];
-  return [
-    file,
-    rule,
-    line,
-    column,
-    message,
-    ...ends,
-    ...(conditions === undefined ? [] : [conditions]),
-  ];
+type ReplayPass = Omit<EnginePass, 'requests'> & {
+  readonly loadRequests?: (() => Promise<unknown>) | undefined;
+};
+
+export async function engineReplay({
+  loadRequests = importEngineRequests,
+  ...engine
+}: ReplayPass): Promise<EngineLint> {
+  return engineLint({ ...engine, requests: await engineRequests(loadRequests) });
 }
 
 export async function withEngineLint<Result>(
-  pass: Omit<EnginePass, 'directory' | 'requests'> & {
-    readonly loadRequests?: () => Promise<unknown>;
-  },
+  pass: Omit<ReplayPass, 'directory'>,
   lint: (engine: EngineLint) => Promise<Result>,
 ): Promise<Result> {
-  const { loadRequests = importEngineRequests, ...engine } = pass;
-  const requests = await engineRequests(loadRequests);
   const directory = trackTemporaryPath(
     await mkdtemp(path.join(tmpdir(), 'nitpicker-engine-lint-')),
   );
   try {
-    return await lint(engineLint({ ...engine, directory, requests }));
+    return await lint(await engineReplay({ ...pass, directory }));
   } finally {
     await rm(directory, { recursive: true, force: true });
     untrackTemporaryPath(directory);

@@ -27,7 +27,20 @@ const TS_COMPLEXITY_IS_AN_ESLINT_RULE = {
   file: 'languages/typescript/preset/defaults/eslint.config.mts',
   evidence: /'nitpicker\/cognitive-complexity'/u,
 };
+const RUST_FILE_LIMITS_ONLY = {
+  file: 'languages/rust/adapters/structure/rust-structure.mts',
+  evidence: /const FILE_CHECKS = \['lineLength', 'folderFiles'\]/u,
+};
+const RUST_STRUCTURE_NOT_RUN = Object.fromEntries(
+  [
+    'folder-depth-limit',
+    'class-methods-limit',
+    'class-fields-limit',
+    'inheritance-depth-limit',
+  ].map((rule) => [rule, RUST_FILE_LIMITS_ONLY]),
+);
 const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
+  rust: RUST_STRUCTURE_NOT_RUN,
   typescript: { 'function-complexity-limit': TS_COMPLEXITY_IS_AN_ESLINT_RULE },
   java: {
     'public-alternative-bypass': {
@@ -50,7 +63,7 @@ const NOT_ENFORCED_ALTHOUGH_EMITTED: Documented = {
       evidence: /const WHOLE_PACKAGE_RULES[^=]*= \[\n {2}\[RULE_IDS\.domainImportsClient/u,
     },
     'inheritance-depth-limit': {
-      file: 'languages/go/adapters/configuration/go-config.mts',
+      file: 'languages/go/catalog/go-config.mts',
       evidence: /Go has no inheritance/u,
     },
   },
@@ -194,7 +207,6 @@ describe('the enforcedBy column of every catalogued rule', () => {
       'languages/java/adapters/kotlin/review-rules/main/unused-options/unused-option-units.mts',
       'languages/java/adapters/kotlin/review-rules/main/unused-options/unused-options.mts',
       'languages/java/adapters/kotlin/review-rules/review-findings.mts',
-      'languages/java/adapters/kotlin/review-rules/review-rules.mts',
       'languages/java/adapters/kotlin/review-rules/typed/kotlin-fact-types.mts',
       'languages/java/adapters/kotlin/review-rules/typed/review-context-types.mts',
     ]);

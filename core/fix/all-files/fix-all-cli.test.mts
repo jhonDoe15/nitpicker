@@ -12,6 +12,9 @@ import { fieldAt } from '../../../scripts/json/fields.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
 import type { FixtureRepository } from '../../command/test-support/fixture-types.mts';
 import { applyPatch, treeOf } from '../dry-run/test-support/tree.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);

@@ -1,7 +1,8 @@
 //! Name resolution inside one file: package, imports, enclosing types, type parameters.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::index::TypeIndex;
-use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::model::{BoundedMember, ClassInfo, Field, Method, OBJECT, Type};
 use std::cell::{Cell, RefCell};
 use crate::engine::source::{SourceFile, children, named_children};
 use std::collections::HashMap;
@@ -142,6 +143,10 @@ pub struct Resolver<'a> {
     bounded: bool,
     pub(super) mapping: RefCell<HashMap<usize, u8>>,
     pub(super) loose: RefCell<HashMap<usize, Option<Type>>>,
+    /// For an exact resolver, the outer guards that refused work since the outermost question began.
+    pub(super) refused: RefCell<Vec<super::expr::Guard>>,
+    /// For an exact resolver, answers worked out while outer guards refused work, with those guards.
+    pub(super) guarded: RefCell<HashMap<usize, Vec<super::expr::Kept>>>,
     /// What each type node stands for, asked many times by the rules.
     written: RefCell<HashMap<(usize, bool), Option<Type>>>,
     simples: RefCell<HashMap<(usize, String), Option<String>>>,
@@ -150,6 +155,13 @@ pub struct Resolver<'a> {
     pub(super) patterns: RefCell<HashMap<usize, std::rc::Rc<Vec<(usize, String, Option<Type>)>>>>,
     /// The method each call resolved to when asked from the outside: several rules ask about the same call.
     pub(super) calls: RefCell<HashMap<usize, Option<std::rc::Rc<super::expr::Call>>>>,
+    /// The value of each `+` chain asked about, so a chain asked at every level is folded once.
+    pub(super) strings: super::folding::Folded<super::folding::Piece>,
+    /// The value of each numeric and each boolean operator asked about, for the same reason.
+    pub(super) numbers: super::folding::Folded<super::constant::Constant>,
+    pub(super) booleans: super::folding::Folded<bool>,
+    /// Whether a string literal is added on the left spine of each `+` asked about.
+    pub(super) spines: super::folding::Folded<bool>,
 }
 
 fn written_names<'f>(file: &'f SourceFile, list: Option<Node>) -> Vec<&'f str> {
@@ -208,7 +220,7 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn new(index: &'a TypeIndex, file: &'a SourceFile, scope: &'a FileScope) -> Resolver<'a> {
-        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()) }
+        Resolver { index, file, scope, cache: RefCell::new(HashMap::new()), depth: Cell::new(0), busy: RefCell::new(std::collections::HashSet::new()), skipped: Cell::new(0), work: Cell::new(0), resolving: RefCell::new(HashMap::new()), symbolic: false, exact: false, bounded: false, loose: RefCell::new(HashMap::new()), refused: RefCell::new(Vec::new()), guarded: RefCell::new(HashMap::new()), written: RefCell::new(HashMap::new()), locals: RefCell::new(HashMap::new()), mapping: RefCell::new(HashMap::new()), patterns: RefCell::new(HashMap::new()), calls: RefCell::new(HashMap::new()), simples: RefCell::new(HashMap::new()), strings: RefCell::new(HashMap::new()), numbers: RefCell::new(HashMap::new()), booleans: RefCell::new(HashMap::new()), spines: RefCell::new(HashMap::new()) }
     }
 
     /// Where the lookup of a simple name starts to matter: every node below the same place sees the same classes.
@@ -364,7 +376,7 @@ impl<'a> Resolver<'a> {
     }
 
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
-    fn bound(&self, parameter: Node) -> Type {
+    pub fn bound(&self, parameter: Node) -> Type {
         let list = children(parameter).into_iter().find(|child| child.kind() == "type_bound");
         let written: Vec<Node> = list.map(crate::engine::source::named_children).unwrap_or_default();
         // A lone bound with type arguments keeps one wildcard each, so that it does not read as a raw type.
@@ -656,7 +668,16 @@ impl<'a> Resolver<'a> {
         }
         let parameters = member.child_by_field_name("parameters").map(children).unwrap_or_default();
         let formal: Vec<Node> = parameters.into_iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).collect();
-        let parameter_annotations = formal.iter().map(|parameter| self.annotation_names(*parameter)).collect();
+        let parameter_annotations = formal
+            .iter()
+            .map(|parameter| {
+                let mut names = self.annotation_names(*parameter);
+                if self.nonnull_maybe(*parameter) {
+                    names.push(super::model::NONNULL_MAYBE.to_string());
+                }
+                names
+            })
+            .collect();
         let parameter_kept = formal.iter().map(|parameter| self.kept_annotations(*parameter)).collect();
         let mut annotations = self.annotation_names(member);
         if self.nonnull_maybe(member) {
@@ -672,7 +693,22 @@ impl<'a> Resolver<'a> {
             kept: self.kept_annotations(member),
             parameter_kept,
             result_marks: Vec::new(),
+            immutable_type_parameters: Self::marks_type_parameter(member, |name| self.file.text_of(name), "ImmutableTypeParameter"),
+            nullness_marks: false,
         }
+    }
+
+    /// The positions of the type parameters of the declaration that carry an annotation with that simple name.
+    fn marks_type_parameter<'t>(member: Node<'t>, text: impl Fn(Node<'t>) -> &'t str, simple: &str) -> Vec<u8> {
+        let parameters = children(member).into_iter().filter(|child| child.kind() == "type_parameters").flat_map(children).filter(|part| part.kind() == "type_parameter");
+        let marked = |parameter: Node<'t>| {
+            children(parameter)
+                .into_iter()
+                .filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"))
+                .filter_map(|annotation| annotation.child_by_field_name("name"))
+                .any(|name| text(name).rsplit('.').next() == Some(simple))
+        };
+        parameters.enumerate().filter(|(_, parameter)| marked(*parameter)).map(|(at, _)| at as u8).collect()
     }
 
     /// Whether a declaration carries JSR-305 `@Nonnull(when = When.MAYBE | UNKNOWN | NEVER)`: SpotBugs reads these as
@@ -858,8 +894,10 @@ impl<'a> Resolver<'a> {
             },
             class_annotations,
             do_not_mock,
+            nullness_bounds: false,
             outer_instance: None,
             hidden: Vec::new(),
+            bounded_members: Vec::new(),
         }
     }
 
@@ -906,7 +944,7 @@ impl<'a> Resolver<'a> {
                 let Some(value) = value.filter(|_| key.is_some_and(|key| keys.contains(&key))) else { continue };
                 crate::engine::source::walk(value, |part| {
                     let name = match part.kind() {
-                        "identifier" if part.parent().is_none_or(|up| up.kind() != "field_access") => Some(part),
+                        "identifier" if part.up().is_none_or(|up| up.kind() != "field_access") => Some(part),
                         "field_access" => part.child_by_field_name("field"),
                         _ => None,
                     };
@@ -940,7 +978,20 @@ impl<'a> Resolver<'a> {
                 });
                 reason = Some(value.unwrap_or_else(|| "Create a real instance instead".to_string()));
             }
+            if full == "javax.annotation.meta.TypeQualifierDefault" {
+                let listed = mark.child_by_field_name("arguments").map(|list| self.file.text_of(list)).unwrap_or_default();
+                let words: Vec<&str> = listed.split(|character: char| !character.is_alphanumeric() && character != '_').collect();
+                if words.contains(&"PARAMETER") {
+                    names.push(super::model::DEFAULT_PARAMETERS.to_string());
+                }
+                if words.contains(&"METHOD") {
+                    names.push(super::model::DEFAULT_RESULTS.to_string());
+                }
+            }
             names.push(full);
+        }
+        if self.nonnull_maybe(declaration) {
+            names.push(super::model::NONNULL_MAYBE.to_string());
         }
         (names, reason)
     }
@@ -1044,7 +1095,7 @@ impl<'a> Resolver<'a> {
         }
         let mut found = Vec::new();
         let mut root = declaration;
-        while let Some(parent) = root.parent() {
+        while let Some(parent) = root.up() {
             root = parent;
         }
         let mut stack = vec![root];
@@ -1183,6 +1234,11 @@ impl<'a> Resolver<'a> {
                     for declarator in super::super::helpers::declarators(member) {
                         let Some(name) = declarator.field("name") else { continue };
                         let Some(kind) = self.declared(member, Some(declarator), false) else { continue };
+                        if member.field("type").is_some_and(|written| self.file.text_of(written).contains('?')) {
+                            if let Some(kept) = self.wildcards().declared(member, Some(declarator), true) {
+                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept });
+                            }
+                        }
                         info.fields.push(Field {
                             name: self.file.text_of(name).to_string(),
                             kind: kind.erased(),
@@ -1245,6 +1301,13 @@ impl<'a> Resolver<'a> {
                         self.with_dimensions(member, kind.unwrap_or(unknown.clone()))
                     };
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
+                    if let Some(written) = member.field("type").filter(|written| self.file.text_of(*written).contains('?')) {
+                        let wild = self.wildcards();
+                        if let Some(kept) = wild.written(written, true) {
+                            let kind = wild.with_dimensions(member, kept);
+                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind });
+                        }
+                    }
                     info.methods.push(Method {
                         name: self.file.text_of(name).to_string(),
                         parameters,
@@ -1315,7 +1378,7 @@ impl<'a> Resolver<'a> {
                 let compact = declaration.field("body").map(children).unwrap_or_default().into_iter().find(|member| member.kind() == "compact_constructor_declaration");
                 let has = super::super::helpers::has_modifier;
                 let written = compact.unwrap_or(declaration);
-                let in_interface = declaration.parent().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
+                let in_interface = declaration.up().is_some_and(|body| body.kind() == "interface_body" || body.kind() == "annotation_type_body");
                 let access = if has(written, "public") || in_interface && compact.is_none() { 1 } else if has(written, "protected") { 4 } else if has(written, "private") { 2 } else { 0 };
                 let detail = super::model::Detail {
                     access,
@@ -1342,6 +1405,12 @@ impl<'a> Resolver<'a> {
                 };
                 let name = self.file.text_of(name).to_string();
                 let generic = element(true).unwrap_or(kind.clone());
+                if !spread && self.file.text_of(component).contains('?') {
+                    if let Some(kept) = self.wildcards().declared(component, None, true) {
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone() });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept });
+                    }
+                }
                 info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, type_marks: Vec::new(), flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
                 info.record_components.get_or_insert_with(Vec::new).push(generic.clone());
                 let accessor = plain(&name, Vec::new(), kind.erased());

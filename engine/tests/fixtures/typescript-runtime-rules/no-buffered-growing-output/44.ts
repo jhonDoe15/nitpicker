@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; const LIMIT = 128 * 1024 * 1024; export function f() { const out = execFileSync(tool, ['--json'], { maxBuffer: LIMIT, encoding: 'utf8' }); return JSON.parse(out); }

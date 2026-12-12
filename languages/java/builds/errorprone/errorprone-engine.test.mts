@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import { ENGINE_REPORT, positionIn, withEngineDiagnostics } from './engine-diagnostics.mts';
+import { ENGINE_REPORT } from './engine-diagnostics.mts';
 import {
   argumentFilesToCompile,
   errorPronePlanOf,
@@ -17,12 +17,16 @@ import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
 import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 
 import { engineWriting, type Started } from '../test-support/engine-writing.mts';
+import { flagValue, runSetting } from '../test-support/engine-flags.mts';
+
+const NARROWED_NOTE =
+  /^nitpicker: Error Prone compiles 1 of 2 files of main for \d+ checks the engine does not run: .+ and \d+ more\n?$/u;
 
 const projectWith = useTempProjects('nitpicker-errorprone-engine-');
 const LEFT = ENABLED_CHECKS.filter(
   (check) => !ENGINE_CHECKS.includes(check) && check !== IMMUTABLE,
 );
-const IMMUTABLE_NAMED = ['ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
+const IMMUTABLE_NAMED = [IMMUTABLE, 'ImmutableAnnotationChecker', 'ImmutableEnumChecker'];
 // Plugin checks that are quiet at the default level never run on the engine.
 const ON_ENGINE = ENGINE_CHECKS.filter(
   (check) => !(IMMUTABLE_NAMED.includes(check) || QUIET_AT_SUGGESTION.includes(check)),
@@ -81,6 +85,13 @@ function mayReportIn(file: string, checks = '') {
   return { file, rule: '_MayReport', line: 1, column: 1, message: checks };
 }
 
+function startedWith(...lines: readonly string[]) {
+  const { plan, environment } = setup(...lines);
+  const started: Started[] = [];
+  errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
+  return { plan, argumentList: started[0]?.argumentList ?? [] };
+}
+
 describe('errorProneOnEngine', () => {
   it('runs its checks on the engine, reports them like Error Prone and switches them off there', () => {
     const { plan, environment, source, generated, argumentFile } = setup();
@@ -113,18 +124,17 @@ describe('errorProneOnEngine', () => {
     expect(argumentList).toStrictEqual([
       ...['--files', `${argumentFile}.engine-sources.txt`, '--rules', '_ErrorProne'],
       ...['--classpath', `${argumentFile}.engine-classpath.txt`, '--release', '17'],
+      ...['--run', `${argumentFile}.engine-run.json`, '--nullaway-packages', 'demo'],
+      ...['--checkreturnvalue-packages', 'demo', '--synthetic-parameter-names'],
+      ...['--jdk', plan.javaHome],
       ...['--out', `${argumentFile}.engine-report.json`],
     ]);
     expect(readFileSync(`${argumentFile}.engine-classpath.txt`, 'utf8').split('\n')[0]).toBe(
       '/lib.jar',
     );
-    expect(passed).toStrictEqual({
-      ...environment,
-      NP_EP_ONLY: ON_ENGINE.join(','),
-      NP_EP_MAY_REPORT: LEFT.join(','),
-      NP_NULLAWAY_PACKAGES: 'demo',
-      NITPICKER_JDK: plan.javaHome,
-    });
+    expect(passed).toStrictEqual(environment);
+    expect(runSetting(argumentList, 'errorprone-only')).toBe(ON_ENGINE.join(','));
+    expect(runSetting(argumentList, 'errorprone-may-report')).toBe(LEFT.join(','));
     const lines = readFileSync(argumentFile, 'utf8').split('\n');
     expect(lines.slice(lines.indexOf('--sources'))).toStrictEqual(['--sources', '']);
     expect(lines.filter((line) => line.startsWith('--errorprone-flag='))).toStrictEqual([]);
@@ -167,7 +177,7 @@ describe('errorProneOnEngine', () => {
     const written: string[] = [];
     const findings = [
       rowIn(source, 'SystemOut'),
-      { file: source, rule: '_LombokRewrite', line: 1, column: 1, message: 'SneakyThrows' },
+      { file: source, rule: '_LombokRewrite', line: 1, column: 1, message: 'ExtensionMethod' },
       mayReportIn(source),
       mayReportIn(generated),
     ];
@@ -177,18 +187,17 @@ describe('errorProneOnEngine', () => {
       log: { write: (text: string) => written.push(text) },
     });
 
-    const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
+    const argumentList = started[0]?.argumentList ?? [];
     const classes = `${argumentFile}.engine-classes.txt`;
     expect(
-      argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 3),
-    ).toStrictEqual(['--lombok', '--classes', classes]);
+      argumentList.slice(argumentList.indexOf('--lombok'), argumentList.indexOf('--lombok') + 5),
+    ).toStrictEqual(['--lombok', '--classes', classes, '--lombok-version', '1.18.46']);
     expect(readFileSync(classes, 'utf8')).toBe(path.join(root, 'classes'));
-    expect(passed).not.toHaveProperty('NP_EP_AUDIT_CLASSES');
-    expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
-      ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
-    );
+    expect(argumentList).not.toContain('--errorprone-audit-classes');
+    expect(argumentList).not.toContain('--synthetic-parameter-names');
+    expect(runSetting(argumentList, 'errorprone-only')).toBe(ON_ENGINE.join(','));
     expect(written[0]).toBe(
-      'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (SneakyThrows)\n',
+      'nitpicker: Error Prone checks 1 files of main where Lombok rewrites written code (ExtensionMethod)\n',
     );
     const lines = readFileSync(argumentFile, 'utf8').split('\n');
     expect(lines.slice(lines.indexOf('--narrowed'))).toStrictEqual([
@@ -209,7 +218,8 @@ describe('errorProneOnEngine', () => {
       { ...rowIn(source, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(generated, 'UnicodeDirectionalityCharacters'), line: 1, column: 1 },
       { ...rowIn(source, 'IdentifierName'), arguments: ['demo.Marked'] },
-      mayReportIn(source, 'EqualsBrokenForNull,NotAsked'),
+      { ...mayReportIn(source), rule: '_HandBack', message: 'MisformattedTestData' },
+      mayReportIn(source),
       mayReportIn(generated),
     ];
 
@@ -225,7 +235,7 @@ describe('errorProneOnEngine', () => {
       source,
       '',
     ]);
-    expect(lines).not.toContain('--errorprone-flag=-Xep:EqualsBrokenForNull:OFF');
+    expect(lines).not.toContain('--errorprone-flag=-Xep:MisformattedTestData:OFF');
     expect(
       lines.filter((line) => /-Xep:(?:SwitchDefault|Immutable):OFF$/u.test(line)).toSorted(),
     ).toStrictEqual([
@@ -239,30 +249,26 @@ describe('errorProneOnEngine', () => {
     );
     expect(reported).toStrictEqual([JSON.stringify(['[IdentifierName] found', ['demo.Marked']])]);
     expect(notes).toStrictEqual([
-      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: EqualsBrokenForNull\n',
+      'nitpicker: Error Prone compiles 1 of 2 files of main for 1 checks the engine does not run: MisformattedTestData\n',
     ]);
     expect(argumentFilesToCompile(plan.argumentFiles)).toStrictEqual([argumentFile]);
     expect(planRecordsOf(plan)).toStrictEqual([
       {
         set: 'main',
         plan: 'narrowed',
-        reason: 'EqualsBrokenForNull',
+        reason: 'MisformattedTestData',
         files: 1,
         of: 2,
-        checks: ['EqualsBrokenForNull'],
+        checks: ['MisformattedTestData'],
       },
     ]);
   });
 
   it('reads the sources in the encoding of the compile', () => {
-    const { plan, environment } = setup('-encoding', 'ISO-8859-1');
-    const started: Started[] = [];
+    const { plan, argumentList } = startedWith('-encoding', 'ISO-8859-1');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const [{ argumentList } = { argumentList: [] }] = started;
-    expect(argumentList.slice(-4)).toStrictEqual([
-      ...['--encoding', 'ISO-8859-1'],
+    expect(flagValue(argumentList, '--encoding')).toBe('ISO-8859-1');
+    expect(argumentList.slice(-2)).toStrictEqual([
       ...['--out', `${plan.argumentFiles[0] ?? ''}.engine-report.json`],
     ]);
   });
@@ -281,7 +287,7 @@ describe('errorProneOnEngine', () => {
     const [patched, unset] = started.map(({ argumentList }) => argumentList);
     expect(started).toHaveLength(2);
     expect(patched).not.toContain('--release');
-    expect(patched?.slice(-4, -2)).toStrictEqual(['--source', '17']);
+    expect(flagValue(patched, '--source')).toBe('17');
     expect(unset).not.toContain('--release');
     expect(unset).not.toContain('--source');
   });
@@ -303,43 +309,74 @@ describe('errorProneOnEngine', () => {
   });
 
   it('gives the module path to the engine apart from the class path', () => {
-    const { plan, environment } = setup('--module-path', '/mods/a.jar');
-    const started: Started[] = [];
+    const { plan, argumentList } = startedWith('--module-path', '/mods/a.jar');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
     const listed = `${plan.argumentFiles[0] ?? ''}.engine-modulepath.txt`;
     expect(argumentList.slice(4, 8)).toStrictEqual([
       ...['--classpath', `${plan.argumentFiles[0] ?? ''}.engine-classpath.txt`],
       ...['--module-path', listed],
     ]);
     expect(readFileSync(listed, 'utf8')).toBe('/mods/a.jar');
-    expect(fieldOf(passed, 'NP_NULLAWAY_PACKAGES')).toBe('demo');
+    expect(flagValue(argumentList, '--nullaway-packages')).toBe('demo');
   });
 
   it('runs test sources in the test-only mode of the engine, without NullAway', () => {
-    const { plan, environment } = setup('--test-only');
-    const started: Started[] = [];
+    const { argumentList } = startedWith('--test-only');
 
-    errorProneOnEngine(plan, environment, { run: engineWriting({ findings: [] }, started) });
-
-    const [{ argumentList, environment: passed } = { argumentList: [], environment: {} }] = started;
     expect(argumentList.includes('--test-only')).toBe(true);
-    expect(fieldOf(passed, 'NP_EP_ONLY')).toBe(
+    expect(runSetting(argumentList, 'errorprone-only')).toBe(
       ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
     );
-    expect(passed).not.toHaveProperty('NP_NULLAWAY_PACKAGES');
+    expect(argumentList).not.toContain('--nullaway-packages');
+    expect(flagValue(argumentList, '--checkreturnvalue-packages')).toBe('demo');
   });
 
-  it.each([
-    ['the engine fails', () => ({ status: 1, stdout: '', stderr: 'no types' }), 'no types'],
-    [
-      'the engine cannot read a file',
-      engineWriting({ findings: [], syntaxErrorFiles: ['/A.java'] }),
-      'it could not read /A.java',
-    ],
-  ])('leaves every check to Error Prone when %s', (_, run, reason) => {
+  it('tells the engine which checks stay at error level when generated code is quiet', () => {
+    const { argumentList } = startedWith('--errorprone-flag=-XepDisableWarningsInGeneratedCode');
+
+    expect(flagValue(argumentList, '--errorprone-quiet-generated')).toBe(
+      'UnicodeDirectionalityCharacters',
+    );
+  });
+
+  it('hands only a file the engine cannot read back to Error Prone, with every check', () => {
+    const { plan, environment, source, generated, argumentFile } = setup();
+    const notes: string[] = [];
+    const findings = [
+      rowIn(source, 'SystemOut'),
+      rowIn(generated, 'SystemOut'),
+      mayReportIn(source),
+      mayReportIn(generated),
+    ];
+
+    errorProneOnEngine(plan, environment, {
+      run: engineWriting({ findings, syntaxErrorFiles: [source] }),
+      log: { write: (text: string) => notes.push(text) },
+    });
+
+    const lines = readFileSync(argumentFile, 'utf8').split('\n');
+    expect(lines.slice(lines.indexOf('--narrowed'))).toStrictEqual([
+      '--narrowed',
+      '--sources',
+      source,
+      '',
+    ]);
+    const record = listOf(planRecordsOf(plan))[0];
+    expect(fieldOf(record, 'plan')).toBe('narrowed');
+    expect(textsOf(fieldOf(record, 'checks'))).toStrictEqual(
+      [...new Set([...ON_ENGINE, ...LEFT])].toSorted(),
+    );
+    expect(notes[0]).toMatch(NARROWED_NOTE);
+    expect(
+      listOf(parseJson(readFileSync(path.join(plan.reportDir, ENGINE_REPORT), 'utf8'))).map((row) =>
+        fieldOf(row, 'file'),
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('leaves every check to Error Prone when the engine fails', () => {
+    const run = () => ({ status: 1, stdout: '', stderr: 'no types' });
+    const reason = 'no types';
     const { plan, environment, argumentFile } = setup();
     const before = readFileSync(argumentFile, 'utf8');
     const notes: string[] = [];
@@ -385,7 +422,7 @@ describe('errorProneOnEngine', () => {
     errorProneOnEngine({ ...plan, javaHome: plan.reportDir }, environment, {
       run: engineWriting({}),
     });
-    expect(planRecordsOf(plan)).toStrictEqual(whole('no jmods'));
+    expect(planRecordsOf(plan)).toStrictEqual(whole('no jmods or lib/modules'));
     errorProneOnEngine(
       { ...plan, argumentFiles: [path.join(plan.reportDir, 'gone.args')] },
       { NITPICKER_ENGINE: 'off' },
@@ -450,28 +487,5 @@ describe('errorProneOnEngine', () => {
     expect(errorPronePlanOf({ ...plan, more: 1 })).toStrictEqual(plan);
     expect(javaHomeOf('java')).toBe('');
     expect(existsSync(path.join(javaHomeOf(process.execPath), 'bin'))).toBe(true);
-  });
-});
-
-describe('engine diagnostics', () => {
-  it('counts a tab to the next multiple of eight, as javac does for the column', () => {
-    expect(positionIn('ab\n\t\tx = 1;\n', 2, 17)).toBe(5);
-    expect(positionIn('ab\n\t\tx = 1;\n', 1, 2)).toBe(1);
-    expect(positionIn('ab\n a\tb', 2, 9)).toBe(6);
-  });
-
-  it('adds the engine findings to the Error Prone report unless Error Prone was skipped', () => {
-    const { plan } = setup();
-    const file = path.join(plan.reportDir, ENGINE_REPORT);
-
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([{ line: 1 }]);
-    writeFileSync(file, '[{"line":2}]');
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([
-      { line: 1 },
-      { line: 2 },
-    ]);
-    expect(withEngineDiagnostics({ broken: true }, plan.reportDir)).toStrictEqual({ broken: true });
-    writeFileSync(path.join(plan.reportDir, 'errorprone-skipped.txt'), 'no JDK\n');
-    expect(withEngineDiagnostics([{ line: 1 }], plan.reportDir)).toStrictEqual([{ line: 1 }]);
   });
 });

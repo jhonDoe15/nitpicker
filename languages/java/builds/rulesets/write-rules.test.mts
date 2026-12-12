@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GRADLE_DIRECTORY } from '../java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
 import { scopedRuleset } from './pmd-rulesets.mts';
 import {
@@ -21,7 +21,7 @@ import {
 } from '../spotbugs/spotbugs-engine.mts';
 import { spotbugsArgumentsFor } from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
-import { main, PMD_RULESETS_LIST, writeRules } from './write-rules.mts';
+import { main, PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST, writeRules } from './write-rules.mts';
 
 const roots: string[] = [];
 
@@ -61,6 +61,30 @@ describe('write-rules', () => {
         },
       ),
     );
+  });
+
+  it('lists the rulesets PMD still runs when the plan hands rules to the engine', () => {
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    vi.stubEnv('NITPICKER_JAVA_CUSTOM_RULES', '');
+    const reportDir = mkdtempSync(path.join(tmpdir(), 'nitpicker-write-rules-'));
+    roots.push(reportDir);
+    const plan = path.join(reportDir, 'pmd-plan.json');
+    writeFileSync(
+      plan,
+      JSON.stringify({
+        reportDir,
+        testDirectories: [],
+        compiler: { release: null, source: '11', target: '11', encoding: null, args: [] },
+        engine: { rulesets: ['/project/pmd.xml'], sources: ['/project/src/main/java'] },
+      }),
+    );
+
+    main(['pmd-guards', plan]);
+
+    expect(readFileSync(path.join(reportDir, PMD_RUN_RULESETS_LIST), 'utf8').split(',')).toEqual([
+      '/project/pmd.xml',
+      path.join(reportDir, 'pmd-guards-main.xml'),
+    ]);
   });
 
   it('merges the guard checks into the Checkstyle config of a plan file', () => {

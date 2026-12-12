@@ -1,0 +1,1 @@
+export function each(lines: string[]) { for (const line of lines) { const word = new RegExp("\\w+", "g"); if (word.test(line)) { return line; } } return undefined; }

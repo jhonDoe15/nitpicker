@@ -1,7 +1,7 @@
+import { AFFIX_BOUNDARY_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findAffixChecks } from './affix-calls.mts';
 import type { MinedRule } from '../review-types.mts';
 
-export const AFFIX_BOUNDARY_RULE = 'AffixWithoutBoundary';
 export const AFFIX_BOUNDARY_EXCEPTION_RULE = `pmd/${AFFIX_BOUNDARY_RULE}`;
 
 const FORMS: Readonly<Record<'java' | 'kotlin', { prefix: string; host: string }>> = {

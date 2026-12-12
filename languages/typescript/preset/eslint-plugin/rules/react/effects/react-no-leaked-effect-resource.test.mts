@@ -54,6 +54,7 @@ tester.run('react-no-leaked-effect-resource', rule, {
     'function attach() { const socket = new WebSocket(url); socket.onmessage = onMessage; }',
     'useOther(() => { const socket = new WebSocket(url); socket.onmessage = onMessage; }, [url]);',
     'useEffect(() => { const socket = new Connection(url); socket.onmessage = onMessage; }, [url]);',
+    'useEffect(() => { new toString(); new constructor(); new __proto__(); new valueOf(); }, []);',
   ]
     .map((body) => ({ filename, code: inPanel(body) }))
     .concat([

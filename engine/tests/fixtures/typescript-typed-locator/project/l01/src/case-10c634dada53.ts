@@ -1,0 +1,1 @@
+export const x = { get(id: string) { return id; } }.get("a");

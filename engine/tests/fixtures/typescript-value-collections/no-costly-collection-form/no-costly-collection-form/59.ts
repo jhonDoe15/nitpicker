@@ -1,0 +1,1 @@
+delete rows.toSorted(byDate)[0];

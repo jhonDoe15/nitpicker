@@ -15,7 +15,7 @@ fn lint(files: &[(String, String)], rules: &str) -> Vec<Row> {
         .collect();
     let list = directory.join("list.tsv");
     std::fs::write(&list, lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&directory);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     serde_json::from_slice(&output.stdout).expect("json")

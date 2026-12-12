@@ -1,0 +1,1 @@
+function f(a, b) { const ratio = a / b; if (isNaN(ratio)) { return 0; } return ratio; }

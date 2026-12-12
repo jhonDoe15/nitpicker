@@ -1,4 +1,16 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  TASK_OUTLIVES_RESOURCE,
+  UNSHIELDED_CLEANUP_AWAIT,
+  TIMEOUT_ABANDONS_OPERATION,
+  LOCK_ORDER_INVERSION,
+  INCONSISTENT_ATTRIBUTE_LOCKING,
+  SUBPROCESS_WITHOUT_TIMEOUT,
+  BLOCKING_HELPER_IN_ASYNC,
+  UNBOUNDED_WAIT,
+  TIMEOUT_SCOPE_PATH_WITHOUT_CHECKPOINT,
+  FUTURE_WITHOUT_EXCEPTION,
+} from '../../../catalog/rules/ids/ast-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const TASK_HANDLE = /passed to (asyncio\.)?(create_task|ensure_future)\b/u;
@@ -38,7 +50,7 @@ function blockingDescribe(subject: string): string {
 export const ASYNC_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['task-outlives-resource'],
+    rules: [TASK_OUTLIVES_RESOURCE],
     describe: (subject) =>
       `\`${subject}\`: the resource closes when its \`with\` block ends, while the child task can still use it`,
     allowed: (subject = '') =>
@@ -48,7 +60,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unshielded-cleanup-await'],
+    rules: [UNSHIELDED_CLEANUP_AWAIT],
     describe: (subject) =>
       `\`${subject}\` can be cancelled before the cleanup finishes, so the resource may stay open`,
     allowed:
@@ -56,7 +68,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['timeout-abandons-operation'],
+    rules: [TIMEOUT_ABANDONS_OPERATION],
     describe: (subject) =>
       subject.startsWith(SHIELDED_WAIT)
         ? `\`${subject}\` gives up after the timeout, but the shield keeps the task running and nothing cancels or awaits it afterwards`
@@ -68,7 +80,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['lock-order-inversion'],
+    rules: [LOCK_ORDER_INVERSION],
     describe: (subject) =>
       `${subject}: two threads or tasks that run both can each hold one lock and wait forever for the other, a deadlock that no test reliably shows`,
     allowed:
@@ -76,7 +88,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['inconsistent-attribute-locking'],
+    rules: [INCONSISTENT_ATTRIBUTE_LOCKING],
     describe: (subject) =>
       `${subject}: a thread or task that writes here races with the locked writer, so an update is lost or another reader sees a stale value`,
     allowed:
@@ -84,7 +96,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['subprocess-without-timeout'],
+    rules: [SUBPROCESS_WITHOUT_TIMEOUT],
     describe: (subject) =>
       `\`${subject}\` waits for a child process without a deadline, so a command that never exits hangs this code for good`,
     allowed:
@@ -92,14 +104,14 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['blocking-helper-in-async'],
+    rules: [BLOCKING_HELPER_IN_ASYNC],
     describe: blockingDescribe,
     allowed:
       'Run the blocking work in a worker thread: `await asyncio.to_thread(fetch_profile, url)`, `await loop.run_in_executor(None, fetch_profile, url)` or, for Django ORM code, `await sync_to_async(load_credits)(team_id)` or the async methods (`await Model.objects.aget(...)`, `acount`, `acreate`, `async for`); use `asyncio.get_running_loop()` instead of `get_event_loop()`, and an async client (`httpx.AsyncClient`, `aiohttp`) with `await asyncio.sleep(...)`. Work done at startup, before the loop serves requests, takes an exception.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['unbounded-wait'],
+    rules: [UNBOUNDED_WAIT],
     describe: (subject) =>
       `\`${subject}\` waits without a timeout, so a task that never finishes hangs this thread for good`,
     allowed:
@@ -107,7 +119,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['timeout-scope-path-without-checkpoint'],
+    rules: [TIMEOUT_SCOPE_PATH_WITHOUT_CHECKPOINT],
     describe: (subject: string): string => {
       const { scope, call } = parts(subject);
       return `\`${scope}\` has a path that runs \`${call}\` without reaching a checkpoint (an \`await\` that suspends, \`async with\` or \`async for\`), so its timeout or cancellation cannot interrupt that path`;
@@ -117,7 +129,7 @@ export const ASYNC_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['future-without-exception'],
+    rules: [FUTURE_WITHOUT_EXCEPTION],
     describe: (subject) =>
       `\`${subject}\` is completed only by \`set_result\` from a callback, so when the work behind the callback fails the future never completes and whoever awaits it waits forever`,
     allowed:

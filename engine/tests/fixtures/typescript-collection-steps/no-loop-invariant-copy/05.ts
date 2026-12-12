@@ -1,0 +1,1 @@
+export function f(xs: Row[], out: Report[]) { for (const x of xs) { out.push({ x, lines: [...x.lines] }); } }

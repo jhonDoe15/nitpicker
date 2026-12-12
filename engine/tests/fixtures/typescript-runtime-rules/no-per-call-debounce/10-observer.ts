@@ -1,0 +1,1 @@
+class A { onChange() { use(debounce(f, 100)); } }

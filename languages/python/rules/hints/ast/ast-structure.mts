@@ -1,6 +1,34 @@
+import {
+  CANCELLATION_NOT_PROPAGATED,
+  UNMAPPED_EXCEPTION,
+  SWALLOWED_EXCEPTION,
+  CATCH_LOG_WITHOUT_EXCEPTION,
+  BLIND_SUPPRESS,
+  FROZEN_DATACLASS,
+  ENUM_STRING_CONSTANTS,
+  NO_INLINE_SUPPRESSION,
+  TODO_WITHOUT_ISSUE,
+  PROCESS_ENV_ACCESS,
+  ENV_NONE_ONLY_CHECK,
+  PROCESS_STREAM_ACCESS,
+  CLOCK_NOW,
+  RANDOM_IN_DOMAIN,
+  IO_IN_DOMAIN,
+  LOGGER_IN_DOMAIN,
+  MODULE_STATE_IN_DOMAIN,
+  IMPORT_TIME_EFFECT,
+  MODULE_LEVEL_MUTABLE_STATE,
+  ATOMIC_UPDATE_ACROSS_AWAIT,
+  UNSAFE_PATH_JOIN,
+  SINGULAR_AND_PLURAL_FIELD,
+  EXHAUSTIVE_ENUM_PREDICATE,
+  GENERATED_MEMBER_CYCLE,
+  FORWARDING_WRAPPER,
+  UNUSED_OPTION,
+} from '../../../catalog/rules/ids/ast-rule-ids.mts';
 import { UNUSED_OPTION_FIX, UNUSED_OPTION_TEXT } from '../../../../../shared/messages/messages.mts';
 import { hintText, renderMessage } from '../typed/message-views.mts';
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { UNUSED_OPTION_SCOPES } from '../../../../../shared/unused-api/unused-api-policy.mts';
 import type { HintData, RuleHint } from '../hint-types.mts';
 import type { Libraries } from '../../libraries/typed/library-types.mts';
@@ -53,7 +81,7 @@ const PYTHON_SCOPES: Readonly<Record<string, string>> = UNUSED_OPTION_SCOPES.pyt
 export const STRUCTURE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['cancellation-not-propagated'],
+    rules: [CANCELLATION_NOT_PROPAGATED],
     describe: (subject) =>
       `\`${subject}\` has a path that consumes cancellation or replaces it with another error`,
     allowed:
@@ -62,7 +90,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   { tool: 'ruff', rules: ['E722', 'BLE001'], allowed: HANDLE_EXCEPTION },
   {
     tool: RULES_TOOL,
-    rules: ['unmapped-exception'],
+    rules: [UNMAPPED_EXCEPTION],
     describe: (subject) =>
       `${subject}, and no exception handler maps it to a status, so the client gets a 500`,
     allowed:
@@ -70,14 +98,14 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['swallowed-exception'],
+    rules: [SWALLOWED_EXCEPTION],
     describe: (subject) =>
       `\`${subject}\` swallows the error: it only logs it or returns a default, and carries on`,
     allowed: `Re-raise it with its cause (\`raise DomainError(...) from error\`), return a failure result that carries the error (\`return Rejected(str(error))\`), or return the errors the function builds along with its result (\`return results, errors\`); logging alone is not handling. \`contextlib.suppress(SpecificError)\` ignores one expected error. ${IN_TEST}`,
   },
   {
     tool: RULES_TOOL,
-    rules: ['catch-log-without-exception'],
+    rules: [CATCH_LOG_WITHOUT_EXCEPTION],
     describe: (subject) => `\`${subject}\` logs a caught error without its traceback`,
     allowed: (_subject, libraries, path) =>
       isDomainPath(path)
@@ -86,40 +114,40 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['blind-suppress'],
+    rules: [BLIND_SUPPRESS],
     describe: (subject) => `\`${subject}\` ignores every error`,
     allowed: `Name the expected exception: \`contextlib.suppress(KeyError)\`; or handle it or re-raise it with its cause. ${IN_TEST}`,
   },
   {
     tool: RULES_TOOL,
-    rules: ['frozen-dataclass'],
+    rules: [FROZEN_DATACLASS],
     describe: (subject) => `Dataclass ${subject} is not frozen`,
     allowed:
       'Declare records as `@dataclass(frozen=True)` and build a changed copy with `dataclasses.replace`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['enum-string-constants'],
+    rules: [ENUM_STRING_CONSTANTS],
     describe: (subject) => `${subject} are string constants that belong in one enum`,
     allowed:
       'Declare an enum: `class Status(enum.StrEnum): ACTIVE = "active"` on Python 3.11+, otherwise `class Status(str, enum.Enum)`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['no-inline-suppression'],
+    rules: [NO_INLINE_SUPPRESSION],
     describe: (subject) => `Inline suppression \`# ${subject}\``,
     allowed: 'Remove the comment and fix the code.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['todo-without-issue'],
+    rules: [TODO_WITHOUT_ISSUE],
     describe: (subject) => `The task marker \`${subject}\` has no issue`,
     allowed:
       'Name the issue right after the marker (`# TODO(#123): ...`, `# TODO PROJ-123: ...` or a link), or delete the comment and track the work in the issue tracker.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['process-env-access'],
+    rules: [PROCESS_ENV_ACCESS],
     describe: (subject) =>
       `\`${subject}\` reads the process environment outside the composition root`,
     allowed:
@@ -127,7 +155,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['env-none-only-check'],
+    rules: [ENV_NONE_ONLY_CHECK],
     describe: (subject) =>
       `\`${subject}\` is tested only for being missing, so an empty value counts as set: \`${subject}=\` gives \`""\`, which passes \`is not None\` and \`in os.environ\` and skips a \`getenv\` default`,
     allowed:
@@ -135,14 +163,14 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['process-stream-access'],
+    rules: [PROCESS_STREAM_ACCESS],
     describe: (subject) => `\`${subject}\` reaches a standard stream outside the composition root`,
     allowed:
       'Take a `TextIO` parameter and write with `out.write(...)` or `print(..., file=out)`; the entry point (`main.py`, `cli.py`, a `[project.scripts]` target or the `if __name__ == "__main__":` block) passes `sys.stdout` or `sys.stderr`. For an entry point the gate does not recognize, list its file in `python.entryPoints`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['clock-now'],
+    rules: [CLOCK_NOW],
     describe: (subject) =>
       isHelperChain(subject)
         ? `\`${subject}\` reads the clock through a project helper called from domain code`
@@ -152,14 +180,14 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['random-in-domain'],
+    rules: [RANDOM_IN_DOMAIN],
     describe: (subject) => randomDescription(subject),
     allowed: (subject) =>
       `Take the value, a \`random.Random\` or an id factory as a parameter${helperTakesItToo(subject)} and create it in the composition root.`,
   },
   {
     tool: RULES_TOOL,
-    rules: ['io-in-domain'],
+    rules: [IO_IN_DOMAIN],
     describe: (subject) =>
       isHelperChain(subject)
         ? `\`${subject}\` does input or output through a project helper called from domain code`
@@ -171,21 +199,21 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['logger-in-domain'],
+    rules: [LOGGER_IN_DOMAIN],
     describe: (subject) => `\`${subject}\` is imported into domain code`,
     allowed:
       'Return a result that says what happened, or raise a domain error, and let `adapters/` or the composition root log it.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['module-state-in-domain'],
+    rules: [MODULE_STATE_IN_DOMAIN],
     describe: (subject) => `Domain code uses the module state \`${subject}\``,
     allowed:
       'Receive the state as a parameter and return the new value; the composition root creates the object and passes it in.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['import-time-effect'],
+    rules: [IMPORT_TIME_EFFECT],
     describe: (subject) =>
       isHelperChain(subject)
         ? `\`${subject}\` runs an external effect when the module is imported, so every import, tests included, performs it`
@@ -195,14 +223,14 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['module-level-mutable-state'],
+    rules: [MODULE_LEVEL_MUTABLE_STATE],
     describe: (subject) => `\`${subject}\` changes a module-level collection`,
     allowed:
       'Keep the state in an object that is created in the composition root and passed in, or build a new immutable value and return it. A registry filled once at import time (a decorator that adds the function to a table) is not run-time state; the exception route below covers its path.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['atomic-update-across-await'],
+    rules: [ATOMIC_UPDATE_ACROSS_AWAIT],
     describe: (subject) =>
       `\`${subject}\` is updated from a value read before an \`await\`: another task can change it while this one is suspended, and the write then overwrites that change`,
     allowed:
@@ -210,7 +238,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unsafe-path-join'],
+    rules: [UNSAFE_PATH_JOIN],
     describe: (subject) =>
       `\`${subject}()\` builds a file path from its input without a containment check`,
     allowed:
@@ -218,7 +246,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['singular-and-plural-field'],
+    rules: [SINGULAR_AND_PLURAL_FIELD],
     describe: (subject, _libraries, data) =>
       `Optional ${hintText(data, 'kind')} \`${hintText(data, 'singular')}\` and \`${hintText(data, 'plural')}\` of \`${ownerOf(subject)}\` are two ways to pass the same data`,
     referenceData: { singular: '<item>', plural: '<items>', kind: 'fields' },
@@ -226,7 +254,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['exhaustive-enum-predicate'],
+    rules: [EXHAUSTIVE_ENUM_PREDICATE],
     describe: (_subject: string, _libraries: Libraries, data: HintData): string => {
       const union = hintText(data, 'union');
       const name = union === 'the Literal' ? union : `\`${union}\``;
@@ -238,7 +266,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['generated-member-cycle'],
+    rules: [GENERATED_MEMBER_CYCLE],
     describe: (subject, _libraries, data) =>
       `The generated \`==\` and \`hash()\` can follow \`${subject}\` around the cycle ${hintText(data, 'cycle')}, so comparing or hashing two objects of the cycle recurses until RecursionError`,
     referenceData: { cycle: '<Class>.<field> -> <Other>.<back> -> <Class>' },
@@ -247,7 +275,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['forwarding-wrapper'],
+    rules: [FORWARDING_WRAPPER],
     describe: (subject, _libraries, data) =>
       `\`${subject}\` only forwards its parameters to \`${hintText(data, 'target')}\`, with the same parameter and return types`,
     referenceData: { target: '<target>' },
@@ -256,7 +284,7 @@ export const STRUCTURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unused-option'],
+    rules: [UNUSED_OPTION],
     describe: (subject, _libraries, data) =>
       renderMessage(UNUSED_OPTION_TEXT, {
         name: subject,

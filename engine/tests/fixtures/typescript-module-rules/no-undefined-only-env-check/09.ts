@@ -1,0 +1,1 @@
+export function on(flag: string | undefined) { return flag !== undefined; }

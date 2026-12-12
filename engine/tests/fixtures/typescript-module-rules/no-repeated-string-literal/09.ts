@@ -1,0 +1,1 @@
+const a = f("x".repeat(40)); const b = f("some long message that never ends here"); const c = f("some long message that never ends here"); const d = f("some long message that never ends here");

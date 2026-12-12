@@ -1,5 +1,6 @@
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { isVariableDefinition } from '../../../syntax/kinds/node-kinds.mts';
+import { lastOf } from '../../../../../../shared/lists/lists.mts';
 import { chainOf as untypedChainOf } from '../../../../../../shared/traversal.mts';
 
 const chainOf: <Item>(
@@ -21,12 +22,13 @@ export function outermostWrapper(
   node: TSESTree.Node,
   wrapperTypes: ReadonlySet<string>,
 ): TSESTree.Node {
-  return (
+  return lastOf(
     chainOf(node, (current) =>
       current.parent !== undefined && wrapperTypes.has(current.parent.type)
         ? current.parent
         : undefined,
-    ).at(-1) ?? node
+    ),
+    node,
   );
 }
 

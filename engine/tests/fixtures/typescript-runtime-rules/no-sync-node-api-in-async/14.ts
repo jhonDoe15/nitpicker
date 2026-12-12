@@ -1,0 +1,1 @@
+import { execFile } from "node:child_process"; import { promisify } from "node:util"; export async function run() { return promisify(execFile)("ls"); }

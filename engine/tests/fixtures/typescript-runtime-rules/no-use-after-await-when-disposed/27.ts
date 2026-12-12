@@ -1,0 +1,1 @@
+class Panel { close() { this.closed = true; } async open() { await load(); this.ready.fire(); } }

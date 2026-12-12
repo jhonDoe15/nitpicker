@@ -1,0 +1,1 @@
+import axios from "axios"; const api = axios.create({ baseURL: "/v1" }); await Promise.all(ids.map((id) => api.get(id)));

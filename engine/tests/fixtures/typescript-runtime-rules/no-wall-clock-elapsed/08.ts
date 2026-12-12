@@ -1,0 +1,1 @@
+function f() { const a = +new ns.Date(); return a; }

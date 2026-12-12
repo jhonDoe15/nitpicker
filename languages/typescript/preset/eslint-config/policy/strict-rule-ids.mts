@@ -1,5 +1,6 @@
 import { textsOf } from '../../../../../shared/values/readers.mts';
 import { regexpRuleIds } from '../regexp/regexp-rules.mts';
+import { IDIOM_RULE_IDS } from './idioms/idiom-rule-ids.mts';
 
 export const strictEslintRuleIds = [
   '@typescript-eslint/explicit-module-boundary-types',
@@ -62,6 +63,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-constant-lookup-in-loop',
   'nitpicker/no-package-lookup-per-item',
   'nitpicker/no-subtree-search-per-ancestor',
+  'nitpicker/no-recursive-walk-per-visited-node',
   'nitpicker/no-repeated-call',
   'nitpicker/no-work-before-early-exit',
   'nitpicker/no-read-all-before-pass',
@@ -165,6 +167,7 @@ export const strictEslintRuleIds = [
   'nitpicker/no-shared-stateful-regex',
   'nitpicker/no-shell-string-command',
   'nitpicker/no-silent-catch',
+  'nitpicker/no-log-and-rethrow',
   'nitpicker/no-singular-and-plural-prop',
   'nitpicker/no-sql-string-building',
   'nitpicker/no-string-as-regex',
@@ -269,4 +272,5 @@ export const strictEslintRuleIds = [
   'no-restricted-syntax',
   'nitpicker/require-atomic-updates',
   ...textsOf(regexpRuleIds),
+  ...IDIOM_RULE_IDS,
 ];

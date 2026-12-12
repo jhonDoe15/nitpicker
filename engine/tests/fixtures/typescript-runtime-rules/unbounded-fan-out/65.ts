@@ -1,0 +1,1 @@
+await Promise.all(Array.from(urls).map((url) => fetch(url)));

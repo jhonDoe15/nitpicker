@@ -1,0 +1,1 @@
+import * as v from 'valibot'; const s = v.object({ a: v.unknown(), b: v.any() });

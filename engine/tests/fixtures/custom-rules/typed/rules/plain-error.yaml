@@ -1,0 +1,7 @@
+id: plain-error
+language: typescript
+message: "a plain Error"
+files: { include: ["src/**"] }
+match:
+  kind: NewExpression
+  type: Error

@@ -1,0 +1,1 @@
+function pad(s, rows) { const widest = Math.max(...rows); return " ".repeat(widest - s.length); }

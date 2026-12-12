@@ -1,0 +1,1 @@
+export class Linter { private readonly trees = new Map(); a(files) { for (const file of files) { this.trees.set(file, parse(file)); check(this.trees.get(file)); } } b(files) { for (const file of files) { this.trees.set(file, parse(file)); check(this.trees.get(file)); } } }

@@ -1,0 +1,1 @@
+function f(a, b) { const area = a * b; if (isNaN(area)) { return 0; } return area; }

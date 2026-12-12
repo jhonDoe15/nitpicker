@@ -1,0 +1,171 @@
+//! `path-containment.mts`: a sink argument guarded by a containment check on the same variable: inside an
+//! `if (full.startsWith(base + sep))`, or after an `if` that leaves when `path.relative(...)` starts with `..`.
+use super::Scope;
+use super::listed::unwrap_of;
+use crate::typescript::rules::security_values::{resolve_constant, string_value, variable_of};
+use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::test_assertions::unowned_async::nodes::imported_callee_name;
+use oxc_semantic::SymbolId;
+
+pub const CONTAINMENT_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSNonNullExpression", "TSSatisfiesExpression", "ChainExpression"];
+const EXITS: [&str; 4] = ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"];
+const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
+const MAX_PIECES: usize = 10_000;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Containment {
+    Inside,
+    Outside,
+}
+
+struct Check<'c, 'a, 'b, 's> {
+    scope: &'c Scope<'a, 'b, 's>,
+    variable: SymbolId,
+}
+
+fn wrapped(node: Node) -> Node {
+    unwrap_of(node, &CONTAINMENT_WRAPPERS)
+}
+
+fn last_quasi_cooked(template: Node) -> Option<String> {
+    let last = template.nodes("quasis").into_iter().last()?;
+    match last.get("value") {
+        Value::Node(index) => template.view.at(index).text("cooked").map(|text| text.into_owned()),
+        _ => None,
+    }
+}
+
+impl<'s> Check<'_, '_, '_, 's> {
+    fn callee_name(&self, call: Node) -> Option<String> {
+        call.node("callee").and_then(|callee| imported_callee_name(callee, &self.scope.path_module))
+    }
+
+    fn last_piece(&self, node: Node<'s>) -> Option<Node<'s>> {
+        let resolved = resolve_constant(self.scope.scopes, Some(node))?;
+        if resolved.is("BinaryExpression") && resolved.text("operator").as_deref() == Some("+") {
+            return resolved.node("right");
+        }
+        let ends_with_expression = resolved.is("TemplateLiteral") && last_quasi_cooked(resolved).as_deref() == Some("");
+        if ends_with_expression { resolved.nodes("expressions").into_iter().last() } else { None }
+    }
+
+    fn ends_with_separator(&self, node: Node<'s>) -> bool {
+        let mut last = node;
+        for _ in 0..MAX_PIECES {
+            match self.last_piece(last) {
+                Some(next) => last = next,
+                None => break,
+            }
+        }
+        let Some(last) = resolve_constant(self.scope.scopes, Some(last)) else { return false };
+        let text = if last.is("TemplateLiteral") { last_quasi_cooked(last) } else { string_value(Some(last)) };
+        imported_callee_name(last, &self.scope.path_module).as_deref() == Some("sep") || text.is_some_and(|text| text.ends_with(['\\', '/']))
+    }
+
+    fn is_path_of(&self, node: Node<'s>) -> bool {
+        let expression = wrapped(node);
+        let arguments = expression.list("arguments");
+        let normalized = expression.is("CallExpression") && arguments.len() == 1 && matches!(self.callee_name(expression).as_deref(), Some("resolve" | "normalize"));
+        let target = if normalized { arguments[0].map(wrapped) } else { Some(expression) };
+        target.is_some_and(|target| target.is("Identifier") && variable_of(self.scope.scopes, target) == Some(self.variable))
+    }
+
+    fn is_relative_of(&self, node: Node<'s>) -> bool {
+        let Some(call) = resolve_constant(self.scope.scopes, Some(wrapped(node))).map(wrapped) else { return false };
+        let second = call.list("arguments").get(1).copied().flatten();
+        call.is("CallExpression") && self.callee_name(call).as_deref() == Some("relative") && second.is_some_and(|second| self.is_path_of(second))
+    }
+
+    fn direct_containment(&self, node: Node<'s>) -> Option<Containment> {
+        let call = wrapped(node);
+        let callee = call.node("callee").filter(|callee| call.is("CallExpression") && callee.is("MemberExpression") && !callee.flag("computed"))?;
+        if callee.node("property").and_then(|property| property.name()).as_deref() != Some("startsWith") {
+            return None;
+        }
+        let prefix = call.list("arguments").first().copied().flatten()?;
+        let receiver = callee.node("object")?;
+        if self.is_path_of(receiver) && self.ends_with_separator(prefix) {
+            return Some(Containment::Inside);
+        }
+        let escapes = string_value(resolve_constant(self.scope.scopes, Some(prefix))).as_deref() == Some("..");
+        (escapes && self.is_relative_of(receiver)).then_some(Containment::Outside)
+    }
+
+    fn containment(&self, node: Node<'s>) -> Option<Containment> {
+        let test = wrapped(node);
+        if test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!") {
+            return match self.direct_containment(test.node("argument")?)? {
+                Containment::Inside => Some(Containment::Outside),
+                Containment::Outside => Some(Containment::Inside),
+            };
+        }
+        self.direct_containment(test)
+    }
+
+    fn checks_before(&self, statements: &[Node<'s>], child: Node<'s>) -> bool {
+        let earlier = statements.iter().position(|statement| *statement == child).unwrap_or(0);
+        statements[..earlier].iter().any(|statement| {
+            let Some(consequent) = statement.node("consequent").filter(|_| statement.is("IfStatement")) else { return false };
+            let last = if consequent.is("BlockStatement") { consequent.nodes("body").into_iter().last() } else { Some(consequent) };
+            last.is_some_and(|last| EXITS.contains(&last.kind()))
+                && statement.node("test").is_some_and(|test| logical_operands(test, "||").into_iter().any(|operand| self.containment(operand) == Some(Containment::Outside)))
+        })
+    }
+
+    fn guards(&self, node: Node<'s>, child: Node<'s>) -> bool {
+        if node.is("IfStatement") && node.node("consequent") == Some(child) {
+            return node.node("test").is_some_and(|test| logical_operands(test, "&&").into_iter().any(|operand| self.containment(operand) == Some(Containment::Inside)));
+        }
+        let key = if node.is("SwitchCase") { "consequent" } else { "body" };
+        if !matches!(node.get(key), Value::List(..)) {
+            return false;
+        }
+        let items = node.list(key);
+        if items.iter().any(Option::is_none) {
+            return false;
+        }
+        let statements: Vec<Node> = items.into_iter().flatten().collect();
+        self.checks_before(&statements, child)
+    }
+}
+
+fn joins(node: Node, operator: &str) -> bool {
+    node.is("LogicalExpression") && node.text("operator").as_deref() == Some(operator)
+}
+
+/// `logicalOperands`: the operands of a chain of one logical operator, left to right.
+fn logical_operands<'v>(test: Node<'v>, operator: &str) -> Vec<Node<'v>> {
+    let mut found = Vec::new();
+    let mut pending = vec![test];
+    while let Some(node) = pending.pop() {
+        if joins(node, operator) {
+            pending.extend(node.node("right"));
+            pending.extend(node.node("left"));
+        } else {
+            found.push(node);
+        }
+    }
+    found
+}
+
+/// `isContained`: a guard on the variable the argument names, between the sink and its function.
+pub fn is_contained<'s>(scope: &Scope<'_, '_, 's>, sink: Node<'s>, argument: Node<'s>) -> bool {
+    let target = wrapped(argument);
+    let variable = if target.is("Identifier") { variable_of(scope.scopes, target) } else { None };
+    let Some(variable) = variable else { return false };
+    let check = Check { scope, variable };
+    let mut child = sink;
+    if FUNCTIONS.contains(&sink.kind()) {
+        return false;
+    }
+    for node in sink.ancestors() {
+        if check.guards(node, child) {
+            return true;
+        }
+        if FUNCTIONS.contains(&node.kind()) {
+            return false;
+        }
+        child = node;
+    }
+    false
+}

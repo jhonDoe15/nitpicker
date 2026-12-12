@@ -78,16 +78,18 @@ pub fn analyze_source(file: &ParsedFile, display: &str) -> Result<SourceAnalysis
 
 /// `files` pairs the path to read with the path to report, in the order the report lists them.
 pub fn analyze_files(files: &[(String, String)]) -> Analysis {
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("threads");
-    let per_file: Vec<Result<SourceAnalysis, Unparsed>> = pool.install(|| files
+    let per_file: Vec<Result<SourceAnalysis, Unparsed>> = files
         .par_iter()
         .map(|(path, display)| {
-            let bytes = std::fs::read(path).map_err(|error| Unparsed { file: display.clone(), reason: error.to_string() })?;
-            let text = String::from_utf8_lossy(&bytes);
-            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-            with_parsed(path, text, |file| analyze_source(file, display)).map_err(|reason| Unparsed { file: display.clone(), reason })
+            let analyzed = || {
+                let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+                let text = String::from_utf8_lossy(&bytes);
+                let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+                with_parsed(path, text, |file| analyze_source(file, display))
+            };
+            crate::engine::guard::file("typescript-structure", display, analyzed).and_then(|analyzed| analyzed).map_err(|reason| Unparsed { file: display.clone(), reason })
         })
-        .collect());
+        .collect();
     let mut analysis = Analysis { summary: Summary { files: files.len(), ..Summary::default() }, ..Analysis::default() };
     for result in per_file {
         match result {

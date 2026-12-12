@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 import { parseAnalyzerReport, parseFinding } from './test-support/parsed-findings.mts';
 import { sampleFindings } from './test-support/sample-findings.mts';
+import { LABELS } from '../../labels/taxonomy.mts';
 import { compactMetricFindings as untypedCompactMetricFindings } from '../../../shared/report-output/metric-groups.mts';
 
 const compactMetricFindings: (findings: readonly unknown[]) => readonly unknown[] =
@@ -300,6 +301,26 @@ describe('spec/findings.schema.json', () => {
     expect(validate({ findings: [finding] })).toEqual([]);
   });
 
+  it('accepts labels an analyzer gives and rejects one that is no label', () => {
+    const finding = {
+      tool: 'custom-rules',
+      rule: 'custom/no-axios-without-timeout',
+      path: 'src/a.ts',
+      identity: 'id',
+      message: 'message',
+      classification: 'enforceable',
+      labels: ['reliability', 'performance'],
+    };
+    const unknown = { ...finding, labels: ['reliable'] };
+
+    expect(parseFinding(finding)).toEqual(finding);
+    expect(validate({ findings: [finding] })).toEqual([]);
+    expect(() => parseFinding(unknown)).toThrow('has "reliable", which is no label');
+    expect(validate({ findings: [unknown] })).toEqual([
+      `$.findings[0].labels[0] must be one of ${LABELS.join(', ')}`,
+    ]);
+  });
+
   it('accepts a ratchet with growth advice and rejects an empty one', () => {
     const finding = {
       tool: 'tool',
@@ -316,6 +337,24 @@ describe('spec/findings.schema.json', () => {
     expect(validate({ findings: [finding] })).toEqual([]);
     expect(() => parseFinding(empty)).toThrow(TypeError);
     expect(validate({ findings: [empty] })).not.toEqual([]);
+  });
+
+  it('rejects a metric or a ratchet that is not an object', () => {
+    const finding = {
+      tool: 'tool',
+      rule: 'rule',
+      path: 'src/a.ts',
+      identity: 'id',
+      message: 'message',
+      classification: 'descriptive',
+    };
+
+    expect(() => parseFinding({ ...finding, metric: 5 })).toThrow(
+      'finding.metric must be an object',
+    );
+    expect(() => parseFinding({ ...finding, ratchet: 5 })).toThrow(
+      'finding.ratchet must be an object',
+    );
   });
 
   it('accepts tokens and rejects an empty one', () => {

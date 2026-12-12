@@ -1,0 +1,16 @@
+id: no-moment-import
+language: typescript
+message: 'moment is not used here any more; use date-fns.'
+labels: [maintainability]
+match:
+  kind: ImportDeclaration
+  has:
+    field: source
+    regex: ^['"]moment['"]$
+examples:
+  invalid:
+    - "/*^*/import moment from 'moment';"
+    - '/*^*/import { duration } from "moment";'
+  valid:
+    - "import { format } from 'date-fns';"
+    - "import moment from 'moment-timezone';"

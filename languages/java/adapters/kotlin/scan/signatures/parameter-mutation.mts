@@ -1,3 +1,4 @@
+import { PARAMETER_MUTATION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, splitArguments } from '../kotlin-source.mts';
 import { enclosingOpens, hasModifier, isMemberLevel } from './declarations.mts';
@@ -53,7 +54,7 @@ const JAVA_MUTATORS =
   'Collections\\s*\\.\\s*(?:sort|shuffle|reverse|swap|fill|rotate)|Arrays\\s*\\.\\s*(?:sort|fill|setAll)';
 
 const PARAMETER_MUTATION_MESSAGES = {
-  ParameterMutation:
+  [PARAMETER_MUTATION]:
     'Build and return a new collection or array (`items + item`, `items.sorted()`, `items.copyOf()`), or take a read-only `List`, `Set` or `Map` and copy it first (`val copy = items.toMutableList()`): this public function changes the argument its caller passed in.',
 };
 
@@ -156,7 +157,7 @@ function mutatedParameters(code: string, match: RegExpExecArray, body: Body): Su
       ? []
       : [
           {
-            rule: 'ParameterMutation',
+            rule: PARAMETER_MUTATION,
             offset: body.start + found.index,
             subject: `${match[1] ?? ''}(${name ?? ''})`,
           },

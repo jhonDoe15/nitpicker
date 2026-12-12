@@ -1,0 +1,1 @@
+export const handlers: Record<string, Handler> = { start: startHandler };

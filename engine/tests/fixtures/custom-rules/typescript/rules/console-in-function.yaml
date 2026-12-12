@@ -1,0 +1,8 @@
+id: console-in-function
+language: typescript
+message: "console.$M($$$A) inside a function"
+match:
+  pattern: console.$M($$$A)
+  inside:
+    kind: FunctionDeclaration
+    stopBy: { kind: ClassBody }

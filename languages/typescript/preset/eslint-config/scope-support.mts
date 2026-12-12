@@ -1,15 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { findPackageJSON } from 'node:module';
 import path from 'node:path';
 import { readTextIfExists as untypedReadTextIfExists } from '../../../../shared/filesystem.mts';
-import { fieldOf, fieldsOf, textOf } from '../../../../shared/values/readers.mts';
+import { fieldsOf } from '../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../typed/layout-types.mts';
-import { pathToFileURL } from 'node:url';
 import { codeExtensions } from '../layout.mts';
-import { readJsonc } from '../modules/tsconfig-files.mts';
 import { projectConfigFile } from '../test-environment/config-files.mts';
 import { nestEntryPoints } from './nest/nest-project.mts';
 import { startedFiles } from './started-files/started-files.mts';
+import { detectedMajor } from '../dependency-versions/detected-version.mts';
 
 const REACT_PACKAGE = 'react';
 type Scope = 'react' | 'i18n' | 'icons';
@@ -100,6 +98,10 @@ function hasConfigFile(entries: ReadonlySet<string>, stem: string): boolean {
   return configExtensions.some((extension) => entries.has(`${stem}.${extension}`));
 }
 
+function beforeQuery(text: string): string {
+  return text.split('?', 1).join('');
+}
+
 function indexHtmlEntries(projectRoot: string): string[] {
   return [...readTextIfExists(path.join(projectRoot, 'index.html')).matchAll(moduleScript)]
     .map(([, attributes = '']) =>
@@ -108,7 +110,7 @@ function indexHtmlEntries(projectRoot: string): string[] {
     .flatMap((source) =>
       source === undefined || /^[a-z]+:/iu.test(source)
         ? []
-        : [path.posix.normalize(source.replace(/^\/+/u, '')).split('?')[0] ?? ''],
+        : [beforeQuery(path.posix.normalize(source.replace(/^\/+/u, '')))],
     );
 }
 
@@ -122,15 +124,23 @@ function viteEntryPoints(projectRoot: string): string[] {
   return conventional === undefined ? [] : [`src/${conventional}`];
 }
 
+function detectedFrameworks(names: readonly string[], entries: ReadonlySet<string>) {
+  return {
+    next: names.includes('next') || hasConfigFile(entries, 'next.config'),
+    storybook: names.some(isStorybookPackage) || entries.has('.storybook'),
+    vite: names.includes('vite') || hasConfigFile(entries, 'vite.config'),
+    reactRouter:
+      names.some((name) => reactRouterPackage.test(name)) ||
+      hasConfigFile(entries, 'react-router.config'),
+  };
+}
+
 export function frameworkConventions(projectRoot: string): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
-  const entries = directoryEntries(projectRoot);
-  const next = names.includes('next') || hasConfigFile(entries, 'next.config');
-  const storybook = names.some(isStorybookPackage) || entries.has('.storybook');
-  const vite = names.includes('vite') || hasConfigFile(entries, 'vite.config');
-  const reactRouter =
-    names.some((name) => reactRouterPackage.test(name)) ||
-    hasConfigFile(entries, 'react-router.config');
+  const { next, storybook, vite, reactRouter } = detectedFrameworks(
+    names,
+    directoryEntries(projectRoot),
+  );
   const started = startedFiles(projectRoot);
   return {
     defaultExports: [
@@ -206,26 +216,10 @@ export function hasScopePackage(projectRoot: string, scope: Scope): boolean {
   return scopePackage(projectRoot, scope) !== undefined;
 }
 
-function installedManifest(projectRoot: string, name: string): unknown {
-  try {
-    const file = findPackageJSON(name, pathToFileURL(path.join(projectRoot, 'package.json')).href);
-    return file === undefined ? undefined : readJsonc(file);
-  } catch (error) {
-    return { version: undefined, error };
-  }
-}
-
-export function packageMajorOf(projectRoot: string, name: string): number | undefined {
-  const installed = fieldOf(installedManifest(projectRoot, name), 'version');
-  const manifest = readManifest(projectRoot);
-  const declared =
-    fieldsOf(manifest['dependencies'])[name] ?? fieldsOf(manifest['devDependencies'])[name];
-  const major = /\d+/u.exec(typeof installed === 'string' ? installed : textOf(declared ?? ''));
-  return major === null ? undefined : Number(major[0]);
-}
+export { detectedMajor as packageMajorOf };
 
 export function reactMajorOf(projectRoot: string): number | undefined {
-  return packageMajorOf(projectRoot, REACT_PACKAGE);
+  return detectedMajor(projectRoot, REACT_PACKAGE);
 }
 
 export function isReactProject({

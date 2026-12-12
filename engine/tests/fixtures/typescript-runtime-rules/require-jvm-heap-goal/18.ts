@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; function runModule(m) { return spawnSync('/usr/lib/jvm/bin/java', ['-Xmx1g', '-jar', tool, m]); } export const f = (ms) => { for (const m of ms) runModule(m); };

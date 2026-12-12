@@ -27,6 +27,9 @@ public class Gate implements Door {
   @RestrictedApi(explanation = "ahead", allowedOnPath = ".*(?=Ahead).*")
   public static void ahead() {}
 
+  @RestrictedApi(explanation = "letters", allowedOnPath = ".*\\p{Lu}etters.*")
+  public static void letters() {}
+
   @Override
   public void knock() {}
 

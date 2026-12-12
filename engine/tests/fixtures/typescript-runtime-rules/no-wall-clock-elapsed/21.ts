@@ -1,0 +1,1 @@
+function run(task, stored) { const start = Date.now(); task(); if (stored.createdAt - start > 5) { slow(); } }

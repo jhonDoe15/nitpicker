@@ -1,0 +1,1 @@
+import { spawn, exec, fork } from 'node:child_process'; export const run = async () => { const child = spawn('tool'); let out = ''; for await (const chunk of child.stdout) { out += chunk; } child.addListener('exit', () => finish(out)); };

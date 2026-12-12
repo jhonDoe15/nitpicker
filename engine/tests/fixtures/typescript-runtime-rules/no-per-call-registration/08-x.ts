@@ -1,0 +1,1 @@
+class Client { onPointerDown() { this.monitor?.dispose(); this.monitor = this._register(new Monitor()); } }

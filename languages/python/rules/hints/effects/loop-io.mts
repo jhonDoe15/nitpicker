@@ -1,4 +1,8 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  IO_IN_LOOP,
+  EARLY_WAIT_ON_STARTED_WORK,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect, pathPhrase } from './subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -20,10 +24,10 @@ function allowed(subject: string): string {
 }
 
 export const LOOP_IO_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['io-in-loop'], describe, allowed },
+  { tool: RULES_TOOL, rules: [IO_IN_LOOP], describe, allowed },
   {
     tool: RULES_TOOL,
-    rules: ['early-wait-on-started-work'],
+    rules: [EARLY_WAIT_ON_STARTED_WORK],
     describe: (subject) =>
       `\`${subject}\` is awaited before independent work that does not use its result`,
     allowed:

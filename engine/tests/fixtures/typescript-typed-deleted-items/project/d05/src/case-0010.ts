@@ -1,0 +1,2 @@
+import { docs, posts, pages, cards, rows, notes, literal, liveDocs, aliveDocs, shownPages, visiblePages, Doc, Live } from './store';
+export function f() { for (const d of docs) { if (d.deletedAt) continue; } }

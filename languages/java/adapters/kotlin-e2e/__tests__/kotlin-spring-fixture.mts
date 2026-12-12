@@ -1,16 +1,17 @@
+import {
+  VALIDATION_TARGET_RULE,
+  REVIEW_TOOL,
+} from '../../../catalog/kotlin/rules/review-rule-names.mts';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../../shared/values/readers.mts';
 import { callUntyped } from '../../typed/java-values.mts';
 import { findingsOf } from '../../kotlin/rules/test-support/findings-list.mts';
-import { REVIEW_TOOL, findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
+import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { springFindings as untypedSpringFindings } from '../../kotlin/review-rules/spring/spring-findings.mts';
-import { SPRING_RULES } from '../../kotlin/review-rules/spring/spring-messages.mts';
-import {
-  VALIDATION_TARGET_RULE,
-  validationTargetFindings as untypedValidationTargetFindings,
-} from '../../kotlin/review-rules/validation/validation-targets.mts';
+import { SPRING_RULES } from '../../../catalog/kotlin/rules/spring-review-names.mts';
+import { validationTargetFindings as untypedValidationTargetFindings } from '../../kotlin/review-rules/validation/validation-targets.mts';
 import { git, writeAll, type KotlinProject } from './kotlin-e2e-project.mts';
 
 type SpringOptions = {

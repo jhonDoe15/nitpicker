@@ -18,6 +18,8 @@ pub struct Reporter<'r> {
     pub check: &'static str,
     pub names: &'static [&'static str],
     pub describe: &'r dyn Fn(&str) -> String,
+    /// The engine cannot print the message: a finding hands the file back to Error Prone instead.
+    pub unsure: bool,
 }
 
 impl Reporter<'_> {
@@ -27,6 +29,9 @@ impl Reporter<'_> {
     pub fn report(&self, context: &Context, node: Node, at: usize, why: &[String], fixes: &[Fix]) {
         if self.quiet(context, node) {
             return;
+        }
+        if self.unsure {
+            return context.hand_back(self.check, node);
         }
         context.report_always_fixed(self.check, at, &(self.describe)(&why.join(", ")), fixes);
     }
@@ -132,6 +137,18 @@ fn member(context: &Context, scope: &str, site: &Type, info: &ClassInfo, kind: &
     }
     let map = info.type_parameters.iter().map(|(name, _)| name.clone()).zip(given.iter().cloned()).collect();
     from_type(context, &generic.substitute(&map), scope)
+}
+
+/// `isFieldImmutable` without a tree for a field of the class `owner`: nothing when `@SuppressWarnings` on it names
+/// one of `names`.
+pub fn index_field_quiet(context: &Context, names: &[&str], owner: &str, name: &str, containers: &[String]) -> Violation {
+    let info = context.resolver.index.get(owner)?;
+    let field = info.fields.iter().find(|field| field.name == name)?;
+    let source = super::vars::class_node(context, owner).map(|class| source_fields(context, class));
+    if source.is_some_and(|all| all.iter().any(|known| context.text(known.name) == name && own_quiet(context, names, known.suppress_from))) {
+        return None;
+    }
+    index_field(context, owner, &own_type(info), info, field, containers)
 }
 
 fn index_field(context: &Context, scope: &str, site: &Type, info: &ClassInfo, field: &Field, containers: &[String]) -> Violation {
@@ -282,7 +299,10 @@ pub fn scan_root(class: Node) -> Node {
 
 /// Where javac reports a class: its keyword, or the brace of an anonymous class.
 pub fn keyword(class: Node) -> usize {
-    if matches!(class.kind(), "object_creation_expression" | "enum_constant") {
+    if class.kind() == "enum_constant" {
+        return class.child_by_field_name("name").map_or(class.start_byte(), |name| name.start_byte());
+    }
+    if class.kind() == "object_creation_expression" {
         return scan_root(class).start_byte();
     }
     let words = ["class", "interface", "enum", "record", "@interface"];

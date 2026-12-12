@@ -1,6 +1,6 @@
 //! ReturnValueIgnored: the result of a call to one of a fixed set of side-effect-free methods is dropped.
 use super::Context;
-use super::ignored_fix::call_site_fixes;
+use super::ignored_fix::report_dropped;
 use super::ignored_matchers::expected;
 use super::returns::referenced;
 use super::unused::{dropped, exception_testing, function_returns_void, mocking, throwing_type};
@@ -37,7 +37,7 @@ fn call(context: &Context, node: Node) {
         return;
     }
     let Some(at) = node.child_by_field_name("arguments").map(|list| list.start_byte()) else { return };
-    context.report_fixed(NAME, node, at, &message(name), &call_site_fixes(context, node));
+    report_dropped(context, NAME, node, at, &message(name), Vec::new());
 }
 
 fn new_class(context: &Context, node: Node) {

@@ -1,0 +1,1 @@
+import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3"; const s3 = new S3Client({}); await Promise.all(keys.map((key) => s3.send(new GetObjectCommand({ Key: key }))));

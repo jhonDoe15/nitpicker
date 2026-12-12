@@ -1,0 +1,1 @@
+const found = list.map((d) => existsSync(join(d, 'tsconfig.json')) ? 'a' : DEFAULT_CONFIG);

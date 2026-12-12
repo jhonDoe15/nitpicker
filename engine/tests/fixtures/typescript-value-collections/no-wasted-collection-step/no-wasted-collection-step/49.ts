@@ -1,0 +1,1 @@
+const label = items.find((item) => item.paid) ? "paid" : "open";

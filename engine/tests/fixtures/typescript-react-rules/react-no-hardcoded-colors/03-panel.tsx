@@ -1,0 +1,1 @@
+const style = { fill: 'inherit', stroke: 'initial', backgroundColor: 'unset' };

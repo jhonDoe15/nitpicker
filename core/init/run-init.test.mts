@@ -8,6 +8,9 @@ import { readSnippet } from './files/agents-md.mts';
 import { unifiedDiff } from './files/line-diff.mts';
 import { init, initWith, readText, useProjects, withPeers } from './test-support/projects.mts';
 import { quotedTypescriptPin, typescriptPin } from './test-support/typescript-pin.mts';
+import { loadAllLanguages } from '../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const createProject = useProjects();
 const TYPESCRIPT = { 'package.json': '{}', 'src/index.ts': 'export const value = 1;\n' };

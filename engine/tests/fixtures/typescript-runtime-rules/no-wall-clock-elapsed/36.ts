@@ -1,0 +1,1 @@
+function run(task) { const start = Date.now(); task(); const now = Date.now(); if (now - start > 5) { slow(); } }

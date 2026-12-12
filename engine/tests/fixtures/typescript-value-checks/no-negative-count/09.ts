@@ -1,0 +1,1 @@
+function make(n) { return new Array(n); }

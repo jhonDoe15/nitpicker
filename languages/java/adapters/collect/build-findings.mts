@@ -7,8 +7,8 @@ import { readJavaFindings } from '../reporting/java-reports.mts';
 import { readNotAffected } from '../gradle-reports/report-modules.mts';
 import { runMavenPreset } from '../../maven/maven-build.mts';
 import { failedModuleFindings } from '../../maven/reactor/failed-modules.mts';
-import { MAVEN_REPORT_DIRECTORY } from '../../maven/module/maven-module.mts';
-import { detectJavaBuild, INIT_SCRIPT } from '../../builds/java-build.mts';
+import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
+import { detectJavaBuild, INIT_SCRIPT } from '../../catalog/java-build.mts';
 import { mergedRoots, readModuleReport } from '../../builds/java-modules.mts';
 import { resolveKotlinRun } from '../kotlin/kotlin-run.mts';
 import { runGradleStage } from '../red-base/gradle-stage.mts';
@@ -30,7 +30,9 @@ import {
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules } from './checked-modules.mts';
+import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
+import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
 
 type KotlinArgumentsRun = (kotlinArguments: readonly string[]) => void;
 type PresetRun = JavaRunOptions & {
@@ -119,6 +121,7 @@ function runJavaPreset(
         testsFailedModules,
         testsSkipped,
         budget,
+        environment,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
       const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
@@ -150,6 +153,16 @@ function testsFailuresOrStopped(
   }
 }
 
+function finishEffects(
+  modules: readonly { readonly reportRoot: string }[],
+  options: JavaRunOptions,
+): void {
+  finishGradleEffects(
+    modules.map((module) => module.reportRoot),
+    { environment: options.environment ?? {}, log: options.warn },
+  );
+}
+
 function gradleFindings(
   projectRoot: string,
   options: JavaRunOptions,
@@ -166,6 +179,7 @@ function gradleFindings(
   });
   const failedTools = record.current();
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
+  finishEffects(report.modules, options);
   startGradleReuse(projectRoot, report, options.policy);
   const duplicates = {
     reportRoot: reportBase,
@@ -195,6 +209,7 @@ function gradleFindings(
     imports: fieldOf(read, 'imports'),
     testsFailures: withRootSourceRoots(testsFailures, report.modules),
     notAffected: readNotAffected(reportBase),
+    runNotes: errorPronePlanNotes(report.modules),
   };
 }
 
@@ -245,6 +260,12 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     imports: read.imports,
     testsFailures: run.testsFailures,
     notAffected: run.notAffected,
+    runNotes: errorPronePlanNotes(
+      moduleDirs.map((moduleDir) => ({
+        dir: path.relative(projectRoot, moduleDir),
+        reportRoot: path.join(moduleDir, MAVEN_REPORT_DIRECTORY),
+      })),
+    ),
   };
 }
 

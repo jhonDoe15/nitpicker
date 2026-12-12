@@ -1,0 +1,1 @@
+export function Row() { let id = nanoid(); id = item.id; return <li key={id} />; }

@@ -1,0 +1,1 @@
+function twice(items) { for (const a of items) use(a); return items.length; } export const f = (findings) => twice(findings.map(g));

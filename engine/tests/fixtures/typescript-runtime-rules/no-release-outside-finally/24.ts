@@ -1,0 +1,1 @@
+async function run(mutex) { const lock = await mutex.acquire(); if (bad) { throw new Error("x"); } lock.release(); }

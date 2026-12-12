@@ -6,6 +6,9 @@ import { configureAnalyzers } from '../../configuration/configure-analyzers.mts'
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
 import { resolveHeadPolicy } from '../../../shared/head-policy.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 

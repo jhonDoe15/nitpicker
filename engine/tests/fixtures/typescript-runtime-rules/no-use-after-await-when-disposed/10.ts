@@ -1,0 +1,1 @@
+class Terminal { dispose() { this._isDisposed = true; } async start() { if (ready) { await this.resolve(); return; } this._onDidStart.fire(); } }

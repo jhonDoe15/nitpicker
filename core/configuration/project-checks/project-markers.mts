@@ -30,14 +30,21 @@ const PYTHON_MARKERS: Markers = {
   files: ['pyproject.toml', 'setup.py', 'setup.cfg', 'Pipfile', 'requirements.txt'],
 };
 const GO_MARKERS: Markers = { preset: 'go', label: 'Go', files: ['go.mod'] };
+const RUST_MARKERS: Markers = { preset: 'rust', label: 'Rust', files: ['Cargo.toml'] };
 
-export const PROJECT_MARKERS: readonly Markers[] = [JVM_MARKERS, PYTHON_MARKERS, GO_MARKERS];
+export const PROJECT_MARKERS: readonly Markers[] = [
+  JVM_MARKERS,
+  PYTHON_MARKERS,
+  GO_MARKERS,
+  RUST_MARKERS,
+];
 
 const PRESET_MARKERS = new Map<string, Markers>([
   ['java', JVM_MARKERS],
   ['kotlin', JVM_MARKERS],
   ['python', PYTHON_MARKERS],
   ['go', GO_MARKERS],
+  ['rust', RUST_MARKERS],
 ]);
 const PYTHON_FILE = /\.py$/u;
 const SKIPPED_PYTHON_FOLDERS = new Set([

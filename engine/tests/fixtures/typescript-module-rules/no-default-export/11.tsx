@@ -1,0 +1,1 @@
+import tseslint from 'typescript-eslint'; export default tseslint.config({ languageOptions: { parser: tseslint.parser }, plugins: { x: tseslint.plugin } });

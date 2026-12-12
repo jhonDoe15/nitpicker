@@ -1,0 +1,1 @@
+export function pick(text: string, strict: boolean) { const word = /\w+/g; return strict ? word.test(text) : word.exec(text) !== null; }

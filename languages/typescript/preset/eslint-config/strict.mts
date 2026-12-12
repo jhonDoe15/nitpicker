@@ -51,7 +51,7 @@ import { productionPolicyConfigFor } from './policy/production-policy.mts';
 import { productionSourceRules } from './production/production-rules.mts';
 
 function everywhereSelectorsFor(options: StrictOptions) {
-  return [...escapeHatchSelectors, ...declarationSelectorsFor(options)];
+  return [...escapeHatchSelectors(), ...declarationSelectorsFor(options)];
 }
 
 function productionSelectorsFor(options: StrictOptions) {
@@ -78,8 +78,6 @@ export function restrictedSyntaxFor(options: StrictOptions = {}): RestrictedSynt
     adapters: [...productionSelectors, ...restrictedAdapterSyntax],
   };
 }
-
-export const restrictedSyntaxByScope = restrictedSyntaxFor();
 
 function productionScope(layout: ScopeLayout) {
   return { ignores: [...layout.testGlobs, ...layout.sourceTestDirectoryGlobs] };
@@ -160,6 +158,7 @@ export function strictSyntaxConfigFor(
         'no-restricted-syntax': ['error', ...restrictedSyntax.adapters],
         'no-empty': ['error', { allowEmptyCatch: false }],
         'nitpicker/no-silent-catch': 'error',
+        'nitpicker/no-log-and-rethrow': 'error',
         'nitpicker/preserve-error-cause': ['error', errorWrappingPolicy],
         'nitpicker/no-handwritten-boundary-guard': 'error',
       },
@@ -167,7 +166,9 @@ export function strictSyntaxConfigFor(
   ]);
 }
 
-export const strictSyntaxConfig: Linter.Config[] = strictSyntaxConfigFor();
+export function strictSyntaxConfig(): Linter.Config[] {
+  return strictSyntaxConfigFor();
+}
 
 function typedProductionRules(layout: ScopeLayout, options: StrictOptions) {
   return {
@@ -248,7 +249,7 @@ function strictTypedConfig(parserOptions: ParserOptions) {
 }
 
 export function strictConfig(parserOptions: ParserOptions): Linter.Config[] {
-  return [...strictSyntaxConfig, ...strictTypedConfig(parserOptions)];
+  return [...strictSyntaxConfig(), ...strictTypedConfig(parserOptions)];
 }
 
 export const strictProductionRules = {

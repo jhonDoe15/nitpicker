@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; export function f(result) { if (result.stderr) throw new Error(result.stderr); }

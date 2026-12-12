@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; spawn('tsgo', ['--api'], { env: process.env });

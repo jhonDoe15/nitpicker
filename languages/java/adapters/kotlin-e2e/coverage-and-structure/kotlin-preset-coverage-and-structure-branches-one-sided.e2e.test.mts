@@ -7,6 +7,9 @@ import {
 } from '../__tests__/kotlin-e2e-project.mts';
 import { useKotlinCoverageProject } from '../__tests__/kotlin-coverage-project.mts';
 import { exceptionRoute } from '../test-support/views/kotlin-e2e-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset one-sided branch coverage end to end', () => {
   const fixture = useKotlinCoverageProject();

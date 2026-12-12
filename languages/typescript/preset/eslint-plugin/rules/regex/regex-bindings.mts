@@ -8,6 +8,7 @@ import {
 } from '../analysis/constant-resolution.mts';
 import { unwrapped } from '../security/security-values.mts';
 import { ancestorsOf, nameOf } from '../typed/node-views.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 
 type Node = TSESTree.Node;
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;
@@ -181,8 +182,7 @@ function objectPropertyValue(
 
 function thisMemberValue(member: TSESTree.MemberExpression, name: string): Node | undefined {
   const classNode = enclosingClass(member);
-  const holder = enclosingScope(member)?.parent;
-  const isStatic = holder !== undefined && 'static' in holder && holder.static;
+  const isStatic = fieldOf(enclosingScope(member)?.parent, 'static') === true;
   return classNode === undefined ? undefined : classMemberValue(classNode, name, isStatic);
 }
 

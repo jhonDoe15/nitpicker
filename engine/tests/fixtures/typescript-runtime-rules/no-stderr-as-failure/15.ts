@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; const result = spawnSync('formatter', ['--check'], { encoding: 'utf8' }); if (result.stderr.length > 0) throw new Error(result.stderr);

@@ -3,6 +3,7 @@ import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
 import type { LintMessage } from '../plan/oxlint-shapes.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
 export type Directive = {
@@ -41,7 +42,7 @@ export function directiveComments(text: string, fileName: string): Directive[] {
     .filter((directive) => directive !== undefined);
 }
 
-function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.CommentRange[] {
+export function commentRanges(sourceFile: TypeScript.SourceFile): TypeScript.CommentRange[] {
   const ranges = new Map<number, TypeScript.CommentRange>();
   const text = sourceFile.text;
   const nodes: TypeScript.Node[] = [sourceFile];
@@ -71,8 +72,8 @@ function directiveAt(
   const body = isLine ? comment.slice(2) : comment.slice(2, -2);
   const match = (isLine ? LINE_DIRECTIVE : BLOCK_DIRECTIVE).exec(body);
   if (match === null) return undefined;
-  const space = match.groups?.['space'] ?? '';
-  const keyword = match.groups?.['keyword'] ?? '';
+  const space = textOf(match.groups?.['space']);
+  const keyword = textOf(match.groups?.['keyword']);
   const { line, character } = sourceFile.getLineAndCharacterOfPosition(range.pos);
   const keywordStart = range.pos + 2 + space.length;
   const hasSpace = space.length > 0;

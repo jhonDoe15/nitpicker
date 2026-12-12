@@ -8,6 +8,7 @@ import {
 } from '../../head-policy.mts';
 import { resolveLayoutFor } from '../../layout.mts';
 import { layoutTransformFor } from '../../tool-configs.mts';
+import { runTypedCheckParts } from '../../../adapters/typed-engine/typed-checks.mts';
 import { analyzeDesignSignals, designPlan, projectDesignFacts } from '../analyze.mts';
 import type { DesignFacts } from '../design-types.mts';
 import { analyzeTypedStructure } from '../typed-structure.mts';
@@ -87,12 +88,11 @@ export function factsOf(root: string, policy: Policy = {}): ProjectFacts {
 
 const STRUCTURE = 'structure';
 
-export function designPartOf(root: string, policy: Policy = {}): unknown {
-  return withProject(
-    root,
-    policy,
-    (options) => designPlan({ ...options, analyzerName: STRUCTURE }).part,
-  );
+export function engineDesignAnswerOf(root: string): unknown {
+  return withProject(root, {}, (options) => {
+    const { part } = designPlan({ ...options, analyzerName: STRUCTURE });
+    return part === undefined ? undefined : runTypedCheckParts([part], options.environment)[0];
+  });
 }
 
 export function findingsOf(root: string, policy: Policy = {}): Finding[] {

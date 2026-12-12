@@ -1,0 +1,1 @@
+class Client { private readonly store = new DisposableStore(); onChange() { this.store.clear(); this.store.add(new Monitor()); } }

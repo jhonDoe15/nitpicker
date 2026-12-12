@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export async function f(allProjectFiles) { await spawn(linter, ['--type-aware', ...allProjectFiles]); }

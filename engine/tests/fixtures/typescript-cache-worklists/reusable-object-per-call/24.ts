@@ -1,0 +1,1 @@
+export function zone() { const format = new Intl.DateTimeFormat(); return format.resolvedOptions().timeZone; }

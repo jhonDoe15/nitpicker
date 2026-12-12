@@ -1,0 +1,1 @@
+program.pipe(Effect.catchAll((error) => error._tag === "NotFound" ? Effect.succeed(null) : Effect.fail(error)));

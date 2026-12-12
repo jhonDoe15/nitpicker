@@ -1,8 +1,6 @@
-import {
-  AWAITILITY_ADVICE,
-  FIXED_SLEEP_RULE,
-  timedWaitAdvice,
-} from '../../../../messages/wait-advice.mts';
+import { NEGATIVE_WAIT_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
+import { FIXED_SLEEP_RULE } from '../../../../catalog/rules/review-rule-names.mts';
+import { AWAITILITY_ADVICE, timedWaitAdvice } from '../../../../messages/wait-advice.mts';
 import { importsFrom, insideClass } from '../kotlin-facts.mts';
 import type { KotlinFile, ParameterFact } from '../typed/kotlin-fact-types.mts';
 import type { ReviewFinding } from '../typed/review-finding-types.mts';
@@ -40,8 +38,6 @@ import type {
   WaitScope,
   SpareContext,
 } from './typed/rule-types.mts';
-
-export const NEGATIVE_WAIT_RULE = 'NegativeWaitInTest';
 
 function fixed(kind: string, exemptable = false): WaitFound {
   return { rule: FIXED_SLEEP_RULE, kind, exemptable };

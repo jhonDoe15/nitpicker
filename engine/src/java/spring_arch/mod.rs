@@ -1,16 +1,31 @@
 //! `spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] [--classpath <file>]`: the Spring
 //! architecture rules of `languages/java/gradle/archunit` (`ArchRules.java`) on the class files, without a JVM per
-//! module. It takes ArchRules' arguments (directory lists joined with `:`) and writes its `{root, violations}` JSON.
+//! module. It takes ArchRules' arguments (directory lists joined with the platform's path separator) and writes its
+//! `{root, violations}` JSON. The class path file lists one entry (or a separator-joined list) per line.
 //!
-//! Only the layout rules are ported so far (`layout.rs`); the test directories are accepted and not read yet. Nothing
-//! calls the subcommand: the Gradle and Maven steps still run ArchUnit.
+//! Every ArchRules rule is here: the layout rules (`layout.rs`), the layer rules (`layers.rs`, with the role markers
+//! of `--roles`), the jMolecules aggregate rules (`ddd.rs`), the contract rule (`contracts/`), the request rules
+//! (`web/`), the bean scope rule (`beans/`), the request-state rule (`state/`) and the test rules (`tests.rs`, on the
+//! classes of the test directories). The Gradle and Maven steps run it when the engine is there and fall back to
+//! ArchRules on ArchUnit when it is off or fails (`languages/java/builds/spring-arch/spring-arch-engine.mts`).
 //!
 //! Main classes come from `compiled::read`; library lookups (meta-annotations, supertypes) go through the type index
-//! over the main directories and the class path, the way ArchUnit resolves them from its class path.
+//! over the main and test directories, the class path and the JDK's modules, the way ArchUnit resolves them from its
+//! class path (the Gradle step puts the test classes on it).
+mod beans;
+mod contracts;
+mod ddd;
+mod layers;
 mod layout;
+mod signature;
+mod state;
+mod tests;
+mod web;
+mod world;
 
 use super::types::compiled::{self, CompiledClass};
 use super::types::index::TypeIndex;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -24,30 +39,13 @@ const KOTLIN_FILE_FACADE: i32 = 2;
 pub(crate) struct Classes {
     pub main: HashMap<String, CompiledClass>,
     index: TypeIndex,
+    main_dirs: Vec<PathBuf>,
+    library: RefCell<HashMap<String, Option<&'static CompiledClass>>>,
 }
 
 impl Classes {
     pub fn is_annotated_with(&self, class: &str, annotation: &str) -> bool {
         self.main.get(class).is_some_and(|class| class.annotations.iter().any(|name| name == annotation))
-    }
-
-    /// ArchUnit's `isMetaAnnotatedWith`: the class has the annotation, or one of its annotations is (transitively)
-    /// annotated with it. Annotation types the class path lacks are not followed.
-    pub fn is_meta_annotated_with(&self, class: &str, annotation: &str) -> bool {
-        let Some(class) = self.main.get(class) else { return false };
-        let mut seen = std::collections::HashSet::new();
-        class.annotations.iter().any(|name| self.meta(name, annotation, &mut seen))
-    }
-
-    fn meta(&self, name: &str, target: &str, seen: &mut std::collections::HashSet<String>) -> bool {
-        if name == target {
-            return true;
-        }
-        if !seen.insert(name.to_string()) {
-            return false;
-        }
-        let Some(info) = self.index.get(&name.replace('$', ".")) else { return false };
-        info.class_annotations.iter().any(|next| self.meta(next, target, seen))
     }
 
     pub fn is_assignable_to(&self, class: &str, of: &str) -> bool {
@@ -64,7 +62,7 @@ impl Classes {
     }
 
     pub fn is_entity(&self, class: &str) -> bool {
-        self.is_annotated_with(class, ENTITY) || self.is_annotated_with(class, LEGACY_ENTITY)
+        self.annotated(class, ENTITY) || self.annotated(class, LEGACY_ENTITY)
     }
 
     pub fn is_file_facade(&self, class: &str) -> bool {
@@ -138,52 +136,65 @@ pub(crate) fn add(sink: &mut Vec<Found>, classes: &Classes, rule: &'static str, 
     sink.push(Found { rule, class_name: owner.to_string(), file_name: classes.source_file(owner).to_string(), detail: detail.to_string() });
 }
 
+/// A directory list joined with the platform's path separator (`:`, `;` on Windows), as ArchRules takes it.
 fn directories(joined: &str) -> Vec<PathBuf> {
-    joined.split(':').filter(|entry| !entry.is_empty()).map(PathBuf::from).filter(|path| path.is_dir()).collect()
+    std::env::split_paths(joined).filter(|path| !path.as_os_str().is_empty() && path.is_dir()).collect()
 }
 
-fn usage() -> ! {
-    eprintln!("usage: spring-arch <output.json> <main-class-dirs> <unit-test-class-dirs> [<other-test-class-dirs>] [--classpath <file>]");
-    std::process::exit(2)
+/// The `--classpath` entries: one per line of the file it names (each line may itself be a joined path list), or,
+/// when no such file exists, the value split with the platform's path separator.
+fn class_path(listed: &str) -> Vec<PathBuf> {
+    let text = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.to_string());
+    text.lines().map(str::trim).filter(|entry| !entry.is_empty()).flat_map(|entry| std::env::split_paths(entry).collect::<Vec<_>>()).collect()
 }
 
 pub fn run(args: &[String]) {
-    let (mut positional, mut classpath) = (Vec::new(), Vec::new());
-    let mut at = 0;
-    while at < args.len() {
-        if args[at] == "--classpath" {
-            at += 1;
-            let listed = args.get(at).unwrap_or_else(|| usage());
-            let listed = std::fs::read_to_string(listed).unwrap_or_else(|_| listed.clone());
-            classpath.extend(listed.split(['\n', ':']).filter(|entry| !entry.trim().is_empty()).map(|entry| PathBuf::from(entry.trim())));
-        } else {
-            positional.push(args[at].as_str());
+    let mut arguments = crate::cli::Args::new("spring-arch", args);
+    let (mut positional, mut classpath, mut roles) = (Vec::new(), Vec::new(), None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--roles" => roles = Some(arguments.value("--roles")),
+            "--classpath" => classpath.extend(class_path(&arguments.value("--classpath"))),
+            _ => positional.push(arguments.positional(argument)),
         }
-        at += 1;
     }
     if !(3..=4).contains(&positional.len()) {
-        usage();
+        crate::cli::fail("spring-arch: needs <output.json> <main class folders> <unit test class folders> [<other test class folders>]");
     }
-    let main_dirs = directories(positional[1]);
+    if let Some(missing) = roles.as_deref().filter(|file| !std::path::Path::new(file).is_file()) {
+        crate::cli::fail(&format!("spring-arch: cannot read the roles file {missing}"));
+    }
+    let main_dirs = directories(&positional[1]);
+    let unit_dirs = directories(&positional[2]);
+    let other_dirs = directories(positional.get(3).map_or("", String::as_str));
     let mut index = TypeIndex::default();
-    let entries: Vec<PathBuf> = main_dirs.iter().cloned().chain(classpath).collect();
+    let entries: Vec<PathBuf> = main_dirs.iter().chain(&unit_dirs).chain(&other_dirs).cloned().chain(classpath).collect();
     index.load_binaries(&entries);
+    index.load_jdk(&super::types::project::jdk_modules());
     index.settle();
-    let classes = Classes { main: compiled::read(&main_dirs), index };
+    let classes = Classes { main: compiled::read(&main_dirs), index, main_dirs: main_dirs.clone(), library: RefCell::default() };
     let mut found = Vec::new();
     let root = if classes.index.has(SPRING_CONTEXT) { layout::root_package(&classes) } else { None };
     if let Some(root) = &root {
         layout::check(&classes, root, &mut found);
     }
+    let roles = layers::Roles::load(roles.as_deref());
+    if classes.index.has(SPRING_CONTEXT) {
+        layers::check(&classes, &roles, &mut found);
+        web::check(&classes, &roles, &mut found);
+        beans::check(&classes, &mut found);
+        state::check(&classes, &mut found);
+        tests::check(&classes, &compiled::read(&unit_dirs), &compiled::read(&other_dirs), &mut found);
+    }
+    ddd::check(&classes, &mut found);
+    contracts::check(&classes, root.as_deref(), &roles, &mut found);
     found.sort_by(|a, b| {
         utf16_order(a.rule, b.rule).then_with(|| utf16_order(&a.class_name, &b.class_name)).then_with(|| utf16_order(&a.detail, &b.detail))
     });
     found.dedup_by(|later, earlier| later.key() == earlier.key());
     let rows: Vec<String> = found.iter().map(Found::json).collect();
     let root = root.map_or("null".to_string(), |root| format!("\"{root}\""));
-    let json = format!("{{\"root\":{root},\"violations\":[{}]}}\n", rows.join(","));
-    if let Err(problem) = std::fs::write(positional[0], json) {
-        eprintln!("nitpicker-engine spring-arch: cannot write {}: {problem}", positional[0]);
-        std::process::exit(1);
-    }
+    let header = crate::engine::report::facts("spring-arch", Vec::new(), serde_json::Value::Null).to_string();
+    let json = format!("{},\"root\":{root},\"violations\":[{}]}}\n", &header[..header.len() - 1], rows.join(","));
+    crate::cli::args::write(&positional[0], &json);
 }

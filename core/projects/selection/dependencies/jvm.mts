@@ -3,9 +3,9 @@ import path from 'node:path';
 import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { readTextInside } from '../../discovery/repository-files.mts';
-import { includedBuilds } from '../../../../languages/java/builds/gradle-scripts/included-builds.mts';
+import { includedBuilds } from '../../../../languages/java/catalog/discovery/included-builds.mts';
 import type { DependencyUnit } from '../../project-types.mts';
-import { projectFiles } from '../../../../languages/java/builds/gradle-scripts/kotlin-plugin.mts';
+import { projectFiles } from '../../../../languages/java/catalog/discovery/kotlin-plugin.mts';
 
 type Coordinates = { readonly names: string[]; readonly needs: string[] };
 type Resolve = (value: string | undefined) => string | undefined;

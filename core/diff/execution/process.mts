@@ -1,4 +1,10 @@
-import { ChildProcess, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import {
+  FORCE_KILL_DELAY_MS,
+  signalChildProcess,
+  trackChild,
+  untrackChild,
+} from './processes/children.mts';
 import { openOutputFile } from '../../tooling/output-file/output-file.mts';
 import { ANALYZER_TIMEOUT_KEY } from '../../../shared/analyzer-timeouts/analyzer-timeouts.mts';
 import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
@@ -7,7 +13,7 @@ import {
   troubleshootingError,
 } from '../../../shared/messages/troubleshooting.mts';
 import { withoutHostCiOutputs } from '../../tooling/host-environment.mts';
-import { fieldOf, textOf } from '../../../shared/values/readers.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import { withCompileCache } from '../../../shared/processes/environment.mts';
 import { withNodeHeap } from '../../../shared/processes/memory/node-heap.mts';
 import {
@@ -16,8 +22,10 @@ import {
 } from '../../../shared/report-output/fit-findings.mts';
 import { type AnalyzerTask, taskLimitEnvironment } from './tasks.mts';
 import { type AnalyzerReport, reportFromAnalyzerFile } from './report/analyzer-report.mts';
+import { type RunningTask, startHostedTask } from './processes/host-pool.mts';
 
 type OutputFile = {
+  readonly file: string;
   readonly descriptor: number;
   readonly size: () => number;
   readonly read: (encoding: 'utf8', limit?: number) => unknown;
@@ -51,20 +59,16 @@ type Settle = {
   readonly reject: (error: unknown) => void;
 };
 
-const openOutput: () => OutputFile = openOutputFile;
+const openOutput: (sharing: 'shared' | 'private') => OutputFile = openOutputFile;
 const hostEnvironment: (environment: NodeJS.ProcessEnv) => NodeJS.ProcessEnv = withoutHostCiOutputs;
 const timeoutKey: string = ANALYZER_TIMEOUT_KEY;
 const configFile: string = CONFIG_FILE_NAME;
 
 const MAX_ANALYZER_STDERR_BYTES = 128 * 1024 * 1024;
 
-export const FORCE_KILL_DELAY_MS = 1_000;
-
 const OUTPUT_POLL_INTERVAL_MS = 100;
 
-const SHUTDOWN_SIGNALS: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
-
-const activeChildren = new Set();
+const HOSTED_TASK_MAX_MEGABYTES = 600;
 
 function analyzerEnvironment(
   environment: NodeJS.ProcessEnv,
@@ -113,15 +117,45 @@ function settleClose(
   }
 }
 
-function spawnAnalyzer(task: AnalyzerTask, stdoutDescriptor: number): ChildProcess {
+function spawnAnalyzer(
+  task: AnalyzerTask,
+  env: NodeJS.ProcessEnv,
+  stdoutDescriptor: number,
+): RunningTask {
   const child = spawn(task.invocation.command, task.invocation.args, {
     cwd: task.invocation.cwd,
-    env: analyzerEnvironment(task.invocation.env ?? process.env, task),
+    env,
     detached: process.platform !== 'win32',
     stdio: ['ignore', stdoutDescriptor, 'pipe'],
   });
-  activeChildren.add(child);
-  return child;
+  trackChild(child);
+  return {
+    events: child,
+    stderr: {
+      on: (event, listener) => child.stderr?.on(event, listener),
+    },
+    signal: (signal) => signalChildProcess(child, signal),
+    release(): void {
+      signalChildProcess(child, 'SIGKILL');
+      untrackChild(child);
+    },
+  };
+}
+
+function isHosted(task: AnalyzerTask): boolean {
+  return (
+    task.invocation.launch === 'hosted' && (task.memoryMegabytes ?? 0) <= HOSTED_TASK_MAX_MEGABYTES
+  );
+}
+
+function startTask(task: AnalyzerTask, stdoutFile: OutputFile): RunningTask {
+  const invocation = {
+    ...task.invocation,
+    env: analyzerEnvironment(task.invocation.env ?? process.env, task),
+  };
+  return isHosted(task)
+    ? startHostedTask(invocation, stdoutFile.file)
+    : spawnAnalyzer(task, invocation.env, stdoutFile.descriptor);
 }
 
 function createOutputCollector(stdoutFile: OutputFile, onOverflow: () => void): OutputCollector {
@@ -157,9 +191,9 @@ function createOutputCollector(stdoutFile: OutputFile, onOverflow: () => void): 
   };
 }
 
-function scheduleForceKill(child: ChildProcess): NodeJS.Timeout {
+function scheduleForceKill(run: RunningTask): NodeJS.Timeout {
   const timer = setTimeout(() => {
-    signalChildProcess(child, 'SIGKILL');
+    run.signal('SIGKILL');
   }, FORCE_KILL_DELAY_MS);
   timer.unref();
   return timer;
@@ -172,7 +206,7 @@ function timeoutMessage(task: AnalyzerTask): string {
   );
 }
 
-function createTaskController(child: ChildProcess, task: AnalyzerTask): TaskController {
+function createTaskController(run: RunningTask, task: AnalyzerTask): TaskController {
   const errors = new Map<string, unknown>();
   const state: { settled: boolean; forceKillTimeout: NodeJS.Timeout | undefined } = {
     settled: false,
@@ -185,16 +219,15 @@ function createTaskController(child: ChildProcess, task: AnalyzerTask): TaskCont
     if (errors.has('termination')) return;
     errors.set('termination', error);
     clearTimeout(timeout);
-    signalChildProcess(child, 'SIGTERM');
-    state.forceKillTimeout = scheduleForceKill(child);
+    run.signal('SIGTERM');
+    state.forceKillTimeout = scheduleForceKill(run);
   }
   function finish(operation: () => void): void {
     if (state.settled) return;
     state.settled = true;
     clearTimeout(timeout);
     clearTimeout(state.forceKillTimeout);
-    signalChildProcess(child, 'SIGKILL');
-    activeChildren.delete(child);
+    run.release();
     operation();
   }
   return {
@@ -208,7 +241,7 @@ function createTaskController(child: ChildProcess, task: AnalyzerTask): TaskCont
 }
 
 export async function executeAnalyzerTask(task: AnalyzerTask): Promise<AnalyzerReport> {
-  const stdoutFile = openOutput();
+  const stdoutFile = openOutput(isHosted(task) ? 'shared' : 'private');
   try {
     return await runAnalyzerChild(task, stdoutFile);
   } finally {
@@ -218,16 +251,16 @@ export async function executeAnalyzerTask(task: AnalyzerTask): Promise<AnalyzerR
 
 function runAnalyzerChild(task: AnalyzerTask, stdoutFile: OutputFile): Promise<AnalyzerReport> {
   return new Promise((resolve, reject) => {
-    const child = spawnAnalyzer(task, stdoutFile.descriptor);
-    const controller = createTaskController(child, task);
+    const run = startTask(task, stdoutFile);
+    const controller = createTaskController(run, task);
     const output = createOutputCollector(stdoutFile, () => {
       controller.terminate(outputLimitError(task));
     });
-    child.stderr?.on('data', output.collectStderr);
-    child.on('error', (error: Error) => {
+    run.stderr?.on('data', output.collectStderr);
+    run.events.on('error', (error: Error) => {
       controller.recordError(error);
     });
-    child.on('close', (status, signal) => {
+    run.events.on('close', (status: unknown, signal: unknown) => {
       controller.finish(() => {
         output.stop();
         settleClose(
@@ -240,57 +273,4 @@ function runAnalyzerChild(task: AnalyzerTask, stdoutFile: OutputFile): Promise<A
   });
 }
 
-function signalChildProcess(
-  child: ChildProcess,
-  signal: NodeJS.Signals,
-): { readonly kind: string; readonly error: unknown } | undefined {
-  if (child.pid === undefined) {
-    return undefined;
-  }
-  if (process.platform !== 'win32' && signalProcessGroup(child.pid, signal)) return undefined;
-  try {
-    child.kill(signal);
-  } catch (error) {
-    return { kind: 'signal-failed', error };
-  }
-  return undefined;
-}
-
-function signalActiveChildren(signal: NodeJS.Signals): void {
-  for (const child of activeChildren) {
-    if (child instanceof ChildProcess) {
-      signalChildProcess(child, signal);
-    }
-  }
-}
-
-export function installShutdownHandlers(
-  shutdownController: AbortController,
-  { forceKillDelayMs = FORCE_KILL_DELAY_MS }: { readonly forceKillDelayMs?: number } = {},
-): void {
-  let isShuttingDown = false;
-  for (const signal of SHUTDOWN_SIGNALS) {
-    process.on(signal, () => {
-      if (isShuttingDown) {
-        return;
-      }
-      isShuttingDown = true;
-      process.exitCode = 2;
-      shutdownController.abort();
-      signalActiveChildren('SIGTERM');
-      const forceKillTimeout = setTimeout(() => {
-        signalActiveChildren('SIGKILL');
-      }, forceKillDelayMs);
-      forceKillTimeout.unref();
-    });
-  }
-}
-
-function signalProcessGroup(pid: number, signal: NodeJS.Signals): boolean {
-  try {
-    process.kill(-pid, signal);
-    return true;
-  } catch (error) {
-    return fieldOf(error, 'code') === 'ESRCH';
-  }
-}
+export { FORCE_KILL_DELAY_MS, installShutdownHandlers } from './processes/children.mts';

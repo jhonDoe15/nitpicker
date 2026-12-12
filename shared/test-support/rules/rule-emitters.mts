@@ -40,6 +40,7 @@ const NON_EMITTING_FILES: readonly RegExp[] = [
   /^shared\/messages\//u,
   /^shared\/exceptions\//u,
   /^shared\/unused-api\/unused-api-policy\.mts$/u,
+  /^languages\/[a-z]+\/catalog\//u,
 ];
 const ID_TABLES: readonly Readonly<Record<string, string>>[] = [
   RULE_IDS,
@@ -75,6 +76,7 @@ const LANGUAGE_SOURCES: Readonly<Record<string, readonly string[]>> = {
   java: ['languages/java'],
   kotlin: ['languages/java'],
   go: ['languages/go'],
+  rust: ['languages/rust'],
 };
 const EVERY_LANGUAGE_SOURCES: readonly string[] = ['shared/hygiene', 'shared/history'];
 const FACT_EVALUATOR = 'shared/rules/facts/evaluate.mts';

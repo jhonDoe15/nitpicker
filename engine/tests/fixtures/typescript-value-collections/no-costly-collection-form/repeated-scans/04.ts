@@ -1,0 +1,2 @@
+export function f(os: R[], rs: R[], xs: string[]) { for (const o of os) { const seen = rs.map((r) => r.id); for (const x of xs) { if (seen.includes(o.id)) console.log(x); } } }
+type R = { id: string };

@@ -504,7 +504,7 @@ impl<'a, 't> Machine<'a, 't> {
         self.matches_sig(&Focus { item: Some(&Item::Node(id)), position: 1, size: 1 }, written)
     }
 
-    pub(super) fn type_is(&self, focus: &Focus, name: &str, exactly: bool) -> bool {
+    pub(crate) fn type_is(&self, focus: &Focus, name: &str, exactly: bool) -> bool {
         let Some(Item::Node(id)) = focus.item else { return false };
         let Some(kind) = self.node_type(*id) else { return false };
         let dotted = name.replace('$', ".");

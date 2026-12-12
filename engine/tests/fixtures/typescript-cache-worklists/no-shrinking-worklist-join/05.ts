@@ -1,0 +1,1 @@
+export function solve(entry, input, pending) { const work = [entry]; while (work.length) { const node = work.pop(); pending.delete(node); const out = input.get(node); for (const next of succ(node)) { if (merge(input.get(next), out)) work.push(next); } } }

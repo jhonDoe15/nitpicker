@@ -8,6 +8,8 @@ ruleTester.run('no-accumulator-concat', rule, {
   valid: cases([
     'items.reduce((sum, item) => sum + item.price, 0);',
     'items.reduce(combine, []);',
+    'items.reduce(({ total }, item) => total.concat(item), []);',
+    'items.reduce(() => [].concat(1), []);',
     'items.map((acc) => acc.concat(1));',
     'const all = left.concat(right);',
     'let all = []; all = all.concat(first);',
@@ -74,6 +76,68 @@ tester.run('no-accumulator-concat with types', rule, {
         },
         { messageId: 'concat', line: 4 },
       ],
+    },
+  ],
+});
+
+ruleTester.run('no-accumulator-concat reports other accumulator copies in reduce', rule, {
+  valid: cases([
+    'items.reduce((acc, item) => Object.assign(acc, { [item.id]: item }), {});',
+    'items.reduce((acc, item) => { acc.push(Array.from(item.tags)); return acc; }, []);',
+    'items.reduce((acc, item) => [...acc, item.tags.slice()], []);',
+    'items.reduce((acc, item) => acc.slice(), existing);',
+    "items.reduce((text, item) => text.slice(1) + item, '');",
+    'items.map((acc) => acc.toSorted());',
+    'items.reduce((acc, item) => { let copy = acc; copy = other; return copy.slice(); }, []);',
+    'items.reduce((acc, item) => Object.assign(target, acc), {});',
+    'items.reduce((acc, item) => Array.from(acc, toRow), []);',
+  ]),
+  invalid: [
+    ...[
+      {
+        code: 'items.reduce((acc, item) => Object.assign({}, acc, { [item.id]: item }), {});',
+        copy: 'Object.assign({}, ...)',
+      },
+      {
+        code: 'items.reduce((acc, item) => Object.assign({}, acc, { [item.id]: item }), existing);',
+        copy: 'Object.assign({}, ...)',
+      },
+      {
+        code: 'items.reduce((acc, item) => { const next = Array.from(acc); next.push(item); return next; }, []);',
+        copy: 'Array.from',
+      },
+      {
+        code: 'items.reduce((acc, item) => { const next = acc.slice(); next.push(item); return next; }, []);',
+        copy: 'slice',
+      },
+      {
+        code: 'items.reduceRight((acc, item) => acc.toSpliced(0, 0, item), []);',
+        copy: 'toSpliced',
+      },
+      { code: 'items.reduce((acc, item) => acc.toSorted(byName), []);', copy: 'toSorted' },
+      { code: 'items.reduce((acc, item) => acc.toReversed(), []);', copy: 'toReversed' },
+      { code: 'items.reduce((acc, item, index) => acc.with(index, item), []);', copy: 'with' },
+      {
+        code: 'items.reduce((acc, item) => { const all = acc; return all.slice(); }, []);',
+        copy: 'slice',
+      },
+    ].map(({ code, copy }) => ({ code, errors: [{ messageId: 'copy' as const, data: { copy } }] })),
+  ],
+});
+
+const copies = typedIoProject('accumulator-copies', 'export const none = 0;');
+
+copies.tester.run('no-accumulator-concat copies with types', rule, {
+  valid: [
+    "export function a(parts: string[]) { return parts.reduce((text, part) => text.slice(0, 9) + part, ''); }",
+    'export function b(parts: string[], seed: Set<string>) { return parts.reduce((all, part) => all.add(part), seed); }',
+  ].map((code) => copies.typed(code)),
+  invalid: [
+    {
+      ...copies.typed(
+        'export function a(parts: string[], seed: string[]) { return parts.reduce((all, part) => all.toSpliced(0, 0, part), seed); }',
+      ),
+      errors: [{ messageId: 'copy', data: { copy: 'toSpliced' } }],
     },
   ],
 });

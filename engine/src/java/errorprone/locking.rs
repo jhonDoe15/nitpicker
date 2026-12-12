@@ -110,7 +110,7 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     }
     let Some(statement) = parent(node).filter(|holder| holder.kind() == "expression_statement") else { return };
     let Some(block) = parent(statement).filter(|holder| matches!(holder.kind(), "block" | "constructor_body")) else { return };
-    let list = statements(block);
+    let list = super::lombok_wrapping::cleanup_group(context, &statements(block), statement);
     let Some(index) = list.iter().position(|part| *part == statement) else { return };
     if list.get(index + 1).is_some_and(|next| is_try(*next)) {
         return;
@@ -120,11 +120,12 @@ pub fn lock_not_before_try(context: &Context, node: Node) {
     let name = context.text(lockee);
     let mut enclosing = parent(node);
     while let Some(up) = enclosing {
-        if is_try(up) {
+        if is_try(up) || super::lombok_wrapping::behind_cleanup(context, up) {
             break;
         }
         enclosing = parent(up);
     }
+    let enclosing = enclosing.filter(|up| is_try(*up));
     if let Some(tried) = enclosing.filter(|tried| releases_try(context, *tried, lockee)) {
         let message = format!("Prefer obtaining the lock for {name} outside the try block. That way, if #lock throws, the lock is not erroneously released.");
         let first = tried.child_by_field_name("body").map(statements).and_then(|body| body.first().copied());

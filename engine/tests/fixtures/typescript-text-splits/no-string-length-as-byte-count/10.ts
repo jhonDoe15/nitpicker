@@ -1,0 +1,1 @@
+export function f(text: string) { return text.length > text.byteLength; }

@@ -1,0 +1,1 @@
+const preview = stdout.slice(0, 200); show(preview);

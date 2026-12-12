@@ -1,0 +1,1 @@
+const text = 'Use rgb(255, 0, 0) format';

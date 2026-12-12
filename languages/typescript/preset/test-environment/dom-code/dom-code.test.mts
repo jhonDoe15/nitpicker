@@ -4,7 +4,7 @@ import { resolveLayout } from '../../layout.mts';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import type { Environments } from '../typed/environment-types.mts';
 import { domProductionConfigFor, domTestedProductionFiles } from './dom-code.mts';
-import { hasDomDirectiveTests } from './dom-tests.mts';
+import { hasDomDirective, hasDomDirectiveTests, projectText } from './dom-tests.mts';
 
 const layout = resolveLayout({ sourceRoots: ['src'], testRoots: ['tests'] }, [], {
   javascript: true,
@@ -128,6 +128,14 @@ describe('DOM environment directives in test files', () => {
     const nodeFirst = `${directive('vitest', 'node')}const text = '${later}';\n`;
 
     expect(hasDomDirectiveTests(layout, projectWith({ 'tests/a.test.js': nodeFirst }))).toBe(false);
+  });
+
+  it('reads no text from a file outside the project', () => {
+    const root = projectWith({ 'tests/a.test.js': directive('vitest', 'jsdom') });
+
+    expect(projectText(root, '../outside.js')).toBe('');
+    expect(hasDomDirective(root, '../outside.js')).toBe(false);
+    expect(hasDomDirective(root, 'tests/a.test.js')).toBe(true);
   });
 
   it.each(['@happy-dom/jest-environment', '<rootDir>/env/jsdom.js', './jsdom-env.js'])(

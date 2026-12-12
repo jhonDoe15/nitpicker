@@ -1,3 +1,5 @@
+import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
+import path from 'node:path';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunTaskOptions } from '../../../diff/execution/progress.mts';
 import { linkSentence } from '../../test-support/report-readers.mts';
@@ -17,6 +19,7 @@ import { runTasksInProcess } from '../../../diff/execution/test-support/in-proce
 import { usePresetFixtures } from '../../test-support/preset-fixtures.mts';
 import { readCatalog as readRuleCatalog } from '../../../../languages/java/messages/rule-messages.mts';
 import { exceptionHint as renderExceptionHint } from '../../../../shared/rules/exceptions.mts';
+import { fakeJdkTools } from './fake-jdk.mts';
 import { fakeMavenRun, spawnFakeMaven } from './in-process-maven.mts';
 
 export const exceptionHint: (rule: string, file: string) => string = renderExceptionHint;
@@ -28,12 +31,22 @@ function unusedFieldFix(): string {
 export type { GradleFixtures, MavenFixtures } from '../../test-support/fixture-types.mts';
 export { fakeGradle };
 
+function spawnGradleOrJdk(
+  command: string,
+  args: string[],
+  options: SpawnSyncOptionsWithStringEncoding & { readonly cwd: string },
+): unknown {
+  return fakeJdkTools.includes(path.basename(command))
+    ? spawnFakeMaven(command, args, options)
+    : spawnFakeGradle(command, args, options);
+}
+
 export function runTasksWithFakeGradle(
   tasks: readonly object[],
   headPolicyFile: unknown,
   options: RunTaskOptions,
 ): unknown {
-  return runTasksInProcess(tasks, headPolicyFile, { ...options, spawn: spawnFakeGradle });
+  return runTasksInProcess(tasks, headPolicyFile, { ...options, spawn: spawnGradleOrJdk });
 }
 
 const SOURCE_FILE = 'src/main/java/demo/A.java';
@@ -59,10 +72,12 @@ export function kotlinConfig(formatter?: string): string {
   return `${JSON.stringify({ preset: 'kotlin', ...(formatter && { kotlin: { formatter } }) })}\n`;
 }
 
+function stubGradle(): void {
+  vi.stubEnv('NITPICKER_GRADLE', fakeGradle);
+}
+
 export function useGradleFixtures(runNitpickerCli: RunNitpickerCli): GradleFixtures {
-  beforeEach(() => {
-    vi.stubEnv('NITPICKER_GRADLE', fakeGradle);
-  });
+  beforeEach(stubGradle);
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -75,6 +90,7 @@ export function useGradleFixtures(runNitpickerCli: RunNitpickerCli): GradleFixtu
 
   return {
     temporaryRoot: fixtures.temporaryRoot,
+    stubEnvironment: stubGradle,
     gradleRepository: (files: RepositoryFiles = {}) => fixtures.repository(files),
     kotlinRepository: (files: RepositoryFiles = {}) =>
       fixtures.repository({
@@ -137,16 +153,18 @@ export function useMavenFixtures(runNitpickerCli: RunNitpickerCli): MavenFixture
     templateFiles: MAVEN_TEMPLATE_FILES,
     runOptions: { runTasks: runTasksWithFakeMaven },
   });
-  beforeEach(() => {
+  function stubMaven(): void {
     vi.stubEnv('NITPICKER_MAVEN', fakeMavenRun.maven);
     vi.stubEnv('XDG_CACHE_HOME', fixtures.temporaryRoot('nitpicker-fake-cache-'));
     vi.stubEnv('NITPICKER_ENGINE', 'off');
-  });
+  }
+  beforeEach(stubMaven);
   afterEach(() => {
     vi.unstubAllEnvs();
   });
   return {
     temporaryRoot: fixtures.temporaryRoot,
+    stubEnvironment: stubMaven,
     run: fixtures.run,
     runCli: fixtures.runCli,
     repository: (files: RepositoryFiles = {}) => fixtures.repository(files),

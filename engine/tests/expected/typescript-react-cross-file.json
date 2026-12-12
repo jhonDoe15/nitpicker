@@ -1,0 +1,326 @@
+[
+ [
+  "app/src/default-row.tsx",
+  "nitpicker/react-no-literal-id-in-list-component",
+  2,
+  48,
+  "This component is rendered once per item, so the literal id `dn` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent.",
+  2,
+  55
+ ],
+ [
+  "app/src/inline.tsx",
+  "nitpicker/react-no-literal-id-in-list-component",
+  20,
+  15,
+  "This component is rendered once per item, so the literal id `panel` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent.",
+  20,
+  27
+ ],
+ [
+  "app/src/inline.tsx",
+  "nitpicker/react-no-literal-id-in-list-component",
+  3,
+  11,
+  "This component is rendered once per item, so the literal id `hint` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent.",
+  3,
+  20
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  21,
+  13,
+  "`load` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  21,
+  24
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  22,
+  13,
+  "`arrow` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  22,
+  25
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  23,
+  13,
+  "The inline async function returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  23,
+  36
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  24,
+  13,
+  "`new Promise(...)` builds a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  24,
+  74
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  30,
+  17,
+  "`.then(...)` returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  30,
+  29
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  31,
+  15,
+  "`Promise.all(...)` returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  31,
+  55
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  32,
+  19,
+  "`Promise.allSettled(...)` returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  32,
+  46
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  33,
+  16,
+  "`.finally(...)` returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  33,
+  55
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  39,
+  16,
+  "`.then(...)` returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  39,
+  49
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  5,
+  16,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  5,
+  33
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  55,
+  17,
+  "`loadUser` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  55,
+  40
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  6,
+  16,
+  "`loadTeam` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  6,
+  33
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  7,
+  16,
+  "`loadRole` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  7,
+  33
+ ],
+ [
+  "app/src/profile.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  8,
+  15,
+  "`loadAll` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  8,
+  29
+ ],
+ [
+  "app/src/row.tsx",
+  "nitpicker/react-no-literal-id-in-list-component",
+  4,
+  12,
+  "This component is rendered once per item, so the literal id `group-dn` repeats on the page and its label or `aria-*` reference points at the first copy. Use `useId()` (`const id = useId();`), an id built from the item (`${prefix}-${item.id}`), or an id passed in by the parent.",
+  4,
+  25
+ ],
+ [
+  "client-app/src/hooked.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  7,
+  17,
+  "`loadItems` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  7,
+  33
+ ],
+ [
+  "client-app/src/panel.tsx",
+  "nitpicker/react-no-uncached-use-promise",
+  7,
+  17,
+  "`loadItems` is an async function and returns a new promise on every render, so `use` suspends again each time one settles: the component never finishes rendering or repeats the request. Create the promise outside render: pass it in as a prop (from a parent, a loader or a Server Component), wrap the function in `cache`, or read it through a data library.",
+  7,
+  33
+ ],
+ [
+  "hydration-app/src/exempt.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  9,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  9,
+  37
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  12,
+  29,
+  "The initial value of `hidden` reads a browser-only value while rendering and `hidden` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  12,
+  60
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  4,
+  27,
+  "The initial value of `wide` reads a browser-only value while rendering and `wide` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  4,
+  89
+ ],
+ [
+  "hydration-app/src/initial.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  5,
+  28,
+  "The initial value of `width` reads a browser-only value while rendering and `width` is rendered, so the server renders it with one value and the first client render with another. React reports a hydration mismatch and renders this part again on the client. Start with the value the server has and set the browser value in an effect, or read it with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  10,
+  4
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  13,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  13,
+  17
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  14,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  14,
+  14
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  16,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  16,
+  19
+ ],
+ [
+  "hydration-app/src/sidebar.tsx",
+  "nitpicker/react-no-hydration-mismatch",
+  17,
+  8,
+  "This renders different markup on the server, where `window`, `document` and `navigator` do not exist, than in the first client render, so React reports a hydration mismatch and renders this part again on the client. Render the same output on both and switch after mounting: read the browser value with `useSyncExternalStore(subscribe, getSnapshot, () => serverValue)`, or set it in an effect. An exception fits only when this component never renders on the server (loaded with `ssr: false`).",
+  17,
+  37
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  12,
+  11,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  12,
+  34
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  13,
+  17,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  13,
+  37
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  19,
+  28,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  19,
+  50
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  6,
+  19,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  6,
+  41
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  8,
+  15,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  8,
+  38
+ ],
+ [
+  "i18n-app/src/hook.tsx",
+  "nitpicker/react-i18next-escape-value",
+  9,
+  18,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  9,
+  47
+ ],
+ [
+  "i18n-app/src/trans.tsx",
+  "nitpicker/react-i18next-escape-value",
+  11,
+  14,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  11,
+  43
+ ],
+ [
+  "i18n-app/src/trans.tsx",
+  "nitpicker/react-i18next-escape-value",
+  7,
+  7,
+  "i18next escapes interpolation values and React escapes the rendered text again, so `&`, `<` and quotes in a value show as `&amp;` and `&#39;`. Set `interpolation: { escapeValue: false }` once where i18next is initialised (react-i18next escapes through React) or in this call; keep escaping for `dangerouslySetInnerHTML`.",
+  7,
+  51
+ ]
+]

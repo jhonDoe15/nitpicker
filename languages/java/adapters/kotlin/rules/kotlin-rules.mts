@@ -1,4 +1,3 @@
-import { CATCH_LOG_RULE } from '../../../source/catch-logging.mts';
 import { appendSentence as untypedAppendSentence } from '../../../../../shared/messages/exception-sentence.mts';
 export type RuleFinding = {
   readonly tool: string;
@@ -151,9 +150,6 @@ export function isUnusedCodeSuppression(token: string): boolean {
 export const DISABLED_DETEKT_RULES = ['detekt.complexity.StringLiteralDuplication'];
 
 export const SUPPRESSION_RULE = 'inline-suppression';
-export const TEST_ASSERTION_RULE = 'test-without-assertion';
-
-export const SOURCE_RULE_IDS = [CATCH_LOG_RULE, TEST_ASSERTION_RULE];
 
 export const ONE_WAY_RULE_IDS = ONE_WAY_RULES.map(({ id }) => id);
 

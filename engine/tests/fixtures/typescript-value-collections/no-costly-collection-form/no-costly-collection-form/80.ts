@@ -1,0 +1,1 @@
+const highest = levels.map((level) => level.value).sort((a, b) => b - a)[0];

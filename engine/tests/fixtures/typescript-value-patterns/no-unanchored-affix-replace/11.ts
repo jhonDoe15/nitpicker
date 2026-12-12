@@ -1,0 +1,1 @@
+const short = p.startsWith(homeDir) && p.replace(homeDir, '~');

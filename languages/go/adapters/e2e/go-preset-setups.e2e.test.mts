@@ -28,6 +28,9 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingUrl as untypedTroubleshootingUrl,
 } from '../../../../shared/messages/troubleshooting.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['go']);
 
 const troubleshootingUrl: (anchor: string) => string | undefined = untypedTroubleshootingUrl;
 const goE2eEnabled = process.env['NITPICKER_GO_E2E'] === '1';

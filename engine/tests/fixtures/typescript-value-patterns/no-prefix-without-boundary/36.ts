@@ -1,0 +1,1 @@
+const base = d.endsWith('/') ? d : `${d}/`; if (pathname.startsWith(base)) {}

@@ -4,20 +4,29 @@ import { chainOf } from '../traversal.mts';
 import { byText } from '../text-order/by-text.mts';
 import type { TreeListing, TreeSources } from './project-files-types.mts';
 import { seededTree } from './seeded/seeded-trees.mts';
+import { foldersUnder } from './folders/walked-folders.mts';
+import {
+  type ListingStore,
+  listingStoreIn,
+  type StampedListing,
+  stampedPaths,
+  STORED_LISTINGS_VARIABLE,
+} from './stored/stored-listings.mts';
+import { hasRepositoryMarker } from './tree-walk.mts';
 
 const COARSE_RACY_WINDOW_MS = 1000;
 const FINE_RACY_WINDOW_MS = 50;
 const WHOLE_SECOND_MS = 1000;
 const MAX_RELISTED_FOLDERS = 64;
-const IGNORE_FILE = '.gitignore';
 const ROOT_DIRECTORY = '.';
 
-type Stamped = {
+type Stamped = StampedListing;
+
+type Listed = {
   readonly tree: TreeListing;
-  readonly folders: string[];
-  readonly paths: string[];
-  readonly times: number[];
-  readonly stampedAt: number;
+  readonly startedAt: number;
+  readonly walked: readonly string[];
+  readonly known?: ReadonlyMap<string, number>;
 };
 
 const trees = new Map<string, Stamped>();
@@ -45,19 +54,42 @@ function isRacy(time: number, stampedAt: number): boolean {
   return time >= stampedAt - window;
 }
 
+function isWithin(folder: string, folders: readonly string[]): boolean {
+  return folders.some((outer) => folder === outer || folder.startsWith(`${outer}/`));
+}
+
+function walkedFolders(
+  top: string,
+  ignored: TreeSources['ignored'],
+  starts: readonly string[],
+): string[] {
+  if (ignored === undefined) {
+    return [];
+  }
+  return starts.flatMap((start) => {
+    const skipped = new Set(ignored(top, start === ROOT_DIRECTORY ? undefined : start));
+    if (isWithin(start, [...skipped])) {
+      return [start];
+    }
+    return foldersUnder(
+      {
+        top,
+        isSkipped: (relative) =>
+          skipped.has(relative) || hasRepositoryMarker(absoluteOf(top, relative)),
+      },
+      start,
+    );
+  });
+}
+
 function stamped(
   top: string,
-  tree: TreeListing,
-  known: ReadonlyMap<string, number> = new Map<string, number>(),
+  { tree, startedAt, walked, known = new Map<string, number>() }: Listed,
 ): Stamped {
-  const folders = foldersOf(tree.files);
-  const ignoreFiles = tree.files.filter((file) => path.posix.basename(file) === IGNORE_FILE);
-  const paths = [
-    ...[...folders, ...ignoreFiles].map((relative) => absoluteOf(top, relative)),
-    ...tree.gitPaths,
-  ];
+  const folders = [...new Set([...foldersOf(tree.files), ...walked])];
+  const paths = stampedPaths(top, tree, folders);
   const times = paths.map((file) => known.get(file) ?? timeOf(file));
-  return { tree, folders, paths, times, stampedAt: Date.now() };
+  return { tree, folders, paths, times, stampedAt: startedAt };
 }
 
 function changedIndexes(entry: Stamped, now: readonly number[]): number[] {
@@ -109,20 +141,50 @@ function patched(
   };
 }
 
-function refreshed(
-  top: string,
-  entry: Stamped,
-  relist: TreeSources['relist'],
+type Observed = readonly (readonly [string, number])[];
+
+type Relisting = {
+  readonly top: string;
+  readonly entry: Stamped;
+  readonly sources: TreeSources;
+};
+
+function relisted(
+  { top, entry, sources }: Relisting,
+  folders: readonly string[],
+  observed: Observed,
 ): Stamped | undefined {
-  const now = entry.paths.map(timeOf);
-  const changed = changedIndexes(entry, now);
+  const startedAt = Date.now();
+  const tree = patched({ top, tree: entry.tree, relist: sources.relist }, folders);
+  if (tree === undefined) {
+    return undefined;
+  }
+  const prefixes = folders.map((folder) => `${absoluteOf(top, folder)}${path.sep}`);
+  const known = new Map<string, number>(
+    observed.filter(
+      ([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix)),
+    ),
+  );
+  const walked = [
+    ...entry.folders.filter((folder) => !isWithin(folder, folders)),
+    ...walkedFolders(top, sources.ignored, folders),
+  ];
+  return stamped(top, { tree, startedAt, walked, known });
+}
+
+function refreshed({ top, entry, sources }: Relisting): Stamped | undefined {
+  const observed = entry.paths.map((file) => [file, timeOf(file)] as const);
+  const changed = changedIndexes(
+    entry,
+    observed.map(([, time]) => time),
+  );
   if (changed.length === 0) {
     return entry;
   }
   if (changed.some((index) => index >= entry.folders.length)) {
     return undefined;
   }
-  const folders = outermost(changed.flatMap((index) => entry.folders[index] ?? []));
+  const folders = outermost(entry.folders.filter((_, index) => changed.includes(index)));
   if (
     folders.includes(ROOT_DIRECTORY) ||
     folders.length > MAX_RELISTED_FOLDERS ||
@@ -130,36 +192,53 @@ function refreshed(
   ) {
     return undefined;
   }
-  const tree = patched({ top, tree: entry.tree, relist }, folders);
-  const prefixes = folders.map((folder) => `${absoluteOf(top, folder)}${path.sep}`);
-  const known = new Map<string, number>(
-    entry.paths
-      .flatMap((file, index) => (now[index] === undefined ? [] : [[file, now[index]] as const]))
-      .filter(([file]) => !prefixes.some((prefix) => `${file}${path.sep}`.startsWith(prefix))),
-  );
-  return tree === undefined ? undefined : stamped(top, tree, known);
+  return relisted({ top, entry, sources }, folders, observed);
 }
 
-function cachedIn(
-  memory: Map<string, Stamped>,
+function loaded(top: string, sources: TreeSources): Stamped | undefined {
+  const startedAt = Date.now();
+  const tree = sources.load(top);
+  return tree === undefined
+    ? undefined
+    : stamped(top, {
+        tree,
+        startedAt,
+        walked: walkedFolders(top, sources.ignored, [ROOT_DIRECTORY]),
+      });
+}
+
+export type Listing = {
+  readonly previous: StampedListing | undefined;
+  readonly sources: TreeSources;
+  readonly store: ListingStore;
+};
+
+export function currentListing(
   top: string,
-  { load, relist }: TreeSources,
-): TreeListing | undefined {
-  const previous = memory.get(top);
-  const kept = previous === undefined ? undefined : refreshed(top, previous, relist);
-  if (kept !== undefined) {
-    memory.set(top, kept);
-    return kept.tree;
+  { previous, sources, store }: Listing,
+): StampedListing | undefined {
+  const entry = previous ?? store.read(top);
+  const kept = entry === undefined ? undefined : refreshed({ top, entry, sources });
+  const current = kept ?? loaded(top, sources);
+  if (current !== undefined && current !== entry) {
+    store.write(top, current);
   }
-  const tree = load(top);
-  if (tree === undefined) {
-    memory.delete(top);
+  return current;
+}
+
+function remembered(top: string, current: Stamped | undefined): TreeListing | undefined {
+  if (current === undefined) {
+    trees.delete(top);
     return undefined;
   }
-  memory.set(top, stamped(top, tree));
-  return tree;
+  trees.set(top, current);
+  return current.tree;
 }
 
 export function cachedTree(top: string, sources: TreeSources): TreeListing | undefined {
-  return seededTree(top) ?? cachedIn(trees, top, sources);
+  const store = listingStoreIn(process.env[STORED_LISTINGS_VARIABLE]);
+  return (
+    seededTree(top) ??
+    remembered(top, currentListing(top, { previous: trees.get(top), sources, store }))
+  );
 }

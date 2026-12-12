@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { callOf, type CruiserCall } from './test-support/cruiser-calls.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import {
   ENGINE_SWITCH,
@@ -11,7 +11,6 @@ import {
   readExtraction,
   type EngineExtraction,
 } from './engine-dependencies.mts';
-
 const hasEngine = findEngine(process.env) !== undefined;
 const POLICY_TSCONFIG = path.resolve(
   import.meta.dirname,
@@ -96,25 +95,11 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-type CruiserCall = (...args: unknown[]) => unknown;
-
 type CruiserModules = {
   readonly extract: CruiserCall;
   readonly detect: CruiserCall;
   readonly acorn: CruiserCall;
 };
-
-function isCall(value: unknown): value is CruiserCall {
-  return typeof value === 'function';
-}
-
-function callOf(module: unknown, name: string): CruiserCall {
-  const member = fieldOf(module, name);
-  if (!isCall(member)) {
-    throw new Error(`dependency-cruiser has no ${name} function`);
-  }
-  return member;
-}
 
 async function cruiserModules(): Promise<CruiserModules> {
   const tsc: unknown = await import(new URL('tsc/extract.mjs', EXTRACT).href);
@@ -180,8 +165,10 @@ describe('import extraction on the engine', () => {
 
   it('reads the engine lines and leaves the unread files to dependency-cruiser', () => {
     const text = [
+      JSON.stringify({ schemaVersion: 1, command: 'typescript-import-extract' }),
       JSON.stringify({ file: 'a.ts', dependencies: [['./b', 'import-type-only']], kept: [] }),
-      JSON.stringify({ file: 'c.ts', unread: 'a JSX factory pragma' }),
+      JSON.stringify({ handBack: { file: 'c.ts', reason: 'unparsed', detail: 'a JSX pragma' } }),
+      JSON.stringify({ file: 'd.ts', unread: 'a JSX factory pragma' }),
       '',
     ].join('\n');
 
@@ -200,6 +187,7 @@ describe('import extraction on the engine', () => {
           ],
           kept: [],
           resolved: new Map(),
+          missing: new Set(),
         },
       ],
     ]);
@@ -243,6 +231,8 @@ function stubEngine(name: string, body: readonly string[]): string {
       '  if [ "$1" = "--out" ]; then out="$2"; fi',
       '  if [ "$1" = "--files" ]; then list="$2"; fi',
       '  if [ "$1" = "--extensions" ]; then extensions="$2"; fi',
+      '  if [ "$1" = "--paths" ]; then paths="$2"; fi',
+      '  if [ "$1" = "--transpile" ]; then transpile="$2"; fi',
       '  shift',
       'done',
       ...body,
@@ -259,6 +249,7 @@ describe.skipIf(process.platform === 'win32')('engine runs for the import graph'
     `echo '${FOUND}' > "$out"`,
     `cp "$list" ${JSON.stringify(path.join(folder, 'listed.tsv'))}`,
     `printf '%s' "$extensions" > ${JSON.stringify(path.join(folder, 'extensions.txt'))}`,
+    `printf '%s|%s' "$transpile" "$(cat "$paths" 2>/dev/null)" > ${JSON.stringify(path.join(folder, 'mapping.txt'))}`,
   ]);
   const failing = stubEngine('failing-engine.sh', ['echo "broken engine" >&2', 'exit 3']);
 
@@ -282,6 +273,16 @@ describe.skipIf(process.platform === 'win32')('engine runs for the import graph'
 
     expect([...extraction.keys()]).toEqual(['a.ts']);
     expect(readFileSync(path.join(folder, 'extensions.txt'), 'utf8')).toBe('.ts,.js');
+  });
+
+  it('passes the path mapping and the transpile profile to the engine', () => {
+    const extraction = engineExtraction(
+      { baseDirectory: folder, files: ['a.ts'], paths: [{ pattern: '*' }], transpile: 'cjs' },
+      { ...process.env, NITPICKER_ENGINE: working },
+    );
+
+    expect([...extraction.keys()]).toEqual(['a.ts']);
+    expect(readFileSync(path.join(folder, 'mapping.txt'), 'utf8')).toBe('cjs|[{"pattern":"*"}]');
   });
 
   it('skips the engine when it is switched off or has no file to read', () => {

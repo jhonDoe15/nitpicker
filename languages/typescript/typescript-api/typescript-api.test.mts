@@ -13,7 +13,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import nodeModule from 'node:module';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   PACKAGE_ROOT,
   resolveTool as untypedResolveTool,
@@ -22,16 +23,36 @@ import { parseJson } from '../../../shared/values/readers.mts';
 import { typescriptApi } from '../adapters/typed/typescript-program.mts';
 import {
   apiResolution,
+  errorCode,
   hasJavaScriptApi,
+  redirectTypeScriptApi,
   supportsRedirect,
   withRedirectPreload as untypedWithRedirectPreload,
 } from './api-redirect.mts';
-import { selectTypeScriptApi } from './api-selection.mts';
+import { redirectToBundledTypeScriptApi, selectTypeScriptApi } from './api-selection.mts';
 
 const resolveTool: (name: string) => { readonly root: string; readonly version: string } =
   untypedResolveTool;
 const withRedirectPreload: (nodeOptions: string | undefined, apiRoot: string) => string =
   untypedWithRedirectPreload;
+
+const probe = vi.hoisted(() => {
+  const state: { override: (() => string | undefined) | undefined } = { override: undefined };
+  return state;
+});
+
+vi.mock('node:module', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:module')>();
+  return Object.assign({}, actual, {
+    findPackageJSON: (...args: Parameters<typeof actual.findPackageJSON>) =>
+      probe.override === undefined ? actual.findPackageJSON(...args) : probe.override(),
+  });
+});
+
+afterEach(() => {
+  probe.override = undefined;
+  vi.restoreAllMocks();
+});
 
 const require = createRequire(import.meta.url);
 const bundledFile = require.resolve('typescript-js-api');
@@ -102,6 +123,82 @@ describe('choosing the TypeScript API nitpicker reads source files with', () => 
       file: bundledFile,
       bundled: true,
     });
+  });
+});
+
+describe('the installed typescript that is looked up when none is given', () => {
+  const bundled = { typescript: bundledFile, 'typescript-js-api': bundledFile };
+
+  it('is none when the package is not found, and the bundled API is used', () => {
+    probe.override = () => {
+      throw notFound('ERR_MODULE_NOT_FOUND');
+    };
+
+    expect(selectTypeScriptApi(resolverOf(bundled))).toEqual({ file: bundledFile, bundled: true });
+  });
+
+  it('is none when the lookup finds no package file', () => {
+    probe.override = () => undefined;
+
+    expect(selectTypeScriptApi(resolverOf(bundled))).toEqual({ file: bundledFile, bundled: true });
+  });
+
+  it('is the package of the file the lookup finds', () => {
+    probe.override = () => path.join(bundledRoot, 'package.json');
+
+    expect(selectTypeScriptApi(resolverOf(bundled))).toEqual({ file: bundledFile, bundled: false });
+  });
+
+  it('fails on any other lookup error and any other resolve error', () => {
+    probe.override = () => {
+      throw notFound('ERR_INVALID_PACKAGE_CONFIG');
+    };
+
+    expect(() => selectTypeScriptApi(resolverOf(bundled))).toThrow('ERR_INVALID_PACKAGE_CONFIG');
+    expect(() =>
+      selectTypeScriptApi(() => {
+        throw notFound('ERR_UNKNOWN');
+      }, bundledRoot),
+    ).toThrow('ERR_UNKNOWN');
+  });
+});
+
+describe('the error code of a failure', () => {
+  it('is the code an error carries, and nothing for an error or value without one', () => {
+    expect(errorCode(notFound('ERR_X'))).toBe('ERR_X');
+    expect(errorCode(new Error('plain'))).toBe(undefined);
+    expect(errorCode('ERR_X')).toBe(undefined);
+  });
+});
+
+describe('redirecting a process to the bundled API', () => {
+  it('registers the resolve hook and sets NODE_OPTIONS for a bundled selection only', () => {
+    const register = vi
+      .spyOn(nodeModule, 'registerHooks')
+      .mockReturnValue({ deregister: () => {} });
+    const environment = { NODE_OPTIONS: '--max-old-space-size=4096' };
+
+    const redirected = redirectToBundledTypeScriptApi(environment, {
+      file: bundledFile,
+      bundled: true,
+    });
+
+    expect(redirected).toEqual({
+      NODE_OPTIONS: withRedirectPreload('--max-old-space-size=4096', bundledRoot),
+    });
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(
+      redirectToBundledTypeScriptApi(environment, { file: bundledFile, bundled: false }),
+    ).toEqual({});
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a Node.js that cannot redirect', () => {
+    vi.spyOn(process, 'versions', 'get').mockReturnValue({ ...process.versions, node: '20.0.0' });
+
+    expect(() => redirectTypeScriptApi(bundledRoot, undefined)).toThrow(
+      'which needs Node.js 22.19 or newer; this is Node.js 20.0.0.',
+    );
   });
 });
 

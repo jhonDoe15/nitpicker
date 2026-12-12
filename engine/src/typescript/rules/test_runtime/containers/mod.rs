@@ -1,6 +1,9 @@
 //! `container-pause-requires-finally-unpause` and `bounded-container-teardown`: container calls the test fixtures
 //! wrap (`withPausedContainer`, `teardownContainer`). The fixture module itself is skipped (the `fixture` setting).
+mod fixes;
+
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use oxc_span::Span;
@@ -35,19 +38,19 @@ fn is_guarded_by_finally(call: Node) -> bool {
 }
 
 pub fn container_pause_requires_finally_unpause(context: &mut Context) {
-    let Some((view, _)) = context.estree else { return };
+    let Some((view, scopes)) = context.estree else { return };
     if is_fixture(context, PAUSE_RULE) {
         return;
     }
-    let found: Vec<(u32, u32)> = view
+    let found: Vec<(u32, u32, Fixes)> = view
         .nodes()
         .filter(|node| node.is("CallExpression") && node.list("arguments").is_empty())
         .filter(|node| node.node("callee").and_then(member_property).as_deref() == Some("pause"))
         .filter(|node| !is_guarded_by_finally(*node))
-        .map(|node| (node.start(), node.end()))
+        .map(|node| (node.start(), node.end(), Fixes::fix(fixes::pause_fix(context, scopes, node).into_iter().collect())))
         .collect();
-    for (start, end) in found {
-        context.report_range(PAUSE_RULE, start, Some(end), PAUSE_MESSAGE.to_string());
+    for (start, end, fixes) in found {
+        context.report_fixing(PAUSE_RULE, (start, Some(end)), PAUSE_MESSAGE.to_string(), &fixes);
     }
 }
 
@@ -82,19 +85,16 @@ pub fn bounded_container_teardown(context: &mut Context) {
     if is_fixture(context, STOP_RULE) {
         return;
     }
-    let found: Vec<(u32, u32)> = view
+    let found: Vec<(u32, u32, Fixes)> = view
         .nodes()
-        .filter(|node| node.is("CallExpression"))
-        .filter(|node| {
-            let callee = node.node("callee").map(|callee| if callee.is("ChainExpression") { callee.node("expression").unwrap_or(callee) } else { callee });
-            callee.is_some_and(|callee| {
-                member_property(callee).as_deref() == Some("stop") && callee.node("object").is_some_and(|object| is_container_expression(context, scopes, object))
-            })
+        .filter(|node| node.is("CallExpression") && is_inside_teardown_hook(*node))
+        .filter_map(|node| {
+            let callee = node.node("callee").map(|callee| if callee.is("ChainExpression") { callee.node("expression").unwrap_or(callee) } else { callee })?;
+            let stops = member_property(callee).as_deref() == Some("stop") && callee.node("object").is_some_and(|object| is_container_expression(context, scopes, object));
+            stops.then(|| (node.start(), node.end(), Fixes::fix(fixes::teardown_fix(context, scopes, node, callee).into_iter().collect())))
         })
-        .filter(|node| is_inside_teardown_hook(*node))
-        .map(|node| (node.start(), node.end()))
         .collect();
-    for (start, end) in found {
-        context.report_range(STOP_RULE, start, Some(end), STOP_MESSAGE.to_string());
+    for (start, end, fixes) in found {
+        context.report_fixing(STOP_RULE, (start, Some(end)), STOP_MESSAGE.to_string(), &fixes);
     }
 }

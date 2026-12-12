@@ -5,56 +5,13 @@
 //! A check matched on a class by its name needs the class on the class path or in the sources, since javac loads it
 //! there. An annotation that Error Prone looks for by name on a member of a class file is different: javac keeps the
 //! annotation even when its class is not on the class path, so such checks can report in any file.
-use crate::engine::source::{SourceFile, children, walk};
-use crate::java::types::index::TypeIndex;
+use super::Context;
 
-pub enum Gate {
-    /// Reports only in a compile with `-XepCompilingForAndroid` or similar, which a Java run never passes.
-    Android,
-    /// Can report in any file.
-    Always,
-    /// One of the classes is on the class path or in the sources.
-    Types(&'static [&'static str]),
-    /// The file holds one of the words, or one of the symbols.
-    Text(&'static [&'static str]),
-    /// The file declares a method of that name with one parameter, in any class (nested, local, anonymous, record, enum),
-    /// or holds a unicode escape, which can spell the name. Error Prone's `EqualsBrokenForNull` only implements
-    /// `matchMethod` and requires `Matchers.equalsMethodDeclaration()`: a method named `equals`, public, with one
-    /// parameter of exact type `java.lang.Object`, returning `boolean` or `Boolean`. This gate keeps the name and the
-    /// parameter count only, so it holds whenever the matcher can.
-    Declares(&'static str),
-    /// The file holds a name that a call to a method or constructor with an annotation named `InlineMe` spells.
-    Inlined,
-    /// Some `? super` type argument of the run can break the bound of its class's type parameter. Error Prone's
-    /// `UnsafeWildcard` reports a `? super L` argument of a class type `G<..>` when G's parameter is bounded by something
-    /// other than `Object` and L, a type variable, is no subtype of the bound, or the bound is a proper subtype of L.
-    /// A wildcard reaches a type only through a declaration, and a class path method can hand one to a file that never
-    /// writes `super`, so the answer is the same for every file: it is read from the sources and from every class file
-    /// of the run (see `types::super_wildcards`), and holds when the class path names entries the index does not read.
-    SuperWildcards,
-}
+/// No check is left: every check a Java run enables runs on the engine. A new one that does not gets a variant here.
+pub enum Gate {}
 
-const INSTANCEOF: Gate = Gate::Text(&["instanceof"]);
-const COMPARED: Gate = Gate::Text(&["==", "!="]);
 /// The checks of Error Prone 2.50.0 that Java runs enable and the engine does not run, with their preconditions.
-pub const PRECONDITIONS: &[(&str, Gate)] = &[
-    ("BundleDeserializationCast", Gate::Android),
-    ("MislabeledAndroidString", Gate::Android),
-    ("UnsafeWildcard", Gate::SuperWildcards),
-    ("InlineMeInliner", Gate::Inlined),
-    ("Immutable", Gate::Always),
-    ("AutoValueBoxedValues", Gate::Types(&["com.google.auto.value.AutoValue"])),
-    (
-        "MisformattedTestData",
-        Gate::Types(&[
-            "com.google.errorprone.CompilationTestHelper",
-            "com.google.errorprone.BugCheckerRefactoringTestHelper",
-        ]),
-    ),
-    ("BadInstanceof", INSTANCEOF),
-    ("EqualsBrokenForNull", Gate::Declares("equals")),
-    ("OptionalEquality", COMPARED),
-];
+pub const PRECONDITIONS: &[(&str, Gate)] = &[];
 
 fn identifier_part(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_' || character == '$'
@@ -68,57 +25,23 @@ pub(super) fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// A word is matched whole, a symbol anywhere. A unicode escape can spell any word, so a file with one holds them all.
-fn has_any(text: &str, entries: &[&str]) -> bool {
-    text.contains("\\u")
-        || entries.iter().any(|entry| {
-            if entry.starts_with(|first: char| first.is_ascii_alphabetic()) {
-                has_word(text, entry)
-            } else {
-                text.contains(entry)
-            }
-        })
+/// Whether the text spells any of the words as a whole word, in one pass over its identifier runs.
+pub(super) fn has_any_word(text: &str, words: &std::collections::HashSet<String>) -> bool {
+    let (plain, other): (Vec<&String>, Vec<&String>) = words.iter().partition(|word| word.chars().all(identifier_part));
+    !plain.is_empty() && text.split(|character: char| !identifier_part(character)).any(|run| !run.is_empty() && words.contains(run))
+        || other.iter().any(|word| has_word(text, word))
 }
 
-/// Whether a method or method declaration named `name` takes exactly one parameter; a receiver parameter is
-/// not a parameter.
-fn declares_with_one_parameter(file: &SourceFile, name: &str) -> bool {
-    let mut found = false;
-    walk(file.tree.root_node(), |node| {
-        if found || node.kind() != "method_declaration" {
-            return;
-        }
-        let named = node.child_by_field_name("name").is_some_and(|identifier| file.text_of(identifier) == name);
-        let parameters = node.child_by_field_name("parameters").map_or(0, |list| {
-            children(list).iter().filter(|parameter| matches!(parameter.kind(), "formal_parameter" | "spread_parameter")).count()
-        });
-        found = named && parameters == 1;
-    });
-    found
-}
-
-fn holds(gate: &Gate, file: &SourceFile, index: &TypeIndex) -> bool {
-    let text = file.text.as_str();
-    match gate {
-        Gate::Declares(name) => text.contains("\\u") || declares_with_one_parameter(file, name),
-        Gate::Inlined => {
-            let names = index.inline_me_names();
-            index.manifest_paths || (!names.is_empty() && (text.contains("\\u") || names.iter().any(|name| has_word(text, name))))
-        }
-        Gate::SuperWildcards => index.super_wildcards_may_report(),
-        Gate::Android => index.android_compatible,
-        Gate::Always => true,
-        Gate::Types(names) => names.iter().any(|name| index.has(name)),
-        Gate::Text(entries) => has_any(text, entries),
-    }
+fn holds(gate: &Gate, _context: &Context) -> bool {
+    match *gate {}
 }
 
 /// The checks of the list that may report in the file; a check without a precondition may report anywhere.
-pub fn may_report(checks: &[&str], file: &SourceFile, index: &TypeIndex) -> Vec<String> {
+pub fn may_report(checks: &[&str], context: &Context) -> Vec<String> {
     checks
         .iter()
         .filter(|check| {
-            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, file, index))
+            PRECONDITIONS.iter().find(|(name, _)| name == *check).is_none_or(|(_, gate)| holds(gate, context))
         })
         .map(|check| check.to_string())
         .collect()
@@ -129,14 +52,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn words_match_whole_and_symbols_anywhere() {
-        assert!(has_any("x = switch (y) {", &["switch"]));
-        assert!(!has_any("int switcher = 1; mySwitch();", &["switch"]));
-        assert!(!has_any("String$switch", &["switch"]));
-        assert!(has_any("a != b", &["==", "!="]));
-        assert!(has_any("s\\u0077itch", &["instanceof"]));
-        assert!(has_any("\"\\045d\"", &["%", "\\45", "\\045"]));
-        assert!(!has_any("\"\\45d\" no", &["\\045"]));
+    fn words_match_whole() {
+        assert!(has_word("x = switch (y) {", "switch"));
+        assert!(!has_word("int switcher = 1; mySwitch();", "switch"));
+        assert!(!has_word("String$switch", "switch"));
+        let words: std::collections::HashSet<String> = ["old", "caf\u{e9}"].iter().map(|word| word.to_string()).collect();
+        assert!(has_any_word("x.old();", &words));
+        assert!(!has_any_word("x.older(); bold; old$", &words));
+        assert!(has_any_word("int caf\u{e9} = 1;", &words));
     }
 
     #[test]

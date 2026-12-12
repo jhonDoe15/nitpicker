@@ -1,0 +1,1 @@
+function Filter() { const [day, setDay] = React.useState(new Date().toISOString().slice(0, 10)); return null; }

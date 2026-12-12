@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.mts';
 import { benchmarkRun } from '../test-support/perf/benchmark-run.mts';
 import {
   largestShares,

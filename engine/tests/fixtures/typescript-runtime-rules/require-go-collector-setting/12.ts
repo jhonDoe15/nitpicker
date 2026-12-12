@@ -1,0 +1,1 @@
+import { spawn } from 'other'; spawn('tsgo', ['--api']);

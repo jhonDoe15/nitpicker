@@ -1,8 +1,11 @@
 import { hasField } from '../../../shared/values/readers.mts';
 import { normalizeGitPath } from '../git/normalize.mts';
+import { LABELS } from '../../labels/taxonomy.mts';
 import { parseFix } from './schema/fix-field.mts';
 import { parseNotRunFields } from './schema/not-run-fields.mts';
 import { parseRatchet } from './schema/ratchet-field.mts';
+import { parseRunNotes } from './run-notes/run-notes.mts';
+import { parseEntryList } from './run-notes/entry-list.mts';
 import {
   expandMetricEntries,
   finiteNumber,
@@ -41,6 +44,7 @@ export function parseAnalyzerReport(value: unknown, analyzerName: string): Parse
       parseFinding(finding, `${analyzerName} findings[${String(index)}]`),
     ),
     ...parseModuleImports(value['moduleImports'], `${analyzerName} moduleImports`),
+    ...parseRunNotes(value['runNotes'], `${analyzerName} runNotes`),
   };
 }
 
@@ -48,28 +52,14 @@ function parseModuleImports(
   value: unknown,
   context: string,
 ): { moduleImports?: { from: string; to: string }[] } {
-  if (value === undefined) {
-    return {};
-  }
-  if (!Array.isArray(value)) {
-    throw new TypeError(`${context} must be an array`);
-  }
-  return {
-    moduleImports: value.map((entry: unknown, index: number) => {
-      const where = `${context}[${String(index)}]`;
-      if (!isRecord(entry)) {
-        throw new TypeError(`${where} must be an object`);
-      }
-      const extra = Object.keys(entry).find((key) => !MODULE_IMPORT_FIELDS.has(key));
-      if (extra !== undefined) {
-        throw new TypeError(`${where}.${extra} is not a supported field`);
-      }
-      return {
-        from: normalizeFindingPath(requiredString(entry['from'], `${where}.from`), `${where}.from`),
-        to: normalizeFindingPath(requiredString(entry['to'], `${where}.to`), `${where}.to`),
-      };
+  const moduleImports = parseEntryList(value, context, {
+    fields: MODULE_IMPORT_FIELDS,
+    read: (entry, where) => ({
+      from: normalizeFindingPath(requiredString(entry['from'], `${where}.from`), `${where}.from`),
+      to: normalizeFindingPath(requiredString(entry['to'], `${where}.to`), `${where}.to`),
     }),
-  };
+  });
+  return moduleImports === undefined ? {} : { moduleImports };
 }
 
 export function parseFinding(value: unknown, context = 'finding'): TrackedFinding {
@@ -111,6 +101,7 @@ const OPTIONAL_PARSERS: Readonly<Record<string, (value: unknown, context: string
   location: parseLocation,
   ratchet: parseRatchet,
   tokens: parseTokens,
+  labels: parseLabels,
   anchor: parseAnchor,
   helpUri: parseHelpUri,
   cause: parseCause,
@@ -227,6 +218,15 @@ function parseTokens(value: unknown, context: string): string[] {
   return value.map((token: unknown, index: number) =>
     requiredString(token, `${context}[${String(index)}]`),
   );
+}
+
+function parseLabels(value: unknown, context: string): string[] {
+  const labels = parseTokens(value, context);
+  const unknown = labels.find((label) => !LABELS.includes(label));
+  if (unknown !== undefined) {
+    throw new TypeError(`${context} has "${unknown}", which is no label; use ${LABELS.join(', ')}`);
+  }
+  return labels;
 }
 
 function parseCause(value: unknown, context: string): Cause {

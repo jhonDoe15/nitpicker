@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { normalizeReportPath } from '../../../../shared/ingest/report-records.mts';
 import { run } from '../execution/python-process.mts';
-import { detectTargetVersion } from '../execution/python-project.mts';
+import { detectTargetVersion } from '../../catalog/python-project.mts';
 import { readPackageFacts } from '../../rules/libraries/package-facts.mts';
 import { ruffConfigFor } from '../configuration/python-ruff-config.mts';
 import { fileURLToPath } from 'node:url';

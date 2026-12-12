@@ -1,3 +1,4 @@
+import { MOCKED_SUBJECT_RULE, STATIC_MOCK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import {
   offsetOf,
@@ -7,8 +8,6 @@ import {
 } from '../../adapters/review-rules/java-sources.mts';
 import { candidatesOf, declaredIn } from '../latency-fakes.mts';
 
-export const MOCKED_SUBJECT_RULE = 'MockedSubjectInTest';
-export const STATIC_MOCK_RULE = 'StaticMockOfProjectType';
 type MockFinding = {
   readonly tool: string;
   readonly rule: string;

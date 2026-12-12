@@ -1,0 +1,1 @@
+import { execa } from 'execa'; import { spawnSync } from 'node:child_process'; export function run(o) { let local; const out = spawnSync("tsgo", ["run"]); return [local, out]; }

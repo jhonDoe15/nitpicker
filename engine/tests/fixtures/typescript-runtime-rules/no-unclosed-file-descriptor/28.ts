@@ -1,0 +1,1 @@
+import { promises as fsp } from 'node:fs'; export async function run(file) { const handle = await fsp.open(file); await handle.write('x'); }

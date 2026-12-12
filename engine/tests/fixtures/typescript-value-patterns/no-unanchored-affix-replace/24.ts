@@ -1,0 +1,1 @@
+const base = file.replace(`.min`, '');

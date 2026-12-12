@@ -1,0 +1,1 @@
+const names = files.filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', ''));

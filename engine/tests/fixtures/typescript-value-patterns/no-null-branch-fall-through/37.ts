@@ -1,0 +1,1 @@
+function stop() { throw new Error("stop"); } function f(x) { if (x == null) { log("none"); stop(); } return x.name; }

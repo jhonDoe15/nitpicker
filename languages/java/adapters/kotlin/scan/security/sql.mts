@@ -1,3 +1,4 @@
+import { SQL_STRING_BUILDING } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
   DYNAMIC,
@@ -47,7 +48,7 @@ const FORMAT_AFTER = /^\s*\.\s*format\s*\(/;
 const CONVERSION = /%(?:\d+\$)?[-#+ 0,(]*(?:[1-9]\d*)?(?:\.\d+)?([a-zA-Z%])/g;
 
 const SQL_MESSAGES = {
-  SqlStringBuilding:
+  [SQL_STRING_BUILDING]:
     'Pass values as bind parameters: `jdbcTemplate.query("SELECT * FROM users WHERE id = ?", mapper, id)`, `prepareStatement("... WHERE id = ?")` with `setLong(1, id)`, `:id` with `NamedParameterJdbcTemplate` or JPA `setParameter("id", id)`, or a query DSL (Exposed, jOOQ). Build placeholder lists from placeholders alone (`ids.joinToString(", ") { "?" }`), optional filters from literal fragments joined with `" AND "`, and take a table or column name from a constant or an enum. This SQL text is built from a runtime value with a string template, `+` or `format`, so the value can change the statement (SQL injection).',
 };
 
@@ -266,7 +267,7 @@ export function sqlStringBuilding(
       reported.push(candidate);
     }
   }
-  return reported.map(({ start }) => ({ rule: 'SqlStringBuilding', offset: start }));
+  return reported.map(({ start }) => ({ rule: SQL_STRING_BUILDING, offset: start }));
 }
 
 export const kotlinSourceRules = { messages: SQL_MESSAGES, main: [sqlStringBuilding] };

@@ -1,11 +1,11 @@
+import {
+  DELEGATE_SKIPS_DEFAULT_RULE,
+  DELEGATE_SKIPS_DEFAULT_EXCEPTION_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { ruleEntry } from '../../typed/entry-views.mts';
 import type { RuleEntry } from '../../typed/entry-views.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../../catalog-rules.mts';
-import {
-  DELEGATE_SKIPS_DEFAULT_ALLOWED,
-  DELEGATE_SKIPS_DEFAULT_EXCEPTION_RULE,
-  DELEGATE_SKIPS_DEFAULT_RULE,
-} from '../../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
+import { DELEGATE_SKIPS_DEFAULT_ALLOWED } from '../../../adapters/review-rules/delegate-defaults/delegate-skips-default.mts';
 
 export function delegateSkipsDefaultEntry(): RuleEntry {
   return ruleEntry({

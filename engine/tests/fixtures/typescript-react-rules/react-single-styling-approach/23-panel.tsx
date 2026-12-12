@@ -1,0 +1,1 @@
+const styles = { box: { width: 1 } }; let again = styles; export function Panel() { return <div style={again.box.inner} />; }

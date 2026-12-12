@@ -1,0 +1,1 @@
+const tasks = urls.map((url) => fetch(url)); await Promise.all(tasks);

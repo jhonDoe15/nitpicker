@@ -1,0 +1,1 @@
+function indent(level) { return "  ".repeat(level - 1); }

@@ -1,0 +1,1 @@
+const id = message.id ?? Date.now();

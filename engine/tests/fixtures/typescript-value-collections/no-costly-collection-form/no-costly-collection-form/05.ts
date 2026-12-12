@@ -1,0 +1,1 @@
+const order = []; for (const x of xs) { if (order.indexOf(x) === -1) order.push(x); } use(order[0]);

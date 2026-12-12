@@ -62,20 +62,27 @@ it.runIf(hasEngine)(
   },
 );
 
+function scriptProject(comment: string): string {
+  const root = createProject({
+    fixture: 'signals',
+    files: {
+      'src/legacy.mjs':
+        `${comment}\n` +
+        "export function legacy(options) {\n  return options.verbose === true ? options.title : '';\n}\n",
+      'src/use.mjs':
+        "import { legacy } from './legacy.mjs';\n\nexport const shown = legacy({ title: 'a' });\n",
+    },
+  });
+  folders.push(root);
+  return root;
+}
+
 it.runIf(hasEngine)(
-  'leaves design signals to Node without asking the engine when a script declares types in comments',
+  'answers design signals on the engine when a script declares types both compilers read alike',
   () => {
-    const root = createProject({
-      fixture: 'signals',
-      files: {
-        'src/legacy.mjs':
-          '/**\n * @param {{ title: string, verbose?: boolean }} options\n * @returns {string}\n */\n' +
-          "export function legacy(options) {\n  return options.verbose === true ? options.title : '';\n}\n",
-        'src/use.mjs':
-          "import { legacy } from './legacy.mjs';\n\nexport const shown = legacy({ title: 'a' });\n",
-      },
-    });
-    folders.push(root);
+    const root = scriptProject(
+      '/**\n * @param {{ title: string, verbose?: boolean }} options\n * @returns {string}\n */',
+    );
     const logged = loggingEngine(engine ?? '');
 
     const viaEngine = typedStructureOf(root, {
@@ -83,7 +90,23 @@ it.runIf(hasEngine)(
       NITPICKER_TYPED_ENGINE: 'required',
     });
 
-    expect(logged.calls().map(checksOf)).toEqual(['unused-api']);
+    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
+    expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
+  },
+);
+
+it.runIf(hasEngine)(
+  'leaves only design signals to Node when a script declares a type the compilers read differently',
+  () => {
+    const root = scriptProject('/** @param {?Object} options */');
+    const logged = loggingEngine(engine ?? '');
+
+    const viaEngine = typedStructureOf(root, {
+      NITPICKER_ENGINE: logged.binary,
+      NITPICKER_TYPED_ENGINE: 'required',
+    });
+
+    expect(logged.calls().map(checksOf)).toEqual(['unused-api,design']);
     expect(viaEngine).toEqual(typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' }));
   },
 );
@@ -99,33 +122,32 @@ it('reports a failed plan for its own check and still runs the other one', () =>
   ).toBe('The TypeScript config could not be read');
 });
 
-it('reports a failed engine run for the checks that asked it and still runs the others', () => {
-  const root = createProject({
-    fixture: 'signals',
-    files: {
-      'src/legacy.mjs':
-        '/** @param {string} options */\nexport function shown(options) {\n  return options;\n}\n',
-    },
+it('reports a failed engine run for every check that asked it', () => {
+  const root = scriptProject('/** @param {string} options */');
+  const outcome = typedStructureOf(root, {
+    NITPICKER_ENGINE: 'off',
+    NITPICKER_TYPED_ENGINE: 'required',
   });
+
+  const failure = { error: 'NITPICKER_TYPED_ENGINE=required, but there is no engine binary' };
+  expect(outcome).toEqual({ 'unused-api': failure, 'design-signals': failure });
+});
+
+it('answers a check that asked nothing of the engine when the engine run fails for the other', () => {
+  const root = createProject({ files: { 'src/value.ts': 'export const value = 1;\n' } });
   folders.push(root);
   const outcome = typedStructureOf(root, {
     NITPICKER_ENGINE: 'off',
     NITPICKER_TYPED_ENGINE: 'required',
   });
 
-  expect(outcome['unused-api']).toEqual({
-    error: 'NITPICKER_TYPED_ENGINE=required, but there is no engine binary',
+  expect(outcome).toEqual({
+    'unused-api': [],
+    'design-signals': { error: 'NITPICKER_TYPED_ENGINE=required, but there is no engine binary' },
   });
-  expect(Array.isArray(outcome['design-signals'])).toBe(true);
 });
 
-it.runIf(process.platform !== 'win32')('reads the design facts the engine answers', () => {
-  const root = createProject({
-    files: {
-      'src/shown.ts': 'export function shown(options: string): string {\n  return options;\n}\n',
-    },
-  });
-  folders.push(root);
+function stubEngine(root: string, design: string): string {
   const stub = path.join(root, 'engine.mjs');
   writeFileSync(
     stub,
@@ -134,12 +156,42 @@ it.runIf(process.platform !== 'win32')('reads the design facts the engine answer
       "import { writeFileSync } from 'node:fs';",
       'const args = process.argv.slice(2);',
       "const out = args[args.indexOf('--out') + 1];",
-      "writeFileSync(out, JSON.stringify({ checks: { design: { types: [], callables: [] }, 'unused-api': {} } }));",
+      `writeFileSync(out, JSON.stringify({ checks: { design: ${design}, 'unused-api': {} } }));`,
     ].join('\n'),
   );
   chmodSync(stub, 0o755);
+  return stub;
+}
+
+function shownProject(): string {
+  const root = createProject({
+    files: {
+      'src/shown.ts': 'export function shown(options: string): string {\n  return options;\n}\n',
+    },
+  });
+  folders.push(root);
+  return root;
+}
+
+it.runIf(process.platform !== 'win32')('reads the design facts the engine answers', () => {
+  const root = shownProject();
+  const stub = stubEngine(root, '{ types: [], callables: [] }');
 
   const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
 
   expect(outcome['design-signals']).toEqual([]);
 });
+
+it.runIf(process.platform !== 'win32')(
+  'falls back to Node when the engine hands the design facts back',
+  () => {
+    const root = shownProject();
+    const stub = stubEngine(root, '{ handedBack: true }');
+
+    const outcome = typedStructureOf(root, { NITPICKER_ENGINE: stub });
+
+    expect(outcome['design-signals']).toEqual(
+      typedStructureOf(root, { NITPICKER_TYPED_ENGINE: 'off' })['design-signals'],
+    );
+  },
+);

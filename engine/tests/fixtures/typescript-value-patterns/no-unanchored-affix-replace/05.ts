@@ -1,0 +1,1 @@
+const text = name.replace('.git', '.zip');

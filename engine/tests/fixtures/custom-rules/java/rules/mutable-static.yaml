@@ -1,0 +1,6 @@
+id: mutable-static
+language: java
+message: "$NAME is a public static field that is not final"
+match:
+  pattern: public static $T $NAME = $V;
+  not: { regex: \bfinal\b }

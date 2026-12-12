@@ -1,0 +1,1 @@
+function f(text) { if (Number.isNaN(Number(text))) { return null; } return text; }

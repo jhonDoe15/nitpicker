@@ -1,3 +1,4 @@
+import { CLEANUP_SKIPPED_ON_FAILURE } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { braceDepths } from '../../kotlin-source.mts';
 import {
   classBodies,
@@ -9,7 +10,6 @@ import {
 } from '../scopes/kotlin-scopes.mts';
 import type { Ruled, Scanned } from '../../typed/scan-shapes.mts';
 
-const RULE = 'CleanupSkippedOnFailure';
 const HEADER_LOOKBEHIND = 120;
 const RELEASES =
   'close|disconnect|destroy|shutdown|shutdownNow|stop|terminate|unsubscribe|dispose|quit';
@@ -21,7 +21,7 @@ const RESET_STATEMENT =
 const TEST_HOOK = /@(?:After(?:Each|All|Class)?|PreDestroy)\b/;
 
 const MESSAGES = {
-  [RULE]:
+  [CLEANUP_SKIPPED_ON_FAILURE]:
     'This release can throw, so the release or reset after it in the same block never runs and a connection stays open or the state is not reset. Release each resource in `use` or try/finally (or catch each release and rethrow the first failure after the rest ran). An exception fits only when a failed release should abort the remaining ones.',
 };
 
@@ -63,7 +63,7 @@ export function cleanupSkippedOnFailure(scanned: Scanned): Ruled[] {
     .filter((fn) => isCleanup(code, fn))
     .map((fn) => firstSkipped(splitStatements(statementsOf(code, fn))))
     .filter((statement) => statement !== undefined)
-    .map(({ offset }) => ({ rule: RULE, offset }));
+    .map(({ offset }) => ({ rule: CLEANUP_SKIPPED_ON_FAILURE, offset }));
 }
 
 export const kotlinSourceRules = { messages: MESSAGES, main: [cleanupSkippedOnFailure] };

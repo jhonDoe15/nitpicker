@@ -91,24 +91,36 @@ pub struct XPathRules {
     recording: Option<(String, Mutex<Facts>)>,
     /// Per rule: files it ran on, nanoseconds, findings, and the first trouble it met.
     totals: Mutex<BTreeMap<String, (usize, u128, usize, Option<String>)>>,
+    /// Whether `--rules` named `_XPath`; the project's custom Java rules run on the same tree either way.
+    named: std::sync::OnceLock<bool>,
 }
 
 thread_local! {
     static COMPILED: RefCell<Option<Rc<Vec<Compiled>>>> = const { RefCell::new(None) };
 }
 
+/// The rules of the `--xpath-rules` file, none without one.
+fn written() -> Option<(&'static str, Vec<Written>)> {
+    let path = crate::engine::settings::text("--xpath-rules")?;
+    let text = std::fs::read_to_string(path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
+    Some((path, serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")))))
+}
+
+/// The name and message of each rule of the `--xpath-rules` file.
+pub fn listed() -> Vec<(String, String)> {
+    written().map(|(_, written)| written.into_iter().map(|rule| (rule.name, rule.message)).collect()).unwrap_or_default()
+}
+
 impl XPathRules {
-    /// The rules named by `NP_XPATH_RULES` (a JSON list of name, xpath and message), narrowed by `NP_XPATH_ONLY`.
+    /// The rules of `--xpath-rules` (a JSON list of name, xpath and message), narrowed by `--xpath-only` and the
+    /// rule names `--rules` gives.
     pub fn from_env() -> Option<XPathRules> {
-        let path = std::env::var("NP_XPATH_RULES").ok()?;
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|problem| refuse(&format!("cannot read {path}: {problem}")));
-        let mut written: Vec<Written> = serde_json::from_str(&text).unwrap_or_else(|problem| refuse(&format!("{path} is no rule list: {problem}")));
-        if let Ok(only) = std::env::var("NP_XPATH_ONLY") {
-            let only: Vec<&str> = only.split(',').collect();
+        let (path, mut written) = written()?;
+        if let Some(only) = crate::java::selection::of("_XPath") {
             if let Some(unknown) = only.iter().find(|name| !written.iter().any(|rule| rule.name == **name)) {
-                refuse(&format!("NP_XPATH_ONLY names {unknown}, which {path} does not list"));
+                refuse(&format!("--xpath-only names {unknown}, which {path} does not list"));
             }
-            written.retain(|rule| only.contains(&rule.name.as_str()));
+            written.retain(|rule| only.contains(&rule.name));
         }
         for rule in written.iter().filter(|rule| !rule.port.is_empty()) {
             if super::coded::port(&rule.port).is_none() {
@@ -121,6 +133,12 @@ impl XPathRules {
         for rule in &written {
             let mut reason = None;
             let mut facts = Facts::default();
+            let mut values = rule.properties.iter().map(|(name, property)| (name.as_str(), property.value.as_str()));
+            match super::coded::property_problem(&rule.port, &mut values) {
+                Some(problem) if rule.vouch => reason = Some(problem),
+                Some(problem) => refuse(&format!("rule {}: {problem}", rule.name)),
+                None => {}
+            }
             if rule.port.is_empty() {
                 match Parser::parse(&rule.xpath, rule.properties.keys().cloned().collect()) {
                     Ok((query, _)) => vouched::used(&query, &mut facts),
@@ -148,8 +166,14 @@ impl XPathRules {
             recorded.merge(facts);
             held.push(reason.filter(|_| rule.vouch));
         }
-        let recording = std::env::var("NP_XPATH_VOUCHED_OUT").ok().map(|path| (path, Mutex::new(recorded)));
-        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()) })
+        let recording = crate::engine::settings::debug_value("xpath-vouched-out").map(|path| (path.to_string(), Mutex::new(recorded)));
+        Some(XPathRules { written, scopes, held, recording, totals: Mutex::new(BTreeMap::new()), named: Default::default() })
+    }
+
+    /// No XPath rules: the tree is built for the custom Java rules alone.
+    pub fn none() -> XPathRules {
+        let (written, scopes, held) = (Vec::new(), Vec::new(), Vec::new());
+        XPathRules { written, scopes, held, recording: None, totals: Mutex::new(BTreeMap::new()), named: Default::default() }
     }
 
     fn compiled(&self) -> Rc<Vec<Compiled>> {
@@ -200,7 +224,7 @@ impl Drop for XPathRules {
         if let Some((path, facts)) = &self.recording {
             let _ = std::fs::write(path, facts.lock().map(|facts| facts.text()).unwrap_or_default());
         }
-        let Ok(path) = std::env::var("NP_XPATH_STATS") else { return };
+        let Some(path) = crate::engine::settings::debug_value("xpath-stats") else { return };
         eprintln!("types and calls for rules: {} ms (all threads)", super::xpath::library::TYPE_NANOS.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000);
         let totals = self.totals.lock().map(|totals| totals.clone()).unwrap_or_default();
         let rows: Vec<serde_json::Value> = totals
@@ -220,9 +244,14 @@ impl FileRule for XPathRules {
     fn needs_project(&self) -> bool {
         true
     }
+    fn selected(&self, only: Option<&[String]>) -> bool {
+        let named = *self.named.get_or_init(|| only.is_some_and(|ids| ids.iter().any(|id| id == self.id())));
+        named || crate::custom::java::active()
+    }
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        let named = self.named.get().copied().unwrap_or(false);
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
         let scope = &crate::java::types::scope::FileScope::of(file);
         let resolver = Resolver::new(&project.index, file, scope);
@@ -238,7 +267,8 @@ impl FileRule for XPathRules {
         let usages = std::cell::OnceCell::new();
         let flow = std::cell::OnceCell::new();
         let mut last = None;
-        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate() {
+        crate::custom::java::run(&machine, out);
+        for (at, (rule, scope)) in rules.iter().zip(&self.scopes).enumerate().filter(|_| named) {
             if !scope.covers(&file.path) || rule.last {
                 last = last.or(rule.last.then_some(at).filter(|_| scope.covers(&file.path)));
                 local.push((0, 0, 0, None));
@@ -271,7 +301,7 @@ impl FileRule for XPathRules {
                     }
                     let pattern = hit.message.as_deref().unwrap_or(&rule.message);
                     let message = super::coded::expanded(&ctx, super::coded::formatted(pattern, &hit.args), hit.node);
-                    out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.name.clone(), message, symbol: None, priority: None, arguments: None });
+                    out.push(Finding { file: file.path.clone(), line: place("BeginLine"), column: place("BeginColumn"), rule: rule.name.clone(), message, symbol: None, priority: None, arguments: None, end: None });
                     found += 1;
                 }
                 crash_row(file, &rule.name, &suppress_trouble, out);
@@ -288,7 +318,7 @@ impl FileRule for XPathRules {
                     trouble = machine.trouble.borrow_mut().take();
                     if let Some(trouble) = &trouble {
                         // PMD reports no findings of a rule for a file on which the query fails.
-                        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.name), message: trouble.clone(), symbol: None, priority: None, arguments: None });
+                        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{}", rule.name), message: trouble.clone(), symbol: None, priority: None, arguments: None, end: None });
                     }
                     for item in result.items().iter().filter(|_| trouble.is_none()) {
                         let Item::Node(id) = item else { continue };
@@ -314,7 +344,7 @@ impl FileRule for XPathRules {
                             rule: rule.name.clone(),
                             message: formatted(&rule.message, tree.image(*id).as_deref()),
                             symbol: None,
-                            priority: None, arguments: None,
+                            priority: None, arguments: None, end: None,
                         });
                         found += 1;
                     }
@@ -345,7 +375,7 @@ impl FileRule for XPathRules {
             let found = super::coded::suppressions::report(&ctx, &quiet, &rule.name, out);
             local[at] = (1, started.elapsed().as_nanos(), found, None);
         }
-        if let Some(limit) = std::env::var("NP_SLOW").ok().and_then(|limit| limit.parse::<u128>().ok()) {
+        if let Some(limit) = crate::engine::settings::debug_value("slow-xpath").and_then(|limit| limit.parse::<u128>().ok()) {
             let spent: u128 = local.iter().map(|(_, nanos, _, _)| nanos / 1_000_000).sum();
             if spent > limit {
                 let worst = rules.iter().zip(&local).max_by_key(|(_, (_, nanos, _, _))| *nanos).map(|(rule, _)| rule.name.as_str()).unwrap_or_default();
@@ -383,13 +413,13 @@ fn dropped_by(machine: &Machine, suppress: &Expr, item: &Item, trouble: &mut Opt
 
 /// The row that tells the orchestrator a vouched rule is not answered here: PMD runs it on this file.
 fn hand_back(file: &SourceFile, rule: &str, out: &mut Vec<Finding>) {
-    out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: "_HandBack".to_string(), message: rule.to_string(), symbol: None, priority: None, arguments: None });
+    out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: "_HandBack".to_string(), message: rule.to_string(), symbol: None, priority: None, arguments: None, end: None });
 }
 
 /// The crash row PMD's processing error becomes: one per rule and file, however many findings it dropped.
 fn crash_row(file: &SourceFile, rule: &str, trouble: &Option<String>, out: &mut Vec<Finding>) {
     if let Some(trouble) = trouble {
-        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{rule}"), message: trouble.clone(), symbol: None, priority: None, arguments: None });
+        out.push(Finding { file: file.path.clone(), line: 0, column: 0, rule: format!("!{rule}"), message: trouble.clone(), symbol: None, priority: None, arguments: None, end: None });
     }
 }
 

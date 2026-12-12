@@ -117,6 +117,7 @@ through the real tools.
 | `logging` (or the project's structlog, loguru)                   | `print`, `pprint`                                                            | ruff `T201`, `T203`                                        |
 | a `TextIO` parameter, `out.write(...)` or `print(..., file=out)` | `sys.stdout`, `sys.stderr` outside the entry point                           | `process-stream-access`                                    |
 | log the caught exception itself                                  | logging only `str(error)` or an f-string with it in an `except`              | `catch-log-without-exception`                              |
+| log it once, then raise or handle                                | logging a caught error and then raising it in the same `except`              | `log-and-rethrow`                                          |
 | a test that asserts                                              | a test function with no assertion                                            | `test-without-assertion`                                   |
 | the constant by name in a test                                   | a test literal that copies the value of a constant it can see                | `copied-constant-in-test`                                  |
 | one case per test, asserted outright                             | an assertion inside a branch, loop, `except` or comprehension                | `conditional-assertion-in-test`                            |
@@ -176,6 +177,17 @@ Details that are decisions rather than the table:
   `swallowed-exception` (logging alone is not handling), so `catch-log-without-exception` looks only
   at handlers that handle the error some other way, and a log call that does not use the caught
   name is not its concern.
+- `log-and-rethrow` flags an `except ... as name:` handler whose body has a log call statement at
+  warning level or above (`warning`, `warn`, `error`, `critical`, `fatal`, `exception`) that
+  receives the caught name (as an argument, in an f-string, as a member such as `error.args`, or in
+  `extra=`) or keeps the traceback (`logger.exception(...)`, a truthy `exc_info=`, loguru's
+  `opt(exception=...)`), followed by a later statement of the same handler body that is a bare
+  `raise`, `raise name` or `raise Other(...) from name`. A raise inside an `if`, loop or `try`, a raise
+  before the log, a handler that logs and returns or maps to a response, a `raise Other(...)` without
+  `from name`, and a `debug` or `info` log are not reported. The finding is on the log call, and
+  names the allowed forms: raise with the cause and let the handler that deals with it log it, or
+  log it and handle it without raising. `catch-log-without-exception` skips a handler that
+  re-raises, so a handler is reported once. The message and the labels match the other presets.
 - `test-without-assertion` flags a `test_*` function (or method of a `Test*` class or a
   `TestCase`) in a test file pytest collects (the files of `testFiles`) that has no `assert`, no `raise AssertionError`,
   no `pytest.raises`/`warns`/`fail`/`skip`/`xfail` or `self.fail`/`self.skipTest` (a bare `fail`

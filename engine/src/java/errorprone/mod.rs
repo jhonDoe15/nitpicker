@@ -1,4 +1,5 @@
 //! Error Prone checks written for the engine: same check name, line and column as Error Prone reports.
+use crate::engine::source::Up;
 mod capture;
 mod collection_types;
 mod incompatible_argument;
@@ -70,6 +71,7 @@ mod doctagged;
 mod doctags;
 mod equality;
 mod equals_methods;
+mod equals_broken_for_null;
 mod nodes;
 mod inference;
 mod threads;
@@ -92,11 +94,11 @@ mod timeunit;
 mod members;
 mod fix_helpers;
 mod nullaway;
-mod equality_fix;
-mod nullness;
-mod flow_nullness;
+pub mod flow_nullness;
 mod operators;
 mod returns;
+mod reference_choice;
+mod kept_wildcards;
 mod namefixes;
 mod renames;
 mod names;
@@ -178,6 +180,10 @@ mod deadlock;
 mod statement_switch;
 mod switch_cases;
 mod refactor_switch;
+mod refactor_switch_fix;
+mod switch_fixes;
+mod switch_hoist;
+mod switch_scope;
 mod returns_null_collection;
 mod switches;
 mod capital;
@@ -334,12 +340,26 @@ mod wakelock;
 mod binder_identity;
 mod parcelable_creator;
 mod rect_intersect;
+mod auto_value_boxed;
+mod auto_value_boxed_parts;
+mod android_strings;
+mod bundle_cast;
+mod misformatted_test_data;
 mod is_loggable;
 mod may_report;
+mod inliner;
 mod null_argument;
+mod null_check_annotations;
 mod null_check_gate;
+mod null_check_places;
 mod redundant_null_check;
-mod deep;
+mod unsafe_wildcard;
+mod unsafe_wildcard_params;
+mod unsafe_wildcard_rule;
+mod unsafe_wildcard_targets;
+mod unsafe_wildcard_taint;
+mod unsafe_wildcard_world;
+pub(super) mod deep;
 mod restricted;
 mod reach;
 mod reach_checks;
@@ -358,16 +378,26 @@ pub(crate) mod processor_audit;
 mod processor_shapes;
 mod processor_values;
 mod lombok_config;
+mod lombok_crashes;
 mod lombok_javadoc;
 mod lombok_nonnull;
 mod lombok_rewrites;
+mod lombok_wrapping;
+mod generated;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
 use tree_sitter::Node;
+
+/// Whether the file's text can name a suppressing annotation and a `Generated` one: a name written with a Unicode
+/// escape can be either.
+fn spelled(file: &SourceFile) -> (bool, bool) {
+    let escaped = file.text.contains("\\u");
+    (escaped || file.text.contains("Suppress"), escaped || file.text.contains("Generated"))
+}
 
 /// What a check gets: the file, its types and a place to report.
 pub struct Context<'a> {
@@ -382,9 +412,31 @@ pub struct Context<'a> {
     handed: std::cell::RefCell<Vec<&'static str>>,
     /// The class each name in the file stands for, as written and in full: two checks read every name.
     pub named: std::cell::RefCell<std::collections::HashMap<usize, Option<(String, String)>>>,
+    /// With Error Prone's `-XepDisableWarningsInGeneratedCode` (`NP_EP_QUIET_GENERATED`): the checks at error level,
+    /// which still report in generated code.
+    quiet_generated: Option<Vec<String>>,
+    /// Error Prone's nullness answers, worked out once per body.
+    pub nullness: flow_nullness::Cache,
+    /// Whether the file's text names a suppressing annotation and a `Generated` one at all, so `suppressed` can skip
+    /// its walk up the tree in files that have neither.
+    spelled: (bool, bool),
+    /// Per check, whether a `@SuppressWarnings` on each node climbed so far or around it names the check, so checks
+    /// that ask at every node of a deep expression do not each climb to the root.
+    suppressions: std::cell::RefCell<std::collections::HashMap<String, std::collections::HashMap<usize, bool>>>,
+    /// How many tokens each node asked about holds, and whether it is a constant expression: IdentityBinaryExpression
+    /// asks about both sides of every operator of a chain.
+    pub token_counts: std::cell::RefCell<std::collections::HashMap<usize, usize>>,
+    pub constant_nodes: std::cell::RefCell<std::collections::HashMap<usize, bool>>,
+    /// The file's local declarations by name, built once: checks ask for the symbol of many names.
+    scopes: crate::java::javac::locals::Scopes<'a>,
 }
 
-impl Context<'_> {
+impl<'a> Context<'a> {
+    /// The local variables and pattern variables of the whole file, shared by every check.
+    pub fn scopes(&self) -> &crate::java::javac::locals::Scopes<'a> {
+        &self.scopes
+    }
+
     /// Reports at a byte offset. The column is javac's: UTF-16 units, a tab moves to the next multiple of eight.
     pub fn report(&self, check: &'static str, matched: Node, offset: usize, message: &str) {
         if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) {
@@ -400,6 +452,11 @@ impl Context<'_> {
         if self.suppressed(check, node) || self.skipped(check) || self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) {
             return;
         }
+        self.hand_back_unchecked(check);
+    }
+    fn hand_back_unchecked(&self, check: &str) {
+        let known = CHECKS.iter().chain(FILE_CHECKS.iter()).flat_map(|(names, _)| names.iter()).find(|name| **name == check);
+        let Some(check) = known.copied() else { return };
         let mut handed = self.handed.borrow_mut();
         if !handed.contains(&check) {
             handed.push(check);
@@ -421,6 +478,14 @@ impl Context<'_> {
         if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) || self.skipped(check) {
             return;
         }
+        if self.quiet_in_generated(check) {
+            if generated::whole_file(self) {
+                return;
+            }
+            if generated::around_offset(self, offset) {
+                self.hand_back(check, self.file.tree.root_node());
+            }
+        }
         let (line, column) = self.line_column(offset);
         self.out.borrow_mut().push(Finding {
             file: self.file.path.clone(),
@@ -434,7 +499,19 @@ impl Context<'_> {
                 .contains(&check)
                 .then(|| self.class_annotations(offset))
                 .filter(|names| !names.is_empty()),
+            end: None,
         });
+    }
+    /// Reports without a position, as Error Prone does for a tree javac made up: line and column 0 stand for none.
+    pub fn report_unplaced(&self, check: &'static str, message: &str) {
+        if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == check)) || self.skipped(check) {
+            return;
+        }
+        if self.quiet_in_generated(check) && generated::whole_file(self) {
+            return;
+        }
+        let message = format!("[{check}] {message}");
+        self.out.borrow_mut().push(Finding { file: self.file.path.clone(), line: 0, column: 0, rule: check.to_string(), message, symbol: None, priority: None, arguments: None, end: None });
     }
     /// The annotations of the classes around an offset, innermost class first, each followed by the annotations on its
     /// own declaration, the way Error Prone's runner lists them: full names, without `java.lang.annotation`.
@@ -445,7 +522,7 @@ impl Context<'_> {
             if CLASS_KINDS.contains(&node.kind()) {
                 self.add_annotations(self.resolver.annotation_names(node), &mut names);
             }
-            current = node.parent();
+            current = node.up();
         }
         names
     }
@@ -463,21 +540,49 @@ impl Context<'_> {
     pub fn test_only(&self) -> bool {
         self.resolver.index.test_only
     }
+    /// Whether Error Prone drops the check's findings in generated code: below error level, with the option on.
+    fn quiet_in_generated(&self, check: &str) -> bool {
+        self.quiet_generated.as_ref().is_some_and(|errors| !errors.iter().any(|name| name == check))
+    }
     fn skipped(&self, check: &str) -> bool {
         self.test_only() && NOT_ON_TEST_ONLY.contains(&check)
     }
-    /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all".
+    /// Whether the node or a declaration around it carries `@SuppressWarnings` with the check's name or "all", or
+    /// the check is quiet in generated code and the node is in some.
     pub fn suppressed(&self, check: &str, node: Node) -> bool {
+        if self.spelled.1 && self.quiet_in_generated(check) {
+            match generated::within(self, node) {
+                generated::Marked::Yes => return true,
+                generated::Marked::Unsure => self.hand_back_unchecked(check),
+                generated::Marked::No => {}
+            }
+        }
+        if !self.spelled.0 {
+            return false;
+        }
+        let mut answers = self.suppressions.borrow_mut();
+        let known = answers.entry(check.to_string()).or_default();
+        let mut climbed = Vec::new();
         let mut current = Some(node);
+        let mut found = false;
         while let Some(at) = current {
+            if let Some(answer) = known.get(&at.id()) {
+                found = *answer;
+                break;
+            }
+            climbed.push(at.id());
             if DECLARATIONS.contains(&at.kind()) && self.suppress_strings(at).iter().any(|name| name == check || name == "all" || ALT_NAMES.contains(&(check, name.as_str()))) {
-                return true;
+                found = true;
+                break;
             }
             current = parent(at);
         }
-        false
+        for id in climbed {
+            known.insert(id, found);
+        }
+        found
     }
-    fn suppress_strings(&self, declaration: Node) -> Vec<String> {
+    pub(super) fn suppress_strings(&self, declaration: Node) -> Vec<String> {
         let mut names = Vec::new();
         let Some(modifiers) = crate::java::helpers::modifiers(declaration) else { return names };
         for annotation in children(modifiers) {
@@ -525,6 +630,16 @@ pub const DECLARATIONS: &[&str] = &[
 ];
 
 type Check = fn(&Context, Node);
+
+/// Every name a check of the engine reports under, the main name of each check first.
+pub fn check_names() -> impl Iterator<Item = &'static str> {
+    CHECKS.iter().chain(FILE_CHECKS).flat_map(|(names, _)| names.iter().copied())
+}
+
+/// The names of each check, its main name first.
+pub fn checks() -> impl Iterator<Item = &'static [&'static str]> {
+    CHECKS.iter().chain(FILE_CHECKS).map(|(names, _)| *names)
+}
 
 /// Each check with the names it reports under: a run that selects checks skips the others.
 const CHECKS: &[(&[&str], Check)] = &[
@@ -595,6 +710,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["FutureReturnValueIgnored"], futures::future_return_value_ignored),
     (&["ImmutableEnumChecker"], immutable::immutable_enum_checker),
     (&["ImmutableAnnotationChecker"], immutable::entry::immutable_annotation_checker),
+    (&["Immutable"], immutable::checker::immutable_checker),
     (&["TypeParameterNaming"], names::type_parameter_naming),
     (&["WildcardImport"], names::wildcard_import),
     (&["SameNameButDifferent"], names::same_name_but_different),
@@ -627,6 +743,7 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["ImpossibleNullComparison"], nullcompare::impossible_null_comparison),
     (&["NullAway"], nullaway::null_away),
     (&["RequireExplicitNullMarking"], nullaway::marking::require_explicit_null_marking),
+    (&["JSpecifyUnrecognizedAnnotationLocation"], nullaway::locations::unrecognized_annotation_location),
     (&["BanClassLoader"], ban::ban_class_loader),
     (&["BanJNDI"], ban::ban_jndi),
     (&["SystemExitOutsideMain"], ban::system_exit_outside_main),
@@ -684,6 +801,8 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["LongDoubleConversion"], numeric::long_double_conversion),
     (&["NarrowCalculation"], numeric::narrow_calculation),
     (&["BoxedPrimitiveEquality"], equality::boxed_primitive_equality),
+    (&["OptionalEquality"], equality::optional_equality),
+    (&["EqualsBrokenForNull"], equals_broken_for_null::equals_broken_for_null),
     (&["ExplicitArrayForVarargs"], varargs::explicit_array_for_varargs),
     (&["BoxingComparator"], varargs::boxing_comparator),
     (&["MixedArrayDimensions"], arrays::mixed_array_dimensions),
@@ -1062,6 +1181,10 @@ const CHECKS: &[(&[&str], Check)] = &[
     (&["BinderIdentityRestoredDangerously"], binder_identity::binder_identity_restored_dangerously),
     (&["ParcelableCreator"], parcelable_creator::parcelable_creator),
     (&["RectIntersectReturnValueIgnored"], rect_intersect::rect_intersect_return_value_ignored),
+    (&["AutoValueBoxedValues"], auto_value_boxed::auto_value_boxed_values),
+    (&["MislabeledAndroidString"], android_strings::mislabeled_android_string),
+    (&["BundleDeserializationCast"], bundle_cast::bundle_deserialization_cast),
+    (&["MisformattedTestData"], misformatted_test_data::misformatted_test_data),
     (&["FloggerArgumentToString"], flogger_args::flogger_argument_to_string),
 ];
 
@@ -1070,6 +1193,7 @@ const CHECKS: &[(&[&str], Check)] = &[
 const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["FloggerRequiredModifiers"], flogger_modifiers::flogger_required_modifiers),
     (&["DeeplyNested"], deep::deeply_nested),
+    (&["InlineMeInliner"], inliner::inline_me_inliner),
     (&["StronglyTypeByteString"], strong_byte_string::strongly_type_byte_string),
     (&["UnnecessaryBoxedVariable"], boxed::unnecessary_boxed_variable),
     (&["UnusedMethod"], unused_methods::unused_method),
@@ -1104,6 +1228,7 @@ const FILE_CHECKS: &[(&[&str], Check)] = &[
     (&["MustBeClosedChecker", "MustBeClosed"], must_be_closed::must_be_closed),
     (&["GuardedBy"], guarded_by::guarded_by),
     (&["RedundantNullCheck"], redundant_null_check::redundant_null_check),
+    (&["UnsafeWildcard"], unsafe_wildcard::unsafe_wildcard),
     (&["NullArgumentForNonNullParameter"], null_argument::null_argument),
     (&["ReferenceEquality"], operators::reference_equality_file),
 ];
@@ -1116,11 +1241,20 @@ const NOT_ON_TEST_ONLY: &[&str] = &[
 ];
 
 /// Checks Error Prone runs only when the project turns them on (they are silent at their default suggestion level):
-/// the engine runs them only when `NP_EP_ONLY` names them.
-const ONLY_WHEN_SELECTED: &[&str] = &["RequireExplicitNullMarking"];
+/// the engine runs them only when `--errorprone-only` or `--rules` names them.
+const ONLY_WHEN_SELECTED: &[&str] = &["JSpecifyUnrecognizedAnnotationLocation", "RequireExplicitNullMarking"];
 
 /// Other names a check answers to in `@SuppressWarnings` (`altNames`), for the checks ported with theirs.
-const ALT_NAMES: &[(&str, &str)] = &[("MissingFail", "missing-fail"), ("FallThrough", "fallthrough"), ("Finally", "finally"), ("StaticQualifiedUsingExpression", "static")];
+const ALT_NAMES: &[(&str, &str)] = &[
+    ("MissingFail", "missing-fail"),
+    ("FallThrough", "fallthrough"),
+    ("Finally", "finally"),
+    ("StaticQualifiedUsingExpression", "static"),
+    ("CheckReturnValue", "ResultOfMethodCallIgnored"),
+    ("CheckReturnValue", "ReturnValueIgnored"),
+    ("ReturnValueIgnored", "ResultOfMethodCallIgnored"),
+    ("ReturnValueIgnored", "CheckReturnValue"),
+];
 
 pub struct ErrorProne;
 
@@ -1133,6 +1267,8 @@ const HAND_BACK: &str = "_HandBack";
 /// The row for a place where Lombok rewrites written code in a way the engine does not model (`lombok_rewrites`):
 /// Error Prone has to check that file.
 const LOMBOK_REWRITE: &str = "_LombokRewrite";
+/// The row that lists, for a file, the checks Error Prone crashes on there (`lombok_crashes`).
+const CRASH: &str = "_Crash";
 /// Checks whose findings nitpicker drops inside classes with certain annotations; their rows carry the annotations.
 const CLASS_EXEMPTED: &[&str] = &["IdentifierName", "PrivateConstructorForUtilityClass"];
 const CLASS_KINDS: &[&str] = &[
@@ -1176,23 +1312,23 @@ impl FileRule for ErrorProne {
     }
     fn check_in(&self, file: &SourceFile, project: &Project, out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
-        let selected: Option<Vec<String>> = std::env::var("NP_EP_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_ErrorProne");
         Self::check_selected(file, project, selected.as_deref(), out);
     }
 }
 
 impl ErrorProne {
     fn check_selected(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>) {
-        Self::check_timed(file, project, selected, out, std::env::var_os("NP_EP_PROFILE").is_some());
+        Self::check_timed(file, project, selected, out, crate::engine::settings::debugging("errorprone-profile"));
     }
 
     /// `profiling` times every check on every node and adds it to the run's table, printed by `finish`.
     fn check_timed(file: &SourceFile, project: &JavaProject, selected: Option<&[String]>, out: &mut Vec<Finding>, profiling: bool) {
-        if under_any(&file.path, &paths_of("NP_EP_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--errorprone-context-roots")) {
             return;
         }
         let scope = &FileScope::of(file);
-        let audited = paths_of("NP_EP_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--errorprone-audit-classes");
         if !audited.is_empty() {
             out.extend(processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -1200,7 +1336,7 @@ impl ErrorProne {
         let _parents = ParentTable::of(file.tree.root_node());
         let mut line_starts = vec![0];
         line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()) };
+        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()) };
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
@@ -1221,6 +1357,7 @@ impl ErrorProne {
                 }
             }
         });
+        flow_nullness::dump(&context, file.tree.root_node());
         let mut file_spent = Vec::new();
         for (names, check) in FILE_CHECKS.iter().filter(|(names, _)| wanted(names)) {
             let started = std::time::Instant::now();
@@ -1236,7 +1373,12 @@ impl ErrorProne {
         let moved = if project.index.lombok { lombok_rewrites::moved_initializers(&context, file.tree.root_node()) } else { Vec::new() };
         let moved: Vec<((usize, usize), (usize, usize))> = moved.into_iter().map(|(from, to)| (context.line_column(from), context.line_column(to))).collect();
         let places: Vec<(usize, usize)> = rewrites.iter().map(|rewrite| context.line_column(rewrite.at)).collect();
+        let may_report_answer = crate::engine::settings::text("--errorprone-may-report").map(|asked| {
+            let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
+            may_report::may_report(&asked, &context)
+        });
         let handed = context.handed.take();
+        let crashed = lombok_crashes::crashes(&context, file.tree.root_node());
         let mut found = context.out.into_inner();
         found.retain(|finding| !moved.iter().any(|(from, to)| (finding.line, finding.column) >= *from && (finding.line, finding.column) < *to));
         for (rewrite, (line, column)) in rewrites.into_iter().zip(places) {
@@ -1248,7 +1390,7 @@ impl ErrorProne {
                 message: rewrite.feature.to_string(),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
         if twice_analyzed(file) {
@@ -1264,12 +1406,13 @@ impl ErrorProne {
                 message: handed.join(","),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
-        if let Ok(asked) = std::env::var("NP_EP_MAY_REPORT") {
-            let asked: Vec<&str> = asked.split(',').filter(|name| !name.is_empty()).collect();
-            let found = may_report::may_report(&asked, file, &project.index);
+        if !crashed.is_empty() {
+            out.push(Finding { file: file.path.clone(), line: 1, column: 1, rule: CRASH.to_string(), message: crashed.join(","), symbol: None, priority: None, arguments: None, end: None });
+        }
+        if let Some(found) = may_report_answer {
             out.push(Finding {
                 file: file.path.clone(),
                 line: 1,
@@ -1278,7 +1421,7 @@ impl ErrorProne {
                 message: found.join(","),
                 symbol: None,
                 priority: None,
-                arguments: None,
+                arguments: None, end: None,
             });
         }
     }
@@ -1286,3 +1429,5 @@ impl ErrorProne {
 
 #[cfg(test)]
 mod selection_tests;
+#[cfg(test)]
+mod scopes_tests;

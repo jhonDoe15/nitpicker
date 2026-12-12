@@ -1,0 +1,1 @@
+const second = items.filter((item) => item.paid)[1];

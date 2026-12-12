@@ -1,0 +1,6 @@
+id: imported-create
+language: typescript
+message: "calls create of axios"
+match:
+  kind: CallExpression
+  imports: { module: axios, name: create }

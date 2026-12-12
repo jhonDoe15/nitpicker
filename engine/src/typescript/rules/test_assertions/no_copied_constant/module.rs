@@ -1,5 +1,6 @@
 //! The exported constants, the exported names and the re-exports of one module, read once per run.
-use crate::typescript::{EXTENSIONS, with_parsed};
+use crate::typescript::EXTENSIONS;
+use crate::typescript::resolve::with_side_parsed;
 use super::extract::read;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -99,12 +100,8 @@ fn load(file: &Path) -> Module {
     let extension = file.extension().and_then(|extension| extension.to_str());
     let known = extension.is_some_and(|extension| EXTENSIONS.contains(&extension));
     let Some(text) = known.then(|| std::fs::read_to_string(file).ok()).flatten() else { return Module::default() };
-    with_parsed(&path, &text, |parsed| {
-        if parsed.panicked || !parsed.errors.is_empty() {
-            return Module { unparsed: true, ..Module::default() };
-        }
-        read(parsed.program, is_javascript(&path))
-    })
+    let read = with_side_parsed(&path, &text, |parsed| read(parsed.program, is_javascript(&path)));
+    read.unwrap_or(Module { unparsed: true, ..Module::default() })
 }
 
 fn weight(module: &Module) -> usize {

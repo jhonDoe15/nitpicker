@@ -1,0 +1,1 @@
+writeFileSync(path.join(tmpdir(), '.babelrc'), JSON.stringify({ extends: './base' }));

@@ -1,8 +1,10 @@
 //! Checkstyle MagicNumber as nitpicker configures it:
 //! ignoreHashCodeMethod, ignoreAnnotation, default ignoreNumbers (-1, 0, 1, 2) and waiver tokens.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{has_modifier, in_interface_or_annotation, report};
-use crate::engine::source::{SourceFile, walk};
+use crate::engine::source::{SourceFile, climb, walk};
+use std::collections::HashMap;
 use crate::engine::{FileRule, finding::Finding};
 use tree_sitter::Node;
 
@@ -46,7 +48,7 @@ fn value(text: &str) -> Option<f64> {
 }
 
 fn unary_sign<'t>(file: &SourceFile, literal: Node<'t>) -> Option<(Node<'t>, &'static str)> {
-    let parent = literal.parent()?;
+    let parent = literal.up()?;
     if parent.kind() != "unary_expression" {
         return None;
     }
@@ -68,28 +70,24 @@ fn ignored(file: &SourceFile, literal: Node) -> bool {
     [-1.0, 0.0, 1.0, 2.0].contains(&number)
 }
 
-fn in_hash_code(file: &SourceFile, literal: Node) -> bool {
-    let mut current = literal.parent();
-    while let Some(node) = current {
-        if node.kind() == "method_declaration" {
-            let name = node.field("name").map(|n| file.text_of(n));
-            let empty = node.field("parameters").is_some_and(|p| p.named_child_count() == 0);
-            return name == Some("hashCode") && empty;
+fn in_hash_code<'t>(file: &SourceFile, memo: &mut Memo<'t, bool>, literal: Node<'t>) -> bool {
+    climb(memo, literal, |node| match node.up() {
+        None => Ok(false),
+        Some(method) if method.kind() == "method_declaration" => {
+            let name = method.field("name").map(|n| file.text_of(n));
+            let empty = method.field("parameters").is_some_and(|p| p.named_child_count() == 0);
+            Ok(name == Some("hashCode") && empty)
         }
-        current = node.parent();
-    }
-    false
+        Some(parent) => Err(parent),
+    })
 }
 
-fn in_annotation(literal: Node) -> bool {
-    let mut current = literal.parent();
-    while let Some(node) = current {
-        if matches!(node.kind(), "annotation" | "annotation_type_element_declaration") {
-            return true;
-        }
-        current = node.parent();
-    }
-    false
+fn in_annotation<'t>(memo: &mut Memo<'t, bool>, literal: Node<'t>) -> bool {
+    climb(memo, literal, |node| match node.up() {
+        None => Ok(false),
+        Some(parent) if matches!(parent.kind(), "annotation" | "annotation_type_element_declaration") => Ok(true),
+        Some(parent) => Err(parent),
+    })
 }
 
 /// Whether stepping from `child` up to `parent` crosses a Checkstyle token outside the waiver list.
@@ -111,35 +109,35 @@ fn waived_step(file: &SourceFile, child: Node, parent: Node) -> bool {
     }
 }
 
+#[derive(Clone, Copy)]
 enum Holder {
     None,
     Constant,
     Magic,
 }
 
-fn holder(file: &SourceFile, literal: Node) -> Holder {
-    let mut waived = true;
-    let mut child = literal;
-    while let Some(parent) = child.parent() {
+type Memo<'t, T> = HashMap<Node<'t>, T>;
+
+/// What holds a literal, climbing from each node with whether every step so far crossed only waived tokens.
+fn holder<'t>(file: &SourceFile, memo: &mut HashMap<(Node<'t>, bool), Holder>, literal: Node<'t>) -> Holder {
+    climb(memo, (literal, true), |(child, waived)| {
+        let Some(parent) = child.up() else { return Ok(Holder::None) };
         match parent.kind() {
-            "enum_constant" => return if waived { Holder::Constant } else { Holder::Magic },
+            "enum_constant" => Ok(if waived { Holder::Constant } else { Holder::Magic }),
             "field_declaration" | "constant_declaration" | "local_variable_declaration" => {
                 if child.kind() != "variable_declarator" {
-                    return Holder::None;
+                    return Ok(Holder::None);
                 }
                 let constant = in_interface_or_annotation(parent) || has_modifier(parent, "final");
-                return match (constant, waived) {
+                Ok(match (constant, waived) {
                     (false, _) => Holder::None,
                     (true, true) => Holder::Constant,
                     (true, false) => Holder::Magic,
-                };
+                })
             }
-            _ => {}
+            _ => Err((parent, waived && waived_step(file, child, parent))),
         }
-        waived = waived && waived_step(file, child, parent);
-        child = parent;
-    }
-    Holder::None
+    })
 }
 
 impl FileRule for MagicNumber {
@@ -147,11 +145,12 @@ impl FileRule for MagicNumber {
         "MagicNumber"
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
+        let (mut annotations, mut hash_codes, mut holders) = (HashMap::new(), HashMap::new(), HashMap::new());
         walk(file.tree.root_node(), |node| {
-            if !LITERALS.contains(&node.kind()) || in_annotation(node) || ignored(file, node) || in_hash_code(file, node) {
+            if !LITERALS.contains(&node.kind()) || in_annotation(&mut annotations, node) || ignored(file, node) || in_hash_code(file, &mut hash_codes, node) {
                 return;
             }
-            if matches!(holder(file, node), Holder::Constant) {
+            if matches!(holder(file, &mut holders, node), Holder::Constant) {
                 return;
             }
             let (at, sign) = unary_sign(file, node).unwrap_or((node, ""));

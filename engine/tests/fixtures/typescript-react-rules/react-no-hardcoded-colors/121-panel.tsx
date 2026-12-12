@@ -1,0 +1,1 @@
+const icon = <svg fill='red' />;

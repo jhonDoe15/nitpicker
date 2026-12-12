@@ -1,0 +1,1 @@
+export function make(z3, qs) { return qs.map((q) => { const solver = new z3.Solver(); return solver; }); }

@@ -10,7 +10,7 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
     std::fs::create_dir_all(&pkg).expect("temp fixture dir");
     std::fs::write(pkg.join("V.java"), source).expect("write fixture");
     let out = dir.join("report.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)

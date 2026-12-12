@@ -1,0 +1,1 @@
+export const name = request.headers.get("X-Forwarded-Host")?.split(":")[0];

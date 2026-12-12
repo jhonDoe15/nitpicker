@@ -4,7 +4,7 @@ import {
   GRADLE_PRESETS,
   PROJECT_TOOL_CONFIGS,
   styleToolsOf,
-} from '../../languages/java/adapters/gradle-presets.mts';
+} from '../../languages/java/catalog/gradle-presets.mts';
 import { configError, DRIVE_LETTER, GLOB_CHARACTER, PARENT_SEGMENT } from '../../shared/config.mts';
 import { isPlainObject } from './views/config-views.mts';
 import { textOf, textsOf } from '../../shared/values/readers.mts';
@@ -20,15 +20,17 @@ type EngineSetting = {
 
 type ToolSettingKeys = ReadonlyMap<string, readonly string[]>;
 
+const PRECEDENCE = 'precedence';
+
 const TOOL_SETTING_KEYS: ToolSettingKeys = new Map([
-  ['prettier', ['precedence']],
-  ['jscpd', ['precedence']],
-  ['stryker', ['precedence']],
-  ['knip', ['precedence']],
-  ['dependency-cruiser', ['precedence']],
-  ['eslint', ['engine', 'precedence']],
-  ['typescript', ['engine', 'project', 'precedence']],
-  ['tests', ['runner', 'timeouts', 'precedence']],
+  ['prettier', [PRECEDENCE]],
+  ['jscpd', [PRECEDENCE]],
+  ['stryker', [PRECEDENCE]],
+  ['knip', [PRECEDENCE]],
+  ['dependency-cruiser', [PRECEDENCE]],
+  ['eslint', ['engine', PRECEDENCE]],
+  ['typescript', ['engine', 'compiler', 'project', PRECEDENCE]],
+  ['tests', ['runner', 'timeouts', PRECEDENCE]],
 ]);
 const ENGINES = new Map<string, EngineSetting>([
   [
@@ -58,7 +60,13 @@ const ENGINES = new Map<string, EngineSetting>([
     },
   ],
 ]);
-const PRECEDENCE_KEYS = ['precedence'];
+export const TYPESCRIPT_COMPILER = {
+  values: ['tsgo', 'tsrs'],
+  meaning:
+    '"tsgo" runs TypeScript 7 (the default); "tsrs" runs tsrs, a Rust port of TypeScript 7 ' +
+    'that answers like the TypeScript version it pins and must be installed next to nitpicker',
+};
+const PRECEDENCE_KEYS = [PRECEDENCE];
 const NITPICKER_FIRST_REJECTED = new Map([
   [
     'ktlint',
@@ -86,6 +94,9 @@ export const ORDERED_PRECEDENCE_TOOLS = [
 export const PRECEDENCE_LAYERS = ['project', 'nitpicker'];
 
 export function toolSettingKeysOf(preset: string | undefined): ToolSettingKeys {
+  if (preset === 'rust') {
+    return new Map();
+  }
   const isGradle = preset !== undefined && GRADLE_PRESETS.includes(preset);
   if (isGradle || preset === 'python' || preset === 'go') {
     const names = [
@@ -129,12 +140,12 @@ function validateToolSettings(
   }
   if (ENGINES.has(name)) {
     validateEngineSettings(name, settings);
-    if (settings['precedence'] === undefined) {
+    if (!Object.hasOwn(settings, PRECEDENCE)) {
       return;
     }
   }
-  validatePrecedence(settings['precedence'], name);
-  validatePrecedenceOrder(settings['precedence'], name);
+  validatePrecedence(settings[PRECEDENCE], name);
+  validatePrecedenceOrder(settings[PRECEDENCE], name);
 }
 
 export function engineOf(tool: string): EngineSetting | undefined {
@@ -150,10 +161,11 @@ function validateEngineSettings(name: string, settings: Record<string, unknown>)
   if (name === 'tests' && settings['timeouts'] !== undefined) {
     validateTestTimeouts(settings['timeouts']);
   }
-  if (name === 'tests' && settings['precedence'] !== undefined) {
-    validatePrecedence(settings['precedence'], name);
+  if (name === 'tests' && Object.hasOwn(settings, PRECEDENCE)) {
+    validatePrecedence(settings[PRECEDENCE], name);
   }
   if (name === 'typescript') {
+    validateTypeScriptCompiler(settings['compiler']);
     validateTypeScriptProject(settings['project']);
     validateTypeScriptPrecedence(settings);
   }
@@ -194,13 +206,21 @@ function validatePrecedence(precedence: unknown, name: string): void {
 }
 
 function validateTypeScriptPrecedence(settings: Record<string, unknown>): void {
-  if (settings['precedence'] === undefined) {
+  if (!Object.hasOwn(settings, PRECEDENCE)) {
     return;
   }
-  validatePrecedence(settings['precedence'], 'typescript');
+  validatePrecedence(settings[PRECEDENCE], 'typescript');
   if (settings['project'] !== undefined) {
     throw configError(
       '"tools.typescript.precedence" cannot be combined with "tools.typescript.project": the selected config already keeps its own compiler options and nitpicker adds no strict flags to it',
+    );
+  }
+}
+
+function validateTypeScriptCompiler(compiler: unknown): void {
+  if (compiler !== undefined && !TYPESCRIPT_COMPILER.values.includes(textOf(compiler))) {
+    throw configError(
+      `"tools.typescript.compiler" must be ${choiceList(TYPESCRIPT_COMPILER.values)}. ${TYPESCRIPT_COMPILER.meaning}`,
     );
   }
 }

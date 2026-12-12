@@ -1,0 +1,4 @@
+id: bad-yaml
+language: typescript
+message: "unclosed
+match: { kind: Identifier }

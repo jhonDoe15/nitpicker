@@ -1,0 +1,1 @@
+const items = [] as string[]; export function add(x) { items.push(x); }

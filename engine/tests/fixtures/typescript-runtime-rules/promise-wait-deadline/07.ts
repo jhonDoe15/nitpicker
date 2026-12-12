@@ -1,0 +1,1 @@
+export function read(res) { return new Promise((resolve) => { res.on("end", resolve); }); }

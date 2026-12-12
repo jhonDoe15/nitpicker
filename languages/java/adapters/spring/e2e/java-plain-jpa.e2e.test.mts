@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { fieldOf, listOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import { readPmdReport } from '../../reporting/sarif/engine/pmd-engine-findings.mts';
 import { readSarifReport } from '../../reporting/sarif/sarif-reports.mts';

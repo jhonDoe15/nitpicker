@@ -1,0 +1,1 @@
+export const set = Deno.env.get("API_URL") !== undefined;

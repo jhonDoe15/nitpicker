@@ -9,4 +9,5 @@ export const RULE_BACKED_MEASURE_FILES = [
   `${MEASURES}/routes/route-auth.mjs`,
   `${MEASURES}/routes/route-evidence.mjs`,
   `${MEASURES}/parsing/lazy-measure.mjs`,
+  `${MEASURES}/spacing/blank-line-votes.mjs`,
 ];

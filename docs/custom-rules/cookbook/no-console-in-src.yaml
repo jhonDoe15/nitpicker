@@ -1,0 +1,14 @@
+id: no-console-in-src
+language: typescript
+message: 'console.$METHOD is left in production code; use the logger.'
+severity: warning
+files:
+  include: ['src/**']
+  exclude: ['**/*.test.ts', '**/*.spec.ts']
+match:
+  pattern: console.$METHOD($$$ARGS)
+examples:
+  invalid:
+    - "export function save(order: { id: string }) {\n  /*^*/console.log('saving', order.id);\n}"
+  valid:
+    - "import { logger } from './logger';\nlogger.info('saving');"

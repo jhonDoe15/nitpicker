@@ -1,0 +1,1 @@
+const formats = new Map<string, Intl.NumberFormat>(); export function money(key: string) { let format = formats.get(key); if (!format) { format = new Intl.NumberFormat("en"); formats.set(key, format); } return format; }

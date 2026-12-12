@@ -1,0 +1,1 @@
+export function has(text: string, flags: string) { const word = new RegExp("\\w+", flags); return word.test(text) && word.test(text); }

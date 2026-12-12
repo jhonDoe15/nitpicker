@@ -1,5 +1,6 @@
 //! `no-orm-query-logging`: ORM options that log every SQL query (`logging`, `logQueryParameters`, `debug`,
 //! Prisma `log`, Drizzle `logger`), and Sequelize set up without `logging: false`, which logs by default.
+use super::fixes;
 use super::modules::{Family, ModuleScope, callee_label, constructed_name};
 use super::options::{
     array_texts, factory_call, has_key, has_opaque_spread, is_condition, is_env_read, is_orm_options, is_switched_on, is_unconditional_function, object_of,
@@ -8,6 +9,7 @@ use super::options::{
 use crate::typescript::rules::Context;
 use crate::typescript::rules::security_values::leaves::leaf_values;
 use crate::typescript::rules::security_values::{call_name, is_text, is_true, resolved_value, string_value};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 
@@ -158,9 +160,15 @@ pub fn check(context: &mut Context) {
             "NewExpression" | "CallExpression" => construction_form(&scope, node),
             _ => None,
         };
-        found.extend(form.map(|form| (node.start(), node.end(), form)));
+        let Some(form) = form else { continue };
+        let fix = match node.kind() {
+            "Property" => fixes::property_fix(context, &scope, node),
+            "ObjectExpression" => fixes::factory_fix(context, &scope, node),
+            _ => fixes::construction_fix(context, &scope, node),
+        };
+        found.push((node.start(), node.end(), form, Fixes::suggestion("quiet", fix)));
     }
-    for (start, end, form) in found {
-        context.report_range(RULE, start, Some(end), format!("`{form}` {MESSAGE}"));
+    for (start, end, form, offered) in found {
+        context.report_fixing(RULE, (start, Some(end)), format!("`{form}` {MESSAGE}"), &offered);
     }
 }

@@ -294,10 +294,21 @@ pub struct Detail {
     /// Full names of the type annotations a class file writes directly on the result type, all of them, not only the
     /// nullable ones; empty for a source method. `errorprone::null_check_gate` reads them next to `annotations`.
     pub result_marks: Vec<String>,
+    /// The positions of the type parameters of the method that carry `@ImmutableTypeParameter`; from a source file,
+    /// any annotation of that simple name.
+    pub immutable_type_parameters: Vec<u8>,
+    /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
+    /// or a parameter type. javac reads those only from JDK 22 on.
+    pub nullness_marks: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.
 pub const NONNULL_MAYBE: &str = "javax.annotation.Nonnull#maybe";
+
+/// Stand in `ClassInfo::class_annotations` of an annotation type for a JSR-305 `@TypeQualifierDefault` that lists
+/// `PARAMETER` or `METHOD`: the annotation then marks the parameters or the results of what it is put on.
+pub const DEFAULT_PARAMETERS: &str = "javax.annotation.meta.TypeQualifierDefault#PARAMETER";
+pub const DEFAULT_RESULTS: &str = "javax.annotation.meta.TypeQualifierDefault#METHOD";
 
 /// Where an annotation type may be used, as bits of `ClassInfo::targets`, from its `@Target`.
 pub mod target {
@@ -364,10 +375,29 @@ pub struct ClassInfo {
     pub class_annotations: Vec<String>,
     /// The reason a `@DoNotMock` on the class gives: its value, or the annotation's default.
     pub do_not_mock: Option<String>,
+    /// From a class file: a nullness type annotation on a type parameter of the class or a bound of one.
+    pub nullness_bounds: bool,
     /// For a class read from a class file: whether it has an enclosing instance.
     pub outer_instance: Option<bool>,
     /// For a class read from a class file: its private members, which a `@GuardedBy` string may still name.
     pub hidden: Vec<Hidden>,
+    /// The declared types of the fields and the results of the methods that hold a bounded wildcard, with it kept.
+    pub bounded_members: Vec<BoundedMember>,
+}
+
+/// A field (no parameters) or method (its erased parameters) whose declared type holds a bounded wildcard, kept.
+#[derive(Clone, Debug)]
+pub struct BoundedMember {
+    pub name: String,
+    pub parameters: Option<Vec<Type>>,
+    pub kind: Type,
+}
+
+impl ClassInfo {
+    /// The declared type of a field, or the result of a method, with its bounded wildcards kept.
+    pub fn bounded_member(&self, name: &str, parameters: Option<&[Type]>) -> Option<&Type> {
+        self.bounded_members.iter().find(|member| member.name == name && member.parameters.as_deref() == parameters).map(|member| &member.kind)
+    }
 }
 
 /// A private field or method of a class file.

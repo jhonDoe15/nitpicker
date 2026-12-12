@@ -1,0 +1,1 @@
+const msg = { id: `msg-${Date.now()}` };

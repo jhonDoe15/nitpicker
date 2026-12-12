@@ -1,4 +1,13 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  SQL_STRING_FORMATTING,
+  TLS_VERIFICATION_OFF,
+  WEAK_HMAC,
+  HTTP_WITHOUT_TIMEOUT,
+  CLIENT_WITHOUT_TIMEOUT,
+  UNSAFE_DESERIALIZATION,
+  PERMISSION_NAME_WITHOUT_APP_LABEL,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 import type { Libraries } from '../../libraries/typed/library-types.mts';
@@ -117,20 +126,20 @@ function loadingAdvice(subject = ''): Loading {
 export const RULES_SECURITY_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['sql-string-formatting'],
+    rules: [SQL_STRING_FORMATTING],
     describe: (subject) => `\`${subject}\` runs a query built by formatting a string`,
     allowed: sqlAllowed,
   },
   {
     tool: RULES_TOOL,
-    rules: ['tls-verification-off'],
+    rules: [TLS_VERIFICATION_OFF],
     describe: (subject) =>
       `\`${subject}\` turns off TLS certificate verification, or lets the environment turn it off`,
     allowed: TLS_ALLOWED,
   },
   {
     tool: RULES_TOOL,
-    rules: ['weak-hmac'],
+    rules: [WEAK_HMAC],
     describe: (subject) =>
       `\`${subject}\` signs with HMAC-MD5, which is no longer approved for message authentication`,
     allowed:
@@ -138,26 +147,26 @@ export const RULES_SECURITY_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['http-without-timeout'],
+    rules: [HTTP_WITHOUT_TIMEOUT],
     describe: (subject) => `\`${subject}\` can wait forever: it has no timeout`,
     allowed: TIMEOUT_ALLOWED,
   },
   {
     tool: RULES_TOOL,
-    rules: ['client-without-timeout'],
+    rules: [CLIENT_WITHOUT_TIMEOUT],
     describe: (subject) =>
       `\`${subject}\` has no statement timeout, so a stuck query holds the request and its database connection for good`,
     allowed: CLIENT_TIMEOUT_ALLOWED,
   },
   {
     tool: RULES_TOOL,
-    rules: ['unsafe-deserialization'],
+    rules: [UNSAFE_DESERIALIZATION],
     describe: (subject) => `\`${subject}\` ${loadingAdvice(subject)[1]}`,
     allowed: (subject) => loadingAdvice(subject)[2],
   },
   {
     tool: RULES_TOOL,
-    rules: ['permission-name-without-app-label'],
+    rules: [PERMISSION_NAME_WITHOUT_APP_LABEL],
     describe: (subject) => {
       const { path, fields } = parseEffect(subject);
       const [owner = 'has_perm()'] = path;

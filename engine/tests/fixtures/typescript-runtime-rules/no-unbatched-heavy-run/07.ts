@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export function f(extraArgs) { return spawn('tsc', ['-p', '.', ...extraArgs]); }

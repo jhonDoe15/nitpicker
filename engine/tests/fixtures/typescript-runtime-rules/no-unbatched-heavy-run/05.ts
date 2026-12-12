@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export const f = (groups) => Promise.all(groups.map((files) => spawn('tsgolint', ['--type-aware', ...files])));

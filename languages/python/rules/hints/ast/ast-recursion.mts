@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { SELF_RECURSION } from '../../../catalog/rules/ids/ast-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const MUTUAL = ' <-> ';
@@ -11,7 +12,7 @@ function parts(subject = ''): [string, string | undefined] {
 export const RECURSION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['self-recursion'],
+    rules: [SELF_RECURSION],
     describe: (subject: string): string => {
       const [name, other] = parts(subject);
       return other === undefined

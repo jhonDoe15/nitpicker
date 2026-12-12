@@ -21,6 +21,7 @@ export type Finding = {
   classification: string;
   symbol?: string;
   location?: { line: number; column?: number; endLine?: number };
+  labels?: string[];
 };
 
 type NodeToolRun = {

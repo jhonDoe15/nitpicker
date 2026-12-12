@@ -1,0 +1,1 @@
+const results = []; for (const url of urls) { results.push(fetch(url)); } await Promise.race(results);

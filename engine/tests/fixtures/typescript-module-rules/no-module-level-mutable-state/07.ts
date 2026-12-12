@@ -1,0 +1,1 @@
+export function table() { const byId = new Map(); byId.set(1, 2); return byId; }

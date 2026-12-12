@@ -1,0 +1,335 @@
+[
+ [
+  "atomic-update-globals.ts",
+  "nitpicker/require-atomic-updates",
+  5,
+  3,
+  "Possible race condition: `process.exitCode` might be assigned based on an outdated state of `process`.",
+  5,
+  56
+ ],
+ [
+  "atomic-update-globals.ts",
+  "nitpicker/require-atomic-updates",
+  6,
+  3,
+  "Possible race condition: `module.exports` might be assigned based on an outdated state of `module`.",
+  6,
+  63
+ ],
+ [
+  "atomic-update-globals.ts",
+  "nitpicker/require-atomic-updates",
+  7,
+  3,
+  "Possible race condition: `globalThis.name` might be assigned based on an outdated state of `globalThis`.",
+  7,
+  53
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  104,
+  5,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  104,
+  18
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  110,
+  5,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  110,
+  42
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  130,
+  5,
+  "Possible race condition: `Holder.total` might be assigned based on an outdated state of `Holder`.",
+  130,
+  49
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  138,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  138,
+  35
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  142,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  142,
+  35
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  21,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  21,
+  18
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  26,
+  5,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  26,
+  27
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  33,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  33,
+  20
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  37,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  37,
+  49
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  38,
+  3,
+  "Possible race condition: `state.count` might be assigned based on an outdated state of `state`.",
+  38,
+  72
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  44,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  44,
+  16
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  49,
+  5,
+  "Possible race condition: `state.count` might be assigned based on an outdated state of `state`.",
+  49,
+  50
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  62,
+  3,
+  "Possible race condition: `counter` might be reassigned based on an outdated value of `counter`.",
+  62,
+  37
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  66,
+  3,
+  "Possible race condition: `state.items[index]` might be assigned based on an outdated state of `state`.",
+  66,
+  59
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  68,
+  3,
+  "Possible race condition: `state.nested['value']` might be assigned based on an outdated state of `state`.",
+  68,
+  62
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  72,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  72,
+  46
+ ],
+ [
+  "atomic-update-paths.ts",
+  "nitpicker/require-atomic-updates",
+  97,
+  3,
+  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
+  97,
+  16
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  103,
+  3,
+  "Possible race condition: `store.count` might be assigned based on an outdated state of `store`.",
+  103,
+  45
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  108,
+  5,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  108,
+  35
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  125,
+  3,
+  "Possible race condition: `total!` might be assigned based on an outdated state of `total`.",
+  125,
+  34
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  126,
+  3,
+  "Possible race condition: `total as number` might be assigned based on an outdated state of `total`.",
+  126,
+  45
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  13,
+  3,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  13,
+  21
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  130,
+  3,
+  "Possible race condition: `globalThis.name` might be assigned based on an outdated state of `globalThis`.",
+  130,
+  53
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  17,
+  3,
+  "Possible race condition: `cache[key]` might be assigned based on an outdated state of `cache`.",
+  17,
+  47
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  33,
+  3,
+  "Possible race condition: `count` might be reassigned based on an outdated value of `count`.",
+  33,
+  24
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  40,
+  3,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  40,
+  22
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  45,
+  5,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  45,
+  39
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  65,
+  3,
+  "Possible race condition: `[total]` might be assigned based on an outdated state of `total`.",
+  65,
+  37
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  7,
+  3,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  7,
+  24
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  72,
+  3,
+  "Possible race condition: `cache.count` might be assigned based on an outdated state of `cache`.",
+  72,
+  21
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  77,
+  3,
+  "Possible race condition: `cache.count` might be assigned based on an outdated state of `cache`.",
+  77,
+  39
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  81,
+  3,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  81,
+  25
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  82,
+  3,
+  "Possible race condition: `cache.value` might be assigned based on an outdated state of `cache`.",
+  82,
+  31
+ ],
+ [
+  "atomic-updates.ts",
+  "nitpicker/require-atomic-updates",
+  87,
+  5,
+  "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
+  87,
+  35
+ ]
+]

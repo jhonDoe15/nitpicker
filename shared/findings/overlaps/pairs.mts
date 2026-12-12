@@ -8,6 +8,7 @@ export type Overlap = {
 };
 
 const SILENT_CATCH = { tool: 'eslint-errors', rule: 'nitpicker/no-silent-catch' };
+const LOG_AND_RETHROW = { tool: 'eslint-errors', rule: 'nitpicker/no-log-and-rethrow' };
 const LINT_TOOL = 'eslint-lint';
 const CATCH_PARAMETER = 'Catch parameter';
 
@@ -27,6 +28,10 @@ export const CROSS_TOOL_OVERLAPS: readonly Overlap[] = [
   {
     primary: SILENT_CATCH,
     secondary: { tool: LINT_TOOL, rule: 'no-empty' },
+  },
+  {
+    primary: LOG_AND_RETHROW,
+    secondary: { tool: 'eslint-logging', rule: 'nitpicker/structured-catch-logging' },
   },
 ];
 

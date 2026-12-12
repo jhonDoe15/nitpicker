@@ -1,0 +1,1 @@
+const rows = load(); const unique = rows.filter((row, index) => rows.findIndex((other) => other.id === row.id) === index);

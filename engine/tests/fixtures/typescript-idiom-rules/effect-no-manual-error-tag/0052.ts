@@ -1,0 +1,1 @@
+Effect["catch"](program, (error) => error._tag === "NotFound");

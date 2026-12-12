@@ -1,0 +1,2 @@
+export function f(parts: Map<string, string[]>[]) { const all: NS.Map<string, string[]> = new NS.Map();
+  for (const part of parts) for (const [key, values] of part) all.set(key, values); return all; }

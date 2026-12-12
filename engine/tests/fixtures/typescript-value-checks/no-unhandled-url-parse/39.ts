@@ -1,0 +1,1 @@
+export function parts(texts: string[]) { return texts.map((text) => decodeURIComponent(text)); }

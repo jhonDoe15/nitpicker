@@ -1,12 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { nitpickerRules } from '../index.mts';
+import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import {
+  ENGINE_CORE_RULES,
+  ENGINE_FIX_RULES,
+  ENGINE_REACT_X_RULES,
+  ENGINE_REGEXP_RULES,
   ENGINE_TESTING_LIBRARY_RULES,
   conditionsHold,
   engineRuleName,
   engineSettings,
+  fixesOnEngine,
+  isReactXRuleOnEngine,
+  isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
+  regexpSettings,
   runsOnEngine,
 } from './engine-requests.mts';
 
@@ -30,8 +40,44 @@ describe('requests for plugin rules on the engine', () => {
     expect(isTestingLibraryRuleOnEngine('testing-library/no-wait-for-snapshot')).toBe(false);
   });
 
+  it('knows the React rules the engine has, all of them typed', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/typed/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const engineRules = [...source.matchAll(/\("(react-x\/[^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
+    );
+
+    expect([...ENGINE_REACT_X_RULES]).toEqual(engineRules);
+    expect(isReactXRuleOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+    expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(false);
+    expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);
+  });
+
+  it.each([...ENGINE_FIX_RULES])(
+    'fixes %s on the engine, a rule whose module offers fixes',
+    (ruleId) => {
+      const meta = nitpickerRules.rules[ruleId.replace('nitpicker/', '')]?.meta;
+
+      expect([
+        runsOnEngine([ruleId, 'error']),
+        meta?.fixable !== undefined || meta?.hasSuggestions === true,
+      ]).toEqual([true, true]);
+    },
+  );
+
+  it('keeps fixes in JavaScript for rules not listed', () => {
+    expect([
+      fixesOnEngine('nitpicker/no-comments'),
+      fixesOnEngine('nitpicker/no-wasted-collection-step'),
+      fixesOnEngine('nitpicker/require-http-timeout'),
+    ]).toEqual([true, false, false]);
+  });
+
   it('knows which engine rules need types', () => {
     expect(isTypedOnEngine('nitpicker/no-mutating-method-in-domain')).toBe(true);
+    expect(isTypedOnEngine('nitpicker/strict-boolean-expressions')).toBe(true);
     expect(isTypedOnEngine('nitpicker/no-silent-catch')).toBe(false);
     expect(isTypedOnEngine('eqeqeq')).toBe(false);
   });
@@ -56,6 +102,20 @@ describe('requests for plugin rules on the engine', () => {
     expect(engineSettings({ ...request, chosen: new Set() })).toEqual([]);
   });
 
+  it('gives every file the facts of the project that chosen rules share', () => {
+    const settings = engineSettings({
+      rules: { 'nitpicker/no-production-console': 'error' },
+      filename: 'src/a.test.ts',
+      chosen: new Set(['nitpicker/no-production-console', 'nitpicker/no-io-in-loop']),
+      project: { root: process.cwd(), environment: {} },
+    });
+
+    expect(settings).toEqual([
+      'no-production-console.streams-allowed=false',
+      expect.stringMatching(/^no-io-in-loop\.test-sources=.+test-sources\.tsv$/u),
+    ]);
+  });
+
   it('checks the conditions the engine asked about', () => {
     const rule = 'nitpicker/report-module-load-effects';
 
@@ -66,5 +126,45 @@ describe('requests for plugin rules on the engine', () => {
       'The engine asked nitpicker/report-module-load-effects about unknown',
     );
     expect(() => conditionsHold('eqeqeq', [['not-stylesheet', 'x']], 'a.ts')).toThrow('eqeqeq');
+  });
+
+  it('knows the ESLint core rules the engine has', () => {
+    const source = readFileSync(
+      new URL('../../../../../engine/src/typescript/rules/eslint_core/mod.rs', import.meta.url),
+      'utf8',
+    );
+    const engineRules = [...source.matchAll(/\("eslint\/([^"]+)"/gu)].map(([, name]) => name ?? '');
+
+    expect([...ENGINE_CORE_RULES]).toEqual(engineRules);
+  });
+
+  it('runs core rules on the engine with their options, named by ESLint id with a prefix', () => {
+    const options = [{ selector: 'WithStatement', message: 'No with.' }];
+    const rules = { 'no-restricted-syntax': ['error', ...options], 'no-octal': 'error', eqeqeq: 2 };
+    const request = {
+      rules,
+      filename: 'src/a.ts',
+      project: { root: process.cwd(), environment: {} },
+    };
+
+    expect(engineRuleName('no-octal')).toBe('eslint/no-octal');
+    expect(engineRuleName('nitpicker/no-octal')).toBe('nitpicker/no-octal');
+    expect(runsOnEngine(['no-restricted-syntax', ['error', ...options]])).toBe(true);
+    expect(
+      engineSettings({ ...request, chosen: new Set(['no-restricted-syntax', 'no-octal']) }),
+    ).toEqual([
+      `eslint/no-restricted-syntax.options=${JSON.stringify(options)}`,
+      'eslint/no-octal.options=[]',
+    ]);
+    expect(engineSettings({ ...request, chosen: new Set(['no-octal']) })).toEqual([
+      'eslint/no-octal.options=[]',
+    ]);
+    expect(engineSettings({ ...request, rules: {}, chosen: new Set(['no-octal']) })).toEqual([]);
+  });
+
+  it('hands the lint bridge the regexp rule requests of the regexp config', () => {
+    expect(ENGINE_REGEXP_RULES).toBe(regexp.ENGINE_REGEXP_RULES);
+    expect(isRegexpRuleOnEngine).toBe(regexp.isRegexpRuleOnEngine);
+    expect(regexpSettings).toBe(regexp.regexpSettings);
   });
 });

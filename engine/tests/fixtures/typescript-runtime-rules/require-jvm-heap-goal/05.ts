@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; for (const m of modules) spawn('node', ['--max-old-space-size=4096', m]);

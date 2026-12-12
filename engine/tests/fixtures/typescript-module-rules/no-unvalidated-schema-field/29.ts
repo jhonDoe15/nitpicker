@@ -1,0 +1,1 @@
+import Joi from 'joi'; const s = Joi.object().pattern(Joi.string(), Joi.any());

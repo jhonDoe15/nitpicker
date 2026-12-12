@@ -1,0 +1,1 @@
+function f(source) { const c = stripComments(source); return c.split("\n").map((l) => source.match(/\bcase\b/g)); }

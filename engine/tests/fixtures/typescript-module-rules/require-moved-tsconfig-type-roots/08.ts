@@ -1,0 +1,1 @@
+writeFileSync(path.join(tmpdir(), '.eslintrc.json'), JSON.stringify({ extends: 'base' }));

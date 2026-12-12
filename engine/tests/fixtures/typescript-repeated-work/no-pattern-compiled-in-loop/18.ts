@@ -1,0 +1,1 @@
+export function each(files: string[], pattern: string, lib: { isMatch(file: string, pattern: string): boolean }) { return files.filter((file) => lib.isMatch(file, pattern)); }

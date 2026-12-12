@@ -1,0 +1,1 @@
+export const run = () => Promise.race([sendPayment(), pause(10)]);

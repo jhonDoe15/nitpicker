@@ -1,0 +1,1 @@
+import ts from 'typescript'; const first = ts.createProgram(a, o); const second = ts.createProgram(b, o); use(first, second);

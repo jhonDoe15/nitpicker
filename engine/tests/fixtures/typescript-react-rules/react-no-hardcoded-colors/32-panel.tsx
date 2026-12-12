@@ -1,0 +1,1 @@
+const text = 'Error: bad value #abcdef';

@@ -1,0 +1,1 @@
+function Filter() { const today = new Date().toISOString().split("T")[0]; return <input type="date" min="2020-01-01" max={today} />; return null; }

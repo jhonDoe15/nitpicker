@@ -1,0 +1,1 @@
+export function config(packages) { const testGlobs = packages.filter((p) => p.tests).map((p) => p.glob); configs.push({ files: testGlobs, rules: testRules }); }

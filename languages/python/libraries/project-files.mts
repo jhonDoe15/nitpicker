@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
@@ -49,10 +49,6 @@ export function toml(): TomlModule {
     },
     stringify: (value: unknown) => textOf(Reflect.apply(stringify, module, [value])),
   };
-}
-
-export function isDirectory(directory: string): boolean {
-  return existsSync(directory) && statSync(directory).isDirectory();
 }
 
 export function insideProject(projectRoot: string, file: string): string {

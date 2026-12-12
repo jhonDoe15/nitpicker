@@ -1,6 +1,8 @@
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
+export const MAVEN_REPORT_DIRECTORY = 'target/nitpicker';
+
 export type ToolClasspathLists = Record<string, string[]>;
 export type ToolDependencies = Record<string, string[]>;
 export type ToolEntry = { readonly name: string; readonly coordinates: string[] };

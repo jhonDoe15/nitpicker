@@ -1,0 +1,1 @@
+export function shutdown() { return new Promise((resolve) => process.once("SIGTERM", resolve)); }

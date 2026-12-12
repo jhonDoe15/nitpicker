@@ -1,0 +1,1 @@
+async function f() { return prisma.$transaction(async (tx) => Promise.all([await tx.a(), tx.b()])); }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { resolveLayout } from '../../layout.mts';
-import { expandBraces, pathBelowRoot, rootOf, sourcePathUnder } from './root-paths.mts';
+import {
+  expandBraces,
+  pathBelowRoot,
+  rootOf,
+  rootPattern,
+  sourcePathUnder,
+} from './root-paths.mts';
 
 const CWD = '/work/project';
 
@@ -20,6 +26,7 @@ describe('source paths under the project root', () => {
   it('prefers the most specific root', () => {
     expect(rootOf(['.', 'lib'], 'lib/a.js')).toBe('lib');
     expect(rootOf(['.', 'lib'], 'index.js')).toBe('.');
+    expect(rootOf(['src', 'lib'], 'src/a.ts')).toBe('src');
     expect(pathBelowRoot(['.'], 'lib/a.js')).toBe('lib/a.js');
     expect(pathBelowRoot(['src'], 'src/a/b.ts')).toBe('a/b.ts');
     expect(pathBelowRoot(['src'], 'other/b.ts')).toBe('other/b.ts');
@@ -32,6 +39,11 @@ describe('source paths under the project root', () => {
     expect(layout.sourcePathOf(absolute('lib/x.js'))).toBe('lib/x.js');
     expect(layout.sourcePathOf(absolute('node_modules/dep/index.js'))).toBeUndefined();
     expect(layout.sourcePathOf(absolute('rollup.config.mjs'))).toBeUndefined();
+  });
+
+  it('builds the root pattern of named roots and of the project root', () => {
+    expect(rootPattern(['src', 'lib'])).toBe('(?:src|lib)/');
+    expect(rootPattern(['.', 'lib'])).toBe('(?:|lib/)');
   });
 
   it('expands brace globs one option at a time', () => {

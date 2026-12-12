@@ -1,0 +1,1 @@
+const set = new Set(); export function has(x) { return set.has(x); }

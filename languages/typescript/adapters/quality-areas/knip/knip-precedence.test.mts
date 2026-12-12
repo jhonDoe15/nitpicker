@@ -228,4 +228,22 @@ describe('knip project config precedence', () => {
       "Could not read the project's knip config (knip.json)",
     );
   });
+
+  it('never reads the temporary config files other analyzers write into the package root', () => {
+    const temporary = "import './src/unused.ts';\nexport default {};\n";
+    const config = { entry: ['*.config.mjs'] };
+    const root = createProject({
+      ...SOURCES,
+      'knip.json': JSON.stringify(config),
+      '.nitpicker-diff-dependency-cruiser-1-a.config.mjs': temporary,
+    });
+    const policy = resolveHeadPolicy(knipConfig(['nitpicker', 'project']), root);
+    expect(reported(deadCode(root, policy))).toEqual([
+      'exports extra',
+      'src/generated/gen.ts',
+      'src/legacy/old.ts',
+      'src/plugin.ts',
+      'src/unused.ts',
+    ]);
+  });
 });

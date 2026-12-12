@@ -16,6 +16,7 @@ import untypedStrictConfig from './fixtures/dependency-cruiser.strict.fixture.co
 import {
   REACH_THROUGH_SHARED_RULE,
   sharedReachPath as untypedSharedReachPath,
+  STRICT_BOUNDARY_RULE_NAMES,
   strictBoundaryRules as untypedStrictBoundaryRules,
   strictBoundaryRulesFor as untypedStrictBoundaryRulesFor,
 } from './strict-boundary-rules.mts';
@@ -35,7 +36,7 @@ type Exception = {
   readonly reason: string;
 };
 
-const strictBoundaryRules: readonly BoundaryRule[] = untypedStrictBoundaryRules;
+const strictBoundaryRules: readonly BoundaryRule[] = untypedStrictBoundaryRules();
 const strictBoundaryRulesFor: (exceptions: readonly Exception[]) => readonly BoundaryRule[] =
   untypedStrictBoundaryRulesFor;
 function sharedReachPath(violation: unknown, modules: unknown): string[] | undefined {
@@ -46,7 +47,7 @@ const cruiserConfig: { readonly forbidden: readonly { readonly name: string }[] 
   untypedCruiserConfig;
 const DEPENDENCY_RULES: readonly string[] = untypedDependencyRules;
 const strictConfig: FixtureConfig = untypedStrictConfig;
-const testFilePaths: readonly string[] = untypedTestFilePaths;
+const testFilePaths: readonly string[] = untypedTestFilePaths();
 function testFilePathPatterns(layout: unknown, projectRoot: string): unknown {
   return Reflect.apply(untypedTestFilePathPatterns, undefined, [layout, projectRoot]);
 }
@@ -127,6 +128,18 @@ describe('strict boundary rules', () => {
         { rule: 'other-rule', paths: ['src/other/**'], reason: 'unrelated' },
       ])?.from.pathNot,
     ).toEqual([...testFilePaths, '^(?:src/legacy/.*)$']);
+  });
+
+  it('adds the lifted paths to a rule that has no excluded importers yet', () => {
+    const rule = strictBoundaryRulesFor([
+      { rule: 'shared-does-not-import-features', paths: ['src/legacy/**'], reason: 'old' },
+    ]).find(({ name }) => name === 'shared-does-not-import-features');
+
+    expect(rule?.from.pathNot).toEqual(['^(?:src/legacy/.*)$']);
+  });
+
+  it('lists the name of every built rule in the names-only export', () => {
+    expect(strictBoundaryRules.map(({ name }) => name)).toEqual(STRICT_BOUNDARY_RULE_NAMES);
   });
 
   it('defines every strict rule the fixtures exercise', () => {

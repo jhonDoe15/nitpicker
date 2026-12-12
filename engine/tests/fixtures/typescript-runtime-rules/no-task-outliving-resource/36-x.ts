@@ -1,0 +1,1 @@
+async function f() { await using db = open(); const later = new Promise((resolve) => setTimeout(() => resolve(db.query()), 10)); }

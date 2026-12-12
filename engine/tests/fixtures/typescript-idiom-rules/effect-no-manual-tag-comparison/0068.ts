@@ -1,0 +1,1 @@
+const done = "Done" !== state._tag;

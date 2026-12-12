@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mts';
 import { engineFolders, engineWriting, type Started } from '../test-support/engine-writing.mts';
+import { flagValue, runSetting } from '../test-support/engine-flags.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_SARIF,
@@ -13,10 +14,12 @@ import {
   type SpotbugsEnginePlan,
 } from './spotbugs-engine.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
+import { DROPPED_DETECTORS } from './detectors/spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-engine-');
 
 const environment = { NITPICKER_ENGINE: process.execPath };
+const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
 const UNRESOLVED_RELEASE = `\${java.version}`;
 const RETURNED = 'p.A.get() may expose internal representation by returning A.date';
 const THROWN =
@@ -102,7 +105,7 @@ describe('spotbugsOnEngine', () => {
 
     expect(added.slice(0, 3)).toStrictEqual([
       '-omitVisitors',
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs',
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${DROPPED}`,
       '-exclude',
     ]);
     expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
@@ -118,8 +121,8 @@ describe('spotbugsOnEngine', () => {
       '--classpath',
       path.join(plan.reportDir, 'spotbugs-engine-classpath.txt'),
     ]);
-    expect(fieldOf(start?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
-    expect(fieldOf(start?.environment, 'NITPICKER_JDK')).toBe(plan.javaHome);
+    expect(runSetting(start?.argumentList, 'spotbugs-only')).toBe(ON_ENGINE.join(','));
+    expect(flagValue(start?.argumentList, '--jdk')).toBe(plan.javaHome);
     expect(readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8')).toBe(
       `${plan.sources[0] ?? ''}\n`,
     );
@@ -239,13 +242,13 @@ describe('spotbugsOnEngine', () => {
     expect(added[1]?.split(',').includes('ConstructorThrow')).toBe(true);
     expect(added[1]?.split(',').includes('MutableEnum')).toBe(false);
     expect(plain[1]).toBe(
-      'MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs',
+      `MultipleInstantiationsOfSingletons,CloneIdiom,ConstructorThrow,FindHiddenMethod,FindNakedNotify,SharedVariableAtomicityDetector,AtomicityProblem,FindUnsyncGet,FindSleepWithLockHeld,FindTwoLockWait,FindMismatchedWaitOrNotify,SynchronizeAndNullCheckField,ResourceInMultipleThreadsDetector,ReadReturnShouldBeChecked,FindUninitializedGet,RedundantConditions,ConfusionBetweenInheritedAndOuterMethod,IteratorIdioms,DefaultEncodingDetector,FindUselessControlFlow,URLProblems,DumbMethodInvocations,DumbMethods,IDivResultCastToDouble,WaitInLoop,StartInConstructor,MutableEnum,FindDoubleCheck,FindFloatEquality,FindNonShortCircuit,StaticCalendarDetector,FindFieldSelfAssignment,FindOverridableMethodCall,FindSelfComparison,FindSelfComparison2,ComparatorIdiom,FindComparatorProblems,EqualsOperandShouldHaveClassCompatibleWithThis,DontCatchNullPointerException,WrongMapIterator,BooleanReturnNull,OptionalReturnNull,FindBadEndOfStreamCheck,DontIgnoreResultOfPutIfAbsent,FormatStringChecker,StringConcatenation,FindDeadLocalStores,FindLocalSelfAssignment2,FindUselessObjects,FindBadCast2,FindUnreleasedLock,FindOpenStream,FindUnsatisfiedObligation,FindJSR166LockMonitorenter,VolatileUsage,SwitchFallthrough,MutableStaticFields,FindReturnRef,LdapInjectionDetector,XssServletDetector,HttpResponseSplittingDetector,ObjectDeserializationDetector,ReDosDetector,SamlIgnoreCommentsDetector,LoadOfKnownNullValue,NoteUnconditionalParamDerefs,CheckRelaxingNullnessAnnotation,${DROPPED}`,
     );
     expect(started.map(({ argumentList }) => argumentList.includes('--lombok'))).toStrictEqual([
       true,
       false,
     ]);
-    expect(fieldOf(started[0]?.environment, 'NP_SB_ONLY')).toBe(ON_ENGINE.join(','));
+    expect(runSetting(started[0]?.argumentList, 'spotbugs-only')).toBe(ON_ENGINE.join(','));
     expect(started[1]?.argumentList.includes('--classes')).toBe(false);
   });
 
@@ -275,6 +278,7 @@ describe('spotbugsOnEngine', () => {
       'FindUselessObjects',
       'LoadOfKnownNullValue',
       'NoteUnconditionalParamDerefs',
+      'CheckRelaxingNullnessAnnotation',
     ]);
     const listed = started[0]?.argumentList ?? [];
     const file = listed[listed.indexOf('--classes') + 1] ?? '';
@@ -283,12 +287,12 @@ describe('spotbugsOnEngine', () => {
   });
 
   const KEPT = 'nitpicker: the engine does not run its SpotBugs patterns, SpotBugs runs them: ';
-  const OUTSIDE = ' outside the versions compared with Error Prone (1.18.38 to 1.18.48)\n';
+  const OUTSIDE = ' outside the versions compared with Error Prone (1.18.30 to 1.18.48)\n';
   const ON_PROCESSORS = 'it runs annotation processors and the';
 
   it.each([
-    ['1.18.36', {}, `it runs Lombok 1.18.36,${OUTSIDE}`],
-    ['1.18.32', {}, `it runs Lombok 1.18.32,${OUTSIDE}`],
+    ['1.18.28', {}, `it runs Lombok 1.18.28,${OUTSIDE}`],
+    ['1.18.32', {}, 'it runs Lombok under a lombok.config that does not mark what Lombok writes\n'],
     ['1.18.50', {}, `it runs Lombok 1.18.50,${OUTSIDE}`],
     [undefined, {}, 'it runs annotation processors that may rewrite classes\n'],
     [
@@ -335,10 +339,10 @@ describe('spotbugsOnEngine', () => {
 
     expect(left).toHaveLength(4);
     expect(started).toHaveLength(1);
-    expect(fieldOf(started[0]?.environment, 'NP_SB_AUDIT_CLASSES')).toBe(
+    expect(flagValue(started[0]?.argumentList, '--spotbugs-audit-classes')).toBe(
       plan.classes?.join(path.delimiter),
     );
-    expect(fieldOf(started[0]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBe('');
+    expect(flagValue(started[0]?.argumentList, '--spotbugs-context-roots')).toBe('');
     expect(started[0]?.argumentList.includes('--lombok')).toBe(false);
   });
 
@@ -370,15 +374,6 @@ describe('spotbugsOnEngine', () => {
     expect(started).toHaveLength(1);
   });
 
-  it('leaves out the FindSecBugs LDAP injection detector once the engine reports its only pattern', () => {
-    const plan = planIn();
-
-    expect(spotbugsArgumentsFor(plan.reportDir, ['LDAP_INJECTION'])).toStrictEqual([
-      '-omitVisitors',
-      'LdapInjectionDetector',
-    ]);
-  });
-
   it('skips a detector whose patterns all run on the engine and filters out the others', () => {
     const plan = planIn();
     const exposed = ['EI_EXPOSE_REP', 'MS_EXPOSE_REP'];
@@ -386,19 +381,18 @@ describe('spotbugsOnEngine', () => {
 
     expect(
       spotbugsArgumentsFor(plan.reportDir, ['CT_CONSTRUCTOR_THROW', ...exposed]),
-    ).toStrictEqual(['-omitVisitors', 'ConstructorThrow', '-exclude', exclude]);
+    ).toStrictEqual(['-omitVisitors', `ConstructorThrow,${DROPPED}`, '-exclude', exclude]);
     expect(readFileSync(exclude, 'utf8')).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<FindBugsFilter>',
         '  <Match>',
-        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP"/>',
+        '    <Bug pattern="EI_EXPOSE_REP,MS_EXPOSE_REP,UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
         '  </Match>',
         '</FindBugsFilter>',
         '',
       ].join('\n'),
     );
-    expect(spotbugsArgumentsFor(plan.reportDir, [])).toStrictEqual([]);
   });
 
   it('reads the plan the build writes', () => {
@@ -493,8 +487,6 @@ describe('startSpotbugsOnEngine', () => {
   });
 
   it('starts nothing when the engine cannot run these sources', () => {
-    const plan = planIn();
-
-    expect(startSpotbugsOnEngine({ ...plan, sources: [] }, environment)).toBeUndefined();
+    expect(startSpotbugsOnEngine({ ...planIn(), sources: [] }, environment)).toBeUndefined();
   });
 });

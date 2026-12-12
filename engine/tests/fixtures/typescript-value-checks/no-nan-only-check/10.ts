@@ -1,0 +1,1 @@
+function f(text) { const n = Number(text); if (n === Infinity || n === -Infinity || isNaN(n)) { return 0; } return n; }

@@ -1,0 +1,1 @@
+const codes = load(); export default (code) => codes.findIndex((k) => k === code);

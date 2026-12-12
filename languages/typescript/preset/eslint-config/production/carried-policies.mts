@@ -9,7 +9,13 @@ export type ProductionPolicy = {
 };
 
 const PRODUCTION_POLICIES: ReadonlyMap<string, ProductionPolicy> = new Map([
-  ['eslint-errors', { rules: { 'nitpicker/no-silent-catch': 'error' }, entryPointRules: {} }],
+  [
+    'eslint-errors',
+    {
+      rules: { 'nitpicker/no-silent-catch': 'error', 'nitpicker/no-log-and-rethrow': 'error' },
+      entryPointRules: {},
+    },
+  ],
   [
     'eslint-logging',
     {

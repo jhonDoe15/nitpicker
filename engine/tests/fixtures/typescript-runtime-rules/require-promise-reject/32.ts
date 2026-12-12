@@ -1,0 +1,1 @@
+export function shown() { return new Promise((resolve) => document.addEventListener('visibilitychange', () => resolve())); }

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPinnedTools } from '../builds/java-build.mts';
+import { readPinnedTools } from '../catalog/java-build.mts';
 import {
   archunitTool,
   cacheDirectory,

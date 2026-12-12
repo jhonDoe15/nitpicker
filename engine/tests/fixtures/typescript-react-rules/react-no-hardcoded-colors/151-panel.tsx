@@ -1,0 +1,1 @@
+const rule = css`outline: 1px solid ${edge} #fff;`;

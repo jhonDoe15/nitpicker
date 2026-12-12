@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { detectedVersion } from '../dependency-versions/detected-version.mts';
 import {
   metricValue,
   runSnapshot,
@@ -13,6 +14,7 @@ const FIXTURE_TIMEOUT_MS = 180_000;
 const PLANTED_TEST = 'src/main/features/greeting/__tests__/sum.tsx';
 const plantedOutput = (root: string): string =>
   [
+    `Detected react ${detectedVersion(root, 'react')?.version ?? ''} (installed)`,
     '',
     'Quality snapshot summary',
     '✖ 2 enforceable findings',

@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { fs.open(file, 'r', done); }

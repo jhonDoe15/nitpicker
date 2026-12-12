@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { importClosure as untypedImportClosure } from '../../../../shared/import-closure.mts';
 import { configuredAnalyzers, javascriptAnalyzers } from './configured-analyzers.mts';
+import { applyCustomRules } from './custom-rules.mts';
 import type { PackageAnalyzer as Analyzer } from './typed/analyzer-types.mts';
+import type { HeadPolicyFile } from '../typed/head-policy-types.mts';
 
 const importClosure: (files: readonly string[], root: string) => Map<string, unknown> =
   untypedImportClosure;
@@ -102,5 +104,32 @@ describe('the type check on a large project', () => {
       fieldOf(memory, 'extensions'),
       typeof fieldOf(memory, 'roots'),
     ]).toEqual([1000, extensions, 'function']);
+  });
+});
+
+describe('custom rules analyzer', () => {
+  const policy: HeadPolicyFile = { customRules: { sources: ['rules/a.yml'], digest: 'abc' } };
+  const base = configuredAnalyzers();
+  const names = (list: readonly Analyzer[]) => list.map(({ name }) => name);
+
+  function applied(
+    headPolicy: HeadPolicyFile | undefined,
+    list: readonly Analyzer[],
+  ): readonly Analyzer[] {
+    return applyCustomRules(list, headPolicy);
+  }
+
+  it('leaves the analyzers alone when the head policy has no rule files', () => {
+    expect(applied({ customRules: { sources: [] } }, base)).toBe(base);
+    expect(applied(undefined, base)).toBe(base);
+  });
+
+  it('appends the analyzer once when the head policy found rule files', () => {
+    const added = applied(policy, base);
+
+    expect(names(added)).toEqual([...names(base), 'custom-rules']);
+    expect(applied(policy, added)).toBe(added);
+    expect(added.at(-1)?.['requiresDependencies']).toBe(false);
+    expect(added.at(-1)?.resolveVersion?.(packageRoot)).toBe('2');
   });
 });

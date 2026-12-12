@@ -1,0 +1,1 @@
+function f(a) { const half = a / 2; return isNaN(half) ? 0 : half; }

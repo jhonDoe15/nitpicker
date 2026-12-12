@@ -1,0 +1,1 @@
+await Promise.allSettled(urls.map(async (url) => { const response = await fetch(url); return response.json(); }));

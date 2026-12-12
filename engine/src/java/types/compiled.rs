@@ -14,6 +14,7 @@ pub const ACC_SYNCHRONIZED: u16 = 0x0020;
 pub const ACC_NATIVE: u16 = 0x0100;
 
 const GENERATED: &[u8] = b"Llombok/Generated;";
+const MAX_DEPTH: u8 = 64;
 
 /// A load or store of a field in a method's code.
 #[derive(Clone, Debug)]
@@ -64,6 +65,8 @@ pub struct CompiledMethod {
     pub type_annotations: Vec<String>,
     /// Its `throws` clause as the `Exceptions` attribute lists it, by binary name with dots.
     pub exceptions: Vec<String>,
+    /// Its `Signature` attribute: the generic form of its descriptor.
+    pub signature: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -83,6 +86,8 @@ pub struct CompiledField {
     pub annotation_values: Vec<Annotation>,
     /// The names of the type annotations it carries.
     pub type_annotations: Vec<String>,
+    /// Its `Signature` attribute: the generic form of its descriptor.
+    pub signature: Option<String>,
 }
 
 /// One annotation of a class file: its name with dots (`p.Outer$Inner`) and the element values it lists.
@@ -131,6 +136,8 @@ pub struct CompiledClass {
     pub outer: Option<String>,
     /// The `SourceFile` attribute.
     pub source_file: Option<String>,
+    /// The `Signature` attribute: type parameters and generic supertypes.
+    pub signature: Option<String>,
     /// The `k` of `@kotlin.Metadata`: 1 class, 2 file facade, 3 synthetic class, 4 multi-file facade, 5 part.
     pub kotlin_kind: Option<i32>,
     /// The classes it depends on as ArchUnit's `getDirectDependenciesFromSelf` lists them, by binary name with dots:
@@ -413,7 +420,10 @@ fn descriptor_name(descriptor: &str) -> String {
 }
 
 /// Reads an element value; the classes it names go to `refs`.
-fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Value> {
+fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>, depth: u8) -> Option<Value> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
     let tag = reader.u1()?;
     Some(match tag {
         b'B' | b'C' | b'I' | b'S' | b'J' | b'Z' | b'F' | b'D' => {
@@ -434,21 +444,21 @@ fn element(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Opt
             signature_classes(&kind, refs);
             Value::Class(descriptor_name(&kind))
         }
-        b'@' => Value::Annotation(Box::new(annotation(reader, pool, refs)?)),
-        b'[' => Value::Array((0..reader.u2()?).map(|_| element(reader, pool, refs)).collect::<Option<Vec<_>>>()?),
+        b'@' => Value::Annotation(Box::new(annotation(reader, pool, refs, depth + 1)?)),
+        b'[' => Value::Array((0..reader.u2()?).map(|_| element(reader, pool, refs, depth + 1)).collect::<Option<Vec<_>>>()?),
         _ => return None,
     })
 }
 
 /// Reads one annotation: its name with dots and its element values. The classes it names go to `refs`.
-fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Annotation> {
+fn annotation(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>, depth: u8) -> Option<Annotation> {
     let kind = pool.text(reader.u2()?)?;
     signature_classes(&kind, refs);
-    let name = kind.trim_start_matches('L').trim_end_matches(';').replace('/', ".");
+    let name = kind.strip_prefix('L').and_then(|inner| inner.strip_suffix(';')).unwrap_or(&kind).replace('/', ".");
     let mut elements = Vec::new();
     for _ in 0..reader.u2()? {
         let key = pool.text(reader.u2()?)?;
-        elements.push((key, element(reader, pool, refs)?));
+        elements.push((key, element(reader, pool, refs, depth)?));
     }
     Some(Annotation { name, elements })
 }
@@ -466,7 +476,7 @@ fn kind_of(annotation: &Annotation) -> Option<i32> {
 fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, values: &mut Vec<Annotation>, refs: &mut BTreeSet<String>, kotlin: &mut Option<i32>) -> Option<bool> {
     let mut found = false;
     for _ in 0..reader.u2()? {
-        let read = annotation(reader, pool, refs)?;
+        let read = annotation(reader, pool, refs, 0)?;
         found |= read.name == "lombok.Generated";
         if read.name == "kotlin.Metadata" {
             *kotlin = kind_of(&read);
@@ -482,7 +492,7 @@ fn marked(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, values: &mu
 fn parameter_annotations(reader: &mut Reader, pool: &Pool, refs: &mut BTreeSet<String>) -> Option<Vec<Vec<Annotation>>> {
     let mut parameters = Vec::new();
     for _ in 0..reader.u1()? {
-        parameters.push((0..reader.u2()?).map(|_| annotation(reader, pool, refs)).collect::<Option<Vec<_>>>()?);
+        parameters.push((0..reader.u2()?).map(|_| annotation(reader, pool, refs, 0)).collect::<Option<Vec<_>>>()?);
     }
     Some(parameters)
 }
@@ -504,7 +514,7 @@ fn type_annotations(reader: &mut Reader, pool: &Pool, names: &mut Vec<String>, r
         }
         let path = reader.u1()? as usize;
         reader.skip(path * 2)?;
-        names.push(annotation(reader, pool, refs)?.name);
+        names.push(annotation(reader, pool, refs, 0)?.name);
     }
     Some(())
 }
@@ -626,7 +636,7 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
         signature_classes(&descriptor, &mut refs);
         let (mut constant, mut value, mut generated) = (false, None, false);
-        let (mut annotations, mut annotation_values, mut types) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut annotations, mut annotation_values, mut types, mut signature) = (Vec::new(), Vec::new(), Vec::new(), None);
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
             constant |= attribute == b"ConstantValue";
@@ -637,19 +647,20 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
             } else if ANNOTATIONS.contains(&attribute) {
                 generated |= marked(&mut reader, &pool, &mut annotations, &mut annotation_values, &mut refs, &mut scratch)?;
             } else if attribute == b"Signature" {
-                signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+                signature = pool.text(reader.u2()?);
+                signature_classes(signature.as_deref().unwrap_or_default(), &mut refs);
             } else if TYPE_ANNOTATIONS.contains(&attribute) {
                 let _ = type_annotations(&mut reader, &pool, &mut types, &mut refs);
             }
             reader.at = end;
         }
-        class.fields.push(CompiledField { name, descriptor, access, constant, value, generated, annotations, annotation_values, type_annotations: types });
+        class.fields.push(CompiledField { name, descriptor, access, constant, value, generated, annotations, annotation_values, type_annotations: types, signature });
     }
     for _ in 0..reader.u2()? {
         let access = reader.u2()?;
         let (name, descriptor) = (pool.text(reader.u2()?)?, pool.text(reader.u2()?)?);
         signature_classes(&descriptor, &mut refs);
-        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), opaque: false, loads_this: false, annotations: Vec::new(), annotation_values: Vec::new(), parameter_attributes: Vec::new(), type_annotations: Vec::new(), exceptions: Vec::new() };
+        let mut method = CompiledMethod { name, descriptor, access, generated: false, line: None, entry_line: None, accesses: Vec::new(), calls: Vec::new(), opaque: false, loads_this: false, annotations: Vec::new(), annotation_values: Vec::new(), parameter_attributes: Vec::new(), type_annotations: Vec::new(), exceptions: Vec::new(), signature: None };
         for _ in 0..reader.u2()? {
             let attribute = pool.utf8(reader.u2()?).unwrap_or_default();
             let size = reader.u4()? as usize;
@@ -659,7 +670,8 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
             } else if ANNOTATIONS.contains(&attribute) {
                 method.generated |= marked(&mut reader, &pool, &mut method.annotations, &mut method.annotation_values, &mut refs, &mut scratch)?;
             } else if attribute == b"Signature" {
-                signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+                method.signature = pool.text(reader.u2()?);
+                signature_classes(method.signature.as_deref().unwrap_or_default(), &mut refs);
             } else if PARAMETER_ANNOTATIONS.contains(&attribute) {
                 method.parameter_attributes.extend(parameter_annotations(&mut reader, &pool, &mut refs));
             } else if TYPE_ANNOTATIONS.contains(&attribute) {
@@ -685,7 +697,8 @@ pub fn parse(data: &[u8]) -> Option<(String, CompiledClass)> {
         } else if TYPE_ANNOTATIONS.contains(&attribute) {
             let _ = type_annotations(&mut reader, &pool, &mut class.type_annotations, &mut refs);
         } else if attribute == b"Signature" {
-            signature_classes(&pool.text(reader.u2()?).unwrap_or_default(), &mut refs);
+            class.signature = pool.text(reader.u2()?);
+            signature_classes(class.signature.as_deref().unwrap_or_default(), &mut refs);
         } else if attribute == b"SourceFile" {
             class.source_file = pool.text(reader.u2()?);
         } else if attribute == b"EnclosingMethod" {
@@ -787,5 +800,33 @@ fn primitive(letter: char) -> &'static str {
         'F' => "float",
         'D' => "double",
         _ => "void",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nested(levels: usize) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for _ in 0..levels {
+            bytes.extend([0, 1, 0, 1, 0, 2, b'@']);
+        }
+        bytes.extend([0, 1, 0, 1, 0, 2, b's', 0, 3]);
+        bytes
+    }
+
+    fn read(levels: usize) -> Option<Annotation> {
+        let pool = Pool(vec![Constant::Other, Constant::Utf8(b"LA;"), Constant::Utf8(b"v"), Constant::Utf8(b"x")]);
+        let data = nested(levels);
+        annotation(&mut Reader { data: &data, at: 0 }, &pool, &mut BTreeSet::new(), 0)
+    }
+
+    #[test]
+    fn stops_at_annotation_values_nested_too_deep() {
+        assert!(read(MAX_DEPTH as usize).is_some());
+        assert!(read(MAX_DEPTH as usize + 1).is_none());
+        let deep = std::thread::Builder::new().stack_size(1024 * 1024).spawn(|| read(1_000_000).is_none());
+        assert!(deep.expect("thread").join().expect("no overflow"));
     }
 }

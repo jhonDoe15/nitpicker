@@ -1,4 +1,5 @@
 import { COLUMNS } from '../../../shared/conventions/settings.mts';
+import { textOf } from '../../../shared/values/readers.mts';
 import {
   arrowParentheses,
   bracketSpacing,
@@ -157,23 +158,30 @@ function closerVote(
   index: number,
   blocksCloseBare: boolean,
 ): keyof VoteCounts | undefined {
-  const line = lines[index] ?? '';
-  const closing = (lines[index + 1] ?? '').trimStart();
+  const line = textOf(lines[index]);
+  const closing = textOf(lines[index + 1]).trimStart();
   const end = codeEnding(line);
   const comma = end.endsWith(',');
   const unvoted =
-    !')]}'.includes(closing[0] ?? 'x') ||
+    hasNoCloser(lines, index) ||
     OPENER.test(end) ||
     /[;}>`]$/.test(end) ||
     line.trimStart().startsWith('...') ||
-    closing.includes('`') ||
-    isGrouping(lines, index + 1) ||
-    (!comma && (closing.startsWith(') {') || (closing[0] === '}' && blocksCloseBare)));
-  return unvoted ? undefined : voteName(closing[0] === ')' ? 'call' : 'literal', comma);
+    (!comma && closesBare(closing, blocksCloseBare));
+  return unvoted ? undefined : voteName(closing.startsWith(')') ? 'call' : 'literal', comma);
+}
+
+function hasNoCloser(lines: readonly string[], index: number): boolean {
+  const closing = textOf(lines[index + 1]).trimStart();
+  return !/^[)\]}]/.test(closing) || closing.includes('`') || isGrouping(lines, index + 1);
+}
+
+function closesBare(closing: string, blocksCloseBare: boolean): boolean {
+  return closing.startsWith(') {') || (closing.startsWith('}') && blocksCloseBare);
 }
 
 function isGrouping(lines: readonly string[], closerIndex: number): boolean {
-  const closer = lines[closerIndex] ?? '';
+  const closer = textOf(lines[closerIndex]);
   if (!closer.trimStart().startsWith(')')) {
     return false;
   }

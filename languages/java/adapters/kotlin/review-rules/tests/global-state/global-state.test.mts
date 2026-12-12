@@ -1,6 +1,6 @@
+import { GLOBAL_STATE_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { rulesOf } from '../../test-support/sources.mts';
-import { GLOBAL_STATE_RULE } from './global-state.mts';
 
 function leaks(text: string): string[] {
   return rulesOf(text, GLOBAL_STATE_RULE);

@@ -1,6 +1,7 @@
 //! Compares `printed` with what `parity/errorprone/PrettyDump.java` printed for every call argument of
 //! `tests/fixtures/javacprint`, stored in `tests/expected/javac-print.jsonl`. `NP_JAVAC_PRINT=<dump of any code base>`
 //! compares that dump instead; its paths must be absolute.
+use crate::engine::source::Up;
 use super::printed;
 use crate::engine::source::SourceFile;
 use std::path::Path;
@@ -45,7 +46,7 @@ fn expressions_print_as_javac_prints_them() {
         let Some((_, Some((source, table)))) = &current else { continue };
         let (start, end) = (table[row["start"].as_u64().expect("start") as usize], table[row["end"].as_u64().expect("end") as usize]);
         let Some(mut node) = source.tree.root_node().descendant_for_byte_range(start, end) else { continue };
-        while let Some(up) = node.parent().filter(|up| up.start_byte() == start && up.end_byte() == end && up.kind() != "argument_list") {
+        while let Some(up) = node.up().filter(|up| up.start_byte() == start && up.end_byte() == end && up.kind() != "argument_list") {
             node = up;
         }
         if node.start_byte() != start || node.end_byte() != end {

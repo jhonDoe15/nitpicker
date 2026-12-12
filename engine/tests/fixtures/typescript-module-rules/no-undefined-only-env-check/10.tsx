@@ -1,0 +1,1 @@
+export const map = new Map<string, string>(); export const has = map.get("x") !== undefined;

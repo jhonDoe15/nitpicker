@@ -1,0 +1,1 @@
+throw new Error(stderr.slice(0, stderr.length - 1));

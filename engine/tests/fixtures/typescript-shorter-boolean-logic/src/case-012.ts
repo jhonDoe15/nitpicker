@@ -1,0 +1,1 @@
+export function f(user: { age: number } | null) { return user !== null && user.age > 1 && user.age > 0 && user.age > -1; }

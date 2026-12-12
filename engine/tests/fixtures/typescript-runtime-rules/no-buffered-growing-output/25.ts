@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const f = () => execFileSync('grep', ['-n', 'x', 'file.txt'], { encoding: 'utf8' });

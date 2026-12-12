@@ -1,5 +1,6 @@
+import { TIME_UNIT_MISMATCH } from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { hintText, unitAllowedForm, unitDescription } from '../typed/message-views.mts';
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { HintData, RuleHint } from '../hint-types.mts';
 
 const KEEP =
@@ -12,7 +13,7 @@ function values(data: HintData) {
 export const TIME_UNIT_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['time-unit-mismatch'],
+    rules: [TIME_UNIT_MISMATCH],
     describe: (_subject, _libraries, data) => unitDescription(hintText(data, 'kind'), values(data)),
     referenceData: {
       kind: 'mixed',

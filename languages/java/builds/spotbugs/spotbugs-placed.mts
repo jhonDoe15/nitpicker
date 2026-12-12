@@ -5,6 +5,7 @@ import { CRYPTO_PLACED } from './crypto/spotbugs-crypto-placed.mts';
 import { EQUALITY_PLACED } from './equality/spotbugs-equality-placed.mts';
 import { DUMB_PLACED } from './spotbugs-dumb-placed.mts';
 import { RESOURCE_PLACED } from './resources/spotbugs-resources-placed.mts';
+import { RETURNS_PLACED } from './returns/spotbugs-returns-placed.mts';
 import { TAIL_PLACED } from './tail/spotbugs-tail-placed.mts';
 import { TAINT_PLACED } from './taint/spotbugs-taint-placed.mts';
 import { THREADS_PLACED } from './threads/spotbugs-threads-placed.mts';
@@ -12,6 +13,7 @@ import { TLS_PLACED } from './tls/spotbugs-tls-placed.mts';
 import { VALUES_PLACED } from './values/spotbugs-values-placed.mts';
 import { FIELD_PLACED } from './fields/spotbugs-fields-placed.mts';
 import { XML_PLACED } from './xml/spotbugs-xml-placed.mts';
+import { UNTRUSTED_INPUT_PLACED } from './untrusted/spotbugs-untrusted-placed.mts';
 
 const RELATIVE = 'relative';
 const SHOWN = 'shown';
@@ -34,6 +36,25 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     levels: { 1: ERROR, 2: ERROR },
     fieldsUnderMethod: true,
   },
+  NP_NULL_PARAM_DEREF: {
+    text: 'Method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
+  NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS: {
+    text: 'Method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+  },
+  NP_NULL_PARAM_DEREF_NONVIRTUAL: {
+    text: 'Non-virtual method call passes null for non-null parameter',
+    levels: { 1: ERROR, 2: ERROR },
+    placement: SHOWN,
+    fieldsUnderMethod: true,
+    callerFirst: true,
+  },
   NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE: {
     text: 'Possible null pointer dereference due to return value of called method',
     levels: { 1: WARNING, 2: WARNING },
@@ -43,6 +64,14 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE: {
     text: 'Parameter must be non-null but is marked as nullable',
     levels: { 1: WARNING, 2: NOTE },
+  },
+  NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION: {
+    text: 'Method tightens nullness annotation on parameter',
+    levels: { 1: NOTE, 2: NOTE },
+  },
+  NP_METHOD_RETURN_RELAXING_ANNOTATION: {
+    text: 'Method relaxes nullness annotation on return value',
+    levels: { 1: NOTE },
   },
   RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE: {
     text: 'Redundant nullcheck of value known to be non-null',
@@ -253,6 +282,7 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...CAST_PLACED,
   ...TAIL_PLACED,
   ...VALUES_PLACED,
+  ...RETURNS_PLACED,
   ...CRYPTO_PLACED,
   ...TLS_PLACED,
   ...COOKIE_PLACED,
@@ -261,4 +291,5 @@ export const PLACED: Readonly<Record<string, Placed>> = {
   ...EQUALITY_PLACED,
   ...THREADS_PLACED,
   ...TAINT_PLACED,
+  ...UNTRUSTED_INPUT_PLACED,
 };

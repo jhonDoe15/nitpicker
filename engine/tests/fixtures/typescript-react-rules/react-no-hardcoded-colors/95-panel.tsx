@@ -1,0 +1,1 @@
+const x = <div style={{ boxShadow: '0 0 4px rgba(0, 0, 0, 0.2)' }} />;

@@ -1,3 +1,8 @@
+import {
+  ERROR_DETAILS_RULE,
+  UNSAFE_DIAGNOSTICS_RULE,
+  ACTIVE_PROFILE_RULE,
+} from '../../../catalog/rules/spring-rule-names.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { placeholderDefault } from '../spring-secrets.mts';
 import { isTestOrLocal, isTrue } from './profiles.mts';
@@ -108,10 +113,10 @@ function activeProfileProblem(entry: ConfigEntry, key: string): string | undefin
 }
 
 export const DIAGNOSTIC_RULES: ConfigRule[] = [
-  { rule: 'error-details', exempt: isTestOrLocal, problem: errorDetailsProblem },
-  { rule: 'unsafe-diagnostics', exempt: isTestOrLocal, problem: diagnosticsProblem },
+  { rule: ERROR_DETAILS_RULE, exempt: isTestOrLocal, problem: errorDetailsProblem },
+  { rule: UNSAFE_DIAGNOSTICS_RULE, exempt: isTestOrLocal, problem: diagnosticsProblem },
   {
-    rule: 'active-profile',
+    rule: ACTIVE_PROFILE_RULE,
     exempt: (document: ProfiledDocument) => !document.main || document.profiles.length > 0,
     lists: true,
     problem: activeProfileProblem,

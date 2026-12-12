@@ -1,5 +1,113 @@
 [
  [
+  "no-runtime-exclusive-props-check/30.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  65
+ ],
+ [
+  "no-runtime-exclusive-props-check/31.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  89
+ ],
+ [
+  "no-runtime-exclusive-props-check/32.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  67
+ ],
+ [
+  "no-runtime-exclusive-props-check/33.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  105
+ ],
+ [
+  "no-runtime-exclusive-props-check/34.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  62
+ ],
+ [
+  "no-runtime-exclusive-props-check/35.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  25,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  74
+ ],
+ [
+  "no-runtime-exclusive-props-check/36.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  81
+ ],
+ [
+  "no-runtime-exclusive-props-check/37.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  28,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  83
+ ],
+ [
+  "no-runtime-exclusive-props-check/38.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  31,
+  "Props `a`, `b`, `c` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  73
+ ],
+ [
+  "no-runtime-exclusive-props-check/39.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  53,
+  "Props `icon`, `image` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  97
+ ],
+ [
+  "no-runtime-exclusive-props-check/40.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  31,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  68
+ ],
+ [
+  "no-runtime-exclusive-props-check/41.tsx",
+  "nitpicker/no-runtime-exclusive-props-check",
+  1,
+  36,
+  "Props `a`, `b` are checked together at runtime. Make the props a discriminated union (`{ icon: Icon; image?: never } | { image: string; icon?: never }`) so the compiler rejects the combination.",
+  1,
+  71
+ ],
+ [
   "react-controlled-input/01-panel.tsx",
   "nitpicker/react-field-has-label",
   1,
@@ -747,6 +855,573 @@
   58
  ],
  [
+  "react-no-direct-dom/05-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  1,
+  53,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/37-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  86
+ ],
+ [
+  "react-no-direct-dom/38-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/39-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  84
+ ],
+ [
+  "react-no-direct-dom/40-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  89
+ ],
+ [
+  "react-no-direct-dom/41-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/42-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  84
+ ],
+ [
+  "react-no-direct-dom/43-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  85
+ ],
+ [
+  "react-no-direct-dom/44-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/45-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  47,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  67
+ ],
+ [
+  "react-no-direct-dom/46-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  1,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  34
+ ],
+ [
+  "react-no-direct-dom/47-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/48-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/49-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  71
+ ],
+ [
+  "react-no-direct-dom/50-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  75
+ ],
+ [
+  "react-no-direct-dom/51-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  74
+ ],
+ [
+  "react-no-direct-dom/52-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  77
+ ],
+ [
+  "react-no-direct-dom/53-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  77
+ ],
+ [
+  "react-no-direct-dom/54-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  83
+ ],
+ [
+  "react-no-direct-dom/55-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  101
+ ],
+ [
+  "react-no-direct-dom/55-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/56-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  22,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  40
+ ],
+ [
+  "react-no-direct-dom/57-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  88
+ ],
+ [
+  "react-no-direct-dom/58-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  92
+ ],
+ [
+  "react-no-direct-dom/59-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  81
+ ],
+ [
+  "react-no-direct-dom/60-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  103
+ ],
+ [
+  "react-no-direct-dom/61-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  75,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  103
+ ],
+ [
+  "react-no-direct-dom/62-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  100,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  124
+ ],
+ [
+  "react-no-direct-dom/63-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  94
+ ],
+ [
+  "react-no-direct-dom/64-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/65-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  100,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  120
+ ],
+ [
+  "react-no-direct-dom/66-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  87
+ ],
+ [
+  "react-no-direct-dom/67-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  95,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  125
+ ],
+ [
+  "react-no-direct-dom/68-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  66,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  94
+ ],
+ [
+  "react-no-direct-dom/68-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  96,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  128
+ ],
+ [
+  "react-no-direct-dom/71-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  73,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  96
+ ],
+ [
+  "react-no-direct-dom/72-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  71,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  101
+ ],
+ [
+  "react-no-direct-dom/73-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  99,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  122
+ ],
+ [
+  "react-no-direct-dom/74-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  99
+ ],
+ [
+  "react-no-direct-dom/75-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  73
+ ],
+ [
+  "react-no-direct-dom/76-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  82
+ ],
+ [
+  "react-no-direct-dom/77-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  53,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  85
+ ],
+ [
+  "react-no-direct-dom/78-panel.tsx",
+  "nitpicker/react-no-direct-dom",
+  1,
+  66,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  1,
+  119
+ ],
+ [
+  "react-no-direct-dom/use-page.ts",
+  "nitpicker/react-no-direct-dom",
+  2,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  2,
+  34
+ ],
+ [
+  "react-no-direct-dom/use-page.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  34
+ ],
+ [
+  "react-no-direct-dom/useRefs.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  31
+ ],
+ [
+  "react-no-direct-dom/useRefs.ts",
+  "nitpicker/react-no-direct-dom",
+  3,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  3,
+  50
+ ],
+ [
+  "react-no-eager-initial-value/40-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  88
+ ],
+ [
+  "react-no-eager-initial-value/41-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  52,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  79
+ ],
+ [
+  "react-no-eager-initial-value/42-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  80
+ ],
+ [
+  "react-no-eager-initial-value/43-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  67,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  101
+ ],
+ [
+  "react-no-eager-initial-value/44-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/45-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  58,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  93
+ ],
+ [
+  "react-no-eager-initial-value/46-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/47-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  81
+ ],
+ [
+  "react-no-eager-initial-value/48-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`useRef` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  89
+ ],
+ [
+  "react-no-eager-initial-value/49-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  53,
+  "`useState` uses only its first value, but this argument is built on every render and thrown away after the first. Pass a function (`useState(() => ...)`) or create it lazily (`useRef<T | null>(null)`, fill it on first use).",
+  2,
+  78
+ ],
+ [
+  "react-no-eager-initial-value/50-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createBrowserRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createBrowserRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  83
+ ],
+ [
+  "react-no-eager-initial-value/51-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`createMemoryRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createMemoryRouter(...))[0]`, `useMemo`, or at module level.",
+  2,
+  102
+ ],
+ [
+  "react-no-eager-initial-value/52-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  55,
+  "`configureStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => configureStore(...))[0]`, `useMemo`, or at module level.",
+  2,
+  82
+ ],
+ [
+  "react-no-eager-initial-value/53-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  2,
+  56,
+  "`new QueryClient` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => new QueryClient(...))[0]`, `useMemo`, or at module level.",
+  2,
+  73
+ ],
+ [
+  "react-no-eager-initial-value/54-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  52,
+  "`createStore` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createStore(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
+  "react-no-eager-initial-value/55-panel.tsx",
+  "nitpicker/react-no-eager-initial-value",
+  1,
+  48,
+  "`createHashRouter` runs on every render of this component and the result is thrown away or replaces the last one. Create it once: `useState(() => createHashRouter(...))[0]`, `useMemo`, or at module level.",
+  1,
+  72
+ ],
+ [
   "react-no-effect-data-fetching/16-panel.tsx",
   "nitpicker/react-no-effect-data-fetching",
   1,
@@ -1305,6 +1980,1266 @@
   124
  ],
  [
+  "react-no-hardcoded-colors/100-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal white. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  39
+ ],
+ [
+  "react-no-hardcoded-colors/100-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  42
+ ],
+ [
+  "react-no-hardcoded-colors/101-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  42,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal gray. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/101-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/102-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal grey. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/102-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/103-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  38,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal black. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/103-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/104-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rebeccapurple. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/104-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  57
+ ],
+ [
+  "react-no-hardcoded-colors/105-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  46,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/105-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/106-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal green. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  44
+ ],
+ [
+  "react-no-hardcoded-colors/106-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  47
+ ],
+ [
+  "react-no-hardcoded-colors/107-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  45,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/107-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/108-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/108-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/109-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/109-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  49,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/110-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  43,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/111-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  45,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/111-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  55
+ ],
+ [
+  "react-no-hardcoded-colors/112-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/112-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  61
+ ],
+ [
+  "react-no-hardcoded-colors/113-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  49,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/114-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/115-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/116-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/117-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  44
+ ],
+ [
+  "react-no-hardcoded-colors/118-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  46,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  62
+ ],
+ [
+  "react-no-hardcoded-colors/119-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/120-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/121-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  29
+ ],
+ [
+  "react-no-hardcoded-colors/122-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  26,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal gray. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/123-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  36,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  41
+ ],
+ [
+  "react-no-hardcoded-colors/123-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  44,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal blue. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/124-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  27
+ ],
+ [
+  "react-no-hardcoded-colors/125-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/126-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/127-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  32
+ ],
+ [
+  "react-no-hardcoded-colors/128-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  61
+ ],
+ [
+  "react-no-hardcoded-colors/129-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  27
+ ],
+ [
+  "react-no-hardcoded-colors/130-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  39
+ ],
+ [
+  "react-no-hardcoded-colors/131-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  14,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0 0 0 / 10%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/132-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/133-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/134-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/135-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0,0,0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/136-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #FFF. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/137-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #AbCdEf80. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/138-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal RGB(0,0,0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/139-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0,0,0,.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/140-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/141-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  19,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/142-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/143-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/144-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/145-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  51,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #12345678. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  74
+ ],
+ [
+  "react-no-hardcoded-colors/146-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(1, 2, 3). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/147-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  64,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #abc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  87
+ ],
+ [
+  "react-no-hardcoded-colors/148-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/149-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  59
+ ],
+ [
+  "react-no-hardcoded-colors/150-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #101010. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  64
+ ],
+ [
+  "react-no-hardcoded-colors/151-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  43,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  51
+ ],
+ [
+  "react-no-hardcoded-colors/152-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/153-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  58
+ ],
+ [
+  "react-no-hardcoded-colors/154-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/155-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal white. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  72
+ ],
+ [
+  "react-no-hardcoded-colors/156-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal navy. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/157-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal teal. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  54
+ ],
+ [
+  "react-no-hardcoded-colors/158-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/159-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/160-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/161-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/162-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/163-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/164-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/165-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/166-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/167-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/168-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/169-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/170-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/171-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/172-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/173-geometry.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/174-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/175-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/176-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/177-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  21,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/178-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  23,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/179-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/180-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-no-hardcoded-colors/181-geometry.js",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/190-theme.ts",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  38
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  44,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/191-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  68,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(0 0 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  80
+ ],
+ [
+  "react-no-hardcoded-colors/192-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  17,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/23-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/24-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  15,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  70
+ ],
+ [
+  "react-no-hardcoded-colors/24-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  70
+ ],
+ [
+  "react-no-hardcoded-colors/49-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  20,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/70-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #fff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/71-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #FFF. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/72-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ffff. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/73-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/74-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  29,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #2024. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/75-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  37,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  46
+ ],
+ [
+  "react-no-hardcoded-colors/76-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/77-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699cc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/78-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  24
+ ],
+ [
+  "react-no-hardcoded-colors/79-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  25,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699cc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  36
+ ],
+ [
+  "react-no-hardcoded-colors/80-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #333. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  30
+ ],
+ [
+  "react-no-hardcoded-colors/81-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  27,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #333. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/82-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  26,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #2024. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-controlled-input",
+  1,
+  15,
+  "A field with `value` or `checked` and no `onChange` cannot be edited. Add `onChange`, use `defaultValue`, or mark it `readOnly`. An exception fits only when a form library handles the change events.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-field-has-label",
+  1,
+  15,
+  "Label this field: wrap it in `<label>`, give it an `id` that a `<label htmlFor>` points to, or set `aria-label`. An exception fits only when a wrapper labels it elsewhere.",
+  1,
+  53
+ ],
+ [
+  "react-no-hardcoded-colors/83-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  41,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #336699. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  50
+ ],
+ [
+  "react-no-hardcoded-colors/84-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgb(255, 0, 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/85-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  24,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0,0,0,.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/86-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hsl(210 50% 40%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/87-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hsla(210, 50%, 40%, 0.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  41
+ ],
+ [
+  "react-no-hardcoded-colors/88-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal hwb(210 10% 20%). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/89-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal lab(50% 40 59.5). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  33
+ ],
+ [
+  "react-no-hardcoded-colors/90-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal lch(50% 80 30). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  31
+ ],
+ [
+  "react-no-hardcoded-colors/91-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal oklab(0.6 0.1 0.1). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/92-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal oklch(60% 0.2 30). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  34
+ ],
+ [
+  "react-no-hardcoded-colors/93-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  15,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal color(display-p3 1 0 0). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/94-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  33,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ccc. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  49
+ ],
+ [
+  "react-no-hardcoded-colors/94-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  52
+ ],
+ [
+  "react-no-hardcoded-colors/95-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  36,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal rgba(0, 0, 0, 0.2). A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  64
+ ],
+ [
+  "react-no-hardcoded-colors/95-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  67
+ ],
+ [
+  "react-no-hardcoded-colors/96-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  34,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  40
+ ],
+ [
+  "react-no-hardcoded-colors/96-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  43
+ ],
+ [
+  "react-no-hardcoded-colors/97-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  31,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #add. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/98-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  30,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  35
+ ],
+ [
+  "react-no-hardcoded-colors/99-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  32,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  37
+ ],
+ [
+  "react-no-hardcoded-colors/99-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  16,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  40
+ ],
+ [
   "react-no-leaked-effect-resource/33-panel.tsx",
   "nitpicker/react-no-leaked-effect-resource",
   5,
@@ -1447,5 +3382,977 @@
   "`new WebSocket(...)` is opened in this effect and never closed: it stays open after the component unmounts and keeps calling into a component that is gone, and every further run of the effect opens another one. Keep the handle and return a cleanup that calls `handle.close()`. An exception fits only when the resource closes itself or must outlive the component.",
   3,
   42
+ ],
+ [
+  "react-no-random-key/23-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  23
+ ],
+ [
+  "react-no-random-key/24-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Date.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/25-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `performance.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  27
+ ],
+ [
+  "react-no-random-key/26-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  29
+ ],
+ [
+  "react-no-random-key/27-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  22
+ ],
+ [
+  "react-no-random-key/28-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `uuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  16
+ ],
+ [
+  "react-no-random-key/29-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `uuidv4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  18
+ ],
+ [
+  "react-no-random-key/30-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `v4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  14
+ ],
+ [
+  "react-no-random-key/31-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `nanoid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  18
+ ],
+ [
+  "react-no-random-key/32-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `cuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  16
+ ],
+ [
+  "react-no-random-key/33-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `createId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/34-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  24,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  37
+ ],
+ [
+  "react-no-random-key/35-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  17,
+  "Do not build a `key` from `Date.now()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  27
+ ],
+ [
+  "react-no-random-key/36-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  23
+ ],
+ [
+  "react-no-random-key/37-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  73,
+  "Do not build a `key` from `crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  75
+ ],
+ [
+  "react-no-random-key/38-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  90,
+  "Do not build a `key` from `uuid()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  92
+ ],
+ [
+  "react-no-random-key/39-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  65,
+  "Do not build a `key` from `uuid.v4()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  74
+ ],
+ [
+  "react-no-random-key/40-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  72,
+  "Do not build a `key` from `makeId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  80
+ ],
+ [
+  "react-no-random-key/41-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  77,
+  "Do not build a `key` from `randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  89
+ ],
+ [
+  "react-no-random-key/42-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `window.crypto.randomUUID()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  36
+ ],
+ [
+  "react-no-random-key/43-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  10,
+  "Do not build a `key` from `new Date()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  20
+ ],
+ [
+  "react-no-random-key/44-panel.tsx",
+  "nitpicker/react-no-random-key",
+  1,
+  97,
+  "Do not build a `key` from `Math.random()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  1,
+  100
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  10,
+  30,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  10,
+  37
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  8,
+  16,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  8,
+  23
+ ],
+ [
+  "react-no-random-key/45-helper-calls.tsx",
+  "nitpicker/react-no-random-key",
+  9,
+  16,
+  "Do not build a `key` from `next()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  9,
+  22
+ ],
+ [
+  "react-no-random-key/46-helper-constant.tsx",
+  "nitpicker/react-no-random-key",
+  8,
+  16,
+  "Do not build a `key` from `genId()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  8,
+  18
+ ],
+ [
+  "react-no-random-key/46-helper-constant.tsx",
+  "nitpicker/react-no-random-key",
+  9,
+  16,
+  "Do not build a `key` from `new Date()`: it changes on every render and remounts the row. Use a stable id from the item (`key={todo.id}`) and generate ids when the item is created. An exception fits only when remounting on every render is intended.",
+  9,
+  21
+ ],
+ [
+  "react-no-render-side-effect/19-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  21
+ ],
+ [
+  "react-no-render-side-effect/20-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  34
+ ],
+ [
+  "react-no-render-side-effect/21-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  24
+ ],
+ [
+  "react-no-render-side-effect/22-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`router.replace(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  40
+ ],
+ [
+  "react-no-render-side-effect/23-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  53,
+  "`history.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  75
+ ],
+ [
+  "react-no-render-side-effect/24-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  46
+ ],
+ [
+  "react-no-render-side-effect/25-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`window.document.body.addEventListener(...)` adds one more listener on every render and none is removed. Add it in `useEffect` and remove it in the cleanup, or read the value with `useSyncExternalStore`.",
+  7,
+  58
+ ],
+ [
+  "react-no-render-side-effect/26-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  12,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  30
+ ],
+ [
+  "react-no-render-side-effect/27-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  22,
+  "`router.push(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  43
+ ],
+ [
+  "react-no-render-side-effect/28-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  8,
+  "`navigate(...)` navigates while the component renders, which may run more than once, so the router ignores the call or repeats it. Navigate in the event handler or effect that causes it, or render a redirect (`<Navigate to=\"...\" />`, `redirect()`).",
+  7,
+  28
+ ],
+ [
+  "react-no-render-side-effect/29-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  26
+ ],
+ [
+  "react-no-render-side-effect/30-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  3,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  25
+ ],
+ [
+  "react-no-render-side-effect/31-panel.tsx",
+  "nitpicker/react-no-render-side-effect",
+  7,
+  16,
+  "`document.title` is assigned while the component renders, also for renders React throws away. Set it in `useEffect`, or render `<title>` (React 19).",
+  7,
+  56
+ ],
+ [
+  "react-no-stale-state-update/23-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  6,
+  70,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  6,
+  86
+ ],
+ [
+  "react-no-stale-state-update/34-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  64
+ ],
+ [
+  "react-no-stale-state-update/35-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  65,
+  "`items` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setItems((current) => ...)`.",
+  6,
+  93
+ ],
+ [
+  "react-no-stale-state-update/36-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`form` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setForm((current) => ...)`.",
+  6,
+  81
+ ],
+ [
+  "react-no-stale-state-update/37-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  76,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  93
+ ],
+ [
+  "react-no-stale-state-update/38-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  83,
+  "`items` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setItems((current) => ...)`.",
+  6,
+  124
+ ],
+ [
+  "react-no-stale-state-update/39-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  47,
+  "`form` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setForm((current) => ...)`.",
+  6,
+  96
+ ],
+ [
+  "react-no-stale-state-update/40-panel.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  6,
+  47,
+  "Do not load state asynchronously in `useEffect` (a state setter after `await` or in a `.then` callback): it races the render and nothing caches the result. Load data with `useQuery` or a route loader; run an action (a save, a clipboard write) in the event handler that causes it; redirect by rendering `<Navigate />`. An exception fits only when this effect only synchronizes with an external system.",
+  6,
+  63
+ ],
+ [
+  "react-no-stale-state-update/40-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  65,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  82
+ ],
+ [
+  "react-no-stale-state-update/41-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  92,
+  "`page` still holds the value from the render that created this function, but the function has waited on an `await` since: an update made in the meantime is overwritten. Pass an updater, which receives the current value: `setPage((current) => ...)`.",
+  6,
+  109
+ ],
+ [
+  "react-no-stale-state-update/42-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  57,
+  "`setForm` was already called earlier in this block, and `form` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setForm((current) => ...)`.",
+  6,
+  90
+ ],
+ [
+  "react-no-stale-state-update/43-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  46,
+  "`setPage` was already called earlier in this block, and `page` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setPage((current) => ...)`.",
+  6,
+  63
+ ],
+ [
+  "react-no-stale-state-update/44-panel.tsx",
+  "nitpicker/react-no-stale-state-update",
+  6,
+  66,
+  "`setItems` was already called earlier in this block, and `items` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setItems((current) => ...)`.",
+  6,
+  92
+ ],
+ [
+  "react-no-stale-state-update/45-jsx-namespace.tsx",
+  "nitpicker/react-no-stale-state-update",
+  4,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  4,
+  35
+ ],
+ [
+  "react-no-stale-state-update/46-qualified-type.tsx",
+  "nitpicker/react-no-stale-state-update",
+  5,
+  20,
+  "`setN` was already called earlier in this block, and `n` does not change until the next render, so this call overwrites that update. Make one call, or pass an updater that receives the pending value: `setN((current) => ...)`.",
+  5,
+  35
+ ],
+ [
+  "react-pure-state-updater/23-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "`setCount` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  75
+ ],
+ [
+  "react-pure-state-updater/24-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  68,
+  "`setForm` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  102
+ ],
+ [
+  "react-pure-state-updater/25-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  109,
+  "`dispatch` is called inside a state updater, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  134
+ ],
+ [
+  "react-pure-state-updater/26-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  80,
+  "`onChange` is a prop callback called inside a state updater, which React may run more than once (twice under StrictMode) and while it renders. Compute the next value first, then call the setter and `onChange` in the handler.",
+  10,
+  94
+ ],
+ [
+  "react-pure-state-updater/27-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  80,
+  "`onChange` is a prop callback called inside a state updater, which React may run more than once (twice under StrictMode) and while it renders. Compute the next value first, then call the setter and `onChange` in the handler.",
+  10,
+  96
+ ],
+ [
+  "react-pure-state-updater/28-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  57
+ ],
+ [
+  "react-pure-state-updater/29-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  105,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  123
+ ],
+ [
+  "react-pure-state-updater/30-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  65
+ ],
+ [
+  "react-pure-state-updater/31-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  45,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  65
+ ],
+ [
+  "react-pure-state-updater/32-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  47,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/33-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  52,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  69
+ ],
+ [
+  "react-pure-state-updater/34-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  46,
+  "This changes `current`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  66
+ ],
+ [
+  "react-pure-state-updater/35-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/36-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `state`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...state, item]`, `{ ...state, key: value }`, `new Set(state).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/37-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  51,
+  "This changes `value`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...value, item]`, `{ ...value, key: value }`, `new Set(value).add(item)`.",
+  10,
+  71
+ ],
+ [
+  "react-pure-state-updater/38-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  63,
+  "This changes `current`, the previous state, in place inside a reducer, so React sees the same reference or applies the change twice. Return a new value: `[...current, item]`, `{ ...current, key: value }`, `new Set(current).add(item)`.",
+  10,
+  89
+ ],
+ [
+  "react-pure-state-updater/39-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  44,
+  "This changes `list`, the previous state, in place inside a reducer, so React sees the same reference or applies the change twice. Return a new value: `[...list, item]`, `{ ...list, key: value }`, `new Set(list).add(item)`.",
+  10,
+  61
+ ],
+ [
+  "react-pure-state-updater/40-panel.tsx",
+  "nitpicker/react-pure-state-updater",
+  10,
+  40,
+  "`setCount` is called inside a reducer, which React may run more than once (twice under StrictMode), so the inner update repeats. Compute the next value first, then call each setter in the handler, one after the other.",
+  10,
+  59
+ ],
+ [
+  "react-pure-state-updater/41-parenthesized-type.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `a`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...a, item]`, `{ ...a, key: value }`, `new Set(a).add(item)`.",
+  4,
+  26
+ ],
+ [
+  "react-pure-state-updater/42-wrapped-target.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  40,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  49
+ ],
+ [
+  "react-pure-state-updater/43-wrapped-target-twice.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  38,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  47
+ ],
+ [
+  "react-pure-state-updater/44-catch-var.tsx",
+  "nitpicker/react-pure-state-updater",
+  4,
+  17,
+  "This changes `p`, the previous state, in place inside a state updater, so React sees the same reference or applies the change twice. Return a new value: `[...p, item]`, `{ ...p, key: value }`, `new Set(p).add(item)`.",
+  4,
+  26
+ ],
+ [
+  "react-single-styling-approach/04-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  78,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  83
+ ],
+ [
+  "react-single-styling-approach/09-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  72,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  77
+ ],
+ [
+  "react-single-styling-approach/36-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  55,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  60
+ ],
+ [
+  "react-single-styling-approach/36-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  63
+ ],
+ [
+  "react-single-styling-approach/37-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  100
+ ],
+ [
+  "react-single-styling-approach/38-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  72,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  86
+ ],
+ [
+  "react-single-styling-approach/39-panel.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  1,
+  40,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal red. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  1,
+  45
+ ],
+ [
+  "react-single-styling-approach/39-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  87,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  101
+ ],
+ [
+  "react-single-styling-approach/40-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  93,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  107
+ ],
+ [
+  "react-single-styling-approach/41-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  85
+ ],
+ [
+  "react-single-styling-approach/42-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  82
+ ],
+ [
+  "react-single-styling-approach/43-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  71
+ ],
+ [
+  "react-single-styling-approach/44-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  45,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  73
+ ],
+ [
+  "react-single-styling-approach/45-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  83
+ ],
+ [
+  "react-single-styling-approach/46-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  68
+ ],
+ [
+  "react-single-styling-approach/47-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  74,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  105
+ ],
+ [
+  "react-single-styling-approach/48-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  78,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  92
+ ],
+ [
+  "react-single-styling-approach/49-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  77,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  95
+ ],
+ [
+  "react-single-styling-approach/50-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  77,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  98
+ ],
+ [
+  "react-single-styling-approach/51-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  79,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  97
+ ],
+ [
+  "react-single-styling-approach/52-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  86,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  104
+ ],
+ [
+  "react-single-styling-approach/53-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  83,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  118
+ ],
+ [
+  "react-single-styling-approach/54-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  99,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  116
+ ],
+ [
+  "react-single-styling-approach/55-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  87,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  105
+ ],
+ [
+  "react-single-styling-approach/56-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  39,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  1,
+  57
+ ],
+ [
+  "react-single-styling-approach/57-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  41
+ ],
+ [
+  "react-single-styling-approach/58-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  39
+ ],
+ [
+  "react-single-styling-approach/59-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  38
+ ],
+ [
+  "react-single-styling-approach/60-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  39
+ ],
+ [
+  "react-single-styling-approach/61-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  30
+ ],
+ [
+  "react-single-styling-approach/62-panel.tsx",
+  "nitpicker/react-single-styling-approach",
+  1,
+  1,
+  "This project styles with `className` with CSS Modules or utility classes, not with a CSS-in-JS library. To change the approach set \"styling\" under \"react\" in nitpicker.config.json.",
+  1,
+  37
  ]
 ]

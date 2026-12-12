@@ -49,6 +49,7 @@ public final class Probe {
         System.out.print(java.util.regex.Pattern.compile(pattern).matcher(rest.get(1)).matches());
       }
       case "whole" -> System.out.print(ErrorProneReport.wholeSources(rest));
+      case "tools" -> System.out.print(ErrorProneReport.withTools(rest.subList(1, rest.size()), rest.get(0)));
       case "slices" -> ErrorProneReport.slices(rest).forEach(slice -> System.out.println(slice.size()));
       case "options" -> System.out.print(ErrorProneReport.javacOptions(rest));
       case "modular" -> System.out.print(ErrorProneReport.javacOptions(rest, List.of("src/module-info.java")));
@@ -254,6 +255,16 @@ describe.runIf(enabled)(
         '[A.java, B.java]',
       );
       expect(probe(['whole', '--whole-source=A.java'])).toBe('[]');
+    });
+
+    it('puts the Error Prone jars Gradle passes first on the processor path', () => {
+      const sep = path.delimiter;
+      expect(probe(['tools', `ep${sep}na`, '-d', 'out', '-processorpath', 'lombok'])).toBe(
+        `[-d, out, -processorpath, ep${sep}na${sep}lombok]`,
+      );
+      expect(probe(['tools', 'ep', '-processorpath', ''])).toBe('[-processorpath, ep]');
+      expect(probe(['tools', 'ep', '-d', 'out'])).toBe('[-processorpath, ep, -d, out]');
+      expect(probe(['tools', '', '-processorpath', 'lombok'])).toBe('[-processorpath, lombok]');
     });
 
     it('keeps javac from compiling sources found on the class path', () => {

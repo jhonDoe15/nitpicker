@@ -1,0 +1,1 @@
+if (result.kind === "Ok") { use(result); }

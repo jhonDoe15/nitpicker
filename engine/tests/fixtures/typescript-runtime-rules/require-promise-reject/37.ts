@@ -1,0 +1,1 @@
+export function connect(socket) { return new Promise(function (resolve) { socket.addEventListener("open", () => resolve(socket)); }); }

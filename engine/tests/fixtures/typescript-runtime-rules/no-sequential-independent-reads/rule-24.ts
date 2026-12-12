@@ -1,0 +1,1 @@
+async function f(id) { const blocks = await prisma.block.findMany(); const members = await prisma.member.findMany(); }

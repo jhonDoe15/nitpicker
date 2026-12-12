@@ -1,3 +1,4 @@
+import { LOCK_ORDER_RULE, FIELD_LOCKING_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { blankLiterals, offsetOf } from '../../adapters/review-rules/java-sources.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { Fields } from '../../../../shared/values/readers.mts';
@@ -16,8 +17,6 @@ type RuleKind = {
   place: string;
 };
 
-export const LOCK_ORDER_RULE = 'LockOrderInversion';
-export const FIELD_LOCKING_RULE = 'InconsistentFieldLocking';
 const ORDER_PLACE =
   'This nesting takes two locks of the class in the opposite order to another nesting of the class';
 const FIELD_PLACE =

@@ -1,0 +1,1 @@
+export function any(lines: string[]) { const word = /\w+/g; return lines.filter((line) => word.test(line)); }

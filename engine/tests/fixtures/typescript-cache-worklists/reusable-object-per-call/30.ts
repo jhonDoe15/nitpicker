@@ -1,0 +1,1 @@
+export function names() { try { return makeNames(); } catch { const display = new Intl.DisplayNames(["en"], { type: "region" }); return display.of("DE"); } }

@@ -5,15 +5,22 @@ pub mod compiled;
 mod compiled_members;
 pub mod expr;
 pub mod field_uses;
+pub mod folding;
 pub mod guards;
 pub mod index;
+pub(crate) mod jimage;
+mod manifest;
 pub mod model;
 pub mod project;
 pub mod scope;
-mod super_wildcards;
+pub mod super_wildcards;
+pub mod wildcard_names;
 pub mod lombok;
+pub mod lombok_locks;
 pub mod typemarks;
 #[cfg(test)]
 mod order_tests;
 #[cfg(test)]
 mod view_tests;
+#[cfg(test)]
+mod wildcard_lock_tests;

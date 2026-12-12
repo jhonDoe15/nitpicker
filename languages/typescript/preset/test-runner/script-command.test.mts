@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commandRunners,
   parseTestCommand,
   runnerCommand,
   tokenize,
@@ -16,6 +17,37 @@ const optionRemoval: {
     },
   ): string[];
 } = { withoutOptions: untypedWithoutOptions };
+
+describe('test script commands that leave something out', () => {
+  it('reads borp as node:test with no node options and no arguments', () => {
+    expect(runnerCommand('borp', 'node')).toEqual({
+      environment: {},
+      nodeArguments: [],
+      arguments_: [],
+      precedingCommands: [],
+    });
+  });
+
+  it('runs ts-mocha without a tsconfig and without its flags', () => {
+    expect(runnerCommand('ts-mocha test/a.ts', 'mocha')).toEqual({
+      environment: {},
+      nodeArguments: [],
+      arguments_: ['--require', 'ts-mocha', 'test/a.ts'],
+      precedingCommands: [],
+    });
+  });
+
+  it('takes the runner that comes first in a segment that names two', () => {
+    expect(commandRunners('vitest jest')).toEqual(['vitest']);
+    expect(commandRunners('jest vitest')).toEqual(['jest']);
+  });
+
+  it('rejects a test runner it does not know', () => {
+    expect(() => parseTestCommand('ava test', 'ava')).toThrow(
+      new TypeError('Unknown test runner: ava'),
+    );
+  });
+});
 
 describe('test script commands', () => {
   it('splits a command into words and separators and drops quotes', () => {

@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); } const y = 1; return y + x.size; }

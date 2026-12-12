@@ -1,13 +1,11 @@
+import { EXPANDING_REPLACEMENT_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import {
   type LocatedFinding,
   type ReadFindings,
   ruleLineRunners,
 } from '../../test-support/scratch-scanner.mts';
-import {
-  EXPANDING_REPLACEMENT_RULE,
-  readStringCallFindings as untypedRead,
-} from '../string-calls.mts';
+import { readStringCallFindings as untypedRead } from '../string-calls.mts';
 
 const read: ReadFindings<LocatedFinding> = untypedRead;
 

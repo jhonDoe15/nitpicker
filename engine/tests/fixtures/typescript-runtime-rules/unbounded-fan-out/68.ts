@@ -1,0 +1,1 @@
+export async function all(urls: string[]) { await Promise.all(Array.from({ length: urls.length }, (_, i) => fetch(urls[i]))); }

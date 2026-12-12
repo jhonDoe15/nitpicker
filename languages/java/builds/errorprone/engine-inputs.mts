@@ -36,7 +36,10 @@ export function writeInputs(
 }
 
 export function engineArguments(
-  { head, lombok }: { readonly head: readonly string[]; readonly lombok: boolean },
+  {
+    head,
+    lombokVersion,
+  }: { readonly head: readonly string[]; readonly lombokVersion: string | undefined },
   { listed, lookup, modules, modulePath, classes }: Inputs & { readonly classes: string },
   report: string,
 ): string[] {
@@ -45,7 +48,9 @@ export function engineArguments(
     ...['--files', listed, '--rules', ERROR_PRONE_RULES, '--classpath', lookup],
     ...(modulePath.length === 0 ? [] : ['--module-path', modules]),
     ...levelArguments(head),
-    ...(lombok ? ['--lombok', '--classes', classes] : []),
+    ...(lombokVersion === undefined
+      ? []
+      : ['--lombok', '--classes', classes, '--lombok-version', lombokVersion]),
     ...(testOnly(head) ? ['--test-only'] : []),
     ...(androidCompatible(head) ? ['--android-compatible'] : []),
     ...(encoding === undefined ? [] : ['--encoding', encoding]),

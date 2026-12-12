@@ -1,8 +1,7 @@
+import { BACKOFF_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { eachFrame } from '../scan.mts';
 import type { ValueCheck, ValueFound } from '../scan.mts';
 import type { Frame, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
-
-const BACKOFF_RULE = 'BackoffShiftOverflow';
 
 const SHIFTS = new Set(['<<', 'shl']);
 const ONES = new Set(['1', '1L', '1l']);

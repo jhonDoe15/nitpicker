@@ -1,0 +1,2 @@
+function* cells(rows: number[], columns: number[]) { for (const row of rows) { for (const column of columns) { yield { row, column }; } } }
+for (const { row, column } of cells(rows, columns)) { table[row * width + column] = 0; }

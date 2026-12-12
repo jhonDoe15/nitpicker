@@ -1,8 +1,17 @@
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkoutModuleUrl } from '../../../../../shared/paths/checkout-module.mts';
+import {
+  checkoutModulePath,
+  checkoutModuleUrl,
+} from '../../../../../shared/paths/checkout-module.mts';
 import { fieldsOf } from '../../../../../shared/values/readers.mts';
+import { seedRepositoryTree } from '../../../../../shared/project-files/project-files.mts';
+import {
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../../../../../core/tooling/temporary-files.mts';
 
 export type SkippedFile = { readonly file: string; readonly reason: string };
 type TextOutput = { write(text: string): unknown };
@@ -23,8 +32,38 @@ const REGISTER_HOOKS = checkoutModuleUrl(
   pathToFileURL(path.join(import.meta.dirname, '..', 'cruiser-hooks', 'register.mjs')),
 ).href;
 
+const GRAPH_ENTRY = checkoutModulePath(
+  path.join(import.meta.dirname, '../graph-entry/graph-entry.mjs'),
+);
+
+export type GraphEntryRequest = {
+  readonly cruiser: string;
+  readonly projectRoot: string;
+  readonly patterns: readonly string[];
+  readonly config: string;
+  readonly exclude?: string | undefined;
+  readonly includeOnly?: string | undefined;
+};
+
 export function cruiserNodeArguments(): string[] {
   return ['--import', REGISTER_HOOKS];
+}
+
+export function withGraphRequest<Result>(
+  request: GraphEntryRequest,
+  run: (spawnArguments: string[]) => Result,
+): Result {
+  const directory = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-graph-')));
+  try {
+    const treeSeed = path.join(directory, 'tree.jsonl');
+    const seeded = Object.keys(seedRepositoryTree(request.projectRoot, treeSeed)).length > 0;
+    const requestFile = path.join(directory, 'request.json');
+    writeFileSync(requestFile, JSON.stringify({ ...request, ...(seeded ? { treeSeed } : {}) }));
+    return run([...cruiserNodeArguments(), GRAPH_ENTRY, requestFile]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    untrackTemporaryPath(directory);
+  }
 }
 
 function parsedLine(text: string): ParsedLine {

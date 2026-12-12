@@ -106,6 +106,7 @@
  "ClassNewInstance",
  "UnnecessaryMethodReference",
  "RedundantNullCheck",
+ "UnsafeWildcard",
  "NullArgumentForNonNullParameter",
  "RefactorSwitch",
  "AmbiguousMethodReference",
@@ -578,9 +579,18 @@
  "TryFailRefactoring",
  "AssertThrowsMinimizer",
  "InlineMeValidator",
+ "InlineMeInliner",
  "ASTHelpersSuggestions",
  "DeeplyNested",
  "StatementSwitchToExpressionSwitch",
  "ReturnsNullCollection",
- "RequireExplicitNullMarking"
+ "RequireExplicitNullMarking",
+ "JSpecifyUnrecognizedAnnotationLocation",
+ "OptionalEquality",
+ "EqualsBrokenForNull",
+ "Immutable",
+ "AutoValueBoxedValues",
+ "MislabeledAndroidString",
+ "BundleDeserializationCast",
+ "MisformattedTestData"
 ]

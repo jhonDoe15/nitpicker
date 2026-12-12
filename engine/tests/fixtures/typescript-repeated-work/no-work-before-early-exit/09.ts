@@ -1,0 +1,1 @@
+export function f(rows: number[], key?: number) { const found = key === undefined ? undefined : rows.find((row) => row === key); if (key === undefined) return 0; return found; }

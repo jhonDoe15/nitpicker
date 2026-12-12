@@ -1,0 +1,1 @@
+function pick(d) { return existsSync(path.join(d, 'tsconfig.json')) ? 'a' : config.DEFAULT_CONFIG; }

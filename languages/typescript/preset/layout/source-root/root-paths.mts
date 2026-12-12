@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../../shared/paths/glob.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { depthFirst as untypedDepthFirst } from '../../../../../shared/traversal.mts';
 
 const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
@@ -76,7 +77,9 @@ function braceOptions(glob: string): string[] {
   }
   const before = glob.slice(0, match.index);
   const after = glob.slice(match.index + match[0].length);
-  return (match[1] ?? '').split(',').map((option) => `${before}${option}${after}`);
+  return textOf(match[1])
+    .split(',')
+    .map((option) => `${before}${option}${after}`);
 }
 
 export function expandBraces(glob: string): string[] {

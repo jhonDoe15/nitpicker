@@ -1,0 +1,1 @@
+const classes = <div className='bg-[#336699]' />;

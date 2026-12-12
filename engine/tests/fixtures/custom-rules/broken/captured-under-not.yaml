@@ -1,0 +1,8 @@
+id: captured-under-not
+language: typescript
+message: "$Y is passed"
+define:
+  unused: { pattern: "bar($Y)" }
+match:
+  kind: CallExpression
+  not: { pattern: "foo($Y)" }

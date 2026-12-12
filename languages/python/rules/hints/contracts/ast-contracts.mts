@@ -1,4 +1,8 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  CONTRACT_INFRASTRUCTURE_TYPE,
+  HANDLER_ENTITY_TYPE,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 function contractParts(subject: string) {
@@ -30,14 +34,14 @@ function describeHandler(subject: string): string {
 export const CONTRACT_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['contract-infrastructure-type'],
+    rules: [CONTRACT_INFRASTRUCTURE_TYPE],
     describe: describeContract,
     allowed:
       'Keep a persistence handle inside a repository class, a module named for infrastructure (`adapters.py`, `persistence.py`, `repository.py`, `db.py`, `deps.py`) or a module whose name starts with `_`, and pass it in from the composition root; read a request in the route handler or view and pass the values in.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['handler-entity-type'],
+    rules: [HANDLER_ENTITY_TYPE],
     describe: describeHandler,
     allowed:
       'A SQLModel class without `table=True` or a django-ninja `Schema` is a schema, not an entity.',

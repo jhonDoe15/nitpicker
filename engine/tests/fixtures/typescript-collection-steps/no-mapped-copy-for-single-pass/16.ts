@@ -1,0 +1,1 @@
+import { Readable } from 'node:stream'; const toStream = (items) => Readable.from(items); export const f = (rows) => toStream(rows.map(g));

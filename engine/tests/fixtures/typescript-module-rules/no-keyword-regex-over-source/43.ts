@@ -1,0 +1,1 @@
+const text = readFileSync(path.join(dir, 'A.java'), 'utf8'); text.match(/\bcase\b/g);

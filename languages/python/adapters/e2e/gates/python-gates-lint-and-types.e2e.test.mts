@@ -26,6 +26,9 @@ import {
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
 import { helpUriProblems } from '../../../../../shared/reference/test-support/help-uris.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { fixtureRepository, removeRepositories } = useRepositories();
 

@@ -1,0 +1,1 @@
+import { execa } from 'execa'; import { spawnSync } from 'node:child_process'; async function runTypeChecker(options) { return execa('tsgo', ['--api', options.root]); } export const run = async (o) => { const local = analyze(o); const typed = await execa("tsc", ["-p", o.root]); const all = [local, typed]; return all; };

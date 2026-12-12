@@ -308,6 +308,7 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
             found.entry(simple.clone()).or_default().push((class.clone(), at, Span { start: at.start_byte(), end: at.end_byte(), dot }));
         }
     });
+    let mut reported = Vec::new();
     for simple in order {
         let uses = &found[&simple];
         let class = &uses[0].0;
@@ -331,10 +332,44 @@ pub fn unnecessarily_fully_qualified(context: &Context, node: Node) {
         if uses.iter().any(|(_, at, _)| meaning(context, *at, &simple).is_none()) {
             fix = fix.with_imports();
         }
-        for (_, at, span) in uses {
-            context.report_fixed("UnnecessarilyFullyQualified", *at, span.dot, &message, std::slice::from_ref(&fix));
-        }
+        reported.extend(uses.iter().map(|(_, at, span)| (*at, span.dot, message.clone(), fix.clone())));
     }
+    if let Some((at, ..)) = reported.iter().find(|(at, ..)| copied_by_lombok(context, *at)) {
+        context.hand_back("UnnecessarilyFullyQualified", *at);
+        return;
+    }
+    for (at, dot, message, fix) in reported {
+        context.report_fixed("UnnecessarilyFullyQualified", at, dot, &message, std::slice::from_ref(&fix));
+    }
+}
+
+/// A name inside an annotation that a Lombok sharing its copies may copy onto what it writes: on a field, a record
+/// component, a parameter of a method or constructor that Lombok reads (`@Builder`), or on a `@Jacksonized` class,
+/// and not one of Lombok's own except `@NonNull` (written in full or imported by name: a name under `import lombok.*`
+/// may be any class). Error Prone reads such a name at the position of the last member
+/// written with it, so the file goes to Error Prone.
+fn copied_by_lombok(context: &Context, at: Node) -> bool {
+    use crate::engine::source::{ancestor, parent};
+    if !context.resolver.index.lombok_shares_annotations {
+        return false;
+    }
+    let Some(annotation) = ancestor(at, &["marker_annotation", "annotation"]) else { return false };
+    let written = annotation.child_by_field_name("name").map_or("", |name| context.text(name));
+    let own = written.starts_with("lombok.") || context.resolver.scope.single.get(written).is_some_and(|imported| imported.starts_with("lombok."));
+    if own && !context.resolver.lombok_name(written, "NonNull") {
+        return false;
+    }
+    let declaration = ancestor(annotation, &["field_declaration", "formal_parameter", "spread_parameter", "method_declaration", "constructor_declaration", "class_declaration", "record_declaration", "class_body", "lambda_expression", "block"]);
+    declaration.is_some_and(|declaration| match declaration.kind() {
+        "field_declaration" => true,
+        "formal_parameter" | "spread_parameter" => parent(declaration).and_then(parent).is_some_and(|holder| match holder.kind() {
+            "record_declaration" => true,
+            "method_declaration" | "constructor_declaration" => context.resolver.annotation_names(holder).iter().any(|name| context.resolver.lombok_name(name, "Builder")),
+            _ => false,
+        }),
+        "class_declaration" | "record_declaration" => context.resolver.annotation_names(declaration).iter().any(|name| name == "lombok.extern.jackson.Jacksonized"),
+        _ => false,
+    })
 }
 
 /// How often javac's tree holds this type: declarators of one declaration share their type, and a record with a
@@ -386,6 +421,64 @@ fn read_named_class(context: &Context, node: Node) -> Option<(String, String)> {
         class = index.lineage(&class).iter().map(|above| format!("{above}.{part}")).find(|candidate| index.has(candidate))?;
     }
     Some((written, class))
+}
+
+/// The qualified name javac prints for a class: a local class and the classes inside it are named from the local
+/// class's simple name.
+fn javac_qualified_name(class: &str) -> String {
+    let parts: Vec<&str> = class.split('.').collect();
+    match parts.iter().rposition(|part| part.starts_with(|first: char| first.is_ascii_digit())) {
+        Some(at) => std::iter::once(parts[at].trim_start_matches(|digit: char| digit.is_ascii_digit())).chain(parts[at + 1..].iter().copied()).filter(|part| !part.is_empty()).collect::<Vec<_>>().join("."),
+        None => class.to_string(),
+    }
+}
+
+/// Whether a use names a class that the class around it could also see by that name: a qualified use always does,
+/// a simple name does when it is found from that class's own scope, which does not see the method-local classes inside.
+fn shadows(context: &Context, at: Node, written: &str) -> bool {
+    if CHAINS.contains(&at.kind()) {
+        return true;
+    }
+    const CLASSES: &[&str] = &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
+    let mut holder = crate::engine::source::parent(at);
+    let body = loop {
+        let Some(node) = holder else { return false };
+        if CLASSES.contains(&node.kind()) {
+            break node.child_by_field_name("body");
+        }
+        if node.kind() == "class_body" && crate::engine::source::parent(node).is_some_and(|above| matches!(above.kind(), "object_creation_expression" | "enum_constant")) {
+            break Some(node);
+        }
+        holder = crate::engine::source::parent(node);
+    };
+    let Some(body) = body else { return false };
+    let resolver = context.resolver;
+    let found = |body: Node| {
+        let brace = children(body).into_iter().next()?;
+        let class = resolver.class_name(brace, written).filter(|class| resolver.index.has(class));
+        Some((class, resolver.is_variable(brace, written)))
+    };
+    let own = body.parent().and_then(|class| resolver.scope.names.get(&class.id())).cloned().unwrap_or_default();
+    match found(body) {
+        Some((_, true)) => true,
+        Some((Some(class), _)) if javac_qualified_name(&class) == class || class == own || class.starts_with(&format!("{own}.")) => true,
+        Some((Some(_), _)) => outer_body(context, body).and_then(found).is_some_and(|(class, variable)| class.is_some() || variable),
+        _ => false,
+    }
+}
+
+/// The body of the nearest class around a body that is not a local or anonymous class: the scope a class's own scope
+/// falls back to when the method-local classes around it are left out.
+fn outer_body<'t>(context: &Context, body: Node<'t>) -> Option<Node<'t>> {
+    let mut at = body.parent()?.parent();
+    while let Some(node) = at {
+        let named = context.resolver.scope.names.get(&node.id());
+        if node.kind() != "object_creation_expression" && named.is_some_and(|name| javac_qualified_name(name) == *name) {
+            return node.child_by_field_name("body");
+        }
+        at = node.parent();
+    }
+    None
 }
 
 pub fn same_name_but_different(context: &Context, node: Node) {
@@ -444,13 +537,11 @@ pub fn same_name_but_different(context: &Context, node: Node) {
         if table[&written].len() < 2 {
             continue;
         }
-        let local = |class: &str| class.rsplit('.').next().is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
-        let row: Vec<&(String, Vec<Node>)> =
-            table[&written].iter().filter(|(class, uses)| !local(class) || uses.iter().any(|at| CHAINS.contains(&at.kind()))).collect();
+        let row: Vec<&(String, Vec<Node>)> = table[&written].iter().filter(|(_, uses)| uses.iter().any(|at| shadows(context, *at, &written))).collect();
         if row.len() < 2 {
             continue;
         }
-        let classes: Vec<&str> = row.iter().map(|(class, _)| class.as_str()).collect();
+        let classes: Vec<String> = row.iter().map(|(class, _)| javac_qualified_name(class)).collect();
         let message = format!(
             "The name `{written}` refers to [{}] within this file. It may be confusing to have the same name refer to multiple types. Consider qualifying them for clarity.",
             classes.join(", ")

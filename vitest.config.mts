@@ -42,6 +42,7 @@ export default defineConfig({
       GITHUB_STEP_SUMMARY: '',
       NITPICKER_GITHUB_OUTPUT: 'off',
       NITPICKER_SHARED_BUILD_DIRECTORY: '',
+      NITPICKER_PROJECT_LISTINGS: 'off',
       ...(jvmEndToEnd
         ? {
             MAVEN_OPTS: [process.env['MAVEN_OPTS'], ...mavenCentralRetries]

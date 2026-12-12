@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { targetRelease } from '../lint/javac-options.mts';
 import type { LintCompiler } from '../typed/lint-plan.mts';
 import { escapeRegExp } from '../typed/regex-views.mts';

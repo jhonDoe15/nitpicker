@@ -5,9 +5,10 @@ import { isCollected } from '../../test-isolation/no-uncollected-tests.mts';
 import { productionModulePath } from '../../test-isolation/production-source.mts';
 import type { RunnerVocabulary } from '../../../test-runner/vocabulary/typed-vocabulary.mts';
 import { kebab } from '../fact-builders.mts';
+import { TIMEOUT_ENGINE_RULES } from './timeout-facts.mts';
+import { isOutsideTests } from '../../test-assertions/dropped-callback/declaration-paths.mts';
 import type { EngineRule, FileFacts } from '../typed/rule-facts.mts';
-
-const layout = readLayout();
+import { domEnvironmentConditions, domEnvironmentFacts } from './dom-environment-facts.mts';
 
 export function runnerWords(...words: readonly (keyof RunnerVocabulary)[]): FileFacts {
   return (_filename, options) => {
@@ -22,16 +23,17 @@ function optionJson(options: readonly unknown[], name: string): string {
 
 function isIntegrationTest(filename: string): boolean {
   const normalized = filename.replaceAll('\\', '/');
-  return layout.testRoots.some((root) => normalized.includes(`/${root}/integration/`));
+  return readLayout().testRoots.some((root) => normalized.includes(`/${root}/integration/`));
 }
 
 function containerFixtureFact(filename: string): Record<string, string> {
-  return { fixture: String(layout.isTestFixture(filename, 'container-teardown.ts')) };
+  return { fixture: String(readLayout().isTestFixture(filename, 'container-teardown.ts')) };
 }
 
 export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ['bounded-container-teardown', { facts: containerFixtureFact }],
   ['container-pause-requires-finally-unpause', { facts: containerFixtureFact }],
+  ['hermetic-git-in-tests', {}],
   [
     'integration-test-uses-approved-harness',
     {
@@ -42,6 +44,19 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       }),
     },
   ],
+  [
+    'fake-timers-require-restore',
+    {
+      facts: (_filename, options) => ({
+        globals: String(Reflect.get(Object(options[0]), 'globals') === true),
+        envs: String(Reflect.get(Object(options[0]), 'envs') === true),
+      }),
+    },
+  ],
+  [
+    'no-dropped-test-callback',
+    { needs: 'types', conditions: { 'declared-in-tests': (value) => !isOutsideTests(value) } },
+  ],
   ['no-first-test-charged-setup', { facts: runnerWords('sharedSetupHook') }],
   ['no-fixed-port-in-tests', {}],
   ['no-float-equality-in-tests', {}],
@@ -50,7 +65,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     {
       facts: (filename, options, project) => ({
         ...runnerWords('waitOnCondition', 'advanceFakeTime')(filename, options, project),
-        fixture: String(layout.isTestFixture(filename)),
+        fixture: String(readLayout().isTestFixture(filename)),
       }),
     },
   ],
@@ -95,6 +110,7 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
     },
   ],
   ['no-shared-temp-path-in-tests', {}],
+  ['no-test-retry', {}],
   ['no-uncleared-shared-mock', {}],
   [
     'no-uncollected-tests',
@@ -107,6 +123,10 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
   ],
   ['no-uninjectable-delay', {}],
   ['no-unpinned-assertion', {}],
+  [
+    'no-unused-dom-environment',
+    { facts: domEnvironmentFacts, conditions: domEnvironmentConditions },
+  ],
   ['no-wall-clock-bound-in-tests', {}],
   ['no-weak-assertion', {}],
   [
@@ -117,4 +137,6 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       }),
     },
   ],
+  ['test-tsconfig-pins-lib-and-types', {}],
+  ...TIMEOUT_ENGINE_RULES,
 ];

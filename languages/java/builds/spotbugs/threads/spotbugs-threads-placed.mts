@@ -68,5 +68,6 @@ export const THREADS_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Synchronize and null check on the same field.',
     levels: { 2: WARNING },
   },
+  IS2_INCONSISTENT_SYNC: { text: 'Inconsistent synchronization', levels: { 2: NOTE } },
   NN_NAKED_NOTIFY: { text: 'Naked notify', levels: { 2: WARNING } },
 };

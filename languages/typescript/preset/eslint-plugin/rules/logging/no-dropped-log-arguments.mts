@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { readHeadPolicy, type LibraryChoices } from '../typed/policy-views.mts';
+import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 import { type Context } from '../security/security-values.mts';
 import { isObjectArgument, isPrimitiveArgument } from './argument-kinds.mts';
 import { type Logger } from './origins/logger-origins.mts';
@@ -135,4 +135,6 @@ export function noDroppedLogArgumentsRule(
   };
 }
 
-export const rule = noDroppedLogArgumentsRule(readHeadPolicy().libraries);
+export const rule = perPolicyRule(noDroppedLogArgumentsRule(undefined), (policy) =>
+  noDroppedLogArgumentsRule(policy.libraries),
+);

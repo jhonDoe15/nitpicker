@@ -1,0 +1,2 @@
+import { forkJoin, from, merge, combineLatest, zip, of, mergeMap, mergeAll, concatMap, bufferCount, toArray, map, defer, flatMap } from "rxjs";
+import { take } from "rxjs"; from(ids).pipe(take(10), mergeMap((id) => from(fetch(id))));

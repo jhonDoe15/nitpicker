@@ -1,0 +1,2 @@
+export function f(nodes: ts.Node[], checker: ts.TypeChecker, tests: Record<number, (n: ts.Node) => boolean>) { for (const node of nodes) { const type = checker.getTypeAtLocation(node); if (!tests[node.kind](node)) continue; use(type); } }
+declare function use(t: ts.Type): void;

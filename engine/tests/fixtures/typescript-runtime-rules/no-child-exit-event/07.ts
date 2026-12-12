@@ -1,0 +1,1 @@
+export const run = (emitter) => { emitter.on('exit', (code) => resolve(code ?? 0)); };

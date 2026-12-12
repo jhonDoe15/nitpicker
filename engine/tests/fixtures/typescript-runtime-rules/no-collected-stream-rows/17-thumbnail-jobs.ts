@@ -1,0 +1,1 @@
+async function f(repo) { const all = []; for await (const a of repo.streamAssets()) { for (const t of a.tags) { if (t) break; } all.push(a); } return all; }

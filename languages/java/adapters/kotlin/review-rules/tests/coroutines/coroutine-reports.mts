@@ -1,7 +1,8 @@
+import { ESCAPING_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
+import { FIXED_SLEEP_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { ClassInfo, Suite, TestNode, TestScanned } from '../typed/discovery-types.mts';
 import type { ProjectFlags, Report } from '../typed/report-types.mts';
 import type { FileContext, SuiteContext, Unit } from '../typed/rule-types.mts';
-import { FIXED_SLEEP_RULE } from '../../../../../messages/wait-advice.mts';
 import { classesOf, enclosingClasses } from '../discovery/declarations.mts';
 import { functionsOf } from '../discovery/functions.mts';
 import { hasNestedRegistration } from '../discovery/kotest/kotest-specs.mts';
@@ -10,7 +11,7 @@ import { delayNames, suiteFlags } from '../project-flags.mts';
 import { contextDeclarations } from './delays/dispatchers.mts';
 import { delayPattern, REAL_DELAY_MESSAGE, realDelays } from './delays/real-delays.mts';
 import { declaredScopes, globalScopeAliases, scopeFactories } from './escapes/escape-scopes.mts';
-import { ESCAPING_MESSAGE, ESCAPING_RULE, escapingLaunches } from './escapes/escaping-launches.mts';
+import { ESCAPING_MESSAGE, escapingLaunches } from './escapes/escaping-launches.mts';
 import { syncNames, teardownFor } from './escapes/escape-waits.mts';
 
 function report(

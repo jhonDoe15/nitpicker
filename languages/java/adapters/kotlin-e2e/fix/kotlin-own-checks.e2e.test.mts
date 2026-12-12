@@ -8,6 +8,9 @@ import {
   outcomeOf as untypedOutcomeOf,
   ownCheckRepository as untypedOwnCheckRepository,
 } from '../../java-e2e/test-support/own-checks/own-check-projects.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 type BuildTool = 'gradle' | 'maven';
 type OwnCheckRepository = {

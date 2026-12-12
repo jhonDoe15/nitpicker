@@ -17,6 +17,8 @@ const SOURCES: Readonly<Record<string, string>> = {
   'src/e.ts': 'export const e = 1;\n',
   'src/f.ts': 'export const f = 1;\n',
   'src/g.ts': 'export const g = 1;\n',
+  'src/i.ts': '@Broken(\nexport class I {}\n',
+  'src/h.ts': '/**\n * @param value\n */\nexport const h = (value: string) => value;\n',
   'tsconfig.json': JSON.stringify({
     compilerOptions: { ...PINNED_LIB, experimentalDecorators: true, emitDecoratorMetadata: true },
   }),
@@ -76,6 +78,8 @@ const CONFIGS: Readonly<Record<string, unknown>> = {
   'src/e.ts': null,
   'src/f.ts': 'not a config',
   'src/g.ts': undefined,
+  'src/h.ts': decorated,
+  'src/i.ts': decorated,
 };
 
 function configOf(file: string): Promise<unknown> {
@@ -83,15 +87,14 @@ function configOf(file: string): Promise<unknown> {
 }
 
 describe('planning oxlint groups from the ESLint configs', () => {
-  it('groups files by their enabled rules and keeps decorator metadata rules on the program', async () => {
+  it('groups files by their enabled rules and drops decorator metadata rules on decorated files', async () => {
     const plan = await filePlan(root, ['src/*.ts'], () => Promise.resolve(configOf));
     const empty = { rules: {}, globals: {}, settings: {} };
 
     expect(plan.groups).toEqual([
       {
-        files: ['src/a.ts'],
+        files: ['src/a.ts', 'src/i.ts'],
         rules: {
-          [METADATA_RULE]: 'error',
           'core-rule': 2,
           'typed/checked': ['warn', { strict: true }],
         },
@@ -103,10 +106,9 @@ describe('planning oxlint groups from the ESLint configs', () => {
           zeta: 'writable',
         },
         settings: { react: { version: '19' } },
-        programRules: [METADATA_RULE],
       },
       {
-        files: ['src/b.ts'],
+        files: ['src/b.ts', 'src/h.ts'],
         rules: {
           [METADATA_RULE]: 'error',
           'core-rule': 2,
@@ -129,7 +131,7 @@ describe('planning oxlint groups from the ESLint configs', () => {
       },
       { files: ['src/e.ts', 'src/f.ts'], ...empty },
     ]);
-    expect(plan.noInlineConfig).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(plan.noInlineConfig).toEqual(['src/a.ts', 'src/b.ts', 'src/h.ts', 'src/i.ts']);
     expect(plan.typedPluginRules).toEqual(['typed/checked']);
     expect(plan.ruleMessages).toEqual({
       [METADATA_RULE]: {},

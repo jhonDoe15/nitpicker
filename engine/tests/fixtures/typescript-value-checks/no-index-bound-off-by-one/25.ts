@@ -1,0 +1,1 @@
+function sum(list) { let i = 0; let total = 0; while (i <= list.length) { total += list[i]; i += 1; } return total; }

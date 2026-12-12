@@ -1,0 +1,1 @@
+const kind = existsSync(join(dir, 'tsconfig.json')) ? 'typescript' : 'javascript';

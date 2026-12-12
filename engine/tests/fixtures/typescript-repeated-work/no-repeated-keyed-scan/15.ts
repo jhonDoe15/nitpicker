@@ -1,0 +1,1 @@
+export function f(xs: Row[], fns: Record<string, (x: Row) => void>) { for (const x of xs) { fns[x.key](x); } }

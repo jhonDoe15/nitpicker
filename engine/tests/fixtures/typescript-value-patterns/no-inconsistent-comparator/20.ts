@@ -1,0 +1,1 @@
+rows.sort((a, b, c) => (a.v < b.v ? 1 : -1));

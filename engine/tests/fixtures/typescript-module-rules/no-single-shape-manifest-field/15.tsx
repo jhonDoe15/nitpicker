@@ -1,0 +1,1 @@
+function f(pkg) { return (pkg?.workspaces).map(String); }

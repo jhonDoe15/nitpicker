@@ -1,0 +1,1 @@
+export const enabled = Boolean(process.env.API_URL);

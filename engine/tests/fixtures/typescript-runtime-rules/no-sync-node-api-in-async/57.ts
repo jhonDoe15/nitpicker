@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function real(p) { return fs.realpathSync.native(p); }

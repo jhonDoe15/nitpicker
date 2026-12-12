@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { OutcomeRow } from '../../test-support/python-rule-scripts.mts';
 import { useScripts } from '../../test-support/python-rule-scripts.mts';
-import { handler, lost } from '../../test-support/cancellation-handlers.mts';
+import { handler, lost } from '../../test-support/exception-handlers.mts';
 
 const { outcomes, single, describeRules } = useScripts({
   enabled: process.env['NITPICKER_PYTHON_E2E'] === '1',

@@ -1,0 +1,1 @@
+throw new Error(`build failed: ${result.stderr.slice(-4000)}`);

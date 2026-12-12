@@ -1,0 +1,1 @@
+export const p = host.slice(0, host.lastIndexOf(":"));

@@ -1,0 +1,1 @@
+class Client { start() { this.retry = setTimeout(() => this.go(), 10); } stop() {} }

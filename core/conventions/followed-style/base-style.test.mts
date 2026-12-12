@@ -5,6 +5,9 @@ import { branchOff } from '../../diff/git/test-support/branch-off.mts';
 import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { comparedConventions } from '../test-support/compare-policy.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const { createGitRepository } = useGitFixtures();
 const HEADER = "Following this project's conventions:\n";

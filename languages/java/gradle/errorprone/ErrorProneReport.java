@@ -38,6 +38,7 @@ public final class ErrorProneReport {
   private static final String PATCH_LOCATION = PROJECT_FLAG + "-XepPatchLocation:";
   private static final String FIX_CHECKS = PROJECT_FLAG + "-XepNitpickerFixChecks:";
   private static final String PROCESSOR_PATH = "-processorpath";
+  private static final String TOOL_PATH = "nitpicker.errorprone.toolPath";
   private static final List<String> MODULE_OPTIONS = List.of("--add-exports", "--add-modules", "--add-reads", "--patch-module");
   private static final List<String> NULLAWAY_OPTIONS =
       List.of("ExcludedFieldAnnotations", "ExternalInitAnnotations", "CustomInitializerAnnotations");
@@ -349,6 +350,25 @@ public final class ErrorProneReport {
     return false;
   }
 
+  /**
+   * The arguments with Error Prone's own jars first on the processor path. Gradle resolves them only when some
+   * arguments file keeps sources, and passes them in this property instead of writing them into every file.
+   */
+  static List<String> withTools(List<String> head, String tools) {
+    List<String> options = new ArrayList<>(head);
+    if (tools.isEmpty()) {
+      return options;
+    }
+    int at = options.indexOf(PROCESSOR_PATH) + 1;
+    if (at == 0) {
+      options.addAll(0, List.of(PROCESSOR_PATH, tools));
+    } else {
+      String own = options.get(at);
+      options.set(at, own.isEmpty() ? tools : tools + java.io.File.pathSeparator + own);
+    }
+    return options;
+  }
+
   /** The sources of the whole source set that a narrowed arguments file names, or none for any other file. */
   static List<String> wholeSources(List<String> head) {
     return head.contains(NARROWED)
@@ -360,7 +380,7 @@ public final class ErrorProneReport {
   private static List<Job> jobs(JavaCompiler compiler, Path argumentsFile, String checks) throws IOException {
     List<String> lines = Files.readAllLines(argumentsFile, StandardCharsets.UTF_8);
     int separator = lines.indexOf(SOURCES);
-    List<String> head = lines.subList(0, separator);
+    List<String> head = withTools(lines.subList(0, separator), System.getProperty(TOOL_PATH, ""));
     List<String> sources = lines.subList(separator + 1, lines.size());
     List<String> whole = wholeSources(head);
     List<Job> wholeJobs = whole.isEmpty() ? List.of()
@@ -577,7 +597,7 @@ public final class ErrorProneReport {
       JavacTask task = (JavacTask) compiler.getTask(
           null, files, collected, run, null, files.getJavaFileObjectsFromStrings(sources));
       recordClasses(task, classes, ends);
-      Map<String, Map<Long, Boolean>> generated = lombokOnPath(run) ? recordGenerated(task, parseOptions(run)) : Map.of();
+      Map<String, Added> generated = lombokOnPath(run) ? recordGenerated(task, parseOptions(run)) : Map.of();
       compiled = task.call();
       diagnostics = outsideGenerated(collected.getDiagnostics(), generated);
     }
@@ -626,23 +646,88 @@ public final class ErrorProneReport {
   }
 
   /**
-   * Per source file, the positions of trees a processor added to it: trees whose kind, start and preferred position a
-   * plain parse of the file does not give. A position maps to false where only added trees sit, to true where a
-   * written tree has its preferred position there too.
+   * What processors added to a source file. {@code places}: the positions of added trees, those whose kind, start and
+   * preferred position a plain parse of the file does not give; a position maps to false where only added trees sit,
+   * to true where a written tree has its preferred position there too. Trees inside a member that carries
+   * {@code @SuppressWarnings("all")} are left out, since Error Prone reports nothing inside it. {@code moved}: the added
+   * members marked as generated ({@code @lombok.Generated} or {@code @SuppressWarnings("all")}) get a preferred
+   * position of their own, a whitespace offset, while Error Prone checks the file, so a finding on one of them is not
+   * taken for one on the written tree they share a position with; it maps that offset to the member's own position.
    */
-  static Map<String, Map<Long, Boolean>> recordGenerated(JavacTask task, List<String> options) {
-    Map<String, Map<Long, Boolean>> generated = new HashMap<>();
+  record Added(Map<Long, Boolean> places, Map<Long, Long> moved) {}
+
+  private static final Added NOTHING_ADDED = new Added(Map.of(), Map.of());
+  private static final java.lang.reflect.Field POSITION = treeField("pos");
+
+  /**
+   * Per source file, what processors added to it ({@link Added}), recorded when javac has analyzed all its classes and
+   * just before Error Prone checks it; the moved members get their positions back right after Error Prone's check.
+   */
+  static Map<String, Added> recordGenerated(JavacTask task, List<String> options) {
+    Map<String, Added> generated = new HashMap<>();
+    Map<CompilationUnitTree, Set<Tree>> seen = new IdentityHashMap<>();
+    Map<CompilationUnitTree, List<Map.Entry<Tree, Integer>>> moves = new IdentityHashMap<>();
+    Trees trees = Trees.instance(task);
+    TaskListener restore = new TaskListener() {
+      @Override
+      public void finished(TaskEvent event) {
+        CompilationUnitTree unit = event.getCompilationUnit();
+        if (event.getKind() == TaskEvent.Kind.ANALYZE && unit != null && analyzed(unit, seen)) {
+          moved(moves.remove(unit));
+        }
+      }
+
+      @Override
+      public void started(TaskEvent event) {
+        if (event.getKind() == TaskEvent.Kind.GENERATE) {
+          moves.values().forEach(ErrorProneReport::moved);
+          moves.clear();
+        }
+      }
+    };
     task.addTaskListener(
         new TaskListener() {
+          private boolean restoring;
+
           @Override
           public void started(TaskEvent event) {
+            if (!restoring) {
+              restoring = true;
+              task.addTaskListener(restore);
+            }
+          }
+
+          @Override
+          public void finished(TaskEvent event) {
             CompilationUnitTree unit = event.getCompilationUnit();
-            if (event.getKind() == TaskEvent.Kind.ANALYZE && unit != null && isFile(unit.getSourceFile())) {
-              generated.computeIfAbsent(sourcePath(unit.getSourceFile()), file -> addedPositions(unit, options));
+            if (event.getKind() != TaskEvent.Kind.ANALYZE || unit == null || !isFile(unit.getSourceFile())) {
+              return;
+            }
+            TreePath path = event.getTypeElement() == null ? null : trees.getPath(event.getTypeElement());
+            seen.computeIfAbsent(unit, key -> Collections.newSetFromMap(new IdentityHashMap<>()))
+                .add(path == null ? unit : path.getLeaf());
+            if (analyzed(unit, seen) && !generated.containsKey(sourcePath(unit.getSourceFile()))) {
+              List<Map.Entry<Tree, Integer>> undo = new ArrayList<>();
+              generated.put(sourcePath(unit.getSourceFile()), added(unit, options, undo));
+              moves.put(unit, undo);
             }
           }
         });
     return generated;
+  }
+
+  /** Whether javac has analyzed every class of the unit: Error Prone checks the unit then. */
+  private static boolean analyzed(CompilationUnitTree unit, Map<CompilationUnitTree, Set<Tree>> seen) {
+    Set<Tree> done = seen.getOrDefault(unit, Set.of());
+    return done.contains(unit) || unit.getTypeDecls().stream()
+        .filter(declaration -> declaration.getKind() != Tree.Kind.EMPTY_STATEMENT && declaration.getKind() != Tree.Kind.IMPORT)
+        .allMatch(done::contains);
+  }
+
+  private static void moved(List<Map.Entry<Tree, Integer>> undo) {
+    if (undo != null) {
+      undo.forEach(move -> setPosition(move.getKey(), move.getValue()));
+    }
   }
 
   /** The options of a compile that decide how a file parses: language level, preview and encoding. */
@@ -659,11 +744,13 @@ public final class ErrorProneReport {
     return kept;
   }
 
-  private static Map<Long, Boolean> addedPositions(CompilationUnitTree unit, List<String> options) {
+  private static Added added(CompilationUnitTree unit, List<String> options, List<Map.Entry<Tree, Integer>> undo) {
     Set<String> written = new HashSet<>();
+    CharSequence text;
     JavacTask plain = (JavacTask) ToolProvider.getSystemJavaCompiler()
         .getTask(null, null, diagnostic -> { }, options, null, List.of(unit.getSourceFile()));
     try {
+      text = unit.getSourceFile().getCharContent(true);
       for (CompilationUnitTree parsed : plain.parse()) {
         new TreeScanner<Void, Void>() {
           @Override
@@ -676,27 +763,151 @@ public final class ErrorProneReport {
         }.scan(parsed, null);
       }
     } catch (IOException unreadable) {
-      return Map.of();
+      return NOTHING_ADDED;
     }
+    PrimitiveIterator.OfInt free = freeOffsets(text);
     Set<Long> added = new HashSet<>();
     Set<Long> hand = new HashSet<>();
-    new TreeScanner<Void, Void>() {
+    Map<Long, Long> moved = new HashMap<>();
+    new TreePathScanner<Void, Boolean>() {
       @Override
-      public Void scan(Tree tree, Void unused) {
+      public Void scan(Tree tree, Boolean quiet) {
         if (tree == null) {
           return null;
         }
-        if (!written.contains(treeKey(tree))) {
+        boolean member = getCurrentPath() != null && getCurrentPath().getLeaf() instanceof ClassTree;
+        if (written.contains(treeKey(tree))) {
+          if (tree.getKind() != Tree.Kind.MODIFIERS && tree.getKind() != Tree.Kind.ANNOTATION) {
+            hand.add(position(tree, PREFERRED));
+          }
+        } else if (member && marked(tree, "lombok.Generated") && free.hasNext()
+            && move(tree, free.nextInt(), moved, undo, written)) {
+          added.add(position(tree, START));
+        } else if (!quiet) {
           LongStream.of(position(tree, START), position(tree, PREFERRED)).filter(at -> at >= 0).forEach(added::add);
-        } else if (tree.getKind() != Tree.Kind.MODIFIERS && tree.getKind() != Tree.Kind.ANNOTATION) {
-          hand.add(position(tree, PREFERRED));
         }
-        return super.scan(tree, unused);
+        return super.scan(tree, quiet || marked(tree, null));
       }
-    }.scan(unit, null);
+    }.scan(new TreePath(unit), false);
     Map<Long, Boolean> places = new HashMap<>();
     added.forEach(at -> places.put(at, hand.contains(at)));
-    return places;
+    return new Added(places, moved);
+  }
+
+  /**
+   * Gives an added member its own position, unless its start position depends on it. Its start stays where it was and
+   * counts as added: Error Prone reports some findings, such as those on a copied doc comment, at the start. The added
+   * trees inside it that share its position, such as the parameters and statements of a generated method, move with
+   * it when their start stays: the parameters of a generated method.
+   */
+  private static boolean move(
+      Tree tree, int at, Map<Long, Long> moved, List<Map.Entry<Tree, Integer>> undo, Set<String> written) {
+    long start = position(tree, START);
+    int own = (int) position(tree, PREFERRED);
+    List<Tree> inside = sharing(tree, own, written);
+    setPosition(tree, at);
+    if (position(tree, START) != start) {
+      setPosition(tree, own);
+      return false;
+    }
+    moved.put((long) at, (long) own);
+    undo.add(Map.entry(tree, own));
+    for (Tree child : inside) {
+      long childStart = position(child, START);
+      setPosition(child, at);
+      if (position(child, START) != childStart || position(tree, START) != start) {
+        setPosition(child, own);
+      } else {
+        undo.add(Map.entry(child, own));
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The added parameters of a generated method that share its position. Other trees inside it stay: Error Prone reads
+   * source ranges of statements and expressions from their position, so a moved one breaks its fixes.
+   */
+  private static List<Tree> sharing(Tree member, int own, Set<String> written) {
+    if (!(member instanceof MethodTree method)) {
+      return List.of();
+    }
+    return method.getParameters().stream()
+        .filter(parameter -> !written.contains(treeKey(parameter)) && pos(parameter) == own)
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  private static int pos(Tree tree) {
+    try {
+      return POSITION.getInt(tree);
+    } catch (ReflectiveOperationException unreachable) {
+      throw new IllegalStateException(unreachable);
+    }
+  }
+
+  /**
+   * The offsets a moved member can take, the last first: whitespace between tokens, outside comments and literals, so
+   * no finding on written code, not even one a doc comment check reports inside a comment, sits at one.
+   */
+  static PrimitiveIterator.OfInt freeOffsets(CharSequence source) {
+    String text = source.toString();
+    List<Integer> free = new ArrayList<>();
+    int length = text.length();
+    int at = 0;
+    while (at < length) {
+      char character = text.charAt(at);
+      char next = at + 1 < length ? text.charAt(at + 1) : 0;
+      if (character == '/' && next == '/') {
+        while (at < length && text.charAt(at) != '\n' && text.charAt(at) != '\r') {
+          at++;
+        }
+      } else if (character == '/' && next == '*') {
+        int end = text.indexOf("*/", at + 2);
+        at = end < 0 ? length : end + 2;
+      } else if (character == '"' || character == '\'') {
+        at = afterLiteral(text, at);
+      } else {
+        if (Character.isWhitespace(character) && at > 0 && Character.isWhitespace(text.charAt(at - 1))) {
+          free.add(at);
+        }
+        at++;
+      }
+    }
+    Collections.reverse(free);
+    return free.stream().mapToInt(Integer::intValue).iterator();
+  }
+
+  /** The offset after the string, character or text block literal that starts at {@code at}. */
+  private static int afterLiteral(CharSequence text, int at) {
+    char quote = text.charAt(at);
+    boolean block = quote == '"' && text.length() >= at + 3 && "\"\"\"".contentEquals(text.subSequence(at, at + 3));
+    int index = at + (block ? 3 : 1);
+    while (index < text.length()) {
+      char character = text.charAt(index);
+      if (character == '\\') {
+        index += 2;
+      } else if (block && "\"\"\"".contentEquals(text.subSequence(index, Math.min(text.length(), index + 3)))) {
+        return index + 3;
+      } else if (!block && (character == quote || character == '\n' || character == '\r')) {
+        return index + 1;
+      } else {
+        index++;
+      }
+    }
+    return text.length();
+  }
+
+  /**
+   * Whether a declaration carries {@code @SuppressWarnings("all")}, or the annotation named {@code also}: the marks
+   * Lombok puts on what it writes.
+   */
+  private static boolean marked(Tree tree, String also) {
+    ModifiersTree modifiers = tree instanceof ClassTree type ? type.getModifiers()
+        : tree instanceof MethodTree method ? method.getModifiers()
+        : tree instanceof VariableTree variable ? variable.getModifiers() : null;
+    return modifiers != null && modifiers.getAnnotations().stream().map(Object::toString).anyMatch(annotation ->
+        (annotation.contains("SuppressWarnings") && annotation.contains("\"all\""))
+            || (also != null && annotation.startsWith("@" + also)));
   }
 
   private static String treeKey(Tree tree) {
@@ -711,6 +922,22 @@ public final class ErrorProneReport {
     }
   }
 
+  private static java.lang.reflect.Field treeField(String name) {
+    try {
+      return Class.forName("com.sun.tools.javac.tree.JCTree").getField(name);
+    } catch (ReflectiveOperationException missing) {
+      throw new IllegalStateException(missing);
+    }
+  }
+
+  private static void setPosition(Tree tree, int at) {
+    try {
+      POSITION.setInt(tree, at);
+    } catch (ReflectiveOperationException unreachable) {
+      throw new IllegalStateException(unreachable);
+    }
+  }
+
   private static java.lang.reflect.Method treeMethod(String name) {
     try {
       return Class.forName("com.sun.tools.javac.tree.JCTree").getMethod(name);
@@ -720,16 +947,69 @@ public final class ErrorProneReport {
   }
 
   /**
-   * The diagnostics without Error Prone's findings at a position only processor-added trees hold. NullAway's stay: a
-   * field a generated constructor leaves uninitialized is fixed in the written code.
+   * The diagnostics without Error Prone's findings at a position only processor-added trees hold, or on a member a
+   * processor added ({@link Added}). NullAway's stay, those on a moved member at its own position: a field a generated
+   * constructor leaves uninitialized is fixed in the written code.
    */
   static List<Diagnostic<? extends JavaFileObject>> outsideGenerated(
-      List<Diagnostic<? extends JavaFileObject>> diagnostics, Map<String, Map<Long, Boolean>> generated) {
-    return diagnostics.stream().filter(diagnostic -> diagnostic.getCode() == null
-        || !diagnostic.getCode().endsWith(".error.prone") || diagnostic.getSource() == null
-        || !isFile(diagnostic.getSource()) || diagnostic.getMessage(Locale.ROOT).startsWith("[NullAway]")
-        || generated.getOrDefault(sourcePath(diagnostic.getSource()), Map.of()).get(diagnostic.getPosition())
-            != Boolean.FALSE).toList();
+      List<Diagnostic<? extends JavaFileObject>> diagnostics, Map<String, Added> generated) {
+    List<Diagnostic<? extends JavaFileObject>> kept = new ArrayList<>();
+    for (Diagnostic<? extends JavaFileObject> diagnostic : diagnostics) {
+      boolean found = diagnostic.getCode() != null && diagnostic.getCode().endsWith(".error.prone")
+          && diagnostic.getSource() != null && isFile(diagnostic.getSource());
+      Added added = found ? generated.getOrDefault(sourcePath(diagnostic.getSource()), NOTHING_ADDED) : NOTHING_ADDED;
+      boolean nullAway = diagnostic.getMessage(Locale.ROOT).startsWith("[NullAway]");
+      Long own = added.moved().get(diagnostic.getPosition());
+      if (own != null) {
+        if (nullAway) {
+          kept.add(movedTo(diagnostic, own));
+        }
+      } else if (nullAway || added.places().get(diagnostic.getPosition()) != Boolean.FALSE) {
+        kept.add(diagnostic);
+      }
+    }
+    return kept;
+  }
+
+  /** The diagnostic at another position of its file, with javac's line and column (tabs to multiples of 8). */
+  static Diagnostic<JavaFileObject> movedTo(Diagnostic<? extends JavaFileObject> diagnostic, long at) {
+    long line = 1;
+    long column = 0;
+    try {
+      CharSequence text = diagnostic.getSource().getCharContent(true);
+      for (int index = 0; index < at && index < text.length(); index++) {
+        char character = text.charAt(index);
+        boolean pair = character == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n';
+        if (character == '\n' || (character == '\r' && !pair)) {
+          line++;
+          column = 0;
+        } else if (!pair) {
+          column = character == '\t' ? column / 8 * 8 + 8 : column + 1;
+        }
+      }
+    } catch (IOException unreadable) {
+      return movedTo(diagnostic, at, diagnostic.getLineNumber(), diagnostic.getColumnNumber());
+    }
+    return movedTo(diagnostic, at, line, column + 1);
+  }
+
+  private static Diagnostic<JavaFileObject> movedTo(
+      Diagnostic<? extends JavaFileObject> diagnostic, long at, long line, long column) {
+    return new Diagnostic<>() {
+      @Override public Kind getKind() { return diagnostic.getKind(); }
+      @Override public JavaFileObject getSource() { return diagnostic.getSource(); }
+      @Override public long getPosition() { return at; }
+      @Override public long getStartPosition() { return at; }
+      @Override public long getEndPosition() { return at; }
+      @Override public long getLineNumber() { return line; }
+      @Override public long getColumnNumber() { return column; }
+      @Override public String getCode() { return diagnostic.getCode(); }
+      @Override public String getMessage(Locale locale) { return diagnostic.getMessage(locale); }
+      @Override public String toString() {
+        return getSource().getName() + ":" + line + ": " + getKind().toString().toLowerCase(Locale.ROOT) + ": "
+            + getMessage(Locale.ROOT);
+      }
+    };
   }
 
   static void recordClasses(JavacTask task, Map<String, List<ClassSpan>> classes) {

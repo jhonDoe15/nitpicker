@@ -1,0 +1,1 @@
+const color = 'hsl(210 50% 40%)';

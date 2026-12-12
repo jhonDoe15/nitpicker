@@ -1,0 +1,1 @@
+import * as fs from 'node:fs'; export function run(dir) { fs.openSync(`${dir}/index.ts`, 'w'); }

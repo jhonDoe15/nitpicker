@@ -1,0 +1,1 @@
+class A { f() { if (this.conn == null) { out.append("none"); } return this.conn.query(); } }

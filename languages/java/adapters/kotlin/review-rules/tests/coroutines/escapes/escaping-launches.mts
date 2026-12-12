@@ -19,7 +19,6 @@ import {
 import { implicitReceiver, kindOfText, receiverOf } from './escape-scopes.mts';
 import { isTornDown, waitsAfter } from './escape-waits.mts';
 
-export const ESCAPING_RULE = 'CoroutineEscapesTest';
 export const ESCAPING_MESSAGE =
   'This test starts a coroutine that the test does not wait for, so it can still be running, or fail, after the test has passed: a launch, async, launchIn, stateIn or shareIn on CoroutineScope(...), MainScope(), a scope kept in a field or a local, a scope a helper returns, lifecycleScope or viewModelScope without a test Main dispatcher, or a TestScope outside runTest is not a child of the test, and with, run, apply or also on such a scope does not change that. Run the body in runTest (or runBlocking, coroutineScope, supervisorScope) and launch from there, keep the Job or Deferred and join or await it (`val job = scope.launch { ... }; job.join()`), or build the scope on the test dispatcher and drive it with advanceUntilIdle; `backgroundScope.launch` inside runTest is for work that should end with the test. An exception fits only when the test waits through a harness this rule cannot see.';
 

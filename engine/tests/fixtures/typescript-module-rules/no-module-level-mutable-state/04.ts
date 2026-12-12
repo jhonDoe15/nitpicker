@@ -1,0 +1,1 @@
+const cache = new Map(); export function wire() { cache.set(1, 2); }

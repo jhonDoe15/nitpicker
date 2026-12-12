@@ -1,0 +1,122 @@
+{
+ "plain": [
+  [
+   "p/Calls.java",
+   5,
+   14,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.stale()`.\n  Did you mean 'api.fresh();'?"
+  ],
+  [
+   "p/Calls.java",
+   8,
+   16,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.old()`.\n  Did you mean 'Api.make(0);'?"
+  ],
+  [
+   "p/Refers.java",
+   5,
+   12,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.stale()`.\n  Did you mean 'return api::fresh;'?"
+  ]
+ ],
+ "debug": [
+  [
+   "p/Builds.java",
+   5,
+   12,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.<init>()`.\n  Did you mean 'return new Api();'?"
+  ],
+  [
+   "p/Calls.java",
+   5,
+   14,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.stale()`.\n  Did you mean 'api.fresh();'?"
+  ],
+  [
+   "p/Calls.java",
+   6,
+   14,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.stale()`.\n  Did you mean 'api.fresh((\"a\" + \"b\") + 1);'?"
+  ],
+  [
+   "p/Calls.java",
+   7,
+   16,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.old()`.\n  Did you mean 'Api.make(2);'?"
+  ],
+  [
+   "p/Calls.java",
+   8,
+   16,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.old()`.\n  Did you mean 'Api.make(0);'?"
+  ],
+  [
+   "p/Refers.java",
+   5,
+   12,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.stale()`.\n  Did you mean 'return api::fresh;'?"
+  ],
+  [
+   "p/SubCalls.java",
+   5,
+   10,
+   "[InlineMeInliner] Migrate (via inlining) away from deprecated `Api.<init>()`.\n  Did you mean 'new Api();'?"
+  ]
+ ],
+ "shadowed": [
+  [
+   "q/L.java",
+   4,
+   45,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void m() { String Helper = \"x\"; Helper.go(); }'?"
+  ],
+  [
+   "q/L.java",
+   5,
+   61,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void n() { Runnable r = () -> { int Helper = 1; Helper.go(); }; }'?"
+  ],
+  [
+   "q/L.java",
+   6,
+   66,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void c() { try { } catch (RuntimeException Helper) { Helper.go(); } }'?"
+  ],
+  [
+   "q/L.java",
+   7,
+   66,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void p(Object o) { if (o instanceof String Helper) { Helper.go(); } }'?"
+  ],
+  [
+   "q/L.java",
+   8,
+   69,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void f() { for (int Helper = 0; Helper < 1; Helper++) { Helper.go(); } }'?"
+  ],
+  [
+   "q/L.java",
+   9,
+   34,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'void a(int Helper) { inlb.Helper.go(); }'?"
+  ],
+  [
+   "q/L.java",
+   12,
+   44,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'class N { int Helper; void m() { inlb.Helper.go(); } }'?"
+  ],
+  [
+   "q/L.java",
+   13,
+   58,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'class O { Runnable r = () -> { int Helper = 0; Helper.go(); }; }'?"
+  ],
+  [
+   "q/L.java",
+   16,
+   38,
+   "[InlineMeInliner] Migrate (via inlining) away from `Api.spread()`.\n  Did you mean 'record S(int Helper) { S { inlb.Helper.go(); } }'?"
+  ]
+ ]
+}

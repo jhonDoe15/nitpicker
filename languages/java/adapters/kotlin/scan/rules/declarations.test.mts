@@ -19,6 +19,7 @@ describe('mutableModuleState', () => {
   it.each([
     ['a top-level var', 'var counter = 0\n', 'counter'],
     ['a private top-level var', 'private var counter = 0\n', 'counter'],
+    ['a top-level var with a quoted name', 'var `hit count` = 0\n', 'var `hit count` = 0'],
     ['a lateinit top-level var', 'lateinit var name: String\n', 'name'],
     ['a top-level mutable collection', 'val cache = mutableMapOf<String, Int>()\n', 'cache'],
     ['a top-level mutable type', 'val names: MutableList<String> = ArrayList()\n', 'names'],

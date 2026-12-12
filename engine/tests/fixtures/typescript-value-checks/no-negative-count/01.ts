@@ -1,0 +1,1 @@
+function pad(text, width) { return " ".repeat(Math.max(0, width - text.length)) + text; }

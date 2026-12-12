@@ -1,0 +1,2025 @@
+[
+ [
+  "crlf.js",
+  "regexp/no-useless-quantifier",
+  1,
+  13,
+  "Unexpected useless quantifier.",
+  1,
+  19
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-quantifier",
+  2,
+  13,
+  "Unexpected useless quantifier.",
+  2,
+  19
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-quantifier",
+  3,
+  3,
+  "Unexpected useless quantifier.",
+  3,
+  9
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-quantifier",
+  4,
+  2,
+  "Unexpected useless quantifier.",
+  4,
+  8
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-two-nums-quantifier",
+  1,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  1,
+  19
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-two-nums-quantifier",
+  2,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  2,
+  19
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-two-nums-quantifier",
+  3,
+  4,
+  "Unexpected quantifier '{1,1}'.",
+  3,
+  9
+ ],
+ [
+  "crlf.js",
+  "regexp/no-useless-two-nums-quantifier",
+  4,
+  3,
+  "Unexpected quantifier '{1,1}'.",
+  4,
+  8
+ ],
+ [
+  "handback.js",
+  "!crash",
+  1,
+  1,
+  "Error: The two nodes are not part of the same tree.\nOccurred while linting handback.js:1\nRule: \"regexp/confusing-quantifier\""
+ ],
+ [
+  "patterns.js",
+  "regexp/confusing-quantifier",
+  1,
+  6,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  1,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/confusing-quantifier",
+  2,
+  12,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  2,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/confusing-quantifier",
+  3,
+  11,
+  "This quantifier is confusing because its minimum is 5 but it can match the empty string. Maybe replace it with `{0,9}` to reflect that it can match the empty string?",
+  3,
+  16
+ ],
+ [
+  "patterns.js",
+  "regexp/confusing-quantifier",
+  39,
+  8,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  39,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/confusing-quantifier",
+  4,
+  11,
+  "This quantifier is confusing because its minimum is 1 but it can match the empty string. Maybe replace it with `*` to reflect that it can match the empty string?",
+  4,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  3,
+  "Unexpected overlap of 'a-z' (U+0061 - U+007a) and 'Z-a' (U+005a - U+0061) was found 'a'.",
+  24,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-dupe-characters-character-class",
+  24,
+  6,
+  "Unexpected overlap of 'A-Z' (U+0041 - U+005a) and 'Z-a' (U+005a - U+0061) was found 'Z'.",
+  24,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-alternative",
+  3,
+  5,
+  "This empty alternative might be a mistake. If not, use a quantifier instead.",
+  3,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-alternative",
+  5,
+  5,
+  "This empty alternative might be a mistake. If not, use a quantifier instead.",
+  5,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-alternative",
+  6,
+  8,
+  "This empty alternative might be a mistake. If not, use a quantifier instead.",
+  6,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-alternative",
+  7,
+  6,
+  "This empty alternative might be a mistake. If not, use a quantifier instead.",
+  7,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  10,
+  2,
+  "Unexpected capture empty.",
+  10,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  10,
+  4,
+  "Unexpected capture empty.",
+  10,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  10,
+  6,
+  "Unexpected capture empty.",
+  10,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  10,
+  8,
+  "Unexpected capture empty.",
+  10,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  11,
+  10,
+  "Unexpected capture empty.",
+  11,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  11,
+  2,
+  "Unexpected capture empty.",
+  11,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  11,
+  4,
+  "Unexpected capture empty.",
+  11,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  11,
+  6,
+  "Unexpected capture empty.",
+  11,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  11,
+  8,
+  "Unexpected capture empty.",
+  11,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  5,
+  10,
+  "Unexpected capture empty.",
+  5,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  5,
+  6,
+  "Unexpected capture empty.",
+  5,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  5,
+  8,
+  "Unexpected capture empty.",
+  5,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  8,
+  2,
+  "Unexpected capture empty.",
+  8,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  8,
+  4,
+  "Unexpected capture empty.",
+  8,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  9,
+  2,
+  "Unexpected capture empty.",
+  9,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  9,
+  4,
+  "Unexpected capture empty.",
+  9,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-capturing-group",
+  9,
+  6,
+  "Unexpected capture empty.",
+  9,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  1,
+  2,
+  "Unexpected empty group.",
+  1,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  10,
+  2,
+  "Unexpected empty group.",
+  10,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  10,
+  4,
+  "Unexpected empty group.",
+  10,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  10,
+  6,
+  "Unexpected empty group.",
+  10,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  10,
+  8,
+  "Unexpected empty group.",
+  10,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  11,
+  10,
+  "Unexpected empty group.",
+  11,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  11,
+  2,
+  "Unexpected empty group.",
+  11,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  11,
+  4,
+  "Unexpected empty group.",
+  11,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  11,
+  6,
+  "Unexpected empty group.",
+  11,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  11,
+  8,
+  "Unexpected empty group.",
+  11,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  3,
+  6,
+  "Unexpected empty group.",
+  3,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  5,
+  10,
+  "Unexpected empty group.",
+  5,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  5,
+  6,
+  "Unexpected empty group.",
+  5,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  5,
+  8,
+  "Unexpected empty group.",
+  5,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  8,
+  2,
+  "Unexpected empty group.",
+  8,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  8,
+  4,
+  "Unexpected empty group.",
+  8,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  9,
+  2,
+  "Unexpected empty group.",
+  9,
+  4
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  9,
+  4,
+  "Unexpected empty group.",
+  9,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-group",
+  9,
+  6,
+  "Unexpected empty group.",
+  9,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-lookarounds-assertion",
+  12,
+  8,
+  "Unexpected empty lookahead. It will trivially reject all inputs.",
+  12,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-lookarounds-assertion",
+  13,
+  8,
+  "Unexpected empty lookahead. It will trivially reject all inputs.",
+  13,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-lookarounds-assertion",
+  14,
+  2,
+  "Unexpected empty lookahead. It will trivially accept all inputs.",
+  14,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-empty-lookarounds-assertion",
+  15,
+  2,
+  "Unexpected empty lookbehind. It will trivially accept all inputs.",
+  15,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-escape-backspace",
+  16,
+  3,
+  "Unexpected '[\\b]'. Use '\\u0008' instead.",
+  16,
+  5
+ ],
+ [
+  "patterns.js",
+  "regexp/no-escape-backspace",
+  17,
+  6,
+  "Unexpected '[\\b]'. Use '\\u0008' instead.",
+  17,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-extra-lookaround-assertions",
+  18,
+  15,
+  "This lookahead assertion is useless and can be inlined.",
+  18,
+  22
+ ],
+ [
+  "patterns.js",
+  "regexp/no-extra-lookaround-assertions",
+  19,
+  7,
+  "This lookahead assertion is useless and can be inlined.",
+  19,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-extra-lookaround-assertions",
+  20,
+  47,
+  "This lookahead assertion is useless and can be inlined.",
+  20,
+  52
+ ],
+ [
+  "patterns.js",
+  "regexp/no-extra-lookaround-assertions",
+  21,
+  39,
+  "This lookbehind assertion is useless and can be inlined.",
+  21,
+  45
+ ],
+ [
+  "patterns.js",
+  "regexp/no-obscure-range",
+  22,
+  3,
+  "Unexpected obscure character range. The characters of '\\^-`' (U+005e - U+0060) are not obvious.",
+  22,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-obscure-range",
+  23,
+  4,
+  "Unexpected obscure character range. The characters of '0-:' (U+0030 - U+003a) are not obvious.",
+  23,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-obscure-range",
+  24,
+  9,
+  "Unexpected obscure character range. The characters of 'Z-a' (U+005a - U+0061) are not obvious.",
+  24,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-obscure-range",
+  25,
+  3,
+  "Unexpected obscure character range. The characters of ' -$' (U+0020 - U+0024) are not obvious.",
+  25,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  12,
+  5,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  12,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  12,
+  8,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  12,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  26,
+  5,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  26,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  27,
+  5,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  27,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  27,
+  8,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '*'.",
+  27,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  28,
+  5,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '?'.",
+  28,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-optional-assertion",
+  28,
+  8,
+  "This assertion effectively optional and does not change the pattern. Either remove the assertion or change the parent quantifier '?'.",
+  28,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-potentially-useless-backreference",
+  29,
+  6,
+  "Some paths leading to the backreference do not go through the referenced capturing group or the captured text might be reset before reaching the backreference.",
+  29,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-potentially-useless-backreference",
+  30,
+  6,
+  "Some paths leading to the backreference do not go through the referenced capturing group or the captured text might be reset before reaching the backreference.",
+  30,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-potentially-useless-backreference",
+  31,
+  11,
+  "Some paths leading to the backreference do not go through the referenced capturing group or the captured text might be reset before reaching the backreference.",
+  31,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-potentially-useless-backreference",
+  32,
+  12,
+  "Some paths leading to the backreference do not go through the referenced capturing group or the captured text might be reset before reaching the backreference.",
+  32,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-assertion",
+  33,
+  2,
+  "Unexpected trivially nested assertion.",
+  33,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-assertion",
+  34,
+  2,
+  "Unexpected trivially nested assertion.",
+  34,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-assertion",
+  35,
+  2,
+  "Unexpected trivially nested assertion.",
+  35,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-assertion",
+  36,
+  2,
+  "Unexpected trivially nested assertion.",
+  36,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-quantifier",
+  37,
+  10,
+  "This nested quantifier can be simplified to '+'.",
+  37,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-quantifier",
+  38,
+  3,
+  "These two quantifiers are trivially nested and can be replaced with '+'.",
+  38,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-quantifier",
+  39,
+  2,
+  "These two quantifiers are trivially nested and can be replaced with '*'.",
+  39,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-trivially-nested-quantifier",
+  40,
+  2,
+  "These two quantifiers are trivially nested and can be replaced with '*'.",
+  40,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-assertions",
+  19,
+  2,
+  "The lookahead '(?=a*(?=a*b))' will always reject.",
+  19,
+  15
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-backreference",
+  10,
+  10,
+  "Backreference '\\4' will be ignored. It references group '()' which always captures zero characters.",
+  10,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-backreference",
+  11,
+  12,
+  "Backreference '\\5' will be ignored. It references group '()' which always captures zero characters.",
+  11,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-backreference",
+  8,
+  6,
+  "Backreference '\\2' will be ignored. It references group '()' which always captures zero characters.",
+  8,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-backreference",
+  9,
+  8,
+  "Backreference '\\3' will be ignored. It references group '()' which always captures zero characters.",
+  9,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-character-class",
+  41,
+  8,
+  "Unexpected character class with one character. Can remove brackets.",
+  41,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-character-class",
+  42,
+  8,
+  "Unexpected character class with one character. Can remove brackets.",
+  42,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-character-class",
+  43,
+  9,
+  "Unexpected character class with one character. Can remove brackets.",
+  43,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-character-class",
+  44,
+  8,
+  "Unexpected character class with one character class escape. Can remove brackets.",
+  44,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-character-class",
+  49,
+  2,
+  "Unexpected character class with one character class range. Can remove brackets and range.",
+  49,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  45,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  45,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  46,
+  6,
+  "Unexpected non-greedy constant quantifier.",
+  46,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  48,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  48,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  62,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  62,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-lazy",
+  67,
+  8,
+  "Unexpected non-greedy constant quantifier.",
+  67,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  1,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  1,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  13,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume characters.",
+  13,
+  16
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  2,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  2,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  3,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  3,
+  16
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  37,
+  2,
+  "Unexpected useless quantifier. The quantified element can already accept the empty string, so this quantifier is redundant.",
+  37,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  45,
+  2,
+  "Unexpected useless quantifier.",
+  45,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  46,
+  2,
+  "Unexpected useless quantifier.",
+  46,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  47,
+  2,
+  "Unexpected useless quantifier.",
+  47,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  48,
+  2,
+  "Unexpected useless quantifier.",
+  48,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  5,
+  2,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  5,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-quantifier",
+  63,
+  2,
+  "Unexpected useless quantifier.",
+  63,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-range",
+  49,
+  3,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  49,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-range",
+  50,
+  3,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  50,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-range",
+  51,
+  3,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  51,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-range",
+  52,
+  3,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  52,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-range",
+  52,
+  7,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  52,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  53,
+  3,
+  "'\\&' is a subset of '\\&', so the result of the intersection is always going to be '\\&'.",
+  53,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  54,
+  3,
+  "'\\.' is a subset of '\\p{ASCII}', so the result of the intersection is always going to be '\\.'.",
+  54,
+  16
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  55,
+  3,
+  "'\\.' is a subset of '[.&]', so the result of the subtraction is always going to be the empty set.",
+  55,
+  11
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  56,
+  3,
+  "'\\.' is a subset of '[.&]', so the result of the intersection is always going to be '\\.'.",
+  56,
+  11
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  57,
+  12,
+  "'aa' can be removed without changing the result of the subtraction.",
+  57,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-set-operand",
+  58,
+  12,
+  "'aa' can be removed without changing the result of the subtraction.",
+  58,
+  14
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-string-literal",
+  17,
+  6,
+  "Unexpected string disjunction of single character.",
+  17,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-string-literal",
+  57,
+  15,
+  "Unexpected string disjunction of single character.",
+  57,
+  16
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-string-literal",
+  58,
+  10,
+  "Unexpected string disjunction of single character.",
+  58,
+  11
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-string-literal",
+  59,
+  6,
+  "Unexpected string disjunction of single character.",
+  59,
+  7
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-string-literal",
+  60,
+  9,
+  "Unexpected string disjunction of single character.",
+  60,
+  10
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  48,
+  3,
+  "Unexpected quantifier '{1,1}'.",
+  48,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  61,
+  3,
+  "Unexpected quantifier '{2,2}'.",
+  61,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  62,
+  3,
+  "Unexpected quantifier '{2,2}'.",
+  62,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  63,
+  3,
+  "Unexpected quantifier '{1,1}'.",
+  63,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  66,
+  3,
+  "Unexpected quantifier '{0,0}'.",
+  66,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-useless-two-nums-quantifier",
+  67,
+  3,
+  "Unexpected quantifier '{0,0}'.",
+  67,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-zero-quantifier",
+  64,
+  2,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  64,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-zero-quantifier",
+  65,
+  2,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  65,
+  6
+ ],
+ [
+  "patterns.js",
+  "regexp/no-zero-quantifier",
+  66,
+  2,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  66,
+  8
+ ],
+ [
+  "patterns.js",
+  "regexp/no-zero-quantifier",
+  67,
+  2,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  67,
+  9
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-lookaround-quantifier",
+  15,
+  6,
+  "The quantified expression '[a-c]*' at the start of the expression tree should only be matched a constant number of times. The expression can be removed without affecting the lookaround.",
+  15,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  18,
+  11,
+  "'.*' can be removed because it is already included by '.*'.",
+  18,
+  13
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  19,
+  10,
+  "'a*' can be removed because it is already included by 'a*'.",
+  19,
+  12
+ ],
+ [
+  "patterns.js",
+  "regexp/optimal-quantifier-concatenation",
+  4,
+  4,
+  "'[a\\q{}]+' can be replaced with '[a\\q{}]' because of 'a+'.",
+  4,
+  12
+ ],
+ [
+  "sets.js",
+  "regexp/no-useless-set-operand",
+  5,
+  3,
+  "'a' and 'b' are disjoint, so the result of the intersection is always going to be the empty set.",
+  5,
+  7
+ ],
+ [
+  "sets.js",
+  "regexp/no-useless-string-literal",
+  6,
+  6,
+  "Unexpected string disjunction of single character.",
+  6,
+  7
+ ],
+ [
+  "sources.js",
+  "regexp/no-empty-group",
+  4,
+  4,
+  "Unexpected empty group.",
+  4,
+  8
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-character-class",
+  5,
+  14,
+  "Unexpected character class with one character class range. Can remove brackets and range.",
+  5,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  10,
+  46,
+  "Unexpected useless quantifier.",
+  10,
+  54
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  11,
+  12,
+  "Unexpected useless quantifier.",
+  11,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  12,
+  12,
+  "Unexpected useless quantifier.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  12,
+  12,
+  "Unexpected useless quantifier.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  13,
+  13,
+  "Unexpected useless quantifier.",
+  13,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  14,
+  15,
+  "Unexpected useless quantifier.",
+  15,
+  6
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  14,
+  4,
+  "Unexpected useless quantifier.",
+  14,
+  10
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  13,
+  "Unexpected useless quantifier.",
+  16,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  19,
+  "Unexpected useless quantifier.",
+  16,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  28,
+  "Unexpected useless quantifier.",
+  16,
+  39
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  17,
+  13,
+  "Unexpected useless quantifier.",
+  17,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  17,
+  20,
+  "Unexpected useless quantifier.",
+  17,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  18,
+  3,
+  "Unexpected useless quantifier.",
+  18,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  18,
+  9,
+  "Unexpected useless quantifier.",
+  18,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  19,
+  2,
+  "Unexpected useless quantifier.",
+  19,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  19,
+  9,
+  "Unexpected useless quantifier.",
+  19,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  2,
+  8,
+  "Unexpected useless quantifier.",
+  2,
+  14
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  20,
+  13,
+  "Unexpected useless quantifier.",
+  20,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  20,
+  31,
+  "Unexpected useless quantifier.",
+  20,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  21,
+  13,
+  "Unexpected useless quantifier.",
+  21,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  22,
+  13,
+  "Unexpected useless quantifier.",
+  22,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  24,
+  13,
+  "Unexpected useless quantifier.",
+  24,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  27,
+  12,
+  "Unexpected useless quantifier.",
+  27,
+  31
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  28,
+  12,
+  "Unexpected useless quantifier.",
+  28,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  29,
+  12,
+  "Unexpected useless quantifier.",
+  29,
+  45
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  31,
+  12,
+  "Unexpected useless quantifier.",
+  31,
+  35
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  32,
+  12,
+  "Unexpected useless quantifier.",
+  32,
+  35
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  33,
+  12,
+  "Unexpected useless quantifier.",
+  33,
+  25
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  4,
+  4,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  4,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  8,
+  36,
+  "Unexpected useless quantifier.",
+  8,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  9,
+  36,
+  "Unexpected useless quantifier.",
+  9,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  9,
+  55,
+  "Unexpected useless quantifier.",
+  9,
+  60
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-range",
+  5,
+  15,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  5,
+  18
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-set-operand",
+  25,
+  33,
+  "'a' is a subset of 'a', so the result of the intersection is always going to be 'a'.",
+  25,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  10,
+  46,
+  "Unexpected quantifier '{1,1}'.",
+  10,
+  54
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  11,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  11,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  12,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  12,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  13,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  13,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  14,
+  5,
+  "Unexpected quantifier '{1,1}'.",
+  14,
+  10
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  15,
+  1,
+  "Unexpected quantifier '{1,1}'.",
+  15,
+  6
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  23,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  34,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  39
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  17,
+  15,
+  "Unexpected quantifier '{1,1}'.",
+  17,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  17,
+  21,
+  "Unexpected quantifier '{1,1}'.",
+  17,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  18,
+  10,
+  "Unexpected quantifier '{1,1}'.",
+  18,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  18,
+  4,
+  "Unexpected quantifier '{1,1}'.",
+  18,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  19,
+  10,
+  "Unexpected quantifier '{1,1}'.",
+  19,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  19,
+  4,
+  "Unexpected quantifier '{1,1}'.",
+  19,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  2,
+  9,
+  "Unexpected quantifier '{1,1}'.",
+  2,
+  14
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  20,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  20,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  20,
+  32,
+  "Unexpected quantifier '{1,1}'.",
+  20,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  21,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  21,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  22,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  22,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  24,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  24,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  27,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  27,
+  31
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  28,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  28,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  29,
+  39,
+  "Unexpected quantifier '{1,1}'.",
+  29,
+  44
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  31,
+  29,
+  "Unexpected quantifier '{1,1}'.",
+  31,
+  34
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  32,
+  29,
+  "Unexpected quantifier '{1,1}'.",
+  32,
+  34
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  33,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  33,
+  25
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  8,
+  36,
+  "Unexpected quantifier '{1,1}'.",
+  8,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  9,
+  36,
+  "Unexpected quantifier '{1,1}'.",
+  9,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  9,
+  55,
+  "Unexpected quantifier '{1,1}'.",
+  9,
+  60
+ ],
+ [
+  "sources.js",
+  "regexp/no-zero-quantifier",
+  7,
+  23,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  7,
+  27
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-quantifier",
+  2,
+  8,
+  "Unexpected useless quantifier.",
+  2,
+  14
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-quantifier",
+  3,
+  32,
+  "Unexpected useless quantifier.",
+  3,
+  38
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-quantifier",
+  4,
+  12,
+  "Unexpected useless quantifier.",
+  4,
+  30
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-quantifier",
+  5,
+  12,
+  "Unexpected useless quantifier.",
+  5,
+  28
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-quantifier",
+  6,
+  12,
+  "Unexpected useless quantifier.",
+  6,
+  21
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-two-nums-quantifier",
+  2,
+  9,
+  "Unexpected quantifier '{1,1}'.",
+  2,
+  14
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-two-nums-quantifier",
+  3,
+  33,
+  "Unexpected quantifier '{1,1}'.",
+  3,
+  38
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-two-nums-quantifier",
+  4,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  4,
+  30
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-two-nums-quantifier",
+  5,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  5,
+  28
+ ],
+ [
+  "typed.ts",
+  "regexp/no-useless-two-nums-quantifier",
+  6,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  6,
+  21
+ ]
+]

@@ -1,4 +1,4 @@
-import dependencyCruiser from '../preset/defaults/dependency-cruiser.config.mts';
+import { strictCruiserConfig } from '../preset/architecture/cruiser/strict-cruiser-config.mts';
 import { wordsOfKebab } from '../../../shared/reference/build/words.mts';
 import { ruleEntry } from '../../../shared/reference/entry.mts';
 import type { EntryFields, RuleEntry } from '../../../shared/reference/typed/entry-types.mts';
@@ -118,7 +118,7 @@ function otherEntry({ tool, rule, ...fields }: OtherRow): RuleEntry {
 
 export function staticEntries(): RuleEntry[] {
   return [
-    ...dependencyCruiser.forbidden.map(cruiserEntry),
+    ...strictCruiserConfig().forbidden.map(cruiserEntry),
     ...[...OTHER_ROWS, ...IMPLICIT_ANY_CODES.map(implicitAnyRow)].map(otherEntry),
   ];
 }

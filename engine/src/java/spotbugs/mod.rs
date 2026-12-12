@@ -22,9 +22,11 @@ mod fields;
 mod handlers;
 mod held;
 mod idioms;
+mod inconsistent;
 mod floats;
 mod flow;
 mod folds;
+mod formats;
 mod known;
 mod locals;
 mod lombok;
@@ -49,7 +51,7 @@ mod tls;
 mod values;
 mod xml;
 
-use super::helpers::{paths_of, under_any};
+use super::helpers::under_any;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, TYPE_DECLARATIONS};
 use crate::engine::source::{ParentTable, SourceFile, children, parent, walk};
@@ -70,6 +72,8 @@ pub struct Context<'a> {
     /// Findings that hang on what the whole run stores in a field.
     waiting: RefCell<Vec<known::Waiting>>,
     pub memo: observed::Memo<'a>,
+    /// The value javac folds each operator asked about to.
+    folds: folds::Memo,
     /// Classes whose `Class` object the project's code names anywhere.
     pub literals: &'a HashSet<String>,
     pub volatiles: &'a HashSet<(String, String)>,
@@ -108,6 +112,7 @@ impl<'a> Context<'a> {
             classes,
             waiting: RefCell::new(Vec::new()),
             memo: observed::Memo::default(),
+            folds: folds::Memo::default(),
             literals: &project.literals,
             volatiles: &project.volatiles,
             numbers: &project.numbers,
@@ -167,7 +172,7 @@ impl<'a> Context<'a> {
         if self.selected.as_ref().is_some_and(|names| !names.iter().any(|name| name == pattern)) || self.suppressed(pattern, at) {
             return None;
         }
-        Some(Finding { file: self.file.path.clone(), line, column: 1, rule: pattern.to_string(), message, symbol: None, priority: None, arguments: None })
+        Some(Finding { file: self.file.path.clone(), line, column: 1, rule: pattern.to_string(), message, symbol: None, priority: None, arguments: None, end: None })
     }
     /// Whether a declaration around the node carries `@SuppressFBWarnings` naming the pattern, its prefix, or nothing.
     fn suppressed(&self, pattern: &str, node: Node) -> bool {
@@ -261,6 +266,10 @@ const DETECTORS: &[Detector] = &[
     comparators::comparators as Detector,
 ];
 
+pub fn patterns() -> impl Iterator<Item = &'static str> {
+    include_str!("patterns.txt").lines().filter(|line| !line.is_empty())
+}
+
 #[derive(Default)]
 pub struct SpotBugs {
     known: known::Known,
@@ -271,6 +280,7 @@ pub struct SpotBugs {
     effects: returns::Effects,
     floats: floats::Floats,
     crypto: crypto::summary::Fields,
+    sync: inconsistent::Sync,
 }
 
 impl FileRule for SpotBugs {
@@ -288,14 +298,14 @@ impl FileRule for SpotBugs {
         let scope = &FileScope::of(file);
         let resolver = &Resolver::new(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let selected = std::env::var("NP_SB_ONLY").ok().map(|names| names.split(',').map(String::from).collect());
+        let selected = crate::java::selection::of("_SpotBugs");
         let (context, declared) = Context::of(resolver, project, &self.elsewhere, selected);
-        if under_any(&file.path, &paths_of("NP_SB_CONTEXT_ROOTS")) {
+        if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
             return;
         }
-        let audited = paths_of("NP_SB_AUDIT_CLASSES");
+        let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
         if !audited.is_empty() {
             out.extend(crate::java::errorprone::processor_audit::rewritten_findings(file, scope, &audited, &project.index));
         }
@@ -306,18 +316,23 @@ impl FileRule for SpotBugs {
         }
         compare::ref_comparisons(&context);
         returns::returns(&context, &self.effects);
+        formats::formats(&context);
         assign::comparisons(&context, &declared, &self.effects);
         catches::catches(&context);
         resources::resources(&context);
         values::values(&context, &declared);
         nulls::null_dereference(&context, &declared);
         taint::injections(&context, &declared, &self.taint);
+        serial::deserialization::deserialization(&context, &declared);
+        taint::redos(&context);
+        xml::saml::saml(&context);
         taint::hashes(&context, &declared);
         floats::floats(&context, &declared, &self.floats);
         crypto::crypto(&context, &declared, &self.crypto);
         tls::tls(&context, &declared);
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
+        inconsistent::gather(&context, &self.sync);
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
@@ -338,6 +353,7 @@ impl FileRule for SpotBugs {
             self.effects.settle(project, out);
             self.floats.settle(out);
             self.crypto.settle(out);
+            self.sync.settle(&self.known.visits(&project.index), out);
         }
     }
 }

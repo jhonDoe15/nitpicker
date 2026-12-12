@@ -13,6 +13,9 @@ import { resolveComparison } from '../diff/git/repository/git.mts';
 import { fakeGradleRun } from '../../languages/java/adapters/test-support/in-process-gradle.mts';
 import { comparisonPolicy } from './resolve.mts';
 import { fieldOf, parseJson, textsOf } from '../../shared/values/readers.mts';
+import { loadAllLanguages } from '../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const { createGitRepository } = useGitFixtures();
 

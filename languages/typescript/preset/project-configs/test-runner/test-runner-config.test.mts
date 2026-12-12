@@ -1,7 +1,7 @@
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { validateConfig, withHeadCheckoutFacts } from '../test-support/policy-views.mts';
-import { vitestRetryArguments } from './test-retry.mts';
+import { retryValues, vitestRetryArguments } from './test-retry.mts';
 import { runArea } from './test-support/runner-views.mts';
 import { projectTestRetry } from './test-runner-config.mts';
 import { linkSentence } from '../../../../../shared/messages/test-support/link-sentence.mts';
@@ -126,6 +126,28 @@ describe('the test runner retries a project opts into', () => {
         '    expected: 2\n' +
         '    received: 1',
     );
+  });
+});
+
+describe('the retry values and Vitest arguments of a retry setting', () => {
+  it('turns each part of a retry object into its own argument', () => {
+    expect(vitestRetryArguments({})).toEqual([]);
+    expect(vitestRetryArguments({ count: 2 })).toEqual(['--retry.count=2']);
+    expect(vitestRetryArguments({ delay: 5 })).toEqual(['--retry.delay=5']);
+    expect(vitestRetryArguments({ condition: { source: 'flaky', flags: '' } })).toEqual([
+      '--retry.condition=flaky',
+    ]);
+  });
+
+  it('reports the count, delay and condition of a retry setting', () => {
+    expect(retryValues(undefined)).toEqual({ retry: 0, 'retry.delay': 0 });
+    expect(retryValues(3)).toEqual({ retry: 3, 'retry.delay': 0 });
+    expect(retryValues({ count: 2, delay: 5, condition: { source: 'flaky', flags: '' } })).toEqual({
+      retry: 2,
+      'retry.delay': 5,
+      'retry.condition': '/flaky/',
+    });
+    expect(retryValues({ delay: 7 })).toEqual({ retry: 0, 'retry.delay': 7 });
   });
 });
 

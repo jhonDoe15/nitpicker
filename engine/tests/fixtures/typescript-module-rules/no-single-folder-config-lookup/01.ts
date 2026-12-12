@@ -1,0 +1,1 @@
+function pick(directory) { return existsSync(path.join(directory, 'pnpm-lock.yaml')) ? 'a' : DEFAULT_CONFIG; }

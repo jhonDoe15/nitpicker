@@ -1,0 +1,101 @@
+import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils';
+import type { Rule } from 'eslint';
+import type TypeScript from 'typescript';
+import { withReportFilter } from '../../../typed/rule-views.mts';
+import { isNode } from '../../../../eslint-plugin/rules/typed/node-views.mts';
+import { everyResolvedPart, ts } from '../../../../eslint-plugin/rules/typed/typescript-views.mts';
+import { REACT_PLATFORM_SETTING } from '../third-party-rules.mts';
+
+const STRING_VERSION = '17.0.0';
+const QUIET_PARTS =
+  ts.TypeFlags.StringLike |
+  ts.TypeFlags.BooleanLike |
+  ts.TypeFlags.Null |
+  ts.TypeFlags.Undefined |
+  ts.TypeFlags.Void |
+  ts.TypeFlags.Never;
+
+type Services = ParserServicesWithTypeInformation;
+type Settings = Rule.RuleContext['settings'];
+
+function isTyped(services: unknown): services is Services {
+  return (
+    typeof services === 'object' &&
+    services !== null &&
+    'program' in services &&
+    services.program !== null &&
+    services.program !== undefined &&
+    'getTypeAtLocation' in services
+  );
+}
+
+function isStringPart(type: TypeScript.Type): boolean {
+  return type.isIntersection()
+    ? type.types.some((part) => (part.flags & ts.TypeFlags.StringLike) !== 0)
+    : (type.flags & QUIET_PARTS) !== 0;
+}
+
+function rendersNothingVisible(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {
+  return everyResolvedPart(checker, type, {
+    split: (part) => (part.isUnion() ? part.types : undefined),
+    accepts: isStringPart,
+  });
+}
+
+function isStringOperand(context: Rule.RuleContext, node: unknown): boolean {
+  const services: unknown = context.sourceCode.parserServices;
+  return (
+    isTyped(services) &&
+    isNode(node) &&
+    rendersNothingVisible(services.program.getTypeChecker(), services.getTypeAtLocation(node))
+  );
+}
+
+const createContext: <Context extends object>(
+  context: Context,
+  properties: PropertyDescriptorMap,
+) => Context = Object.create;
+
+type SettingsCache = WeakMap<Settings, Settings>;
+
+function settingsReportingStrings(stringSettings: SettingsCache, settings: Settings): Settings {
+  const cached = stringSettings.get(settings);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const reactSettings: unknown = settings['react-x'];
+  const derived = {
+    ...settings,
+    'react-x': {
+      ...(typeof reactSettings === 'object' ? reactSettings : {}),
+      version: STRING_VERSION,
+    },
+  };
+  stringSettings.set(settings, derived);
+  return derived;
+}
+
+function reportingStrings(cache: SettingsCache, context: Rule.RuleContext): Rule.RuleContext {
+  return createContext(context, {
+    settings: { value: settingsReportingStrings(cache, context.settings) },
+  });
+}
+
+export function stringsByPlatform(rule: Rule.RuleModule): Rule.RuleModule {
+  const webRule = withReportFilter(
+    rule,
+    (context) => (descriptor) =>
+      'node' in descriptor && isStringOperand(context, descriptor.node) ? undefined : descriptor,
+  );
+  const cache: SettingsCache = new WeakMap();
+  return {
+    ...rule,
+    create(context) {
+      const platform = context.settings[REACT_PLATFORM_SETTING];
+      if (platform === 'native') {
+        return rule.create(reportingStrings(cache, context));
+      }
+      return platform === 'web' ? webRule.create(context) : rule.create(context);
+    },
+  };
+}

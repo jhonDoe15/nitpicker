@@ -1,0 +1,1 @@
+async function run(dataSource) { await dataSource.transaction(async (manager) => { await manager.save(row); }); }

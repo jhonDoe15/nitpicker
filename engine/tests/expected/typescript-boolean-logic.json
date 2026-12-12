@@ -1,0 +1,893 @@
+[
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  10,
+  3,
+  "Write this boolean logic in its simpler exact form: `return a < b;`.",
+  14,
+  16
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  18,
+  10,
+  "Write this boolean logic in its simpler exact form: `a !== b`.",
+  18,
+  31
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  22,
+  10,
+  "Write this boolean logic in its simpler exact form: `next() !== next()`.",
+  22,
+  30,
+  null,
+  [
+   503,
+   523,
+   "next() !== next()"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  22,
+  34,
+  "Write this boolean logic in its simpler exact form: `a != count`.",
+  22,
+  47,
+  null,
+  [
+   527,
+   540,
+   "a != count"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  26,
+  10,
+  "Write this boolean logic in its simpler exact form: `!((a || b) && (c || d > 1))`.",
+  26,
+  40,
+  null,
+  [
+   627,
+   657,
+   "!((a || b) && (c || d > 1))"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  40,
+  10,
+  "Write this boolean logic in its simpler exact form: `a && b`.",
+  40,
+  40,
+  null,
+  [
+   860,
+   890,
+   "a && b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  46,
+  12,
+  "Write this boolean logic in its simpler exact form: `a !== b`.",
+  46,
+  22,
+  null,
+  [
+   970,
+   980,
+   "a !== b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  58,
+  5,
+  "Write this boolean logic in its simpler exact form: `if (flag && count > 1) { … }`.",
+  62,
+  6
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  65,
+  12,
+  "Write this boolean logic in its simpler exact form: `this.#secret === other.#secret`.",
+  65,
+  60,
+  null,
+  [
+   1243,
+   1291,
+   "this.#secret === other.#secret"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  70,
+  3,
+  "Write this boolean logic in its simpler exact form: `return other;`.",
+  73,
+  16,
+  null,
+  [
+   1380,
+   1429,
+   "return other;"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  81,
+  10,
+  "Write this boolean logic in its simpler exact form: `a !== `x${label}``.",
+  81,
+  30,
+  null,
+  [
+   1560,
+   1580,
+   "a !== `x${label}`"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  81,
+  34,
+  "Write this boolean logic in its simpler exact form: `a !== \"y\"`.",
+  81,
+  46,
+  null,
+  [
+   1584,
+   1596,
+   "a !== 'y'"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  81,
+  50,
+  "Write this boolean logic in its simpler exact form: `a !== \"z\"`.",
+  81,
+  62,
+  null,
+  [
+   1600,
+   1612,
+   "a !== `z`"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  81,
+  66,
+  "Write this boolean logic in its simpler exact form: `(/q/).test(a) !== true`.",
+  81,
+  89,
+  null,
+  [
+   1616,
+   1639,
+   "(/q/).test(a) !== true"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  85,
+  10,
+  "Write this boolean logic in its simpler exact form: `a !== 10n`.",
+  85,
+  22,
+  null,
+  [
+   1690,
+   1702,
+   "a !== 10n"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  85,
+  25,
+  "Write this boolean logic in its simpler exact form: `a !== 31n`.",
+  85,
+  39,
+  null,
+  [
+   1705,
+   1719,
+   "a !== 0x1fn"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  85,
+  42,
+  "Write this boolean logic in its simpler exact form: `a !== 1000n`.",
+  85,
+  57,
+  null,
+  [
+   1722,
+   1737,
+   "a !== 1_000n"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  89,
+  10,
+  "Write this boolean logic in its simpler exact form: `a !== b`.",
+  92,
+  4,
+  null,
+  [
+   1812,
+   1834,
+   "a !== b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  92,
+  8,
+  "Write this boolean logic in its simpler exact form: `b !== c`.",
+  93,
+  7,
+  null,
+  [
+   1838,
+   1852,
+   "b !== c"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  97,
+  10,
+  "Write this boolean logic in its simpler exact form: `a !== b`.",
+  97,
+  20,
+  null,
+  [
+   1908,
+   1918,
+   "a !== b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  101,
+  3,
+  "Write this boolean logic in its simpler exact form: `return !(a > b);`.",
+  102,
+  20,
+  null,
+  [
+   2004,
+   2048,
+   "return !(a > b);"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  106,
+  33,
+  "Write this boolean logic in its simpler exact form: `item !== 0`.",
+  106,
+  46,
+  null,
+  [
+   2126,
+   2139,
+   "item !== 0"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  106,
+  63,
+  "Write this boolean logic in its simpler exact form: `item > 1`.",
+  106,
+  86,
+  null,
+  [
+   2156,
+   2179,
+   "item > 1"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  110,
+  10,
+  "Write this boolean logic in its simpler exact form: `(a, b) !== b`.",
+  110,
+  25,
+  null,
+  [
+   2244,
+   2259,
+   "(a, b) !== b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  114,
+  10,
+  "Write this boolean logic in its simpler exact form: `(a = b) !== b`.",
+  114,
+  26,
+  null,
+  [
+   2324,
+   2340,
+   "(a = b) !== b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  118,
+  10,
+  "Write this boolean logic in its simpler exact form: `a ?? b ? !b : b`, with the two branches swapped.",
+  118,
+  28,
+  null,
+  [
+   2411,
+   2429,
+   "a ?? b ? !b : b"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  122,
+  10,
+  "Write this boolean logic in its simpler exact form: `typeof a !== \"string\"`.",
+  122,
+  34,
+  null,
+  [
+   2484,
+   2508,
+   "typeof a !== 'string'"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  122,
+  38,
+  "Write this boolean logic in its simpler exact form: `typeof a !== \"number\"`.",
+  122,
+  62,
+  null,
+  [
+   2512,
+   2536,
+   "typeof a !== 'number'"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  126,
+  10,
+  "Write this boolean logic in its simpler exact form: `!(\"k\" in a)`.",
+  126,
+  36,
+  null,
+  [
+   2590,
+   2616,
+   "!('k' in a)"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  130,
+  10,
+  "Write this boolean logic in its simpler exact form: `void a ? 1 : 2`.",
+  130,
+  28,
+  null,
+  [
+   2669,
+   2687,
+   "void a ? 1 : 2"
+  ]
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  135,
+  5,
+  "Write this boolean logic in its simpler exact form: `if (flag) { … } else { … }`, with the two branches swapped.",
+  139,
+  6
+ ],
+ [
+  "src/edges.ts",
+  "nitpicker/simpler-boolean-logic",
+  142,
+  5,
+  "Write this boolean logic in its simpler exact form: `if (count && flag) { … }`.",
+  146,
+  6
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  1,
+  20,
+  "Write this boolean logic in its simpler exact form: `return a < b;`.",
+  1,
+  61,
+  null,
+  [
+   19,
+   60,
+   "return a < b;"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  2,
+  20,
+  "Write this boolean logic in its simpler exact form: `return !(a < b);`.",
+  2,
+  70,
+  null,
+  [
+   82,
+   132,
+   "return !(a < b);"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  3,
+  17,
+  "Write this boolean logic in its simpler exact form: `return !a;`.",
+  3,
+  54,
+  null,
+  [
+   151,
+   188,
+   "return !a;"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  4,
+  20,
+  "Write this boolean logic in its simpler exact form: `if (a && b) { … }`.",
+  4,
+  48
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  5,
+  23,
+  "Write this boolean logic in its simpler exact form: `if (a && (b || c) && c) { … }`.",
+  5,
+  67
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  6,
+  17,
+  "Write this boolean logic in its simpler exact form: `if (a) { … } else { … }`, with the two branches swapped.",
+  6,
+  52
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  7,
+  20,
+  "Write this boolean logic in its simpler exact form: `if (a || b) { … } else { … }`, with the two branches swapped.",
+  7,
+  61
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  8,
+  27,
+  "Write this boolean logic in its simpler exact form: `a !== b`.",
+  8,
+  37,
+  null,
+  [
+   453,
+   463,
+   "a !== b"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  9,
+  33,
+  "Write this boolean logic in its simpler exact form: `a != b`.",
+  9,
+  42,
+  null,
+  [
+   499,
+   508,
+   "a != b"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  10,
+  27,
+  "Write this boolean logic in its simpler exact form: `!(a || b)`.",
+  10,
+  35,
+  null,
+  [
+   551,
+   559,
+   "!(a || b)"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  11,
+  30,
+  "Write this boolean logic in its simpler exact form: `!(a && b && c)`.",
+  11,
+  44,
+  null,
+  [
+   592,
+   606,
+   "!(a && b && c)"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  12,
+  27,
+  "Write this boolean logic in its simpler exact form: `a < b`.",
+  12,
+  49,
+  null,
+  [
+   636,
+   658,
+   "a < b"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  13,
+  27,
+  "Write this boolean logic in its simpler exact form: `!(a < b)`.",
+  13,
+  49,
+  null,
+  [
+   688,
+   710,
+   "!(a < b)"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  14,
+  30,
+  "Write this boolean logic in its simpler exact form: `!a && b < c`.",
+  14,
+  47,
+  null,
+  [
+   743,
+   760,
+   "!a && b < c"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  15,
+  30,
+  "Write this boolean logic in its simpler exact form: `!a || b < c`.",
+  15,
+  46,
+  null,
+  [
+   793,
+   809,
+   "!a || b < c"
+  ]
+ ],
+ [
+  "src/rule-tests-1.ts",
+  "nitpicker/simpler-boolean-logic",
+  16,
+  27,
+  "Write this boolean logic in its simpler exact form: `a.find((x) => x) != b`.",
+  16,
+  51,
+  null,
+  [
+   839,
+   863,
+   "a.find((x) => x) != b"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  1,
+  30,
+  "Write this boolean logic in its simpler exact form: `a ? c : b`, with the two branches swapped.",
+  1,
+  40,
+  null,
+  [
+   29,
+   39,
+   "a ? c : b"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  2,
+  27,
+  "Write this boolean logic in its simpler exact form: `a < b`.",
+  2,
+  36,
+  null,
+  [
+   69,
+   78,
+   "a < b"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  3,
+  23,
+  "Write this boolean logic in its simpler exact form: `false`.",
+  3,
+  28
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  4,
+  27,
+  "Write this boolean logic in its simpler exact form: `a != b`.",
+  4,
+  36,
+  null,
+  [
+   139,
+   148,
+   "a != b"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  5,
+  21,
+  "Write this boolean logic in its simpler exact form: `!(a || b)`.",
+  5,
+  29,
+  null,
+  [
+   184,
+   192,
+   "!(a || b)"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  6,
+  36,
+  "Write this boolean logic in its simpler exact form: `a != b`.",
+  6,
+  45,
+  null,
+  [
+   229,
+   238,
+   "a != b"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  7,
+  23,
+  "Write this boolean logic in its simpler exact form: `if (a) { … } else { … }`, with the two branches swapped.",
+  7,
+  58
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  8,
+  22,
+  "Write this boolean logic in its simpler exact form: `if (a && b) { … }`.",
+  8,
+  50
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  9,
+  15,
+  "Write this boolean logic in its simpler exact form: `if (a && b) { … }`.",
+  9,
+  43
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  10,
+  30,
+  "Write this boolean logic in its simpler exact form: `a ? b : c`.",
+  10,
+  41,
+  null,
+  [
+   456,
+   467,
+   "a ? b : c"
+  ]
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  11,
+  17,
+  "Write this boolean logic in its simpler exact form: `if (a) { … } else { … }`.",
+  11,
+  53
+ ],
+ [
+  "src/rule-tests-2.ts",
+  "nitpicker/simpler-boolean-logic",
+  12,
+  30,
+  "Write this boolean logic in its simpler exact form: `a ? c : b`, with the two branches swapped.",
+  12,
+  42,
+  null,
+  [
+   555,
+   567,
+   "a ? c : b"
+  ]
+ ],
+ [
+  "src/rule-tests-3.ts",
+  "nitpicker/simpler-boolean-logic",
+  1,
+  37,
+  "Write this boolean logic in its simpler exact form: `return ready;`.",
+  1,
+  78,
+  null,
+  [
+   36,
+   77,
+   "return ready;"
+  ]
+ ],
+ [
+  "src/rule-tests-3.ts",
+  "nitpicker/simpler-boolean-logic",
+  2,
+  44,
+  "Write this boolean logic in its simpler exact form: `ready`.",
+  2,
+  64,
+  null,
+  [
+   123,
+   143,
+   "ready"
+  ]
+ ],
+ [
+  "src/rule-tests-3.ts",
+  "nitpicker/simpler-boolean-logic",
+  3,
+  44,
+  "Write this boolean logic in its simpler exact form: `ready`.",
+  3,
+  51,
+  null,
+  [
+   190,
+   197,
+   "ready"
+  ]
+ ],
+ [
+  "src/rule-tests-3.ts",
+  "nitpicker/simpler-boolean-logic",
+  4,
+  56,
+  "Write this boolean logic in its simpler exact form: `ready && b`.",
+  4,
+  73,
+  null,
+  [
+   256,
+   273,
+   "ready && b"
+  ]
+ ],
+ [
+  "src/rule-tests-3.ts",
+  "nitpicker/simpler-boolean-logic",
+  5,
+  45,
+  "Write this boolean logic in its simpler exact form: `items.includes(\"a\")`.",
+  5,
+  79,
+  null,
+  [
+   321,
+   355,
+   "items.includes(\"a\")"
+  ]
+ ]
+]

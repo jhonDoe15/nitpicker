@@ -1,0 +1,1 @@
+class Client { async close() { await this.a.close(); this.log("done"); } }

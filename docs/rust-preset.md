@@ -1,0 +1,326 @@
+# Rust preset
+
+Status: the build, the format check, clippy with the preset's lint set, the compiler's own
+warnings and the file limits (#3375); the tests, coverage, CRAP and mutation testing (#3376); and
+the dependency checks (#3377). nitpicker's own Rust rules come in the later slices of the Rust plan
+(#3384), listed under [Remaining slices](#remaining-slices).
+
+The Rust preset gates a Cargo package or workspace with the same differential gate as the other
+presets: run the tools on the merge base and on head, turn each report into findings, and fail only
+on new enforceable findings.
+
+Rust already settles a lot: rustfmt fixes the layout, the compiler rejects most unsafe sharing and
+unhandled cases, and clippy ships with the toolchain. What is left open is which of several
+equivalent forms to write, how failures are handled (`unwrap()`, `expect()`, `let _ =`), and what
+debugging leftovers reach the main branch. The preset turns on the clippy lints that settle those
+choices instead of writing rules of its own.
+
+## Selection
+
+`"preset": "rust"` in `nitpicker.config.json`. Like `go`, `java` and `python` it is never picked
+silently: a project without a `preset` whose source roots hold no TypeScript or JavaScript but that
+has a `Cargo.toml` stops with a config error naming the preset to set.
+
+The project root is a folder with a `Cargo.toml`: one package, or a workspace. At the root of a
+workspace the preset checks every member (`--workspace`); in a member's folder it checks that
+package only.
+
+The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
+project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
+preset installs nothing. A missing `cargo` or a missing component is a tool error that names the
+command to run, such as `rustup component add clippy`.
+
+The tests, mutation and dependency checks also need these cargo tools (all MIT and/or
+Apache-2.0); a missing one is a tool error of its own analyzer that names its install command:
+
+| Tool           | Install                                                                               | Needed by            |
+| -------------- | ------------------------------------------------------------------------------------- | -------------------- |
+| cargo-llvm-cov | `cargo install cargo-llvm-cov --locked` and `rustup component add llvm-tools-preview` | `rust-tests`, always |
+| cargo-nextest  | `cargo install cargo-nextest --locked`                                                | optional: test times |
+| cargo-mutants  | `cargo install cargo-mutants --locked`                                                | `mutation`           |
+| cargo-deny     | `cargo install cargo-deny --locked`                                                   | `rust-dependencies`  |
+| cargo-machete  | `cargo install cargo-machete --locked`                                                | `rust-dependencies`  |
+
+In CI, an action that downloads prebuilt binaries (such as `taiki-e/install-action`) saves the
+build time of `cargo install`.
+
+## How it works
+
+The preset has four analyzers, so a missing tool or a slow step holds up only its own part:
+
+| Analyzer            | Runs                                                    |
+| ------------------- | ------------------------------------------------------- |
+| `rust`              | the build, the format check, clippy and the file limits |
+| `rust-tests`        | the tests under coverage, the coverage gate and CRAP    |
+| `mutation`          | cargo-mutants on the changed lines, after `rust-tests`  |
+| `rust-dependencies` | cargo-deny and cargo-machete                            |
+
+Each can be turned off with `"disable": ["<analyzer>"]`, as in the other presets.
+
+For each snapshot (the merge base and head) the `rust` analyzer runs:
+
+1. `cargo metadata --no-deps` to find the workspace root and its packages.
+2. `cargo fmt --check` (with `--all` at a workspace root), which follows the project's own
+   `rustfmt.toml` or `.rustfmt.toml`.
+3. One build: `cargo clippy --all-targets --keep-going --message-format=json` with the preset's
+   lint flags after `--`. Its compile errors, rustc warnings and clippy lints all come from this one
+   run, so the code is checked once, not once for `cargo check` and again for clippy.
+4. The file limits over every `.rs` file under the project root, except `target/`.
+
+Builds go to a `nitpicker` folder inside the one that `CARGO_TARGET_DIR` names when the project sets
+it, and otherwise to one folder per project under `~/.cache/nitpicker/cargo-target/`, so nothing is
+written into the project. The merge base and head each get their own subfolder, reused from run to
+run: Cargo decides freshness by file times, and a shared folder could replay the other snapshot's
+diagnostics for workspace members.
+
+## What runs
+
+| Check                               | Tool                                                | Finding                                    |
+| ----------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| Format                              | rustfmt (`cargo fmt`)                               | `rustfmt/format`                           |
+| Build                               | the clippy build (rustc)                            | `build/compile-error`                      |
+| Compiler warnings                   | rustc, through the build                            | `rustc/<lint>`                             |
+| Lints                               | clippy, through the build                           | `clippy/<lint>`                            |
+| File lines                          | nitpicker                                           | `structure/file-lines-limit`               |
+| Line length                         | nitpicker                                           | `structure/line-length-limit`              |
+| Files in a folder                   | nitpicker                                           | `structure/folder-files-limit`             |
+| Repository hygiene                  | nitpicker (every preset)                            | `repository-hygiene/<rule>`                |
+| Tests                               | cargo-nextest or `cargo test`, under cargo-llvm-cov | `tests/tests-failed`, `tests/no-tests-ran` |
+| Test time                           | cargo-nextest's JUnit report                        | `test-runtime/slow-test`                   |
+| Coverage                            | cargo-llvm-cov                                      | `coverage/changed-branch-coverage`         |
+| CRAP                                | cargo-llvm-cov and nitpicker                        | `crap/crap-score-limit`                    |
+| Mutation                            | cargo-mutants                                       | `mutation/mutant-survived`                 |
+| Advisories, bans, sources, licenses | cargo-deny                                          | `cargo-deny/<code>`                        |
+| Unused dependencies                 | cargo-machete                                       | `dependencies/unused-dependency`           |
+| nitpicker's own rules               | the nitpicker engine                                | `rust-rules/<rule>`                        |
+
+## Format check
+
+`cargo fmt --check` lists the files rustfmt would change; each one is a `rustfmt/format` finding.
+The project's `rustfmt.toml` always applies: the preset has no formatter settings of its own. A
+file that does not parse is left to the build, which reports it as a compile error.
+
+`nitpicker --fix` formats the changed `.rs` files with `rustfmt`, from each file's folder so the
+project's `rustfmt.toml` is found, and with the edition of the package the file belongs to.
+
+## Build
+
+A compile error is a `build/compile-error` finding at its line: fix it first, since a crate that
+does not compile has no lints. `--keep-going` lets the other crates of a workspace still build and
+report.
+
+## Lints
+
+The preset runs clippy with these flags, after the project's own `[lints]` table, so for the lints
+named here the preset's level wins; every other lint keeps the level the project gives it. The
+project's `clippy.toml` (such as `disallowed-methods` or `too-many-arguments-threshold`) still
+applies. A lint's finding is `clippy/<lint>`, for example `clippy/unwrap_used`.
+
+### Groups
+
+- `clippy::all` (correctness, suspicious, style, complexity and perf) as warnings.
+- `clippy::pedantic` as warnings: it settles many "two ways to write the same thing" questions,
+  such as `manual_let_else`, `redundant_else` and `uninlined_format_args`.
+
+### Pedantic lints turned off
+
+| Lint                                  | Why it is off                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `doc_markdown`                        | Only asks for backticks around words in doc comments; it is about how docs render, not code          |
+| `doc_comment_double_space_linebreaks` | Only restates how a doc comment line break is written, which rustfmt and the doc renderer own        |
+| `unnecessary_trailing_comma`          | A trailing comma is layout, and rustfmt owns layout                                                  |
+| `large_digit_groups`                  | Only restates how a number literal is grouped with underscores                                       |
+| `unreadable_literal`                  | Only restates how a number literal is grouped with underscores                                       |
+| `too_many_lines`                      | Function size is nitpicker's own function-lines-limit, so clippy's longer limit would only repeat it |
+
+### Restriction lints turned on
+
+Clippy's restriction group is off by default because each lint forbids something that is sometimes
+fine. The preset turns on the ones that pick one way of doing a thing:
+
+| Lint                              | Why it is on                                                                                        | Where                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------- |
+| `let_underscore_must_use`         | `let _ = value_that_must_be_used();` drops a result silently; handle it or say why with `.ok()`     | everywhere           |
+| `unwrap_used`                     | `unwrap()` panics without saying why; return the error, or use `expect` only where a test may panic | outside tests        |
+| `expect_used`                     | Production code returns errors instead of panicking; tests may panic, so tests are left alone       | outside tests        |
+| `dbg_macro`                       | `dbg!` is a debugging aid that should not be committed                                              | everywhere           |
+| `todo`                            | `todo!()` is unfinished code that panics when it runs                                               | everywhere           |
+| `print_stdout`                    | Printing belongs to a binary's entry point; library code returns values or logs through the caller  | outside entry points |
+| `print_stderr`                    | Printing belongs to a binary's entry point; library code returns errors or logs through the caller  | outside entry points |
+| `mem_forget`                      | `mem::forget` leaks; use `ManuallyDrop` when skipping a destructor is the point                     | everywhere           |
+| `allow_attributes_without_reason` | An `#[allow]` must carry `reason = "..."` so the next reader knows why the lint is wrong here       | everywhere           |
+
+"Tests" are files under `tests/` and `benches/`, files named `test.rs` or `tests.rs` or ending in
+`_test.rs` or `_tests.rs`, modules under `#[cfg(test)]` or `#[cfg(all(test, ...))]`, and functions
+under `#[test]`, `#[<path>::test(...)]` or `#[rstest]` (found by their rustfmt layout). "Entry points" are
+the root file of a binary, an example and a build script (`src/main.rs`, `src/bin/*.rs`,
+`examples/*.rs`, `build.rs`); their other modules are held to the rule like library code.
+
+### Compiler warnings
+
+The warnings rustc gives by default (`unused_variables`, `dead_code`, `unused_must_use` and the
+rest) come from the same build and are `rustc/<lint>` findings. The preset adds no rustc lints of
+its own.
+
+## File limits
+
+The shared limits, with Rust's test layout:
+
+- At most 300 production lines in a file (`thresholds.fileLines`). Lines of `#[cfg(test)]` modules
+  and `#[test]` functions do not count toward it; a file with inline tests is also held to 500
+  lines in total (`thresholds.testFileLines`).
+- At most 500 lines in a test file under `tests/` or `benches/` (`thresholds.testFileLines`).
+- Lines of at most 120 characters (`thresholds.lineLength`); string literal text and URLs do not
+  count.
+- At most 6 source files, and 6 test files, directly in one folder (`thresholds.folderFiles`).
+
+## Tests and coverage
+
+The `rust-tests` analyzer runs the tests once, under coverage:
+`cargo llvm-cov nextest --no-report --no-fail-fast` when cargo-nextest is installed, else
+`cargo llvm-cov test --no-report --no-fail-fast` (with `--workspace` at a workspace root), then
+`cargo llvm-cov report --json`. Builds go to an `llvm-cov-target` folder inside the snapshot's
+build folder, so the clippy build is not invalidated.
+
+- **Failing tests.** One `tests/tests-failed` tool error lists each failing test with the file,
+  line and message of its panic. The other findings still come from the tests that ran.
+- **No tests.** A run in which no test ran is `tests/no-tests-ran`.
+- **Test time.** With cargo-nextest, each passing test has a time, and a test over
+  `thresholds.unitTestSeconds` (5 s), or `thresholds.integrationTestSeconds` (30 s) for a test
+  under `tests/`, is `test-runtime/slow-test` at its function. `cargo test` gives no time per test
+  on a stable toolchain, so without nextest there is no test-time check.
+- **Coverage.** Branch coverage needs a nightly toolchain today (`-Z coverage-options=branch`).
+  On a nightly toolchain the preset passes `--branch` and reports each condition that never went
+  one of its two ways. On a stable toolchain it uses the code regions instead: a line of a function
+  the tests run with code no test reaches, and a function no test runs (one finding at its first
+  line). Both are `coverage/changed-branch-coverage`, below 95% like the other presets.
+- **CRAP.** Each function's cyclomatic complexity (one, plus each `if`, `while`, `for`, each `&&`
+  and `||`, and each `match` arm after the first; `?` is not counted) and its coverage (the share
+  of its code regions the tests ran, and of its branch outcomes when measured) give its CRAP score;
+  `crap/crap-score-limit` at 9 or more, or `thresholds.crapLimit`.
+
+Test code (`#[cfg(test)]` modules, `#[test]` functions, `tests/` and `benches/`) is not measured.
+A test build that does not compile adds nothing here: the `rust` analyzer reports the compile
+error.
+
+## Mutation testing
+
+The `mutation` analyzer runs after `rust-tests`, on head only: `cargo mutants --in-diff` with the
+diff from the merge base, so only the lines the change added or edited are mutated (every line
+when there is no base). cargo-mutants copies the project and runs the tests against each mutant.
+A mutant no test catches is `mutation/mutant-survived`, a mutant whose tests time out is
+`mutation/mutant-timeout` (a note, not a failure), and when the tests already fail without a mutant one
+`mutation/mutation-skipped` note says so. cargo-mutants does not tell an uncovered mutant from a
+missed one, so both are `mutant-survived`. `"disable": ["mutation"]` turns it off.
+
+## Dependency checks
+
+The `rust-dependencies` analyzer runs cargo-deny and cargo-machete on each snapshot.
+
+**cargo-deny** (`cargo deny --format json check`) covers what cargo-audit checks and more, so the
+preset runs only this one. A project's own `deny.toml` (or `.deny.toml`, `.cargo/deny.toml`) wins,
+and then every check of it runs, licenses included. Without one, the preset's default runs the
+`advisories`, `bans` and `sources` checks and fails on:
+
+- a RustSec advisory (vulnerability, unsound, unmaintained) or a yanked version;
+- a crate from a git repository or a registry other than crates.io;
+- two versions of one crate in the tree.
+
+It does not check licenses: the preset does not pick a license policy for other people's projects.
+A finding is `cargo-deny/<code>` (`cargo-deny/vulnerability`, `cargo-deny/duplicate`,
+`cargo-deny/source-not-allowed`...), on the `Cargo.toml` line that declares the crate, or on its
+`Cargo.lock` entry when it comes in through another crate. Advisory data comes from the RustSec
+database (CC0), which cargo-deny fetches.
+
+An advisory published after the base was checked would otherwise look new on head. So in a head
+run, an advisory or a yank on a crate version the base's `Cargo.lock` already had is kept for the
+record ("Already locked in the base...") but does not fail the change; it is fixed on its own.
+
+**cargo-machete** reads the sources and builds nothing. Each dependency it finds no use of is
+`dependencies/unused-dependency` on its `Cargo.toml` line. A dependency used in a way the source
+does not show (a proc-macro dependency named in generated code, say) goes under
+`[package.metadata.cargo-machete] ignored = ["name"]` in that `Cargo.toml`.
+
+## Rules of its own
+
+The nitpicker engine reads the production sources with tree-sitter-rust and checks the rules below
+(`rust-rules/<rule>`). Test code (`#[cfg(test)]` modules, `#[test]` functions, files under `tests/`
+and `benches/`, and `test.rs`, `tests.rs`, `*_test.rs` files) is left out. Some are the Rust forms of rules the TypeScript and Java presets have;
+the others come from bugs fixed in nitpicker's own engine.
+
+| Rule                             | Reports                                                                                                                                                                                                        | Allowed form                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `no-work-before-early-exit`      | In a loop body or a per-element callback, an expensive call (file read, parse, lookup, `collect`) stored in a `let` right before an `if` that leaves the element without reading it                            | Make the cheap test first                                                                       |
+| `no-repeated-keyed-scan`         | Inside a loop over one collection, `ys.iter().find(\|y\| y.key == x.key)` (also `position`, `any`, `all`, `filter`) over another; constants and literal lists are left out                                     | A `HashMap` built from the key once, before the loop                                            |
+| `no-filtered-positional-pairing` | A list filtered by `filter(..).collect()` or `retain` that is zipped with, read with the same index as, or read at a `position` of a list that was not filtered                                                | Pair the lists before filtering                                                                 |
+| `no-replacing-collection-merge`  | `extend` of a map whose values are collections (`HashMap<K, Vec<V>>`), or an unguarded `insert` of the values of another map in a loop over its entries                                                        | `into.entry(key).or_default().extend(values)`                                                   |
+| `no-shrinking-worklist-join`     | A `while let Some(n) = work.pop()` loop that queues a successor when its stored state changed, where the store replaces that state, or a `join` runs while the transfer removes facts from a copy of the state | Join each contribution with the stored state, or recompute a node's input from all predecessors |
+| `no-unchecked-byte-slice`        | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character)                                 | `s.get(a..b)`, `char_indices` or `floor_char_boundary`                                          |
+| `no-skipped-pool-settings`       | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings                                        | Run the work inside `pool.install(..)`; build the global pool first                             |
+| `no-ignored-global-init`         | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                          | Handle or report the error                                                                      |
+
+The rules run when the engine binary is there (the published package carries it for the common
+platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file
+the engine cannot read fails the step.
+
+## Exceptions
+
+An exception names a finding as it is printed, with a reason:
+
+```json
+{
+  "preset": "rust",
+  "exceptions": [
+    {
+      "rule": "clippy/print_stdout",
+      "paths": ["src/report.rs"],
+      "reason": "the report module is the CLI's output writer"
+    }
+  ]
+}
+```
+
+`clippy/<lint>` and `rustc/<lint>` take the lint name as clippy and rustc print it, with
+underscores; `cargo-deny/<code>` takes cargo-deny's code. The shared rules (`file-lines-limit`, `line-length-limit`, `folder-files-limit` and
+the rest) are named on their own. An `#[allow(...)]` in the code works too, and must carry a
+`reason`. `rustfmt/format` and `build/compile-error` take no exception: format the file or fix
+the build.
+
+## Config keys
+
+The preset reads `thresholds` (`fileLines`, `testFileLines`, `lineLength`, `folderFiles`,
+`crapLimit`, `unitTestSeconds`, `integrationTestSeconds`), `exclude`, `exceptions`,
+`legacyInventory`, `disable` and `analyzerTimeoutMinutes`. It has no
+`tools` entries and no `rust` settings yet. The TypeScript layout keys (`layout`, `react`, `i18n`)
+are an error with `"preset": "rust"`.
+
+## Remaining slices
+
+Each is a ticket of the Rust plan (#3384):
+
+- Rust on nitpicker's own engine (function and type limits, duplicates, custom rules with
+  `language: rust`): #3378.
+- The shared guard and design rules for Rust: #3383.
+
+## Known limits
+
+- cargo-nextest makes an empty `target/nextest/` folder in the project, even though the build goes
+  to nitpicker's own folder.
+- The test console check (output a passing test prints) does not run for Rust yet.
+- A test's time is found at its function by the last part of its name; two test functions of the
+  same name in different files are told apart only by the first one found.
+
+- A Cargo workspace is one project. Listing its members as separate `projects` of a monorepo
+  config works only when each member folder is named on its own; a `Cargo.toml` `[workspace]` is
+  not expanded into members the way a pnpm or uv workspace is.
+- Test regions inside a file are found by their rustfmt layout: a test module or function whose
+  closing brace is not at the indentation of its opening line, or that is written on one line, is
+  counted as production code.
+- A print in a module of a binary other than its root file is reported; only the root files of
+  binaries, examples and build scripts may print.
+- clippy and rustc findings have no entries in the rule reference yet; their labels come from a table by
+  clippy group (`clippy::correctness` is `bug`, `clippy::perf` is `performance`, and so on).
+- `no-skipped-pool-settings` reads a pool's settings from one builder chain
+  (`ThreadPoolBuilder::new().stack_size(..).build()`); settings set on a builder in other statements
+  are not seen.
+- `no-unchecked-byte-slice` knows a field holds text by its name in any struct of the file.

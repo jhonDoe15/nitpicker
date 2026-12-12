@@ -1,0 +1,1 @@
+function addPair(pairs, base, sha) { const key = `${base}`; const entry = pairs.get(key); if (entry === undefined) { pairs.set(key, { sha }); return; } entry.count += 1; }

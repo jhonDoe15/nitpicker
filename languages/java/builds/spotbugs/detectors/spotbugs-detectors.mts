@@ -3,6 +3,7 @@ import { writtenFile } from '../../../../../shared/engine/engine-run.mts';
 import { CAST_PATTERNS } from '../casts/spotbugs-casts-placed.mts';
 import { COMPARATOR_DETECTORS } from '../equality/spotbugs-equality-placed.mts';
 import {
+  OBLIGATION_PATTERNS,
   OPEN_STREAM_PATTERNS,
   UNRELEASED_LOCK_PATTERNS,
 } from '../resources/spotbugs-resources-placed.mts';
@@ -16,10 +17,12 @@ import {
   URL_PATTERNS,
 } from '../spotbugs-dumb-placed.mts';
 import { MUTABLE_STATIC_PATTERNS } from '../fields/spotbugs-fields-placed.mts';
+import { RETURN_DETECTORS } from '../returns/spotbugs-returns-placed.mts';
 import { TAIL_DETECTORS } from '../tail/spotbugs-tail-placed.mts';
 import {
   DEAD_STORES,
   EXPOSE_PATTERNS,
+  INCONSISTENT_SYNC_PATTERNS,
   LOCK_MONITORENTER,
   MISMATCHED_MONITOR,
   SELF_ASSIGNMENTS,
@@ -39,6 +42,7 @@ import {
   WRONG_MAP_ITERATOR,
 } from '../spotbugs-patterns.mts';
 import { VALUE_DETECTORS } from '../values/spotbugs-values-placed.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
 const DETECTORS: Readonly<Record<string, readonly string[]>> = {
@@ -61,6 +65,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindTwoLockWait: [TWO_LOCK_WAIT],
   FindMismatchedWaitOrNotify: MISMATCHED_MONITOR,
   SynchronizeAndNullCheckField: [SYNC_AND_NULL_CHECK],
+  FindInconsistentSync2: INCONSISTENT_SYNC_PATTERNS,
   ResourceInMultipleThreadsDetector: [UNSAFE_RESOURCE_IN_THREAD],
   ReadReturnShouldBeChecked: UNCHECKED_READS,
   FindUninitializedGet: [UNINITIALIZED_READ],
@@ -87,6 +92,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   WrongMapIterator: [WRONG_MAP_ITERATOR],
   BooleanReturnNull: ['NP_BOOLEAN_RETURN_NULL'],
   ...VALUE_DETECTORS,
+  ...RETURN_DETECTORS,
   StringConcatenation: [STRING_CONCATENATION],
   FindDeadLocalStores: DEAD_STORES,
   FindLocalSelfAssignment2: SELF_ASSIGNMENTS,
@@ -94,6 +100,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   FindBadCast2: CAST_PATTERNS,
   FindUnreleasedLock: UNRELEASED_LOCK_PATTERNS,
   FindOpenStream: OPEN_STREAM_PATTERNS,
+  FindUnsatisfiedObligation: OBLIGATION_PATTERNS,
   FindJSR166LockMonitorenter: [
     LOCK_MONITORENTER,
     UTIL_MONITORENTER,
@@ -109,11 +116,21 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   MutableStaticFields: MUTABLE_STATIC_PATTERNS,
   FindReturnRef: EXPOSE_PATTERNS,
   LdapInjectionDetector: ['LDAP_INJECTION'],
+  XssServletDetector: ['XSS_SERVLET'],
+  HttpResponseSplittingDetector: ['HTTP_RESPONSE_SPLITTING'],
+  ObjectDeserializationDetector: ['OBJECT_DESERIALIZATION'],
+  ReDosDetector: ['REDOS'],
+  SamlIgnoreCommentsDetector: ['SAML_IGNORE_COMMENTS'],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
     'NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE',
   ],
+  CheckRelaxingNullnessAnnotation: [
+    'NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION',
+    'NP_METHOD_RETURN_RELAXING_ANNOTATION',
+  ],
+  ...DROPPED_DETECTORS,
 };
 
 export function omittedDetectorNames(patterns: readonly string[]): string[] {
@@ -121,8 +138,9 @@ export function omittedDetectorNames(patterns: readonly string[]): string[] {
 }
 
 function omittedDetectors(patterns: readonly string[]): [string, readonly string[]][] {
+  const covered = new Set([...patterns, ...DROPPED_PATTERNS]);
   return Object.entries(DETECTORS).filter(([, reported]) =>
-    reported.every((pattern) => patterns.includes(pattern)),
+    reported.every((pattern) => covered.has(pattern)),
   );
 }
 
@@ -145,11 +163,11 @@ function writtenExclude(reportDir: string, patterns: readonly string[]): string 
 export function spotbugsArgumentsFor(reportDir: string, patterns: readonly string[]): string[] {
   const omitted = omittedDetectors(patterns);
   const skipped = new Set(omitted.flatMap(([, reported]) => reported));
-  const excluded = patterns.filter((pattern) => !skipped.has(pattern));
+  const excluded = [...patterns, ...DROPPED_PATTERNS].filter((pattern) => !skipped.has(pattern));
   return [
-    ...(omitted.length === 0
-      ? []
-      : ['-omitVisitors', omitted.map(([detector]) => detector).join(',')]),
-    ...(excluded.length === 0 ? [] : ['-exclude', writtenExclude(reportDir, excluded)]),
+    '-omitVisitors',
+    omitted.map(([detector]) => detector).join(','),
+    '-exclude',
+    writtenExclude(reportDir, excluded),
   ];
 }

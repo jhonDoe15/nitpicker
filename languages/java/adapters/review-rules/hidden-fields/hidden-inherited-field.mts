@@ -1,3 +1,4 @@
+import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTypes } from '../type-declarations/declarations.mts';
 import { indexOf } from '../type-declarations/type-index.mts';
@@ -8,9 +9,6 @@ import type { HidingKind } from './hidings.mts';
 import type { ParsedTypes } from '../type-declarations/declarations.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-
-export const HIDDEN_INHERITED_FIELD_RULE = 'HiddenInheritedField';
-export const HIDDEN_INHERITED_FIELD_EXCEPTION_RULE = `pmd/${HIDDEN_INHERITED_FIELD_RULE}`;
 
 function hideMessage(kind: HidingKind, name: string, owner: string): string {
   return (

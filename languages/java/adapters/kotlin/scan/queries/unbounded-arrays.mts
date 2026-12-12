@@ -1,8 +1,7 @@
+import { UNBOUNDED_QUERY_ARRAY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { functionAround } from './query-scope.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
-
-const UNBOUNDED_RULE = 'UnboundedQueryArray';
 
 const VALUE = String.raw`([A-Za-z_]\w*)\s*[,)]`;
 const SINKS = [
@@ -24,7 +23,7 @@ const WINDOWS = String.raw`\.\s*(?:take|chunked|windowed|subList)\s*\(`;
 const FIXED = new RegExp(`${FIXED_MAKERS}|${ENUM_SETS}|${WINDOWS}`, 'u');
 
 export const QUERY_ARRAY_MESSAGES = {
-  [UNBOUNDED_RULE]:
+  [UNBOUNDED_QUERY_ARRAY]:
     "Return early when the collection is empty, and bound its size or split it into chunks first (`ids.chunked(1000).forEach { chunk -> ... }` or the project's chunking helper), or send it as one array parameter (`where id = any(:ids)` with a SQL array). This collection is bound as one query parameter per element (an in list): an empty collection renders `in ()`, which some databases reject, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. An exception fits only a collection that its callers bound, such as a request field with a maximum size.",
 };
 
@@ -68,5 +67,5 @@ export function unboundedQueryArrays(scanned: Scanned): Ruled[] {
       return declaredCollection(scope, name) && !isBounded(scope, name) ? [offset] : [];
     })
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: UNBOUNDED_RULE, offset }));
+    .map((offset) => ({ rule: UNBOUNDED_QUERY_ARRAY, offset }));
 }

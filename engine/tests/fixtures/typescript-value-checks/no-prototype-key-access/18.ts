@@ -1,0 +1,1 @@
+const table = Object.create(null); function has(name: string) { return name in table; }

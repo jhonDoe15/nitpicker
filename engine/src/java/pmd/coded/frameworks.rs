@@ -1,4 +1,5 @@
 //! How PMD tells test classes and test methods apart, and what it still knows of a call it cannot pin down.
+use crate::engine::source::Up;
 use super::ctx::Ctx;
 use crate::java::types::model::Type;
 
@@ -68,7 +69,7 @@ impl Ctx<'_, '_, '_> {
     pub fn class_name(&self, declaration: u32) -> Option<String> {
         let source = self.tree.nodes[declaration as usize].source?;
         let names = &self.machine.resolver.scope.names;
-        names.get(&source.id()).or_else(|| source.parent().and_then(|parent| names.get(&parent.id()))).cloned()
+        names.get(&source.id()).or_else(|| source.up().and_then(|parent| names.get(&parent.id()))).cloned()
     }
 
     /// PMD's `getBinaryName`: nested, local and anonymous classes joined to their top-level class with `$`.
@@ -91,7 +92,7 @@ impl Ctx<'_, '_, '_> {
             && self.type_is(declaration, "junit.framework.TestCase")
     }
 
-    fn is_junit3_method(&self, method: u32) -> bool {
+    pub fn is_junit3_method(&self, method: u32) -> bool {
         self.enclosing_type(method)
             .is_some_and(|owner| self.is_junit3_class(owner))
             && self.is_void(method)
@@ -99,10 +100,14 @@ impl Ctx<'_, '_, '_> {
             && self.text(method, "Name").starts_with("test")
     }
 
-    fn is_junit5_method(&self, method: u32) -> bool {
+    pub fn is_junit5_method(&self, method: u32) -> bool {
         self.annotations(method)
             .into_iter()
             .any(|annotation| JUNIT5_TESTS.iter().any(|name| self.type_is_exactly(annotation, name)))
+    }
+
+    pub fn is_junit4_method(&self, method: u32) -> bool {
+        self.annotation_present(method, "org.junit.Test") && self.is_public(method)
     }
 
     pub fn is_junit_method(&self, method: u32) -> bool {
@@ -110,7 +115,7 @@ impl Ctx<'_, '_, '_> {
             return false;
         }
         self.is_junit5_method(method)
-            || (self.annotation_present(method, "org.junit.Test") && self.is_public(method))
+            || self.is_junit4_method(method)
             || self.is_junit3_method(method)
     }
 

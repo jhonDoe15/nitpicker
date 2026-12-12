@@ -1,4 +1,8 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  DISCARDED_NEW_VALUE,
+  UNRETURNED_RESULT,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const TRUTH = '|truth';
@@ -18,14 +22,14 @@ function unreturnedDescribe(subject: string): string {
 export const RESULT_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['discarded-new-value'],
+    rules: [DISCARDED_NEW_VALUE],
     describe: discardedDescribe,
     allowed:
       'Assign or return the result: `query = query.filter(...)`, `expires = expires.replace(microsecond=0)`. To test `delete()`, `get_or_create()` or `update_or_create()`, unpack the tuple (`count, _ = query.delete()`, `row, created = ...`) and test the part you mean.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['unreturned-result'],
+    rules: [UNRETURNED_RESULT],
     describe: unreturnedDescribe,
     allowed:
       "Return the call (`return helper(...)`), or assign the result and return it later. A call made only for its effect should not hand back the function's own result type.",

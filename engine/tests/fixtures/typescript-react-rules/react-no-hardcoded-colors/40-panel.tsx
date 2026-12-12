@@ -1,0 +1,1 @@
+const text = 'Choose a color(s) below';

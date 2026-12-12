@@ -1,0 +1,1 @@
+function f(x) { if (null == x) { log("none"); } return [...x]; }

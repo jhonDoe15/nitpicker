@@ -1,0 +1,2 @@
+type R = { a: number; b: R | null };
+export function readTree(r: { pos: number }): R | null { if (r.pos > 3) return null; r.pos++; const a = readTree(r); const b = readTree(r); return { a: 1, b: a ?? b }; }

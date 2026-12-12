@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closestMatch, didYouMean, suggestionOrAllowed } from './closest-match.mts';
+import { closestMatch, didYouMean, editDistance, suggestionOrAllowed } from './closest-match.mts';
 
 const FLAGS = [
   '--all',
@@ -11,6 +11,19 @@ const FLAGS = [
   '--analyzer',
   '--rule',
 ];
+
+describe('editDistance', () => {
+  it.each([
+    ['', '', 0],
+    ['', 'abc', 3],
+    ['abc', '', 3],
+    ['kitten', 'sitting', 3],
+    ['abcd', 'abdc', 1],
+    ['flaw', 'lawn', 2],
+  ])('measures %j against %j as %i', (left, right, distance) => {
+    expect(editDistance(left, right)).toBe(distance);
+  });
+});
 
 describe('closestMatch', () => {
   it.each([

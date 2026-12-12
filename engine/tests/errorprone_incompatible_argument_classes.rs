@@ -50,7 +50,7 @@ fn compatible_with_is_read_from_class_files_and_from_the_overridden_method() {
         .arg(&classes)
         .arg("--out")
         .arg(&out)
-        .env("NP_EP_ONLY", "IncompatibleArgumentType")
+        .arg("--errorprone-only").arg("IncompatibleArgumentType")
         .status()
         .expect("engine runs");
     assert!(status.success());

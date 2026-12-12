@@ -1,0 +1,1 @@
+export const other = (text: string) => (/%/.test(text) ? 1 : decodeURI(other));

@@ -1,10 +1,11 @@
+import { SOURCE_RULE_IDS } from '../catalog/kotlin/rules/kotlin-rule-names.mts';
+import { checkstyleRuleName } from '../catalog/checkstyle-names.mts';
 import { readFileSync } from 'node:fs';
 import { hasExceptionRoute } from '../../../shared/messages/exception-sentence.mts';
 import { definedField } from '../../../shared/messages/messages.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../adapters/style/java-style.mts';
 import { lazy } from '../../../shared/rules/finding-parts.mts';
-import { SOURCE_RULE_IDS } from '../adapters/kotlin/rules/kotlin-rules.mts';
 
 export type CatalogEntry = {
   readonly mayBeIntended: boolean;
@@ -50,8 +51,6 @@ const ROUTED = new Set([
   'dependencies',
   'spring',
 ]);
-const CHECKSTYLE_CHECK =
-  /^com\.puppycrawl\.tools\.checkstyle\.checks\.(?:\w+\.)*(\w+?)(?:Check)?(?:#(\w+))?$/u;
 const SENTENCE_END = /[.!?;:]$/u;
 const EXCLUDE_ROUTE = /to "exclude" in nitpicker\.config\.json\.$/u;
 const FIRST_SENTENCE = /^.*?[.!?](?= |$)/u;
@@ -78,11 +77,6 @@ function rulesetNames(file: string): string[] {
   return [...text.matchAll(/<rule name="([A-Za-z]+)"/gu)].flatMap(([, name]) =>
     name === undefined ? [] : [name],
   );
-}
-
-export function checkstyleRuleName(source: string): string {
-  const match = CHECKSTYLE_CHECK.exec(source);
-  return match === null ? source : (match[2] ?? match[1] ?? source);
 }
 
 function layoutFix(javaStyle: string | undefined): string {

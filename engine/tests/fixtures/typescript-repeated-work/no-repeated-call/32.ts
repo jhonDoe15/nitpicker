@@ -1,0 +1,1 @@
+export function f(text: string) { return JSON.parse(text).ok === true && JSON.parse(text).value; }

@@ -38,10 +38,11 @@ fn rows_of(fixture: &str, context: Option<&str>, classes: &str) -> BTreeMap<Row,
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
     std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg("--files").arg(&list).args(["--rules", "_ErrorProne", "--out"]).arg(&out);
-    command.env("NP_EP_AUDIT_CLASSES", fixtures().join(classes));
+    command.arg("--errorprone-audit-classes").arg(fixtures().join(classes));
     if let Some(context) = context {
-        command.env("NP_EP_CONTEXT_ROOTS", fixtures().join(context));
+        command.arg("--errorprone-context-roots").arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
@@ -65,20 +66,19 @@ fn without(rows: BTreeMap<Row, usize>, rules: &[&str]) -> BTreeMap<Row, usize> {
     rows.into_iter().filter(|(row, _)| !rules.contains(&row.1.as_str())).collect()
 }
 
-/// `Prices.java` compares a field that may be null: the engine hands ReferenceEquality back there, so Error Prone's row for
-/// that file is not the engine's to report.
+/// `Prices.java` compares a field that may be null: the engine's nullness dataflow answers it as Error Prone does.
 #[test]
 fn error_prone_checks_report_what_error_prone_reports_next_to_autovalue_and_mapstruct() {
     let all = without(rows_of("errorprone-processors", Some("errorprone-processors-generated"), "errorprone-processors-classes"), &["NullAway", "_MayReport"]);
     let handed: Vec<&str> = all.keys().filter(|row| row.1 == "_HandBack").map(|row| row.0.as_str()).collect();
-    assert_eq!(handed, ["shop/Prices.java"]);
+    assert_eq!(handed, Vec::<&str>::new());
     let found = without(all.clone(), &["_HandBack"]);
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/errorprone-processors.json");
     let mut wanted = BTreeMap::new();
     for row in serde_json::from_str::<Vec<Row>>(&std::fs::read_to_string(file).expect("expected")).expect("rows") {
         *wanted.entry(row).or_default() += 1;
     }
-    let wanted: BTreeMap<Row, usize> = without(wanted, &["NullAway"]).into_iter().filter(|(row, _)| !(row.1 == "ReferenceEquality" && handed.contains(&row.0.as_str()))).collect();
+    let wanted = without(wanted, &["NullAway"]);
     assert_eq!(found, wanted);
 }
 
@@ -104,7 +104,8 @@ fn rows_of_messages(fixture: &str, classes: &str) -> Vec<(String, u64, String)> 
     let source = fixtures().join(fixture);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-{fixture}-audit-{}.json", std::process::id()));
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).env("NP_EP_AUDIT_CLASSES", fixtures().join(classes));
+    command.args(["--format", "legacy"]);
+    command.arg(&source).args(["--rules", "_ErrorProne", "--out"]).arg(&out).arg("--errorprone-audit-classes").arg(fixtures().join(classes));
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);

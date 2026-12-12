@@ -1,0 +1,1 @@
+const tasks = []; urls.forEach((url) => { tasks.push(fetch(url)); }); await Promise.all(tasks);

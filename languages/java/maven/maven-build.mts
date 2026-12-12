@@ -13,24 +13,25 @@ import {
 } from '../adapters/style/java-style.mts';
 import { archunitTool, effectsTool, formatTool, resolveTools } from './maven-tools.mts';
 import { buildRunsArchRules } from './spring/arch-rules-gate.mts';
-import { writeSpringRoles } from '../adapters/spring-arch/spring-roles.mts';
+import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
-import { MAVEN_PRESETS } from '../adapters/gradle-presets.mts';
+import { MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { processorTool } from './errorprone/maven-errorprone.mts';
 import { compilerOf } from './compile-sets/compiler-types.mts';
 import { removeQuietly } from '../builds/cleanup/remove-quietly.mts';
-import { readPinnedTools } from '../builds/java-build.mts';
+import { readPinnedTools } from '../catalog/java-build.mts';
 import { kotlinSetup } from './kotlin/kotlin-setup.mts';
 import { pitHistoryOf } from '../builds/pit-history/pit-history.mts';
 import { effectsOptions } from '../adapters/effects/effects-options.mts';
+import { mavenEffectsOnEngine } from './effects/maven-effects-engine.mts';
 import { dependencyFile } from './quick/maven-build-arguments.mts';
-import { analyzeModule, MAVEN_REPORT_DIRECTORY } from './module/maven-module.mts';
+import { analyzeModule, staleOutputs } from './module/maven-module.mts';
 import { startJavaToolHosts } from './programs/tool-host-program.mts';
 import { mavenScope } from './reactor/maven-scope.mts';
 import { reactorRootFor } from './reactor/reactor-root.mts';
-import { buildOrSkipTests, jacocoExecFiles, testReruns } from './quick/maven-test-phase.mts';
+import { buildOrSkipTests, testReruns } from './quick/maven-test-phase.mts';
 import { type FailedModule, failedModules } from './reactor/failed-modules.mts';
-import { fieldOf, listOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 import {
   type JavaEnvironment,
   type JavaPolicy,
@@ -40,6 +41,7 @@ import {
   type Classpaths,
   type Dependency,
   type MavenModule,
+  MAVEN_REPORT_DIRECTORY,
   classpathsOf,
   dependencyOf,
   mavenModuleOf,
@@ -80,15 +82,6 @@ function guardProject(
   };
 }
 
-function staleOutputs(module: MavenModule): string[] {
-  return [
-    path.join(module.basedir, MAVEN_REPORT_DIRECTORY),
-    ...textsOf(callUntyped(jacocoExecFiles, module)).filter((file) =>
-      file.startsWith(`${module.buildDirectory}${path.sep}`),
-    ),
-  ];
-}
-
 function readModules(
   { projectRoot, mavenRoot, maven, spawn, timeoutMs }: MavenRun,
   { work, changedFiles }: { readonly work: string; readonly changedFiles: unknown },
@@ -121,6 +114,7 @@ function analyzeAll({
   kotlin,
   work,
   effectsOptions: moduleEffects,
+  effectsDone,
   ...shared
 }: AnalyzeRequest): unknown[] {
   const indentation: unknown = checkstyleIndentation(policy.conventions);
@@ -144,6 +138,7 @@ function analyzeAll({
         springRules,
         mutationScope: policy['mutationScope'],
         effectsOptions: moduleEffects,
+        effectsOnEngine: effectsDone.has(module.basedir),
       }),
     )
     .filter((failure) => failure !== undefined);
@@ -262,19 +257,18 @@ function presetInWork(
     pinned: run.pinned,
     warn: options.warn ?? { write: () => undefined },
   });
+  const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
   try {
     testsFailures = analyzeAll({
-      ...run,
-      ...prepared,
+      ...engine,
+      effectsDone: mavenEffectsOnEngine({ ...engine, log: options.warn }),
       testsSkipped: timedOut.length > 0,
       pitDeadline,
-      environment,
       configs,
       policy,
       kotlin,
       work,
-      effectsOptions: effectsOptions(projectRoot),
       project: guardProject(projectRoot, policy, built),
     });
   } finally {

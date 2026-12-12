@@ -1,8 +1,6 @@
+import { SERVICE_LOOKUP_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { routed, run, type FileFacts, type ImportFact, type RuleFinding } from './facts.mts';
-import {
-  SERVICE_LOOKUP_RULE,
-  serviceLookupFindings,
-} from '../main/service-lookups/service-lookups.mts';
+import { serviceLookupFindings } from '../main/service-lookups/service-lookups.mts';
 
 type Fact = Record<string, unknown>;
 

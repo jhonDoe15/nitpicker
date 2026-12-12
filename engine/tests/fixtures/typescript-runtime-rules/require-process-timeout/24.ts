@@ -1,0 +1,1 @@
+import { execaNode } from 'execa'; export async function run() { await execaNode('worker.js', [], { timeout: 1000 }); }

@@ -1,5 +1,6 @@
 //! The local variables a lambda or a local class takes from the method around it. The compiler passes each one
 //! as an extra parameter, in the order the body first names them.
+use crate::engine::source::Up;
 use super::Names;
 use super::locals::{self, Found};
 use crate::engine::source::children;
@@ -109,10 +110,10 @@ fn of_class<'t>(resolver: &Resolver, names: &Names<'t>, class: Node<'t>, seen: &
 
 /// A record component named inside the compact constructor is that constructor's parameter.
 fn compact_parameter(body: Node, class: Node, declared: Node) -> bool {
-    let record = body.parent().filter(|record| record.kind() == "record_declaration");
+    let record = body.up().filter(|record| record.kind() == "record_declaration");
     let listed = record.and_then(|record| record.child_by_field_name("parameters"));
     let compact = crate::engine::source::ancestor(class, &["compact_constructor_declaration"]);
-    listed.is_some_and(|listed| declared.parent() == Some(listed)) && compact.is_some_and(|compact| compact.parent() == Some(body))
+    listed.is_some_and(|listed| declared.up() == Some(listed)) && compact.is_some_and(|compact| compact.up() == Some(body))
 }
 
 /// What a lambda takes from around it, first use first.

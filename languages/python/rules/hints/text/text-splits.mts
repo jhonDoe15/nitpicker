@@ -1,10 +1,15 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  PAIR_SPLIT_DROPS_REST,
+  DELIMITED_LOOKUP_KEY,
+  HOST_PORT_COLON_SPLIT,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const TEXT_SPLIT_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['pair-split-drops-rest'],
+    rules: [PAIR_SPLIT_DROPS_REST],
     describe: (subject) =>
       `\`${subject}\` splits on every separator and keeps the second part, which silently drops everything ` +
       `after the next separator (a URL, a message with several colons, base64 padding)`,
@@ -14,7 +19,7 @@ export const TEXT_SPLIT_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['delimited-lookup-key'],
+    rules: [DELIMITED_LOOKUP_KEY],
     describe: (subject) =>
       `The key \`${subject}\` joins two strings with a delimiter, so \`"a-b"\` with \`"c"\` and \`"a"\` ` +
       `with \`"b-c"\` give the same key and one entry overwrites or finds the other`,
@@ -23,7 +28,7 @@ export const TEXT_SPLIT_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['host-port-colon-split'],
+    rules: [HOST_PORT_COLON_SPLIT],
     describe: (subject) =>
       `\`${subject}\` is split on \`:\` as a host, but an IPv6 literal (\`[::1]:3000\`) has colons of its ` +
       `own, so the host becomes \`[\` and the port is lost or wrong`,

@@ -19,9 +19,15 @@ function isStructureEntries(value: unknown): value is StructureEntry[] {
   return Array.isArray(value) && value.every(isRecord);
 }
 
+export function structureEntriesOf(parsed: unknown): unknown {
+  return isRecord(parsed) && 'functions' in parsed ? parsed['functions'] : parsed;
+}
+
 export function readStructureFunctions(reportRoot: string): StructureEntry[] {
   const report = path.join(reportRoot, STRUCTURE_REPORT);
-  const parsed: unknown = existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : [];
+  const parsed = structureEntriesOf(
+    existsSync(report) ? parseJson(readFileSync(report, 'utf8')) : [],
+  );
   return isStructureEntries(parsed) ? parsed : [];
 }
 

@@ -57,6 +57,29 @@ describe('plugins bridged from the lint policy into oxlint', () => {
     expect(typeof fieldOf(fieldOf(bridged.rules, 'no-var'), 'create')).toBe('function');
   });
 
+  it('replays the core rules the engine covers and leaves the others as ESLint has them', async () => {
+    const { bridgedPlugin, CORE_RULES_NAMESPACE } = await import('../oxlint-bridge.mts');
+    const request = {
+      namespace: CORE_RULES_NAMESPACE,
+      alias: 'core',
+      ruleNames: ['no-octal', 'no-var'],
+    };
+    const first = await bridgedPlugin(request);
+    const second = await bridgedPlugin(request);
+
+    expect(fieldOf(first.rules, 'no-var')).toBe(fieldOf(second.rules, 'no-var'));
+    expect(fieldOf(first.rules, 'no-octal')).not.toBe(fieldOf(second.rules, 'no-octal'));
+  });
+
+  it('looks the plugin up in the wrapper policy when no policy path is set', async () => {
+    vi.stubEnv('NITPICKER_DIFF_ESLINT_POLICY_CONFIG', undefined);
+    const { bridgedPlugin } = await import('../oxlint-bridge.mts');
+    const refused = bridgedPlugin({ namespace: 'nitpicker', alias: 'n', ruleNames: [] });
+    vi.stubEnv('NITPICKER_DIFF_ESLINT_POLICY_CONFIG', path.join(root, 'policy.mjs'));
+
+    await expect(refused).rejects.toThrow('ESLint plugin nitpicker is not part of the lint policy');
+  });
+
   it('refuses a plugin the policy does not have', async () => {
     const { bridgedPlugin } = await import('../oxlint-bridge.mts');
     await expect(

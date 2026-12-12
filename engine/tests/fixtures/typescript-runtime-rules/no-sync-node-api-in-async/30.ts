@@ -1,0 +1,1 @@
+import { readFileSync as read } from "node:fs"; export async function load(path) { return read("a.txt"); }

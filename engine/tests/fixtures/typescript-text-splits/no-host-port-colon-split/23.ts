@@ -1,0 +1,1 @@
+export const name = req.headers.host!.split(":")[0];

@@ -1,0 +1,1 @@
+import _ from 'lodash'; class A { handle() { run(_.debounce(f, 10)); } }

@@ -1,0 +1,1 @@
+export function split(host: string) { return isIPv6(host) ? host : host.split(":")[0]; }

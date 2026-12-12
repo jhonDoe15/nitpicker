@@ -1,0 +1,1 @@
+function Filter() { const at = new Date(); at.setTime(row.at); const [d, setD] = useState(at.toISOString().slice(0, 10)); return null; }

@@ -6,7 +6,7 @@ import {
   ROOT_TEST_DIRECTORIES,
   TEST_DIRECTORIES,
   TOP_LEVEL_TEST_DIRECTORIES,
-} from './python-project.mts';
+} from '../../catalog/python-project.mts';
 
 const STANDARD_TEST_FILES = ['test_*.py', '*_test.py', 'conftest.py'];
 

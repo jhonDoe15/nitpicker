@@ -1,0 +1,7 @@
+id: empty-catch
+language: java
+message: an exception is swallowed
+match:
+  kind: Block
+  inside: { kind: CatchClause, stopBy: neighbor }
+  not: { has: { regex: "", stopBy: neighbor } }

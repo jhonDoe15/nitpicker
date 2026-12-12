@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { model.style = "x"; return <div />; }

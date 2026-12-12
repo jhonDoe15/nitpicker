@@ -1,0 +1,1 @@
+import { default as http } from "axios"; await Promise.any(ids.map((id) => http.post("/x", id)));

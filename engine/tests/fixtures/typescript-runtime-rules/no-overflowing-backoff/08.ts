@@ -1,0 +1,1 @@
+function mask(bit) { return 1 << bit; }

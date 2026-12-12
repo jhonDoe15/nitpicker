@@ -1,0 +1,1 @@
+async function f(repo) { const seen = []; for await (const a of repo.streamAssets()) { seen.push(a); } }

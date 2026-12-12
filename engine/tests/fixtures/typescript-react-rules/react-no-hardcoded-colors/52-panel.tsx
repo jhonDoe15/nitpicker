@@ -1,0 +1,1 @@
+const Title = styled.h1`color: ${theme.text}; background: var(--surface); margin: 0;`;

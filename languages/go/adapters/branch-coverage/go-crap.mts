@@ -1,6 +1,6 @@
 import { branchOutcomes } from './go-branch-coverage.mts';
 import { comparePositions } from '../typed/go-readers.mts';
-import { ingestCrapRows } from '../../../../shared/ingest/lizard-crap.mts';
+import { ingestCrapRows, spanCrapRow } from '../../../../shared/ingest/lizard-crap.mts';
 import type { Branch, CoverProfile, FindingRow, GoFunction, Position } from '../go-types.mts';
 
 const FULL = 100;
@@ -55,16 +55,7 @@ export function goCrapFindings({
 }): FindingRow[] {
   const known = profile.files.size > 0;
   const measured = functions.filter((fn) => !known || profile.files.has(fn.file));
-  const rows = measured.map((fn) => ({
-    ccn: fn.complexity,
-    file: fn.file,
-    name: fn.name,
-    longName: fn.name,
-    start: fn.start,
-    end: fn.end,
-    numberedAmongSameSource: true,
-    fn,
-  }));
+  const rows = measured.map((fn) => spanCrapRow(fn, fn.complexity));
   return ingestCrapRows(rows, { limit, sourceText: functionText }, (row) => ({
     name: row.name,
     ...(known ? { coverage: functionCoverage(row.fn, { functions, branches, profile }) } : {}),

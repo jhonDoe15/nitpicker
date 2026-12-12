@@ -1,10 +1,17 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  CLEANUP_SKIPPED_ON_FAILURE,
+  PENDING_UNSETTLED_ON_CLOSE,
+  HANDLE_UNRELEASED_ON_CLOSE,
+  CACHED_REJECTION,
+  UNBOUNDED_COLLECTION,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const LIFECYCLE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['cleanup-skipped-on-failure'],
+    rules: [CLEANUP_SKIPPED_ON_FAILURE],
     describe: (subject) =>
       subject.includes('gather over releases')
         ? `\`${subject}\` rejects at the first failure and leaves the other releases unobserved, so their errors are lost`
@@ -14,7 +21,7 @@ export const LIFECYCLE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['pending-unsettled-on-close'],
+    rules: [PENDING_UNSETTLED_ON_CLOSE],
     describe: (subject) =>
       `\`${subject}()\` clears the futures kept for pending requests without failing them, so every caller still awaiting one waits forever`,
     allowed:
@@ -22,7 +29,7 @@ export const LIFECYCLE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['handle-unreleased-on-close'],
+    rules: [HANDLE_UNRELEASED_ON_CLOSE],
     describe: (subject) =>
       `\`${subject}\` registers a timer, callback or signal handler that the close method never cancels, so it fires after close and registrations pile up on each start`,
     allowed:
@@ -30,7 +37,7 @@ export const LIFECYCLE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['cached-rejection'],
+    rules: [CACHED_REJECTION],
     describe: (subject) =>
       subject.includes('functools cache')
         ? `\`${subject}\`: the cache stores the coroutine object, so the second call awaits an already awaited coroutine and raises`
@@ -40,7 +47,7 @@ export const LIFECYCLE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unbounded-collection'],
+    rules: [UNBOUNDED_COLLECTION],
     describe: (subject) =>
       `\`${subject}()\` adds to a long-lived collection that nothing removes from or bounds, so memory grows for the life of the process`,
     allowed:

@@ -44,7 +44,7 @@ impl<'a, 't> Machine<'a, 't> {
 
     /// The annotations PMD counts as declared on a node: those of its modifier list (for a variable name, the list of its
     /// declaration), else the annotations directly under it.
-    fn declared_annotations(&self, id: u32) -> Vec<u32> {
+    pub(crate) fn declared_annotations(&self, id: u32) -> Vec<u32> {
         let tree = self.tree;
         let kids_named = |of: u32, name: &str| -> Vec<u32> {
             tree.nodes[of as usize].children.iter().copied().filter(|kid| tree.nodes[*kid as usize].name == name).collect()

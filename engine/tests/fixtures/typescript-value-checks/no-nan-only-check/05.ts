@@ -1,0 +1,1 @@
+function f(text) { const port = Number(text); if (Number.isNaN(port) || port < 1 || port > 65535) { throw new Error("bad"); } return port; }

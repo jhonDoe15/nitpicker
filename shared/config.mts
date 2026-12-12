@@ -84,6 +84,13 @@ export function picked(
   );
 }
 
+export function omitted(
+  source: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(source).filter(([key]) => !keys.includes(key)));
+}
+
 export function sameJson(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -94,27 +101,36 @@ export function validateStringArray(value: unknown, name: string): asserts value
   }
 }
 
+function validateThresholdKey(key: string, preset: string): void {
+  if (!THRESHOLD_KEYS.includes(key)) {
+    throw configError(
+      `unknown threshold "${key}"${suggestionOrAllowed(key, THRESHOLD_KEYS, 'Allowed thresholds')}`,
+    );
+  }
+  const presets = THRESHOLD_PRESETS[key];
+  if (presets !== undefined && !presets.includes(preset)) {
+    throw configError(
+      `"thresholds.${key}" is only supported with "preset": ${presets.map((name) => `"${name}"`).join(', ')}`,
+    );
+  }
+}
+
+function validateThresholdValue(key: string, value: unknown): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw configError(`"thresholds.${key}" must be a positive number`);
+  }
+  if (WHOLE_NUMBER_THRESHOLD_KEYS.includes(key) && !Number.isInteger(value)) {
+    throw configError(`"thresholds.${key}" must be a whole number`);
+  }
+}
+
 export function validateThresholds(thresholds: unknown, preset = DEFAULT_PRESET): void {
   if (!isPlainObject(thresholds)) {
     throw configError('"thresholds" must be an object');
   }
   for (const [key, value] of Object.entries(thresholds)) {
-    if (!THRESHOLD_KEYS.includes(key)) {
-      throw configError(
-        `unknown threshold "${key}"${suggestionOrAllowed(key, THRESHOLD_KEYS, 'Allowed thresholds')}`,
-      );
-    }
-    if (THRESHOLD_PRESETS[key] !== undefined && !THRESHOLD_PRESETS[key].includes(preset)) {
-      throw configError(
-        `"thresholds.${key}" is only supported with "preset": ${THRESHOLD_PRESETS[key].map((name) => `"${name}"`).join(', ')}`,
-      );
-    }
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw configError(`"thresholds.${key}" must be a positive number`);
-    }
-    if (WHOLE_NUMBER_THRESHOLD_KEYS.includes(key) && !Number.isInteger(value)) {
-      throw configError(`"thresholds.${key}" must be a whole number`);
-    }
+    validateThresholdKey(key, preset);
+    validateThresholdValue(key, value);
   }
 }
 

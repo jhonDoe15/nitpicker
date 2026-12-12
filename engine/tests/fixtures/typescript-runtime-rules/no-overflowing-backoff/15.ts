@@ -1,0 +1,1 @@
+function delay(attempt) { return 2 ** attempt * 1000; }

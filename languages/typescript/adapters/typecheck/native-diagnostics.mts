@@ -15,6 +15,9 @@ import {
   type NativeRequest,
   type ProgramFiles,
   apiConstructorOf,
+  configFailure,
+  isNonFatalConfigCode,
+  openedProjects,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
@@ -29,7 +32,6 @@ type SourceFileOf = (fileName: string) => TypeScript.SourceFile;
 
 const NO_INPUTS_CODE = 18003;
 const REMOVED_OPTION_CODES = new Set([5102, 5108]);
-const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
 const ENGINE_HINT =
   'Set "tools": { "typescript": { "engine": "project" } } in nitpicker.config.json ' +
   "to type check with the project's own TypeScript instead.";
@@ -38,8 +40,8 @@ export function apiEntry(
   versions: Readonly<Record<string, string | undefined>> = process.versions,
 ): string {
   return versions['deno'] === undefined && versions['bun'] === undefined
-    ? 'typescript/unstable/sync'
-    : 'typescript/unstable/async';
+    ? 'typescript/sync'
+    : 'typescript/async';
 }
 
 type Checked = {
@@ -54,8 +56,9 @@ export async function nativeDiagnostics({
   engineHint,
   entry = apiEntry(),
   scopedConfigPath,
+  tsserverPath,
 }: Omit<NativeRequest, 'apiRoot'>): Promise<NativeOutcome> {
-  const { api, startError } = await startedApi({ projectRoot, apiRoot: undefined, entry });
+  const { api, startError } = await startedApi({ projectRoot, entry, tsserverPath });
   if (api === undefined) {
     return { unsupported: true, cause: startError };
   }
@@ -111,21 +114,33 @@ async function startedApi({
   projectRoot,
   apiRoot = resolveTool('@typescript/native').root,
   entry,
-}: {
-  readonly projectRoot: string;
-  readonly apiRoot: string | undefined;
+  tsserverPath,
+}: Pick<NativeRequest, 'projectRoot' | 'apiRoot' | 'tsserverPath'> & {
   readonly entry: string;
 }): Promise<Started> {
-  const apiPath = createRequire(path.join(apiRoot, 'package.json')).resolve(entry);
+  const apiPath = resolvedEntry(apiRoot, entry);
   let api: NativeApi | undefined;
   try {
     const API = apiConstructorOf(await import(pathToFileURL(apiPath).href));
-    api = new API({ cwd: projectRoot });
+    api = new API({ cwd: projectRoot, ...(tsserverPath === undefined ? {} : { tsserverPath }) });
     await api.ensureInitialized();
     return { api };
   } catch (error) {
     await api?.close();
     return { startError: error };
+  }
+}
+
+function resolvedEntry(apiRoot: string, entry: string): string {
+  const resolve = createRequire(path.join(apiRoot, 'package.json')).resolve;
+  try {
+    return resolve(entry);
+  } catch (error) {
+    const older = entry.replace(/^typescript\//u, 'typescript/unstable/');
+    if (older === entry) {
+      throw error;
+    }
+    return resolve(older);
   }
 }
 
@@ -135,10 +150,9 @@ async function programFiles(
   scopedConfigPath: string,
 ): Promise<ProgramFiles | undefined> {
   const complete = await program.getSourceFileNames();
-  const snapshot = await api.updateSnapshot({ openProjects: [scopedConfigPath] });
-  const scoped = snapshot
-    .getProjects()
-    .find(({ configFileName }) => path.resolve(configFileName) === path.resolve(scopedConfigPath));
+  const scoped = (await openedProjects(api, [scopedConfigPath])).find(
+    ({ configFileName }) => path.resolve(configFileName) === path.resolve(scopedConfigPath),
+  );
   return scoped === undefined
     ? undefined
     : { complete, scoped: await scoped.program.getSourceFileNames() };
@@ -149,8 +163,7 @@ async function collectedDiagnostics(
   configPath: string,
   scopedConfigPath: string | undefined,
 ): Promise<Collected> {
-  const snapshot = await api.updateSnapshot({ openProjects: [configPath] });
-  const [project] = snapshot.getProjects();
+  const [project] = await openedProjects(api, [configPath]);
   if (project === undefined) {
     throw new Error(`TypeScript 7 opened no project for ${configPath}`);
   }
@@ -217,14 +230,6 @@ function ownDiagnostics(
   }
   const reported = configErrors.filter(({ code }) => code !== NO_INPUTS_CODE);
   return { ...shapedDiagnostics(ts, hasRootFiles ? diagnostics : [], reported), files };
-}
-
-export function isNonFatalConfigCode(code: number): boolean {
-  return NON_FATAL_CONFIG_CODES.has(code);
-}
-
-export function configFailure(message: string): Error & { readonly configError: true } {
-  return Object.assign(new Error(message), { configError: true as const });
 }
 
 function shapedDiagnostics(

@@ -25,6 +25,9 @@ import {
 } from './test-support/python-e2e-support.mts';
 import type { GateResult } from './test-support/python-e2e-types.mts';
 import { stringMatching } from './test-support/python-gate-support.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { fixtureRepository, removeRepositories, repository } = useRepositories();
 

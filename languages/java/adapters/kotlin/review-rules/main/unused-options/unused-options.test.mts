@@ -1,3 +1,4 @@
+import { UNUSED_OPTION_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { CallFact, ClassFact, FileFacts, FunctionFact } from '../../test-support/facts.mts';
 import { run, summary } from '../../test-support/facts.mts';
@@ -11,7 +12,7 @@ import {
   parameter,
   testFile,
 } from '../../test-support/loose-facts.mts';
-import { UNUSED_OPTION_RULE, UNUSED_OPTION_TOOL, unusedOptionFindings } from './unused-options.mts';
+import { UNUSED_OPTION_TOOL, unusedOptionFindings } from './unused-options.mts';
 
 const options = [parameter('value', 'Int'), parameter('pad', 'Int', { default: true, line: 8 })];
 const helper = (overrides: Loose = {}) =>

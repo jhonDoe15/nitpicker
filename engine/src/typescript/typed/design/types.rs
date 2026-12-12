@@ -249,7 +249,7 @@ fn heritage_entries(cx: &mut Cx, index: usize, keep: impl Fn(bool) -> bool) -> F
             continue;
         }
         for clause in types {
-            let Some(target) = expression(&table, clause) else { continue };
+            let Some(target) = expression(&table, clause).or_else(|| type_name(&table, clause)) else { continue };
             let symbol = cx.symbol(At { file: node.file, node: target })?;
             if let Some(entry) = entry_of_symbol(cx, symbol)?.filter(|entry| *entry != index) {
                 found.push(entry);
@@ -281,6 +281,7 @@ pub fn collect(cx: &mut Cx, files: &[u32]) -> Found<()> {
 pub fn index(cx: &mut Cx) {
     let registry = &mut cx.registry;
     for entry in &registry.entries {
+        registry.names.entries.insert(entry.name.clone());
         if entry.node_kind == K::CLASS_DECLARATION {
             registry.class_names.insert(entry.name.clone());
         }

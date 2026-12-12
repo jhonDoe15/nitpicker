@@ -60,6 +60,22 @@ describe('MalformedQueryText in Java', () => {
     expect(java('String label = "Select a value =";\nlog(label);\nreturn label;')).toEqual([]);
     expect(java('String name = "user_" + "name";\nreturn name;')).toEqual([]);
   });
+
+  it('reads an escaped line break or tab at the join as a separator', () => {
+    expect(
+      java(
+        'return "SELECT o.id, COUNT(*) AS lines\\n" +\n"FROM orders o \\n" +\n' +
+          '"JOIN order_line l ON l.order_id = o.id\\n" +\n"GROUP BY o.id";',
+      ),
+    ).toEqual([]);
+    expect(java('return "SELECT * FROM t\\t" + "WHERE a = ?";')).toEqual([]);
+    expect(java('return "SELECT * FROM t\\r\\n" + "where a = ?";')).toEqual([]);
+    expect(java('return """\n  SELECT * FROM t\n  """ + "WHERE a = ?";')).toEqual([]);
+    expect(java('return "SELECT o.id" + "FROM orders o";')).toEqual(['joined']);
+    expect(java('return """\n  SELECT * FROM t\\\n""" + "WHERE a = ?";')).toEqual(['joined']);
+    expect(java('return "SELECT * FROM t\\u0020" + "WHERE a = ?";')).toEqual([]);
+    expect(java('return "SELECT * FROM t\\040" + "WHERE a = ?";')).toEqual([]);
+  });
 });
 
 describe('MalformedQueryText in Kotlin', () => {
@@ -67,5 +83,10 @@ describe('MalformedQueryText in Kotlin', () => {
     expect(kotlin('return jdbc.query("SELECT * FROM t WHERE a = ", mapper)')).toEqual(['operand']);
     expect(kotlin('return "SELECT * FROM t" + "WHERE a = ?"')).toEqual(['joined']);
     expect(kotlin('return "SELECT * FROM t WHERE a = $group"')).toEqual([]);
+    expect(kotlin('return "SELECT * FROM \\$table" + "WHERE a = ?"')).toEqual(['joined']);
+    expect(kotlin('return "SELECT * FROM t\\n" + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return "SELECT * FROM t\\u0020" + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return """\n  SELECT * FROM t\n  """ + "WHERE a = ?"')).toEqual([]);
+    expect(kotlin('return """SELECT * FROM t""" + "WHERE a = ?"')).toEqual(['joined']);
   });
 });

@@ -19,6 +19,7 @@ export type CompareOptions = {
   readonly java: string;
   readonly work: string;
   readonly results: string;
+  readonly tools: string;
   readonly project: string;
   readonly entries: readonly string[];
 };
@@ -34,8 +35,8 @@ export type SetSteps = {
 };
 
 const USAGE =
-  'usage: skip-compare.mts --java <java> --work <dir> [--json <results.jsonl>] <project> ' +
-  '<args file or folder>...';
+  'usage: skip-compare.mts --java <java> --work <dir> [--json <results.jsonl>] ' +
+  '[--tools <Error Prone class path>] <project> <args file or folder>...';
 const STDERR_TAIL = 4000;
 const ARGUMENTS_FILE = '.args';
 
@@ -50,18 +51,20 @@ function takeOption(args: string[], name: string): string | undefined {
 
 /**
  * The options of a run from its command line: `--java` defaults to the `java` of JAVA_HOME and `--json`, the
- * JSON Lines file with one row per source set, to `results.jsonl` in the work folder.
+ * JSON Lines file with one row per source set, to `results.jsonl` in the work folder. `--tools` is the class path of
+ * Error Prone and its plugins, which arguments files a Gradle build writes leave out; it defaults to none.
  */
 export function optionsOf(argv: readonly string[], javaHome: string | undefined): CompareOptions {
   const args = [...argv];
   const java = takeOption(args, '--java') ?? path.join(javaHome ?? '', 'bin', 'java');
   const work = takeOption(args, '--work');
   const json = takeOption(args, '--json');
+  const tools = takeOption(args, '--tools') ?? '';
   const [project, ...entries] = args;
   if (work === undefined || project === undefined || entries.length === 0) {
     throw new Error(USAGE);
   }
-  return { java, work, results: json ?? path.join(work, 'results.jsonl'), project, entries };
+  return { java, work, results: json ?? path.join(work, 'results.jsonl'), tools, project, entries };
 }
 
 /** The flag that makes `/usr/bin/time` print CPU time and peak memory: `-l` on macOS, `-v` on Linux. */

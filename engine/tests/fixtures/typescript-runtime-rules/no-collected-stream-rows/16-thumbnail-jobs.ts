@@ -1,0 +1,1 @@
+async function f(repo) { const out = []; for await (const a of repo.streamAssets()) { a.children.forEach((c) => out.push(c)); } return out; }

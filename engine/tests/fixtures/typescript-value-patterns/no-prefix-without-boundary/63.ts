@@ -1,0 +1,1 @@
+if (url.hostname.endsWith(cookie.domain)) {}

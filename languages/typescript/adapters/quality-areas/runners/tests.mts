@@ -24,7 +24,7 @@ import {
   TESTS_NOT_RUN_RULE,
 } from '../../../../../shared/rules/finding-parts.mts';
 import { testsFailAnchor } from '../../../../../shared/messages/troubleshooting.mts';
-import { preparedTestRun } from './prepared/prepared-results.mts';
+import { hasBaseResults, preparedTestRun } from './prepared/prepared-results.mts';
 
 export function runPolicyTests(options: QualityAreaOptions): Finding[] {
   if (options.snapshot === 'base') {
@@ -116,7 +116,10 @@ function hasRunnableTests(options: QualityAreaOptions): boolean {
 
 function crapSkipMessage(options: QualityAreaOptions): string {
   const prepared = options.preparedTestResults;
-  return options.snapshot === 'base' && prepared !== undefined && prepared !== ''
+  return options.snapshot === 'base' &&
+    prepared !== undefined &&
+    prepared !== '' &&
+    !hasBaseResults(options)
     ? 'CRAP did not run: there is no coverage report, because the base tests were not run.'
     : 'CRAP did not run: there is no coverage report, because the project tests fail.';
 }

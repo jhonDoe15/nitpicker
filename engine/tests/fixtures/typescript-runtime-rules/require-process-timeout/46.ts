@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from 'node:child_process'; export function run() { return new Promise((resolve, reject) => { spawn('tool', []).on('error', reject).once('exit', resolve); }); }

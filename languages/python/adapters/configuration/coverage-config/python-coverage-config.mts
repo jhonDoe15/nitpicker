@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { readFileEntries } from '../../execution/python-project.mts';
+import { readFileEntries } from '../../../catalog/python-project.mts';
 import { parseIni, type IniSections } from '../ini-parser.mts';
 import {
   fieldOf,

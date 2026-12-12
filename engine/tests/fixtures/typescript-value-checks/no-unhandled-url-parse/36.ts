@@ -1,0 +1,1 @@
+export function name(text: string) { return globalThis.decodeURIComponent(text); }

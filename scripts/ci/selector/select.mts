@@ -71,10 +71,16 @@ function namedNodes(model: Model, changed: string): string[] {
   return direct.concat(loaded, ancestors(changed));
 }
 
-function selectByRule(selected: Map<string, string>, tests: readonly string[], rule: Rule): void {
+type Selected = {
+  readonly whyByTest: Map<string, string>;
+  readonly reachedThroughSuiteEdges: Set<string>;
+};
+
+function selectByRule(selected: Selected, tests: readonly string[], rule: Rule): void {
   for (const test of tests) {
-    if (!selected.has(test)) {
-      selected.set(test, `${RULE_PREFIX}${rule.id}`);
+    selected.reachedThroughSuiteEdges.add(test);
+    if (!selected.whyByTest.has(test)) {
+      selected.whyByTest.set(test, `${RULE_PREFIX}${rule.id}`);
     }
   }
 }
@@ -85,7 +91,7 @@ function testsOfRule(model: Model, rule: Rule): readonly string[] {
     : [...model.suites[rule.suite]];
 }
 
-function applyRules(model: Model, changed: string, selected: Map<string, string>): boolean {
+function applyRules(model: Model, changed: string, selected: Selected): boolean {
   const matching = model.areas.rules.filter((entry) => matchesPaths(changed, entry.paths));
   for (const rule of matching) {
     selectByRule(selected, testsOfRule(model, rule), rule);
@@ -93,19 +99,24 @@ function applyRules(model: Model, changed: string, selected: Map<string, string>
   return matching.length > 0;
 }
 
-function applyGraph(model: Model, changed: string, selected: Map<string, string>): boolean {
-  const links = namedNodes(model, changed).flatMap((node) =>
+function applyGraph(model: Model, changed: string, selected: Selected): boolean {
+  const named = namedNodes(model, changed);
+  const links = named.flatMap((node) =>
     (model.index.get(node) ?? []).map((test) => ({ test, node, changed })),
   );
   for (const link of links) {
-    if (!selected.has(link.test) || selected.get(link.test)?.startsWith(RULE_PREFIX) === true) {
-      selected.set(link.test, chain(model, link));
+    const why = selected.whyByTest.get(link.test);
+    if (why === undefined || why.startsWith(RULE_PREFIX)) {
+      selected.whyByTest.set(link.test, chain(model, link));
     }
+  }
+  for (const test of named.flatMap((node) => model.suiteIndex.get(node) ?? [])) {
+    selected.reachedThroughSuiteEdges.add(test);
   }
   return links.length > 0;
 }
 
-function selectedBy(model: Model, changed: string, selected: Map<string, string>): boolean {
+function selectedBy(model: Model, changed: string, selected: Selected): boolean {
   const byRule = applyRules(model, changed, selected);
   const byGraph = applyGraph(model, changed, selected);
   return byRule || byGraph;
@@ -131,29 +142,33 @@ function unexplained(model: Model, file: string): string {
     : `${file} was deleted and no import or path literal names it`;
 }
 
-function opaqueTests(model: Model): Map<string, string> {
-  return new Map(
-    (model.index.get(OPAQUE_IMPORT) ?? []).map((test) => [
-      test,
-      chain(model, { test, node: OPAQUE_IMPORT, changed: NO_SPECIFIC_CHANGE }),
-    ]),
-  );
+function opaqueTests(model: Model): Selected {
+  const tests = model.index.get(OPAQUE_IMPORT) ?? [];
+  return {
+    whyByTest: new Map(
+      tests.map((test) => [
+        test,
+        chain(model, { test, node: OPAQUE_IMPORT, changed: NO_SPECIFIC_CHANGE }),
+      ]),
+    ),
+    reachedThroughSuiteEdges: new Set(tests),
+  };
 }
 
-function selectionOf(
-  model: Model,
-  changed: readonly string[],
-  selected: ReadonlyMap<string, string>,
-): Selection {
+function selectionOf(model: Model, changed: readonly string[], selected: Selected): Selection {
   const why = Object.fromEntries(
-    [...selected].toSorted(([left], [right]) => left.localeCompare(right)),
+    [...selected.whyByTest].toSorted(([left], [right]) => left.localeCompare(right)),
   );
   const unit = Object.keys(why);
   return {
     mode: 'selected',
     reason: `${String(unit.length)} of ${String(model.tests.length)} test files can be affected by ${String(changed.length)} changed files`,
     unit,
-    e2e: byLanguage((language) => unit.filter((test) => model.suites[language].has(test))),
+    e2e: byLanguage((language) =>
+      unit.filter(
+        (test) => model.suites[language].has(test) && selected.reachedThroughSuiteEdges.has(test),
+      ),
+    ),
     why,
   };
 }

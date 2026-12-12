@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { isRecord, oneOf, shapeProblem } from './checks.mts';
 import { readFactsFile, validateFacts } from './schema.mts';
 import { factFixture } from './test-support/fact-fixtures.mts';
 
@@ -125,5 +126,27 @@ describe('facts schema', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('shapeProblem', () => {
+  const shape = { name: (value: unknown) => typeof value === 'string', kind: oneOf(['a', 'b']) };
+
+  it('names no field for an item that is not a record', () => {
+    expect([undefined, 'text', [], 3].map((item) => shapeProblem(shape, item))).toEqual([
+      { field: undefined },
+      { field: undefined },
+      { field: undefined },
+      { field: undefined },
+    ]);
+  });
+
+  it('names the first field that fails its check, and nothing for a fitting item', () => {
+    expect(shapeProblem(shape, { name: 'x', kind: 'c' })).toEqual({
+      field: 'kind',
+      check: shape.kind,
+    });
+    expect(shapeProblem(shape, { name: 'x', kind: 'a' })).toBeUndefined();
+    expect(isRecord({})).toBe(true);
   });
 });

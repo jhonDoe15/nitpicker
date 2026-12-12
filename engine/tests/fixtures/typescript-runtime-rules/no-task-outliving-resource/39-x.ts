@@ -1,0 +1,1 @@
+const run = async (d) => {}; async function f() { using db = open(); return run(db); }

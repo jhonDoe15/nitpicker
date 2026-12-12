@@ -1,0 +1,1 @@
+writeFileSync("out.json", data);

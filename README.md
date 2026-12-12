@@ -37,7 +37,7 @@ $ npx nitpicker
 Quality gate summary
 ✖ 4 new enforceable violations
   by area: lint 3 · mutation 1
-  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.
+  eslint-errors/nitpicker/no-silent-catch: This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.
     src/main/features/greeting/adapters/load-names.ts:8:5
     If this is intended, add {"rule":"nitpicker/no-silent-catch","paths":["src/main/features/greeting/adapters/load-names.ts"],"reason":"..."} to "exceptions" in nitpicker.config.json.
   eslint-lint/nitpicker/no-handwritten-boundary-guard: Pass `JSON.parse(text)` straight into `schema.safeParse(...)` inside the same `try`. An exception fits only when the text is trusted and already typed.
@@ -101,6 +101,7 @@ For another language, `init` puts the preset in `nitpicker.config.json`, for exa
 | [Java](docs/java-preset.md)                                           | `java`                 | `nitpicker-java`       |
 | [Kotlin](docs/kotlin-preset.md)                                       | `kotlin`               | `nitpicker-kotlin`     |
 | [Go](docs/go-preset.md)                                               | `go`                   | `nitpicker-go`         |
+| [Rust](docs/rust-preset.md)                                           | `rust`                 | `nitpicker-rust`       |
 
 Then teach your agent the allowed forms. Install the skill for your preset with
 [skills](https://skills.sh), which works with Claude Code, Cursor, Codex and other agents. Install
@@ -137,6 +138,14 @@ it. If a rule flags right code often, [open an issue](https://github.com/jhonDoe
 the fix is a narrower rule, not a rule that is off. [Mindset](docs/mindset.md) explains how rules
 are chosen, and the [rule reference](https://github.com/jhonDoe15/nitpicker/blob/latest/docs/rules/README.md) lists every rule with its allowed form, or
 with a link to the tool's own page for the rule where the reference has no allowed form of its own.
+
+## Custom rules
+
+A project can add its own checks without writing an analyzer: one rule per YAML or JSON file in
+`.nitpicker/rules/`, matched against the syntax tree of TypeScript, JavaScript or Java files, with its
+own examples as tests. A rule that needs counting or other logic names a small sandboxed WebAssembly
+plugin, written in Rust or Go. [Writing custom rules](docs/custom-rules.md) has the format, a cookbook
+and the [plugin guide](docs/custom-rules/plugins.md).
 
 ## Documentation
 

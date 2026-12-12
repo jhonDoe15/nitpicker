@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const data = new FormData(); data.append("a", "b"); span.setAttribute("http.status", 200); return <div />; }

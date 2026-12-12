@@ -8,7 +8,11 @@ import {
   spotbugsOnEngine,
   type SpotbugsEnginePlan,
 } from '../spotbugs-engine.mts';
-import { SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { omittedDetectorNames } from './spotbugs-detectors.mts';
+import { detectorsLeft, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
+import { ON_ENGINE } from '../spotbugs-patterns.mts';
+import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
+import { DROPPED_DETECTORS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
@@ -18,6 +22,7 @@ function planIn(): SpotbugsEnginePlan {
   return spotbugsPlanIn(projectWith({}));
 }
 
+const DROPPED = Object.keys(DROPPED_DETECTORS).join(',');
 const reportOf = (plan: SpotbugsEnginePlan): string => path.join(plan.reportDir, SPOTBUGS_SARIF);
 
 describe('the SpotBugs plan', () => {
@@ -50,6 +55,19 @@ describe('the SpotBugs plan', () => {
 
     expect(added[0]).toBe('-omitVisitors');
     expect(existsSync(reportOf(plan))).toBe(false);
+  });
+
+  it('keeps FindRefComparison on SpotBugs until its equals-call patterns are on the engine too', () => {
+    const later = [
+      'RC_REF_COMPARISON_BAD_PRACTICE',
+      'EC_UNRELATED_TYPES',
+      'EC_UNRELATED_CLASS_AND_INTERFACE',
+    ];
+    const rest = ['EC_UNRELATED_INTERFACES', 'EC_ARRAY_AND_NONARRAY', 'EC_BAD_ARRAY_COMPARE'];
+    const ported = [...ON_ENGINE, ...later, ...rest, 'EC_INCOMPATIBLE_ARRAY_COMPARE', 'DMI_DOH'];
+
+    expect(omittedDetectorNames(ON_ENGINE).includes('FindRefComparison')).toBe(false);
+    expect(omittedDetectorNames(ported).includes('FindRefComparison')).toBe(true);
   });
 
   it('leaves SpotBugs the default plan, which still has detectors off the engine', () => {
@@ -101,5 +119,65 @@ describe('the SpotBugs plan', () => {
     expect(added).toStrictEqual([]);
     expect(started).toStrictEqual([]);
     expect(existsSync(reportOf(plan))).toBe(false);
+  });
+});
+
+describe('the detectors SpotBugs leaves out', () => {
+  it('leaves out the FindSecBugs LDAP injection detector once the engine reports its only pattern', () => {
+    const { reportDir } = planIn();
+
+    expect(spotbugsArgumentsFor(reportDir, ['LDAP_INJECTION'])).toStrictEqual([
+      '-omitVisitors',
+      `LdapInjectionDetector,${DROPPED}`,
+      '-exclude',
+      path.join(reportDir, EXCLUDE_FILE),
+    ]);
+  });
+
+  it('never runs the detectors and patterns the maintainers dropped', () => {
+    const { reportDir } = planIn();
+
+    const added = spotbugsArgumentsFor(reportDir, []);
+
+    expect(added).toStrictEqual([
+      '-omitVisitors',
+      DROPPED,
+      '-exclude',
+      path.join(reportDir, EXCLUDE_FILE),
+    ]);
+    expect(readFileSync(path.join(reportDir, EXCLUDE_FILE), 'utf8')).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<FindBugsFilter>',
+        '  <Match>',
+        '    <Bug pattern="UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
+        '  </Match>',
+        '</FindBugsFilter>',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('leaves SpotBugs the detectors the ledger lists, in plan order', () => {
+    const ledger = readFileSync(new URL('spotbugs-left.json', import.meta.url), 'utf8');
+
+    expect(detectorsLeft(ON_ENGINE, {})).toStrictEqual(JSON.parse(ledger));
+  });
+
+  it('keeps every dropped detector in the default plan', () => {
+    expect(
+      Object.keys(DROPPED_DETECTORS).filter((name) => !SPOTBUGS_PLAN.includes(name)),
+    ).toStrictEqual([]);
+  });
+});
+
+describe('the patterns the engine reports', () => {
+  it('include every pattern nitpicker hands it, so --spotbugs-only names no unknown pattern', () => {
+    const listed = readFileSync(
+      new URL('../../../../../engine/src/java/spotbugs/patterns.txt', import.meta.url),
+      'utf8',
+    ).split('\n');
+
+    expect(ON_ENGINE.filter((pattern) => !listed.includes(pattern))).toStrictEqual([]);
   });
 });

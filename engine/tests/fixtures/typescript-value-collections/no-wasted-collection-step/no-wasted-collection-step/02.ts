@@ -1,0 +1,1 @@
+const paid = items.filter((item) => item.paid); use(paid[0], paid.length);

@@ -1,10 +1,11 @@
+import { UNESCAPED_HTML_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import {
   type LocatedFinding,
   type ReadFindings,
   ruleLineRunners,
 } from '../../test-support/scratch-scanner.mts';
-import { readStringCallFindings as untypedRead, UNESCAPED_HTML_RULE } from '../string-calls.mts';
+import { readStringCallFindings as untypedRead } from '../string-calls.mts';
 
 const read: ReadFindings<LocatedFinding> = untypedRead;
 

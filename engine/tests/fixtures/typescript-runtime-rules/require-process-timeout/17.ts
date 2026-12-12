@@ -1,0 +1,1 @@
+import { execa } from 'execa'; export async function run() { await execa('tool', { cancelSignal: AbortSignal.timeout(1000) }); }

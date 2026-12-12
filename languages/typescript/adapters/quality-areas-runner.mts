@@ -7,11 +7,14 @@ import type {
   TextOutput,
 } from './quality-areas/typed/area-types.mts';
 import { parseArguments } from './quality-areas/arguments.mts';
-import { isInvokedModule, writeAdapterReport } from './typed/static-checks.mts';
+import { type AdapterOutput, isInvokedModule, writeAdapterReport } from './typed/static-checks.mts';
 import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { hasProjectTests } from './test-runners/test-run.mts';
 import type { Finding } from './static-checks/shared.mts';
-import { TEST_RESULTS_VARIABLE } from './quality-areas/runners/prepared/prepared-results.mts';
+import {
+  BASE_TEST_RESULTS_VARIABLE,
+  TEST_RESULTS_VARIABLE,
+} from './quality-areas/runners/prepared/prepared-results.mts';
 
 const STDERR_OUTPUT: TextOutput = {
   write(text: string): void {
@@ -19,32 +22,29 @@ const STDERR_OUTPUT: TextOutput = {
   },
 };
 
+function hasNothingToAnalyze(options: QualityAreaOptions): boolean {
+  const layout = readLayout();
+  const files = layout.projectCodeFiles(options.projectRoot);
+  return (
+    files.length === 0 ||
+    (['coupling', 'crap', 'mutation'].includes(options.kind) && !files.some(layout.isSourceFile)) ||
+    (options.kind === 'test-runtime' && !files.some(layout.isRunnableTestFile)) ||
+    (['coverage', 'test-console', 'mutation'].includes(options.kind) &&
+      !hasProjectTests(options, layout, files))
+  );
+}
+
 function areaResult(options: QualityAreaOptions): AreaResult | Promise<AreaResult> {
   const runner = QUALITY_AREA_RUNNERS.get(options.kind);
   if (runner === undefined) {
     throw new Error(`Unsupported quality area: ${options.kind}`);
   }
-  if (options.kind !== 'policy-tests') {
-    const layout = readLayout();
-    const files = layout.projectCodeFiles(options.projectRoot);
-    if (files.length === 0) {
-      return [];
-    }
-    if (
-      ['coupling', 'crap', 'mutation'].includes(options.kind) &&
-      !files.some(layout.isSourceFile)
-    ) {
-      return [];
-    }
-    if (options.kind === 'test-runtime' && !files.some(layout.isRunnableTestFile)) {
-      return [];
-    }
-    if (
-      ['coverage', 'test-console', 'mutation'].includes(options.kind) &&
-      !hasProjectTests(options, layout, files)
-    ) {
-      return [];
-    }
+  if (
+    options.kind !== 'policy-tests' &&
+    options.kind !== 'custom-rules' &&
+    hasNothingToAnalyze(options)
+  ) {
+    return [];
   }
   return runner(options, STDERR_OUTPUT);
 }
@@ -60,17 +60,26 @@ export async function runQualityArea(options: QualityAreaOptions): Promise<reado
   return (await runQualityAreaReport(options)).findings;
 }
 
-if (isInvokedModule(import.meta.url)) {
-  const exitCode = await writeAdapterReport(
+export function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: NodeJS.ProcessEnv,
+): Promise<number> {
+  return writeAdapterReport(
     'Quality area adapter failed',
     () =>
       runQualityAreaReport({
-        ...parseArguments(process.argv.slice(2), process.env),
-        keepCoverageReport: process.env['NITPICKER_KEEP_COVERAGE_REPORT'],
-        preparedTestResults: process.env[TEST_RESULTS_VARIABLE],
+        ...parseArguments(args, environment),
+        keepCoverageReport: environment['NITPICKER_KEEP_COVERAGE_REPORT'],
+        preparedTestResults: environment[TEST_RESULTS_VARIABLE],
+        preparedBaseTestResults: environment[BASE_TEST_RESULTS_VARIABLE],
       }),
-    process,
+    output,
   );
+}
+
+if (isInvokedModule(import.meta.url)) {
+  const exitCode = await hostedRun(process.argv.slice(2), process, process.env);
   if (exitCode !== 0) {
     process.exitCode = exitCode;
   }

@@ -11,7 +11,7 @@ export type TypedPlan<T> = {
 
 export type EnginePart<T> = {
   readonly part: TypedCheckPart;
-  readonly read: (result: unknown) => T;
+  readonly read: (result: unknown) => T | undefined;
 };
 
 export function engineAnswer<T>(engine: EnginePart<T> | undefined, result: unknown): T | undefined {

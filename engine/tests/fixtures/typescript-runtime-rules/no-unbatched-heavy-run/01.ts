@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export async function f(files) { for (const batch of batchesOf(files, 500)) await spawn(linter, ['--type-aware', ...batch]); }

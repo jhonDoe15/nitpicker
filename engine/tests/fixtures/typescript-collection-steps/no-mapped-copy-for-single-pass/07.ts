@@ -1,0 +1,1 @@
+function writeLines(out, items) { for (const item of items) out.write(`${JSON.stringify(item)}\n`); } export function f(out, summary) { writeLines(out, summary.parts.map(g)); }

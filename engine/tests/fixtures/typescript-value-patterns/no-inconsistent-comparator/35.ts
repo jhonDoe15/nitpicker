@@ -1,0 +1,1 @@
+items.sort(function (a, b) { return a.x > b.x ? 1 : -1; });

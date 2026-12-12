@@ -1,0 +1,830 @@
+[
+ [
+  "no-inconsistent-comparator/31.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  93
+ ],
+ [
+  "no-inconsistent-comparator/32.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  64
+ ],
+ [
+  "no-inconsistent-comparator/33.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  56
+ ],
+ [
+  "no-inconsistent-comparator/34.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  16,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  46
+ ],
+ [
+  "no-inconsistent-comparator/35.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  58
+ ],
+ [
+  "no-inconsistent-comparator/36.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  65
+ ],
+ [
+  "no-inconsistent-comparator/37.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  87
+ ],
+ [
+  "no-inconsistent-comparator/38.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  1,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  50
+ ],
+ [
+  "no-inconsistent-comparator/39.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  13,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  43
+ ],
+ [
+  "no-inconsistent-comparator/40.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  64
+ ],
+ [
+  "no-inconsistent-comparator/41.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  108
+ ],
+ [
+  "no-inconsistent-comparator/42.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  50
+ ],
+ [
+  "no-inconsistent-comparator/43.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  23,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  84
+ ],
+ [
+  "no-inconsistent-comparator/44.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  22,
+  "This branch returns the same value when `a` is missing and when `b` is missing, so the order depends on which one the engine passes first. Handle each side on its own: `a` missing sorts first, `b` missing sorts last.",
+  1,
+  65
+ ],
+ [
+  "no-inconsistent-comparator/45.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  12,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  48
+ ],
+ [
+  "no-inconsistent-comparator/46.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  27,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  59
+ ],
+ [
+  "no-inconsistent-comparator/47.ts",
+  "nitpicker/no-inconsistent-comparator",
+  1,
+  15,
+  "This comparator never returns 0, so equal items swap places and the result depends on the engine. Return `a - b`, `a.localeCompare(b)` or `0` when the keys are equal.",
+  1,
+  41
+ ],
+ [
+  "no-null-branch-fall-through/38.ts",
+  "nitpicker/no-null-branch-fall-through",
+  3,
+  7,
+  "The null branch handles `value` and then falls through to `value.constructor`, which uses `value`; add `return` (or an `else`) so the null case is handled once.",
+  3,
+  20
+ ],
+ [
+  "no-null-branch-fall-through/39.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/40.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name()`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  31
+ ],
+ [
+  "no-null-branch-fall-through/41.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x[0]`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  36
+ ],
+ [
+  "no-null-branch-fall-through/42.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `{ a } = x`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  35
+ ],
+ [
+  "no-null-branch-fall-through/43.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  50
+ ],
+ [
+  "no-null-branch-fall-through/44.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `...x`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/45.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `for (… of x)`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/46.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `String(x)`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/47.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.size`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/48.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `this.item` and then falls through to `this.item.name`, which uses `this.item`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  38
+ ],
+ [
+  "no-null-branch-fall-through/49.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/50.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  42,
+  "The null branch handles `x` and then falls through to `x.name`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  51
+ ],
+ [
+  "no-null-branch-fall-through/51.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.ready`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/52.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.run()`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/53.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-null-branch-fall-through/54.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `this.conn` and then falls through to `this.conn.query()`, which uses `this.conn`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  38
+ ],
+ [
+  "no-null-branch-fall-through/55.ts",
+  "nitpicker/no-null-branch-fall-through",
+  1,
+  21,
+  "The null branch handles `x` and then falls through to `x.name()`, which uses `x`; add `return` (or an `else`) so the null case is handled once.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/46.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/47.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  16,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  44
+ ],
+ [
+  "no-prefix-without-boundary/48.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  35
+ ],
+ [
+  "no-prefix-without-boundary/49.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  55
+ ],
+ [
+  "no-prefix-without-boundary/50.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  43
+ ],
+ [
+  "no-prefix-without-boundary/51.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  32
+ ],
+ [
+  "no-prefix-without-boundary/52.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  41
+ ],
+ [
+  "no-prefix-without-boundary/53.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  32
+ ],
+ [
+  "no-prefix-without-boundary/54.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/55.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  27,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  52
+ ],
+ [
+  "no-prefix-without-boundary/56.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  8,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  36
+ ],
+ [
+  "no-prefix-without-boundary/57.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/58.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/59.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/60.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/61.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  1,
+  30
+ ],
+ [
+  "no-prefix-without-boundary/62.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  1,
+  33
+ ],
+ [
+  "no-prefix-without-boundary/63.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  1,
+  41
+ ],
+ [
+  "no-prefix-without-boundary/64.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A URL prefix without a boundary also accepts `http://localhost.attacker.example`. Parse the value and compare `new URL(x).origin` or `hostname`.",
+  1,
+  47
+ ],
+ [
+  "no-prefix-without-boundary/65.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  12,
+  "A URL prefix without a boundary also accepts `http://localhost.attacker.example`. Parse the value and compare `new URL(x).origin` or `hostname`.",
+  1,
+  51
+ ],
+ [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  2,
+  22,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  2,
+  47
+ ],
+ [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  3,
+  27,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  3,
+  53
+ ],
+ [
+  "no-prefix-without-boundary/recent-letters.ts",
+  "nitpicker/no-prefix-without-boundary",
+  4,
+  28,
+  "A host suffix check also accepts `evilexample.com` for `example.com`. Compare `host === domain || host.endsWith(`.${domain}`)`.",
+  4,
+  54
+ ],
+ [
+  "no-shared-stateful-regex/24.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  46,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `ROUTE` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  62
+ ],
+ [
+  "no-shared-stateful-regex/25.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  46,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `WORD` has the `g` flag and is reused across calls, so `exec()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  61
+ ],
+ [
+  "no-shared-stateful-regex/26.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  46,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `WORD` has the `g` flag and is reused across calls, so `exec()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  61
+ ],
+ [
+  "no-shared-stateful-regex/27.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  45,
+  "Create the regex where it is used, drop `y` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `TOKEN` has the `y` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  61
+ ],
+ [
+  "no-shared-stateful-regex/28.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  45,
+  "Create the regex where it is used, drop `y` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `TOKEN` has the `y` flag and is reused across calls, so `match()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  62
+ ],
+ [
+  "no-shared-stateful-regex/29.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  100,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `word` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  116
+ ],
+ [
+  "no-shared-stateful-regex/30.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  91,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `word` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  106
+ ],
+ [
+  "no-shared-stateful-regex/31.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  93,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `word` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  108
+ ],
+ [
+  "no-shared-stateful-regex/32.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  92,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `this.route` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  113
+ ],
+ [
+  "no-shared-stateful-regex/33.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  91,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `Router.ROUTE` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  114
+ ],
+ [
+  "no-shared-stateful-regex/34.ts",
+  "nitpicker/no-shared-stateful-regex",
+  1,
+  124,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `this.#route` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  1,
+  146
+ ],
+ [
+  "no-shared-stateful-regex/35.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  46,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `PATTERNS.route` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  71
+ ],
+ [
+  "no-unanchored-affix-replace/10.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  15,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  33
+ ],
+ [
+  "no-unanchored-affix-replace/11.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  15,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  36
+ ],
+ [
+  "no-unanchored-affix-replace/18.ts",
+  "nitpicker/no-prefix-without-boundary",
+  1,
+  5,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  1,
+  29
+ ],
+ [
+  "no-unanchored-affix-replace/22.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  14,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  42
+ ],
+ [
+  "no-unanchored-affix-replace/23.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  14,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  39
+ ],
+ [
+  "no-unanchored-affix-replace/24.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  14,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  38
+ ],
+ [
+  "no-unanchored-affix-replace/25.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  33,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  54
+ ],
+ [
+  "no-unanchored-affix-replace/26.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  21,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  46
+ ],
+ [
+  "no-unanchored-affix-replace/27.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  32,
+  "A string pattern replaces the first occurrence anywhere, so `blog.git.io` loses its `.git`. Anchor it: `name.replace(/\\.git$/, \"\")`, or `endsWith` and `slice`.",
+  1,
+  54
+ ],
+ [
+  "no-unanchored-affix-replace/28.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  15,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  46
+ ],
+ [
+  "no-unanchored-affix-replace/29.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  15,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  46
+ ],
+ [
+  "no-unanchored-affix-replace/30.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  14,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  47
+ ],
+ [
+  "no-unanchored-affix-replace/31.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  13,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  52
+ ],
+ [
+  "no-unanchored-affix-replace/32.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  13,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  40
+ ],
+ [
+  "no-unanchored-affix-replace/33.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  13,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  44
+ ],
+ [
+  "no-unanchored-affix-replace/34.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  13,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  43
+ ],
+ [
+  "no-unanchored-affix-replace/35.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  13,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  41
+ ],
+ [
+  "r/parameter-default-sees-body-var.ts",
+  "nitpicker/no-prefix-without-boundary",
+  2,
+  39,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  2,
+  56
+ ],
+ [
+  "r/satisfies-target-no-write.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  60,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `re` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  70
+ ],
+ [
+  "r/stacked-wrappers-no-write.ts",
+  "nitpicker/no-shared-stateful-regex",
+  2,
+  57,
+  "Create the regex where it is used, drop `g` when one match is enough, or walk every match with `text.matchAll(pattern)`, which leaves `pattern` untouched. `re` has the `g` flag and is reused across calls, so `test()` starts at the `lastIndex` the previous call left and the result depends on call order.",
+  2,
+  67
+ ],
+ [
+  "r/top-level-this-member.ts",
+  "nitpicker/no-unanchored-affix-replace",
+  1,
+  20,
+  "A string pattern replaces the first occurrence anywhere, not the leading part. Check `startsWith` and `slice`, use an anchored pattern, or set the field on the parsed URL.",
+  1,
+  50
+ ],
+ [
+  "r/type-parameter-shadows-constant.ts",
+  "nitpicker/no-prefix-without-boundary",
+  2,
+  38,
+  "A text prefix check also accepts siblings that only share the text (`/foo` matches `/foobar`). Compare whole segments: `x === base || x.startsWith(`${base}/`)`, or use `path.relative`.",
+  2,
+  55
+ ]
+]

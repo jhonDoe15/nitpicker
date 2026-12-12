@@ -4,6 +4,8 @@
 //! published and turns the facts into findings.
 mod calls;
 mod decisions;
+mod documented;
+mod names;
 mod sites;
 mod syntax;
 mod targets;
@@ -100,6 +102,7 @@ pub struct Registry {
     pub field_names: HashSet<String>,
     pub enum_cases: HashSet<String>,
     pub constant_names: HashSet<String>,
+    pub names: names::Names,
     pub held_by_constant: HashMap<At, Rc<Vec<usize>>>,
 }
 
@@ -223,17 +226,22 @@ fn export_names(names: &HashMap<u32, Vec<(At, String)>>, declaration: At) -> Vec
     names.get(&declaration.file).into_iter().flatten().filter(|(node, _)| *node == declaration).map(|(_, name)| name).collect()
 }
 
+/// The answer when the Node check has to give the facts: the other checks of the run keep their answers.
+fn handed_back(reason: String) -> Value {
+    json!({ "handedBack": reason })
+}
+
 pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     let mut cx = Cx { session, input, paths: Vec::new(), ids: HashMap::new(), tables: Vec::new(), types_at: HashMap::new(), asked_ahead: HashSet::new(), registry: Registry::default() };
     let mut files = Vec::new();
     let mut names = HashMap::new();
     for (name, _) in &input.files {
         let file = cx.file(name)?;
-        if [".js", ".jsx", ".mjs", ".cjs"].iter().any(|extension| name.ends_with(extension)) && cx.table(file).has_reparsed() {
-            return Err(format!("{name} declares types in documentation comments, which the two compilers read differently"));
+        if documented::is_script(name) && !documented::reads_documented_types_alike(&cx.table(file)) {
+            return Ok(handed_back(format!("{name} declares types in documentation comments that the two compilers read differently")));
         }
         if mixes_export_forms(&cx.table(file)) {
-            return Err(format!("{name} has `export =` beside other exports, which the two compilers resolve differently"));
+            return Ok(handed_back(format!("{name} has `export =` beside other exports, which the two compilers resolve differently")));
         }
         let (exported, exported_names) = exported_nodes(&mut cx, file)?;
         cx.registry.owned.insert(file);
@@ -243,7 +251,9 @@ pub fn check(session: &mut Session, input: &Input) -> Found<Value> {
     }
     for file in &files {
         let table = cx.table(*file);
-        cx.registry.constant_names.extend(calls::constant_names_of(&table));
+        let constants = calls::constant_names_of(&table);
+        cx.registry.constant_names.extend(constants.iter().cloned());
+        names::add_constants(&mut cx, *file, constants);
     }
     types::collect(&mut cx, &files)?;
     types::index(&mut cx);

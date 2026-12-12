@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { spotbugsPlanIn, engineWriting, type Started } from '../../test-support/engine-writing.mts';
+import { flagValue } from '../../test-support/engine-flags.mts';
 import {
   SPOTBUGS_ENGINE_SARIF,
   spotbugsOnEngine,
@@ -49,8 +50,8 @@ describe('generated sources on the SpotBugs engine', () => {
 
     const listed = readFileSync(path.join(plan.reportDir, 'spotbugs-engine-sources.txt'), 'utf8');
     expect(listed).toBe(`${[file, ...plan.sources].toSorted().join('\n')}\n`);
-    expect(fieldOf(started[0]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBe(generated);
-    expect(fieldOf(started[1]?.environment, 'NP_SB_CONTEXT_ROOTS')).toBeUndefined();
+    expect(flagValue(started[0]?.argumentList, '--spotbugs-context-roots')).toBe(generated);
+    expect(flagValue(started[1]?.argumentList, '--spotbugs-context-roots')).toBeUndefined();
     expect([context, analyzed]).toStrictEqual([1, 2]);
   });
 

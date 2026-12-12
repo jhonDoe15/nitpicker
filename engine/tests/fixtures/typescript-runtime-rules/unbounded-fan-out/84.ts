@@ -1,0 +1,1 @@
+import fetchJson from "node-fetch"; await Promise.all(urls.map((url) => fetchJson(url)));

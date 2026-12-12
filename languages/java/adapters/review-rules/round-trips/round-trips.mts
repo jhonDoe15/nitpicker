@@ -1,3 +1,4 @@
+import { ROUND_TRIP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import {
   ROUND_TRIP_DIRECTIONS,
@@ -27,8 +28,6 @@ const roundTripMessage: (parts: { first: string; second: string; example: string
   untypedRoundTripMessage;
 const shownMember: (owner: string | undefined, member: TripFunction) => string = untypedShownMember;
 
-export const ROUND_TRIP_RULE = 'UntestedRoundTrip';
-export const ROUND_TRIP_EXCEPTION_RULE = `pmd/${ROUND_TRIP_RULE}`;
 const OPEN_ENDED = new Set(['to', 'from']);
 
 function spellings(verb: string): string[] {

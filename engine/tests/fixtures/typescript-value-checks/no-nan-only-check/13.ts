@@ -1,0 +1,1 @@
+function f(a, b) { const ratio = a / b; return Number.isFinite(ratio) ? ratio : 0; }

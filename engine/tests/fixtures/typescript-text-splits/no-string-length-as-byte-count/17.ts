@@ -1,0 +1,1 @@
+export const ok = "abc".length <= LIMIT_BYTES;

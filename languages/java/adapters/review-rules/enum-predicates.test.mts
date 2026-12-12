@@ -1,3 +1,4 @@
+import { ENUM_PREDICATE_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
@@ -5,11 +6,7 @@ import {
   nestedCheckout,
   useGitCheckouts,
 } from '../../../../core/diff/git/test-support/git-checkout.mts';
-import {
-  ENUM_PREDICATE_RULE,
-  readEnums as untypedReadEnums,
-  withProjectEnumPredicates,
-} from './enum-predicates.mts';
+import { readEnums as untypedReadEnums, withProjectEnumPredicates } from './enum-predicates.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 import { byText as untypedByText } from '../../../../shared/text-order/by-text.mts';
 

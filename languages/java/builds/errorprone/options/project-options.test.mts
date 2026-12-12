@@ -1,15 +1,10 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import {
   excludedFile,
-  handedBack,
-  mayBeGenerated,
   optionReaders,
+  quietInGeneratedCode,
   unsupportedOption,
 } from './project-options.mts';
-
-const projectWith = useTempProjects('nitpicker-errorprone-options-');
 
 function flags(...values: readonly string[]): string[] {
   return values.map((value) => `--errorprone-flag=${value}`);
@@ -83,39 +78,22 @@ describe('excludedFile', () => {
   });
 });
 
-describe('handedBack', () => {
-  it('gives the engine checks below error level back in files that may hold generated code', () => {
-    const root = projectWith({
-      'A.java': '@javax.annotation.processing.Generated("x") class A {}',
-      'B.java': 'class B {}',
-    });
-    const [a, b] = ['A.java', 'B.java'].map((name) => path.join(root, name));
-    const rows = [
-      { rule: 'SystemOut', file: a ?? '' },
-      { rule: 'FallThrough', file: a ?? '' },
-      { rule: 'SystemOut', file: a ?? '' },
-      { rule: 'UnicodeDirectionalityCharacters', file: a ?? '' },
-      { rule: 'SystemOut', file: b ?? '' },
-    ];
+describe('quietInGeneratedCode', () => {
+  it('lists the checks at error level only when generated code is quiet', () => {
     const levels = new Map([
       ['SystemOut', 'WARNING' as const],
       ['FallThrough', 'SUGGESTION' as const],
       ['UnicodeDirectionalityCharacters', 'ERROR' as const],
+      ['DeadException', 'ERROR' as const],
     ]);
+    const checks = ['SystemOut', 'FallThrough', 'UnicodeDirectionalityCharacters'];
 
-    expect(
-      handedBack({ head: flags('-XepDisableWarningsInGeneratedCode') }, rows, levels),
-    ).toStrictEqual(new Map([[a, ['SystemOut', 'FallThrough']]]));
-    expect(handedBack({ head: [] }, rows, levels)).toStrictEqual(new Map());
-    const wide = handedBack(
-      { head: ['-encoding', 'UTF-16', ...flags('-XepDisableWarningsInGeneratedCode')] },
-      rows,
-      levels,
+    expect(quietInGeneratedCode(flags('-XepDisableWarningsInGeneratedCode'), checks, levels)).toBe(
+      'UnicodeDirectionalityCharacters',
     );
-    expect(wide.get(b ?? '')).toStrictEqual(['SystemOut']);
-    expect([
-      mayBeGenerated('@Generated class A {}'),
-      mayBeGenerated('class NotGeneratedHere {}'),
-    ]).toStrictEqual([true, false]);
+    expect(
+      quietInGeneratedCode(flags('-XepDisableWarningsInGeneratedCode'), ['SystemOut'], levels),
+    ).toBe('');
+    expect(quietInGeneratedCode([], checks, levels)).toBeUndefined();
   });
 });

@@ -1,0 +1,1 @@
+import axios from "axios"; await Promise.all(ids.map((id) => axios.get(`/orders/${id}`)));

@@ -9,3 +9,13 @@ export function withCompileCache(environment: Environment | undefined): Environm
     ...environment,
   };
 }
+
+export function requiredSwitchCheck(
+  name: string,
+): (environment: Environment, reason: string, cause?: unknown) => void {
+  return function checkNotRequired(environment, reason, cause) {
+    if (environment[name] === 'required') {
+      throw new Error(`${name}=required, but ${reason}`, { cause });
+    }
+  };
+}

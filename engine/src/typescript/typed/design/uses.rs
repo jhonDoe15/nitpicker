@@ -1,7 +1,9 @@
 //! How a callable uses its parameters, its owner's fields and the values it reads.
 use super::calls::{Scope, accepts_position, is_owner_this, is_value_declaration};
+use super::documented::{effective_type, is_script};
 use super::syntax::*;
 use super::targets::{symbol_of, target_site};
+use super::names::may_name_entry;
 use super::types::entry_of_symbol;
 use super::{At, Cx, Found};
 use crate::typescript::types::server::{Symbol, Type};
@@ -37,12 +39,16 @@ fn entry_of_type_node(cx: &mut Cx, at: At) -> Found<Option<usize>> {
         return Ok(None);
     }
     let Some(name) = t.child(*only, "typeName").and_then(|name| if t.kind(name) == K::QUALIFIED_NAME { t.child(name, "right") } else { Some(name) }) else { return Ok(None) };
+    let plain = t.parent(name).is_some_and(|parent| t.kind(parent) == K::TYPE_REFERENCE);
+    if plain && t.kind(name) == K::IDENTIFIER && !may_name_entry(cx, at.file, &own_text(t, name))? {
+        return Ok(None);
+    }
     let symbol = cx.symbol(At { file: at.file, node: name })?;
     entry_of_symbol(cx, symbol)
 }
 
 fn entry_of_type(cx: &mut Cx, kind: &Type) -> Found<Option<usize>> {
-    let Some(plain): Option<Type> = cx.session.ask("getNonNullableType", json!({ "type": kind.id }))? else { return Ok(None) };
+    let Some(plain): Option<Type> = cx.session.ask("getNonNullableType", json!({ "objectId": kind.id }))? else { return Ok(None) };
     if plain.alias_symbol.is_some() {
         let alias: Option<Symbol> = cx.session.ask("getAliasSymbolOfType", json!({ "objectId": plain.id }))?;
         if let Some(entry) = entry_of_symbol(cx, alias.map(Rc::new))? {
@@ -53,14 +59,16 @@ fn entry_of_type(cx: &mut Cx, kind: &Type) -> Found<Option<usize>> {
     entry_of_symbol(cx, symbol)
 }
 
-pub fn entry_of_node_or_type(cx: &mut Cx, type_node: Option<At>, kind: Option<&Type>) -> Found<Option<usize>> {
+/// The project type a declared type node names or, when it names none, the one `kind` gives. `kind` is asked
+/// only then: most declared types name a project type, and the compiler's answer would not change the entry.
+pub fn entry_of_node_or_type(cx: &mut Cx, type_node: Option<At>, kind: impl FnOnce(&mut Cx) -> Found<Option<Rc<Type>>>) -> Found<Option<usize>> {
     if let Some(node) = type_node {
         if let Some(entry) = entry_of_type_node(cx, node)? {
             return Ok(Some(entry));
         }
     }
-    match kind {
-        Some(kind) => entry_of_type(cx, kind),
+    match kind(cx)? {
+        Some(kind) => entry_of_type(cx, &kind),
         None => Ok(None),
     }
 }
@@ -133,13 +141,16 @@ fn keyword_type_text(kind: u32) -> Option<&'static str> {
 fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<usize>, Option<String>)> {
     let table = cx.table(scope.file);
     let t = &*table;
-    let type_node = t.child(parameter, "type").map(|node| At { file: scope.file, node });
+    let type_node = effective_type(t, parameter, is_script(cx.path(scope.file))).map(|node| At { file: scope.file, node });
     let infers = t.child(parameter, "initializer").is_some() || cx.registry.sites[scope.site].callback;
     if type_node.is_none() && !infers {
         return Ok((None, None));
     }
     if let Some(text) = type_node.and_then(|node| keyword_type_text(t.kind(node.node))) {
         return Ok((None, Some(text.to_string())));
+    }
+    if let Some(entry) = type_node.map(|node| entry_of_type_node(cx, node)).transpose()?.flatten() {
+        return Ok((Some(entry), Some(cx.registry.entries[entry].id.clone())));
     }
     let kind: Option<Rc<Type>> = match type_node {
         Some(node) => cx.type_of_node(node)?.map(Rc::new),
@@ -149,7 +160,7 @@ fn parameter_info(cx: &mut Cx, scope: &Scope, parameter: u32) -> Found<(Option<u
     if type_node.is_none() && is_untyped(cx, &kind)? {
         return Ok((None, None));
     }
-    let entry = entry_of_node_or_type(cx, type_node, Some(&kind))?;
+    let entry = entry_of_type(cx, &kind)?;
     let text = match entry {
         Some(entry) => cx.registry.entries[entry].id.clone(),
         None => normalized_type_text(cx, &kind)?,
@@ -185,7 +196,7 @@ pub fn param_facts(cx: &mut Cx, scope: &Scope) -> Found<Vec<Value>> {
 
 pub fn declared_return_type(cx: &mut Cx, scope: &Scope) -> Found<Option<String>> {
     let table = cx.table(scope.file);
-    let Some(annotation) = table.child(scope.root, "type") else { return Ok(None) };
+    let Some(annotation) = effective_type(&table, scope.root, is_script(cx.path(scope.file))) else { return Ok(None) };
     let keyword = match table.kind(annotation) {
         K::STRING_KEYWORD => Some("string"),
         K::NUMBER_KEYWORD => Some("number"),
@@ -201,8 +212,11 @@ pub fn declared_return_type(cx: &mut Cx, scope: &Scope) -> Found<Option<String>>
         return Ok(Some(keyword.to_string()));
     }
     let at = At { file: scope.file, node: annotation };
+    if let Some(entry) = entry_of_type_node(cx, at)? {
+        return Ok(Some(cx.registry.entries[entry].id.clone()));
+    }
     let Some(kind) = cx.type_of_node(at)? else { return Err(format!("no type for a return annotation in {}", cx.path(scope.file))) };
-    Ok(Some(match entry_of_node_or_type(cx, Some(at), Some(&kind))? {
+    Ok(Some(match entry_of_type(cx, &kind)? {
         Some(entry) => cx.registry.entries[entry].id.clone(),
         None => normalized_type_text(cx, &kind)?,
     }))
@@ -438,6 +452,9 @@ fn read_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<(Key, String, 
         return Ok(None);
     }
     let value: Option<(Key, Option<At>)> = if t.kind(base) == K::IDENTIFIER {
+        if !scope.declared.contains(&own_text(t, base)) {
+            return Ok(None);
+        }
         let symbol = symbol_of(cx, At { file: scope.file, node: base })?;
         let declaration = cx.value_declaration(symbol.as_deref())?;
         let local = declaration.filter(|declaration| {
@@ -460,8 +477,7 @@ fn read_of(cx: &mut Cx, scope: &Scope, node: u32) -> Found<Option<(Key, String, 
     };
     let Some((key, declaration)) = value else { return Ok(None) };
     let type_node = declaration.and_then(|declaration| declared_type_of(&cx.table(declaration.file), declaration.node).map(|node| At { file: declaration.file, node }));
-    let kind = cx.type_at(At { file: scope.file, node: base })?;
-    let entry = entry_of_node_or_type(cx, type_node, kind.as_deref())?;
+    let entry = entry_of_node_or_type(cx, type_node, |cx| cx.type_at(At { file: scope.file, node: base }))?;
     Ok(entry.filter(|entry| matches!(cx.registry.entries[*entry].kind, "class" | "data")).map(|entry| (key, cx.registry.entries[entry].id.clone(), name, is_decided(t, node), line_of(t, node))))
 }
 

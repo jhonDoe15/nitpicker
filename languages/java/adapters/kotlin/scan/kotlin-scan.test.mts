@@ -6,7 +6,13 @@ import { useTempProjects } from '../rules/test-support/temp-projects.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 import { describe, expect, it } from 'vitest';
 import { withFrameworkAllowances } from './framework-allowances.mts';
-import { KOTLIN_SOURCE_RULES, readKotlinSourceFindings } from './kotlin-scan.mts';
+import {
+  KOTLIN_SOURCE_RULE_NAMES,
+  MUTABLE_MODULE_STATE,
+  SQL_STRING_BUILDING,
+  WEAK_HASH,
+} from '../../../catalog/kotlin/rules/source-rule-names.mts';
+import { KOTLIN_SOURCE_MESSAGES, readKotlinSourceFindings } from './kotlin-scan.mts';
 
 type FilesByPath = Record<string, string>;
 
@@ -38,7 +44,7 @@ describe('readKotlinSourceFindings', () => {
     expect(readKotlinSourceFindings(root, manifest)).toEqual([
       {
         tool: 'kotlin-source',
-        rule: 'MutableModuleState',
+        rule: MUTABLE_MODULE_STATE,
         path: 'src/main/kotlin/demo/State.kt',
         identity: matching(/^MutableModuleState:[0-9a-f]+$/),
         message: matching(/^Keep state in an instance/),
@@ -47,7 +53,7 @@ describe('readKotlinSourceFindings', () => {
       },
       {
         tool: 'kotlin-source',
-        rule: 'MutableModuleState',
+        rule: MUTABLE_MODULE_STATE,
         path: 'src/main/kotlin/demo/State.kt',
         identity: matching(/^MutableModuleState:[0-9a-f]+#2$/),
         message: matching(/^Keep state in an instance/),
@@ -80,8 +86,8 @@ describe('readKotlinSourceFindings', () => {
         message.slice(0, 20),
       ]),
     ).toEqual([
-      ['SqlStringBuilding', 5, 'Pass values as bind '],
-      ['WeakHash', 6, 'Hash with `MessageDi'],
+      [SQL_STRING_BUILDING, 5, 'Pass values as bind '],
+      [WEAK_HASH, 6, 'Hash with `MessageDi'],
     ]);
   });
 
@@ -149,82 +155,9 @@ describe('readKotlinSourceFindings', () => {
     expect(readKotlinSourceFindings(root, manifest)).toEqual([]);
   });
 
-  it('names every rule it reports in KOTLIN_SOURCE_RULES', () => {
-    expect(KOTLIN_SOURCE_RULES.toSorted()).toEqual(
-      [
-        'BacktrackingRegex',
-        'BooleanFlagParameter',
-        'CachedDeferredKeepsFailure',
-        'CatchOnlyLogsOrReturnsDefault',
-        'ChildCoroutineOutlivesResource',
-        'CleanupSkippedOnFailure',
-        'CommentedOutCode',
-        'CompatibilityShim',
-        'ConfigurationReadOutsideCompositionRoot',
-        'ConstantLookupInLoop',
-        'CredentialLiteral',
-        'DefaultTimeZone',
-        'DetachedTestCase',
-        'FutureWithoutException',
-        'GeneratedOnHandWrittenCode',
-        'GenericFileName',
-        'GenericPackageName',
-        'GenericTypeName',
-        'HandSplitHttpHeader',
-        'HardcodedSecret',
-        'HostPortColonSplit',
-        'HttpValueCase',
-        'HttpWithoutTimeout',
-        'JvmSyntheticOnHandWrittenCode',
-        'LegacyCalendarApi',
-        'LinearLookupInLoop',
-        'ListUsedAsSet',
-        'LogExceptionFirst',
-        'LogFormatArguments',
-        'LogStringConcatenation',
-        'MutableModuleState',
-        'MutationIgnoreMarker',
-        'NewlineOnlyLineSplit',
-        'NullMapValue',
-        'OperandSlip',
-        'PairSplitDropsRest',
-        'ParameterMutation',
-        'PendingFuturesNotFailedOnClose',
-        'PlainTextRegex',
-        'ProcessWaitWithoutTimeout',
-        'ReactorBlockWithoutTimeout',
-        'RedundantStreamStep',
-        'RegexPartDefect',
-        'RepeatedCall',
-        'RepeatedStringLiteral',
-        'SecretInLog',
-        'ShellCommand',
-        'SimplerBooleanLogic',
-        'SortForExtreme',
-        'SqlStringBuilding',
-        'StandardStreamOutsideEntryPoint',
-        'SurrogateSplittingCut',
-        'SuspendFunInFinallySection',
-        'TestClassWithoutTestCases',
-        'TestHelperInSource',
-        'TimeUnitMismatch',
-        'TimerNotStoppedOnClose',
-        'TlsVerificationOff',
-        'TriStateBoolean',
-        'UnboundedCollectionProperty',
-        'UnboundedFanOut',
-        'UnboundedQueryArray',
-        'UnboundedReactiveFanOut',
-        'UnboundedWait',
-        'UnclosedInlineResource',
-        'UnhandledRootCoroutine',
-        'UnorderedQuery',
-        'UnquotedRegexValue',
-        'UnsafeCastOperator',
-        'UnsafeDeserialization',
-        'UriCreateDynamic',
-        'WeakHash',
-      ].map((rule) => `kotlin-source/${rule}`),
+  it('has a message for exactly the rule names of the Kotlin catalog', () => {
+    expect(Object.keys(KOTLIN_SOURCE_MESSAGES).toSorted()).toEqual(
+      KOTLIN_SOURCE_RULE_NAMES.toSorted(),
     );
   });
 });

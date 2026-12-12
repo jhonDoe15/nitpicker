@@ -1,0 +1,1 @@
+const repo = parts[1].replace('.git', '');

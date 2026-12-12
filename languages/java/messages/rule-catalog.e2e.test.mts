@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../builds/java-build.mts';
+import { INIT_SCRIPT } from '../catalog/java-build.mts';
 import { readCatalog } from './rule-messages.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';

@@ -1,0 +1,1 @@
+import { rejectAfter } from "./timers.js"; export const run = () => Promise.race([sendPayment(), rejectAfter(10)]);

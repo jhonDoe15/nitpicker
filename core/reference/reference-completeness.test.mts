@@ -7,7 +7,7 @@ import {
   reactTestRuleIds as untypedReactTestRuleIds,
 } from '../../languages/typescript/preset/eslint-config/react/react-rules.mts';
 import { SPRING_ARCH_RULES as UNTYPED_SPRING_ARCH_RULES } from '../../languages/java/adapters/spring-arch/spring-arch.mts';
-import { KOTLIN_EXCEPTION_RULES as UNTYPED_KOTLIN_EXCEPTION_RULES } from '../../languages/java/adapters/kotlin/kotlin-options.mts';
+import { KOTLIN_EXCEPTION_RULES as UNTYPED_KOTLIN_EXCEPTION_RULES } from '../../languages/java/catalog/kotlin/rules/kotlin-rule-list.mts';
 import { KOTLIN_SOURCE_MESSAGES as UNTYPED_KOTLIN_SOURCE_MESSAGES } from '../../languages/java/adapters/kotlin/scan/kotlin-scan.mts';
 import { leftOutPmdRules as untypedLeftOutPmdRules } from '../../languages/java/reference/pmd-rules.mts';
 import {
@@ -17,8 +17,8 @@ import {
 import {
   RUFF_IGNORE as UNTYPED_RUFF_IGNORE,
   RUFF_SELECT as UNTYPED_RUFF_SELECT,
-} from '../../languages/python/adapters/configuration/python-rule-ids.mts';
-import { PYTHON_TOP_LEVEL_EXCEPTION_RULES as UNTYPED_PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../languages/python/adapters/configuration/python-config.mts';
+} from '../../languages/python/catalog/rules/python-rule-ids.mts';
+import { PYTHON_TOP_LEVEL_EXCEPTION_RULES as UNTYPED_PYTHON_TOP_LEVEL_EXCEPTION_RULES } from '../../languages/python/catalog/python-config.mts';
 import { RULE_HINTS as UNTYPED_RULE_HINTS } from '../../languages/python/rules/rule-hints.mts';
 import { RULES as UNTYPED_RULES } from '../../shared/policy.mts';
 import {

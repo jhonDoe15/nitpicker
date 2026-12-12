@@ -1,7 +1,10 @@
 //! `no-accumulator-concat`: `concat` onto the accumulator array on every step of `reduce` or of a loop copies it
 //! each time, so the work grows with the square of the list.
+use super::copies::accumulator_copy;
+use super::fixes::reduce::Facts as Fixing;
 use super::loops::{Site, enclosing_loop};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::{Fixes, Suggestion};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -9,6 +12,14 @@ use std::cell::RefCell;
 
 const RULE: &str = "no-accumulator-concat";
 const CONCAT: &str = "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.";
+
+fn copy_message(copy: &str) -> String {
+    format!(
+        "Copying the accumulator with `{copy}` on every step of `reduce` makes the work grow with the square of the list. Build the \
+         result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created \
+         for this `reduce` in place and return it. An exception fits only when the list is always tiny."
+    )
+}
 
 fn loop_concat(name: &str) -> String {
     format!(
@@ -67,6 +78,15 @@ impl Facts<'_, '_, '_> {
         }
     }
 
+    fn reduce_hit(&self, call: Node) -> Option<Option<String>> {
+        if self.reduce_concat(call)? {
+            return Some(Some(CONCAT.to_string()));
+        }
+        let Some(found) = enclosing_reducer(call).and_then(|reducer| accumulator_copy(call, reducer)) else { return Some(None) };
+        let holds = !found.needs_array || self.is_array_value(found.receiver)?;
+        Some(holds.then(|| copy_message(&found.copy)))
+    }
+
     fn outside_definition(&self, target: Node, site: &Site) -> bool {
         let definition = self.scopes.variable_named(target).and_then(|symbol| self.scopes.defs(symbol).into_iter().next());
         definition.is_some_and(|definition| !site.node().contains(definition.name))
@@ -87,25 +107,38 @@ impl Facts<'_, '_, '_> {
     }
 }
 
+fn offered(fixing: &Fixing, node: Node, message: &str) -> Fixes {
+    if node.is("CallExpression") && message == CONCAT {
+        let fix = enclosing_reducer(node).and_then(|reducer| fixing.concat_reduce_fix(reducer));
+        return Fixes::fix(fix.into_iter().collect());
+    }
+    let symbol = node.node("left").filter(|_| node.is("AssignmentExpression")).and_then(|left| fixing.scopes.variable_named(left));
+    let edits = symbol.and_then(|symbol| fixing.loop_concat_fix(symbol));
+    let suggest = edits.map(|edits| Suggestion { message_id: "pushOntoArray".into(), data: None, edits });
+    Fixes { fix: Vec::new(), suggest: suggest.into_iter().collect() }
+}
+
 pub fn check(context: &mut Context) {
     let (Some((view, scopes)), Some(types)) = (context.estree, context.types) else { return };
     let facts = Facts { scopes, types };
+    let fixing = Fixing { context, scopes, types };
     let mut found = Vec::new();
     for node in view.nodes() {
         let hit = match node.kind() {
-            "CallExpression" => facts.reduce_concat(node).map(|hit| hit.then(|| CONCAT.to_string())),
+            "CallExpression" => facts.reduce_hit(node),
             "AssignmentExpression" => facts.loop_copy(node).map(|name| name.map(|name| loop_concat(&name))),
             _ => continue,
         };
+        let hit = hit.map(|hit| hit.map(|message| (offered(&fixing, node, &message), message)));
         match hit {
-            Some(hit) if types.borrow().refused.is_none() => found.extend(hit.map(|message| (node.start(), node.end(), message))),
+            Some(hit) if types.borrow().refused.is_none() => found.extend(hit.map(|(fixes, message)| (node.start(), node.end(), message, fixes))),
             _ => {
                 types.borrow_mut().refuse("no type for an accumulator");
                 return;
             }
         }
     }
-    for (start, end, message) in found {
-        context.report_range(RULE, start, Some(end), message);
+    for (start, end, message, fixes) in found {
+        context.report_fixing(RULE, (start, Some(end)), message, &fixes);
     }
 }

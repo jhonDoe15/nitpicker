@@ -1,0 +1,1 @@
+const bothEmpty = items.length === 0 || items.some(isPaid);

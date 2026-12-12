@@ -1,3 +1,4 @@
+import { NETWORK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -20,7 +21,6 @@ const isSpringBootTest: (
   context: { locate: Locate; projectRoot: string },
 ) => boolean = untypedIsSpringBootTest;
 
-export const NETWORK_RULE = 'NetworkInTest';
 const PACKAGE = /^\s*package\s+([\w.]+)/mu;
 const DECLARED_CLASS = /\bclass\s+([A-Z]\w*)/gu;
 const SOURCE_SET = /(?:^|[\\/])src[\\/]([^\\/]+)[\\/]/u;

@@ -1,11 +1,12 @@
+import {
+  SWALLOWED_INTERRUPT_RULE,
+  SWALLOWED_CANCELLATION_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { ImportFact, KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { HandlerFact } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
 import { readCatalog } from '../../../../messages/rule-messages.mts';
 import { bareType } from '../kotlin-facts.mts';
-
-export const SWALLOWED_INTERRUPT_RULE = 'SwallowedInterrupt';
-export const SWALLOWED_CANCELLATION_RULE = 'SwallowedCancellation';
 
 export const INTERRUPT_PROBLEM =
   'This catch of InterruptedException can complete without rethrowing it or restoring the interrupt, so the interrupt status of the thread is lost and work that was asked to stop keeps running.';

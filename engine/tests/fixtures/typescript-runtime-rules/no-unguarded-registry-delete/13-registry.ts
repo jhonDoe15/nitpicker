@@ -1,0 +1,1 @@
+const map = new Map<string, H>(); function on(name: string, handler: H) { map.set(name, handler); return () => { if (map.get(name) === handler) map.delete(name); }; }

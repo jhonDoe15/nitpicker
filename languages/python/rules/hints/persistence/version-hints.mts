@@ -1,10 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import { UNVERSIONED_ORM_ENTITY } from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const VERSION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unversioned-orm-entity'],
+    rules: [UNVERSIONED_ORM_ENTITY],
     describe: (subject: string) =>
       `\`${subject}\` rows are loaded, changed and saved again, but the model has no \`version_id_col\`, so two requests that update the same row both succeed and the later one silently overwrites the earlier one`,
     allowed:

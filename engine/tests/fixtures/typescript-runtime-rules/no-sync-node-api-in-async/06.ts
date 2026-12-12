@@ -1,0 +1,1 @@
+export async function load(path) { return readFileSync(path); }

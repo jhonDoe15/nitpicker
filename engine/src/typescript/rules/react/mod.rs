@@ -1,10 +1,28 @@
 //! Our own React rules (effects, state, keys, styling, rendering) on the shared parse. Shared here:
 //! `react-effects.mts` (which hook a call names, effect callbacks, enclosing functions).
+mod colors;
 pub mod effects;
 pub mod forms;
+pub mod handles;
+mod hydration;
+mod i18n;
+mod ids;
 mod jsx;
+mod memo_props;
+pub mod module_values;
 pub mod mutations;
+pub mod names;
+mod props;
+mod purity;
+mod render;
+pub mod state;
+pub mod stores;
+mod styling;
+pub mod variable_scope;
 
+use super::Rule;
+
+use crate::typescript::rules::loop_repeats::names::pattern_names;
 use crate::typescript::rules::security_values::{defs, variable_of};
 use crate::typescript::rules::support::scope::{Def, DefKind, Reference, Scopes};
 use oxc_semantic::SymbolId;
@@ -14,6 +32,26 @@ const FUNCTIONS: [&str; 3] = ["FunctionDeclaration", "FunctionExpression", "Arro
 const EFFECT_HOOKS: [&str; 2] = ["useEffect", "useLayoutEffect"];
 const REACT_PACKAGE: &str = "react";
 const REACT_NAMESPACE: &str = "React";
+
+/// The React rules listed here instead of the shared lists: they read the ESTree-shaped view.
+pub const RULES: &[(&str, Rule)] = &[
+    ("no-runtime-exclusive-props-check", props::exclusive_check::check),
+    ("react-i18next-escape-value", i18n::escape_value::check),
+    ("react-no-direct-dom", render::dom::check),
+    ("react-no-hardcoded-colors", colors::check),
+    ("react-no-eager-initial-value", render::eager_initial::check),
+    ("react-no-hydration-mismatch", hydration::mismatch::check),
+    ("react-no-literal-id-in-list-component", ids::literal_id::check),
+    ("react-no-random-key", render::random_key::check),
+    ("react-no-render-side-effect", render::side_effect::check),
+    ("react-no-stale-state-update", state::stale_update::check),
+    ("react-no-uncached-use-promise", purity::uncached_promise::check),
+    ("react-no-unstable-memo-props", memo_props::unstable_props::check),
+    ("react-no-unstable-selector-result", stores::selector_result::check),
+    ("react-no-unstable-store-subscribe", stores::store_subscribe::check),
+    ("react-pure-state-updater", state::pure_updater::check),
+    ("react-single-styling-approach", styling::check),
+];
 
 /// `isFunctionNode`.
 pub fn is_function(node: Node) -> bool {
@@ -136,5 +174,19 @@ pub fn catching_clause<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId, node: Node
 /// `variable.references` of a declared (not caught) variable as ESLint lists them: type predicates name the variable too, and the uses inside a
 /// `catch` clause that declares the name belong to its parameter.
 pub fn references_of<'s>(scopes: &Scopes<'_, 's>, symbol: SymbolId) -> Vec<Reference<'s>> {
-    scopes.references_with_types(symbol).into_iter().filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none()).collect()
+    let name = scopes.name(symbol).to_string();
+    scopes
+        .references_with_types(symbol)
+        .into_iter()
+        .filter(|reference| catching_clause(scopes, symbol, reference.identifier).is_none() && !in_shadowing_catch(scopes, symbol, &name, reference.identifier))
+        .collect()
+}
+
+/// The node is in the body of a `catch` clause whose parameter declares the name of a variable declared outside
+/// it: a `var` of that name there joins the outer variable in oxc, but ESLint binds it to the parameter.
+fn in_shadowing_catch(scopes: &Scopes, symbol: SymbolId, name: &str, node: Node) -> bool {
+    node.ancestors().filter(|ancestor| ancestor.is("CatchClause")).any(|clause| {
+        let Some(body) = clause.node("body").filter(|body| body.contains(node)) else { return false };
+        pattern_names(clause.node("param")).iter().any(|bound| bound == name) && scopes.defs(symbol).iter().any(|definition| !body.contains(definition.name))
+    })
 }

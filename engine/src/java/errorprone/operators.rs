@@ -172,7 +172,12 @@ pub fn reference_equality(context: &Context, node: Node) {
         if operand.kind() == "null_literal" {
             return;
         }
-        let Some(kind) = context.resolver.type_of(operand) else { return };
+        let Some(kind) = context.resolver.type_of(operand) else {
+            if super::equality::in_guard(node) {
+                context.hand_back("ReferenceEquality", node);
+            }
+            return;
+        };
         if matches!(kind, Type::Primitive(_) | Type::Null) {
             return;
         }
@@ -185,8 +190,7 @@ pub fn reference_equality(context: &Context, node: Node) {
             }
         }
     }
-    // The fixes name `Objects.equals` as well when the left side may be null, which only Error Prone's dataflow knows.
-    let Some(fixes) = super::equality_fix::fixes(context, node, context.text(own)) else {
+    let Some(fixes) = super::equality::equality_fixes(context, node) else {
         context.hand_back("ReferenceEquality", node);
         return;
     };
@@ -228,6 +232,6 @@ pub fn memory_segment_reference_equality(context: &Context, node: Node) {
             return;
         }
     }
-    let fixes = super::equality::equality_fixes(context, node);
+    let Some(fixes) = super::equality::equality_fixes(context, node) else { return context.hand_back("MemorySegmentReferenceEquality", node) };
     context.report_fixed("MemorySegmentReferenceEquality", node, own.start_byte(), "Do not compare MemorySegments using reference equality.", &fixes);
 }

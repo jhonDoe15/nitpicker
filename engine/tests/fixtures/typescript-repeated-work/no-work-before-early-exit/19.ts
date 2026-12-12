@@ -1,0 +1,1 @@
+export function f(rows: number[], enabled: boolean) { const doubled = rows.map((row) => row * 2); console.log(enabled); if (!enabled) return []; return doubled; }

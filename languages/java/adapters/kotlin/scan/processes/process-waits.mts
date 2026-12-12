@@ -1,3 +1,4 @@
+import { PROCESS_WAIT_WITHOUT_TIMEOUT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex, enclosingOpen, lineAt, lineStart } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 import { chainFrom, escapeRegExp } from '../typed/typed-scan.mts';
@@ -28,7 +29,7 @@ const CONTROL_HEADER =
 const HELD_STREAM = /(?<![\w$])va[lr]\s+([A-Za-z_]\w*)\s*(?::[^=]*)?=/;
 
 const PROCESS_MESSAGES = {
-  ProcessWaitWithoutTimeout:
+  [PROCESS_WAIT_WITHOUT_TIMEOUT]:
     'Wait with a deadline: `if (!process.waitFor(30, TimeUnit.SECONDS)) process.destroyForcibly()`, and read the output on another thread (or redirect it to a file) before that wait. This waits for the child process without a deadline, so a command that never exits hangs this request, job or command for good. An exception fits only a program whose purpose is to run the child to completion, such as a build wrapper.',
 };
 
@@ -139,7 +140,7 @@ export function processWaitsWithoutTimeout(scanned: Scanned): Ruled[] {
   return [...new Set(offsets)]
     .toSorted((left, right) => left - right)
     .map((offset) => ({
-      rule: 'ProcessWaitWithoutTimeout',
+      rule: PROCESS_WAIT_WITHOUT_TIMEOUT,
       offset: offset + code.slice(offset).search(/\S/),
     }));
 }

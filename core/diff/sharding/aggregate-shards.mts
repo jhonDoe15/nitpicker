@@ -52,6 +52,7 @@ import { analyzersOf } from '../../../shared/values/analyzers.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { largest } from '../../../shared/lists/lists.mts';
+import { withProjectLanguage } from '../../configuration/project-language/project-languages.mts';
 
 function resolvePolicyRoot({
   optionsPolicyRoot,
@@ -243,7 +244,7 @@ if (
   invokedPath !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(invokedPath)).href
 ) {
-  process.exitCode = runAggregateCli();
+  process.exitCode = await withProjectLanguage({}, () => runAggregateCli());
 }
 
 function configuredReport(

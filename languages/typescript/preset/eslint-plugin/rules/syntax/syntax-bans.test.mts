@@ -10,7 +10,7 @@ const code = [
 ].join('\n');
 
 function ruleIdsWith(exceptions: Parameters<typeof applyRuleExceptions>[1]) {
-  const config = applyRuleExceptions(strictSyntaxConfig, exceptions);
+  const config = applyRuleExceptions(strictSyntaxConfig(), exceptions);
   return lintFixture({ config, filename: 'src/app/page.ts', code }).map(({ ruleId }) => ruleId);
 }
 
@@ -38,7 +38,7 @@ describe('the default-export, null and promise-chain bans', () => {
 
   it('allow a default export in a config file', () => {
     const config = lintFixture({
-      config: strictSyntaxConfig,
+      config: strictSyntaxConfig(),
       filename: 'src/vite.config.ts',
       code: 'export default { plugins: [] };',
     });

@@ -1,0 +1,1 @@
+run().then(() => 1, (reason) => { if (!reason) { log(1); } });

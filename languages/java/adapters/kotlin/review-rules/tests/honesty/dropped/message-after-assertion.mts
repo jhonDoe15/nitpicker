@@ -3,7 +3,6 @@ import type { Keyed } from '../../typed/report-types.mts';
 import { testBodies } from '../../discovery/test-units.mts';
 import { closeOf, matchingOpen, skipSpace, wordBefore } from '../../discovery/text-scan.mts';
 
-export const MESSAGE_RULE = 'MessageAfterAssertion';
 export const MESSAGE_MESSAGE =
   'This AssertJ description or failure message comes after the assertion, so it never applies. Set it before the assertion: assertThat(x).as("...").isTrue() or assertThat(x).withFailMessage("...").isTrue(). An exception fits only code that is not AssertJ.';
 

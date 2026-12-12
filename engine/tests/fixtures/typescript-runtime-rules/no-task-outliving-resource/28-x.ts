@@ -1,0 +1,1 @@
+async function f() { await using db = open(); void Promise.all([run(db), run(db)]); }

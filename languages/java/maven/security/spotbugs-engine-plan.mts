@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { filesEndingWith } from '../../../../shared/filesystem.mts';
 import { type CompilerSettings, compilerOf } from '../compile-sets/compiler-types.mts';
@@ -12,6 +12,7 @@ import { declaredProcessorKind } from '../../builds/spotbugs/spotbugs-lombok.mts
 import { declaredLombokVersion } from '../../builds/spotbugs/spotbugs-lombok-version.mts';
 import { entriesRunProcessors } from '../../builds/spotbugs/processors/processor-entries.mts';
 import { jdkHome } from '../programs/jdk-home.mts';
+import { sourceFileOf } from '../kotlin/java-classes.mts';
 import {
   type GeneratedLocation,
   PROCESSOR_OUTPUT,
@@ -46,7 +47,15 @@ export function existingEntries(outputDirectory: string, entries: readonly strin
 
 const UNCOMPILED = new Set(['package-info.java', 'module-info.java']);
 
-function compiledFrom(root: string, file: string, classes: string): boolean {
+type SourceNames = Map<string, ReadonlySet<string>>;
+
+type SourceFile = { readonly root: string; readonly file: string };
+
+type ClassLookup = { readonly classes: string; readonly named: SourceNames };
+
+type ReadSource = { readonly name?: string };
+
+function compiledFrom({ root, file }: SourceFile, { classes, named }: ClassLookup): boolean {
   const relative = path.relative(root, file);
   if (UNCOMPILED.has(path.basename(relative))) {
     return true;
@@ -56,7 +65,34 @@ function compiledFrom(root: string, file: string, classes: string): boolean {
   if (!classFile.startsWith(`${base}${path.sep}`)) {
     return false;
   }
-  return existsSync(classFile);
+  return (
+    existsSync(classFile) || sourceNamesIn(path.dirname(classFile), named).has(path.basename(file))
+  );
+}
+
+function sourceFileAt(file: string): ReadSource {
+  try {
+    const name = sourceFileOf(readFileSync(file));
+    return name === undefined ? {} : { name };
+  } catch {
+    return {};
+  }
+}
+
+function sourceNamesIn(directory: string, named: SourceNames): ReadonlySet<string> {
+  const known = named.get(directory);
+  if (known !== undefined) {
+    return known;
+  }
+  const names = new Set(
+    existsSync(directory)
+      ? readdirSync(directory)
+          .filter((name) => name.endsWith('.class'))
+          .flatMap((name) => sourceFileAt(path.join(directory, name)).name ?? [])
+      : [],
+  );
+  named.set(directory, names);
+  return names;
 }
 
 const PROCESSOR_OPTIONS = new Set([
@@ -105,9 +141,9 @@ export function spotbugsEnginePlan({
     ...generatedRoots(module, module.sourceRoots),
     path.join(buildDirectoryOf(module), PROCESSOR_OUTPUT),
   ].filter((root) => existsSync(root));
-  const compiled = sources.every(({ root, file }) =>
-    compiledFrom(root, file, module.outputDirectory),
-  );
+  const named: SourceNames = new Map();
+  const lookup = { classes: module.outputDirectory, named };
+  const compiled = sources.every((source) => compiledFrom(source, lookup));
   const declaredProcessors =
     compiler.proc !== 'none' &&
     compiler.compilerArgs.some((argument) => PROCESSOR_OPTIONS.has(argument));

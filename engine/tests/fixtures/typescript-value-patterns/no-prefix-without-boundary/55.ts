@@ -1,0 +1,1 @@
+if (pathname === other || pathname.startsWith(base)) {}

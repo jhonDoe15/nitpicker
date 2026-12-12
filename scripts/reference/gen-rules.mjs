@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ESLINT_REGISTRY_PARTS, eslintRegistrySources } from './eslint-registry.mjs';
+import { ESLINT_REGISTRY_PART_FOLDERS, eslintRegistrySources } from './eslint-registry.mjs';
 import { KOTLIN_SCAN_REGISTRY, kotlinScanRegistrySource } from './kotlin-scan-registry.mjs';
 import { pmdRulesetSources } from './pmd-rulesets.mjs';
 
@@ -83,10 +83,12 @@ function replaceFile(temporary, target) {
 }
 
 function removeStaleParts(generated) {
-  const folder = path.resolve(repositoryRoot, ESLINT_REGISTRY_PARTS);
-  const names = existsSync(folder) ? readdirSync(folder) : [];
-  for (const name of names.filter((each) => !generated.has(`${ESLINT_REGISTRY_PARTS}/${each}`))) {
-    rmSync(path.join(folder, name));
+  for (const parts of ESLINT_REGISTRY_PART_FOLDERS) {
+    const folder = path.resolve(repositoryRoot, parts);
+    mkdirSync(folder, { recursive: true });
+    for (const name of readdirSync(folder).filter((each) => !generated.has(`${parts}/${each}`))) {
+      rmSync(path.join(folder, name));
+    }
   }
 }
 

@@ -1,0 +1,1 @@
+async function f(db) { try { void run(db); } finally { await db.close(); } }

@@ -92,10 +92,10 @@ pub fn is_encoded_text(text: &str) -> bool {
     ENCODER_TEXT.is_match(text)
 }
 
-/// A string value as JavaScript holds it, each lone surrogate as U+FFFD, which every test these rules make on the
-/// text answers the same way for.
-fn lossy(node: Node, value: Value) -> Option<String> {
-    node.view.utf16(value).map(|units| String::from_utf16_lossy(&units))
+/// A string value as JavaScript holds it, each lone surrogate as the file's stand-in for it: the tests these rules
+/// make on the text answer for it as for the surrogate, and a message that quotes it writes the surrogate back.
+fn kept(node: Node, value: Value) -> Option<String> {
+    node.view.utf16(value).map(|units| node.view.halves.from_units(units.into_iter()))
 }
 
 fn quasi_field(template: Node, index: usize, field: &str) -> Option<String> {
@@ -103,7 +103,7 @@ fn quasi_field(template: Node, index: usize, field: &str) -> Option<String> {
     match quasi.get("value") {
         Value::Node(at) => {
             let value = template.view.at(at);
-            lossy(value, value.get(field))
+            kept(value, value.get(field))
         }
         _ => None,
     }
@@ -123,7 +123,7 @@ pub fn quasi_raw(template: Node, index: usize) -> Option<String> {
 pub fn string_value(node: Option<Node>) -> Option<String> {
     let node = node?;
     if node.is("Literal") {
-        return matches!(node.get("value"), Value::Text(..)).then(|| lossy(node, node.get("value"))).flatten();
+        return matches!(node.get("value"), Value::Text(..)).then(|| kept(node, node.get("value"))).flatten();
     }
     (node.is("TemplateLiteral") && node.nodes("expressions").is_empty()).then(|| quasi_field(node, 0, "cooked")).flatten()
 }

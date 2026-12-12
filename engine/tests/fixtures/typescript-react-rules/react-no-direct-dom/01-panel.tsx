@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const ref = useRef(null); const focus = () => ref.current?.focus(); return <div />; }

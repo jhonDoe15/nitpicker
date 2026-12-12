@@ -5,6 +5,7 @@ import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { checkoutModulePath } from '../../../../shared/paths/checkout-module.mts';
 import {
   mutationCheckerConfig,
+  strykerNativePreviewLoads,
   mutationCheckerEngine,
   mutationTypecheck,
   nativeCheckerRuntime,
@@ -108,20 +109,34 @@ describe('native mutation checker selection', () => {
   };
 
   it('switches on the native preview without dropping other checker options', () => {
-    expect(mutationCheckerConfig(config, { baselineErrors: false, native: true })).toEqual({
+    expect(
+      mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: true }),
+    ).toEqual({
       ...config,
       typescriptChecker: {
         prioritizePerformanceOverAccuracy: false,
         experimentalNativePreview: true,
       },
     });
-    expect(mutationCheckerConfig(config, { baselineErrors: false, native: false })).toBe(config);
+    expect(
+      mutationCheckerConfig(config, { baselineErrors: false, native: false, previewLoads: true }),
+    ).toBe(config);
+  });
+
+  it('keeps the TypeScript 6 checker when the installed compiler lacks the entry Stryker loads', () => {
+    expect(
+      mutationCheckerConfig(config, { baselineErrors: false, native: true, previewLoads: false }),
+    ).toBe(config);
+    expect(strykerNativePreviewLoads('./sync')).toBe(true);
+    expect(strykerNativePreviewLoads('./missing-entry')).toBe(false);
   });
 
   it.each([true, false])(
     'keeps the baseline-aware checker for projects with type errors (native probe: %s)',
     (native) => {
-      expect(mutationCheckerConfig(config, { baselineErrors: true, native })).toEqual({
+      expect(
+        mutationCheckerConfig(config, { baselineErrors: true, native, previewLoads: true }),
+      ).toEqual({
         ...config,
         checkers: ['nitpicker-typescript'],
         plugins: [

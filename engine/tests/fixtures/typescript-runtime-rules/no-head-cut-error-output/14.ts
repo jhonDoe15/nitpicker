@@ -1,0 +1,1 @@
+function fail(stderr) { const tail = stderr.slice(-100); throw new Error(stderr.slice(0, 100), { cause: tail }); }

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
+import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
 import {
   runEngineSync,
   type EngineCall,
@@ -12,13 +12,17 @@ import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.m
 import {
   argumentSetOf,
   generatedRoots,
+  lombokVersions,
   ownClasses,
+  ownPackages,
+  runsProcessors,
   type ArgumentSet,
+  withSettings,
+  writeRunFile,
 } from './engine-arguments.mts';
 import {
   engineChecksFor,
   NULL_AWAY,
-  runsLombok,
   sourceSetLevels,
   wholeReason,
   type EngineChecks,
@@ -30,8 +34,9 @@ import {
 } from './engine-diagnostics.mts';
 import type { CheckLevels } from './options/check-levels.mts';
 import { narrowedFlags } from './options/narrowed-flags.mts';
-import { excludedFile, handedBack } from './options/project-options.mts';
+import { excludedFile, quietInGeneratedCode } from './options/project-options.mts';
 import { lombokOff } from './options/runner-levels.mts';
+import { lombokUnsuppressed } from './skip/runner-checks.mts';
 import {
   handBackOf,
   joinedHandBacks,
@@ -40,9 +45,9 @@ import {
   lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
-  rowsOf,
+  survivingRows,
 } from './skip/plan-rows.mts';
-import { auditEnvironment, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
+import { auditArguments, contextRoots, rewrittenOf } from './processors/processor-sources.mts';
 import {
   planRecord,
   wholeRecord,
@@ -56,6 +61,7 @@ import {
   sourceSetPlan,
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
+import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -68,7 +74,11 @@ type Setting = EngineCall & {
   readonly log?: { write(text: string): unknown } | undefined;
 };
 type Selected = EngineChecks &
-  ArgumentSet & { readonly file: string; readonly remaining: readonly string[] };
+  ArgumentSet & {
+    readonly file: string;
+    readonly remaining: readonly string[];
+    readonly levels: CheckLevels;
+  };
 
 const PLAN_RECORD = 'errorprone-plan.json';
 
@@ -87,35 +97,34 @@ export function javaHomeOf(java: string): string {
 }
 
 function engineReport(
-  { file, head, sources, checks, packages, remaining }: Selected,
+  { file, head, sources, checks, packages, remaining, levels }: Selected,
   { binary, javaHome, environment, run }: Setting,
 ): unknown {
   const inputs = writeInputs(file, head, sources);
   const report = `${file}.engine-report.json`;
   rmSync(report, { force: true });
-  const lombok = runsLombok(head);
+  const [lombokVersion] = lombokVersions(head);
   const classes = `${file}.engine-classes.txt`;
-  if (lombok) {
+  const quiet = quietInGeneratedCode(head, checks, levels);
+  if (lombokVersion !== undefined) {
     writeFileSync(classes, ownClasses(head).join('\n'));
   }
-  const { status, stderr } = run(
-    engineArguments({ head, lombok }, { ...inputs, classes }, report),
-    {
-      binary,
-      environment: {
-        ...environment,
-        NP_EP_ONLY: checks.join(','),
-        NP_EP_MAY_REPORT: remaining.join(','),
-        ...(checks.includes(NULL_AWAY) ? { NP_NULLAWAY_PACKAGES: packages.join(',') } : {}),
-        ...auditEnvironment(head, sources),
-        NITPICKER_JDK: javaHome,
-      },
-    },
-  );
+  const runFile = writeRunFile(file, checks, remaining);
+  const settings = [
+    ...['--run', runFile],
+    ...(checks.includes(NULL_AWAY) ? ['--nullaway-packages', packages.join(',')] : []),
+    ...['--checkreturnvalue-packages', ownPackages(ownClasses(head)).join(',')],
+    ...(runsProcessors(head) ? [] : ['--synthetic-parameter-names']),
+    ...(quiet === undefined ? [] : ['--errorprone-quiet-generated', quiet]),
+    ...auditArguments(head, sources),
+    ...['--jdk', javaHome],
+  ];
+  const listed = engineArguments({ head, lombokVersion }, { ...inputs, classes }, report);
+  const { status, stderr } = run(withSettings(listed, settings), { binary, environment });
   if (status !== 0) {
     throw new Error(stderr.trim());
   }
-  return parseJson(readFileSync(report, 'utf8'));
+  return javaReport(parseJson(readFileSync(report, 'utf8')));
 }
 
 type Planned = {
@@ -136,12 +145,18 @@ function announcePlan(file: string, planned: Planned & { name: string }, setting
   setting.log?.write(planLine(name, set, plan));
 }
 
-function everyFileRead(report: unknown): unknown {
-  const unparsed = textsOf(fieldOf(report, 'syntaxErrorFiles'));
-  if (unparsed.length > 0) {
-    throw new Error(`it could not read ${unparsed[0] ?? ''}`);
-  }
-  return report;
+function unreadHandBacks(
+  report: unknown,
+  checks: readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(textsOf(fieldOf(report, 'syntaxErrorFiles')).map((file) => [file, checks]));
+}
+
+function withoutFiles(
+  answers: ReadonlyMap<string, readonly string[]>,
+  files: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  return new Map([...answers].filter(([file]) => !files.has(file)));
 }
 
 type EngineSet = {
@@ -205,35 +220,38 @@ function diagnosticsOf(file: string, setting: Setting): EngineDiagnostic[] {
   const { set, name, levels } = engineSet;
   const selected = engineChecksFor(set, levels);
   const remaining = remainingChecks(set, selected.checks, levels);
-  const report = everyFileRead(engineReport({ file, ...set, ...selected, remaining }, setting));
+  const report = engineReport({ file, ...set, ...selected, remaining, levels }, setting);
+  const unread = unreadHandBacks(report, selected.checks);
   if (changedClass(report, engineSet, setting)) {
     return [];
   }
-  const found = rowsOf(report, selected.checks, unreportedRoots(set));
-  const plan = sourceSetPlan(set, remaining, {
-    mayReport: mayReportOf(report),
-    handedBack: joinedHandBacks(
-      joinedHandBacks(
-        joinedHandBacks(handedBack(set, found, levels), handBackOf(report)),
-        recompiledHandBacks(set, found),
-      ),
-      loggedRewrites(report, { name, checks: selected.checks }, setting),
-    ),
-  });
-  const rows = keptRows(found, {
-    set,
-    plan,
+  const passes = {
+    unsuppressed: lombokUnsuppressed(set.sources),
     lombokOff: lombokOff(set.head, true),
     excluded: excludedFile(set.head),
+  };
+  const { crashes, found } = survivingRows(
+    report,
+    { selected: selected.checks, remaining, roots: unreportedRoots(set) },
+    passes,
+  );
+  const plan = sourceSetPlan(set, remaining, {
+    mayReport: withoutFiles(mayReportOf(report), unread),
+    handedBack: joinedHandBacks(
+      joinedHandBacks(joinedHandBacks(handBackOf(report), unread), recompiledHandBacks(set, found)),
+      joinedHandBacks(loggedRewrites(report, { name, checks: selected.checks }, setting), crashes),
+    ),
   });
   announcePlan(file, { set, plan, levels, name }, setting);
-  return engineDiagnostics(rows);
+  return engineDiagnostics(
+    keptRows(found, { set, plan, lombokOff: passes.lombokOff, excluded: passes.excluded }),
+  );
 }
 
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
- * starts can be read after the run. Nothing reads the plan file yet.
+ * starts can be read after the run. The Java report turns the plan file into one run note per source set.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
@@ -244,9 +262,10 @@ export function errorProneOnEngine(
   const planFile = path.join(plan.reportDir, PLAN_RECORD);
   rmSync(reportFile, { force: true });
   const binary = findEngine(environment);
-  if (binary === undefined || !existsSync(path.join(plan.javaHome, 'jmods'))) {
-    const reason = binary === undefined ? 'no engine' : 'no jmods';
+  if (binary === undefined || !engineReadsJdk(plan.javaHome)) {
+    const reason = binary === undefined ? 'no engine' : 'no jmods or lib/modules';
     const unrun = plan.argumentFiles.map((file) => wholeRecordOfFile(file, reason));
+    log?.write(`nitpicker: Error Prone compiles every source set whole: ${reason}\n`);
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
   }

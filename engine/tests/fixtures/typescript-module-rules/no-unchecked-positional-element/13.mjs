@@ -1,0 +1,1 @@
+const f = (tree) => [[1, 2]].map(([, second]) => keyOf(second));

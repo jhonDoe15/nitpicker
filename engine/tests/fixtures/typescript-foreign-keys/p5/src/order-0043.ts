@@ -1,0 +1,2 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryColumn, Unique, ViewEntity } from 'typeorm';
+export const Order = @Entity() class { @ManyToOne(() => Customer) customer: Customer; };

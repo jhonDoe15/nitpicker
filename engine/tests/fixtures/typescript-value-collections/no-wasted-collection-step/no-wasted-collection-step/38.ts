@@ -1,0 +1,1 @@
+const any = load().length > 0 && load().some(isPaid);
