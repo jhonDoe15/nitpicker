@@ -362,7 +362,10 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   subtraction of another time (`System.currentTimeMillis() - start`, not `- 60_000`), an argument of `Duration.between`
   or `ChronoUnit.X.between`, a receiver or argument of `isBefore`, `isAfter` or `compareTo`, or of `until` on a time,
   a loop condition, and a local that is only used in those places (a start time, or a deadline such as
-  `Instant.now().plusSeconds(5)`). A start time converted inline with `TimeUnit` (`toNanos`, `toMicros`, `toMillis`,
+  `Instant.now().plusSeconds(5)`). A read shifted by an amount is allowed too, since a value relative to now gives the
+  same result whenever the test runs, unless it is an argument of an assertion (`assert...`, `isEqualTo`, `equals`): `System.currentTimeMillis() + 60_000`, `new Date(System.currentTimeMillis() - 1000L)`,
+  `new Date().getTime() - DAY`, `LocalDate.now().plusDays(1)`, a name made unique with `"junit-" + System.currentTimeMillis()`,
+  and a local only used that way. A start time converted inline with `TimeUnit` (`toNanos`, `toMicros`, `toMillis`,
   `toSeconds`, `toMinutes`, `toHours`, `toDays`) and then subtracted or compared counts as measuring too. Every other read counts: the rule does not follow the value into an assertion or
   the subject, so a timestamp the test only stores is reported too; pass a fixed `Instant` there. `UUID.randomUUID()`
   for an id that no assertion compares is allowed, and `SecureRandom` is left alone (keys and salts are meant to
