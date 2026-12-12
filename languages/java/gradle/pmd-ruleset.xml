@@ -106,6 +106,7 @@ return .[
     <exclude name="UnitTestShouldUseTestAnnotation"/>
     <exclude name="UnusedFormalParameter"/>
     <exclude name="UnusedLocalVariable"/>
+    <exclude name="UseTryWithResources"/>
     <exclude name="LooseCoupling"/>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
@@ -129,6 +130,34 @@ let $jdk := ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.Vector', 
              'java.util.concurrent.DelayQueue', 'java.util.concurrent.SynchronousQueue',
              'java.util.concurrent.LinkedTransferQueue')
 return .[not(some $type in $jdk satisfies pmd-java:typeIsExactly($type))]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UseTryWithResources">
+    <properties>
+      <!-- Only a local declared before the try, or a parameter, closed unconditionally by a statement of the finally
+           block (alone, after a null check of it, or in a try of its own) can move into the try header; a field, or
+           a resource closed only when owned (if (a != shared) a.close()), cannot. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $try := .,
+    $body := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer
+                         or self::LambdaExpression][1],
+    $names := ($body//LocalVariableDeclaration/VariableDeclarator/VariableId[. << $try]/@Name,
+               $body/(FormalParameters/FormalParameter | LambdaParameterList/LambdaParameter)/VariableId/@Name),
+    $closed := function($call) as xs:string* {
+      $call[@MethodName = ('close', 'closeQuietly')]
+        /(*[1][self::VariableAccess] | ArgumentList/*[1][self::VariableAccess])/@Name[. = $names]
+    },
+    $statements := FinallyClause/Block/*,
+    $direct := $statements/self::ExpressionStatement/MethodCall
+               | $statements/self::TryStatement/Block/*[1][self::ExpressionStatement]/MethodCall,
+    $guarded := $statements/self::IfStatement[not(*[3])]
+      [let $tested := *[1][self::InfixExpression][@Operator = '!='][NullLiteral]/VariableAccess/@Name
+       return exists((*[2]/self::ExpressionStatement/MethodCall | *[2]/self::Block[count(*) = 1]/ExpressionStatement
+                        /MethodCall)[$closed(.) = $tested])]
+return .[empty($direct[exists($closed(.))]) and empty($guarded)]
 ]]></value>
       </property>
     </properties>

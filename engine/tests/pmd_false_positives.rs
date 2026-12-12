@@ -101,3 +101,9 @@ fn unused_local_variable_skips_try_with_resources_variables() {
 fn string_appends_reported_only_when_repeated_in_a_loop() {
     assert_eq!(lines("appends", "UseStringBufferForStringAppends"), ["Sb.java:12", "Sb.java:18"]);
 }
+
+#[test]
+fn try_with_resources_only_for_a_local_closed_unconditionally() {
+    let expected = ["Twr.java:27", "Twr.java:31", "Twr.java:35", "Twr.java:38", "Twr.java:42"];
+    assert_eq!(lines("finally-closes", "UseTryWithResources"), expected);
+}
