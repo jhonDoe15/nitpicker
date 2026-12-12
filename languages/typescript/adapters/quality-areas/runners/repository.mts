@@ -31,6 +31,7 @@ import { runTestOnlyExports } from './unused-api.mts';
 import { withPackageEntries as untypedWithPackageEntries } from '../knip/package-entries.mts';
 import { knipConfigOf } from '../../../preset/typed/tool-config/tool-config-guards.mts';
 import { knipReport, withProjectKnipConfig } from '../knip/knip-run.mts';
+import { rootListedConfigDependency } from '../knip/report/root-listed.mts';
 import { wholeFileHash } from '../hashing/whole-file-hash.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 
@@ -246,12 +247,13 @@ export function runDeadCode(options: QualityAreaOptions): Finding[] {
     layout,
   );
   const normal = knipReport(options, config);
+  const isRootListed = rootListedConfigDependency(options.projectRoot);
   return [
     ...normalizeDeadCode(
       withDeadCodeSourceHashes(normal, options.projectRoot),
       options.analyzerName,
       { exceptions: readHeadPolicy().exceptions },
-    ),
+    ).filter((finding) => !isRootListed(finding)),
     ...runTestOnlyExports(options, {
       config,
       normal,
