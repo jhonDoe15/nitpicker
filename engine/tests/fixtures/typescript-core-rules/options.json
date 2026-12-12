@@ -1,5 +1,6 @@
 {
  "default": {
+  "no-dupe-args": [],
   "no-octal": [],
   "no-restricted-syntax": [
    {
