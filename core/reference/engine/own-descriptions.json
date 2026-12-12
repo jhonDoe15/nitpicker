@@ -27,6 +27,7 @@
     "PATH_TRAVERSAL_IN": "A file opened for reading at a path built from a value the code does not control.",
     "PATH_TRAVERSAL_OUT": "A file opened for writing at a path built from a value the code does not control.",
     "PREDICTABLE_RANDOM": "java.util.Random or Math.random where the value may need to be unguessable.",
+    "PREDICTABLE_RANDOM_SCALA": "scala.util.Random where the value may need to be unguessable.",
     "RSA_KEY_SIZE": "An RSA key generator set up with fewer than 2048 bits.",
     "RSA_NO_PADDING": "RSA asked for with NoPadding, which encrypts without any padding; use OAEP.",
     "SCALA_COMMAND_INJECTION": "A Scala process command built from a value the code does not control.",
