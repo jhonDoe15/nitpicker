@@ -1,4 +1,5 @@
 {
+  "spotbugs/AA_ASSERTION_OF_ARGUMENTS": ["bug"],
   "spotbugs/AM_CREATES_EMPTY_JAR_FILE_ENTRY": ["bug"],
   "spotbugs/AM_CREATES_EMPTY_ZIP_FILE_ENTRY": ["bug"],
   "spotbugs/ASE_ASSERTION_WITH_SIDE_EFFECT": ["bug"],
@@ -43,6 +44,8 @@
   "spotbugs/DMI_USELESS_SUBSTRING": ["simplification"],
   "spotbugs/DMI_USING_REMOVEALL_TO_CLEAR_COLLECTION": ["simplification"],
   "spotbugs/DMI_VACUOUS_CALL_TO_EASYMOCK_METHOD": ["tests"],
+  "spotbugs/DP_CREATE_CLASSLOADER_INSIDE_DO_PRIVILEGED": ["security"],
+  "spotbugs/DP_DO_INSIDE_DO_PRIVILEGED": ["security"],
   "spotbugs/EC_NULL_ARG": ["bug"],
   "spotbugs/EC_UNRELATED_TYPES_USING_POINTER_EQUALITY": ["bug"],
   "spotbugs/EI_EXPOSE_BUF": ["maintainability"],
@@ -210,6 +213,7 @@
   "spotbugs/UI_INHERITANCE_UNSAFE_GETRESOURCE": ["bug"],
   "spotbugs/UL_UNRELEASED_LOCK": ["bug"],
   "spotbugs/UL_UNRELEASED_LOCK_EXCEPTION_PATH": ["bug"],
+  "spotbugs/UM_UNNECESSARY_MATH": ["performance"],
   "spotbugs/UPM_UNCALLED_PRIVATE_METHOD": ["simplification"],
   "spotbugs/URF_UNREAD_FIELD": ["simplification"],
   "spotbugs/URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD": ["simplification"],

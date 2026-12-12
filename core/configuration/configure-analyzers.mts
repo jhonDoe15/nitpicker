@@ -4,6 +4,7 @@ import { applyDisable } from './config.mts';
 import { CUSTOM_RULES_ANALYZER, RULE_PRESETS } from '../../shared/custom-rules/settings.mts';
 import {
   applyAnalyzerTimeouts,
+  applyCompilerVersion,
   applyCustomRules,
   applyLayout,
   applyLegacyInventory,
@@ -35,10 +36,13 @@ function configuredWithoutTimeouts(
   return applyLegacyInventory(
     addCustomAnalyzers(
       applyLanguageConfig(
-        applyTestRunner(
-          applyThresholds(
-            applyLayout(disabledWithCustomRules(analyzers, config, headPolicy), headPolicy),
-            config.thresholds,
+        applyCompilerVersion(
+          applyTestRunner(
+            applyThresholds(
+              applyLayout(disabledWithCustomRules(analyzers, config, headPolicy), headPolicy),
+              config.thresholds,
+              headPolicy,
+            ),
             headPolicy,
           ),
           headPolicy,

@@ -275,6 +275,9 @@ preserve-error-cause	eslint/nitpicker/preserve-error-cause	Preserve the original
 promise-wait-deadline	eslint/nitpicker/promise-wait-deadline	Report a `new Promise` that waits only on network stream or socket events with no deadline.
 public-contracts	own	Methods of exported interfaces that classes implement and no caller reaches through the interface or the class from outside it (needs the compiler's types).
 react-controlled-input	eslint/nitpicker/react-controlled-input	Disallow form fields that are both controlled and uncontrolled, or read-only by accident.
+react-dom/no-dangerously-set-innerhtml	eslint/react-dom/no-dangerously-set-innerhtml	Disallows DOM elements from using 'dangerouslySetInnerHTML'.
+react-dom/no-missing-button-type	eslint/react-dom/no-missing-button-type	Enforces an explicit 'type' attribute for 'button' elements.
+react-dom/no-unsafe-target-blank	eslint/react-dom/no-unsafe-target-blank	Disallows 'target="_blank"' without 'rel="noreferrer noopener"'.
 react-effect-needs-dependencies	eslint/nitpicker/react-effect-needs-dependencies	Disallow an effect without a dependency array that sets state.
 react-field-has-label	eslint/nitpicker/react-field-has-label	Require a label for form fields.
 react-i18next-escape-value	eslint/nitpicker/react-i18next-escape-value	Disallow i18next interpolation values that React escapes a second time.
@@ -299,7 +302,9 @@ react-no-unstable-store-subscribe	eslint/nitpicker/react-no-unstable-store-subsc
 react-pure-state-updater	eslint/nitpicker/react-pure-state-updater	Require state updater functions and reducers to be pure.
 react-single-styling-approach	eslint/nitpicker/react-single-styling-approach	Allow one styling approach per project.
 react-test-no-implementation-details	eslint/nitpicker/react-test-no-implementation-details	Disallow React component tests that depend on component or hook internals.
+react-x/no-array-index-key	eslint/react-x/no-array-index-key	Disallows using an item's index in the array as its key.
 react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-rendering	Prevents problematic leaked values from being rendered.
+react-x/no-missing-key	eslint/react-x/no-missing-key	Disallows missing 'key' on items in list rendering.
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-contradiction-with-assertion	eslint/regexp/no-contradiction-with-assertion	Disallow elements that contradict assertions.
 regexp/no-dupe-characters-character-class	eslint/regexp/no-dupe-characters-character-class	Disallow duplicate characters in the RegExp character class.
@@ -359,6 +364,14 @@ strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow 
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.
 test-must-use-production-runtime	eslint/nitpicker/test-must-use-production-runtime	Require tests to execute a production runtime dependency.
 test-tsconfig-pins-lib-and-types	eslint/nitpicker/test-tsconfig-pins-lib-and-types	A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.
+cypress/no-assigning-return-values	eslint/cypress/no-assigning-return-values	Disallow assigning return values of `cy` calls.
+cypress/no-async-tests	eslint/cypress/no-async-tests	Disallow using `async`/`await` in Cypress test cases.
+cypress/no-pause	eslint/cypress/no-pause	Disallow using `cy.pause()` calls.
+playwright/missing-playwright-await	eslint/playwright/missing-playwright-await	Identify false positives when async Playwright APIs are not properly awaited.
+playwright/no-element-handle	eslint/playwright/no-element-handle	The use of ElementHandle is discouraged, use Locator instead.
+playwright/no-networkidle	eslint/playwright/no-networkidle	Prevent usage of the networkidle option.
+playwright/no-page-pause	eslint/playwright/no-page-pause	Prevent usage of page.pause().
+playwright/prefer-web-first-assertions	eslint/playwright/prefer-web-first-assertions	Prefer web first assertions.
 testing-library/await-async-events	eslint/testing-library/await-async-events	Enforce promises from async event methods are handled.
 testing-library/await-async-queries	eslint/testing-library/await-async-queries	Enforce promises from async queries to be handled.
 testing-library/await-async-utils	eslint/testing-library/await-async-utils	Enforce promises from async utils to be awaited properly.

@@ -60,6 +60,18 @@ Licensed under the MIT License; the license texts with their copyright notices a
   extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
   read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
 
+eslint-plugin-cypress (https://github.com/cypress-io/eslint-plugin-cypress)
+Copyright (c) 2019 Cypress.io
+eslint-plugin-playwright (https://github.com/mskelton/eslint-plugin-playwright)
+Copyright (c) 2024 Mark Skelton
+Licensed under the MIT License; the license texts with their copyright notices are in
+engine/licenses/browser-tests-MIT.txt.
+
+  The rules in engine/src/typescript/rules/browser_tests/ are ports of the eslint-plugin-cypress 7.1.0 rules
+  no-assigning-return-values, no-async-tests and no-pause and the eslint-plugin-playwright 2.12.2 rules
+  missing-playwright-await, no-element-handle, no-networkidle, no-page-pause and prefer-web-first-assertions,
+  with their messages. They were rewritten in Rust for the engine's ESTree-shaped view.
+
 ESLint (https://eslint.org)
 Copyright OpenJS Foundation and other contributors, <www.openjsf.org>
 Licensed under the MIT License; a copy is in engine/licenses/ESLint-MIT.txt.

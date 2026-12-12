@@ -8,7 +8,11 @@ type Job = { readonly socket: Socket; readonly line: string };
 
 type Running = { readonly job: Job; readonly timer: NodeJS.Timeout };
 
-export type Engine = { readonly child: ChildProcessWithoutNullStreams; pending: string };
+export type Engine = {
+  readonly child: ChildProcessWithoutNullStreams;
+  pending: string;
+  readonly release: () => void;
+};
 
 export type State = {
   queue: readonly Job[];
@@ -23,7 +27,12 @@ export type Served = {
   readonly arguments: readonly string[];
   readonly environment: Environment;
   readonly limitMs: number;
+  readonly reserve?: (() => () => void) | undefined;
 };
+
+function noRelease(): void {
+  return undefined;
+}
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });
@@ -99,15 +108,17 @@ function startedEngine(served: Served): Engine {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   });
-  const engine: Engine = { child, pending: '' };
+  const engine: Engine = { child, pending: '', release: served.reserve?.() ?? noRelease };
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', readAnswers(served, engine));
   child.stderr.resume();
   child.stdin.on('error', () => undefined);
   child.on('error', () => {
+    engine.release();
     stopIfCurrent(served, engine);
   });
   child.on('exit', () => {
+    engine.release();
     stopIfCurrent(served, engine);
   });
   return engine;
