@@ -1,9 +1,9 @@
-//! no-test-id-queries, prefer-presence-queries and prefer-screen-queries.
+//! no-global-regexp-flag-in-query, no-test-id-queries, prefer-presence-queries and prefer-screen-queries.
 use super::super::Tools;
 use super::super::nodes::{closest_call_named, deepest_identifier, identifier, identifier_name, is_kind, is_named, name};
 use super::super::promises::{function_name, returning_function};
 use super::super::resolve::resolve;
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 
 const TEST_ID: &str = "testing-library/no-test-id-queries";
 const PRESENCE: &str = "testing-library/prefer-presence-queries";
@@ -119,6 +119,57 @@ impl Screen {
         let original = resolve(node, tools.scopes, tools.detect.setting.as_deref()).and_then(|imported| imported.original).unwrap_or_default();
         if identifier_name(object).is_some_and(|object| !self.is_allowed(&object)) && !self.is_allowed(&original) {
             tools.report(SCREEN, found, message);
+        }
+    }
+}
+
+const GLOBAL_FLAG: &str = "testing-library/no-global-regexp-flag-in-query";
+const GLOBAL_FLAG_MESSAGE: &str = "Avoid using the global RegExp flag (/g) in queries";
+
+fn has_global_flag(node: Option<Node>) -> bool {
+    let Some(node) = node.filter(|node| node.is("Literal")) else { return false };
+    match node.get("regex") {
+        Value::Node(at) => node.view.at(at).text("flags").is_some_and(|flags| flags.contains('g')),
+        _ => false,
+    }
+}
+
+/// no-global-regexp-flag-in-query: the names declared so far with a `/g` regular expression literal.
+#[derive(Default)]
+pub struct GlobalFlag {
+    declared: Vec<String>,
+}
+
+impl GlobalFlag {
+    pub fn declarator(&mut self, node: Node) {
+        if let Some(id) = identifier(node.node("id")).filter(|_| has_global_flag(node.node("init"))) {
+            self.declared.push(name(id));
+        }
+    }
+
+    pub fn call<'v>(&self, node: Node<'v>, tools: &mut Tools<'_, '_, 'v>) {
+        let Some(found) = deepest_identifier(Some(node)).filter(|found| tools.detect.is_query(*found)) else { return };
+        let parent = found.parent();
+        let call = match parent {
+            Some(parent) if parent.is("CallExpression") => Some(parent),
+            Some(parent) if parent.is("MemberExpression") => parent.parent().filter(|grand| grand.is("CallExpression")),
+            _ => None,
+        };
+        let arguments = call.map(|call| call.nodes("arguments")).unwrap_or_default();
+        let first = arguments.first().copied();
+        if has_global_flag(first) {
+            tools.report(GLOBAL_FLAG, first.unwrap_or(node), GLOBAL_FLAG_MESSAGE.to_string());
+            return;
+        }
+        if let Some(first) = identifier(first).filter(|first| self.declared.contains(&name(*first))) {
+            tools.report(GLOBAL_FLAG, first, GLOBAL_FLAG_MESSAGE.to_string());
+        }
+        let Some(options) = arguments.get(1).copied().filter(|options| options.is("ObjectExpression")) else { return };
+        let named = options.nodes("properties").into_iter().find(|property| {
+            property.is("Property") && is_named(property.node("key"), "name") && is_kind(property.node("value"), "Literal")
+        });
+        if let Some(value) = named.and_then(|property| property.node("value")).filter(|value| has_global_flag(Some(*value))) {
+            tools.report(GLOBAL_FLAG, value, GLOBAL_FLAG_MESSAGE.to_string());
         }
     }
 }

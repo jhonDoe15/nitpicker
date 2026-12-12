@@ -379,6 +379,35 @@ describe('readSpringArchFindings findings', () => {
     ]);
   });
 
+  it('leaves the layout and test placement of a demonstration module alone, and its other rules', () => {
+    const reportRoot = temporaryRoot('nitpicker-spring-arch-demo-');
+    const violations = [
+      violation('spring-layout', 'com.shop.HelloController'),
+      violation('spring-test-placement', 'com.shop.HelloTest'),
+      violation(
+        'spring-controller-repository',
+        'com.shop.web.HelloController',
+        'com.shop.data.Repo',
+      ),
+    ];
+    writeFileSync(
+      path.join(reportRoot, SPRING_ARCH_REPORT),
+      JSON.stringify({ root: ROOT, violations }),
+    );
+    const rules = (demoModule: boolean) =>
+      readSpringArchFindings(reportRoot, {
+        resolvePath: (className) => `src/${className}.java`,
+        demoModule,
+      }).map((finding) => finding.rule);
+
+    expect(rules(true)).toEqual(['spring-controller-repository']);
+    expect(rules(false)).toEqual([
+      'spring-layout',
+      'spring-test-placement',
+      'spring-controller-repository',
+    ]);
+  });
+
   it('asks the resolver for the file name the class was compiled from, or none', () => {
     const asked: unknown[] = [];
     read(

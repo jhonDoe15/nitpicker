@@ -153,3 +153,20 @@ pub fn conditional(call: &Call) -> (Option<Nullness>, Option<Nullness>) {
 pub fn tabled_name(name: &str) -> bool {
     matches!(name, "requireNonNull" | "checkNotNull" | "verifyNotNull" | "assertNotNull" | "isNullOrEmpty" | "isEmpty" | "nonNull" | "isNull" | "equals")
 }
+
+/// A call of a signature-polymorphic method (`MethodHandle.invoke` and `invokeExact`, the access methods of
+/// `VarHandle`) under a cast to a primitive type: javac gives the call the cast's type, so its value is non-null.
+pub fn primitive_polymorphic(call: &Call, node: Node) -> bool {
+    let polymorphic = match call.declaring.as_str() {
+        "java.lang.invoke.MethodHandle" => matches!(call.method.name.as_str(), "invoke" | "invokeExact"),
+        "java.lang.invoke.VarHandle" => call.method.varargs,
+        _ => false,
+    };
+    let mut place = node;
+    while let Some(around) = crate::engine::source::parent(place).filter(|around| around.kind() == "parenthesized_expression") {
+        place = around;
+    }
+    let cast = crate::engine::source::parent(place).filter(|around| around.kind() == "cast_expression" && around.child_by_field_name("value") == Some(place));
+    let primitive = cast.and_then(|cast| cast.child_by_field_name("type")).is_some_and(|kind| matches!(kind.kind(), "integral_type" | "floating_point_type" | "boolean_type"));
+    polymorphic && primitive
+}

@@ -889,6 +889,176 @@
 "Class extends @Immutable type Classes.Shape, but is not immutable: 'Shape' has field 'o' of type 'java.lang.Object', 'Object' is mutable"
 ]
 ],
+"probe-diamond-targets": [
+[
+"Arguments.java",
+49,
+13,
+"instantiation of 'T' is mutable, 'ArrayList' is mutable"
+],
+[
+"Arguments.java",
+50,
+13,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+51,
+13,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+],
+[
+"Arguments.java",
+52,
+13,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.Number' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Arguments.java",
+53,
+14,
+"instantiation of 'B' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+54,
+14,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+55,
+16,
+"instantiation of 'T' is mutable, 'Box' was instantiated with mutable type for 'T', 'List' is mutable"
+],
+[
+"Arguments.java",
+56,
+15,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+58,
+16,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+59,
+42,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Arguments.java",
+60,
+23,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+],
+[
+"Arguments.java",
+61,
+23,
+"instantiation of 'T' is mutable, the declaration of type 'java.lang.Number' is not annotated with @com.google.errorprone.annotations.Immutable"
+],
+[
+"Arguments.java",
+62,
+18,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Places.java",
+30,
+18,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Places.java",
+31,
+17,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Places.java",
+32,
+20,
+"instantiation of 'T' is mutable, 'ArrayList' is mutable"
+],
+[
+"Places.java",
+33,
+14,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Places.java",
+34,
+19,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Places.java",
+35,
+20,
+"instantiation of 'T' is mutable, 'Object' is mutable"
+],
+[
+"Places.java",
+36,
+41,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+26,
+13,
+"instantiation of 'T' is mutable, 'ArrayList' is mutable"
+],
+[
+"Undecided.java",
+27,
+38,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+28,
+66,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+29,
+14,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+30,
+14,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+30,
+27,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+31,
+22,
+"instantiation of 'T' is mutable, 'List' is mutable"
+],
+[
+"Undecided.java",
+35,
+15,
+"instantiation of 'T' is mutable, 'T' is a mutable type variable"
+]
+],
 "probe-g1": [
 [
 "A.java",

@@ -39,7 +39,11 @@ describe('dependency architecture rules', () => {
         name: 'no-production-cycles',
         severity: 'error',
         from: PRODUCTION_SOURCE,
-        to: { circular: true },
+        to: {
+          circular: true,
+          dependencyTypesNot: ['type-only', 'pre-compilation-only'],
+          viaOnly: { dependencyTypesNot: ['type-only', 'pre-compilation-only'] },
+        },
       },
       {
         name: 'no-import-outside-roots',
@@ -59,7 +63,8 @@ describe('dependency architecture rules', () => {
             'unknown',
             'undetermined',
           ],
-          pathNot: '^(?:src|test|tests|__tests__|e2e)/|(?:^|/)node_modules/|\\.json$',
+          pathNot:
+            '^(?:src|test|tests|__tests__|e2e)/|(?:^|/)node_modules/|\\.json$|(?:^|/)(?:vendor|vendored|third[_-]party)/',
         },
       },
       {

@@ -1,158 +1,5 @@
 [
  [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  3,
-  61,
-  "Do not use item index in the array as its key.",
-  3,
-  62
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  4,
-  68,
-  "Do not use item index in the array as its key.",
-  4,
-  69
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  5,
-  68,
-  "Do not use item index in the array as its key.",
-  5,
-  69
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  6,
-  68,
-  "Do not use item index in the array as its key.",
-  6,
-  69
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  7,
-  61,
-  "Do not use item index in the array as its key.",
-  7,
-  62
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  8,
-  68,
-  "Do not use item index in the array as its key.",
-  8,
-  69
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  9,
-  69,
-  "Do not use item index in the array as its key.",
-  9,
-  70
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  10,
-  65,
-  "Do not use item index in the array as its key.",
-  10,
-  66
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  11,
-  78,
-  "Do not use item index in the array as its key.",
-  11,
-  79
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  12,
-  75,
-  "Do not use item index in the array as its key.",
-  12,
-  76
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  13,
-  85,
-  "Do not use item index in the array as its key.",
-  13,
-  86
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  14,
-  62,
-  "Do not use item index in the array as its key.",
-  14,
-  63
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  15,
-  94,
-  "Do not use item index in the array as its key.",
-  15,
-  95
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  16,
-  85,
-  "Do not use item index in the array as its key.",
-  16,
-  86
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  23,
-  77,
-  "Do not use item index in the array as its key.",
-  23,
-  78
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  27,
-  61,
-  "Do not use item index in the array as its key.",
-  27,
-  62
- ],
- [
-  "no-array-index-key/01.tsx",
-  "react-x/no-array-index-key",
-  27,
-  69,
-  "Do not use item index in the array as its key.",
-  27,
-  70
- ],
- [
   "no-dangerously-set-innerhtml/01.tsx",
   "react-dom/no-dangerously-set-innerhtml",
   7,
@@ -306,6 +153,231 @@
   44
  ],
  [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  4,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  4,
+  70
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  6,
+  64,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  6,
+  78
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  8,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  8,
+  58
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  10,
+  59,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  10,
+  72
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  11,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  11,
+  70
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  12,
+  60,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  12,
+  77
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  14,
+  60,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  14,
+  78
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  16,
+  64,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  16,
+  79
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  3,
+  61,
+  "Do not use item index in the array as its key.",
+  3,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  4,
+  68,
+  "Do not use item index in the array as its key.",
+  4,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  5,
+  68,
+  "Do not use item index in the array as its key.",
+  5,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  6,
+  68,
+  "Do not use item index in the array as its key.",
+  6,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  7,
+  61,
+  "Do not use item index in the array as its key.",
+  7,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  8,
+  68,
+  "Do not use item index in the array as its key.",
+  8,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  9,
+  69,
+  "Do not use item index in the array as its key.",
+  9,
+  70
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  10,
+  65,
+  "Do not use item index in the array as its key.",
+  10,
+  66
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  11,
+  78,
+  "Do not use item index in the array as its key.",
+  11,
+  79
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  12,
+  75,
+  "Do not use item index in the array as its key.",
+  12,
+  76
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  13,
+  85,
+  "Do not use item index in the array as its key.",
+  13,
+  86
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  14,
+  62,
+  "Do not use item index in the array as its key.",
+  14,
+  63
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  15,
+  94,
+  "Do not use item index in the array as its key.",
+  15,
+  95
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  16,
+  85,
+  "Do not use item index in the array as its key.",
+  16,
+  86
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  23,
+  77,
+  "Do not use item index in the array as its key.",
+  23,
+  78
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  27,
+  61,
+  "Do not use item index in the array as its key.",
+  27,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  27,
+  69,
+  "Do not use item index in the array as its key.",
+  27,
+  70
+ ],
+ [
   "no-missing-key/01.tsx",
   "react-x/no-missing-key",
   3,
@@ -450,75 +522,768 @@
   32
  ],
  [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  4,
-  24,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
-  4,
-  70
+  "immutability/01.tsx",
+  "react-x/immutability",
+  7,
+  3,
+  "Do not mutate 'items' directly. It is a prop of this component and must be treated as immutable..",
+  7,
+  15
  ],
  [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  6,
-  64,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
-  6,
-  78
- ],
- [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
+  "immutability/01.tsx",
+  "react-x/immutability",
   8,
-  24,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  3,
+  "Do not mutate 'items' directly. It is a prop of this component and must be treated as immutable..",
   8,
-  58
+  18
  ],
  [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  10,
+  "immutability/01.tsx",
+  "react-x/immutability",
+  12,
+  3,
+  "Do not mutate 'shallow' directly. It is a shallow copy of 'onPick'; mutating nested values through it mutates 'onPick' in place..",
+  12,
+  18
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  15,
+  5,
+  "Do not mutate 'item' directly. It is an element of 'items' and must be treated as immutable..",
+  15,
+  21
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  17,
+  3,
+  "Do not mutate 'onPick' directly. It is a prop of this component and must be treated as immutable..",
+  17,
+  21
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  18,
+  3,
+  "Do not mutate 'onPick' directly. It is a prop of this component and must be treated as immutable..",
+  18,
+  36
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  25,
+  3,
+  "Do not mutate 'state' directly. It is a state value returned from 'useState' and must be treated as immutable..",
+  25,
+  16
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  26,
+  3,
+  "Do not mutate 'rows' directly. It is a state value returned from 'useReducer' and must be treated as immutable..",
+  26,
+  17
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/refs",
+  30,
+  3,
+  "Cannot update ref during render.",
+  30,
+  14
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/refs",
+  32,
+  3,
+  "Cannot update ref during render.",
+  32,
+  18
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  35,
+  5,
+  "This modifies 'local'.",
+  35,
+  15
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  35,
+  5,
+  "This modifies 'local'.",
+  35,
+  15
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  39,
+  5,
+  "This modifies 'state'.",
+  39,
+  20
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  42,
+  5,
+  "This modifies 'local'.",
+  42,
+  14
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  44,
+  13,
+  "This function may (indirectly) reassign or modify 'local' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  44,
+  17
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/set-state-in-render",
+  45,
+  3,
+  "Do not call the 'set' function 'setState' unconditionally during render. This will trigger an infinite render loop.",
+  45,
+  18
+ ],
+ [
+  "immutability/01.tsx",
+  "react-dom/no-missing-button-type",
+  47,
+  5,
+  "Missing an explicit type attribute for button.",
+  47,
+  87
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  47,
+  22,
+  "This function may (indirectly) reassign or modify 'local' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  47,
+  26
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  47,
+  36,
+  "This function may (indirectly) reassign or modify 'state' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  47,
+  43
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  47,
+  54,
+  "This function may (indirectly) reassign or modify 'local' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  47,
+  59
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
+  56,
+  5,
+  "This modifies 'total'.",
+  56,
+  19
+ ],
+ [
+  "immutability/01.tsx",
+  "react-x/immutability",
   59,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
   10,
-  72
+  "This function may (indirectly) reassign or modify 'total' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  59,
+  13
  ],
  [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  11,
-  24,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
-  11,
-  70
- ],
- [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  12,
-  60,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
-  12,
-  77
- ],
- [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  14,
-  60,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
-  14,
-  78
- ],
- [
-  "no-unsafe-target-blank/01.tsx",
-  "react-dom/no-unsafe-target-blank",
-  16,
+  "immutability/01.tsx",
+  "react-x/immutability",
   64,
-  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  3,
+  "Do not mutate 'list' directly. It is a prop of this component and must be treated as immutable..",
+  64,
+  16
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  5,
+  3,
+  "Do not mutate 'props' directly. It is a prop of this component and must be treated as immutable..",
+  5,
+  18
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  6,
+  3,
+  "Do not mutate 'props' directly. It is a prop of this component and must be treated as immutable..",
+  6,
+  22
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  9,
+  5,
+  "Do not mutate 'row' directly. It is an element of 'grid' and must be treated as immutable..",
+  9,
+  16
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  12,
+  3,
+  "Do not mutate 'next' directly. It is a shallow copy of 'props'; mutating nested values through it mutates 'props' in place..",
+  12,
+  21
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  15,
+  3,
+  "Do not mutate 'grid' directly. It is a state value returned from 'useState' and must be treated as immutable..",
+  15,
+  20
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  17,
+  24,
+  "This function may (indirectly) reassign or modify 'total' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  20,
+  4
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/immutability",
+  18,
+  5,
+  "This modifies 'total'.",
+  18,
+  12
+ ],
+ [
+  "immutability/02.tsx",
+  "react-x/set-state-in-render",
+  23,
+  3,
+  "Do not call the 'set' function 'setGrid' unconditionally during render. This will trigger an infinite render loop.",
+  23,
+  14
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  8,
+  13,
+  "Do not call 'Math.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  8,
+  26
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  9,
+  13,
+  "Do not call 'Date.now()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  9,
+  23
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  10,
+  13,
+  "Do not call 'new Date()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  10,
+  23
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  12,
+  13,
+  "Do not call 'random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  12,
+  21
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  13,
+  13,
+  "Do not call 'pick()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  13,
+  19
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  14,
+  13,
+  "Do not call 'now()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  14,
+  18
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  15,
+  13,
+  "Do not call 'window.Math.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  15,
+  33
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  17,
+  13,
+  "Do not call 'setTimeout(() => {}, 1)' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  17,
+  36
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  18,
+  13,
+  "Do not call 'new WebSocket('ws://x')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  18,
+  36
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  19,
+  13,
+  "Do not call 'crypto.randomUUID()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  19,
+  32
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  20,
+  13,
+  "Do not call 'window.localStorage.getItem('x')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  20,
+  45
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  21,
+  13,
+  "Do not call 'performance.now()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  21,
+  30
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  22,
+  13,
+  "Do not call 'W.fetch('x')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  22,
+  25
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  23,
+  13,
+  "Do not call 'globalThis.fetch('x')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  23,
+  34
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  25,
+  13,
+  "Do not call 'new ResizeObserver(() => {})' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  25,
+  41
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  26,
+  13,
+  "Do not call '(Math as any).random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  26,
+  35
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  27,
+  13,
+  "Do not call 'Math?.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  27,
+  27
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  29,
+  38,
+  "Do not call 'Math.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  29,
+  51
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  39,
+  10,
+  "Do not call 'Math.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  39,
+  23
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  46,
+  32,
+  "Do not call 'Math.random()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  46,
+  45
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  53,
   16,
-  79
+  "Do not call 'document.createElement('div')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  53,
+  45
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  55,
+  44,
+  "Do not call 'alert('x')' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  55,
+  54
+ ],
+ [
+  "purity/01.tsx",
+  "react-x/purity",
+  62,
+  14,
+  "Do not call 'chance()' during render. Components and hooks must be pure. Move this call into an event handler, effect, or state initializer.",
+  62,
+  22
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  10,
+  17,
+  "Cannot access refs during render.",
+  10,
+  28
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  11,
+  3,
+  "Cannot update ref during render.",
+  11,
+  14
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  16,
+  5,
+  "Ref is initialized more than once during render. Only a single 'if (ref.current == null)' initialization is allowed; move any additional initialization into an effect or event handler.",
+  16,
+  16
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  23,
+  22,
+  "Cannot access refs during render.",
+  23,
+  33
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  26,
+  19,
+  "Cannot access refs during render.",
+  26,
+  30
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  27,
+  17,
+  "Cannot access refs during render.",
+  27,
+  28
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  28,
+  15,
+  "Passing a ref to a function may read its value during render.",
+  28,
+  18
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  35,
+  8,
+  "Cannot access refs during render.",
+  35,
+  19
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  44,
+  3,
+  "Cannot update ref during render.",
+  44,
+  12
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  45,
+  9,
+  "Cannot update ref during render.",
+  45,
+  18
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  49,
+  10,
+  "Cannot access refs during render.",
+  49,
+  19
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  57,
+  8,
+  "Cannot access refs during render.",
+  57,
+  21
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  58,
+  8,
+  "Cannot access refs during render.",
+  58,
+  29
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  59,
+  15,
+  "Passing a ref to a function may read its value during render.",
+  59,
+  20
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  67,
+  21,
+  "Cannot access refs during render.",
+  67,
+  38
+ ],
+ [
+  "refs/01.tsx",
+  "react-x/refs",
+  70,
+  9,
+  "Passing a ref to a function may read its value during render.",
+  70,
+  18
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  5,
+  3,
+  "Do not call the 'set' function 'setN' unconditionally during render. This will trigger an infinite render loop.",
+  5,
+  10
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  21,
+  3,
+  "Do not call the 'set' function 'setC' unconditionally during render. This will trigger an infinite render loop.",
+  21,
+  14
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  27,
+  3,
+  "Do not call the 'set' function 's[1]' unconditionally during render. This will trigger an infinite render loop.",
+  27,
+  10
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  28,
+  3,
+  "Do not call the 'set' function 's.at(1)' unconditionally during render. This will trigger an infinite render loop.",
+  28,
+  13
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  30,
+  3,
+  "Do not call the 'set' function 'setX' unconditionally during render. This will trigger an infinite render loop.",
+  30,
+  10
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  38,
+  3,
+  "Do not call the 'set' function 'setV' unconditionally during render. This will trigger an infinite render loop.",
+  38,
+  10
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  45,
+  5,
+  "Do not call the 'set' function 'setP' unconditionally during render. This will trigger an infinite render loop.",
+  45,
+  12
+ ],
+ [
+  "set-state-in-render/01.tsx",
+  "react-x/set-state-in-render",
+  64,
+  3,
+  "Do not call the 'set' function 'setG' unconditionally during render. This will trigger an infinite render loop.",
+  64,
+  29
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  29,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  29,
+  15
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  31,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  31,
+  12
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  32,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  32,
+  12
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  33,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  33,
+  13
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  35,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  35,
+  13
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  36,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  36,
+  13
+ ],
+ [
+  "static-components/01.tsx",
+  "react-x/static-components",
+  44,
+  13,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  44,
+  14
  ]
 ]
