@@ -55,7 +55,6 @@
   "SpringUnvalidatedRedirectDetector",
   "SpringEntityLeakDetector",
   "CorsRegistryCORSDetector",
-  "PotentialValueTracker",
   "JstlExpressionWhiteLister",
   "ErrorMessageExposureDetector",
   "KotlinHardcodePasswordInMapDetector",

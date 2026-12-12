@@ -1182,14 +1182,15 @@ pattern is rebuilt from its documented meaning and from what SpotBugs reports on
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
-When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 17 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
+When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
 `NoteDirectlyRelevantTypeQualifiers`, `FunctionsThatMightBeMistakenForProcedures`, `BuildObligationPolicyDatabase`,
 `CalledMethods`, `BuildAccessMethodsDatabase`, `BuildStringPassthruGraph`, `ExplicitSerialization`,
 `NoteSuppressedWarnings`, `FindBugsSummaryStats`, `NoteAnnotationRetention`, `NoteJCIPAnnotation`, `Methods`,
-`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`, `ReflectiveClasses`) run while a reporting detector
-does and do not keep SpotBugs running on their own. `ReflectiveClasses` declares no pattern, and leaving it out
-changed no row on commons-lang, mybatis-3, jackson-databind or 163 lab fixtures (#2962).
+`NoteCheckReturnValueAnnotations`, `NoteNonnullReturnValues`, `ReflectiveClasses`, `PotentialValueTracker`) run while
+a reporting detector does and do not keep SpotBugs running on their own. `ReflectiveClasses` declares no pattern;
+leaving it and `PotentialValueTracker` out changed no row on commons-lang, mybatis-3, jackson-databind or 163 lab
+fixtures (#2962, #3086).
 
 Patterns nobody sees count as covered too, so a detector that reports only them is omitted with no visible change.
 `FILTERED_PATTERNS` are the patterns of `languages/java/gradle/security/exclude.xml`, which every run passes.
@@ -1909,7 +1910,9 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 
 `src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
 detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
-`IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961). Measured
+`IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
+`PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
+commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
