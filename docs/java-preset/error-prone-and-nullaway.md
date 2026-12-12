@@ -831,6 +831,18 @@ or benchmark is not, so test source sets compile with `-Xep:SystemOut:OFF` (`tes
 Known difference: Error Prone and PMD report both in any source they read; the maintainers decided in
 #3900 to drop false positives even where that departs from the original tool.
 
+## Known differences from Error Prone
+
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs
+from Error Prone. Each difference below has a fixture and a still-reported twin in
+`engine/tests/errorprone_false_positives.rs`.
+
+- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+  (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
+  and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
+  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
+  getter of another object returns a collection or a map, which loads a lazy collection.
+
 ## Checks spared in annotated classes
 
 `classExemptions` in `checks.json`; a unit test checks that this table lists exactly its checks.
