@@ -5,6 +5,7 @@ import globals from 'globals';
 import { RUNNER_NAMES, TEST_RUNNERS } from '../../test-runner/runners.mts';
 import { runnerVocabulary } from '../../test-runner/vocabulary/runner-vocabulary.mts';
 import { nodeTestPlugin } from './node-test-plugin.mts';
+import { vitestPlugin } from '../vitest/vitest-plugin.mts';
 
 export type RunnerLintConfig = {
   readonly plugins: Readonly<Record<string, ESLint.Plugin>>;
@@ -137,7 +138,7 @@ function withAssertions(runner: string, rules: Linter.RulesRecord): Linter.Rules
 
 function vitestConfig(): RunnerParts {
   return {
-    plugins: vitest.configs.recommended.plugins,
+    plugins: { ...vitest.configs.recommended.plugins, vitest: vitestPlugin },
     globals: vitest.configs.env.languageOptions.globals,
     settings: {},
     rules: {
