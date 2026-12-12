@@ -35,7 +35,7 @@ export const SIZE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Split the file by responsibility and put new code in a new file.',
   ],
   'line-length-limit': [
-    'A line longer than the limit, except imports, URLs and the text of string literals.',
+    'A line longer than the limit, except imports, URLs, the text of string literals, the leading comment block (a license header), lint and formatter directive comments and files with a generated-file header.',
     'Long lines are hard to review in a diff and hide complexity.',
     'Break the line up or extract a named value; a formatter wraps what it can.',
   ],
