@@ -94,7 +94,7 @@
   "xpath": "",
   "port": "net.sourceforge.pmd.lang.java.rule.errorprone.DetachedTestCaseRule",
   "message": "Probable detached JUnit test case.",
-  "suppress": "",
+  "suppress": "\n.[starts-with(@Name, 'test')]\n  [ancestor::ClassDeclaration[1][pmd-java:typeIs('junit.framework.TestCase')\n                                 or ExtendsList/ClassType[@SimpleName = 'TestCase']]]\n| .[let $name := string(@Name), $method := .\n    return exists(ancestor::ClassBody[1]//MethodCall[@MethodName = $name]\n                    [*[1][self::ArgumentList[@Size = 0] or self::ThisExpression]][ArgumentList/@Size = 0]\n                    [not(ancestor::MethodDeclaration[1] is $method)])]\n",
   "properties": {},
   "include": [],
   "exclude": []
