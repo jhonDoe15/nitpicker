@@ -32,6 +32,7 @@ import {
   projectTypeScript,
 } from '../typecheck/typescript-program.mts';
 import { withAssetImportHint } from '../typecheck/asset-import-hint.mts';
+import { withoutDependentDiagnostics } from '../typecheck/dependent-diagnostics.mts';
 import { configuredCompiler } from '../typed-engine/compiler-binary.mts';
 import {
   type ProgramFileLists,
@@ -158,7 +159,7 @@ async function reportedDiagnostics(run: TypecheckRun): Promise<TypeScript.Diagno
     });
     const contextOnly = contextOnlyFor({ roots, files, targetPath, projectRoot, layout, ts });
     const filter = diagnosticFilter(contextOnly, projectRoot, layout);
-    return diagnostics
+    return withoutDependentDiagnostics(diagnostics)
       .map((diagnostic) => withProjectConfigFile(diagnostic, targetPath, options))
       .filter((diagnostic) => isReportedDiagnostic(diagnostic, filter));
   } finally {
