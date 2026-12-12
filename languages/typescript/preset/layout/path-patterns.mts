@@ -10,6 +10,8 @@ import type {
 } from './layout-types.mts';
 
 const TEST_SUPPORT_DIRECTORY = 'test-support';
+export const TEST_NAME_SUFFIXES = ['test', 'spec'];
+export const SOURCE_TEST_DIRECTORIES = ['__tests__', '__mocks__'];
 
 export function filePatterns({
   sourceRoots,
@@ -23,8 +25,8 @@ export function filePatterns({
   const testPattern = new RegExp(
     [
       `^(?:${testAlternatives})/`,
-      `^(?:${sourcePrefixes}).*\\.(?:test|spec)\\.${suffix}`,
-      `^(?:${sourcePrefixes})(?:.*/)?__tests__/`,
+      `^(?:${sourcePrefixes}).*\\.(?:${TEST_NAME_SUFFIXES.join('|')})\\.${suffix}`,
+      `^(?:${sourcePrefixes})(?:.*/)?(?:${SOURCE_TEST_DIRECTORIES.join('|')})/`,
       ...(colocatedTests ? [`^(?:${sourcePrefixes})(?:.*/)?${TEST_SUPPORT_DIRECTORY}/`] : []),
     ]
       .map((pattern) => `(?:${pattern})`)
@@ -63,12 +65,16 @@ export function globsFor({
     sourceGlobs: sourceRoots.map((root) => underRoot(root, `**/*.${extensionGlob}`)),
     testGlobs: [
       ...testRoots.map((root) => underRoot(root, `**/*.${extensionGlob}`)),
-      ...sourceRoots.map((root) => underRoot(root, `**/*.{test,spec}.${extensionGlob}`)),
+      ...sourceRoots.map((root) =>
+        underRoot(root, `**/*.{${TEST_NAME_SUFFIXES.join(',')}}.${extensionGlob}`),
+      ),
       ...sourceRootGlobs(sourceRoots, testFiles),
     ],
     runnerSourceTestGlobs: sourceRootGlobs(sourceRoots, testFiles),
     runnableTestGlobs: rootScopedGlobs([...sourceRoots, ...testRoots], testFiles.include),
-    sourceTestDirectoryGlobs: sourceRoots.map((root) => underRoot(root, '**/__tests__/**')),
+    sourceTestDirectoryGlobs: sourceRoots.flatMap((root) =>
+      SOURCE_TEST_DIRECTORIES.map((folder) => underRoot(root, `**/${folder}/**`)),
+    ),
     unitTestGlobs: unitTestGlobsFor({ sourceRoots, testRoots, javascript, extensionGlob }),
     graphRoots: [...sourceRoots, ...testRoots],
     graphIncludeOnly: graphIncludeOnly([...sourceRoots, ...testRoots]),

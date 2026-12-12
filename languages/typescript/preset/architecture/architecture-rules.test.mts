@@ -9,7 +9,7 @@ import productionConfig from '../defaults/dependency-cruiser.config.mts';
 
 const TEST_PATHS = [
   '^(?:test|tests|__tests__|e2e)/',
-  '(?:^|/)(?:src)/.*/__tests__/',
+  '(?:^|/)(?:src)/.*/(?:__tests__|__mocks__)/',
   '(?:^|/)(?:src)/.*\\.(?:test|spec)\\.',
 ];
 const PRODUCTION_SOURCE = { path: '(?:^|/)(?:src)/', pathNot: TEST_PATHS };
