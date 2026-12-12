@@ -268,3 +268,72 @@ fn path_and_url_sinks_report_only_values_from_request_input() {
     found.extend(lines("URLCONNECTION_SSRF_FD", &files));
     assert_eq!(found, at("Paths.java", &[22, 30, 26]));
 }
+
+const EXPOSED: &str = "package e;
+
+import java.util.Date;
+import java.util.List;
+
+public class Exposed {
+  public interface Session { void setAttribute(String key, Object value); }
+
+  public static class Batch {
+    private int size;
+    public void setSize(int size) { this.size = size; }
+  }
+
+  public static class Point {
+    private int x;
+    public Point(Point other) { this.x = other.x; }
+    public void setX(int x) { this.x = x; }
+  }
+
+  private final Batch batch = new Batch();
+  private final Session session;
+  private final Point point;
+  private final Date date;
+  private final List<String> names;
+  private final int[] data;
+
+  public Exposed(Session session, Point point, Date date, List<String> names, int[] data) {
+    this.session = session;
+    this.point = point;
+    this.date = date;
+    this.names = names;
+    this.data = data;
+  }
+
+  public Batch getBatch() { return batch; }
+  public Session session() { return session; }
+  public Point point() { return point; }
+  public Date date() { return date; }
+  public List<String> names() { return names; }
+  public int[] data() { return data; }
+}
+";
+
+const BAG: &str = "package e;
+
+public class Holder {
+  public static class Bag extends java.util.ArrayList<String> {}
+  private final Bag bag = new Bag();
+  public Bag bag() { return bag; }
+}
+";
+
+#[test]
+fn exposure_patterns_report_only_values_the_caller_could_copy() {
+    assert_eq!(lines("EI_EXPOSE_REP", &[("e/Holder.java", BAG)]), at("Holder.java", &[6]));
+    let files = [("e/Exposed.java", EXPOSED)];
+    assert_eq!(lines("EI_EXPOSE_REP2", &files), at("Exposed.java", &[29, 30, 31, 32]));
+    let returned: Vec<(String, u64)> = lines("EI_EXPOSE_REP", &files).into_iter().filter(|row| row.1 > 34).collect();
+    assert_eq!(returned, at("Exposed.java", &[37, 38, 39, 40]));
+}
+
+/// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
+#[test]
+fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
+    assert_eq!(lines_with("CT_CONSTRUCTOR_THROW", &[("e/Cache.java", CONSTRUCTORS)], &["--spotbugs-exact"]), at("Cache.java", &[8]));
+    let exact = lines_with("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)], &["--spotbugs-exact"]);
+    assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
+}

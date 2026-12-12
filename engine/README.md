@@ -1203,6 +1203,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   (a request parameter, header, cookie or body, and the other sources it lists); FindSecBugs reports a value of
   unknown origin (a parameter, field or configuration value) at medium priority too. A string joined with `+` from
   such input stays input, where FindSecBugs takes it for unknown.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `MS_EXPOSE_REP` (#3781): only a value the caller could copy counts as
+  mutable: arrays, JDK classes with setters and the JDK's collections and maps (not throwables, threads, futures,
+  executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
+  outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()` or `copyOf`). Services, entities and nested configuration
+  beans are shared on purpose.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 16 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
