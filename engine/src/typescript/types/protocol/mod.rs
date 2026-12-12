@@ -20,6 +20,17 @@ pub struct References {
 }
 
 impl References {
+    /// Forgets every symbol and file learnt so far: their numbers belong to the snapshot they came from.
+    pub fn forget(&mut self) {
+        *self = References::default();
+    }
+
+    /// How many symbols and parsed files are remembered.
+    #[cfg(test)]
+    pub fn remembered(&self) -> usize {
+        self.symbols.len() + self.owners.len() + self.files.len()
+    }
+
     /// Learns the references in an answer and puts the engine's numbers in their place: a whole symbol gets
     /// its number as `id`, a short one becomes its number.
     pub fn read(&mut self, answer: &mut Value) {

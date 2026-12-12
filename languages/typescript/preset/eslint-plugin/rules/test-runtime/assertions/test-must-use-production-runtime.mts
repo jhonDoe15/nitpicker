@@ -12,6 +12,7 @@ import { isBrowserEndToEndTest } from '../../analysis/test-code-analysis.mts';
 import { perLayout, readLayout } from '../../typed/policy-views.mts';
 import { escapeRegExp } from '../../../../../../../shared/paths/glob.mts';
 import { RUNNER_OPTION_PROPERTY, vocabularyOf } from '../../runner-apis/runner-option.mts';
+import { resolvesToPackageProduction } from './production-targets/package-production.mts';
 
 type Options = readonly [{ readonly exemptPattern?: string; readonly runner?: string }?];
 type Context = Readonly<TSESLint.RuleContext<'missingRuntime', Options>>;
@@ -106,6 +107,9 @@ function isProductionModule(filename: string, source: string): boolean {
     sourceRoot !== undefined &&
     readLayout().isSourceFile(source.slice(source.indexOf(`${sourceRoot}/`)))
   ) {
+    return true;
+  }
+  if (resolvesToPackageProduction(filename, source)) {
     return true;
   }
   const resolved = (

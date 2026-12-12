@@ -776,5 +776,7 @@
 ["taint_xss_splitting/p/Xss.java", 79, 2],
 ["taint_xss_splitting/p/Xss.java", 90, 1],
 ["taint_web/p/W.java", 38, 2],
-["taint_web/p/W.java", 46, 2]
+["taint_web/p/W.java", 46, 2],
+["taint_release8/p/R.java", 21, 2],
+["taint_release8/v/V4.java", 5, 2]
 ]
