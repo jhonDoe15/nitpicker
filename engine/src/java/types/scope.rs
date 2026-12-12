@@ -622,6 +622,12 @@ impl<'a> Resolver<'a> {
         text.unwrap_or_default()
     }
 
+    /// `NULLABLE_VARARGS` when the array of the variable arity parameter may be null.
+    fn open_varargs(&self, member: Node) -> u32 {
+        let last = member.child_by_field_name("parameters").map(children).unwrap_or_default().into_iter().rfind(|part| part.is_named() && !part.kind().ends_with("comment"));
+        if last.is_some_and(|last| super::super::helpers::spread_marked_nullable(self.file, last)) { super::model::flag::NULLABLE_VARARGS } else { 0 }
+    }
+
     fn nullable_parameters(&self, member: Node) -> u64 {
         let list = member.child_by_field_name("parameters").map(children).unwrap_or_default();
         let listed = list.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter"));
@@ -1340,7 +1346,7 @@ impl<'a> Resolver<'a> {
                         names: self.parameter_names(member),
                         contract: self.contract(member),
                         starts: self.starts(member),
-                        flags: bits(member) | if member.field("body").is_none() && info.is_interface { super::model::flag::ABSTRACT } else { 0 },
+                        flags: bits(member) | self.open_varargs(member) | if member.field("body").is_none() && info.is_interface { super::model::flag::ABSTRACT } else { 0 },
                         throws: self.thrown(member),
                         detail: self.detail(member, info.is_interface),
                     });
@@ -1352,7 +1358,7 @@ impl<'a> Resolver<'a> {
                         varargs,
                         throws: self.thrown(member),
                         names: self.parameter_names(member),
-                        flags: bits(member) | if has(member, "private") { super::model::flag::PRIVATE } else { 0 },
+                        flags: bits(member) | self.open_varargs(member) | if has(member, "private") { super::model::flag::PRIVATE } else { 0 },
                         detail: self.detail(member, false),
                         shown: self.shown_parameters(member),
                         nullable_parameters: self.nullable_parameters(member),

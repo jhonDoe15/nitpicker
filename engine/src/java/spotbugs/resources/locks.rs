@@ -139,7 +139,7 @@ pub fn unreleased(context: &Context) {
         if super::method_name(&label).to_lowercase().contains("lock") {
             continue;
         }
-        let graph = cfg::build_with(context.file, body, &|_| false, true);
+        let graph = cfg::build_with(context.file, body, &|_| Vec::new(), true);
         let found = leaks(context, &graph, &Locks);
         if !found.closes {
             continue;
