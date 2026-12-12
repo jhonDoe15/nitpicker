@@ -1,13 +1,16 @@
 //! Runs the engine's ports of the eslint-plugin-jsx-a11y-x rules on fixtures and compares the findings with what the
 //! plugin reported for the same files with the React preset's options. The expected file comes from
 //! `parity/jsx-a11y-expected.mts <list> <out> <the rules>` run on the fixtures; a file the plugin throws on is one
-//! where the engine hands the throwing rules back with a `_HandBack` row.
+//! where the engine hands the throwing rules back with a `_HandBack` row. `typescript-jsx-a11y-differences.json` lists
+//! the plugin's rows the engine leaves out on purpose: the known differences of `docs/typescript-strict-preset/react.md`,
+//! each with a `differences-*.tsx` fixture that keeps the reported twin.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
 const FILES: [&str; 6] = ["aria.tsx", "content.tsx", "forms.tsx", "handback.tsx", "interactions.tsx", "tabbing.tsx"];
+const DIFFERENCES: [&str; 1] = ["differences-cells.tsx"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
@@ -48,19 +51,32 @@ fn engine_rows(files: &[&str]) -> Vec<Row> {
     serde_json::from_slice(&output.stdout).expect("json")
 }
 
-fn expected() -> Vec<Row> {
-    let file = root().join("tests/expected/typescript-jsx-a11y.json");
+fn read(name: &str) -> Vec<Row> {
+    let file = root().join("tests/expected").join(name);
     serde_json::from_str(&std::fs::read_to_string(file).expect("rows")).expect("json")
+}
+
+/// The plugin's rows without the ones the engine leaves out on purpose.
+fn expected() -> Vec<Row> {
+    let left_out = read("typescript-jsx-a11y-differences.json");
+    read("typescript-jsx-a11y.json").into_iter().filter(|row| !left_out.contains(row)).collect()
 }
 
 #[test]
 fn jsx_a11y_rules_match_the_plugin() {
     assert_eq!(rules().len(), 35);
-    let (engine, left) = split(engine_rows(&FILES));
+    let files: Vec<&str> = FILES.iter().chain(DIFFERENCES.iter()).copied().collect();
+    let (engine, left) = split(engine_rows(&files));
     let (plugin, thrown) = split(expected());
     assert_eq!(engine, plugin);
     assert_eq!(left, ["handback.tsx"]);
     assert_eq!(thrown, ["handback.tsx"]);
+}
+
+#[test]
+fn every_left_out_row_is_one_the_plugin_reports() {
+    let plugin = read("typescript-jsx-a11y.json");
+    assert!(read("typescript-jsx-a11y-differences.json").iter().all(|row| plugin.contains(row)));
 }
 
 #[test]

@@ -2961,6 +2961,24 @@
   45
  ],
  [
+  "differences-cells.tsx",
+  "jsx-a11y/control-has-associated-label",
+  3,
+  1,
+  "A control must be associated with a text label.",
+  3,
+  23
+ ],
+ [
+  "differences-cells.tsx",
+  "jsx-a11y/control-has-associated-label",
+  4,
+  1,
+  "A control must be associated with a text label.",
+  4,
+  7
+ ],
+ [
   "forms.tsx",
   "jsx-a11y/autocomplete-valid",
   23,
@@ -4459,15 +4477,6 @@
   1,
   "A control must be associated with a text label.",
   114,
-  23
- ],
- [
-  "interactions.tsx",
-  "jsx-a11y/control-has-associated-label",
-  120,
-  1,
-  "A control must be associated with a text label.",
-  120,
   23
  ],
  [
