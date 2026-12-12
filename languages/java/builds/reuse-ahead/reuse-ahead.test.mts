@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import {
   jvmReuseAhead,
   launchReuseProcess,
   startReuseAhead,
+  stopReuseAhead,
   takeReuseAhead,
 } from './reuse-ahead.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
@@ -119,6 +120,30 @@ describe('reuse facts computed ahead in a child process', () => {
     expect(
       takeReuseAhead(reuseRequest(root, { projects: SINGLE_PROJECT, kotlin: true, policy: {} })),
     ).toBeUndefined();
+  });
+
+  it('removes the folder of a child that already exited without killing it', async () => {
+    stopReuseAhead();
+    const folders: string[] = [];
+    const children: ChildProcess[] = [];
+    startReuseAhead(requestFor(reuseProject()), (folder) => {
+      folders.push(folder);
+      const child = spawn(process.execPath, ['--eval', ''], { stdio: 'ignore' });
+      children.push(child);
+      return child;
+    });
+    await vi.waitFor(() => {
+      expect(children[0]?.exitCode).toBe(0);
+    });
+    const kill = vi.spyOn(ChildProcess.prototype, 'kill');
+
+    stopReuseAhead();
+
+    expect({ killed: kill.mock.calls.length, folder: existsSync(folders[0] ?? '') }).toEqual({
+      killed: 0,
+      folder: false,
+    });
+    kill.mockRestore();
   });
 });
 
