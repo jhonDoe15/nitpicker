@@ -33,6 +33,18 @@ describe('the vitest rules on the engine', () => {
     expect(vitestRulesOnEngine([preset])).toEqual([EXPECT_EXPECT, VALID_EXPECT, TITLES]);
   });
 
+  it('runs a rule on the engine whatever severity a group gives it', () => {
+    const groups = [
+      { rules: { [EXPECT_EXPECT]: ['warn', { additionalTestBlockFunctions: ['each'] }] } },
+      { rules: { [VALID_EXPECT]: ['error'], [TITLES]: 1 } },
+    ];
+    expect(vitestRulesOnEngine(groups)).toEqual([EXPECT_EXPECT, VALID_EXPECT, TITLES]);
+    expect(vitestSettings(groups[1] ?? { rules: {} }, new Set([VALID_EXPECT, TITLES]))).toEqual([
+      'vitest/valid-expect.options=[]',
+      'vitest/no-identical-title.options=[]',
+    ]);
+  });
+
   it('leaves a rule to the plugin when a group gives options the port does not read', () => {
     const odd = [
       { rules: { [EXPECT_EXPECT]: ['error', { assertFunctionNames: ['expect(foo)'] }] } },
@@ -44,9 +56,9 @@ describe('the vitest rules on the engine', () => {
     for (const group of odd) {
       expect(vitestRulesOnEngine([group])).toEqual([]);
     }
-    expect(vitestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd[4] ?? { rules: {} }])).toEqual(
-      [],
-    );
+    expect(
+      vitestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd[4] ?? { rules: {} }]),
+    ).toEqual([]);
   });
 
   it('leaves the rules to the plugin in a group that sets the plugin settings', () => {

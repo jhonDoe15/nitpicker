@@ -20,7 +20,8 @@ const OFF = new Set<unknown>(['off', 0]);
 
 function isNameList(value: unknown): boolean {
   return (
-    Array.isArray(value) && value.every((name) => typeof name === 'string' && SIMPLE_NAME.test(name))
+    Array.isArray(value) &&
+    value.every((name) => typeof name === 'string' && SIMPLE_NAME.test(name))
   );
 }
 
@@ -93,6 +94,9 @@ export function vitestRulesOnEngine(groups: readonly Group[]): string[] {
 /** The options of each chosen vitest rule a group turns on; a file without the line does not run the rule. */
 export function vitestSettings(group: Group, chosen: ReadonlySet<string>): string[] {
   return Object.entries(group.rules)
-    .filter(([ruleId, setting]) => chosen.has(ruleId) && ENGINE_VITEST_RULES.has(ruleId) && !OFF.has(severityOf(setting)))
+    .filter(
+      ([ruleId, setting]) =>
+        chosen.has(ruleId) && ENGINE_VITEST_RULES.has(ruleId) && !OFF.has(severityOf(setting)),
+    )
     .map(([ruleId, setting]) => `${ruleId}.options=${JSON.stringify(listOf(optionsOf(setting)))}`);
 }
