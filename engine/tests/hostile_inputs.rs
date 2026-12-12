@@ -31,8 +31,6 @@ const START: &[(&str, usize, usize)] = &[
 /// crashes and output, until the issue is fixed.
 const KNOWN_SLOW: &[(&str, &str, u32)] = &[
     ("java", "mixed chain", 3408),
-    ("java", "methods", 3135),
-    ("java", "big file", 3135),
 ];
 
 /// Time at four times the size may be at most eight times the time at the start, plus this much for start-up noise.

@@ -12,7 +12,35 @@ pub const TYPE_SCOPES: &[&str] = &[
     "object_creation_expression",
 ];
 
+/// The node kinds tree-sitter-java's grammar lets hold a `modifiers` child, and `ERROR`, which may hold anything.
+const WITH_MODIFIERS: &[&str] = &[
+    "annotation_type_declaration",
+    "annotation_type_element_declaration",
+    "catch_formal_parameter",
+    "class_declaration",
+    "compact_constructor_declaration",
+    "constant_declaration",
+    "constructor_declaration",
+    "enhanced_for_statement",
+    "enum_constant",
+    "enum_declaration",
+    "field_declaration",
+    "formal_parameter",
+    "interface_declaration",
+    "local_variable_declaration",
+    "method_declaration",
+    "record_declaration",
+    "resource",
+    "spread_parameter",
+    "ERROR",
+];
+
+/// The `modifiers` child of a declaration. Other nodes, such as a class body or a block, are not read child by child,
+/// so a walk up from a node through a class with thousands of members stays linear.
 pub fn modifiers<'t>(declaration: Node<'t>) -> Option<Node<'t>> {
+    if !WITH_MODIFIERS.contains(&declaration.kind()) {
+        return None;
+    }
     children(declaration).into_iter().find(|child| child.kind() == "modifiers")
 }
 
