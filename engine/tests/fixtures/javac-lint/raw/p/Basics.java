@@ -36,7 +36,6 @@ public class Basics {
         Object cast = (List) first;
         boolean plain = first instanceof List;
         Class<?> literal = List.class;
-        java.util.function.Supplier<?> supplier = ArrayList::new;
         List<String> none = List.of();
         List<List> call = Collections.<List>emptyList();
         BiFunction<List, List, List> fn = (List a, List b) -> a;

@@ -6,7 +6,7 @@ import { optionalText } from '../../../../shared/values/readers.mts';
 import { languageLevel, lintCompatible, lintCompiler } from './javac-options.mts';
 
 const VERSIONED_MODULE_INFO = /^META-INF\/versions\/\d+\/module-info\.class$/u;
-const MAIN_CATEGORIES = '-Xlint:rawtypes,unchecked,deprecation,removal,cast';
+export const MAIN_CATEGORIES = '-Xlint:rawtypes,unchecked,deprecation,removal,cast';
 export const TEST_CATEGORIES = '-Xlint:rawtypes,unchecked,removal,cast';
 const LINT_FLAGS = [
   '-Xmaxwarns',
