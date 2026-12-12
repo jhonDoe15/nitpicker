@@ -105,6 +105,7 @@ return .[
     <exclude name="UnitTestShouldIncludeAssert"/>
     <exclude name="UnitTestShouldUseTestAnnotation"/>
     <exclude name="UnusedFormalParameter"/>
+    <exclude name="UnusedLocalVariable"/>
     <exclude name="LooseCoupling"/>
   </rule>
   <rule ref="category/java/bestpractices.xml/LooseCoupling">
@@ -130,6 +131,12 @@ let $jdk := ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.Vector', 
 return .[not(some $type in $jdk satisfies pmd-java:typeIsExactly($type))]
 ]]></value>
       </property>
+    </properties>
+  </rule>
+  <rule ref="category/java/bestpractices.xml/UnusedLocalVariable">
+    <properties>
+      <!-- A try-with-resources variable kept only for its close() cannot be removed. -->
+      <property name="violationSuppressXPath" value=".[parent::VariableDeclarator/parent::LocalVariableDeclaration/parent::Resource]"/>
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/UnusedFormalParameter">
