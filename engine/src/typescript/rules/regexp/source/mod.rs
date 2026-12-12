@@ -94,6 +94,13 @@ impl<'v> Source<'v> {
         self.segments.iter().filter_map(|segment| owned_literal(segment.node)).collect()
     }
 
+    /// Whether `getReplaceRange` finds the range in the file: it lies in one segment written as a literal.
+    pub fn replaceable(&self, text: &str, start: u32, end: u32) -> bool {
+        let overlapping: Vec<&Segment> =
+            self.segments.iter().filter(|segment| segment.start < end && start < segment.end).collect();
+        matches!(overlapping.as_slice(), [segment] if replace_range(text, segment, start, end).is_some())
+    }
+
     /// `getAstRange`, as places in `text`, the file.
     pub fn range(&self, text: &str, start: u32, end: u32) -> (Place, Place) {
         let overlapping: Vec<&Segment> = self.segments.iter().filter(|segment| segment.start < end && start < segment.end).collect();

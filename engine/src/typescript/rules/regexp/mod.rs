@@ -18,7 +18,7 @@ use source::Source;
 use source::calls::{Globals, regexp_calls};
 use source::values::{dereference_owned, is_regex_literal, string_if_constant};
 
-pub const RULES: [&str; 34] = [
+pub const RULES: [&str; 35] = [
     "regexp/confusing-quantifier",
     "regexp/no-contradiction-with-assertion",
     "regexp/no-dupe-characters-character-class",
@@ -34,6 +34,7 @@ pub const RULES: [&str; 34] = [
     "regexp/no-obscure-range",
     "regexp/no-optional-assertion",
     "regexp/no-potentially-useless-backreference",
+    "regexp/no-super-linear-backtracking",
     "regexp/no-trivially-nested-assertion",
     "regexp/no-trivially-nested-quantifier",
     "regexp/no-useless-assertions",
