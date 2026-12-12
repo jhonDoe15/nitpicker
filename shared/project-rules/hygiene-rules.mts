@@ -62,14 +62,14 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: HYGIENE_RULE_IDS.committedPrivateKey,
     check: REPOSITORY_HYGIENE,
     limit:
-      'a committed private key: a key file, or any text file holding a private-key block with key material (the marker text alone is not one)',
+      'a committed private key: a key file, or any text file holding a private-key block with key material (the marker text alone is not one), outside test and fixture folders',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
     id: HYGIENE_RULE_IDS.committedBinary,
     check: REPOSITORY_HYGIENE,
     limit:
-      'a committed archive or compiled binary (`gradle-wrapper.jar` and a tarball that a package.json dependency spec names are allowed)',
+      'a committed archive or compiled binary (`gradle-wrapper.jar` and a tarball that a package.json dependency spec names are allowed), outside test and fixture folders',
     enforcedBy: EVERY_LANGUAGE,
   },
   {
@@ -110,7 +110,7 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: HYGIENE_RULE_IDS.foreignKeyIndex,
     check: REPOSITORY_HYGIENE,
     limit:
-      'a foreign key that a migration adds, or a Prisma relation, with no index that starts with its columns, unless the project uses MySQL or MariaDB (which index foreign keys themselves)',
+      'a foreign key that a migration adds (and no later migration drops), or a Prisma relation, with no index that starts with its columns, unless the project uses MySQL or MariaDB (which index foreign keys themselves)',
     enforcedBy: EVERY_LANGUAGE,
   },
   {

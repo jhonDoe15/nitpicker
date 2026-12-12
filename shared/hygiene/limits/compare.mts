@@ -1,4 +1,5 @@
 import { combineBounds } from './validators/bounds.mts';
+import { boundIn } from './request-bound.mts';
 import { appendAll } from '../../lists/lists.mts';
 import type { AnyBounds, ColumnFact, CombinedBounds, Difference, Fact } from './fact-types.mts';
 
@@ -55,7 +56,6 @@ export function analyse(
   const explicit = group.filter((fact) => fact.kind === 'validation');
   const specs = group.filter((fact) => fact.kind === 'spec');
   const effective = generated ? [...explicit, ...specs] : explicit;
-  const entities = new Set(group.flatMap((fact) => fact.entities));
   return {
     column: smallestBy(columns, (fact) => fact.width),
     explicit,
@@ -66,7 +66,11 @@ export function analyse(
       effective.filter((fact) => fact.bounds.max !== undefined),
       (fact) => fact.bounds.max ?? Number.POSITIVE_INFINITY,
     ),
-    bound: [...entities].some((entity) => bound.has(entity)),
+    bound: boundIn(
+      bound,
+      [...new Set(group.flatMap((fact) => fact.entities))],
+      group.map((fact) => fact.file),
+    ),
   };
 }
 
