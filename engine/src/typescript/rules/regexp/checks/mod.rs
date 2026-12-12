@@ -2,6 +2,7 @@
 mod assertions;
 mod class_sets;
 pub mod classes;
+mod disjunctions;
 mod groups;
 mod look;
 mod quantifiers;
@@ -21,4 +22,5 @@ pub fn check(run: &mut Run) {
     quantity::check(run);
     class_sets::check(run);
     usage::check_pattern(run);
+    disjunctions::check(run);
 }

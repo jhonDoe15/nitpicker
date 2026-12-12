@@ -18,10 +18,11 @@ use source::Source;
 use source::calls::{Globals, regexp_calls};
 use source::values::{dereference_owned, is_regex_literal, string_if_constant};
 
-pub const RULES: [&str; 34] = [
+pub const RULES: [&str; 35] = [
     "regexp/confusing-quantifier",
     "regexp/no-contradiction-with-assertion",
     "regexp/no-dupe-characters-character-class",
+    "regexp/no-dupe-disjunctions",
     "regexp/no-empty-alternative",
     "regexp/no-empty-capturing-group",
     "regexp/no-empty-group",

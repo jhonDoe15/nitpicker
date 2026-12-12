@@ -303,6 +303,7 @@ react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-ren
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-contradiction-with-assertion	eslint/regexp/no-contradiction-with-assertion	Disallow elements that contradict assertions.
 regexp/no-dupe-characters-character-class	eslint/regexp/no-dupe-characters-character-class	Disallow duplicate characters in the RegExp character class.
+regexp/no-dupe-disjunctions	eslint/regexp/no-dupe-disjunctions	Disallow duplicate disjunctions.
 regexp/no-empty-alternative	eslint/regexp/no-empty-alternative	Disallow alternatives without elements.
 regexp/no-empty-capturing-group	eslint/regexp/no-empty-capturing-group	disallow capturing group that captures empty.
 regexp/no-empty-group	eslint/regexp/no-empty-group	Disallow empty group.
