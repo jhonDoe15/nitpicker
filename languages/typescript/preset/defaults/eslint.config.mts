@@ -18,6 +18,7 @@ import {
   fileNameRuleOptions,
   i18nRuleIds,
   i18nScopeConfigFor,
+  literalGlob,
   isI18nProject,
   isNestProject,
   isReactProject,
@@ -91,12 +92,18 @@ const vitestTypeTestEntries: Entry[] = [
   { files: VITEST_TYPE_TEST_FILES, rules: { 'vitest/expect-expect': 'off' } },
 ];
 
+const endToEndFiles = [
+  ...layout.endToEndGlobs,
+  ...policy.playwrightFiles
+    .filter((file) => layout.isSourceFile(file) || layout.isTestFile(file))
+    .map(literalGlob),
+];
 const endToEndEntries: Entry[] =
-  layout.endToEndGlobs.length === 0
+  endToEndFiles.length === 0
     ? []
     : [
         {
-          files: [...layout.endToEndGlobs],
+          files: endToEndFiles,
           rules: {
             'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
           },

@@ -46,5 +46,6 @@ export type PresetPolicy = {
   readonly conventionPins: Readonly<Record<string, unknown>>;
   readonly frameworks: { readonly defaultExports: readonly string[] };
   readonly exceptions: readonly ExceptionRule[];
+  readonly playwrightFiles: readonly string[];
   readonly tools: { readonly eslint?: { readonly precedence?: string[] } | undefined };
 };
