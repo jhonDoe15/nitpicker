@@ -9,6 +9,7 @@ import { type Pass, mergedPassResults } from './pass-directives.mts';
 import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
 import type { ReplayHook } from './replay/replay-pass.mts';
+import { type FanOut, stepFanOut } from '../../../../../shared/processes/memory/leased-fan-out.mts';
 
 export type LintTiming = {
   readonly environment: Environment;
@@ -29,6 +30,7 @@ const GIB = 1024 ** 3;
 const MEMORY_PER_SLICE = 1.5 * GIB;
 const LINT_MEMORY_PERCENT = 75;
 const PROGRAM_BYTES_PER_FILE = 0.75 * 1024 ** 2;
+const MEGABYTES_PER_SLICE = MEMORY_PER_SLICE / 1024 ** 2;
 
 function machineMemory(): number {
   const constrained = process.constrainedMemory();
@@ -77,16 +79,25 @@ function valuesOrFirstFailure<Value>(outcomes: readonly PromiseSettledResult<Val
   });
 }
 
+type Lanes = { readonly spawnReport: ReportSpawner; readonly fanOut: FanOut };
+
 async function lintConfig(
   run: StageRun,
   config: StageConfig,
-  spawnReport: ReportSpawner,
+  { spawnReport, fanOut }: Lanes,
 ): Promise<Pass> {
   const lintFiles = stageLinter(run, config, spawnReport);
   const reports = await Promise.allSettled(
     config.typeAware
-      ? [lintInPrograms({ ...run, files: config.files, compiler: nativeCompilerPath() }, lintFiles)]
-      : fileSlices(config.files).map(lintFiles),
+      ? [
+          fanOut(() =>
+            lintInPrograms(
+              { ...run, files: config.files, compiler: nativeCompilerPath() },
+              lintFiles,
+            ),
+          ),
+        ]
+      : fileSlices(config.files).map((slice) => fanOut(() => lintFiles(slice))),
   );
   const results = valuesOrFirstFailure(reports).flat();
   const { replay } = run;
@@ -99,21 +110,21 @@ async function lintConfig(
 async function lintBeside(
   run: StageRun,
   configs: readonly StageConfig[],
-  spawnReport: ReportSpawner,
+  lanes: Lanes,
 ): Promise<Pass[]> {
   return valuesOrFirstFailure(
-    await Promise.allSettled(configs.map((config) => lintConfig(run, config, spawnReport))),
+    await Promise.allSettled(configs.map((config) => lintConfig(run, config, lanes))),
   );
 }
 
 async function lintInTurn(
   run: StageRun,
   configs: readonly StageConfig[],
-  spawnReport: ReportSpawner,
+  lanes: Lanes,
 ): Promise<Pass[]> {
   const passes: Pass[] = [];
   for (const config of configs) {
-    passes.push(await lintConfig(run, config, spawnReport));
+    passes.push(await lintConfig(run, config, lanes));
   }
   return passes;
 }
@@ -123,21 +134,29 @@ async function lintInTurn(
  * type-aware config starts beside the plain one instead of after it, so the wall time is
  * the longest pass rather than the sum; each config keeps its own slice count, so the
  * number of processes per config does not change. Otherwise the configs run one by one.
+ * Under the analyzer scheduler, every oxlint process past the first takes its memory from the
+ * run's ledger before it starts, so the processes start only as fast as memory frees up.
  * Every pass is awaited before a failure is thrown, so no process outlives the call.
  */
 export async function lintConfigs({
   configs,
   memory = machineMemory(),
   spawnReport = spawnJsonAsync,
+  fanOut,
   ...run
 }: StageRun & {
   readonly configs: readonly StageConfig[];
   readonly memory?: number;
   readonly spawnReport?: ReportSpawner | undefined;
+  readonly fanOut?: FanOut | undefined;
 }): Promise<LintResult[]> {
   const fileCount = new Set(configs.flatMap(({ files }) => files)).size;
   const lint = runsBesideTypeChecks(fileCount, memory) ? lintBeside : lintInTurn;
-  return mergedPassResults(await lint(run, configs, spawnReport));
+  const lanes = {
+    spawnReport,
+    fanOut: fanOut ?? stepFanOut(run.environment, MEGABYTES_PER_SLICE),
+  };
+  return mergedPassResults(await lint(run, configs, lanes));
 }
 
 export function sliceCount(

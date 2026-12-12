@@ -2,6 +2,7 @@ import { type Server, type Socket, createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { findEngine } from '../engine-binary.mts';
 import { sharedCompilerLimitMegabytes } from '../../processes/memory/node-heap.mts';
+import { type Semaphore, pendingLease } from '../../processes/memory/memory-lease.mts';
 import {
   boundSocket,
   closeServer,
@@ -19,6 +20,7 @@ export const QUEUED_CALL_LIMIT_MS = TYPED_CALL_LIMIT_MS * (availableParallelism(
 const SERVE = 'typescript-typed-serve';
 const STOP_GRACE_MS = 5000;
 const GO_MEMORY_LIMIT = 'GOMEMLIMIT';
+const SERVER_PROCESS_MEGABYTES = 512;
 
 export type TypedServer = {
   readonly environment: Readonly<Record<string, string>>;
@@ -31,6 +33,7 @@ export type TypedServerOptions = {
   readonly arguments?: readonly string[];
   readonly limitMs?: number;
   readonly memoryMegabytes?: number;
+  readonly memory?: Semaphore | undefined;
 };
 
 type Listening = {
@@ -84,16 +87,30 @@ function compilerEnvironment(environment: Environment, megabytes: number): Envir
     : environment;
 }
 
+function reservation(
+  memory: Semaphore | undefined,
+  compilerMegabytes: number,
+): Served['reserve'] {
+  return memory === undefined
+    ? undefined
+    : () => pendingLease(memory, compilerMegabytes + SERVER_PROCESS_MEGABYTES);
+}
+
+/**
+ * While its engine runs, the server holds a lease of its compiler's memory limit in `memory`,
+ * the run's ledger, so steps that start later wait for it instead of stacking on top of it.
+ * The lease never holds up a typed call: a call that waited on memory that the steps holding it
+ * wait on in turn would never end.
+ */
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
+  const compilerMegabytes = options.memoryMegabytes ?? sharedCompilerLimitMegabytes();
   return {
     state: { queue: [], running: undefined, engine: undefined, closed: false },
     binary,
     arguments: options.arguments ?? [SERVE],
-    environment: compilerEnvironment(
-      environment,
-      options.memoryMegabytes ?? sharedCompilerLimitMegabytes(),
-    ),
+    environment: compilerEnvironment(environment, compilerMegabytes),
     limitMs: options.limitMs ?? TYPED_CALL_LIMIT_MS,
+    reserve: reservation(options.memory, compilerMegabytes),
   };
 }
 
