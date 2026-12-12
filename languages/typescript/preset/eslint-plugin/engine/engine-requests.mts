@@ -10,6 +10,11 @@ export {
   ENGINE_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
+export {
+  browserTestSettings,
+  ENGINE_BROWSER_TEST_RULES,
+  isBrowserTestRuleOnEngine,
+} from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
 
 type Asked = readonly (readonly [string, string])[] | undefined;
 
