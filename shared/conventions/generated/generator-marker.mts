@@ -122,6 +122,14 @@ export function hasGeneratorHeader(text: string): boolean {
   return headerLines(text).some((line) => GENERATOR_HEADERS.some((header) => header.test(line)));
 }
 
+const FOREIGN_ORIGINS = [
+  /^Copyright \(C\) \d{4}(?:[-,] ?\d{4})* The Android Open Source Project$/iu,
+];
+
+export function hasForeignOriginHeader(text: string): boolean {
+  return headerLines(text).some((line) => FOREIGN_ORIGINS.some((origin) => origin.test(line)));
+}
+
 export function hasGeneratorAnnotation(text: string): boolean {
   return GENERATOR_ANNOTATION.test(text);
 }
