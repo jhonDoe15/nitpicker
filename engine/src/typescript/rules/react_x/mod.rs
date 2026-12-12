@@ -5,17 +5,44 @@ mod dom;
 mod index_key;
 mod missing_key;
 
-use super::Context;
+use super::support::static_value::calls::take_unsure;
 use super::support::view::Node;
+use super::{Context, Reported};
+use crate::engine::finding::Finding;
 
 pub const RULES: &[&str] = &[dom::INNER_HTML, dom::BUTTON_TYPE, dom::TARGET_BLANK, index_key::RULE, missing_key::RULE];
 
 pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
 
+const HAND_BACK: &str = "_HandBack";
+
 pub fn check(context: &mut Context) {
-    dom::check(context);
-    index_key::check(context);
-    missing_key::check(context);
+    let checks: [(&str, fn(&mut Context)); 5] = [
+        (dom::INNER_HTML, dom::inner_html),
+        (dom::BUTTON_TYPE, dom::button_type),
+        (dom::TARGET_BLANK, dom::target_blank),
+        (index_key::RULE, index_key::check),
+        (missing_key::RULE, missing_key::check),
+    ];
+    for (rule, run) in checks {
+        if context.selected.contains(&rule) {
+            checked(context, rule, run);
+        }
+    }
+}
+
+/// Runs one rule, and hands the file back to its ESLint rule when a static value it read is one the engine cannot
+/// work out but eslint-utils would.
+fn checked(context: &mut Context, rule: &str, run: fn(&mut Context)) {
+    take_unsure();
+    let before = context.findings.len();
+    run(context);
+    if take_unsure() {
+        context.findings.truncate(before);
+        let file = context.display().to_string();
+        let finding = Finding { file, line: 1, column: 1, rule: HAND_BACK.into(), message: rule.to_string(), symbol: None, priority: None, arguments: None, end: None };
+        context.findings.push(Reported::from(finding));
+    }
 }
 
 /// `Extract.unwrap`: under type expressions and optional chains.

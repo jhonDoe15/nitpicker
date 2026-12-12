@@ -42,22 +42,42 @@ fn is_safe_rel(value: Option<&Js>) -> bool {
     })
 }
 
-fn inner_html(context: &mut Context, scopes: &Scopes, element: Node) {
-    if let Some(prop) = find_attribute(scopes, element, INNER_HTML_PROP) {
-        report(context, INNER_HTML, prop, "Using 'dangerouslySetInnerHTML' may have security implications.");
-    }
+fn elements<'v>(context: &Context<'_, 'v>) -> Vec<Node<'v>> {
+    context.estree.map(|(view, _)| view.nodes().filter(|node| node.is("JSXElement")).collect()).unwrap_or_default()
 }
 
-fn button_type(context: &mut Context, scopes: &Scopes, element: Node) {
-    if dom_element_type(scopes, element).as_deref() != Some("button") || find_attribute(scopes, element, "type").is_some() {
+pub fn inner_html(context: &mut Context) {
+    let Some((_, scopes)) = context.estree else { return };
+    if !context.file.text.contains(INNER_HTML_PROP) {
         return;
     }
-    if let Some(opening) = element.node("openingElement") {
-        report(context, BUTTON_TYPE, opening, "Missing an explicit type attribute for button.");
+    for element in elements(context) {
+        if let Some(prop) = find_attribute(scopes, element, INNER_HTML_PROP) {
+            report(context, INNER_HTML, prop, "Using 'dangerouslySetInnerHTML' may have security implications.");
+        }
     }
 }
 
-fn target_blank(context: &mut Context, scopes: &Scopes, element: Node) {
+pub fn button_type(context: &mut Context) {
+    let Some((_, scopes)) = context.estree else { return };
+    for element in elements(context) {
+        if dom_element_type(scopes, element).as_deref() != Some("button") || find_attribute(scopes, element, "type").is_some() {
+            continue;
+        }
+        if let Some(opening) = element.node("openingElement") {
+            report(context, BUTTON_TYPE, opening, "Missing an explicit type attribute for button.");
+        }
+    }
+}
+
+pub fn target_blank(context: &mut Context) {
+    let Some((_, scopes)) = context.estree else { return };
+    for element in elements(context) {
+        unsafe_target(context, scopes, element);
+    }
+}
+
+fn unsafe_target(context: &mut Context, scopes: &Scopes, element: Node) {
     if dom_element_type(scopes, element).as_deref() != Some("a") {
         return;
     }
@@ -76,26 +96,5 @@ fn target_blank(context: &mut Context, scopes: &Scopes, element: Node) {
     };
     if !is_safe_rel(static_attribute(scopes, element, "rel").as_ref()) {
         report(context, TARGET_BLANK, rel, message);
-    }
-}
-
-pub fn check(context: &mut Context) {
-    let Some((view, scopes)) = context.estree else { return };
-    let selected = |rule: &str| context.selected.contains(&rule);
-    let inner = selected(INNER_HTML) && context.file.text.contains(INNER_HTML_PROP);
-    let (button, blank) = (selected(BUTTON_TYPE), selected(TARGET_BLANK));
-    if !inner && !button && !blank {
-        return;
-    }
-    for element in view.nodes().filter(|node| node.is("JSXElement")) {
-        if inner {
-            inner_html(context, scopes, element);
-        }
-        if button {
-            button_type(context, scopes, element);
-        }
-        if blank {
-            target_blank(context, scopes, element);
-        }
     }
 }

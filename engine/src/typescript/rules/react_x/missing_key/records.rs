@@ -1,5 +1,6 @@
 //! The preset's filter on `no-missing-key` (`list-records.mts`, `record-types.mts`): elements in arrays that hold a
 //! record, such as a `[label, element]` pair or an array typed as a tuple, are no list items.
+use crate::typescript::rules::security_values::defs;
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};
 
@@ -127,10 +128,20 @@ fn unwrapped<'v>(program: Node<'v>, kind: Node<'v>) -> Option<Node<'v>> {
     declaration.node("typeAnnotation").filter(|_| declaration.is("TSTypeAliasDeclaration"))
 }
 
+/// Under the parentheses oxc keeps in types, which typescript-estree drops.
+fn bare(kind: Node) -> Node {
+    let mut current = kind;
+    while let Some(inner) = current.node("typeAnnotation").filter(|_| current.is("TSParenthesizedType")) {
+        current = inner;
+    }
+    current
+}
+
 /// `resolved`: the last step, a step met again included.
 fn resolved<'v>(program: Node<'v>, kind: Node<'v>) -> Node<'v> {
-    let (mut current, mut seen) = (kind, vec![kind]);
-    while let Some(next) = unwrapped(program, current) {
+    let start = bare(kind);
+    let (mut current, mut seen) = (start, vec![start]);
+    while let Some(next) = unwrapped(program, current).map(bare) {
         current = next;
         if seen.contains(&next) {
             break;
@@ -271,8 +282,7 @@ fn appended_list<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Option<Node<'
         return None;
     }
     let object = callee.node("object").filter(|object| object.is("Identifier"))?;
-    let variable = scopes.variable_by_name(&object.name()?, object.start())?;
-    scopes.defs(variable).first().map(|definition| definition.name)
+    defs(scopes, object).first().map(|definition| definition.name)
 }
 
 fn is_appended_tuple(scopes: &Scopes, program: Node, array: Node) -> bool {

@@ -119,9 +119,6 @@ fn is_key_property(property: Node) -> bool {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    if !context.selected.contains(&RULE) {
-        return;
-    }
     let mut found = Vec::new();
     for node in view.nodes() {
         if node.is("CallExpression") {

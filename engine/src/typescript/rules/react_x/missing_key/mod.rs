@@ -80,9 +80,6 @@ fn is_children_to_array(context: &Context, node: Node) -> bool {
 
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
-    if !context.selected.contains(&RULE) {
-        return;
-    }
     let mut found = Vec::new();
     for node in view.nodes() {
         let visited = node.is("ArrayExpression") || node.is("CallExpression");
