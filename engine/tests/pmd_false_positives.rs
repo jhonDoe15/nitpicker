@@ -96,3 +96,8 @@ fn unused_formal_parameter_skips_overridable_no_op_hooks() {
 fn unused_local_variable_skips_try_with_resources_variables() {
     assert_eq!(lines("resources", "UnusedLocalVariable"), ["Res.java:11", "Res.java:12"]);
 }
+
+#[test]
+fn string_appends_reported_only_when_repeated_in_a_loop() {
+    assert_eq!(lines("appends", "UseStringBufferForStringAppends"), ["Sb.java:12", "Sb.java:18"]);
+}
