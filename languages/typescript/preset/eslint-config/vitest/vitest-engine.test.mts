@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
+import vitest from '@vitest/eslint-plugin';
 import { describe, expect, it } from 'vitest';
 import { ENGINE_VITEST_RULES, vitestRulesOnEngine, vitestSettings } from './vitest-engine.mts';
-import { vitestPlugin } from './vitest-plugin.mts';
 
 const EXPECT_EXPECT = 'vitest/expect-expect';
 const VALID_EXPECT = 'vitest/valid-expect';
@@ -17,7 +17,7 @@ describe('the vitest rules on the engine', () => {
     const engineRules = [...listed.matchAll(/"([^"]+)"/gu)].map(([, name]) => name ?? '');
 
     expect([...ENGINE_VITEST_RULES]).toEqual(engineRules);
-    const pluginRules = Object.keys(vitestPlugin.rules ?? {}).map((name) => `vitest/${name}`);
+    const pluginRules = Object.keys(vitest.rules).map((name) => `vitest/${name}`);
     expect(engineRules.filter((ruleId) => !pluginRules.includes(ruleId))).toEqual([]);
   });
 
