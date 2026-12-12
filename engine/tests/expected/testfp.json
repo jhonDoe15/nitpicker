@@ -1,4 +1,8 @@
 [
+["annotated/AppTest.java", "CompatibilityShim", 28, 5],
+["annotated/AppTest.java", "UnitTestShouldUseTestAnnotation", 25, 17],
+["annotated/AppTest.java", "UnitTestShouldUseTestAnnotation", 29, 17],
+["annotated/AppTest.java", "UnitTestShouldUseTestAnnotation", 32, 17],
 ["clocks/ShiftedClockTest.java", "PathFromParameter", 13, 20],
 ["clocks/ShiftedClockTest.java", "RealClockInTest", 33, 22],
 ["clocks/ShiftedClockTest.java", "RealClockInTest", 38, 22],
