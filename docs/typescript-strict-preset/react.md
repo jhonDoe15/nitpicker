@@ -653,6 +653,10 @@ way, after the same audit:
   or data that arrived from outside, read in the call's arguments or in the condition that guards it
   (a value from a custom hook such as `useQuery`, or state that a promise callback or an `async`
   function sets). `if (submitted) onSave(form)`, where a click sets `submitted`, is still reported.
+- `react-no-hardcoded-colors` leaves the paint of an SVG drawing alone: `fill`, `stroke`,
+  `stopColor`, `floodColor` and `lightingColor` on a lowercase element inside `<svg>` (an
+  illustration, a logo, a gradient stop), and `content` on `<meta>`, which needs a literal. A color
+  on `<svg>` itself, on a component, or in `style`, `sx` and `color` props is still reported.
 
 ## Vite, Next.js and other framework conventions
 
