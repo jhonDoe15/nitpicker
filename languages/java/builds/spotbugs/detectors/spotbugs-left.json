@@ -4,7 +4,6 @@
   "UnreadFields",
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
   "FindNullDeref",
-  "PredictableRandomDetector",
   "WeakFilenameUtilsMethodDetector",
   "TapestryEndpointDetector",
   "WicketEndpointDetector",
