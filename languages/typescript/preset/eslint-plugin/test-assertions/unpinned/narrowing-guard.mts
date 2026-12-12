@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { depthFirst, isNode, objectChildren } from '../rules/typed/node-views.mts';
+import { depthFirst, isNode, objectChildren } from '../../rules/typed/node-views.mts';
 
 type SourceCode = Readonly<TSESLint.SourceCode>;
 

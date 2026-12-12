@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { chainOf, requiredLiteral } from '../rules/typed/node-views.mts';
 import { isExpectCall, memberName } from '../rules/analysis/test-code-analysis.mts';
 import { EXCEPTION_ROUTE } from './messages/exception-route.mts';
-import { isNarrowingGuard } from './narrowing-guard.mts';
+import { isNarrowingGuard } from './unpinned/narrowing-guard.mts';
 
 type MessageId = 'unpinned' | 'unpinnedFailure' | 'literalSubject' | 'bareCall';
 type Verdict = {
