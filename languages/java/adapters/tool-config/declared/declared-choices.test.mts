@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
+import { LOW_PRIORITY_FILTER } from './spotbugs-declared.mts';
 import {
   declaredToolChoices,
   declaredToolDigest,
@@ -42,18 +43,22 @@ describe('the SpotBugs settings a run takes from the build', () => {
     expect(choicesOf(base, ['nitpicker'], head)).toEqual({});
     expect(choicesOf(base, ['project'], head)['spotbugs']?.arguments).toEqual([
       '-effort:max',
-      '-medium',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
       '-exclude',
       filter,
     ]);
     expect(choicesOf(base, ['project', 'nitpicker'], head)['spotbugs']?.arguments).toEqual([
       '-effort:max',
-      '-medium',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
       '-exclude',
       filter,
     ]);
     expect(choicesOf(base, ['nitpicker', 'project'], head)['spotbugs']).toEqual({
-      arguments: ['-effort:default', '-medium', '-exclude', filter],
+      arguments: ['-effort:default', '-low', '-exclude', LOW_PRIORITY_FILTER, '-exclude', filter],
       files: [filter],
     });
   });
@@ -123,7 +128,9 @@ describe('the SpotBugs settings a run takes from the build', () => {
     expect(() => choicesOf(linked, ['project'])).toThrow(/is missing/u);
     expect(choicesOf(nested, ['project'])['spotbugs']?.arguments).toEqual([
       '-effort:max',
-      '-medium',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
     ]);
   });
 });

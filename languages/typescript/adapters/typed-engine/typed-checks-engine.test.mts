@@ -57,7 +57,7 @@ function run(
     project,
     checks: ['one'],
     inputs: { one: { value: 1 } },
-    environment: { NITPICKER_ENGINE: stub, ...extra },
+    environment: { NITPICKER_ENGINE: stub, TSRS_BINARY: path.join(folder, 'no-tsrs'), ...extra },
     compilerRoots: { apiRoot },
   });
 }
@@ -128,6 +128,18 @@ describe('typed checks through the engine', () => {
     expect(() => run({ NITPICKER_TYPED_ENGINE: 'required' })).toThrow(
       'NITPICKER_TYPED_ENGINE=required, but the engine ended with status 2: unknown check',
     );
+  });
+
+  it('asks tsrs when no compiler is named and tsrs is installed', () => {
+    const tsrs = path.join(folder, 'tsrs');
+    writeFileSync(tsrs, '');
+    engine({ out: ANSWER });
+
+    expect(run({ TSRS_BINARY: tsrs })).toEqual({
+      checks: { one: 'answered' },
+      report: { checks: { one: 'answered' } },
+    });
+    expect(argumentsOfLastCall()).toContain(tsrs);
   });
 
   it('names the missing tsrs compiler when the policy asks for tsrs', () => {

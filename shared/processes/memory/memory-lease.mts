@@ -1,8 +1,12 @@
 import { connect } from 'node:net';
-import type { Release, Semaphore } from '../capacity.mts';
-import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
-import { MEMORY_BROKER_VARIABLE } from './memory-broker.mts';
+import { fieldOf, parseJson } from '../../values/readers.mts';
 import { messageLines } from './message-lines.mts';
+
+export const MEMORY_BROKER_VARIABLE = 'NITPICKER_MEMORY_BROKER';
+
+export type Release = () => void;
+
+export type Semaphore = { readonly acquire: (weight: number) => Promise<Release> };
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -109,4 +113,25 @@ export function brokerSemaphore(address: string, open: Connect = connect): Semap
 export function sharedMemoryOf(environment: Environment): Semaphore | undefined {
   const address = environment[MEMORY_BROKER_VARIABLE];
   return address === undefined || address === '' ? undefined : brokerSemaphore(address);
+}
+
+/**
+ * Asks `semaphore` for `weight` without waiting for it: the caller goes on at once, and the
+ * returned release gives the lease back once granted, or drops it if it was never granted.
+ */
+export function pendingLease(semaphore: Semaphore, weight: number): Release {
+  let ended = false;
+  let granted: Release | undefined;
+  void semaphore.acquire(weight).then((release) => {
+    if (ended) {
+      release();
+      return;
+    }
+    granted = release;
+  });
+  return () => {
+    ended = true;
+    granted?.();
+    granted = undefined;
+  };
 }

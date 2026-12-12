@@ -193,6 +193,30 @@ describe('analyzer memory errors', () => {
     );
   }
 
+  it("tells a spawned analyzer where the scheduler's memory ledger listens", async () => {
+    const report = await executeAnalyzerTask({
+      ...task('probe'),
+      memoryLeases: '/tmp/nitpicker-mb-probe/s',
+      invocation: {
+        command: process.execPath,
+        args: [
+          '-e',
+          [
+            'process.stdout.write(JSON.stringify({findings:[{tool:"probe",rule:"r",path:"a",',
+            'identity:"i",message:process.env.NITPICKER_MEMORY_BROKER ?? "unset",',
+            'classification:"enforceable"}]}))',
+          ].join(''),
+        ],
+        cwd: fileURLToPath(new URL('../', import.meta.url)),
+        env: { PATH: process.env['PATH'], NITPICKER_MEMORY_BROKER: '/tmp/run-broker/s' },
+      },
+    });
+
+    expect(report.findings.map((finding) => fieldOf(finding, 'message'))).toEqual([
+      '/tmp/nitpicker-mb-probe/s',
+    ]);
+  });
+
   it('gives a Node analyzer a heap sized from the machine, and all of it when admitted alone', async () => {
     const shared = await heapOf(undefined);
     const alone = await heapOf(Number.MAX_SAFE_INTEGER);

@@ -69,7 +69,7 @@ fn merge(one: &State, two: &State) -> State {
 
 /// Works out the value of every local read of a body until nothing changes.
 fn run(context: &Context, body: Node) -> Values {
-    let cfg = cfg::build(context.file, body, &|_| false);
+    let cfg = cfg::build(context.file, body, &|_| Vec::new());
     let blocks = cfg.blocks.len();
     let mut entry: Vec<Option<State>> = vec![None; blocks];
     entry[0] = Some(State::new());
