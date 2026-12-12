@@ -268,7 +268,11 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   in transitively) and whether a main class references a class in them. The references are read
   from the class files' constant pools, which include annotation and generic signature types, so
   a library used only for its annotations counts as used. A dependency with artifacts and no
-  reference is `unused-declared-dependency`; starters, BOMs and platforms are never reported, and
+  reference is `unused-declared-dependency`; starters, BOMs and platforms are never reported, nor
+  are Quarkus artifacts (`io.quarkus`, `io.quarkiverse`) that the Quarkus build wires in: every Quarkus artifact of a module whose build writes
+  `META-INF/quarkus-extension.yaml`, `quarkus-extension.properties` or `quarkus-build-steps.list`
+  (a departure from `maven-dependency-plugin:analyze`, which reports them; the maintainers decided
+  this in #3900), and
   `runtimeOnly`, `compileOnly` and test configurations are not checked. The finding sits on the
   build file. On a Maven build see [Maven builds](#maven-builds) for which dependencies count.
   Versions are not checked: how a project pins its versions is its own choice.
