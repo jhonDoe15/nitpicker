@@ -10,10 +10,20 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   sites with a message that names the allowed form.
 - The unsafe-any checks (`no-unsafe-member-access`, `no-unsafe-assignment`, `no-unsafe-call`,
   `no-unsafe-argument`, `no-unsafe-return`, `restrict-template-expressions` and
-  `restrict-plus-operands`) run on TypeScript files and JavaScript files covered by a project
-  tsconfig with `checkJs: true`, including inherited options and referenced projects. Untyped
-  JavaScript in a TypeScript project is still reported by `javascript-in-typescript-project`.
-  The JavaScript preset keeps its own type-checked policy.
+  `restrict-plus-operands`) and `no-unnecessary-condition` run on TypeScript files and JavaScript
+  files covered by a project tsconfig with `checkJs: true`, including inherited options and
+  referenced projects. Untyped JavaScript in a TypeScript project is still reported by
+  `javascript-in-typescript-project`. The JavaScript preset keeps its own type-checked policy.
+  Known difference from typescript-eslint, which runs `no-unnecessary-condition` on every
+  JavaScript file: in an unchecked file the types come from literals alone (a property set to
+  `null` is typed `null` although other code stores numbers in it), so the rule would call a live
+  check "always nullish".
+- The unsafe-any checks and `no-redundant-type-constituents` do not report a value of the
+  compiler's `error` type (an unresolved import, a missing global). Known difference from
+  typescript-eslint, which reports both the compiler error and one finding per use of the broken
+  value: the type check reports the root error once, and the uses come back if they are still
+  unsafe once it is fixed. This holds also when the `typescript-typecheck` analyzer is not selected.
+  A real `any` stays reported.
 - A project that opts in with `tools.eslint.precedence` has its own `eslint.config.*` layered over these
   configs (`layeredPolicy` in `languages/typescript/adapters/lint-engine/project-layer.mts`), on both lint
   engines and for the JavaScript preset too. It can add rules and tune nitpicker's, only on the files
@@ -65,7 +75,11 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
   drops only `node_modules` from the graph (`DEPENDENCY_PATH_PATTERN`) and leaves the output folders
   unfollowed but visible. Generated code is commonly imported from `generated/`, so that folder stays
   allowed. Its message names the ways out: move the file under a source root or add its folder to
-  `layout.sourceRoots`; to leave it unchecked, list it in `exclude`.
+  `layout.sourceRoots`; to leave it unchecked, list it in `exclude`. Imports into another package of the
+  same workspace and into `vendor/`, `vendored/` or `third_party/` folders are not reported either: those
+  files belong to the run of their own package, or are third-party code
+  ([#3810](https://github.com/jhonDoe15/nitpicker/issues/3810)). This also lets a deep relative import
+  into a sibling package through; the import rules of that package do not see it.
 - `src/main/composition-root.{ts,tsx,mts,js,jsx,mjs}` and `src/main/composition-root/index.*` are knip entry
   points, since nothing imports the composition root.
 - Touched code is enforced by the diff engine (see "How touched code is detected").

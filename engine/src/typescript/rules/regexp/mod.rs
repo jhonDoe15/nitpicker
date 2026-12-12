@@ -1,6 +1,7 @@
 //! The eslint-plugin-regexp 3.1.1 rules (MIT), on a regexpp-shaped tree of each regular expression the file writes.
 mod analysis;
 pub mod ast;
+mod automata;
 mod checks;
 mod run;
 mod source;

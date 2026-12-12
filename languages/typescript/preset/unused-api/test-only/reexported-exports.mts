@@ -6,6 +6,7 @@ import { entriesOf, keyOf } from './knip-report.mts';
 import type { KnipItem, KnipReport } from './typed/knip-types.mts';
 import { layoutProductionMatcher } from './production-config.mts';
 import { literalPrefix } from '../../../../../shared/paths/glob.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { type ProductionLayout, globMatcher, toPosix } from './typed/layout-views.mts';
 import { exportLineOf, lazily, projectModules } from './project-modules.mts';
 import { EVERYTHING, NAMED_EXPORTS, isCovered, reexportGraph } from './reexport-graph.mts';
@@ -128,7 +129,7 @@ export function publicFilesOf({
   layout: ReexportLayout;
 }): string[] {
   const manifestGlobs = packagesInfo.packages
-    .filter(({ published }) => published)
+    .filter(({ published, manifest }) => published || fieldOf(manifest, 'exports') !== undefined)
     .flatMap((entry) => publicEntryGlobsUnder(entry, layout, projectRoot));
   const configured = (layout.entryPoints ?? []).map((glob) => path.join(projectRoot, glob));
   return filesMatching(files, [...configured, ...manifestGlobs].map(toPosix));

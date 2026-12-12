@@ -60,6 +60,18 @@ describe('structure rule on neutral function metrics', () => {
     expect(findings.some((finding) => finding.classification === 'enforceable')).toBe(false);
   });
 
+  it('does not fail the parameters of an override, whose signature the supertype fixes', () => {
+    const enforced = (overrides: Fields) =>
+      evaluateStructure({ functions: [fn({ lines: 10, ...overrides })] }, 'structure')
+        .filter((finding) => finding.classification === 'enforceable')
+        .map((finding) => finding.rule);
+    expect(enforced({ parameters: 4, override: true })).toEqual([]);
+    expect(enforced({ parameters: 4 })).toEqual(['function-parameters-limit']);
+    expect(enforced({ parameters: 4, override: true, lines: 60 })).toEqual([
+      'function-lines-limit',
+    ]);
+  });
+
   it('fails a cyclomatic complexity above 15 and not one at it', () => {
     const route =
       'If this is intended, add {"rule":"function-complexity-limit","paths":["src/A.java"],"function":"run","reason":"..."} to "exceptions" in nitpicker.config.json.';

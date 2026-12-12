@@ -1,5 +1,5 @@
 import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
-import type { Frame, SourceFile } from '../max-value-sums/sum-types.mts';
+import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
 export type Call = {
   readonly line: number;
@@ -78,9 +78,10 @@ function isTypeToken(source: SourceFile, index: number): boolean {
   return token !== undefined && (token.kind === 'identifier' || TYPE_TOKENS.has(token.text));
 }
 
-function declaredAs(source: SourceFile, name: string, className: string): boolean {
+function declaredAs(source: SourceFile, name: string, className: string, scope: Span): boolean {
   const { tokens } = source;
-  return tokens.some((token, index) => {
+  return tokens.slice(scope.from, scope.to).some((token, offset) => {
+    const index = scope.from + offset;
     if (token.text !== name || tokens[index - 1]?.text === '.') {
       return false;
     }
@@ -94,22 +95,25 @@ function declaredAs(source: SourceFile, name: string, className: string): boolea
   });
 }
 
-function classNames(source: SourceFile, index: number): string[] {
-  const names: string[] = [];
+type OwnClass = { readonly name: string; readonly scope: Span };
+
+function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
+  const classes: OwnClass[] = [];
   const opens = [source.opener[index] ?? -1];
   for (const open of opens) {
     if (open < 0) {
-      return names;
+      return classes;
     }
     const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
     const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
     const name = header[keyword + 1]?.text;
     if (keyword >= 0 && name !== undefined && source.tokens[open]?.text === '{') {
-      names.push(name);
+      const start = open - header.length + keyword;
+      classes.push({ name, scope: { from: start, to: (source.partner[open] ?? open) + 1 } });
     }
     opens.push(source.opener[open] ?? -1);
   }
-  return names;
+  return classes;
 }
 
 function elementSources(source: SourceFile, index: number, receiver: string): string[] {
@@ -134,16 +138,19 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
 }
 
 function sameClassReceiver(source: SourceFile, index: number): boolean {
-  const receiver = source.tokens[index - 2]?.text ?? '';
-  const classes = classNames(source, index);
-  if (classes.includes(receiver)) {
+  const receiver = source.tokens[index - 2];
+  if (receiver?.kind !== 'identifier') {
+    return false;
+  }
+  const classes = enclosingClasses(source, index);
+  if (classes.some(({ name }) => name === receiver.text)) {
     return true;
   }
   return classes.some(
-    (className) =>
-      declaredAs(source, receiver, className) ||
-      elementSources(source, index, receiver).some((collection) =>
-        declaredAs(source, collection, className),
+    ({ name, scope }) =>
+      declaredAs(source, receiver.text, name, scope) ||
+      elementSources(source, index, receiver.text).some((collection) =>
+        declaredAs(source, collection, name, scope),
       ),
   );
 }
