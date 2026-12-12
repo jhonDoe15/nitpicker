@@ -134,3 +134,22 @@ fn the_truth_table_answers_before_any_number_is_read() {
     assert_eq!(solve_facts(&known, &binary(">", name("n"), number("3"))), Verdict::True);
     assert_eq!(solve_facts(&known, &binary(">", name("m"), number("3"))), Verdict::Open);
 }
+
+fn counted(tests: impl Iterator<Item = Term>) -> Term {
+    let choices = tests.map(|test| Term::new("conditional", None, vec![test, number("1"), number("0")]));
+    choices.reduce(|sum, next| binary("+", sum, next)).expect("one test at least")
+}
+
+#[test]
+fn many_choices_in_one_comparison_are_named_instead_of_read_every_way() {
+    for count in [8, 9, 12] {
+        let total = counted((0..count).map(|index| name(&format!("p{index}"))));
+        assert_eq!(asked(&[], &binary("<=", total.clone(), number(&count.to_string()))), Verdict::True, "{count} choices");
+        assert_eq!(asked(&[], &binary(">", total.clone(), number(&count.to_string()))), Verdict::False, "{count} choices");
+        assert_eq!(asked(&[], &binary("<", total, number("3"))), Verdict::Open, "{count} choices");
+    }
+    let compared = counted((0..10).map(|index| binary("<", name(&format!("x{index}")), name(&format!("y{index}")))));
+    let all_below: Vec<Term> = (0..10).map(|index| binary("<", name(&format!("x{index}")), name(&format!("y{index}")))).collect();
+    assert_eq!(asked(&all_below, &binary("===", compared.clone(), number("10"))), Verdict::True);
+    assert_eq!(asked(&[], &binary("<=", compared, number("10"))), Verdict::True);
+}

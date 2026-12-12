@@ -24,6 +24,7 @@ const BATCH: &[&str] = &[
     "multiSet", "batchGetItem", "batchWriteItem", "sendMessageBatch", "publishBatch", "executeBatch",
     "executeLargeBatch", "executePipelined", "mget", "mset", "hmget", "hmset", "findAllByIdIn",
 ];
+const WRITE_BEHIND: &[&str] = &["EntityManager.persist()", "EntityManager.remove()"];
 const CHUNKS: &[&str] = &["subList", "partition", "chunked", "windowed", "split"];
 const COPIES: &[&str] = &["copyOf", "toList", "toSet", "toMutableList", "unmodifiableList", "asList", "copyOfRange"];
 const COLLECTIONS: &[&str] = &["java/util/Collection", "java/lang/Iterable", "java/util/Map"];
@@ -90,7 +91,8 @@ impl LoopIo<'_> {
         let batch = BATCH.contains(&name) || BATCH.contains(&last_name);
         let stepped =
             direct.is_some() && flow.call(index).is_some_and(|at| self.batching.flushed_in_steps(flow, index, at));
-        let exempt = kind == MESSAGE || batch || stepped || (ctx.concurrent && kind != DATABASE);
+        let write_behind = WRITE_BEHIND.contains(&last.as_str());
+        let exempt = kind == MESSAGE || batch || stepped || write_behind || (ctx.concurrent && kind != DATABASE);
         let form = if ctx.concurrent { "concurrent" } else { "loop" };
         if direct.is_some() {
             self.report.cover(RULE, flow, index, kind, form, !exempt);

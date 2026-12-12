@@ -108,12 +108,12 @@ export const STRUCTURE_NOTES: Readonly<Record<string, RuleNote>> = {
     'Remove the file from version control, ignore it, and commit a `.env.example` template.',
   ],
   'committed-private-key': [
-    'A committed private key: a key file, or any text file holding a private-key block.',
+    'A committed private key: a key file, or any text file holding a private-key block (test and fixture folders are skipped).',
     'A key in git is a leaked key.',
     'Remove the key from the repository, rotate it, and load it from a secret store or the environment.',
   ],
   'committed-binary': [
-    'A committed archive or compiled binary (`gradle-wrapper.jar` and a tarball that a package.json dependency spec names are allowed).',
+    'A committed archive or compiled binary (`gradle-wrapper.jar`, a tarball that a package.json dependency spec names and fixtures in test folders are allowed).',
     'Binaries bloat the history, cannot be reviewed and go stale.',
     'Remove the file; fetch or build it in the build instead.',
   ],

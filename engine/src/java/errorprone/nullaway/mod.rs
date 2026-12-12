@@ -2,6 +2,7 @@
 //! they are dereferenced. Follows NullAway 0.14.2 (MIT licence, Copyright (c) 2017 Uber Technologies, Inc.):
 //! facts are kept per access path (a local, a field chain, a call without arguments), joined where paths meet.
 use super::Context;
+mod contracts;
 mod fields;
 mod functional;
 pub(super) mod locations;
@@ -11,7 +12,7 @@ mod models;
 mod sites;
 mod streams;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::flow::cfg::{self, Cfg, Exit, unwrap};
+use crate::java::flow::cfg::{self, Cfg, Exit, Guard, unwrap};
 use crate::java::types::expr::{Binding, Call, Receiver};
 use crate::java::types::model::{ClassInfo, Field, Type, flag};
 use std::collections::{HashMap, VecDeque};
@@ -522,6 +523,17 @@ impl<'a, 't> Flow<'a, 't> {
                 self.settle(store, *argument, NONNULL);
             }
         }
+        for (target, side) in self.contract_updates(&call, &arguments) {
+            if side == contracts::Side::Both {
+                self.settle(store, target, NONNULL);
+            }
+        }
+        if self.carried(&call, &arguments).is_some() {
+            let (holds, fails) = self.sides(node, &store.clone());
+            let mut merged = Some(holds);
+            join(&mut merged, &fails);
+            *store = merged.unwrap_or_default();
+        }
         if (map_method(resolver, &call, "put", 2) || map_method(resolver, &call, "putIfAbsent", 2)) && arguments.len() == 2 {
             let value = self.value(arguments[1]);
             if let Some(path) = self.map_path(node, arguments[0]) {
@@ -555,6 +567,33 @@ impl<'a, 't> Flow<'a, 't> {
             return self.known_or(store, node, NULLABLE);
         }
         NONNULL
+    }
+
+    /// The last argument whose then and else stores a boolean call keeps as its own, as the Checker Framework's
+    /// flow passes a test's two stores on to the next step: none when the varargs array is built for the call.
+    fn carried(&self, call: &Call, arguments: &[Node<'t>]) -> Option<Node<'t>> {
+        if call.method.returns.name() != "boolean" {
+            return None;
+        }
+        let context = self.context;
+        let whole = || arguments.last().is_some_and(|last| whole_array(context, call, *last));
+        if contracts::packed(call, arguments.len(), whole) {
+            return None;
+        }
+        let last = unwrap(*arguments.last()?);
+        let test = match last.kind() {
+            "binary_expression" => last.child_by_field_name("operator").is_some_and(|operator| matches!(operator.kind(), "==" | "!=")),
+            kind => matches!(kind, "instanceof_expression" | "method_invocation"),
+        };
+        test.then_some(last)
+    }
+
+    /// The arguments a contract clause fixes to non-null, with the side where it does; a cast has no access path.
+    fn contract_updates(&self, call: &Call, arguments: &[Node<'t>]) -> Vec<(Node<'t>, contracts::Side)> {
+        let context = self.context;
+        let whole = || arguments.last().is_some_and(|last| whole_array(context, call, *last));
+        let found = contracts::updates(call, arguments, whole, |node| boolean_constant(context, node), |node| self.value(unwrap(node)));
+        found.into_iter().map(|(target, side)| (unwrap(target), side)).filter(|(target, _)| target.kind() != "cast_expression").collect()
     }
 
     fn map_path(&mut self, call: Node, key: Node) -> Option<usize> {
@@ -603,6 +642,9 @@ impl<'a, 't> Flow<'a, 't> {
             "method_invocation" => {
                 let Some(call) = resolver.resolve_call(test) else { return (holds, fails) };
                 let arguments = Self::arguments(test);
+                if let Some(last) = self.carried(&call, &arguments) {
+                    (holds, fails) = self.sides(last, store);
+                }
                 for position in modelled(resolver, models::NULL_IMPLIES_TRUE_PARAMETERS, &call) {
                     if let Some(argument) = arguments.get(position) {
                         self.settle(&mut fails, *argument, NONNULL);
@@ -611,6 +653,13 @@ impl<'a, 't> Flow<'a, 't> {
                 for position in modelled(resolver, models::NULL_IMPLIES_FALSE_PARAMETERS, &call) {
                     if let Some(argument) = arguments.get(position) {
                         self.settle(&mut holds, *argument, NONNULL);
+                    }
+                }
+                for (target, side) in self.contract_updates(&call, &arguments) {
+                    match side {
+                        contracts::Side::Then => self.settle(&mut holds, target, NONNULL),
+                        contracts::Side::Else => self.settle(&mut fails, target, NONNULL),
+                        contracts::Side::Both => {}
                     }
                 }
                 if map_method(resolver, &call, "containsKey", 1) && arguments.len() == 1 {
@@ -918,11 +967,19 @@ fn map_method(resolver: &crate::java::types::scope::Resolver, call: &Call, name:
         && (call.declaring == "java.util.Map" || resolver.index.is_subtype(&call.declaring, "java.util.Map"))
 }
 
-/// Guava's `checkState` and `checkArgument`: they throw unless their first argument holds.
-fn guard(context: &Context, call: Node) -> bool {
+/// What the flow graph adds after a call: Guava's `checkState` and `checkArgument` throw unless their first
+/// argument holds, then each `fail` clause of the called method's contract.
+fn guard(context: &Context, call: Node) -> Vec<Guard> {
+    let Some(found) = context.resolver.resolve_call(call) else { return Vec::new() };
     let name = call.child_by_field_name("name").map(|name| context.text(name));
-    matches!(name, Some("checkState" | "checkArgument"))
-        && context.resolver.resolve_call(call).is_some_and(|found| found.declaring == "com.google.common.base.Preconditions")
+    let arguments = Flow::arguments(call);
+    let mut guards = Vec::new();
+    if matches!(name, Some("checkState" | "checkArgument")) && found.declaring == "com.google.common.base.Preconditions" && !arguments.is_empty() {
+        guards.push(Guard::Unless(0));
+    }
+    let whole = || arguments.last().is_some_and(|last| whole_array(context, &found, *last));
+    guards.extend(contracts::guards(&found, arguments.len(), whole));
+    guards
 }
 
 /// The body to analyse for a node that starts one, and where its parameters are.
@@ -1041,7 +1098,12 @@ pub fn null_away(context: &Context, root: Node) {
                     let name = parameter.child_by_field_name("name").or_else(|| {
                         children(parameter).into_iter().find(|part| part.kind() == "variable_declarator").and_then(|part| part.child_by_field_name("name"))
                     });
-                    (name, parameter.kind() == "formal_parameter" && crate::java::helpers::marked_nullable(context.file, parameter))
+                    let nullable = if parameter.kind() == "formal_parameter" {
+                        crate::java::helpers::marked_nullable(context.file, parameter)
+                    } else {
+                        crate::java::helpers::spread_marked_nullable(context.file, parameter)
+                    };
+                    (name, nullable)
                 }
                 _ => (None, false),
             };

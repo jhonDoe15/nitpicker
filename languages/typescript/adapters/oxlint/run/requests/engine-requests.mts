@@ -21,6 +21,10 @@ export type EngineRequests = {
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly isJsxA11yRuleOnEngine: (entry: readonly [string, unknown], settings: unknown) => boolean;
+  readonly vitestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
+  readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly isBrowserTestRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
+  readonly browserTestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
 
 const REQUESTS_MODULE = '../../../../preset/eslint-plugin/engine/engine-requests.mjs';
@@ -38,6 +42,10 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isFunctionalRuleOnEngine',
     'regexpSettings',
     'isJsxA11yRuleOnEngine',
+    'vitestRulesOnEngine',
+    'vitestSettings',
+    'isBrowserTestRuleOnEngine',
+    'browserTestSettings',
   ].every((name) => typeof fieldOf(value, name) === 'function');
 }
 
@@ -101,4 +109,53 @@ export function jsxA11yRulesOnEngine(
     entries.filter(({ onEngine }) => !onEngine).map(({ ruleId }) => ruleId),
   );
   return [...new Set(entries.map(({ ruleId }) => ruleId))].filter((id) => !javascript.has(id));
+}
+
+const BROWSER_TEST_NAMESPACES = ['cypress/', 'playwright/'];
+const PLAYWRIGHT_SETTINGS = 'playwright';
+
+function isBrowserTestRule(ruleId: string): boolean {
+  return BROWSER_TEST_NAMESPACES.some((namespace) => ruleId.startsWith(namespace));
+}
+
+/**
+ * The Cypress and Playwright rules the engine runs for every group that enables them: a group that gives a rule
+ * options, or gives the Playwright plugin settings (aliases, messages), leaves that rule to the plugin everywhere.
+ */
+export function browserTestRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isBrowserTestRuleOnEngine }: EngineRequests,
+): string[] {
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules)
+      .filter(([ruleId]) => isBrowserTestRule(ruleId))
+      .map((entry) => ({ group, entry })),
+  );
+  const javascript = new Set(
+    entries
+      .filter(
+        ({ group, entry }) =>
+          !isBrowserTestRuleOnEngine(entry) ||
+          (entry[0].startsWith('playwright/') &&
+            fieldOf(group.settings, PLAYWRIGHT_SETTINGS) !== undefined),
+      )
+      .map(({ entry: [ruleId] }) => ruleId),
+  );
+  return [...new Set(entries.map(({ entry: [ruleId] }) => ruleId))].filter(
+    (ruleId) => !javascript.has(ruleId),
+  );
+}
+
+/** The third-party plugin rules the engine runs, each family with its own option and settings gate. */
+export function thirdPartyRulesOnEngine(
+  groups: readonly PlanGroup[],
+  requests: EngineRequests,
+): string[] {
+  return [
+    ...regexpRulesOnEngine(groups, requests),
+    ...functionalRulesOnEngine(groups, requests),
+    ...jsxA11yRulesOnEngine(groups, requests),
+    ...requests.vitestRulesOnEngine(groups),
+    ...browserTestRulesOnEngine(groups, requests),
+  ];
 }

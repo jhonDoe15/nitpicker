@@ -5,6 +5,9 @@ use crate::typescript::rules::regexp::analysis::{
     is_empty, is_potentially_zero_length, is_zero_length, matches_backward,
 };
 use crate::typescript::rules::regexp::ast::{Id, Kind};
+use crate::typescript::rules::regexp::automata::can_absorb;
+use crate::typescript::rules::regexp::automata::parser::Parser;
+use std::cell::RefCell;
 use crate::typescript::rules::regexp::checks::quantifiers::{Quant, quant_text};
 
 fn contains_assertions(analysis: &Analysis, id: Id) -> bool {
@@ -42,13 +45,14 @@ fn every_maybe(items: &[Id], mut test: impl FnMut(Id) -> Option<bool>) -> Every 
     if maybe.is_empty() { Every::Known(true) } else { Every::Maybe(maybe) }
 }
 
-struct Simplify<'a, 'p> {
+struct Simplify<'a, 'p, 'q> {
     analysis: &'a Analysis<'p>,
+    parser: &'a RefCell<Parser<'q>>,
     quantifier: Id,
     backward: bool,
 }
 
-impl Simplify<'_, '_> {
+impl Simplify<'_, '_, '_> {
     /// `canAbsorbElementFast`: whether `Q = QE*`, from the characters alone.
     fn fast(&self, quantifier: Id, element: Id) -> Option<bool> {
         let analysis = self.analysis;
@@ -78,18 +82,22 @@ impl Simplify<'_, '_> {
         None
     }
 
-    /// `canAbsorbElementFormal`: refa compares the minimal automata of `Q` and `QE?`. The engine has no automata
-    /// yet, so where they would be built the pattern is left to ESLint.
+    /// `canAbsorbElementFormal`: refa compares the minimal automata of `Q` and `QE?`.
     fn formal(&self, quantifier: Id, element: Id) -> Option<bool> {
         if contains_assertions(self.analysis, quantifier) || contains_assertions(self.analysis, element) {
             return None;
         }
-        self.analysis.refused.set(true);
-        Some(false)
+        can_absorb(&mut self.parser.borrow_mut(), quantifier, element).unwrap_or_else(|_| {
+            self.analysis.refused.set(true);
+            None
+        })
     }
 
-    fn absorb(&self, initial: Vec<Id>) -> Option<Vec<Id>> {
-        let preceding = self.without_target(initial)?;
+    fn absorb(&self, initial: Vec<Id>, depth: usize) -> Option<Vec<Id>> {
+        if endless(self.analysis, depth) {
+            return None;
+        }
+        let preceding = self.without_target(initial, 0)?;
         let mut dependencies = preceding.clone();
         let element = self.analysis.pattern.node(self.quantifier).children[0];
         let fast = match every_maybe(&preceding, |at| self.fast(at, element)) {
@@ -102,7 +110,7 @@ impl Simplify<'_, '_> {
         };
         for quantifier in formal {
             let parts = self.tails_of_quantifier(quantifier)?;
-            dependencies.extend(self.absorb(parts)?);
+            dependencies.extend(self.absorb(parts, depth + 1)?);
         }
         Some(dependencies)
     }
@@ -116,12 +124,15 @@ impl Simplify<'_, '_> {
     }
 
     /// `removeTargetQuantifier`.
-    fn without_target(&self, quantifiers: Vec<Id>) -> Option<Vec<Id>> {
+    fn without_target(&self, quantifiers: Vec<Id>, depth: usize) -> Option<Vec<Id>> {
+        if endless(self.analysis, depth) {
+            return None;
+        }
         let mut result = Vec::new();
         for quantifier in quantifiers {
             if self.analysis.pattern.descendants(quantifier).contains(&self.quantifier) {
                 let inner = self.tails_of_quantifier(quantifier)?;
-                result.extend(self.without_target(inner)?);
+                result.extend(self.without_target(inner, depth + 1)?);
             } else {
                 result.push(quantifier);
             }
@@ -146,7 +157,7 @@ fn union(sets: Vec<Option<Vec<Id>>>) -> Option<Vec<Id>> {
 /// Whether the walk between tails and preceding quantifiers went round in a loop, as it does for `(a?|)*`, where the
 /// plugin overflows its stack and the file goes back to ESLint.
 fn endless(analysis: &Analysis, depth: usize) -> bool {
-    let endless = depth > 2 * analysis.pattern.nodes.len() + 2;
+    let endless = analysis.refused.get() || depth > 2 * analysis.pattern.nodes.len() + 2;
     if endless {
         analysis.refused.set(true);
     }
@@ -202,8 +213,8 @@ fn preceding(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Optio
         if held.max == 1.0 {
             return preceding(analysis, parent, backward, depth + 1);
         }
-        let tail = tails(analysis, held.children[0], backward, depth + 1);
-        return union(vec![preceding(analysis, parent, backward, depth + 1), tail]);
+        let before = preceding(analysis, parent, backward, depth + 1);
+        return union(vec![before, tails(analysis, held.children[0], backward, depth + 1)]);
     }
     if held.kind != Kind::Alternative {
         return None;
@@ -227,7 +238,7 @@ fn preceding(analysis: &Analysis, id: Id, backward: bool, depth: usize) -> Optio
 
 /// `canSimplifyQuantifier`: the quantifiers that make the quantifier's extra repetitions useless, `None` when it
 /// cannot be simplified.
-pub fn can_simplify(analysis: &Analysis, quantifier: Id) -> Option<Vec<Id>> {
+pub fn can_simplify(analysis: &Analysis, parser: &RefCell<Parser>, quantifier: Id) -> Option<Vec<Id>> {
     let pattern = analysis.pattern;
     let node = pattern.node(quantifier);
     if node.min == node.max
@@ -238,7 +249,7 @@ pub fn can_simplify(analysis: &Analysis, quantifier: Id) -> Option<Vec<Id>> {
     }
     let backward = matches_backward(pattern, quantifier);
     let initial = preceding(analysis, quantifier, backward, 0)?;
-    Simplify { analysis, quantifier, backward }.absorb(initial)
+    Simplify { analysis, parser, quantifier, backward }.absorb(initial, 0)
 }
 
 /// The replacement `fixSimplifyQuantifier` writes for the quantifier.

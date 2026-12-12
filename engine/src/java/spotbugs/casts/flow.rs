@@ -23,7 +23,7 @@ pub struct Unit<'t> {
 
 /// What reached each cast and `instanceof` of the body: the fact of its operand.
 pub fn checks<'t>(context: &Context, unit: &Unit<'t>) -> Vec<(Node<'t>, Option<Fact>)> {
-    let graph = cfg::build(context.file, unit.body, &|_| false);
+    let graph = cfg::build(context.file, unit.body, &|_| Vec::new());
     let mut start = State::new();
     for (name, kind) in &unit.parameters {
         let fact = facts::declared(context, kind, Origin::Parameter).map(|fact| Fact { holder: Some(name.clone()), ..fact });

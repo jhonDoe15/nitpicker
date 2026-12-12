@@ -28,6 +28,26 @@ const list = [
   ');',
 ].join('\n');
 
+const render = [
+  "import { memo, useRef, useState } from 'react';",
+  'declare const Base: () => null;',
+  'export function Panel({ items }: { items: string[] }) {',
+  '  const [count, setCount] = useState(0);',
+  '  const ref = useRef(0);',
+  '  const Wrapped = memo(Base);',
+  '  items.sort();',
+  '  setCount(1);',
+  '  return (',
+  '    <div key={Math.random()}>',
+  '      {Math.random()}',
+  '      {ref.current}',
+  '      {count}',
+  '      <Wrapped />',
+  '    </div>',
+  '  );',
+  '}',
+].join('\n');
+
 const root = createProject('nitpicker-oxlint-react-x-engine-', {
   'policy.mjs': policy,
   'package.json': JSON.stringify({ name: 'app', dependencies: { react: '19.0.0' } }),
@@ -35,6 +55,7 @@ const root = createProject('nitpicker-oxlint-react-x-engine-', {
     compilerOptions: { types: [], lib: ['ES2022'], jsx: 'react-jsx' },
   }),
   'src/list.tsx': list,
+  'src/render.tsx': render,
 });
 
 const stub = writeStubEngine(root, [
@@ -82,8 +103,13 @@ describe('react-x and react-dom rules handed to the engine', () => {
         'react-dom/no-dangerously-set-innerhtml',
         'react-dom/no-missing-button-type',
         'react-dom/no-unsafe-target-blank',
+        'react-x/immutability',
         'react-x/no-array-index-key',
         'react-x/no-missing-key',
+        'react-x/purity',
+        'react-x/refs',
+        'react-x/set-state-in-render',
+        'react-x/static-components',
       ]);
     },
   );

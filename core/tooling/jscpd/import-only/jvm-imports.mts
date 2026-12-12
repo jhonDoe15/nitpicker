@@ -1,4 +1,6 @@
 const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const COMMENT_TAIL = /^\s*(?:\*\/|\*(?:[ \t][^\n]*)?\n(?:\s*\*(?!\/)[^\n]*\n)*\s*\*\/)/;
+const UNCLOSED_COMMENT = /\/\*(?![\s\S]*\*\/)[\s\S]*$/;
 const NAME = /^[\w.$*`]+$/;
 const NAME_TAIL = /^[\w.$*`\s]*$/;
 const TRAILING_SEMICOLON = /;$/;
@@ -26,7 +28,13 @@ function isDeclarationLine(line: string): boolean {
 }
 
 export function jvmImportsOnly(fragment: string): boolean {
-  const text = fragment.replace(COMMENTS, '');
+  const text = fragment
+    .replace(COMMENT_TAIL, '')
+    .replace(COMMENTS, '')
+    .replace(UNCLOSED_COMMENT, '');
+  if (text.trim() === '') {
+    return true;
+  }
   const [first, ...rest] = text.split('\n');
   return (
     DECLARATION.test(text) &&
