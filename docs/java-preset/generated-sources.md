@@ -20,6 +20,14 @@ annotation whose name contains `Generated`) stays the
 `pmd/GeneratedOnHandWrittenCode` finding. The evals harness fails a case whose agent wrote one of
 these markers into a file it wrote by hand.
 
+Vendored copies of third-party code are dropped the same way: a source under a `json-shade/`,
+`shaded/`, `vendored/`, `third_party/` or `thirdparty/` folder that sits above the `java/` or
+`kotlin/` source folder (a package named `shaded` or `vendor` stays checked), or one whose leading
+comments carry a foreign copyright line from the shared list (`Copyright (C) <year> The Android Open
+Source Project`). Known difference: Error Prone, SpotBugs, PMD and Checkstyle have no notion of
+vendored code and report these files like any other; a project keeps a copy close to its upstream
+on purpose, so naming, modernization and design findings there cannot be acted on.
+
 ## Tools skip generated source roots
 
 Dropping findings is not the only step: the tools do not read generated roots at all, on Gradle and
