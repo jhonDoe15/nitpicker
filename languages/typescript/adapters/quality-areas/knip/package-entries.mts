@@ -4,6 +4,7 @@ import { fieldOf, fieldsOf, listOf, stringsIn } from '../../../../../shared/valu
 import type { Layout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
 import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
+import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.mts';
 import {
   compareText,
   hasProjectFile,
@@ -176,6 +177,8 @@ export function withPackageEntries(
     entry: [
       ...listOf(config['entry']),
       ...publishedSourceEntries(projectRoot, layout.sourceRoots),
+      ...bundlerEntries(projectRoot),
+      ...conventionalEntries(layout.sourceRoots),
       ...testFileEntryGlobs(layout),
     ],
     ignoreFiles: [...listOf(config['ignoreFiles']), ...FIXTURE_GLOBS],
