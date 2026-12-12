@@ -127,10 +127,60 @@ impl Lowering {
         self.fact(Atom::Related(Constraint { form: scaled.negated(), relation: flipped }), !holds)
     }
 
+    fn is_whole(&self, arith: &Arith) -> bool {
+        match arith {
+            Arith::Constant(value) => value.is_integer(),
+            Arith::Unknown(unknown) => self.whole[*unknown],
+            Arith::Negated(operand) => self.is_whole(operand),
+            Arith::Sum(left, right) | Arith::Difference(left, right) | Arith::Product(left, right) | Arith::Choice(_, left, right) => {
+                self.is_whole(left) && self.is_whole(right)
+            }
+        }
+    }
+
+    /// `arith` with each outermost choice named as a new unknown, and for each the fact that it takes the chosen value.
+    fn named_choices(&mut self, arith: &Rc<Arith>, named: &mut Vec<Nnf>) -> Result<Rc<Arith>, Refusal> {
+        Ok(match arith.as_ref() {
+            Arith::Constant(_) | Arith::Unknown(_) => arith.clone(),
+            Arith::Negated(operand) => Rc::new(Arith::Negated(self.named_choices(operand, named)?)),
+            Arith::Sum(left, right) => Rc::new(Arith::Sum(self.named_choices(left, named)?, self.named_choices(right, named)?)),
+            Arith::Difference(left, right) => Rc::new(Arith::Difference(self.named_choices(left, named)?, self.named_choices(right, named)?)),
+            Arith::Product(left, right) => Rc::new(Arith::Product(self.named_choices(left, named)?, self.named_choices(right, named)?)),
+            Arith::Choice(test, when_true, when_false) => {
+                self.whole.push(self.is_whole(when_true) && self.is_whole(when_false));
+                let unknown = Rc::new(Arith::Unknown(self.whole.len() - 1));
+                let first = all(vec![self.lowered(test, true)?, self.compared(Compare::Equal, &unknown, when_true, true)?]);
+                let second = all(vec![self.lowered(test, false)?, self.compared(Compare::Equal, &unknown, when_false, true)?]);
+                named.push(any(vec![first, second]));
+                if let (Arith::Constant(one), Arith::Constant(other)) = (when_true.as_ref(), when_false.as_ref()) {
+                    let (least, most) = if one.sub(other).is_negative() { (one, other) } else { (other, one) };
+                    let floor = Rc::new(Arith::Constant(least.clone()));
+                    let ceiling = Rc::new(Arith::Constant(most.clone()));
+                    named.push(self.compared(Compare::AtMost, &floor, &unknown, true)?);
+                    named.push(self.compared(Compare::AtMost, &unknown, &ceiling, true)?);
+                }
+                unknown
+            }
+        })
+    }
+
+    /// The comparison with its choices named, for one with too many ways the choices can fall to read each way.
+    fn compared_by_name(&mut self, compare: Compare, difference: &Rc<Arith>, holds: bool) -> Result<Nnf, Refusal> {
+        let mut parts = Vec::new();
+        let plain = self.named_choices(difference, &mut parts)?;
+        let [case] = cases(&plain)?.try_into().map_err(|_| Refusal::TooManyCases)?;
+        parts.push(self.related(compare, &case.value, holds));
+        Ok(all(parts))
+    }
+
     fn compared(&mut self, compare: Compare, left: &Rc<Arith>, right: &Rc<Arith>, holds: bool) -> Result<Nnf, Refusal> {
         let difference = Rc::new(Arith::Difference(left.clone(), right.clone()));
+        let every = match cases(&difference) {
+            Err(Refusal::TooManyCases) => return self.compared_by_name(compare, &difference, holds),
+            other => other?,
+        };
         let mut ways = Vec::new();
-        for case in cases(&difference)? {
+        for case in every {
             let mut parts = Vec::new();
             for (guard, expected) in &case.guards {
                 parts.push(self.lowered(guard, *expected)?);
