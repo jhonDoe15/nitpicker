@@ -262,3 +262,37 @@ describe('a workspace package that siblings import by subpath', () => {
     ]);
   });
 });
+
+describe('exports that point at TypeScript sources', () => {
+  const CORE = {
+    'package.json': {
+      name: '@acme/core',
+      type: 'module',
+      private: true,
+      exports: {
+        './ast': { '@acme/source': './src/ast/index.ts', default: './dist/ast/index.js' },
+        './ast/*': { '@acme/source': './src/ast/*.ts' },
+      },
+    },
+    'src/ast/index.ts': "export { isNode } from './is.generated';\n",
+    'src/ast/is.generated.ts': 'export const isNode = (value: unknown) => value !== null;\n',
+    'src/ast/factory.ts': 'export const create = () => ({});\n',
+    'src/helper.ts': 'export const helper = () => 1;\n',
+    'src/helper.test.ts':
+      "import { helper } from './helper';\nimport { isNode } from './ast';\nhelper();\nisNode(1);\n",
+  };
+
+  it('are entries, also in a private package', () => {
+    expect(publishedSourceEntries(project(CORE), ['src'])).toEqual([
+      'src/ast/*.ts',
+      'src/ast/index.ts',
+      'src/ast/index.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+    ]);
+  });
+
+  it('keep their exports out of the test-only report, and still report a helper only tests use', () => {
+    expect(
+      unusedFiles(project(CORE), { sourceRoots: ['src'] }, ['files', 'test-only-export']),
+    ).toEqual(['test-only-export src/helper.ts']);
+  });
+});

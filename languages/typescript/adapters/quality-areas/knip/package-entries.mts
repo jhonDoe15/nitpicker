@@ -31,6 +31,7 @@ const OUTPUT_FOLDERS = new Set([
 ]);
 const ENTRY_FIELDS = ['main', 'module', 'types', 'typings', 'bin', 'exports'];
 const OUTPUT_FILE = /\.(?:d\.)?[cm]?[jt]sx?$/u;
+const SOURCE_FILE = /(?<!\.d)\.[cm]?tsx?$/u;
 const SOURCE_EXTENSIONS = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git']);
 const FIXTURE_GLOBS = ['**/{fixtures,__fixtures__,testdata}/**'];
@@ -106,6 +107,9 @@ function sourcePattern(
     return [];
   }
   const rest = withoutOutputFolders(segments);
+  if (rest.length === segments.length && SOURCE_FILE.test(entry)) {
+    return [segments.join('/')];
+  }
   if (rest.length === 0 || rest.length === segments.length) {
     return [];
   }
