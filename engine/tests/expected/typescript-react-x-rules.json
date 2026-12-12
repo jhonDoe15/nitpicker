@@ -1215,6 +1215,60 @@
   18
  ],
  [
+  "refs/differences.tsx",
+  "react-x/refs",
+  20,
+  29,
+  "Passing a ref to a function may read its value during render.",
+  20,
+  40
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  21,
+  30,
+  "Passing a ref to a function may read its value during render.",
+  21,
+  42
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  23,
+  31,
+  "Passing a ref to a function may read its value during render.",
+  23,
+  38
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  24,
+  25,
+  "Passing a ref to a function may read its value during render.",
+  24,
+  32
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  29,
+  24,
+  "Passing a ref to a function may read its value during render.",
+  29,
+  27
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  34,
+  29,
+  "Passing a ref to a function may read its value during render.",
+  34,
+  37
+ ],
+ [
   "set-state-in-render/01.tsx",
   "react-x/set-state-in-render",
   5,
