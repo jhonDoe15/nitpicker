@@ -57,7 +57,7 @@ describe('leased fan-out', () => {
     await expect(Promise.all(works)).resolves.toEqual([0, 1, 2]);
   });
 
-  it('runs the first work on its own memory and leases memory for the others', async () => {
+  it('runs the first work on its own memory and leases memory for the others, one ask at a time', async () => {
     const ledger = manualLedger();
     const run = leasedFanOut(ledger, 1536);
     const gates = [gate(), gate(), gate()];
@@ -70,11 +70,12 @@ describe('leased fan-out', () => {
     );
     await settle();
     expect(started).toEqual([0]);
-    expect(ledger.asked).toEqual([1536, 1536]);
+    expect(ledger.asked).toEqual([1536]);
 
     ledger.grant();
     await settle();
     expect(started).toEqual([0, 1]);
+    expect(ledger.asked).toEqual([1536, 1536]);
 
     gates[1]?.open();
     await settle();

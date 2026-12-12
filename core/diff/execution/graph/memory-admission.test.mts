@@ -201,7 +201,11 @@ describe('analyzer memory errors', () => {
         command: process.execPath,
         args: [
           '-e',
-          "process.stdout.write(JSON.stringify({findings:[{tool:'probe',rule:'r',path:'a',identity:'i',message:process.env.NITPICKER_MEMORY_BROKER ?? 'unset',classification:'enforceable'}]}))",
+          [
+            'process.stdout.write(JSON.stringify({findings:[{tool:"probe",rule:"r",path:"a",',
+            'identity:"i",message:process.env.NITPICKER_MEMORY_BROKER ?? "unset",',
+            'classification:"enforceable"}]}))',
+          ].join(''),
         ],
         cwd: fileURLToPath(new URL('../', import.meta.url)),
         env: { PATH: process.env['PATH'], NITPICKER_MEMORY_BROKER: '/tmp/run-broker/s' },

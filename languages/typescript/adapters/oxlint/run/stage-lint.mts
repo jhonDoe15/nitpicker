@@ -112,9 +112,14 @@ async function lintBeside(
   configs: readonly StageConfig[],
   lanes: Lanes,
 ): Promise<Pass[]> {
-  return valuesOrFirstFailure(
-    await Promise.allSettled(configs.map((config) => lintConfig(run, config, lanes))),
-  );
+  const passes: Promise<Pass>[] = [];
+  const typeAwareFirst = configs
+    .map((config, index) => ({ config, index }))
+    .sort((left, right) => Number(right.config.typeAware) - Number(left.config.typeAware));
+  for (const { config, index } of typeAwareFirst) {
+    passes[index] = lintConfig(run, config, lanes);
+  }
+  return valuesOrFirstFailure(await Promise.allSettled(passes));
 }
 
 async function lintInTurn(
@@ -135,7 +140,8 @@ async function lintInTurn(
  * the longest pass rather than the sum; each config keeps its own slice count, so the
  * number of processes per config does not change. Otherwise the configs run one by one.
  * Under the analyzer scheduler, every oxlint process past the first takes its memory from the
- * run's ledger before it starts, so the processes start only as fast as memory frees up.
+ * run's ledger before it starts, so the processes start only as fast as memory frees up; the
+ * type-aware pass, the longest, is the first in line.
  * Every pass is awaited before a failure is thrown, so no process outlives the call.
  */
 export async function lintConfigs({

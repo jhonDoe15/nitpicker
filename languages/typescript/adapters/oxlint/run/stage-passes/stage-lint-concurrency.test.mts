@@ -69,11 +69,11 @@ async function lintWithMemory(memory: number, typedFails: boolean) {
 describe('the passes of one stage', () => {
   it('start the type-aware pass beside the plain one when memory allows', async () => {
     const { events, releasePlain, outcome } = await lintWithMemory(64 * GIB, false);
-    await expect.poll(() => [...events]).toEqual(['start plain', 'start typed', 'end typed']);
+    await expect.poll(() => [...events]).toEqual(['start typed', 'end typed', 'start plain']);
     releasePlain();
 
     expect(await outcome).toBe('resolved');
-    expect(events).toEqual(['start plain', 'start typed', 'end typed', 'end plain', 'settled']);
+    expect(events).toEqual(['start typed', 'end typed', 'start plain', 'end plain', 'settled']);
   });
 
   it('wait for the plain pass when memory is short', async () => {
@@ -84,8 +84,9 @@ describe('the passes of one stage', () => {
     expect(events).toEqual(['start plain', 'end plain', 'start typed', 'end typed', 'settled']);
   });
 
-  it('start the type-aware pass only once the memory ledger grants it', async () => {
+  it('start the type-aware pass first and lease memory for the plain one beside it', async () => {
     const { events, releasePlain, spawnReport } = heldPlainPass({ typedFails: false });
+    const typedHeld = Promise.withResolvers<undefined>();
     const grant = Promise.withResolvers<() => void>();
     const asked: number[] = [];
     const ledger = {
@@ -102,16 +103,23 @@ describe('the passes of one stage', () => {
         timeoutMs: undefined,
         configs,
         memory: 64 * GIB,
-        spawnReport,
+        spawnReport: async (command) => {
+          if (command.includes('--type-aware')) {
+            events.push('typed waits');
+            await typedHeld.promise;
+          }
+          return spawnReport(command);
+        },
         fanOut: leasedFanOut(ledger, 1536),
       }),
       events,
     );
-    await expect.poll(() => [...events]).toEqual(['start plain']);
+    await expect.poll(() => [...events]).toEqual(['typed waits']);
     expect(asked).toEqual([1536]);
 
     grant.resolve(() => undefined);
-    await expect.poll(() => [...events]).toEqual(['start plain', 'start typed', 'end typed']);
+    await expect.poll(() => [...events]).toEqual(['typed waits', 'start plain']);
+    typedHeld.resolve(undefined);
     releasePlain();
 
     expect(await outcome).toBe('resolved');
@@ -119,11 +127,11 @@ describe('the passes of one stage', () => {
 
   it('let the plain pass finish before reporting a type-aware failure', async () => {
     const { events, releasePlain, outcome } = await lintWithMemory(64 * GIB, true);
-    await expect.poll(() => [...events]).toEqual(['start plain', 'start typed']);
+    await expect.poll(() => [...events]).toEqual(['start typed', 'start plain']);
     releasePlain();
 
     expect(await outcome).toBe('typed failed');
-    expect(events).toEqual(['start plain', 'start typed', 'end plain', 'settled']);
+    expect(events).toEqual(['start typed', 'start plain', 'end plain', 'settled']);
   });
 });
 
