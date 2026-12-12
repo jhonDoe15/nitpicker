@@ -3765,6 +3765,13 @@ In a workspace, a file that another workspace package imports by a subpath of th
 the run of one package does not see the code of the others. Its exports all count as used, where knip
 analysing the whole workspace at once would still report the ones nobody imports.
 
+A package a tool config file (`vitest.config.ts`, `oxlint.config.ts`, `.eslintrc.js` and the like) uses
+is not an `unlisted-dependency` when the workspace root (the nearest folder above the project with a
+`workspaces` field or `pnpm-workspace.yaml`), or a `package.json` between it and the project, lists it:
+such configs often call a shared helper of the root, whose plugins the root installs. knip reports them
+against the package; this is a known difference
+([#3885](https://github.com/jhonDoe15/nitpicker/issues/3885)). Source files are checked as before.
+
 Tests, stories, `__mocks__` folders and test setup files (`setupTests.ts`, `jest.setup.ts` and the like) are
 entries too, matched by the layout's test patterns, so a file that only they use is not an unused file
 (the test-only export check still reports it). knip finds tests only through the plugin of a test runner

@@ -296,3 +296,34 @@ describe('exports that point at TypeScript sources', () => {
     ).toEqual(['test-only-export src/helper.ts']);
   });
 });
+
+describe('a package tool config whose plugins the workspace root lists', () => {
+  it('does not report plugins the root package.json lists, and still reports source imports', () => {
+    const root = project({
+      'package.json': {
+        name: 'repo',
+        private: true,
+        workspaces: ['packages/*'],
+        devDependencies: { 'eslint-plugin-react': '7.0.0' },
+      },
+      'packages/ui/package.json': {
+        name: '@acme/ui',
+        type: 'module',
+        private: true,
+        devDependencies: { vitest: '3.0.0' },
+      },
+      'packages/ui/vitest.config.ts':
+        "import react from 'eslint-plugin-react';\nexport default { plugins: [react] };\n",
+      'packages/ui/src/main.ts':
+        "import chunk from 'lodash/chunk';\nimport { config } from './config.js';\nexport const main = [chunk, config];\n",
+      'packages/ui/src/config.ts':
+        "import react from 'eslint-plugin-react';\nexport const config = react;\n",
+    });
+
+    expect(
+      unusedFiles(path.join(root, 'packages/ui'), { sourceRoots: ['src'] }, [
+        'unlisted-dependency',
+      ]),
+    ).toEqual(['src/config.ts', 'src/main.ts']);
+  });
+});
