@@ -754,7 +754,12 @@ several packages' programs hold is parsed once. `typescript-typed --server <addr
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
-once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone.
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The diff
+type check sends the server a `{"command": "typescript-typecheck", "args": ["--compiler", <tsc>, "--project",
+<tsconfig>, "--scoped", <tsconfig>]}` line (`--scoped` optional); the server opens the tsconfig, answers with the
+compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
+tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
+opens when no answer comes.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
