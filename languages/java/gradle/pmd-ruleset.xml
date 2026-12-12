@@ -87,6 +87,8 @@ return .[
     <!-- A single-method port or use-case interface that classes implement is a common, valid design, and
          @FunctionalInterface on it would misstate that lambdas are intended. -->
     <exclude name="ImplicitFunctionalInterface"/>
+    <!-- Printing to the standard streams is a production concern: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="SystemPrintln"/>
     <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestShouldIncludeAssert"/>
