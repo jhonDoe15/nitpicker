@@ -1913,9 +1913,8 @@ detectors report. Both run on the engine in real runs; `ConstantPasswordDetector
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector`, `JschPasswordDetector`, `GoogleApiKeyDetector` and the two Kotlin detectors still
-run: they report `HARD_CODE_PASSWORD` on shapes the engine does not (a constant compared with a value named like a
-password, a constant JSch passphrase as bytes; #3918). Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
+the two Kotlin detectors still run: no lab made them report. Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -1936,8 +1935,12 @@ password, a constant JSch passphrase as bytes; #3918). Measured
 - `HARD_CODE_PASSWORD` at priority 2 on the calling method for a constant handed to a method named `password` or
   `pwd` with one `String` parameter, or one whose name starts with `set` and holds one of them; to `put`, `putIfAbsent` or
   `setProperty` returning `Object` with a constant key holding `password` or `pwd`; and as the passphrase of
-  `JSch.addIdentity(String, String)`. A constant here also follows the taint table's one-source JDK methods and
+  `JSch.addIdentity`: the last argument of an overload with two or more parameters, a `String` constant or, for
+  `byte[]`, `getBytes()` of a constant (also through a local). A constant here also follows the taint table's one-source JDK methods and
   methods of the file that return a constant or their argument.
+- `HARD_CODE_PASSWORD` at priority 2, once per line and method, for `String.equals(Object)` between a non-empty
+  constant (folded, so `"x" + 1` counts) and a local or parameter whose name holds `password` or `pwd` in any case,
+  or a value made from one by a JDK call, a cast or an operator. Fields and empty strings report nothing.
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
 
 ### Useless conditions
