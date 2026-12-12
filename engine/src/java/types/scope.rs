@@ -1239,7 +1239,7 @@ impl<'a> Resolver<'a> {
                         let Some(kind) = self.declared(member, Some(declarator), false) else { continue };
                         if member.field("type").is_some_and(|written| self.file.text_of(written).contains('?')) {
                             if let Some(kept) = self.wildcards().declared(member, Some(declarator), true) {
-                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept });
+                                info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: None, kind: kept, formals: Vec::new() });
                             }
                         }
                         info.fields.push(Field {
@@ -1304,11 +1304,17 @@ impl<'a> Resolver<'a> {
                         self.with_dimensions(member, kind.unwrap_or(unknown.clone()))
                     };
                     let (parameters, generic_parameters, varargs) = self.parameters(member.field("parameters"));
-                    if let Some(written) = member.field("type").filter(|written| self.file.text_of(*written).contains('?')) {
+                    let wild_formals = member.field("parameters").is_some_and(|list| self.file.text_of(list).contains('?'));
+                    let wild_result = member.field("type").filter(|written| self.file.text_of(*written).contains('?'));
+                    if wild_formals || wild_result.is_some() {
                         let wild = self.wildcards();
-                        if let Some(kept) = wild.written(written, true) {
-                            let kind = wild.with_dimensions(member, kept);
-                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind });
+                        let kept = match wild_result {
+                            Some(written) => wild.written(written, true).map(|kept| wild.with_dimensions(member, kept)),
+                            None => Some(returned(true)),
+                        };
+                        let formals = if wild_formals { wild.parameters(member.field("parameters")).1 } else { Vec::new() };
+                        if let Some(kind) = kept {
+                            info.bounded_members.push(BoundedMember { name: self.file.text_of(name).to_string(), parameters: Some(parameters.clone()), kind, formals });
                         }
                     }
                     info.methods.push(Method {
@@ -1410,8 +1416,8 @@ impl<'a> Resolver<'a> {
                 let generic = element(true).unwrap_or(kind.clone());
                 if !spread && self.file.text_of(component).contains('?') {
                     if let Some(kept) = self.wildcards().declared(component, None, true) {
-                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone() });
-                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: None, kind: kept.clone(), formals: Vec::new() });
+                        info.bounded_members.push(BoundedMember { name: name.clone(), parameters: Some(Vec::new()), kind: kept, formals: Vec::new() });
                     }
                 }
                 info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, type_marks: Vec::new(), flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
