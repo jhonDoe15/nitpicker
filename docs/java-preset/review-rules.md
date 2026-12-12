@@ -353,7 +353,11 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   is not checked, and a local variable of the same name in the method hides the field. The collection, map and
   atomic forms match by resolved type. A method counts as called only through an unqualified or `this.` call, so a write in a method that nothing
   calls is not reported. A project-wide `junit.jupiter.testinstance.lifecycle.default = per_class`
-  in `junit-platform.properties` is not read: annotate the class. The Kotlin preset has the same rule id, and the
+  in `junit-platform.properties` is not read: annotate the class. A write in a per-test hook (`@BeforeEach`, `@Before`,
+  `@BeforeMethod`), or in a method named `reset...`, `clear...`, `init...` or `setUp...` that is not a test and that such a
+  hook or every test of the class calls, is not reported when it stores
+  only literals or upper-case constants (an assignment, an element write, or `put`, `set`, `lazySet` or `setProperty`):
+  it leaves the same state whatever ran before. The Kotlin preset has the same rule id, and the
   TypeScript (`nitpicker/no-shared-test-state`) and Python (`shared-test-state`) presets the same check.
 - `RealClockInTest`, `RandomInTest` and `NetworkInTest` keep the real clock, unseeded randomness and the network out of
   tests, like the TypeScript preset's `nitpicker/no-real-time-random-or-network` and the Python preset's
