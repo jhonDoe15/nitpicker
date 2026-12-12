@@ -22,6 +22,7 @@ pub const RULES: [&str; 35] = [
     "regexp/confusing-quantifier",
     "regexp/no-contradiction-with-assertion",
     "regexp/no-dupe-characters-character-class",
+    "regexp/no-dupe-disjunctions",
     "regexp/no-empty-alternative",
     "regexp/no-empty-capturing-group",
     "regexp/no-empty-group",

@@ -1,8 +1,10 @@
 //! refa 0.12.1 (MIT) automata for the rules that compare languages: its JS parser into the RE AST, NFAs and DFAs built
 //! node for node as refa builds them, so that the node limits the plugin sets give up exactly where refa gives up.
 pub mod dfa;
+pub mod languages;
 pub mod nfa;
 pub mod parser;
+pub mod transform;
 pub mod tree;
 #[cfg(test)]
 mod tests;
