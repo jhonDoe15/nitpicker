@@ -182,7 +182,7 @@ const CATALOG: RuleEntry[] = [
   {
     id: RULE_IDS.functionParameters,
     check: STRUCTURE_CHECK,
-    limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters`,
+    limit: `more than ${String(FUNCTION_STRUCTURE_LIMITS.parameters.limit)} parameters (not on a Java \`@Override\` method)`,
     enforcedBy: withGo(withKotlin(ALL, true)),
   },
   {

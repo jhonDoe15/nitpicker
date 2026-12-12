@@ -110,7 +110,7 @@ function fileRules(enforcedBy: LanguageColumns): RuleEntry[] {
     {
       id: FILE_RULE_IDS.lineLength,
       check: STRUCTURE_TOOL,
-      limit: `a line longer than ${String(FILE_LIMIT_DEFAULTS.lineLength)} characters, except imports, URLs and string literal text; override with \`thresholds.lineLength\` (Java files: the width of the formatter, ${String(JAVA_LINE_LENGTH)} for google-java-format and 120 for palantir-java-format, or the \`java.lineLength\` convention (a Checkstyle \`LineLength\` max, a pin, or measured when no formatter runs); Kotlin files: detekt's)`,
+      limit: `a line longer than ${String(FILE_LIMIT_DEFAULTS.lineLength)} characters, except imports, URLs, string literal text, the leading comment block, lint directive comments and generated files; override with \`thresholds.lineLength\` (Java files: the width of the formatter, ${String(JAVA_LINE_LENGTH)} for google-java-format and 120 for palantir-java-format, or the \`java.lineLength\` convention (a Checkstyle \`LineLength\` max, a pin, or measured when no formatter runs); Kotlin files: detekt's)`,
       enforcedBy,
     },
     {

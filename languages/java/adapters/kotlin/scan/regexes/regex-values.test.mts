@@ -26,6 +26,11 @@ describe('unquotedRegexValues', () => {
     ['a lambda value', 'fun routes(names: List<String>) = names.map { Regex("^$it/") }', 'it'],
     ['a raw string', 'fun route(name: String) = Regex("""^/$name/\\d+""")', 'name'],
     [
+      'a value after an escaped backslash pair',
+      'fun strip(sep: String) = Regex("\\\\\\\\" + sep)',
+      'sep',
+    ],
+    [
       'an unescape helper',
       `fun route(name: String) = Regex("^/\${unescapeRegex(name)}/")`,
       'unescapeRegex(name)',
@@ -62,6 +67,11 @@ describe('unquotedRegexValues', () => {
     ['a literal', 'val digits = Regex("\\\\d+")'],
     ['a call result', 'fun route() = loadPattern().toRegex()'],
     ['an escape helper', `fun route(name: String) = Regex("^/\${escapeRegex(name)}/")`],
+    [
+      'a manual escape before a concatenation',
+      'fun strip(sep: String) = Regex("\\\\" + sep + "$")',
+    ],
+    ['a manual escape before a template', 'fun strip(sep: String) = Regex("\\\\$sep$")'],
     [
       'a qualified escape helper',
       'fun route(name: String) = Regex("^/" + Texts.quotePattern(name))',

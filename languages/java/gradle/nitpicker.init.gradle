@@ -682,8 +682,8 @@ allprojects {
                     configDirectory = layout.dir(providers.provider { new File(projectCheckstyleConfig.toString()).parentFile })
                 }
                 configProperties = ['org.checkstyle.google.suppressionfilter.config':
-                    new File(initScriptDir, javaStyle == 'none'
-                        ? 'checkstyle-suppressions-unformatted.xml' : 'checkstyle-suppressions.xml').absolutePath]
+                    new File(initScriptDir, [none: 'checkstyle-suppressions-unformatted.xml',
+                        spring: 'checkstyle-suppressions-spring.xml'][javaStyle] ?: 'checkstyle-suppressions.xml').absolutePath]
                 def baseConfig = configFile
                 def onEngine = [] as Set
                 def engineReport = null
