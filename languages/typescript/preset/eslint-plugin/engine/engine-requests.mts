@@ -37,8 +37,13 @@ export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-dom/no-dangerously-set-innerhtml',
   'react-dom/no-missing-button-type',
   'react-dom/no-unsafe-target-blank',
+  'react-x/immutability',
   'react-x/no-array-index-key',
   'react-x/no-missing-key',
+  'react-x/purity',
+  'react-x/refs',
+  'react-x/set-state-in-render',
+  'react-x/static-components',
 ]);
 
 export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([

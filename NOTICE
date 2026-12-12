@@ -76,6 +76,16 @@ Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-funct
   no-classes, no-let and no-this-expressions with their default options, and their messages are those of the
   plugin.
 
+eslint-react (https://github.com/Rel1cx/eslint-react): eslint-plugin-react-x, eslint-plugin-react-dom and the
+@eslint-react packages
+Copyright (c) 2023 Rel1cx and Other Contributors
+Licensed under the MIT License; a copy is in engine/licenses/eslint-react-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_x/ are ports of the eslint-plugin-react-x and
+  eslint-plugin-react-dom 5.21.0 rules of the same names, with their messages. The component and hook detection
+  in engine/src/typescript/rules/react_x/render/components/ follows @eslint-react/core 5.21.0, and the tree and
+  variable helpers they read through follow @eslint-react/ast, @eslint-react/var and @eslint-react/jsx 5.21.0.
+
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
