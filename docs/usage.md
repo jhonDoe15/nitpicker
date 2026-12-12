@@ -3739,7 +3739,12 @@ the project's Prettier config, so it is read only when `precedence` lists `"proj
 
 The `dead-code` check adds two kinds of entries to knip's. A path in `package.json` `main`, `module`,
 `types`, `bin` or `exports` that points into build output (`dist/utils.js`, `build/esm/index.d.ts`) is an
-entry point published to users: the source it is built from is never reported as unused. The source comes
+entry point published to users: the source it is built from is never reported as unused. A path there that
+names a TypeScript source itself (`./src/ast/index.ts`, also under a custom condition) is an entry as it is,
+and a package with an `exports` map counts as public to the test-only export check even when it is
+`private`, since its workspace siblings import it through that map. An export that only tests of such a
+private package use is therefore no longer reported as test-only
+([#3808](https://github.com/jhonDoe15/nitpicker/issues/3808)). The source comes
 from the `outDir` (or `declarationDir`) and `rootDir` of `tsconfig.json` or `tsconfig.build.json` when they
 name them; otherwise it is found by name only, by dropping the output folder (`dist`, `build`, `lib`, `esm`
 and the like) and trying each source root (`src/utils.ts`). A folder under the project, outside the
