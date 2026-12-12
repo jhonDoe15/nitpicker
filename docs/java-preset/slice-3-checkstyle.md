@@ -88,3 +88,8 @@ differs from the original tool's:
   letters and digits (`testElection_CleanStart`, `canStart_1_1_Configs`) on a method annotated `@Test`,
   `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
   other method, `@VisibleForTesting` ones included, keeps google_checks' rule.
+- **Javadoc layout under Spring Java Format.** Spring Java Format puts `<p>` alone on its own line and block tags
+  directly after the description, the opposite of what `JavadocParagraph` and
+  `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
+  (`javaStyle` `spring`), both checks are suppressed (`checkstyle-suppressions-spring.xml`), in Gradle, in Maven and
+  on the engine. Projects with any other formatter, or none, keep them.
