@@ -1417,8 +1417,11 @@ impl<'a> Resolver<'a> {
                 info.fields.push(Field { name: name.clone(), kind: kind.erased(), generic: generic.clone(), constant: None, number: None, fixed: None, strict: false, is_private: true, mock: false, annotations: Vec::new(), guards: self.guard_exprs(component), folded: None, null_constant: false, type_marks: Vec::new(), flags: super::model::flag::FINAL | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL) });
                 info.record_components.get_or_insert_with(Vec::new).push(generic.clone());
                 let accessor = plain(&name, Vec::new(), kind.erased());
-                let detail = super::model::Detail { guards: self.guard_exprs(component), ..accessor.detail.clone() };
-                info.methods.push(Method { detail, generic_returns: generic, flags: accessor.flags | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL), ..accessor });
+                let annotations = if super::deprecation::annotated(self.file, component) { super::deprecation::marks(self.file, component) } else { Vec::new() };
+                let deprecated = if super::deprecation::annotated(self.file, component) { super::model::flag::DEPRECATED } else { 0 };
+                let detail = super::model::Detail { guards: self.guard_exprs(component), annotations, ..accessor.detail.clone() };
+                let flags = accessor.flags | deprecated | bits(component) & (super::model::flag::NULLABLE | super::model::flag::CHECK_FOR_NULL);
+                info.methods.push(Method { detail, generic_returns: generic, flags, ..accessor });
             }
         }
     }

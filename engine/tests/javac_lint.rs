@@ -11,11 +11,22 @@ type Row = (String, u64, String, String);
 
 /// The files whose answers depend on what the engine does not work out, and the categories they leave to javac.
 const HANDED_BACK: &[(&str, &str)] = &[
+    ("cast/p/Outer.java", "cast"),
     ("cast/p/Unsure.java", "cast"),
     ("deprecation/q/Elements.java", "deprecation"),
     ("deprecation/q/Elements.java", "removal"),
     ("deprecation/use/TagUse.java", "deprecation"),
     ("deprecation/use/TagUse.java", "removal"),
+    ("imports/b/User.java", "deprecation"),
+    ("imports/b/User.java", "removal"),
+    ("imports/b/User2.java", "deprecation"),
+    ("imports/b/User2.java", "removal"),
+    ("members/m/Patterns.java", "deprecation"),
+    ("members/m/Patterns.java", "removal"),
+    ("release8/b/User.java", "deprecation"),
+    ("release8/b/User.java", "removal"),
+    ("release8/b/User2.java", "deprecation"),
+    ("release8/b/User2.java", "removal"),
 ];
 
 fn found_in(case: &Path, name: &str) -> (Vec<Row>, BTreeSet<(String, String)>) {

@@ -38,9 +38,13 @@ impl FileRule for JavacLint {
         let _parents = crate::engine::source::ParentTable::of(file.tree.root_node());
         let lint = Lint { index: &project.index, resolver, file, scope, found: RefCell::new(Vec::new()), handed: RefCell::new(Vec::new()) };
         raw::check(&lint);
-        cast::check(&lint);
-        uses::check(&lint);
-        overrides::check(&lint);
+        if file.tree.root_node().has_error() {
+            lint.hand_back(&[cast::CAST, DEPRECATION, REMOVAL], file.tree.root_node(), "the file does not parse");
+        } else {
+            cast::check(&lint);
+            uses::check(&lint);
+            overrides::check(&lint);
+        }
         let finding = |line: usize, rule: &str, message: String| Finding { file: file.path.clone(), line, column: 0, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None };
         out.extend(lint.found.take().into_iter().map(|(line, rule, message)| finding(line, rule, message)));
         let handed = lint.handed.take();
@@ -169,7 +173,9 @@ fn import(lint: &Lint, node: Node) {
     let checked = if kinds.contains(&"asterisk") || (single && early) { parts.len() } else { parts.len() - 1 };
     for end in 1..=checked {
         let prefix = parts[..end].join(".");
-        if lint.index.get(&prefix).is_none() {
+        let Some(info) = lint.index.get(&prefix) else { continue };
+        if lint.index.from_source(&prefix) && status(info.flags, &info.class_annotations).is_some() {
+            lint.hand_back(uses::BOTH, node, "javac reads a source class's deprecation after imports only when its file comes first");
             continue;
         }
         let times = if single && early && end < parts.len() { 2 } else { 1 };

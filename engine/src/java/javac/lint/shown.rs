@@ -1,5 +1,6 @@
 //! Names as javac's diagnostics print them: a class by its simple name, after the classes around it when it is an
-//! inner class (`Box.Inner`); a method as `<T>name(Type,Type...)`; a constructor by its class's simple name.
+//! inner class (`Box.Inner`); a method as `<T>name(Type,Type...)`; a constructor by its class's simple name, or as
+//! `Box.Inner(..)` for an inner class.
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Method, Type, flag};
 
@@ -64,7 +65,11 @@ pub fn method_shown(index: &TypeIndex, declaring: &str, method: &Method, extra: 
     }
     let parameters: Vec<&String> = extra.iter().chain(&method.type_parameters).collect();
     let prefix = if parameters.is_empty() { String::new() } else { format!("<{}>", parameters.iter().map(|name| name.as_str()).collect::<Vec<_>>().join(",")) };
-    let name = if method.name == "<init>" { declaring.rsplit('.').next().unwrap_or(declaring).to_string() } else { method.name.clone() };
+    let name = match method.name.as_str() {
+        "<init>" if inner(index, declaring) => class_shown(index, declaring),
+        "<init>" => declaring.rsplit('.').next().unwrap_or(declaring).to_string(),
+        _ => method.name.clone(),
+    };
     Some(format!("{prefix}{name}({})", simple_names(index, &method.shown)))
 }
 
