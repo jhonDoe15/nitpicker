@@ -3569,7 +3569,19 @@ by ordinary edits. Add an `exceptions` entry for a rule you cannot adopt yet.
 nitpicker builds on the project's own configs, so type checking and tests see the project as its
 own tools do:
 
-- **Type checking** extends the project's `tsconfig.json` when there is one. The project keeps its
+- **Type checking** extends the project's `tsconfig.json` when there is one, or the nearest parent
+  `tsconfig.json` in the repository whose `include` reaches the project. Without either, it uses
+  nitpicker's own config, which sets `jsx: "react-jsx"` and takes `jsx`, `jsxImportSource` and `lib`
+  from the nearest parent `tsconfig.json` that does not include the project, so a package of `.tsx`
+  files keeps the JSX and DOM settings of its folder. When the tests run on Vitest, a `vitest.config.*`,
+  `vite.config.*` or `vitest.workspace.*` file in the project folder or a parent folder of the
+  repository sets `globals: true`, and the project's config does not list `vitest/globals` in
+  `types`, the type check adds Vitest's `globals.d.ts` as a root file, so tests that use `describe`,
+  `test` and `expect` without importing them are checked against Vitest's types; `types` itself is
+  left alone. For a package without its own tsconfig, the ambient files the parent tsconfig loads
+  outside the package (`.d.ts` files and files with a top-level `declare global` or `declare module`
+  block, such as a test setup file that declares a global mock) are added as root files, as the
+  repository's own `tsc` sees them; diagnostics inside those files are not reported. The project keeps its
   `jsx`, `paths`, module resolution and other settings, and nitpicker adds its policy flags on top
   (`strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUncheckedIndexedAccess`,
   `useUnknownInCatchVariables` and the
@@ -3585,7 +3597,8 @@ own tools do:
   the source and test roots are context only: their own diagnostics are not reported. Because `noEmit`
   is set, `.js` files that the project's tsconfig includes no longer fail with TS5055; they get the
   JavaScript lint rules, `no-var` and `prefer-const` among them, and the type-aware `no-unsafe-*`,
-  `restrict-plus-operands` and `restrict-template-expressions` rules (these seven run on a
+  `restrict-plus-operands` and `restrict-template-expressions` rules (these seven, and
+  `no-unnecessary-condition`, which reads the same inferred types, run on a
   JavaScript file only where the tsconfig that covers it sets `checkJs`: without it most values in
   the file are `any` and the rules would only report missing types), so code a change adds to an
   existing `.js` file is held to the types it can see. A new `.js`, `.mjs`, `.cjs` or `.jsx` file
@@ -4487,6 +4500,26 @@ Findings match the project's own TypeScript, with the same messages, positions a
 
 Switching engines therefore shows those findings as new once. Paths inside messages are relative
 to the project, so they are the same on both sides of the comparison.
+
+Some diagnostics are left out on purpose, as known differences from `tsc`, because they report code
+that is correct once another error is fixed or that only matters to a build that emits files:
+
+- In a file with an unresolved import (TS2307, TS2305, TS2792 or TS7016), the errors that follow
+  from the lost types are not reported: implicit `any` parameters (TS7006, TS7031), values of type
+  `unknown` (TS18046) and unused `@ts-expect-error` directives (TS2578). The unresolved import is
+  reported, and the rest comes back once it resolves.
+- On a config with `declaration`, an exported value whose inferred type cannot be named without a
+  reference into another package's `node_modules` (TS2742, TS2883, and the "has or is using name
+  ... from external module ... but cannot be named" errors TS4023, TS4026, TS4029, TS4038, TS4041,
+  TS4050, TS4053, TS4058, TS4061, TS4068, TS4071, TS4076, TS4095, TS4098 and TS4108) is not reported. These errors depend on how the packages are
+  installed and only matter to a build that writes `.d.ts` files; nitpicker never emits. Other
+  declaration errors, such as those of `isolatedDeclarations`, stay reported.
+- A file outside the project's `rootDir` (TS6059) is not reported: `rootDir` only steers where
+  emitted files go, and the test and tool files that put such files in the check come from
+  nitpicker's include list, which `tsc -p` on the project's own config never sees. `rootDir` and
+  `outDir` stay set, because module resolution maps a package's `exports` that point at the build
+  output back to the sources through them; the generated config unsets `composite` and
+  `tsBuildInfoFile`.
 
 Config diagnostics, such as a removed or unknown compiler option, are reported against the
 project's own config, the one nitpicker's type check config extends (`tsconfig.json`,
