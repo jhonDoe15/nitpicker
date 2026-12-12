@@ -293,4 +293,35 @@ public class Checked {
     ownState(other != null);
     return text.length() + other.length();
   }
+
+  int flipped(@Nullable String text) {
+    if (Checks.flip(text == null)) {
+      return text.length();
+    }
+    return text.length();
+  }
+
+  int flopped(@Nullable String text) {
+    Checks.flop(text != null);
+    return text.length();
+  }
+
+  int mirrored(@Nullable String text) {
+    if (Checks.kept(text != null)) {
+      return 0;
+    }
+    return text.length();
+  }
+
+  int carried(@Nullable String text) {
+    if (Checks.plain(text != null)) {
+      return text.length();
+    }
+    return 0;
+  }
+
+  int stored(@Nullable String text) {
+    boolean known = Checks.plain(text != null);
+    return known ? 0 : text.length();
+  }
 }

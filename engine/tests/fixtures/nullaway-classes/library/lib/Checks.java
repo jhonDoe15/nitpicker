@@ -64,4 +64,12 @@ public final class Checks {
   public static void broken(boolean holds, String message) {}
 
   public static boolean ok(@Nullable Object value) { return value != null; }
+
+  @Contract("true -> false")
+  public static boolean flip(boolean value) { return !value; }
+
+  @Contract("false -> true")
+  public static boolean flop(boolean value) { return !value; }
+
+  public static boolean plain(boolean value) { return value; }
 }

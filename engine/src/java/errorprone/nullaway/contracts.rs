@@ -32,7 +32,7 @@ fn clauses(call: &Call) -> Vec<(Vec<&str>, &str)> {
 }
 
 /// Whether the last parameter of a variable arity call gets an array made of the written arguments.
-fn packed(call: &Call, written: usize, whole: impl Fn() -> bool) -> bool {
+pub(super) fn packed(call: &Call, written: usize, whole: impl Fn() -> bool) -> bool {
     call.method.varargs && !(written == call.method.parameters.len() && whole())
 }
 

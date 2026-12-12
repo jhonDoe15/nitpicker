@@ -20,6 +20,8 @@
 ["sources/u/Checked.java", 237, 16, "[NullAway] dereferenced expression 'text' is @Nullable"],
 ["sources/u/Checked.java", 272, 18, "[NullAway] dereferenced expression 'text' is @Nullable"],
 ["sources/u/Checked.java", 281, 18, "[NullAway] dereferenced expression 'text' is @Nullable"],
+["sources/u/Checked.java", 313, 16, "[NullAway] dereferenced expression 'text' is @Nullable"],
+["sources/u/Checked.java", 325, 28, "[NullAway] dereferenced expression 'text' is @Nullable"],
 ["sources/u/Promised.java", 18, 42, "[NullAway] dereferenced expression 'Promises.chosen(null, false)' is @Nullable"],
 ["sources/u/Promised.java", 20, 44, "[NullAway] dereferenced expression 'Promises.checked(text == null)' is @Nullable"],
 ["sources/u/Promised.java", 26, 19, "[NullAway] passing @Nullable parameter '(String[]) null' where @NonNull is required"],
