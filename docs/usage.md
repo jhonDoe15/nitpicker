@@ -3749,6 +3749,14 @@ folder that contains a source or test root, or is one (every folder when a root 
 whether or not the workspace list names it. Neither is a package that has a source or test root folder of its
 own (`packages/lib/src`) or that your knip config lists under `workspaces`.
 
+Tests, stories, `__mocks__` folders and test setup files (`setupTests.ts`, `jest.setup.ts` and the like) are
+entries too, matched by the layout's test patterns, so a file that only they use is not an unused file
+(the test-only export check still reports it). knip finds tests only through the plugin of a test runner
+it detects in `package.json`; this is a known difference that also covers runners it does not detect.
+Files under `fixtures/`, `__fixtures__/` and `testdata/` are inputs of tests and are never reported as
+unused files, also when no test reads them any more
+([#3777](https://github.com/jhonDoe15/nitpicker/issues/3777)).
+
 With the `typescript` and `javascript` presets, `knip` (the dead-code check) takes the project's knip
 config: the first of `knip.json`, `knip.jsonc`, `.knip.json`, `.knip.jsonc`, `knip.ts`, `knip.js`,
 `knip.config.ts` and `knip.config.js`, laid over the `knip` key in `package.json` the way knip itself

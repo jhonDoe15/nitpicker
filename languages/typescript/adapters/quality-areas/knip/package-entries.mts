@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fieldOf, fieldsOf, listOf, stringsIn } from '../../../../../shared/values/readers.mts';
 import type { Layout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
+import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
 import {
   compareText,
   hasProjectFile,
@@ -30,6 +31,7 @@ const ENTRY_FIELDS = ['main', 'module', 'types', 'typings', 'bin', 'exports'];
 const OUTPUT_FILE = /\.(?:d\.)?[cm]?[jt]sx?$/u;
 const SOURCE_EXTENSIONS = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git']);
+const FIXTURE_GLOBS = ['**/{fixtures,__fixtures__,testdata}/**'];
 
 function readManifest(directory: string): unknown {
   const file = path.join(directory, 'package.json');
@@ -171,7 +173,12 @@ export function withPackageEntries(
   );
   return {
     ...config,
-    entry: [...listOf(config['entry']), ...publishedSourceEntries(projectRoot, layout.sourceRoots)],
+    entry: [
+      ...listOf(config['entry']),
+      ...publishedSourceEntries(projectRoot, layout.sourceRoots),
+      ...testFileEntryGlobs(layout),
+    ],
+    ignoreFiles: [...listOf(config['ignoreFiles']), ...FIXTURE_GLOBS],
     ...(nested.length === 0
       ? {}
       : { ignoreWorkspaces: [...listOf(config['ignoreWorkspaces']), ...nested] }),
