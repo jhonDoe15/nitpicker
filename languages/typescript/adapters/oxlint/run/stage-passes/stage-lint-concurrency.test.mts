@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Naming } from '../../plan/oxlint-shapes.mts';
 import type { StageConfig } from '../../stage/oxlint-stage.mts';
 import { lintConfigs, settledBeside } from '../stage-lint.mts';
+import { leasedFanOut } from '../../../../../../shared/processes/memory/leased-fan-out.mts';
 
 const GIB = 1024 ** 3;
 const naming: Naming = {
@@ -81,6 +82,39 @@ describe('the passes of one stage', () => {
 
     expect(await outcome).toBe('resolved');
     expect(events).toEqual(['start plain', 'end plain', 'start typed', 'end typed', 'settled']);
+  });
+
+  it('start the type-aware pass only once the memory ledger grants it', async () => {
+    const { events, releasePlain, spawnReport } = heldPlainPass({ typedFails: false });
+    const grant = Promise.withResolvers<() => void>();
+    const asked: number[] = [];
+    const ledger = {
+      acquire: (megabytes: number) => {
+        asked.push(megabytes);
+        return grant.promise;
+      },
+    };
+    const outcome = outcomeOf(
+      lintConfigs({
+        stage: '.',
+        naming,
+        environment: {},
+        timeoutMs: undefined,
+        configs,
+        memory: 64 * GIB,
+        spawnReport,
+        fanOut: leasedFanOut(ledger, 1536),
+      }),
+      events,
+    );
+    await expect.poll(() => [...events]).toEqual(['start plain']);
+    expect(asked).toEqual([1536]);
+
+    grant.resolve(() => undefined);
+    await expect.poll(() => [...events]).toEqual(['start plain', 'start typed', 'end typed']);
+    releasePlain();
+
+    expect(await outcome).toBe('resolved');
   });
 
   it('let the plain pass finish before reporting a type-aware failure', async () => {
