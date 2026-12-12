@@ -50,6 +50,7 @@ import {
 } from './spotbugs-dropped.mts';
 
 export const EXCLUDE_FILE = 'spotbugs-engine-exclude.xml';
+const HARD_CODE_PASSWORD = 'HARD_CODE_PASSWORD';
 export const FILTERED_DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieReadDetector: ['COOKIE_USAGE'],
   JaxRsEndpointDetector: ['JAXRS_ENDPOINT'],
@@ -170,6 +171,24 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   UnencryptedServerSocketDetector: ['UNENCRYPTED_SERVER_SOCKET'],
   CookieFlagsDetector: ['INSECURE_COOKIE', 'HTTPONLY_COOKIE'],
   PersistentCookieDetector: ['COOKIE_PERSISTENT'],
+  CommandInjectionDetector: ['COMMAND_INJECTION', 'SCALA_COMMAND_INJECTION'],
+  SqlInjectionDetector: [
+    'SQL_INJECTION',
+    'SQL_INJECTION_VERTX',
+    'SQL_INJECTION_TURBINE',
+    'SQL_INJECTION_HIBERNATE',
+    'SQL_INJECTION_JDO',
+    'SQL_INJECTION_JPA',
+    'SQL_INJECTION_JDBC',
+    'SQL_INJECTION_SPRING_JDBC',
+    'SCALA_SQL_INJECTION_SLICK',
+    'SCALA_SQL_INJECTION_ANORM',
+  ],
+  SSRFDetector: ['SCALA_PLAY_SSRF', 'URLCONNECTION_SSRF_FD'],
+  LdapEntryPoisoningDetector: ['LDAP_ENTRY_POISONING'],
+  ConstantPasswordDetector: [HARD_CODE_PASSWORD, 'HARD_CODE_KEY'],
+  IntuitiveHardcodePasswordDetector: [HARD_CODE_PASSWORD],
+  HardcodePasswordInMapDetector: [HARD_CODE_PASSWORD],
   LoadOfKnownNullValue: ['NP_LOAD_OF_KNOWN_NULL_VALUE'],
   NoteUnconditionalParamDerefs: [
     'NP_EQUALS_SHOULD_HANDLE_NULL_ARGUMENT',
