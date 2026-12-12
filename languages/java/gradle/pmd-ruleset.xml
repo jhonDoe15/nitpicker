@@ -133,6 +133,10 @@ return .[
     or ModifierList/Annotation[@SimpleName = 'TestMethodProviders']
     or ModifierList/Annotation[@SimpleName = 'RunWith']
          //ClassLiteral/ClassType[@SimpleName = ('RandomizedRunner', 'JUnit38ClassRunner', 'AllTests')]]]
+| .[ModifierList/Annotation[not(@SimpleName = ('Override', 'SuppressWarnings', 'Deprecated', 'Timeout', 'DisplayName', 'Tag',
+                                              'Order', 'Disabled', 'Ignore', 'SafeVarargs', 'Execution')
+                               or starts-with(@SimpleName, 'Enabled') or starts-with(@SimpleName, 'Disabled'))]
+   or FormalParameters/@Size > 0 or not(VoidType)]
 ]]></value>
       </property>
     </properties>
