@@ -12,7 +12,7 @@ import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { detectorsLeft, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
-import { DROPPED_DETECTORS } from './spotbugs-dropped.mts';
+import { DROPPED_DETECTORS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
@@ -132,6 +132,18 @@ describe('the detectors SpotBugs leaves out', () => {
       '-exclude',
       path.join(reportDir, EXCLUDE_FILE),
     ]);
+  });
+
+  it('counts as covered exactly the patterns the exclude filter of every run drops', () => {
+    const filter = readFileSync(
+      new URL('../../../gradle/security/exclude.xml', import.meta.url),
+      'utf8',
+    );
+    const filtered = [...filter.matchAll(/pattern="([^"]+)"/gu)].flatMap(([, names]) =>
+      String(names).split(','),
+    );
+
+    expect(FILTERED_PATTERNS).toStrictEqual(filtered);
   });
 
   it('never runs the detectors and patterns the maintainers dropped', () => {
