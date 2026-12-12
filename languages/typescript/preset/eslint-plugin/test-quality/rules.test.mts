@@ -17,6 +17,11 @@ tester.run('no-shared-test-state', noSharedTestState, {
     "describe('x', () => { it('a', () => { let total = 0; expect(total).toBe(0); }); });",
     'for (let index = 0; index < 3; index += 1) { run(index); }',
     "describe('x', () => { if (flag) { let inner = 1; run(inner); } });",
+    "let mockUser = { id: 'u1' }; beforeEach(() => { mockUser = { id: 'u1' }; }); it('a', () => {});",
+    "describe('x', () => { let seen = []; afterEach(() => { seen = []; }); it('a', () => { seen.push(1); }); });",
+    "let mockUser = { id: 'u1' }; jest.mock('./session', () => ({ useUser: () => mockUser }));",
+    "let mockFlag = true; vi.mock('./flags', () => ({ enabled: () => mockFlag }));",
+    "let calls = 0; test.beforeEach(() => { calls = 0; }); test('a', () => { calls += 1; });",
   ],
   invalid: [
     {
@@ -38,6 +43,14 @@ tester.run('no-shared-test-state', noSharedTestState, {
     {
       code: 'let first = 1, second;',
       errors: [{ messageId: 'sharedState', data: { name: 'first' } }],
+    },
+    {
+      code: "let counter = 0; beforeAll(() => { counter = 0; }); it('a', () => { counter += 1; });",
+      errors: [{ messageId: 'sharedState', data: { name: 'counter' } }],
+    },
+    {
+      code: "let seen = []; beforeEach(() => { other = []; }); it('a', () => { seen.push(1); });",
+      errors: [{ messageId: 'sharedState', data: { name: 'seen' } }],
     },
   ],
 });
