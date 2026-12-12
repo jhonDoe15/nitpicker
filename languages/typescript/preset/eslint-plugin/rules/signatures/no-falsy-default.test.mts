@@ -106,7 +106,10 @@ tester.run('no-falsy-default', withoutFixes(ruleModule(rule)), {
       'prefix',
     ),
     typed('export const pick = ({ max }: { max?: number }) => max || 10;', 'max'),
-    typed('export const pick = ({ enabled }: { enabled?: boolean }) => enabled || true;', 'enabled'),
+    typed(
+      'export const pick = ({ enabled }: { enabled?: boolean }) => enabled || true;',
+      'enabled',
+    ),
     typed('export function pick(limit: number | null) { return limit || 10; }', 'limit'),
     typed('export function pick(flag?: boolean) { return flag || true; }', 'flag'),
     typed('export function pick(count?: number) { return count || ""; }', 'count'),
