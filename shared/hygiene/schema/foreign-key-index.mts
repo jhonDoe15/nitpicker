@@ -7,6 +7,7 @@ import { databaseKinds } from './database-kind.mts';
 import { isMysqlDialect, leadsWith, migrationSchema } from './migration-schema.mts';
 import { unindexedPrismaRelations } from './prisma-schema.mts';
 import { sqlcSchemaFiles } from './sources/sqlc-schemas.mts';
+import { laterChanges, migrationOrder } from './statements/later-changes.mts';
 import type { FindingDraft, ParseYaml, RepositoryContext } from '../check-types.mts';
 import type { Finding } from '../../values/findings.mts';
 import type {
@@ -57,10 +58,20 @@ function migrationSchemas(
   });
 }
 
-function isCovered(foreignKey: ForeignKeyFact, indexes: readonly IndexFact[]): boolean {
+type Fate = (foreignKey: ForeignKeyFact) => Pick<ForeignKeyFact, 'table' | 'columns'>[] | undefined;
+
+function covers(
+  indexes: readonly IndexFact[],
+  key: Pick<ForeignKeyFact, 'table' | 'columns'>,
+): boolean {
   return indexes.some(
-    (index) => index.table === foreignKey.table && leadsWith(index.columns, foreignKey.columns),
+    (index) => index.table === key.table && leadsWith(index.columns, key.columns),
   );
+}
+
+function isCovered(foreignKey: ForeignKeyFact, indexes: readonly IndexFact[], fate: Fate): boolean {
+  const names = fate(foreignKey);
+  return names === undefined || names.some((name) => covers(indexes, name));
 }
 
 function finding({
@@ -125,20 +136,37 @@ function migrationFinding(
   });
 }
 
-function fileFindings(entry: MigrationSchema, indexes: readonly IndexFact[]): FindingDraft[] {
+function fileFindings(
+  entry: MigrationSchema,
+  indexes: readonly IndexFact[],
+  fate: Fate,
+): FindingDraft[] {
   const seen = new Map<string, number>();
   return entry.schema.foreignKeys
     .filter(
       (foreignKey): foreignKey is NamedForeignKey =>
         foreignKey.table !== undefined && foreignKey.columns.length > 0,
     )
-    .filter((foreignKey) => !isCovered(foreignKey, indexes))
+    .filter((foreignKey) => !isCovered(foreignKey, indexes, fate))
     .map((foreignKey) => {
       const key = JSON.stringify([foreignKey.table, foreignKey.columns]);
       const ordinal = seen.get(key) ?? 0;
       seen.set(key, ordinal + 1);
       return migrationFinding(entry, foreignKey, ordinal);
     });
+}
+
+function schemaFindings(
+  schemas: readonly MigrationSchema[],
+  indexes: readonly IndexFact[],
+): FindingDraft[] {
+  const migrations = schemas.filter(({ declared }) => !declared);
+  const replay = laterChanges(migrations);
+  return schemas.flatMap((entry) => {
+    const order = migrations.indexOf(entry);
+    const fate: Fate = (foreignKey) => (order < 0 ? [foreignKey] : replay(order, foreignKey));
+    return fileFindings(entry, indexes, fate);
+  });
 }
 
 function prismaFinding(relation: PrismaRelation): FindingDraft {
@@ -174,9 +202,9 @@ export function foreignKeyIndexFindings(
   const entries = schemaFiles({ projectRoot, files, parseYaml }).filter(
     ({ file, declared, mysql }) => !mysql && (declared || kindOf(file) !== MYSQL),
   );
-  const schemas = migrationSchemas(projectRoot, entries, parseYaml);
+  const schemas = migrationOrder(migrationSchemas(projectRoot, entries, parseYaml));
   const indexes = schemas.flatMap(({ schema }) => schema.indexes);
-  const migrations = schemas.flatMap((entry) => fileFindings(entry, indexes));
+  const migrations = schemaFindings(schemas, indexes);
   const prisma = unindexedPrismaRelations(projectRoot, files)
     .filter((relation) => kindOf(relation.file) !== MYSQL)
     .map(prismaFinding);
