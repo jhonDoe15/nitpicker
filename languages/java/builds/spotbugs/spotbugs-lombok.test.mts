@@ -38,6 +38,18 @@ describe('processorKind', () => {
     expect(processorKind([lombok, other])).toBe('other');
   });
 
+  it('passes over a pom.xml that javac leaves off the processor path, not a jar it cannot read', () => {
+    const root = projectWith({ 'pom.xml': '<project/>', 'broken.jar': 'not a zip' });
+    const lombok = processors(
+      root,
+      'lombok',
+      'lombok.launch.AnnotationProcessorHider$AnnotationProcessor\n',
+    );
+
+    expect(processorKind([lombok, path.join(root, 'pom.xml')])).toBe('lombok');
+    expect(processorKind([lombok, path.join(root, 'broken.jar')])).toBe('other');
+  });
+
   it('passes over processors that only write new files', () => {
     const root = projectWith({});
     const lombok = processors(

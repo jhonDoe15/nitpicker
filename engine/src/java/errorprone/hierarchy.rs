@@ -78,8 +78,9 @@ pub fn declared_method<'c>(context: &'c Context, method: Node) -> Option<(&'c Cl
         _ => "<init>",
     };
     let parameters = formals(method);
+    let slots = context.method_slots(&owner, info);
     let candidates: Vec<&Method> =
-        info.methods.iter().filter(|candidate| candidate.name == name && candidate.parameters.len() == parameters.len()).collect();
+        slots.get(&(name.to_string(), parameters.len())).map_or_else(Vec::new, |at| at.iter().map(|slot| &info.methods[*slot]).collect());
     if candidates.len() == 1 {
         return Some((info, candidates[0]));
     }

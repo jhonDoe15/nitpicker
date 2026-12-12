@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
 import { zipEntryOf } from '../../../../../shared/archives/zip-entry.mts';
+import { javacSkips } from '../../spotbugs/processors/processor-entries.mts';
 import {
   ancestorDirectories,
   isFile,
@@ -66,7 +67,7 @@ export function immutableInReach(head: readonly string[], sources: readonly stri
 }
 
 function checkersIn(entry: string): string[] {
-  if (!existsSync(entry)) {
+  if (!existsSync(entry) || javacSkips(entry)) {
     return [];
   }
   const text = statSync(entry).isDirectory()

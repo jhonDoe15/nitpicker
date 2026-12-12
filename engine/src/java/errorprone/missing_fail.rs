@@ -157,7 +157,7 @@ pub fn missing_fail(context: &Context, method: Node) {
         return;
     }
     let Some(method_body) = method.child_by_field_name("body") else { return };
-    let mut namer = Namer::at(context, method);
+    let mut namer: Option<Namer> = None;
     let mut tries = Vec::new();
     walk(method_body, |node| {
         if matches!(node.kind(), "try_statement" | "try_with_resources_statement") && same_method(node, method) {
@@ -174,7 +174,8 @@ pub fn missing_fail(context: &Context, method: Node) {
         let fail = Fix::new().insert(last.end(), "\nfail(\"Expected\");").with_imports();
         let at = if last.declarator.is_some() || last.node.kind() == "class_declaration" { last.position() } else { super::positions::preferred(context, last.node) };
         let matched = last.node;
-        let assert_throws = try_fail_to_assert_throws(context, tree, &body, &mut namer).unwrap_or_default();
+        let namer = namer.get_or_insert_with(|| Namer::at(context, method));
+        let assert_throws = try_fail_to_assert_throws(context, tree, &body, namer).unwrap_or_default();
         context.report_fixed("MissingFail", matched, at, MESSAGE, &[assert_throws, fail]);
     }
 }
