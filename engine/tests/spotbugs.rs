@@ -30,7 +30,7 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(case)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .args(name.starts_with("lombok").then_some("--lombok"))
         .args(compiled_classes(case, name))
