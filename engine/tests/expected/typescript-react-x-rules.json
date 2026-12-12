@@ -1,0 +1,515 @@
+[
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  3,
+  61,
+  "Do not use item index in the array as its key.",
+  3,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  4,
+  68,
+  "Do not use item index in the array as its key.",
+  4,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  5,
+  68,
+  "Do not use item index in the array as its key.",
+  5,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  6,
+  68,
+  "Do not use item index in the array as its key.",
+  6,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  7,
+  61,
+  "Do not use item index in the array as its key.",
+  7,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  8,
+  68,
+  "Do not use item index in the array as its key.",
+  8,
+  69
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  9,
+  69,
+  "Do not use item index in the array as its key.",
+  9,
+  70
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  10,
+  65,
+  "Do not use item index in the array as its key.",
+  10,
+  66
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  11,
+  78,
+  "Do not use item index in the array as its key.",
+  11,
+  79
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  12,
+  75,
+  "Do not use item index in the array as its key.",
+  12,
+  76
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  13,
+  85,
+  "Do not use item index in the array as its key.",
+  13,
+  86
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  14,
+  62,
+  "Do not use item index in the array as its key.",
+  14,
+  63
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  15,
+  94,
+  "Do not use item index in the array as its key.",
+  15,
+  95
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  16,
+  85,
+  "Do not use item index in the array as its key.",
+  16,
+  86
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  23,
+  77,
+  "Do not use item index in the array as its key.",
+  23,
+  78
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  27,
+  61,
+  "Do not use item index in the array as its key.",
+  27,
+  62
+ ],
+ [
+  "no-array-index-key/01.tsx",
+  "react-x/no-array-index-key",
+  27,
+  69,
+  "Do not use item index in the array as its key.",
+  27,
+  70
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  7,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  7,
+  70
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  8,
+  31,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  8,
+  72
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  9,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  9,
+  39
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  12,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  12,
+  78
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  13,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  13,
+  70
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  14,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  14,
+  39
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  15,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  15,
+  42
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  16,
+  29,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  16,
+  40
+ ],
+ [
+  "no-dangerously-set-innerhtml/01.tsx",
+  "react-dom/no-dangerously-set-innerhtml",
+  17,
+  35,
+  "Using 'dangerouslySetInnerHTML' may have security implications.",
+  17,
+  62
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  4,
+  24,
+  "Missing an explicit type attribute for button.",
+  4,
+  34
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  7,
+  24,
+  "Missing an explicit type attribute for button.",
+  7,
+  47
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  8,
+  24,
+  "Missing an explicit type attribute for button.",
+  8,
+  43
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  10,
+  24,
+  "Missing an explicit type attribute for button.",
+  10,
+  41
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  12,
+  24,
+  "Missing an explicit type attribute for button.",
+  12,
+  49
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  14,
+  24,
+  "Missing an explicit type attribute for button.",
+  14,
+  53
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  17,
+  24,
+  "Missing an explicit type attribute for button.",
+  17,
+  45
+ ],
+ [
+  "no-missing-button-type/01.tsx",
+  "react-dom/no-missing-button-type",
+  18,
+  24,
+  "Missing an explicit type attribute for button.",
+  18,
+  44
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  3,
+  49,
+  "Missing 'key' for element when rendering list.",
+  3,
+  64
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  5,
+  49,
+  "Use fragment component instead of '<>' because it does not support `key`.",
+  5,
+  60
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  6,
+  57,
+  "Missing 'key' for element when rendering list.",
+  6,
+  72
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  7,
+  57,
+  "Missing 'key' for element when rendering list.",
+  7,
+  72
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  8,
+  76,
+  "Missing 'key' for element when rendering list.",
+  8,
+  91
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  8,
+  102,
+  "Missing 'key' for element when rendering list.",
+  8,
+  118
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  10,
+  30,
+  "Missing 'key' for element when rendering list.",
+  10,
+  40
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  12,
+  57,
+  "Missing 'key' for element when rendering list.",
+  12,
+  72
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  13,
+  54,
+  "Missing 'key' for element when rendering list.",
+  13,
+  69
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  14,
+  49,
+  "Missing 'key' for element when rendering list.",
+  14,
+  88
+ ],
+ [
+  "no-missing-key/01.tsx",
+  "react-x/no-missing-key",
+  15,
+  66,
+  "Missing 'key' for element when rendering list.",
+  15,
+  81
+ ],
+ [
+  "no-missing-key/02.tsx",
+  "react-x/no-missing-key",
+  18,
+  28,
+  "Missing 'key' for element when rendering list.",
+  18,
+  36
+ ],
+ [
+  "no-missing-key/02.tsx",
+  "react-x/no-missing-key",
+  19,
+  30,
+  "Missing 'key' for element when rendering list.",
+  19,
+  38
+ ],
+ [
+  "no-missing-key/02.tsx",
+  "react-x/no-missing-key",
+  20,
+  34,
+  "Missing 'key' for element when rendering list.",
+  20,
+  42
+ ],
+ [
+  "no-missing-key/02.tsx",
+  "react-x/no-missing-key",
+  21,
+  44,
+  "Missing 'key' for element when rendering list.",
+  21,
+  52
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  4,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  4,
+  70
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  6,
+  64,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  6,
+  78
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  8,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  8,
+  58
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  10,
+  59,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  10,
+  72
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  11,
+  24,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  11,
+  70
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  12,
+  60,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  12,
+  77
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  14,
+  60,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  14,
+  78
+ ],
+ [
+  "no-unsafe-target-blank/01.tsx",
+  "react-dom/no-unsafe-target-blank",
+  16,
+  64,
+  "Using 'target=\"_blank\"' on an external link without 'rel=\"noreferrer noopener\"' is a security risk.",
+  16,
+  79
+ ]
+]
