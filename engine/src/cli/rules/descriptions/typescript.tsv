@@ -312,6 +312,7 @@ public-contracts	own	Methods of exported interfaces that classes implement and n
 react-controlled-input	eslint/nitpicker/react-controlled-input	Disallow form fields that are both controlled and uncontrolled, or read-only by accident.
 react-dom/no-dangerously-set-innerhtml	eslint/react-dom/no-dangerously-set-innerhtml	Disallows DOM elements from using 'dangerouslySetInnerHTML'.
 react-dom/no-missing-button-type	eslint/react-dom/no-missing-button-type	Enforces an explicit 'type' attribute for 'button' elements.
+react-dom/no-script-url	eslint/react-dom/no-script-url	Disallows 'javascript:' URLs as attribute values.
 react-dom/no-unsafe-target-blank	eslint/react-dom/no-unsafe-target-blank	Disallows 'target="_blank"' without 'rel="noreferrer noopener"'.
 react-effect-needs-dependencies	eslint/nitpicker/react-effect-needs-dependencies	Disallow an effect without a dependency array that sets state.
 react-field-has-label	eslint/nitpicker/react-field-has-label	Require a label for form fields.
@@ -337,9 +338,23 @@ react-no-unstable-store-subscribe	eslint/nitpicker/react-no-unstable-store-subsc
 react-pure-state-updater	eslint/nitpicker/react-pure-state-updater	Require state updater functions and reducers to be pure.
 react-single-styling-approach	eslint/nitpicker/react-single-styling-approach	Allow one styling approach per project.
 react-test-no-implementation-details	eslint/nitpicker/react-test-no-implementation-details	Disallow React component tests that depend on component or hook internals.
+react-x/immutability	eslint/react-x/immutability	Validates against mutating props, state, and other immutable values, including through functions passed into frozen contexts such as JSX props, hook arguments, and hook return values.
 react-x/no-array-index-key	eslint/react-x/no-array-index-key	Disallows using an item's index in the array as its key.
+react-x/no-class-component	eslint/react-x/no-class-component	Disallows class components except for error boundaries.
+react-x/no-context-provider	eslint/react-x/no-context-provider	Replaces usage of '<Context.Provider>' with '<Context>'.
+react-x/no-create-ref	eslint/react-x/no-create-ref	Disallows 'createRef' in function components and Hooks.
+react-x/no-duplicate-key	eslint/react-x/no-duplicate-key	Prevents duplicate 'key' props on sibling elements when rendering lists.
+react-x/no-forward-ref	eslint/react-x/no-forward-ref	Replaces usage of 'forwardRef' with passing 'ref' as a prop.
 react-x/no-leaked-conditional-rendering	eslint/react-x/no-leaked-conditional-rendering	Prevents problematic leaked values from being rendered.
 react-x/no-missing-key	eslint/react-x/no-missing-key	Disallows missing 'key' on items in list rendering.
+react-x/no-nested-component-definitions	eslint/react-x/no-nested-component-definitions	Disallows nesting component definitions inside other components.
+react-x/no-nested-lazy-component-declarations	eslint/react-x/no-nested-lazy-component-declarations	Disallows nesting lazy component declarations inside other components or hooks.
+react-x/no-unstable-context-value	eslint/react-x/no-unstable-context-value	Prevents non-stable values (i.e., object literals) from being used as a value for 'Context.Provider'.
+react-x/no-unstable-default-props	eslint/react-x/no-unstable-default-props	Prevents using referential-type values as default props in object destructuring.
+react-x/purity	eslint/react-x/purity	Validates that components and hooks are pure by checking that they do not call known-impure functions during render.
+react-x/refs	eslint/react-x/refs	Validates correct usage of refs by checking that 'ref.current' is not read or written during render.
+react-x/set-state-in-render	eslint/react-x/set-state-in-render	Validates against unconditionally setting state during render, which can trigger additional renders and potential infinite render loops.
+react-x/static-components	eslint/react-x/static-components	Validates that components are static, not recreated every render.
 regexp/confusing-quantifier	eslint/regexp/confusing-quantifier	Disallow confusing quantifiers.
 regexp/no-contradiction-with-assertion	eslint/regexp/no-contradiction-with-assertion	Disallow elements that contradict assertions.
 regexp/no-dupe-characters-character-class	eslint/regexp/no-dupe-characters-character-class	Disallow duplicate characters in the RegExp character class.
