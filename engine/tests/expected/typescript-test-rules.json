@@ -81,6 +81,363 @@
   21
  ],
  [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { jest.useRealTimers(); });`.",
+  13,
+  25
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { mock.timers.reset(); });`, or enable them on the test context (`t.mock.timers.enable()`), which resets when the test ends.",
+  17,
+  49
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  21,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
+  21,
+  40
+ ],
+ [
+  "fake-timers-require-restore/clocks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  8,
+  23
+ ],
+ [
+  "fake-timers-require-restore/hooks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  27
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  13,
+  5,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  13,
+  36,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/restored.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  14,
+  5,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  14,
+  31,
+  null,
+  [
+   310,
+   310,
+   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  7,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  10,
+  27
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  7,
+  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/user-event.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`. With user-event, create the user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` or its clicks wait forever.",
+  6,
+  49
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  10,
+  43
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  11,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  11,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  15,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  15,
+  35
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  16,
+  5,
+  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
+  16,
+  37
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  17,
+  5,
+  "This cookie stays for the tests that follow, so they pass or fail depending on the order they run in. Expire it after each test (`afterEach(() => { document.cookie = 'session=; max-age=0'; })`), or save `document.cookie` and put it back in `afterEach` or `finally`.",
+  17,
+  34
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  18,
+  5,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  18,
+  26
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  5,
+  28
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  5,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  29
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  7,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  7,
+  61
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  8,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  8,
+  25
+ ],
+ [
+  "fake-timers-require-restore/writes.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  9,
+  5,
+  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
+  9,
+  63
+ ],
+ [
+  "no-unowned-async-assertion/37.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   110,
+   110,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-unowned-async-assertion/38.ts",
+  "nitpicker/fake-timers-require-restore",
+  1,
+  17,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  1,
+  35,
+  null,
+  [
+   80,
+   80,
+   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
+  ]
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  30,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  48
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  29,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  51
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/01.ts",
+  "nitpicker/fake-timers-require-restore",
+  6,
+  53,
+  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
+  6,
+  77
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/02.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  61,
+  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
+  2,
+  82
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/03.ts",
+  "nitpicker/fake-timers-require-restore",
+  2,
+  50,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  2,
+  68
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/04.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  19,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  37
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  48,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  66
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/05.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  5,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  3,
+  67,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  3,
+  85
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/06.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  25,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  43
+ ],
+ [
+  "no-worker-state-in-concurrent-tests/07.ts",
+  "nitpicker/fake-timers-require-restore",
+  10,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  10,
+  23
+ ],
+ [
+  "fake-timers-require-restore/isolation.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
+  5,
+  22
+ ],
+ [
+  "fake-timers-require-restore/leaks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  21
+ ],
+ [
+  "fake-timers-require-restore/leaks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  5,
+  26
+ ],
+ [
   "no-assertion-in-loop/01.ts",
   "nitpicker/no-assertion-in-loop",
   1,
@@ -745,6 +1102,51 @@
   "Do not start a server or worker thread in each test or beforeEach. Start it once in beforeAll and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh server.",
   5,
   54
+ ],
+ [
+  "no-shared-test-state/01.ts",
+  "nitpicker/no-shared-test-state",
+  1,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `attempts` inside the test, or declare it without a value and set it in `beforeEach`.",
+  1,
+  17
+ ],
+ [
+  "no-shared-test-state/02.ts",
+  "nitpicker/no-shared-test-state",
+  1,
+  12,
+  "Shared mutable state makes tests depend on their order. Keep `counter` inside the test, or declare it without a value and set it in `beforeEach`.",
+  1,
+  23
+ ],
+ [
+  "no-shared-test-state/03.ts",
+  "nitpicker/no-shared-test-state",
+  1,
+  27,
+  "Shared mutable state makes tests depend on their order. Keep `calls` inside the test, or declare it without a value and set it in `beforeEach`.",
+  1,
+  36
+ ],
+ [
+  "no-shared-test-state/04.ts",
+  "nitpicker/no-shared-test-state",
+  1,
+  32,
+  "Shared mutable state makes tests depend on their order. Keep `calls` inside the test, or declare it without a value and set it in `beforeEach`.",
+  1,
+  41
+ ],
+ [
+  "no-shared-test-state/05.ts",
+  "nitpicker/no-shared-test-state",
+  1,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `first` inside the test, or declare it without a value and set it in `beforeEach`.",
+  1,
+  14
  ],
  [
   "no-switched-off-tests/01.ts",
@@ -1440,6 +1842,123 @@
   29
  ],
  [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  10,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  10,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  11,
+  9,
+  "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
+  11,
+  33
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  12,
+  3,
+  "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable.",
+  12,
+  21
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  15,
+  45
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  17,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  17,
+  43
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  18,
+  9,
+  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
+  18,
+  42
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  7,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  7,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  8,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  8,
+  72
+ ],
+ [
+  "no-fixed-sleep-synchronization/01.test.tsx",
+  "nitpicker/no-fixed-sleep-synchronization",
+  9,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  9,
+  18
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  1,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  17
+ ],
+ [
+  "no-fixed-sleep-synchronization/02.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  1,
+  15,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  1,
+  31
+ ],
+ [
+  "no-fixed-sleep-synchronization/03.test.js",
+  "nitpicker/no-fixed-sleep-synchronization",
+  4,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  4,
+  20
+ ],
+ [
   "no-node-process-per-test/03.ts",
   "nitpicker/no-partial-output-assertion",
   4,
@@ -1573,6 +2092,15 @@
   "A float literal compared for exact equality fails on rounding error. Use `toBeCloseTo(0.1)`, `expect.closeTo(0.1)` inside the expected value, chai `closeTo`, or `assert.ok(Math.abs(actual - 0.1) < tolerance)`. An exception fits only when the value is exact by construction.",
   1,
   60
+ ],
+ [
+  "no-float-equality-in-tests/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  35,
+  "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `notStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  68
  ],
  [
   "no-float-equality-in-tests/04.ts",
@@ -1728,6 +2256,69 @@
   66
  ],
  [
+  "no-unpinned-assertion/01.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  18
+ ],
+ [
+  "no-unpinned-assertion/02.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isOk` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  20
+ ],
+ [
+  "no-unpinned-assertion/03.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.exists` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  22
+ ],
+ [
+  "no-unpinned-assertion/04.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isDefined` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-unpinned-assertion/05.ts",
+  "nitpicker/no-unpinned-assertion",
+  1,
+  1,
+  "`assert.isNotNull` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  1,
+  25
+ ],
+ [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  16,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  16,
+  19
+ ],
+ [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  18,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  18,
+  19
+ ],
+ [
   "no-weak-assertion/01.ts",
   "nitpicker/no-weak-assertion",
   1,
@@ -1780,6 +2371,42 @@
   "Prefer vi.waitFor / expect.poll over setInterval polling in tests.",
   2,
   81
+ ],
+ [
+  "no-uninjectable-delay/04.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  3,
+  40,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  3,
+  62
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  14,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  14,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  15,
+  19
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  16,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  16,
+  18
  ],
  [
   "no-fixed-port-in-tests/01.ts",
@@ -4882,6 +5509,33 @@
  ],
  [
   "no-test-retry/05.ts",
+  "nitpicker/no-shared-test-state",
+  9,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
+  9,
+  21
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  14,
+  7,
+  "Shared mutable state makes tests depend on their order. Keep `seen` inside the test, or declare it without a value and set it in `beforeEach`.",
+  14,
+  16
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  15,
+  7,
+  "Shared mutable state makes tests depend on their order. Keep `counter` inside the test, or declare it without a value and set it in `beforeEach`.",
+  15,
+  18
+ ],
+ [
+  "no-test-retry/05.ts",
   "nitpicker/no-test-retry",
   17,
   35,
@@ -5067,6 +5721,366 @@
    121,
    142,
    ""
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  14,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  14,
+  80
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  16,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  16,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  17,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  17,
+  76
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  20,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  20,
+  58
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  28,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  28,
+  62,
+  null,
+  [
+   1784,
+   1784,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  29,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  29,
+  64,
+  null,
+  [
+   1894,
+   1894,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  30,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  30,
+  63,
+  null,
+  [
+   1961,
+   1961,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  31,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  31,
+  64,
+  null,
+  [
+   2031,
+   2031,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  32,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  32,
+  79
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  33,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  33,
+  64
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  34,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  34,
+  65
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  35,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  35,
+  70,
+  null,
+  [
+   2321,
+   2321,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  36,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  36,
+  74
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  37,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  37,
+  71
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  38,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  38,
+  67
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  39,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  39,
+  62,
+  null,
+  [
+   2623,
+   2623,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  41,
+  19,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  41,
+  38,
+  null,
+  [
+   2718,
+   2720,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  42,
+  20,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  42,
+  39,
+  null,
+  [
+   2761,
+   2763,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  46,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  46,
+  52,
+  null,
+  [
+   2885,
+   2885,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  5,
+  15,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  5,
+  48,
+  null,
+  [
+   188,
+   188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  6,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  6,
+  70,
+  null,
+  [
+   261,
+   261,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  60,
+  2,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  62,
+  3,
+  null,
+  [
+   3557,
+   3557,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  7,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  7,
+  56,
+  null,
+  [
+   322,
+   324,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  8,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  8,
+  67,
+  null,
+  [
+   394,
+   394,
+   ", lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/01.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  9,
+  37,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  9,
+  65,
+  null,
+  [
+   464,
+   464,
+   ", types: []"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  3,
+  2,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/02.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  4,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  4,
+  37,
+  null,
+  [
+   87,
+   89,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/03.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  1,
+  18,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  1,
+  46,
+  null,
+  [
+   43,
+   43,
+   ", types: [], lib: ['ES2022']"
   ]
  ],
  [
@@ -5838,402 +6852,6 @@
   ]
  ],
  [
-  "require-test-process-timeout/05.ts",
-  "nitpicker/require-test-process-timeout",
-  5,
-  1,
-  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
-  5,
-  36
- ],
- [
-  "require-test-process-timeout/05.ts",
-  "nitpicker/require-test-process-timeout",
-  7,
-  1,
-  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
-  7,
-  28
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  10,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  10,
-  18
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  11,
-  9,
-  "`waitForTimeout` sleeps on wall-clock time. Wait on a condition instead, such as `await expect(locator).toBeVisible()`. An exception fits only when a real wait is unavoidable.",
-  11,
-  33
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  12,
-  3,
-  "`cy.wait(<number>)` sleeps on wall-clock time. Wait on a request alias (`cy.wait('@request')`) or retry an assertion (`cy.get(selector).should('be.visible')`). An exception fits only when a real wait is unavoidable.",
-  12,
-  21
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  15,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  15,
-  45
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  17,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  17,
-  43
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  18,
-  9,
-  "Do not assert absence by letting a wait time out: `.rejects` passes only after the full timeout, so the test is slow and depends on the delay. Advance fake timers past the delay (`vi.advanceTimersByTime`) and assert absence at once, such as `expect(screen.queryByRole('tooltip')).toBeNull()`. An exception fits only when a real wait is unavoidable.",
-  18,
-  42
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  7,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  7,
-  59
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  8,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  8,
-  72
- ],
- [
-  "no-fixed-sleep-synchronization/01.test.tsx",
-  "nitpicker/no-fixed-sleep-synchronization",
-  9,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  9,
-  18
- ],
- [
-  "no-fixed-sleep-synchronization/02.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  1,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  17
- ],
- [
-  "no-fixed-sleep-synchronization/02.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  4,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  4,
-  20
- ],
- [
-  "no-fixed-sleep-synchronization/03.test.js",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  15,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  31
- ],
- [
-  "no-fixed-sleep-synchronization/03.test.js",
-  "nitpicker/no-fixed-sleep-synchronization",
-  4,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  4,
-  20
- ],
- [
-  "no-fixed-sleep-synchronization/04.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  14,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  14,
-  59
- ],
- [
-  "no-fixed-sleep-synchronization/04.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  15,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  15,
-  19
- ],
- [
-  "no-fixed-sleep-synchronization/04.test.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  16,
-  3,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  16,
-  18
- ],
- [
-  "no-uninjectable-delay/04.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  3,
-  40,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  3,
-  62
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  14,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  14,
-  80
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  16,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  16,
-  65
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  17,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  17,
-  76
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  20,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  20,
-  58
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  28,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  28,
-  62,
-  null,
-  [
-   1784,
-   1784,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  29,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  29,
-  64,
-  null,
-  [
-   1894,
-   1894,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  30,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  30,
-  63,
-  null,
-  [
-   1961,
-   1961,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  31,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  31,
-  64,
-  null,
-  [
-   2031,
-   2031,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  32,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  32,
-  79
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  33,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  33,
-  64
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  34,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  34,
-  65
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  35,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  35,
-  70,
-  null,
-  [
-   2321,
-   2321,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  36,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  36,
-  74
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  37,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  37,
-  71
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  38,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  38,
-  67
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  39,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  39,
-  62,
-  null,
-  [
-   2623,
-   2623,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  41,
-  19,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  41,
-  38,
-  null,
-  [
-   2718,
-   2720,
-   "{ types: [], lib: ['ES2022'] }"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  42,
-  20,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  42,
-  39,
-  null,
-  [
-   2761,
-   2763,
-   "{ types: [], lib: ['ES2022'] }"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  46,
-  18,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  46,
-  52,
-  null,
-  [
-   2885,
-   2885,
-   ", types: []"
-  ]
- ],
- [
   "test-tsconfig-pins-lib-and-types/01.ts",
   "nitpicker/test-tsconfig-pins-lib-and-types",
   5,
@@ -6260,141 +6878,6 @@
   [
    188,
    188,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  5,
-  15,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  5,
-  48,
-  null,
-  [
-   188,
-   188,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  6,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  6,
-  70,
-  null,
-  [
-   261,
-   261,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  60,
-  2,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  62,
-  3,
-  null,
-  [
-   3557,
-   3557,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  7,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  7,
-  56,
-  null,
-  [
-   322,
-   324,
-   "{ types: [], lib: ['ES2022'] }"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  8,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  8,
-  67,
-  null,
-  [
-   394,
-   394,
-   ", lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  9,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  9,
-  65,
-  null,
-  [
-   464,
-   464,
-   ", types: []"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/02.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  1,
-  18,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  3,
-  2,
-  null,
-  [
-   43,
-   43,
-   ", types: [], lib: ['ES2022']"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/02.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  4,
-  18,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  4,
-  37,
-  null,
-  [
-   87,
-   89,
-   "{ types: [], lib: ['ES2022'] }"
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/03.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  1,
-  18,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  1,
-  46,
-  null,
-  [
-   43,
-   43,
    ", types: [], lib: ['ES2022']"
   ]
  ],
@@ -6429,504 +6912,21 @@
   ]
  ],
  [
-  "no-shared-test-state/01.ts",
-  "nitpicker/no-shared-test-state",
-  1,
+  "require-test-process-timeout/05.ts",
+  "nitpicker/require-test-process-timeout",
   5,
-  "Shared mutable state makes tests depend on their order. Keep `attempts` inside the test, or declare it without a value and set it in `beforeEach`.",
   1,
-  17
- ],
- [
-  "no-shared-test-state/02.ts",
-  "nitpicker/no-shared-test-state",
-  1,
-  12,
-  "Shared mutable state makes tests depend on their order. Keep `counter` inside the test, or declare it without a value and set it in `beforeEach`.",
-  1,
-  23
- ],
- [
-  "no-shared-test-state/03.ts",
-  "nitpicker/no-shared-test-state",
-  1,
-  27,
-  "Shared mutable state makes tests depend on their order. Keep `calls` inside the test, or declare it without a value and set it in `beforeEach`.",
-  1,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
+  5,
   36
  ],
  [
-  "no-shared-test-state/04.ts",
-  "nitpicker/no-shared-test-state",
-  1,
-  32,
-  "Shared mutable state makes tests depend on their order. Keep `calls` inside the test, or declare it without a value and set it in `beforeEach`.",
-  1,
-  41
- ],
- [
-  "no-shared-test-state/05.ts",
-  "nitpicker/no-shared-test-state",
-  1,
-  5,
-  "Shared mutable state makes tests depend on their order. Keep `first` inside the test, or declare it without a value and set it in `beforeEach`.",
-  1,
-  14
- ],
- [
-  "no-shared-test-state/13.ts",
-  "nitpicker/no-shared-test-state",
-  14,
+  "require-test-process-timeout/05.ts",
+  "nitpicker/require-test-process-timeout",
   7,
-  "Shared mutable state makes tests depend on their order. Keep `seen` inside the test, or declare it without a value and set it in `beforeEach`.",
-  14,
-  16
- ],
- [
-  "no-shared-test-state/13.ts",
-  "nitpicker/no-shared-test-state",
-  15,
-  7,
-  "Shared mutable state makes tests depend on their order. Keep `counter` inside the test, or declare it without a value and set it in `beforeEach`.",
-  15,
-  18
- ],
- [
-  "no-test-retry/05.ts",
-  "nitpicker/no-shared-test-state",
-  9,
-  5,
-  "Shared mutable state makes tests depend on their order. Keep `e` inside the test, or declare it without a value and set it in `beforeEach`.",
-  9,
-  21
- ],
- [
-  "fake-timers-require-restore/clocks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  13,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { jest.useRealTimers(); });`.",
-  13,
-  25
- ],
- [
-  "fake-timers-require-restore/clocks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  17,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { mock.timers.reset(); });`, or enable them on the test context (`t.mock.timers.enable()`), which resets when the test ends.",
-  17,
-  49
- ],
- [
-  "fake-timers-require-restore/clocks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  21,
-  19,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
-  21,
-  40
- ],
- [
-  "fake-timers-require-restore/clocks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  8,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  8,
-  23
- ],
- [
-  "fake-timers-require-restore/hooks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  11,
-  5,
-  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
-  11,
-  27
- ],
- [
-  "fake-timers-require-restore/isolation.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  5,
   1,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
-  5,
-  22
- ],
- [
-  "fake-timers-require-restore/leaks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  4,
-  3,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  4,
-  21
- ],
- [
-  "fake-timers-require-restore/leaks.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  5,
-  3,
-  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
-  5,
-  26
- ],
- [
-  "fake-timers-require-restore/restored.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  13,
-  5,
-  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
-  13,
-  36,
-  null,
-  [
-   310,
-   310,
-   "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
-  ]
- ],
- [
-  "fake-timers-require-restore/restored.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  14,
-  5,
-  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
-  14,
-  31,
-  null,
-  [
-   310,
-   310,
-   "\n\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });"
-  ]
- ],
- [
-  "fake-timers-require-restore/user-event.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  10,
+  "Give spawnSync a positive subprocess timeout, such as { timeout: 10_000 }. A test runner timeout cannot interrupt a synchronous child process, so a stuck command can hang the suite. An exception fits only when this process must wait without a deadline.",
   7,
-  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
-  10,
-  27
- ],
- [
-  "fake-timers-require-restore/user-event.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  11,
-  7,
-  "This stubbed global stays stubbed for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllGlobals(); });`, or stub it once in a setup file.",
-  11,
   28
- ],
- [
-  "fake-timers-require-restore/user-event.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  6,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`. With user-event, create the user with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` or its clicks wait forever.",
-  6,
-  49
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  10,
-  5,
-  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
-  10,
-  43
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  11,
-  5,
-  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
-  11,
-  28
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  15,
-  5,
-  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
-  15,
-  35
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  16,
-  5,
-  "This storage entry stays for the tests that follow, so they pass or fail depending on the order they run in. Clear it after each test: `afterEach(() => { localStorage.clear(); });` (`sessionStorage.clear()` for session storage), or remove the key in `finally`.",
-  16,
-  37
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  17,
-  5,
-  "This cookie stays for the tests that follow, so they pass or fail depending on the order they run in. Expire it after each test (`afterEach(() => { document.cookie = 'session=; max-age=0'; })`), or save `document.cookie` and put it back in `afterEach` or `finally`.",
-  17,
-  34
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  18,
-  5,
-  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
-  18,
-  26
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  5,
-  5,
-  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
-  5,
-  28
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  6,
-  5,
-  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
-  6,
-  29
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  7,
-  5,
-  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
-  7,
-  61
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  8,
-  5,
-  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
-  8,
-  25
- ],
- [
-  "fake-timers-require-restore/writes.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  9,
-  5,
-  "This global override stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubGlobal`, `vi.spyOn(object, name)` or `vi.useFakeTimers()` and restore them in `afterEach`, or save the old value and put it back in `afterEach` or `finally`.",
-  9,
-  63
- ],
- [
-  "no-unowned-async-assertion/37.ts",
-  "nitpicker/fake-timers-require-restore",
-  1,
-  17,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  1,
-  35,
-  null,
-  [
-   110,
-   110,
-   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
-  ]
- ],
- [
-  "no-unowned-async-assertion/38.ts",
-  "nitpicker/fake-timers-require-restore",
-  1,
-  17,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  1,
-  35,
-  null,
-  [
-   80,
-   80,
-   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
-  ]
- ],
- [
-  "no-worker-state-in-concurrent-tests/01.ts",
-  "nitpicker/fake-timers-require-restore",
-  5,
-  30,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  5,
-  48
- ],
- [
-  "no-worker-state-in-concurrent-tests/01.ts",
-  "nitpicker/fake-timers-require-restore",
-  6,
-  29,
-  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
-  6,
-  51
- ],
- [
-  "no-worker-state-in-concurrent-tests/01.ts",
-  "nitpicker/fake-timers-require-restore",
-  6,
-  53,
-  "This write to `process.env` stays for the tests that follow, so they pass or fail depending on the order they run in. Use `vi.stubEnv(name, value)` with `afterEach(() => { vi.unstubAllEnvs(); })`, or save the old value and put it back in `afterEach` or `finally`.",
-  6,
-  77
- ],
- [
-  "no-worker-state-in-concurrent-tests/02.ts",
-  "nitpicker/fake-timers-require-restore",
-  2,
-  61,
-  "This working directory change stays for the tests that follow, so relative paths in them resolve from a different folder. Pass the folder to the code under test instead, or save `process.cwd()` and change back to it in `afterEach` or `finally`.",
-  2,
-  82
- ],
- [
-  "no-worker-state-in-concurrent-tests/03.ts",
-  "nitpicker/fake-timers-require-restore",
-  2,
-  50,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  2,
-  68
- ],
- [
-  "no-worker-state-in-concurrent-tests/04.ts",
-  "nitpicker/fake-timers-require-restore",
-  3,
-  19,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  3,
-  37
- ],
- [
-  "no-worker-state-in-concurrent-tests/05.ts",
-  "nitpicker/fake-timers-require-restore",
-  4,
-  48,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  4,
-  66
- ],
- [
-  "no-worker-state-in-concurrent-tests/05.ts",
-  "nitpicker/fake-timers-require-restore",
-  5,
-  25,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  5,
-  43
- ],
- [
-  "no-worker-state-in-concurrent-tests/06.ts",
-  "nitpicker/fake-timers-require-restore",
-  3,
-  67,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  3,
-  85
- ],
- [
-  "no-worker-state-in-concurrent-tests/06.ts",
-  "nitpicker/fake-timers-require-restore",
-  4,
-  25,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  4,
-  43
- ],
- [
-  "no-worker-state-in-concurrent-tests/07.ts",
-  "nitpicker/fake-timers-require-restore",
-  10,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  10,
-  23
- ],
- [
-  "no-float-equality-in-tests/03.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  35,
-  "A literal passed as the value under test can never fail. Pass the value the code under test returns as the first argument of `notStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  68
- ],
- [
-  "no-unpinned-assertion/01.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  18
- ],
- [
-  "no-unpinned-assertion/02.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isOk` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  20
- ],
- [
-  "no-unpinned-assertion/03.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.exists` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  22
- ],
- [
-  "no-unpinned-assertion/04.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isDefined` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  25
- ],
- [
-  "no-unpinned-assertion/05.ts",
-  "nitpicker/no-unpinned-assertion",
-  1,
-  1,
-  "`assert.isNotNull` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  1,
-  25
- ],
- [
-  "no-unpinned-assertion/07.ts",
-  "nitpicker/no-unpinned-assertion",
-  16,
-  3,
-  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  16,
-  19
- ],
- [
-  "no-unpinned-assertion/07.ts",
-  "nitpicker/no-unpinned-assertion",
-  18,
-  3,
-  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
-  18,
-  19
  ]
 ]
