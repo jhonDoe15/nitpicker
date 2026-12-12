@@ -172,6 +172,7 @@ const DETECTORS: Readonly<Record<string, readonly string[]>> = {
   CookieFlagsDetector: ['INSECURE_COOKIE', 'HTTPONLY_COOKIE'],
   PersistentCookieDetector: ['COOKIE_PERSISTENT'],
   CommandInjectionDetector: ['COMMAND_INJECTION', 'SCALA_COMMAND_INJECTION'],
+  PathTraversalDetector: ['PATH_TRAVERSAL_IN', 'PATH_TRAVERSAL_OUT', 'SCALA_PATH_TRAVERSAL_IN'],
   SqlInjectionDetector: [
     'SQL_INJECTION',
     'SQL_INJECTION_VERTX',

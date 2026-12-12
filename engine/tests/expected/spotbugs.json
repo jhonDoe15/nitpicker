@@ -21561,5 +21561,7 @@
 ["secrets_equals_jsch/p/W.java", "HARD_CODE_PASSWORD", 25, "Hard coded password found"],
 ["secrets_equals_jsch/p/W.java", "HARD_CODE_PASSWORD", 27, "Hard coded password found"],
 ["secrets_equals_jsch/p/W.java", "HARD_CODE_PASSWORD", 28, "Hard coded password found"],
-["secrets_equals_jsch/p/W.java", "UNSAFE_HASH_EQUALS", 23, "An attacker might be able to detect the value of the secret hash due to the exposure of comparison timing. When the functions Arrays.equals() or String.equals() are called, they will exit earlier if fewer bytes are matched."]
+["secrets_equals_jsch/p/W.java", "UNSAFE_HASH_EQUALS", 23, "An attacker might be able to detect the value of the secret hash due to the exposure of comparison timing. When the functions Arrays.equals() or String.equals() are called, they will exit earlier if fewer bytes are matched."],
+["taint_release8/p/R.java", "PATH_TRAVERSAL_IN", 21, "This API (java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;) reads a file whose location might be specified by user input"],
+["taint_release8/v/V4.java", "PATH_TRAVERSAL_IN", 5, "This API (java/nio/file/Paths.get(Ljava/lang/String;[Ljava/lang/String;)Ljava/nio/file/Path;) reads a file whose location might be specified by user input"]
 ]

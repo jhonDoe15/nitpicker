@@ -33,6 +33,7 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
         .args(name.starts_with("lombok").then_some("--lombok"))
+        .args(name.ends_with("release8").then_some(["--release", "8"]).into_iter().flatten())
         .args(compiled_classes(case, name))
         .status()
         .expect("engine runs");

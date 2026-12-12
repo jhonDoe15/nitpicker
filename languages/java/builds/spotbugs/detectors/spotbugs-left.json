@@ -5,7 +5,6 @@
   "ReadOfInstanceFieldInMethodInvokedByConstructorInSuperclass",
   "FindNullDeref",
   "PredictableRandomDetector",
-  "PathTraversalDetector",
   "WeakFilenameUtilsMethodDetector",
   "TapestryEndpointDetector",
   "WicketEndpointDetector",
