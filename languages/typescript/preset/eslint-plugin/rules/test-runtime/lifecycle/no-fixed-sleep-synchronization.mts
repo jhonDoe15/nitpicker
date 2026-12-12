@@ -35,9 +35,7 @@ const VITEST_OBJECTS = new Set(['vi', 'vitest']);
 const EXCEPTION_HINT = 'An exception fits only when a real wait is unavoidable.';
 
 function isTickFlush(delay: TSESTree.Node | undefined): boolean {
-  return (
-    delay === undefined || (delay.type === AST_NODE_TYPES.Literal && delay.value === 0)
-  );
+  return delay === undefined || (delay.type === AST_NODE_TYPES.Literal && delay.value === 0);
 }
 
 function isSetTimeout(callee: TSESTree.Node): boolean {
