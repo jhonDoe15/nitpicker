@@ -53,6 +53,7 @@ function layoutRoots(config: object, scope: FileScope): readonly string[] {
     const absolute = path.resolve(path.dirname(scope.configPath), file);
     const relative = path.relative(scope.projectRoot, absolute).replaceAll('\\', '/');
     return (
+      relative.startsWith('../') ||
       INSTALLED_DECLARATIONS.test(relative) ||
       (!scope.layout.isExcluded(relative) &&
         (scope.layout.isSourceFile(relative) || scope.layout.isTestFile(relative)))

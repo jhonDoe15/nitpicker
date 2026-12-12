@@ -24,7 +24,12 @@ import { runnerTypeFiles } from './test-runner/vocabulary/runner-type-files.mts'
 import { libsWithTestDom, withTestDom } from './test-environment/dom-code/test-dom-tsconfig.mts';
 import { filesOutsideRootDir } from './project-configs/typescript/solution-resolution.mts';
 import { coveringAncestorTsconfig } from './project-configs/typescript/ancestor-tsconfig.mts';
-import { withAncestorSourceOptions } from './project-configs/typescript/ancestor-options.mts';
+import {
+  ancestorAmbientFiles,
+  nearestAncestorAmbientFiles,
+  withAncestorSourceOptions,
+  withRootFiles as withAddedRootFiles,
+} from './project-configs/typescript/ancestor-options.mts';
 import { selectedProjectTsconfig } from './modules/selected-project-tsconfig.mts';
 import { fieldsOf, parseJson } from '../../../shared/values/readers.mts';
 import { withoutMutantStrictness } from './typed/mutant-strictness.mts';
@@ -103,31 +108,27 @@ function ancestorTsconfigText(
     forTypecheck: withRootFiles,
   });
   const files = ancestor.hasFiles ? { files: [] } : {};
-  return `${JSON.stringify(
-    {
-      ...files,
-      ...layered,
-      compilerOptions: {
-        ...fieldsOf(layered['compilerOptions']),
-        composite: false,
-        rootDir: null,
-        declarationDir: null,
-      },
-    },
-    null,
-    2,
-  )}\n`;
+  const ambient = withRootFiles ? ancestorAmbientFiles(projectDirectory, ancestor.extended) : [];
+  const compilerOptions = {
+    ...fieldsOf(layered['compilerOptions']),
+    rootDir: null,
+    declarationDir: null,
+  };
+  return withAddedRootFiles(jsonText({ ...files, ...layered, compilerOptions }), ambient);
 }
 
 function policyTsconfigText(
   text: string,
   projectDirectory: string,
-  { name, layout, layoutTransform, strictMutants }: TsconfigTransform,
+  { name, layout, layoutTransform, strictMutants, withRootFiles }: TsconfigTransform,
 ): string {
   const transformed = layoutTransform?.(text) ?? text;
   const sourced =
     name === QUALITY_TSCONFIG
-      ? withAncestorSourceOptions(transformed, projectDirectory)
+      ? withAddedRootFiles(
+          withAncestorSourceOptions(transformed, projectDirectory),
+          withRootFiles ? nearestAncestorAmbientFiles(projectDirectory) : [],
+        )
       : transformed;
   const rewritten = withProjectStrictness(
     withTestDom(sourced, name, { projectDirectory, layout }),

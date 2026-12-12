@@ -47,8 +47,8 @@ describe('context-only files of a config nitpicker cannot read', () => {
   });
 });
 
-describe('context roots of a config that lists installed declaration files', () => {
-  it('counts a node_modules declaration file as a checked root, so no scoped program is needed', () => {
+describe('context roots of a config that lists files outside the project or installed', () => {
+  it('counts them as checked roots, whose diagnostics are never reported, so no scoped program is needed', () => {
     const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'context-only-installed-')));
     roots.push(root);
     const configPath = path.join(root, 'tsconfig.json');
