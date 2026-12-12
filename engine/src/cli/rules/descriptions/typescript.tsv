@@ -359,6 +359,14 @@ strict-boolean-expressions	eslint/nitpicker/strict-boolean-expressions	Disallow 
 structured-catch-logging	eslint/nitpicker/structured-catch-logging	Keep a caught error on the logger call in the shape the project logger reads.
 test-must-use-production-runtime	eslint/nitpicker/test-must-use-production-runtime	Require tests to execute a production runtime dependency.
 test-tsconfig-pins-lib-and-types	eslint/nitpicker/test-tsconfig-pins-lib-and-types	A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.
+cypress/no-assigning-return-values	eslint/cypress/no-assigning-return-values	Disallow assigning return values of `cy` calls.
+cypress/no-async-tests	eslint/cypress/no-async-tests	Disallow using `async`/`await` in Cypress test cases.
+cypress/no-pause	eslint/cypress/no-pause	Disallow using `cy.pause()` calls.
+playwright/missing-playwright-await	eslint/playwright/missing-playwright-await	Identify false positives when async Playwright APIs are not properly awaited.
+playwright/no-element-handle	eslint/playwright/no-element-handle	The use of ElementHandle is discouraged, use Locator instead.
+playwright/no-networkidle	eslint/playwright/no-networkidle	Prevent usage of the networkidle option.
+playwright/no-page-pause	eslint/playwright/no-page-pause	Prevent usage of page.pause().
+playwright/prefer-web-first-assertions	eslint/playwright/prefer-web-first-assertions	Prefer web first assertions.
 testing-library/await-async-events	eslint/testing-library/await-async-events	Enforce promises from async event methods are handled.
 testing-library/await-async-queries	eslint/testing-library/await-async-queries	Enforce promises from async queries to be handled.
 testing-library/await-async-utils	eslint/testing-library/await-async-utils	Enforce promises from async utils to be awaited properly.
