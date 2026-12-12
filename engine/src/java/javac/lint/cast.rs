@@ -3,8 +3,11 @@
 //! arguments is captured, so neither is ever redundant. Types are compared as javac prints them: with type variables and type arguments.
 use super::Lint;
 use super::shown::type_shown;
+use crate::java::fields::Fields;
 use crate::java::types::expr::unwrap;
+use crate::engine::source::{children, parent};
 use crate::java::types::model::Type;
+use crate::java::types::scope::Resolver;
 use tree_sitter::Node;
 
 pub const CAST: &str = "cast";
@@ -21,7 +24,7 @@ pub fn check(lint: &Lint) {
     }
     let printing = lint.resolver.printing();
     for cast in casts {
-        match redundant(&printing, cast) {
+        match redundant(&printing, cast).filter(|found| found.as_ref().is_none_or(|target| !generic_outer(lint, target))) {
             Some(Some(target)) => lint.report(Lint::line(cast), CAST, format!("redundant cast to {}", type_shown(lint.index, &target))),
             Some(None) => {}
             None => lint.hand_back(&[CAST], cast, "cast or operand type not known"),
@@ -30,13 +33,16 @@ pub fn check(lint: &Lint) {
 }
 
 /// The cast type when the cast is redundant; nothing inside when it is not; nothing at all when it is not known.
-fn redundant(resolver: &crate::java::types::scope::Resolver, cast: Node) -> Option<Option<Type>> {
+fn redundant(resolver: &Resolver, cast: Node) -> Option<Option<Type>> {
     let mut cursor = cast.walk();
     let types: Vec<Node> = cast.children_by_field_name("type", &mut cursor).collect();
     let [written] = types.as_slice() else { return Some(None) };
     let value = unwrap(cast.child_by_field_name("value")?);
-    if matches!(value.kind(), "lambda_expression" | "method_reference") {
+    if matches!(value.kind(), "lambda_expression" | "method_reference") || anonymous(value) || anonymous_var(resolver, value) {
         return Some(None);
+    }
+    if value.kind() == "field_access" && value.child_by_field_name("field").is_some_and(|field| field.kind() == "this") {
+        return None;
     }
     let target = resolver.generic_type_node(*written)?;
     if wild(&target) {
@@ -64,4 +70,49 @@ fn unknown(kind: &Type) -> bool {
         Type::Array(element) => unknown(element),
         _ => false,
     }
+}
+
+/// Holds an inner class of a generic class, `Outer<T>.Inner`, whose outer type arguments the engine does not keep.
+fn generic_outer(lint: &Lint, kind: &Type) -> bool {
+    match kind {
+        Type::Class(name, arguments) => {
+            let mut current = name.as_str();
+            while let Some(around) = super::shown::outer(lint.index, current) {
+                if lint.index.get(around).is_some_and(|info| !info.type_parameters.is_empty()) {
+                    return true;
+                }
+                current = around;
+            }
+            arguments.iter().any(|argument| generic_outer(lint, argument))
+        }
+        Type::Array(element) => generic_outer(lint, element),
+        _ => false,
+    }
+}
+
+/// A class instance creation with a body: its type is the anonymous class.
+fn anonymous(value: Node) -> bool {
+    value.kind() == "object_creation_expression" && children(value).iter().any(|part| part.kind() == "class_body")
+}
+
+/// A local `var` set to an anonymous class instance, which has the anonymous class as its type.
+fn anonymous_var(resolver: &Resolver, value: Node) -> bool {
+    if value.kind() != "identifier" {
+        return false;
+    }
+    let name = resolver.file.text_of(value);
+    let mut current = value;
+    while let Some(holder) = parent(current) {
+        for before in children(holder).into_iter().take_while(|part| part.start_byte() < current.start_byte()) {
+            if before.kind() != "local_variable_declaration" || before.field("type").is_none_or(|kind| resolver.file.text_of(kind) != "var") {
+                continue;
+            }
+            let declared = before.children_by_field_name("declarator", &mut before.walk()).find(|part| part.field("name").is_some_and(|found| resolver.file.text_of(found) == name));
+            if let Some(declarator) = declared {
+                return declarator.field("value").is_some_and(|initial| anonymous(crate::java::types::expr::unwrap(initial)));
+            }
+        }
+        current = holder;
+    }
+    false
 }

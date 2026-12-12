@@ -99,7 +99,10 @@ fn ignorable(lint: &Lint, origin: &ClassInfo, declaring: &ClassInfo, method: &Me
 
 /// A method that overrides a deprecated method that is not abstract.
 fn overriding(lint: &Lint, origin: &str, declaration: Node) {
-    if has_modifier(declaration, "static") || has_modifier(declaration, "private") {
+    if has_modifier(declaration, "static") {
+        return hiding(lint, origin, declaration);
+    }
+    if has_modifier(declaration, "private") {
         return;
     }
     let (Some(name), Some(info)) = (declaration.field("name"), lint.index.get(origin)) else { return };
@@ -116,6 +119,29 @@ fn overriding(lint: &Lint, origin: &str, declaration: Node) {
                 continue;
             }
             report(lint, Lint::line(name), declaration, removal, class, method);
+        }
+    }
+}
+
+/// A static method that hides the nearest static method of a superclass with its signature.
+fn hiding(lint: &Lint, origin: &str, declaration: Node) {
+    let Some(name) = declaration.field("name") else { return };
+    let name_text = lint.file.text_of(name);
+    let parameters = lint.resolver.parameters(declaration.field("parameters")).0;
+    let Some(superclass) = lint.index.get(origin).and_then(|info| info.superclass.clone()) else { return };
+    for class in lint.index.superclasses(&superclass) {
+        let Some(declaring) = lint.index.get(&class) else {
+            lint.hand_back(&[DEPRECATION, super::REMOVAL], declaration, "superclass not in the index");
+            return;
+        };
+        let hidden = declaring.methods.iter().find(|method| method.is_static && !method.is_private && method.name == name_text && method.parameters == parameters);
+        if let Some(method) = hidden {
+            if let Some(removal) = status(method.flags, &method.detail.annotations) {
+                if lint.outermost(&class) != lint.outermost(origin) {
+                    report(lint, Lint::line(name), declaration, removal, &class, method);
+                }
+            }
+            return;
         }
     }
 }

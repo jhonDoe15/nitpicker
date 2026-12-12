@@ -369,7 +369,7 @@ fn mark_deprecation(found: &mut Attributes, pool: &[Constant]) {
     if found.removal.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
         found.annotations.push(DEPRECATED_FOR_REMOVAL_DESCRIPTOR);
     }
-    if found.tagged {
+    if found.tagged && !found.deprecated {
         found.annotations.push(DEPRECATED_BY_TAG_DESCRIPTOR);
     }
 }

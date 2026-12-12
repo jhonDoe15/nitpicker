@@ -9,7 +9,7 @@ use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Field, Method, Type};
 use tree_sitter::Node;
 
-const BOTH: &[&str] = &[DEPRECATION, REMOVAL];
+pub const BOTH: &[&str] = &[DEPRECATION, REMOVAL];
 
 pub fn check(lint: &Lint) {
     let mut stack = vec![lint.file.tree.root_node()];
@@ -19,7 +19,7 @@ pub fn check(lint: &Lint) {
                 super::import(lint, node);
                 continue;
             }
-            "package_declaration" | "module_declaration" | "switch_label" => continue,
+            "package_declaration" | "module_declaration" => continue,
             "type_identifier" => type_name(lint, node),
             "identifier" => identifier(lint, node),
             "field_access" => field_access(lint, node),
@@ -30,6 +30,7 @@ pub fn check(lint: &Lint) {
             "constructor_declaration" => super::overrides::implicit_super(lint, node),
             "class_declaration" => super::overrides::default_constructor(lint, node),
             "marker_annotation" | "annotation" => annotation(lint, node),
+            "record_pattern" => record_pattern(lint, node),
             _ => {}
         }
         stack.extend(children(node).into_iter().rev());
@@ -115,6 +116,9 @@ fn identifier(lint: &Lint, node: Node) {
         return;
     }
     if let Some(Binding::Field(_, declaring, field)) = lint.resolver.binding(node, lint.file.text_of(node)) {
+        if holder.kind() == "switch_label" && declaring.flags & crate::java::types::model::flag::ENUM != 0 {
+            return;
+        }
         field_use(lint, Lint::line(node), node, &declaring.name, field);
     }
 }
@@ -280,5 +284,16 @@ fn annotation(lint: &Lint, node: Node) {
             Some(method) => method_use(lint, Lint::line(at), argument, &class, method, &[]),
             None => lint.hand_back(BOTH, argument, "annotation element not found"),
         }
+    }
+}
+
+/// The record class a record pattern names; the parser reads `Outer.Point(..)` as one name, so a qualified one is
+/// left to javac.
+fn record_pattern(lint: &Lint, node: Node) {
+    let Some(name) = node.named_child(0).filter(|name| name.kind() == "identifier") else { return };
+    let text = lint.file.text_of(name);
+    match lint.resolver.class_name(name, text) {
+        Some(class) if !text.contains(['.', '_']) => class_use(lint, Lint::line(name), node, &class),
+        _ => lint.hand_back(BOTH, node, "record pattern type not resolved"),
     }
 }
