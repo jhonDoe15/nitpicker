@@ -263,6 +263,22 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
     <exclude name="TooFewBranchesForSwitch"/>
     <!-- A capacity hint is a micro-optimization; asking for one only adds magic numbers. -->
     <exclude name="InsufficientStringBufferDeclaration"/>
+    <exclude name="UseStringBufferForStringAppends"/>
+  </rule>
+  <rule ref="category/java/performance.xml/UseStringBufferForStringAppends">
+    <properties>
+      <!-- Appends cost quadratic time only when repeated: report an append inside a loop or lambda to a string
+           declared outside it, not a few straight-line appends. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $name := string(@Name)
+return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self::WhileStatement
+                           or self::DoStatement or self::LambdaExpression]
+                 [empty(.//(LocalVariableDeclaration/VariableDeclarator | LambdaParameter | FormalParameter)
+                          /VariableId[@Name = $name])])]
+]]></value>
+      </property>
+    </properties>
   </rule>
   <rule ref="category/java/multithreading.xml">
     <exclude name="DontCallThreadRun"/>
