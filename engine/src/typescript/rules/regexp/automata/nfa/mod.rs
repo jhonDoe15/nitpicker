@@ -1,12 +1,13 @@
 //! refa's `NFA`: nodes with ordered maps of incoming and outgoing transitions, built from the RE AST the way refa
 //! builds them (`NFA.fromRegex`), node for node, so that its node limits and the DFAs made from it come out the same.
+pub mod intersect;
 mod ops;
 mod quantify;
 
 use super::Fail;
 use super::tree::{Concat, Element};
 use crate::typescript::rules::regexp::analysis::chars::CharSet;
-pub use ops::{append, normalize};
+pub use ops::{append, copy, normalize, union_copy};
 pub use quantify::quantify;
 
 pub type State = usize;
@@ -136,6 +137,20 @@ impl Nfa {
     pub fn delete_final(&mut self, state: State) {
         self.finals.retain(|at| *at != state);
     }
+}
+
+/// `NFA.empty`: one node, no final.
+pub fn empty(graph: &mut Graph, max: u32) -> Nfa {
+    graph.nodes.push(Node::default());
+    Nfa { initial: graph.nodes.len() - 1, finals: Vec::new(), max }
+}
+
+/// `NFA.all`: one final node that loops on every character.
+pub fn all(graph: &mut Graph, max: u32) -> Nfa {
+    graph.nodes.push(Node::default());
+    let initial = graph.nodes.len() - 1;
+    graph.link(initial, initial, &CharSet::all(max));
+    Nfa { initial, finals: vec![initial], max }
 }
 
 /// How `NFA.fromRegex` treats assertions and unknowns: refuse them (`throw`) or drop their paths (`disable`).

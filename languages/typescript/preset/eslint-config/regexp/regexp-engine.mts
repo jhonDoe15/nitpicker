@@ -4,6 +4,7 @@ export const ENGINE_REGEXP_RULES: ReadonlySet<string> = new Set([
   'regexp/confusing-quantifier',
   'regexp/no-contradiction-with-assertion',
   'regexp/no-dupe-characters-character-class',
+  'regexp/no-dupe-disjunctions',
   'regexp/no-empty-alternative',
   'regexp/no-empty-capturing-group',
   'regexp/no-empty-group',
