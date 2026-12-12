@@ -850,6 +850,12 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 - `ByteBufferBackingArray` (#3884): a buffer initialized by a call to a `static` or `private` method of the class
   around the call, with as many parameters as the call has arguments, whose every `return` wraps or allocates a
   buffer (not a read-only view) counts as wrapped; one level only.
+- `UnusedMethod` (#3874): `readResolve` and `writeReplace` are used in any class (XStream calls them without
+  `Serializable`), a method of a class whose name is the whole string value of an annotation on a method or a
+  type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
+  strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
+  mapping annotations, nor annotations on fields), and Stapler web methods
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
 
 ## Checks spared in annotated classes
 

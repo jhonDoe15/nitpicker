@@ -181,3 +181,61 @@ class Base {
 fn byte_buffer_backing_array_follows_one_same_file_helper() {
     assert_eq!(lines("ByteBufferBackingArray", &[("e/T.java", BUFFERS), ("e/Base.java", BASE)], &[]), vec![13, 14, 19, 24]);
 }
+
+const STAPLER: &str = "package org.kohsuke.stapler;
+
+public interface StaplerRequest {}
+";
+
+const UNUSED: &str = "package e;
+
+import java.util.List;
+import org.kohsuke.stapler.StaplerRequest;
+
+class Settings {
+  @interface ClusterTemplate { String value(); }
+
+  private Object readResolve() { return this; }
+
+  @ClusterTemplate(\"configs\")
+  void t() {}
+
+  private static List<String> configs() { return List.of(); }
+
+  private void doIndex(StaplerRequest request) {}
+
+  private void doNothing(String request) {}
+
+  private void helper() {}
+
+  @interface GuardedBy { String value(); }
+
+  @GuardedBy(\"lock\")
+  private Object guarded;
+
+  private Object lock() { return guarded; }
+
+  static class Other {
+    @ClusterTemplate(\"other\")
+    void t() {}
+  }
+
+  private static void other() {}
+
+  @SuppressWarnings(\"deprecation\")
+  void quiet() {}
+
+  private void deprecation() {}
+
+  @ClusterTemplate(\"named\")
+  Object field;
+
+  private void named() {}
+}
+";
+
+#[test]
+fn unused_method_skips_xstream_hooks_annotation_named_and_stapler_methods() {
+    let files = [("org/kohsuke/stapler/StaplerRequest.java", STAPLER), ("e/Settings.java", UNUSED)];
+    assert_eq!(lines("UnusedMethod", &files, &[]), vec![18, 20, 27, 34, 39, 44]);
+}
