@@ -1907,7 +1907,8 @@ initializers too. Measured (`tests/fixtures/spotbugs/values_reads*`, `values_uni
 ### Hard-coded passwords and keys
 
 `src/java/spotbugs/values/secrets/` rebuilds `HARD_CODE_PASSWORD` and `HARD_CODE_KEY`, which four FindSecBugs
-detectors report. Both run on the engine in real runs; SpotBugs filters them out. Measured
+detectors report. Both run on the engine in real runs; `ConstantPasswordDetector`,
+`IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961). Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -2162,9 +2163,11 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
   `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
   `package$`, so those two rows have no fixture.
-- The detectors of these patterns stay on SpotBugs until #2633 lets `PathTraversalDetector`,
-  `CommandInjectionDetector` and `LdapInjectionDetector` be omitted in Java runs; every pattern of the three is now
-  on the engine.
+- `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
+  still runs: on commons-lang the engine reports two `PATH_TRAVERSAL_IN` rows at priority 2 that FindSecBugs gives
+  priority 3 (`RuntimeEnvironment`, a path built from a parameter whose callers hand it a constant; #3911).
+  `SqlInjectionDetector` still runs for its patterns that are not on the engine (Hibernate, JDO, Turbine, Vert.x,
+  Slick, Anorm and the generic `SQL_INJECTION`; #3912).
 
 #### Redirects and outgoing requests (#2529)
 
@@ -2190,9 +2193,8 @@ What was measured:
 - Every `URL` constructor carries its string and URL arguments into the receiver (`jdk-taint.tsv`), so
   `new URL(tainted).openStream()` is priority 1; `URI.create`, `new URI(String)` and `toURL()` carry it too. A
   concatenation with a tainted part is unknown, priority 2.
-- The detectors (`SSRFDetector`, `UnvalidatedRedirectDetector`) are FindSecBugs plugin detectors that
-  `-omitVisitors` cannot name until #2633, so they keep running in SpotBugs and the engine's patterns are excluded
-  there, as for the other injection patterns.
+- `SSRFDetector` keeps running in SpotBugs for `SCALA_PLAY_SSRF`, which is not on the engine (#3913); its
+  `URLCONNECTION_SSRF_FD` rows are excluded there, as for the other injection patterns.
 
 Measured on the labs (2,149 findings, one lab difference below) and six code bases, same / missed / extra:
 commons-lang 11 / 0 / 0, mybatis 27 / 0 / 0, jackson-databind 4 / 0 / 0, javaparser-core 5 / 0 / 0, Guava
@@ -2258,7 +2260,7 @@ Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `s
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
 configuration were not read. The twelve detectors of these patterns are left out of SpotBugs (`-omitVisitors` names plugin
 detectors when `-pluginList` comes first) and their patterns come from the engine (#2959). `PredictableRandomDetector`
-still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine.
+still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine (#3913).
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -2314,6 +2316,7 @@ mybatis-3 0 / 0 / 0. Elasticsearch could not be built for this run.
 Eight FindSecBugs patterns of TLS, sockets, mail and LDAP settings (#2534, `src/java/spotbugs/tls/`), labs in
 `tests/fixtures/spotbugs/tls_*`, measured the same way as the crypto patterns and left to the engine the same way.
 `WeakTLSDetector`, `WeakTrustManagerDetector` and the two socket detectors are left out of SpotBugs (#2960).
+`LdapEntryPoisoningDetector` is left out too (#2961); `InsecureSmtpSslDetector` still runs.
 
 - WEAK_TRUST_MANAGER and WEAK_HOSTNAME_VERIFIER (priority 2): in a class or interface that is an
   `X509TrustManager` (directly, through a superclass or a subinterface; `TrustManager` alone does not count), each
