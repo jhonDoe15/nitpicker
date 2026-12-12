@@ -1,0 +1,1 @@
+const target = `session-${new Date().toISOString().slice(0, 16)}.json`; fs.writeFileSync(target, data);

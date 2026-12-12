@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 
 const LINES = readFileSync(path.join(GRADLE_DIRECTORY, 'nitpicker.init.gradle'), 'utf8').split(
   '\n',
@@ -95,6 +95,7 @@ describe('the Gradle init script and the formatter style', () => {
       '}',
       'reportDir.get().asFile.mkdirs()',
       "reportDir.get().file('format.txt').asFile.text = ''",
+      "reportDir.get().file('format-errors.txt').asFile.text = ''",
       'false',
       '}',
       'ignoreExitValue = true',
@@ -104,11 +105,25 @@ describe('the Gradle init script and the formatter style', () => {
       'def formatErrors = new ByteArrayOutputStream()',
       'errorOutput = formatErrors',
       'def checkFormatExit = { int exit, String errors ->',
-      'if (exit != 0) {',
-      'def detail = errors.readLines()',
-      ".findAll { it.trim() && !(it ==~ /^(?:NOTE: )?Picked up .*/) }.take(20).join('\\n')",
+      'def lines = errors.readLines().findAll { it.trim() && !(it ==~ /^(?:NOTE: )?Picked up .*/) }',
+      'def passed = javaFiles()*.absolutePath as Set',
+      'def unread = []',
+      'def at = 0',
+      'while (at < lines.size()) {',
+      'def found = lines[at] =~ /^(.+):\\d+:\\d+: error: .*$/',
+      'if (!found.matches() || !passed.contains(found.group(1))) {',
+      'unread = []',
+      'break',
+      '}',
+      'unread << lines[at]',
+      'def caret = { int index -> index < lines.size() && lines[index] ==~ /^\\s*\\^\\s*$/ }',
+      'at += caret(at + 1) ? 2 : (caret(at + 2) ? 3 : 1)',
+      '}',
+      'def noneUnread = unread.isEmpty()',
+      "reportDir.get().file('format-errors.txt').asFile.setText(noneUnread ? '' : unread.join('\\n'), 'UTF-8')",
+      'if (exit != 0 && noneUnread) {',
       `throw new GradleException("\${mainClass.get().contains('palantir') ? 'palantir-java-format' : 'google-java-format'} " +`,
-      `"failed with exit code \${exit}: \${detail}")`,
+      `"failed with exit code \${exit}: \${lines.take(20).join('\\n')}")`,
       '}',
       '}',
       'toolHost.exec(it) { int status, String output, String errors ->',

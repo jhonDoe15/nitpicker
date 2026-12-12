@@ -1,0 +1,1 @@
+const x = <div style={{ outline: '#add' }} />;

@@ -1,0 +1,5 @@
+id: button-children
+language: typescript
+message: "$P"
+match:
+  pattern: "<button $$$P>$$$C</button>"

@@ -1,0 +1,1 @@
+async function f() { const r = await Promise.all([p]); }

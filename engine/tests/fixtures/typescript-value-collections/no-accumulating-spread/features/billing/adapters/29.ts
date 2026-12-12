@@ -1,0 +1,1 @@
+let last = []; for (const x of xs) { last = [...last, x].slice(-3); }

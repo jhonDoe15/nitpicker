@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { argumentSetOf } from '../engine-arguments.mts';
 import {
+  crashesOf,
   handBackOf,
   joinedHandBacks,
   keptRows,
@@ -10,6 +11,7 @@ import {
   lombokRewritesOf,
   mayReportOf,
   recompiledHandBacks,
+  withoutCrashed,
 } from './plan-rows.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-rows-');
@@ -101,6 +103,54 @@ describe('handBackOf', () => {
   });
 });
 
+describe('crashesOf', () => {
+  it('reads the checks Error Prone crashes on per file and drops their rows everywhere in the set', () => {
+    const report = {
+      findings: [
+        {
+          file: '/a/A.java',
+          line: 1,
+          column: 1,
+          rule: '_Crash',
+          message: 'AnnotationPosition,StringConcatToTextBlock',
+        },
+        {
+          file: '/a/B.java',
+          line: 1,
+          column: 1,
+          rule: '_Crash',
+          message: 'StringConcatToTextBlock',
+        },
+        {
+          file: '/a/skipped/E.java',
+          line: 1,
+          column: 1,
+          rule: '_Crash',
+          message: 'MissingOverride',
+        },
+      ],
+    };
+    const run = ['AnnotationPosition', 'MissingOverride', 'StringConcatToTextBlock'];
+    const passes = {
+      unsuppressed: new Set(['/a/B.java', '/a/D.java']),
+      lombokOff: ['StringConcatToTextBlock'],
+      excluded: (file: string) => file.includes('/skipped/'),
+    };
+    const crashes = crashesOf(report, run, passes);
+    const rows = [
+      { file: '/a/C.java', rule: 'AnnotationPosition' },
+      { file: '/a/C.java', rule: 'MissingOverride' },
+      { file: '/a/C.java', rule: 'StringConcatToTextBlock' },
+      { file: '/a/D.java', rule: 'AnnotationPosition' },
+    ];
+
+    expect(crashes).toStrictEqual(
+      new Map([['/a/A.java', ['AnnotationPosition', 'StringConcatToTextBlock']]]),
+    );
+    expect(withoutCrashed(rows, crashes, passes.unsuppressed)).toStrictEqual([rows[1], rows[3]]);
+  });
+});
+
 describe('recompiledHandBacks', () => {
   const row = (file: string, rule: string, message: string) => ({
     file,
@@ -148,9 +198,9 @@ describe('lombokRewritesOf', () => {
     });
     const report = {
       findings: [
-        row('/a/A.java', '_LombokRewrite', 'SneakyThrows'),
+        row('/a/A.java', '_LombokRewrite', 'ExtensionMethod'),
         row('/a/B.java', '_MayReport', ''),
-        row('/a/C.java', '_LombokRewrite', 'Cleanup'),
+        row('/a/C.java', '_LombokRewrite', 'Helper'),
       ],
     };
 
@@ -160,7 +210,7 @@ describe('lombokRewritesOf', () => {
         ['/a/C.java', ['SystemOut', 'MissingBraces']],
       ]),
     );
-    expect(lombokRewriteNotes(report)).toStrictEqual(['SneakyThrows', 'Cleanup']);
+    expect(lombokRewriteNotes(report)).toStrictEqual(['ExtensionMethod', 'Helper']);
     expect(lombokRewritesOf({ findings: [] }, ['SystemOut'])).toStrictEqual(new Map());
   });
 });

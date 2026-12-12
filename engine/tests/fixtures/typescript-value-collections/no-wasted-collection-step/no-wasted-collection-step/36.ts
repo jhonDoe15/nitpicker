@@ -1,0 +1,1 @@
+if (!Model.find({ paid: true })) { run(); }

@@ -1,0 +1,1 @@
+import type { LimitFunction } from "p-limit"; declare const limit: LimitFunction; await Promise.all(urls.map((url) => limit(() => fetch(url))));

@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function f(a, b, o, host) { const first = ts.createLanguageService(host); const second = ts.createProgram(b, o); return [first.getProgram(), second]; }

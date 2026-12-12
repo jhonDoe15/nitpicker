@@ -1,6 +1,7 @@
 /** The I/O rules and their parts: a change to one invalidates the lint cache. */
 export const IO_POLICY_FILES = [
   'languages/typescript/preset/eslint-plugin/rules/collections/no-accumulator-concat.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/collections/accumulator-copies.mjs',
   'languages/typescript/preset/eslint-plugin/rules/concurrency/reactive/no-lookup-per-element.mjs',
   'languages/typescript/preset/eslint-plugin/rules/deleted-items/flags.mjs',
   'languages/typescript/preset/eslint-plugin/rules/deleted-items/including-deleted.mjs',

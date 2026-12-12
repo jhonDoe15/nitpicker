@@ -6,9 +6,10 @@ import { contains, nameOf } from '../typed/node-views.mts';
 import { concatReduceFix } from '../../fixes/collections/reduce/concat-reduce-fix.mts';
 import { loopConcatFix } from '../../fixes/collections/loops/loop-concat-fix.mts';
 import { fixable, suggestible } from '../../fixes/support/descriptors.mts';
+import { accumulatorCopy } from './accumulator-copies.mts';
 
 type FunctionNode = TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression;
-type MessageId = 'concat' | 'loopConcat' | 'pushOntoArray';
+type MessageId = 'concat' | 'copy' | 'loopConcat' | 'pushOntoArray';
 type Docs = { readonly requiresTypeChecking: boolean };
 type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
 type LoopSite = {
@@ -114,19 +115,37 @@ function reduceConcatReducer(
   return holds ? reducer : undefined;
 }
 
+function reduceCopy(
+  context: Context,
+  node: TSESTree.CallExpression,
+  reducers: readonly FunctionNode[],
+): string | undefined {
+  const reducer = reducers.findLast((candidate) => contains(candidate, node));
+  if (reducer === undefined) {
+    return undefined;
+  }
+  const found = accumulatorCopy(node, reducer);
+  const holds =
+    found !== undefined &&
+    (!found.needsArray || isArrayValue(context, found.receiver, reducerStart(reducer)));
+  return holds ? found.copy : undefined;
+}
+
 export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
   meta: {
     type: 'problem',
     fixable: 'code',
     hasSuggestions: true,
     docs: {
-      description: 'Do not concatenate onto an accumulator array on every step of reduce or a loop',
+      description:
+        'Do not concatenate onto or copy an accumulator on every step of reduce or a loop',
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       concat:
         'Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.',
+      copy: 'Copying the accumulator with `{{copy}}` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.',
       pushOntoArray:
         'Push onto the array in place instead of copying it on every pass. This changes the array in place, so it is offered only when nothing else holds the array during the loop.',
       loopConcat:
@@ -144,6 +163,11 @@ export const rule: TSESLint.RuleModule<MessageId, [], Docs> = {
         const found = reduceConcatReducer(context, node, reducers);
         if (found !== undefined) {
           context.report(fixable({ node, messageId: 'concat' }, concatReduceFix(context, found)));
+          return;
+        }
+        const copy = reduceCopy(context, node, reducers);
+        if (copy !== undefined) {
+          context.report({ node, messageId: 'copy', data: { copy } });
         }
       },
       AssignmentExpression(node) {

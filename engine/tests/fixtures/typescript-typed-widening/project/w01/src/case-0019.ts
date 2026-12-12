@@ -1,0 +1,1 @@
+const shape: { [key: string]: number; size: number } = { size: 1 };

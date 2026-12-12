@@ -1,0 +1,1 @@
+items.sort((a, b) => (a.x < b.x ? -1 : compare(a.y, b.y)));

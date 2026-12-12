@@ -41,21 +41,29 @@
       "core/cli.mts",
       "core/diff/sharding/aggregate-shards.mts",
       "core/diff/execution/analyzer-scheduler.mts",
+      "core/diff/execution/processes/analyzer-host.mts",
       "core/reference/generate.mts",
+      "core/reference/engine/write-engine-descriptions.mts",
       "core/diff/execution/test-support/fake-analyzer.mts",
       "core/projects/run/execution/test-support/project-worker.mts",
+      "core/projects/run/execution/workers/test-support/echo-worker.mts",
+      "languages/typescript/preset/head-policy/test-support/import-modules.mts",
+      "languages/typescript/preset/head-policy/test-support/policy-fingerprint.mts",
       "languages/java/adapters/java-runner.mts",
       "languages/java/adapters/gradle-reports/gradle-guards.mts",
       "languages/java/builds/rulesets/write-rules.mts",
       "languages/typescript/adapters/eslint-runner.mts",
       "languages/typescript/adapters/quality-areas-runner.mts",
+      "languages/typescript/fix/lint-worker/lint-worker.mts",
+      "languages/typescript/fix/lint-worker/worker-client.mts",
       "languages/typescript/adapters/static-checks-runner.mts",
       "languages/typescript/preset/test-environment/read-environment.mts",
       "languages/typescript/preset/architecture/public-contract-usage.mts",
       "languages/typescript/preset/architecture/runtime-dependency-boundaries.mts",
       "languages/typescript/preset/coding-standards/check.mts",
       "languages/typescript/preset/project-tools/config-loader.mts",
-      "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts"
+      "languages/java/adapters/gradle-wrapper/test-support/build-tree.mts",
+      "languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"
     ]
   },
   "exclude": [
@@ -81,6 +89,20 @@
   "disable": ["mutation", "test-console"],
   "exceptions": [
     {
+      "rule": "nitpicker/no-silent-catch",
+      "paths": [
+        "languages/java/adapters/kotlin/detekt/detekt-lists.mts",
+        "languages/java/maven/security/spotbugs-engine-plan.mts",
+        "languages/typescript/adapters/dependency-graph/local-packages.mts",
+        "languages/typescript/adapters/quality-areas/knip/package-entries.mts",
+        "languages/typescript/preset/dependency-versions/detected-version.mts",
+        "languages/typescript/preset/dependency-versions/lockfile-versions.mts",
+        "languages/typescript/preset/eslint-config/scope-support.mts",
+        "languages/typescript/preset/unused-api/workspace/packages.mts"
+      ],
+      "reason": "Each catch reads a file of the analysed project (a manifest, a lockfile, a source file or a tool config) that may be absent or malformed, and a file that cannot be read is the same as no file: the read returns its empty default and the tool that owns the file reports the real problem."
+    },
+    {
       "rule": "nitpicker/no-node-process-per-test",
       "paths": ["languages/java/builds/rulesets/write-rules.test.mts"],
       "reason": "The test checks the process boundary itself: the Gradle init script reads the first stdout line of write-rules.mts to learn that SpotBugs may start while the engine still runs."
@@ -94,6 +116,21 @@
       "rule": "stability-direction",
       "paths": ["scripts/test-shards"],
       "reason": "e2e-gates.mts reads imports with the scanner in scripts/ci/graph, a leaf that imports only Node built-ins, so that end-to-end gating and the CI test selector see the same edges. The package view folds that leaf into scripts/ci."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["core/configuration", "core/conventions"],
+      "reason": "core/languages is the table of lazy language entries: its outgoing edges are the import() calls that load the Java, Python and Go code only when a project of their presets runs. Those edges make it look unstable to the folders that ask it for a preset's entry, though its own surface is one small table."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["core/scope"],
+      "reason": "core/scope reads the project root from core/configuration, whose instability rose by under 0.01 when it started asking core/languages for a preset's entry; the scope code itself does not depend on any language."
+    },
+    {
+      "rule": "stability-direction",
+      "paths": ["shared/near-duplicates"],
+      "reason": "shared/engine reads the engine's JSON reports through the checked readers in shared/values, its only edge out of the folder; shared/values holds plain value helpers that import only shared/lists, so the rise in shared/engine's instability is one edge to more stable code, not a dependency on code that changes often."
     },
     {
       "rule": "unlisted-dependency",
@@ -115,6 +152,27 @@
       "rule": "nitpicker/no-module-level-mutable-state",
       "paths": ["languages/typescript/adapters/dependency-graph/engine-extract/engine-hooks.mts"],
       "reason": "Per-process singleton: dependency-cruiser loads the gather hook and the two extract hooks as separate shim modules, and they share the engine extraction made at gather time."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["core/languages/language-table.mts"],
+      "reason": "Per-process registry of the language entries already imported, like the module cache it mirrors: a language loads once, on demand, and the synchronous code that runs a preset reads it afterwards."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["languages/typescript/adapters/oxlint/oxlint-bridge.mts"],
+      "reason": "Per-process singleton: oxlint's plugin host loads one stage file per plugin, and the run state those plugins read is shared once per host process, as the ESLint wrapper does when it loads."
+    },
+    {
+      "rule": "nitpicker/report-module-load-effects",
+      "paths": ["languages/typescript/preset/eslint-plugin/index.mts"],
+      "reason": "ESLint takes a plugin as a ready object at import, so the plugin entry awaits its lazily imported rule modules once while it loads."
+    },
+    {
+      "rule": "exports",
+      "paths": ["languages/typescript/preset/eslint-plugin/plugin-rules.mts"],
+      "name": "ruleModulesNamed",
+      "reason": "The engine parity scripts under engine/parity import the raw rule modules by name; they sit outside the source roots, so the dead-code check does not see them."
     },
     {
       "rule": "nitpicker/no-null",
@@ -149,6 +207,16 @@
     },
     {
       "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["shared/engine/typed-server/typed-server.mts"],
+      "reason": "The typed engine server is a per-run resource like the memory broker: the parallel project runner starts it for one --all run, passes its address to the project workers and closes it when the run ends; the server is unref'd so it never keeps the process alive."
+    },
+    {
+      "rule": "nitpicker/no-real-time-random-or-network",
+      "paths": ["shared/engine/typed-server/typed-server.test.mts"],
+      "reason": "The test connects to the local socket the typed server under test opened (a socket file or named pipe); it reaches no network host, and the engine's own client is Rust code a TypeScript test cannot call."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
       "paths": ["shared/logic/sync/decide-sync.mts"],
       "reason": "Lint rules have no composition root: the solver worker is started once, lazily, when a rule first asks a question that needs it, and unref'd so it never keeps the process alive."
     },
@@ -162,9 +230,10 @@
       "paths": [
         "core/cli-bin.test.mts",
         "core/diff/execution/analyzer-process.test.mts",
-        "core/diff/sharding/aggregate-cli.test.mts"
+        "core/diff/sharding/aggregate-cli.test.mts",
+        "languages/typescript/preset/head-policy/import-time-policy.test.mts"
       ],
-      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency. None of that is observable in-process."
+      "reason": "These files test the process boundary itself: the bin entry guard under a symlinked launch; the environment a spawned analyzer receives, the force-kill of an analyzer that ignores SIGTERM, and the analyzer scheduler's exit code and cancelled queue under SIGINT and SIGTERM; and that shard aggregation starts with a fresh module graph that loads no development dependency; that preset modules read no package policy while a fresh module graph imports them, and that one process switching between two policies matches a fresh process. None of that is observable in-process."
     },
     {
       "rule": "nitpicker/no-unsafe-path-join",
@@ -188,7 +257,8 @@
       "rule": "nitpicker/no-raised-test-timeout",
       "paths": [
         "languages/typescript/adapters/oxlint/react/oxlint-react.test.mts",
-        "languages/typescript/adapters/oxlint/react/oxlint-react-tests.test.mts"
+        "languages/typescript/adapters/oxlint/react/oxlint-react-tests.test.mts",
+        "languages/typescript/adapters/oxlint/react/oxlint-react-upgrade.test.mts"
       ],
       "reason": "The shared hook plans the ESLint config, then runs oxlint with the nitpicker JS plugins over one fixture project, as the eslint-lint analyzer does for a user; each step is a separate process that loads the full rule set, which takes about seven seconds on an idle machine, too close to the ten-second hook limit for a shared CI runner. The tests only read the shared result."
     },
@@ -252,6 +322,37 @@
     },
     {
       "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["core/diff/execution/process.mts"],
+      "reason": "Process boundary of the analyzer scheduler: an analyzer task that names no environment of its own runs with the scheduler's, whether it is spawned or sent to a reused analyzer host, and the environment is read once per task where the task starts."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": [
+        "core/diff/execution/processes/children.mts",
+        "core/diff/execution/processes/host-pool.mts"
+      ],
+      "reason": "Deliberate per-process registries of the analyzer scheduler: the running child processes, which the SIGINT and SIGTERM handlers must reach to stop them, and the idle analyzer hosts, which tasks of the same command, folder and Node options reuse. Both live exactly as long as the scheduler process."
+    },
+    {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/diff/execution/processes/host-pool.mts"],
+      "reason": "A hosted task has no child process of its own, so the pool builds the same close, error and stderr events a spawned child would emit, one emitter per task, and the scheduler reads both kinds through one interface."
+    },
+    {
+      "rule": "nitpicker/no-module-level-mutable-state",
+      "paths": ["shared/project-files/listing-cache.mts"],
+      "reason": "Deliberate per-process singleton: the repository listing is cached once per process and every file question in that process reads it, checked against the folder, ignore-file and index times on each use."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": [
+        "core/tooling/run-listings/run-listings.mts",
+        "shared/project-files/listing-cache.mts"
+      ],
+      "reason": "The repository listing of a run is shared through the environment: the command line sets the variable once so every child process inherits it, and the listing cache of each process reads it because file listing is called from every analyzer with no run settings to pass along."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
       "paths": ["languages/typescript/adapters/quality-areas/knip/knip-reporter.mts"],
       "reason": "Entry point inside the knip process: knip passes a reporter no options of ours, so the report file and knip's JSON reporter path come from the environment the adapter sets."
     },
@@ -279,6 +380,67 @@
         "languages/typescript/adapters/quality-areas/runners/prepared/prepared-results.mts"
       ],
       "reason": "The directory is the one NITPICKER_TEST_RESULTS names, which may be anywhere on disk by design, and the file names joined to it are constants of this module."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-modules/module-walk.mts"],
+      "reason": "The module list must come out in the depth-first order dependency-cruiser walks the graph in, and the recursion is never deeper than the recursion dependency-cruiser runs on the same graph."
+    },
+    {
+      "rule": "large-file",
+      "paths": ["engine/tests/expected/typescript-module-rules.settings.tsv"],
+      "reason": "Recorded settings the ESLint plugin computes for every fixture in each option variant, which the engine module-rule parity test feeds to the engine row for row."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["scripts/knip-plugins/plugin-table.mts", "scripts/knip-plugins/script-table.mts"],
+      "reason": "Each row is written as the engine's knip tables in JSON, where null is the value the engine reads for an absent pattern list or function."
+    },
+    {
+      "rule": "nitpicker/no-whole-list-json-text",
+      "paths": [
+        "languages/typescript/adapters/dependency-graph/engine-extract/engine-dependencies.mts"
+      ],
+      "reason": "The list is the tsconfig paths mapping of one project, a handful of entries, which the engine reads as one JSON array."
+    },
+    {
+      "rule": "nitpicker/no-weak-assertion",
+      "paths": [
+        "languages/java/adapters/java-e2e/preset/quality/pmd/cpd-engine-inputs.e2e.test.mts"
+      ],
+      "reason": "The clone rows come from PMD CPD on a real build; the next test pins the engine's rows to exactly these."
+    },
+    {
+      "rule": "nitpicker/no-self-recursion",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/graph-index.mts"],
+      "reason": "The cycle and path searches must return the path dependency-cruiser's own recursive depth-first searches return, in the same visiting order, and they recurse no deeper than dependency-cruiser does on the same graph."
+    },
+    {
+      "rule": "nitpicker/no-expanding-replacement-string",
+      "paths": [
+        "languages/typescript/adapters/dependency-graph/engine-rules/matchers/rule-patterns.mts"
+      ],
+      "reason": "dependency-cruiser fills a rule's $1 placeholders with a plain replacement string, so a $ in the captured text is expanded there too; the port keeps that so the same rules match."
+    },
+    {
+      "rule": "no-restricted-syntax",
+      "paths": ["languages/typescript/adapters/dependency-graph/engine-rules/components.mts"],
+      "reason": "Iterative Tarjan search: the loop works a stack whose top changes while it runs, which for...of cannot follow, and recursion would run as deep as the longest import chain."
+    },
+    {
+      "rule": "nitpicker/no-process-access-outside-composition-root",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.mts"],
+      "reason": "Entry point of the import graph child process: it reads its request file from argv, the engine switch from the environment the parent passes on, and sets the exit code the parent checks."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/graph-entry.test.mts"],
+      "reason": "The test compares the graph entry process with the dependency-cruiser CLI process it replaces, so both must run as real Node processes under the same resolve hooks."
+    },
+    {
+      "rule": "nitpicker/no-null",
+      "paths": ["languages/typescript/adapters/dependency-graph/graph-entry/cli-steps.mts"],
+      "reason": "dependency-cruiser's CLI passes null for a missing webpack env and arguments, and a project's webpack config function receives those values as they are."
     }
   ],
   "analyzerTimeoutMinutes": {

@@ -1,0 +1,1 @@
+function Filter() { track(new Date().toISOString().split("T")[0]); return null; }

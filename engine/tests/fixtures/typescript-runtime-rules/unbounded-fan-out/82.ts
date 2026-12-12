@@ -1,0 +1,1 @@
+const axios = require("axios"); await Promise.all(urls.map((url) => axios.get(url)));

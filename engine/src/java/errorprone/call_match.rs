@@ -15,8 +15,15 @@ pub fn static_on_class(context: &Context, call: Node, owner: &str, names: &[&str
 }
 
 /// `instanceMethod().onExactClass(owner).namedAnyOf(names)`.
+/// A receiver that creates an anonymous class is of that class, never exactly `owner`.
 pub fn instance_on_exact_class(context: &Context, call: Node, owner: &str, names: &[&str]) -> bool {
-    call.kind() == "method_invocation"
+    let mut object = call.child_by_field_name("object");
+    while let Some(inner) = object.filter(|object| object.kind() == "parenthesized_expression") {
+        object = inner.named_child(0);
+    }
+    let anonymous = object.is_some_and(|object| object.kind() == "object_creation_expression" && crate::engine::source::children(object).into_iter().any(|part| part.kind() == "class_body"));
+    !anonymous
+        && call.kind() == "method_invocation"
         && call.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)))
         && owner_of(context, call, false).is_some_and(|found| found == owner)
 }

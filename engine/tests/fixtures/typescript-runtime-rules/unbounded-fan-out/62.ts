@@ -1,0 +1,1 @@
+await Promise.all(urls.slice().map((url) => fetch(url)));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Areas } from './areas.mts';
-import { type OracleCheck, checkAgainstVitest } from './audit.mts';
+import { type OracleCheck, checkAgainstVitest, staleGatesIn } from './audit.mts';
 import { createModel } from './model.mts';
 
 const AREAS: Areas = { runAll: [], runAllRoots: [], setupFiles: {}, rules: [] };
@@ -93,5 +93,16 @@ describe('checkAgainstVitest', () => {
 
     expect(await checkAgainstVitest(run.check)).toBe(0);
     expect(run.asked).toEqual([['', SOURCE], [SOURCE]]);
+  });
+});
+
+describe('staleGatesIn', () => {
+  it('finds no stale gate in areas that gate no language', () => {
+    const model = createModel(Object.keys(FILES), {
+      areas: AREAS,
+      read: (file) => FILES[file] ?? '',
+    });
+
+    expect(staleGatesIn(model)).toEqual([]);
   });
 });

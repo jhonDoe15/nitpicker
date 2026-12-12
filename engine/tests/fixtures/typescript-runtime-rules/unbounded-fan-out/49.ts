@@ -1,0 +1,1 @@
+import { apiLimit } from "./limits"; await Promise.all(urls.map((url) => apiLimit(() => fetch(url))));

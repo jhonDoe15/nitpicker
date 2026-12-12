@@ -1,0 +1,1 @@
+async function f() { await using db = open(); globalThis.setInterval(function () { db.query(); }, 10); }

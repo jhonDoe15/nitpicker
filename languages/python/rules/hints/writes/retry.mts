@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { RETRY_WITHOUT_IDEMPOTENCY } from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect, pathPhrase } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -28,5 +29,5 @@ function allowed(subject: string): string | undefined {
 }
 
 export const RETRY_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['retry-without-idempotency'], describe, allowed },
+  { tool: RULES_TOOL, rules: [RETRY_WITHOUT_IDEMPOTENCY], describe, allowed },
 ];

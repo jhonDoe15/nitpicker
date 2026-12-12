@@ -1,0 +1,1 @@
+const Title = styled.h1.attrs({ role: 'heading' })`background:#12345678;`;

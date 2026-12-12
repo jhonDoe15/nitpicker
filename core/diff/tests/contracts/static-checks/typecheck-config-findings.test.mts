@@ -19,8 +19,8 @@ function typecheck(projectConfig: object) {
   const liveProjectRoot = temporaryDirectory('live-config-findings-');
   writeFiles(liveProjectRoot, { 'package.json': '{"name":"config-findings"}\n' });
   symlinkSync(path.join(toolRoot, 'node_modules'), path.join(liveProjectRoot, 'node_modules'));
-  return runTypecheck(
-    parseArguments([
+  return runTypecheck({
+    ...parseArguments([
       '--analyzer-name',
       'typescript-typecheck',
       '--kind',
@@ -36,7 +36,8 @@ function typecheck(projectConfig: object) {
       '--tool-root',
       toolRoot,
     ]),
-  );
+    environment: {},
+  });
 }
 
 const OPTIONS = { types: [], lib: ['ES2022'], skipLibCheck: true };

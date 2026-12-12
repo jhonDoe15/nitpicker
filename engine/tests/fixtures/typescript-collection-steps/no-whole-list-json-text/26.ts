@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; const text = JSON.stringify(allFindings.map(toIssue)); appendFileSync(out, text);

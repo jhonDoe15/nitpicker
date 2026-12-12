@@ -28,7 +28,7 @@ fn reports(check: &str, source: &str) -> Vec<(u64, String)> {
         .arg(&root)
         .args(["--rules", "_ErrorProne", "--test-only", "--out"])
         .arg(&out)
-        .env("NP_EP_ONLY", check)
+        .arg("--errorprone-only").arg(check)
         .status()
         .expect("engine runs");
     assert!(status.success());

@@ -1,0 +1,2 @@
+export function f(xs: Row[], byKey: Map<string, Store[]>) { for (let i = 0; i < xs.length; i++) { if (byKey.get(xs[i].key)?.some((s) => s.changeable)) report(xs[i]); } }
+declare function report(x: Row): void;

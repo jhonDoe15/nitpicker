@@ -13,6 +13,7 @@ use self::fields::shapes::{is_property_assignment, object_entries};
 use self::tree::{Tree, T};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashMap;
 
 const RULE: &str = "no-uncoerced-request-input";
 const CONVERTING_SCHEMA: &str = "a DTO or schema that converts it";
@@ -101,7 +102,8 @@ fn message(located: &Located) -> String {
 
 pub fn check(context: &mut Context) {
     let Some(tree) = Tree::of(context) else { return };
-    let mut sites: Vec<(usize, u32, Node)> = tree.view.nodes().filter(|node| is_method_declaration(*node) || node.is("CallExpression") || (node.is("Property") && is_literal_property(*node))).map(|node| (order::depth(&tree, node), node.start(), node)).collect();
+    let mut known = HashMap::new();
+    let mut sites: Vec<(usize, u32, Node)> = tree.view.nodes().filter(|node| is_method_declaration(*node) || node.is("CallExpression") || (node.is("Property") && is_literal_property(*node))).map(|node| (order::depth(&tree, node, &mut known), node.start(), node)).collect();
     sites.sort_by_key(|(depth, start, _)| (*depth, *start));
     let mut reported: Vec<(String, u32)> = Vec::new();
     let mut found = Vec::new();

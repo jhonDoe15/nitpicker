@@ -1,0 +1,1 @@
+try { run(); } catch (error) { while (error) { log(1); } }

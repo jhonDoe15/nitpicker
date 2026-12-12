@@ -1,0 +1,1 @@
+function oldest(rows: Row[]) { return rows.sort(byDate).shift(); }

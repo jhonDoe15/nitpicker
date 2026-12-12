@@ -1,0 +1,2 @@
+function splitRoute(text: string) { const [head = "", body = ""] = text.split(" | "); return { head, body }; }
+export function f(xs: Finding[], cache: Map<string, unknown>) { return xs.map((x) => cache.get(x.message) ?? splitRoute(x.message)); }

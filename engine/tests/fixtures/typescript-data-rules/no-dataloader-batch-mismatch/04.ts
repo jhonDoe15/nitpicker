@@ -1,0 +1,2 @@
+import DataLoader from 'dataloader';
+new DataLoader(async (keys) => { const byId = await load(keys); return keys.map((key) => { if (typeof key !== 'string') { throw new TypeError('key'); } return byId.get(key) ?? null; }); });

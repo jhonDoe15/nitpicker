@@ -1,9 +1,7 @@
+import { DELEGATE_SKIPS_DEFAULT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
-import {
-  DELEGATE_SKIPS_DEFAULT_RULE,
-  readDelegateSkipsDefaultFindings,
-} from './delegate-skips-default.mts';
+import { readDelegateSkipsDefaultFindings } from './delegate-skips-default.mts';
 
 const projectWith = useTempProjects('nitpicker-delegate-default-');
 

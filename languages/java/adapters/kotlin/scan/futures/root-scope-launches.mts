@@ -1,3 +1,4 @@
+import { UNHANDLED_ROOT_COROUTINE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { skipSpace } from './future-completions.mts';
@@ -7,7 +8,6 @@ import type { Block } from '../typed/rule-shapes.mts';
 type CallParts = { args: string; lambda: Block | undefined; end: number };
 type Site = { start: number; after: number; scope: string | undefined };
 
-const RULE = 'UnhandledRootCoroutine';
 const ROOT_FACTORY = String.raw`(?:CoroutineScope|MainScope)\s*\(`;
 const HANDLER_DECLARATION = new RegExp(
   [
@@ -36,7 +36,7 @@ const RESULT_WINDOW = 40;
 const STATEMENT_START = /(?:^|[;{}\n])[ \t]*$/;
 
 const MESSAGES = {
-  [RULE]:
+  [UNHANDLED_ROOT_COROUTINE]:
     'Handle the failure: build the scope with a handler, `CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error -> logger.error("...", error) })`, or catch it in the block, `try { ... } catch (error: Exception) { logger.error("...", error) }` (an `async` also needs its `Deferred` awaited). This launch or async runs in a scope of its own, with no CoroutineExceptionHandler in its context and a block that does not catch everything, so a failure in the block reaches the thread\'s uncaught-exception handler, which crashes an Android process and is only logged elsewhere, and the failure of an `async` nobody awaits is never reported. When a project runner handles the failure, name it in conventions kotlin.detachedWorkRunners: a launch inside its lambda, or on a scope with that name, is then skipped.',
 };
 
@@ -232,7 +232,7 @@ export function unhandledRootCoroutines(
         !mentionsHandler(parts.args, handlers) &&
         !bodyCatchesEverything(code, lambda.open, lambda.close);
       const awaited = site[1] === 'async' && asyncResultUsed(code, start, parts.end);
-      return unhandled && !awaited ? [{ rule: RULE, offset: start }] : [];
+      return unhandled && !awaited ? [{ rule: UNHANDLED_ROOT_COROUTINE, offset: start }] : [];
     })
     .toSorted((left, right) => left.offset - right.offset);
 }

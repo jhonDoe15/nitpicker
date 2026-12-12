@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const rect = ref.current.getBoundingClientRect(); return <div />; }

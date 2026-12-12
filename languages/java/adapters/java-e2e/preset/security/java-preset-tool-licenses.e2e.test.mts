@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { javaJarLicenseViolations } from '../../../../../../core/licensing/test-support/dependency-licenses.mts';
 import { resolveToolJars } from '../../../../../../core/licensing/test-support/java-tool-jars.mts';
-import { readPinnedTools } from '../../../../builds/java-build.mts';
+import { readPinnedTools } from '../../../../catalog/java-build.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const repositoryRoot = path.resolve(

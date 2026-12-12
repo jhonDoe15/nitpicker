@@ -1,3 +1,7 @@
+import {
+  DEFAULT_TIME_ZONE,
+  LEGACY_CALENDAR_API,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen, splitArguments } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -33,15 +37,15 @@ const ZONE_SETTING = /\btimeZone\s*=|\bsetTimeZone\s*\(/;
 const ASSIGNED_NAME = /\b(?:val|var)\s+(\w+)\s*(?::[^=]+)?=\s*$/;
 
 const TIME_ZONE_MESSAGES = {
-  DefaultTimeZone:
+  [DEFAULT_TIME_ZONE]:
     'Pass a `Clock` or a zone: `LocalDate.now(clock)` with an injected `Clock`, `ZoneId.of("UTC")` or a configured zone; with kotlinx.datetime, `TimeZone.UTC` or `TimeZone.of(zone)`. This reads the JVM default time zone, which changes with the server.',
-  LegacyCalendarApi:
+  [LEGACY_CALENDAR_API]:
     'Use java.time with an explicit zone: `Instant`, `ZonedDateTime.now(clock)`, and a `DateTimeFormatter` with `withZone(zone)`. `Calendar.getInstance()` and `GregorianCalendar()` without a `TimeZone`, and a `SimpleDateFormat` whose `timeZone` is never set, read the default time zone, and `SimpleDateFormat` is not thread-safe.',
 };
 
 function defaultZoneCalls(code: string) {
   return DEFAULT_ZONE_CALLS.flatMap((pattern) =>
-    [...code.matchAll(pattern)].map((match) => ({ rule: 'DefaultTimeZone', offset: match.index })),
+    [...code.matchAll(pattern)].map((match) => ({ rule: DEFAULT_TIME_ZONE, offset: match.index })),
   );
 }
 
@@ -86,7 +90,7 @@ function legacyCalendarCalls(code: string) {
   );
   const formats = [...code.matchAll(DATE_FORMAT_CALL)].filter((match) => !setsZone(code, match));
   return [...calendars, ...formats].map((match) => ({
-    rule: 'LegacyCalendarApi',
+    rule: LEGACY_CALENDAR_API,
     offset: match.index,
   }));
 }

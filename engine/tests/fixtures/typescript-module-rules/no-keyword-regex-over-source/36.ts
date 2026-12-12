@@ -1,0 +1,1 @@
+(a || b)('x.ts').match(/\bcase\b/g);

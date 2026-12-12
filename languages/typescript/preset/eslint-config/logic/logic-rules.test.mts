@@ -9,7 +9,7 @@ import {
   createProject,
   lintProject,
 } from '../../../adapters/oxlint/test-support/oxlint-project.mts';
-import { logicRuleHints, logicRuleIds } from './logic-rules.mts';
+import { logicRuleHints, logicRuleIds } from './logic-rule-hints.mts';
 
 const checkoutModuleUrl: (url: URL) => URL = untypedCheckoutModuleUrl;
 

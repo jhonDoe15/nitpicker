@@ -1,3 +1,7 @@
+import {
+  WEAK_HASH,
+  TLS_VERIFICATION_OFF,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
@@ -51,9 +55,9 @@ const TRUST_ALL = [
 ];
 
 const CRYPTO_MESSAGES = {
-  WeakHash:
+  [WEAK_HASH]:
     'Hash with `MessageDigest.getInstance("SHA-256")` (or SHA-384, SHA-512, SHA3-256), sign with `Mac.getInstance("HmacSHA256")`, and hash passwords with Argon2 or bcrypt (`Argon2PasswordEncoder`, `BCryptPasswordEncoder`): MD5 and SHA-1 are broken hashes, collisions are cheap and brute force is fast. A protocol you do not control that requires one (a legacy signature, an ETag, a WebSocket accept key) is the exception.',
-  TlsVerificationOff:
+  [TLS_VERIFICATION_OFF]:
     'Keep certificate and host-name verification on and trust the certificate authority instead: load it into a `KeyStore` and build the `SSLContext` from `TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(keyStore) }`, use OkHttp `HandshakeCertificates.Builder().addTrustedCertificate(certificate)`, or set `-Djavax.net.ssl.trustStore` for a private CA. This trusts any certificate or host name, so anyone on the network can pose as the server, and turning it off by environment ships the switch to production.',
 };
 
@@ -109,7 +113,7 @@ function helperCalls(scanned: Scanned): { offset: number; subject: string; hmac:
 
 export function weakHashes(scanned: Scanned): Reported[] {
   return [...algorithmCalls(scanned), ...helperCalls(scanned)].map(({ offset, subject, hmac }) => ({
-    rule: 'WeakHash',
+    rule: WEAK_HASH,
     offset,
     subject,
     ...(hmac ? { message: WEAK_HMAC_MESSAGE } : {}),
@@ -124,7 +128,7 @@ export function disabledTlsVerification(scanned: Scanned): Ruled[] {
   );
   return [...new Set(offsets)]
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: 'TlsVerificationOff', offset }));
+    .map((offset) => ({ rule: TLS_VERIFICATION_OFF, offset }));
 }
 
 export const kotlinSourceRules = {

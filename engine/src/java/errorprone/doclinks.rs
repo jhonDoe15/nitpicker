@@ -129,24 +129,24 @@ impl Links<'_, '_, '_, '_> {
         let named = if name == simple { "<init>" } else { name };
         for owner in &lineage {
             let Some(info) = index.get(owner) else { continue };
-            if wanted.is_none() && (info.fields.iter().any(|field| field.name == name) || info.enum_constants.is_some() && matches!(name, "values" | "valueOf")) {
+            let hidden_field = info.hidden.iter().any(|hidden| !hidden.is_method && hidden.name == name);
+            if wanted.is_none()
+                && (hidden_field || info.fields.iter().any(|field| field.name == name) || info.enum_constants.is_some() && matches!(name, "values" | "valueOf"))
+            {
                 return true;
             }
             if info.flags & crate::java::types::model::flag::RECORD != 0 && wanted.as_ref().is_none_or(|types| types.is_empty()) && info.fields.iter().any(|field| field.name == name) {
                 return true;
             }
-            for method in info.methods.iter().filter(|method| method.name == named) {
+            let private = info.hidden.iter().filter(|hidden| hidden.is_method && hidden.name == named);
+            let private = private.filter_map(|hidden| crate::java::types::classfile::descriptor_method(&hidden.descriptor)).map(|(parameters, _)| parameters);
+            let declared = info.methods.iter().filter(|method| method.name == named).map(|method| method.parameters.clone());
+            for parameters in declared.chain(private) {
                 match &wanted {
                     None => return true,
                     Some(types) => {
-                        let fits = |at: usize, given: &Option<Type>| match given {
-                            None => true,
-                            Some(given) => {
-                                let variable = matches!(method.generic_parameters.get(at), Some(Type::Variable(_)));
-                                self.accepts(given, &method.parameters[at]) || variable && given == &Type::class(crate::java::types::model::OBJECT)
-                            }
-                        };
-                        if method.parameters.len() == types.len() && types.iter().enumerate().all(|(at, given)| fits(at, given)) {
+                        let fits = |at: usize, given: &Option<Type>| given.as_ref().is_none_or(|given| self.accepts(given, &parameters[at]));
+                        if parameters.len() == types.len() && types.iter().enumerate().all(|(at, given)| fits(at, given)) {
                             return true;
                         }
                     }

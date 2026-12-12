@@ -1,0 +1,1 @@
+export function f(files) { const names = files.map((file) => file.trim()); return readUnitTrees(files); }

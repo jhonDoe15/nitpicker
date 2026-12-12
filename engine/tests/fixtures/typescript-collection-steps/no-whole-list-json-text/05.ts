@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; for (const finding of findings) appendFileSync(out, `${JSON.stringify(finding)}\n`);

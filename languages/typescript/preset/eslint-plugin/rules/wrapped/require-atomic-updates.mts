@@ -105,7 +105,7 @@ function patternStep(
 
 function patternKeys(identifier: TSESTree.Identifier | TSESTree.JSXIdentifier): readonly string[] {
   const nodes = chainOf<TSESTree.Node>(identifier, (node) =>
-    node.parent !== undefined && node.parent.type !== AST_NODE_TYPES.VariableDeclarator
+    isNode(node.parent) && node.parent.type !== AST_NODE_TYPES.VariableDeclarator
       ? node.parent
       : undefined,
   );

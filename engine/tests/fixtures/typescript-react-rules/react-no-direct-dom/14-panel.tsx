@@ -1,0 +1,1 @@
+ReactDOM.hydrateRoot(document.querySelector('#app'), <App />);

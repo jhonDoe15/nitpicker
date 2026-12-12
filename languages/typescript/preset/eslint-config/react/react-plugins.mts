@@ -17,10 +17,15 @@ import {
   reactXHints,
   typedReactXRules,
 } from './rules/third-party-rules.mts';
+import { reactMajorFrom } from '../../dependency-versions/upgrade-note.mts';
+import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
+import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
+import { outsideRecords } from './rules/filters/records/list-records.mts';
+import { stringsByPlatform } from './rules/filters/string-operands.mts';
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
@@ -68,8 +73,20 @@ function typeChecked(rule: Rule.RuleModule): Rule.RuleModule {
 function hintedRules(rules: unknown, hints: Hints, typedNames: readonly string[] = []): RuleTable {
   return Object.fromEntries(
     Object.entries(hints).map(([name, hint]) => {
-      const rule = withoutFixes(withHint(ruleNamed(rules, name), hint));
-      return [name, typedNames.includes(name) ? typeChecked(rule) : rule];
+      const typed = typedNames.includes(name);
+      const upstream = ruleNamed(rules, name);
+      const source = typed ? replayedByEngine(`react-x/${name}`, upstream) : upstream;
+      const rule = withoutFixes(withHint(source, hint));
+      return [name, typed ? typeChecked(rule) : rule];
+    }),
+  );
+}
+
+function versionGated(prefix: string, rules: RuleTable): RuleTable {
+  return Object.fromEntries(
+    Object.entries(rules).map(([name, rule]) => {
+      const from = reactMajorFrom[`${prefix}/${name}`];
+      return [name, from === undefined ? rule : untilReactUpgrade(rule, from)];
     }),
   );
 }
@@ -87,14 +104,21 @@ export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }
   'react-dom': { rules: hintedRules(reactDom.rules, reactDomHints) },
   'react-web-api': { rules: hintedRules(reactWebApi.rules, reactWebApiHints) },
   'react-x': {
-    rules: hintedRules(
-      {
-        ...reactX.rules,
-        purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
-        'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
-      },
-      reactXHints,
-      typedReactXRules,
+    rules: versionGated(
+      'react-x',
+      hintedRules(
+        {
+          ...reactX.rules,
+          purity: outsideKeyAttributes(ruleNamed(reactX.rules, 'purity')),
+          'static-components': createdByCallOnly(ruleNamed(reactX.rules, 'static-components')),
+          'no-missing-key': outsideRecords(ruleNamed(reactX.rules, 'no-missing-key')),
+          'no-leaked-conditional-rendering': stringsByPlatform(
+            ruleNamed(reactX.rules, 'no-leaked-conditional-rendering'),
+          ),
+        },
+        reactXHints,
+        typedReactXRules,
+      ),
     ),
   },
   'jsx-a11y': {
@@ -243,11 +267,30 @@ function testingLibraryRule(name: string, hint: string): Rule.RuleModule {
   };
 }
 
-export const testingLibraryPlugin = {
-  rules: Object.fromEntries(
+const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
+  Object.fromEntries(
     Object.entries(testingLibraryHintsFor(projectRunnerVocabulary())).map(([name, hint]) => [
       name,
       testingLibraryRule(name, hint),
     ]),
+  ),
+);
+
+function currentTestingLibraryRule(name: string): Rule.RuleModule {
+  return {
+    get meta() {
+      return { ...ruleNamed(testingLibraryRules(), name).meta };
+    },
+    create: (context) => ruleNamed(testingLibraryRules(), name).create(context),
+  };
+}
+
+const TESTING_LIBRARY_RULE_NAMES = Object.keys(
+  testingLibraryHintsFor({ assertVisible: '', assertFocus: '' }),
+);
+
+export const testingLibraryPlugin = {
+  rules: Object.fromEntries(
+    TESTING_LIBRARY_RULE_NAMES.map((name) => [name, currentTestingLibraryRule(name)]),
   ),
 };

@@ -58,15 +58,14 @@ impl<'a> Visit<'a> for Named {
     }
 }
 
-pub(super) fn scanned(file: &Path) -> Vec<String> {
+/// The modules the file names, or `None` when the file does not parse cleanly.
+pub(super) fn scanned(file: &Path) -> Option<Vec<String>> {
     let path = file.to_string_lossy();
     let known = file.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| crate::typescript::EXTENSIONS.contains(&extension));
-    let Some(text) = known.then(|| std::fs::read_to_string(file).ok()).flatten() else { return Vec::new() };
-    crate::typescript::with_parsed(&path, &text, |parsed| {
+    let Some(text) = known.then(|| std::fs::read_to_string(file).ok()).flatten() else { return Some(Vec::new()) };
+    super::with_side_parsed(&path, &text, |parsed| {
         let mut named = Named(Vec::new());
-        if !parsed.panicked {
-            named.visit_program(parsed.program);
-        }
+        named.visit_program(parsed.program);
         named.0
     })
 }

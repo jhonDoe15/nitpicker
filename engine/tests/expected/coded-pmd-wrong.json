@@ -1,4 +1,6 @@
 [
 ["c/StaticLabel.java", "MissingOverride", 10, 19, "The method 'label()' is missing an @Override annotation."],
-["j/Overrides.java", "UnusedFormalParameter", 57, 20, "Avoid unused method parameters such as 'values'."]
+["j/Overrides.java", "UnusedFormalParameter", 57, 20, "Avoid unused method parameters such as 'values'."],
+["m/Subsignatures.java", "UnusedFormalParameter", 30, 19, "Avoid unused method parameters such as 'q'."],
+["o/StaticKind.java", "UnnecessaryImport", 3, 1, "Unused static import 'n.Outer.*'"]
 ]

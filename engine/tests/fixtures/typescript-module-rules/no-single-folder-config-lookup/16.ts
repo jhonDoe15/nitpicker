@@ -1,0 +1,1 @@
+function pick(directory) { if (!existsSync(path.join(directory, '.prettierrc.json'))) { return DEFAULT_PRETTIER; } return read(directory); }

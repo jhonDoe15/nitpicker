@@ -1,16 +1,14 @@
+import { NETWORK_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
+import { CLOCK_RULE, RANDOM_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { TestScanned } from '../typed/discovery-types.mts';
 import type { Report } from '../typed/report-types.mts';
-import { NETWORK_RULE } from '../../../../../messages/isolation/unit-tests.mts';
 import { clockReads, isFaked } from './clock/clock-reads.mts';
 import { isMeasuring } from './clock/measuring.mts';
 import { networkCalls } from './network/network-calls.mts';
 import { randomDraws } from './random/random-draws.mts';
 import { reportOf } from './report.mts';
 
-export const CLOCK_RULE = 'RealClockInTest';
-export const RANDOM_RULE = 'RandomInTest';
 export { NETWORK_RULE };
-export const ISOLATION_RULES = [CLOCK_RULE, RANDOM_RULE, NETWORK_RULE];
 
 const CLOCK = {
   rule: CLOCK_RULE,

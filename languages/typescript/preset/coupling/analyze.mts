@@ -10,6 +10,7 @@ import { isInsideRoot, isProjectRoot, relativeToRoot } from '../layout/source-ro
 import { isReuseProductionPath, projectPathOf } from '../structure/reuse/reuse-paths.mts';
 import { sharedUsedByOneFeature } from './shared-usage.mts';
 import { featureLayout } from '../architecture/strict-layout.mts';
+import { perLayout } from '../head-policy.mts';
 import { stabilityUnits } from './feature-layout.mts';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { computeCoupling } from '../../../../shared/rules/coupling.mts';
@@ -104,8 +105,12 @@ function sharedUsage(
   });
 }
 
-const defaultRoles = withPublicFace(featureRoles(featureLayout), PUBLIC_FACES.typescript);
-const sharedRoots = featureLayout.sharedRoots.map((glob) => globMatcher(glob));
+const defaultRoles = perLayout(() =>
+  withPublicFace(featureRoles(featureLayout()), PUBLIC_FACES.typescript),
+);
+const sharedRootMatchers = perLayout(() =>
+  featureLayout().sharedRoots.map((glob) => globMatcher(glob)),
+);
 
 const HUB_LIMIT = 20;
 
@@ -142,7 +147,7 @@ export function analyzeCoupling(
   sourceRoot: string,
   options: CouplingOptions = {},
 ): CouplingReport {
-  const { layout = defaultResolvedLayout, roleOf = defaultRoles } = options;
+  const { layout = defaultResolvedLayout, roleOf = defaultRoles() } = options;
   if (!isGraph(graph)) {
     throw new TypeError('Expected a dependency-cruiser graph with a modules array');
   }
@@ -163,7 +168,7 @@ export function analyzeCoupling(
     packageOf: (file) => packageName(file, normalizedRoot),
     runtime: true,
     fileOf: (file) => file,
-    ...stabilityUnits({ sourceRoot: normalizedRoot, sharedRoots, roleOf }),
+    ...stabilityUnits({ sourceRoot: normalizedRoot, sharedRoots: sharedRootMatchers(), roleOf }),
   });
   const moduleMetrics = metrics.modules.map(({ module, ...rest }) => ({ source: module, ...rest }));
 

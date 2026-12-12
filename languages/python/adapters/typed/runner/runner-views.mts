@@ -4,7 +4,7 @@ import { trackTemporaryPath as untypedTrack } from '../../../../../core/tooling/
 import { withTroubleshooting as untypedTroubleshooting } from '../../../../../shared/messages/troubleshooting.mts';
 import { applyRuleHints as untypedHints } from '../../../rules/rule-hints.mts';
 import { parseRunnerArguments as untypedParse } from '../../../../../core/tooling/runner-arguments.mts';
-import { precedenceToolNames as untypedPrecedence } from '../../../../java/adapters/gradle-presets.mts';
+import { precedenceToolNames as untypedPrecedence } from '../../../../java/catalog/gradle-presets.mts';
 import {
   createToolContext as untypedContext,
   runPythonTools as untypedRunTools,

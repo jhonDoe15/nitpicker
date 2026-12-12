@@ -1,0 +1,1 @@
+class A { async f() { if (this.conn == null) { await this.connect(); } return this.conn.query(); } }

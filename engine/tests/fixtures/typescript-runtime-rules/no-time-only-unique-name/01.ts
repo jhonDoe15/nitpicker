@@ -1,0 +1,1 @@
+const dir = await fsp.mkdtemp(join(tmpdir(), "pwa-"));

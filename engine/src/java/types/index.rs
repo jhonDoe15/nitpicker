@@ -1,6 +1,7 @@
 //! Project-wide type index: classes from the JDK, jars and class folders, and from the parsed sources.
 use super::classfile;
 use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::wildcard_names::{ClassFileNames, WildcardNames};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -11,6 +12,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 enum Origin {
     Archive(Arc<Mutex<Archive>>, usize),
     File(PathBuf),
+    /// In a JDK's `lib/modules`: the offset and size of the class file.
+    Image(Arc<super::jimage::Image>, u64, u64),
 }
 
 type Archive = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
@@ -41,18 +44,23 @@ pub struct TypeIndex {
     guarded: OnceLock<HashSet<String>>,
     /// The names that calls to methods with annotations some checks look for spell.
     marked: OnceLock<Marked>,
-    /// Whether some `? super` argument in a class file of the run, the JDK's included, can break a bound; see
-    /// `super_wildcards`. Read once, on the first ask.
-    class_super_wildcards: OnceLock<bool>,
+    /// The names through which the `? super` arguments of the class files of the run, the JDK's included, that can
+    /// break a bound reach the sources; `None` when one cannot be placed. See `super_wildcards`. Read once, on the
+    /// first ask.
+    class_super_wildcards: OnceLock<Option<std::sync::Arc<ClassFileNames>>>,
     /// The archives of the JDK's own classes.
     jdk_archives: HashSet<usize>,
     /// The class files under `META-INF/versions` of the class path's multi-release jars.
     versioned: Vec<Origin>,
-    /// A class path jar's manifest names more entries with `Class-Path`, which javac reads and the index does not.
+    /// A class path jar's manifest names more entries with `Class-Path` that exist, which javac reads and the index
+    /// does not.
     pub manifest_paths: bool,
     /// Some `? super` argument written in the sources can break a bound, or a unicode escape could spell one; see
     /// `super_wildcards`. Set by `project::build`.
     pub source_super_wildcards: bool,
+    /// The names through which the sources' unsafe `? super` arguments reach other files; `None` when one cannot be
+    /// placed. See `wildcard_names`. Set by `project::build`.
+    pub source_wildcard_names: Option<WildcardNames>,
     settled: bool,
     /// The classes of the source files that the class path holds too.
     compiled: HashSet<String>,
@@ -62,6 +70,9 @@ pub struct TypeIndex {
     pub checked_packages: Vec<String>,
     /// The sources were compiled with Lombok: see `Options::lombok`.
     pub lombok: bool,
+    /// Lombok before 1.18.38 copies an annotation onto what it writes with the annotation's own name and arguments, and
+    /// gives them the position of the written member: Error Prone then reads them there.
+    pub lombok_shares_annotations: bool,
     /// The javac option `-XDandroidCompatible=true` is set.
     pub android_compatible: bool,
     /// The sources are test code only: see `Options::test_only`.
@@ -79,9 +90,13 @@ fn archive_classes(path: &Path) -> Archived {
     let Ok(file) = std::fs::File::open(path) else { return Archived::default() };
     let Ok(mut archive) = zip::ZipArchive::new(std::io::BufReader::new(file)) else { return Archived::default() };
     let mut versioned = Vec::new();
+    let mut manifests = Vec::new();
     let named: Vec<(String, usize)> = (0..archive.len())
         .filter_map(|position| {
             let name = archive.name_for_index(position)?.ok()?;
+            if name.eq_ignore_ascii_case("META-INF/MANIFEST.MF") {
+                manifests.push(position);
+            }
             let inner = name.strip_suffix(".class")?;
             if inner.ends_with("module-info") {
                 return None;
@@ -93,9 +108,10 @@ fn archive_classes(path: &Path) -> Archived {
             Some((classfile::dotted(inner.strip_prefix("classes/").unwrap_or(inner)), position))
         })
         .collect();
-    let manifest_path = archive.by_name("META-INF/MANIFEST.MF").ok().is_some_and(|mut entry| {
+    let manifest_path = manifests.into_iter().any(|position| {
         let mut text = Vec::new();
-        entry.read_to_end(&mut text).is_ok() && text.windows(11).any(|part| part.eq_ignore_ascii_case(b"Class-Path:"))
+        archive.by_index(position).is_ok_and(|mut entry| entry.read_to_end(&mut text).is_ok())
+            && super::manifest::names_more_entries(path, &text)
     });
     let shared = Arc::new(Mutex::new(archive));
     Archived {
@@ -103,6 +119,13 @@ fn archive_classes(path: &Path) -> Archived {
         classes: named.into_iter().map(|(name, position)| (name, Origin::Archive(shared.clone(), position))).collect(),
         manifest_path,
     }
+}
+
+/// The class files of a JDK's `lib/modules`; none when it cannot be read.
+fn image_classes(path: &Path) -> Archived {
+    let Some(opened) = super::jimage::classes(path) else { return Archived::default() };
+    let classes = opened.entries.iter().map(|entry| (classfile::dotted(&entry.name), Origin::Image(opened.image.clone(), entry.offset, entry.size))).collect();
+    Archived { classes, ..Archived::default() }
 }
 
 /// What a class path entry holds: its classes, the class files under `META-INF/versions` of a multi-release jar,
@@ -190,6 +213,7 @@ fn read(origin: &Origin) -> Option<ClassInfo> {
 fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
     let bytes = match origin {
         Origin::File(path) => std::fs::read(path).ok()?,
+        Origin::Image(image, offset, size) => image.read(*offset, *size)?,
         Origin::Archive(archive, position) => {
             let mut archive = archive.lock().ok()?;
             let mut entry = archive.by_index(*position).ok()?;
@@ -206,13 +230,16 @@ fn read_bytes(origin: &Origin) -> Option<Vec<u8>> {
 fn archive_key(origin: &Origin) -> Option<usize> {
     match origin {
         Origin::Archive(archive, _) => Some(Arc::as_ptr(archive) as usize),
+        Origin::Image(image, ..) => Some(Arc::as_ptr(image) as usize),
         Origin::File(_) => None,
     }
 }
 
-/// Whether the bytes hold `InlineMe;` or `RestrictedApi;`, the end of a descriptor of such an annotation.
+/// Whether the bytes hold `InlineMe;`, `RestrictedApi;`, `/Immutable;` or `/ImmutableTypeParameter;`, the end of a
+/// descriptor of such an annotation.
 fn mentions_marks(bytes: &[u8]) -> bool {
-    bytes.iter().enumerate().any(|(at, byte)| *byte == b';' && (bytes[..at].ends_with(b"InlineMe") || bytes[..at].ends_with(b"RestrictedApi")))
+    const MARKS: [&[u8]; 4] = [b"InlineMe", b"RestrictedApi", b"/Immutable", b"/ImmutableTypeParameter"];
+    bytes.iter().enumerate().any(|(at, byte)| *byte == b';' && MARKS.iter().any(|mark| bytes[..at].ends_with(mark)))
 }
 
 const RESTRICTED_API: &str = "com.google.errorprone.annotations.RestrictedApi";
@@ -232,16 +259,29 @@ pub struct Marked {
     pub inline_me: HashSet<String>,
     /// For `@RestrictedApi`: the method's name, or `new ` and the simple name of a constructor's class.
     pub restricted: HashSet<String>,
+    /// For `Immutable`: the simple names of the classes with an `@ImmutableTypeParameter`, and the names of the methods
+    /// (for a constructor, the simple name of its class) with one.
+    pub immutable_uses: HashSet<String>,
+    /// Some interface carries `@Immutable` or has an `@ImmutableTypeParameter`: a lambda or method reference may
+    /// implement it.
+    pub immutable_interface: bool,
 }
 
 impl Marked {
     fn add(&mut self, class: &ClassInfo) {
         let last = class.name.rsplit('.').next().unwrap_or_default();
+        if !class.immutable_parameters.is_empty() {
+            self.immutable_uses.insert(simple_name(&class.name).to_string());
+        }
+        self.immutable_interface |= class.is_interface && (class.flags & super::model::flag::IMMUTABLE != 0 || !class.immutable_parameters.is_empty());
         for method in &class.methods {
+            if !method.detail.immutable_type_parameters.is_empty() {
+                self.immutable_uses.insert(if method.name == "<init>" { simple_name(&class.name).to_string() } else { method.name.clone() });
+            }
             if method.detail.kept.iter().any(|kept| kept.name == RESTRICTED_API) {
                 self.restricted.insert(if method.name == "<init>" { format!("new {}", simple_name(&class.name)) } else { method.name.clone() });
             }
-            if !method.detail.annotations.iter().any(|name| name == "InlineMe" || name.ends_with(".InlineMe")) {
+            if !method.detail.annotations.iter().any(|name| name.rsplit(['.', '$']).next() == Some("InlineMe")) {
                 continue;
             }
             if method.name != "<init>" {
@@ -291,7 +331,11 @@ impl TypeIndex {
     fn load_entries(&mut self, entries: &[PathBuf], jdk: bool) {
         let loaded: Vec<Archived> = entries
             .par_iter()
-            .map(|entry| if entry.is_dir() { Archived { classes: folder_classes(entry), ..Archived::default() } } else { archive_classes(entry) })
+            .map(|entry| match () {
+                _ if entry.is_dir() => Archived { classes: folder_classes(entry), ..Archived::default() },
+                _ if jdk && entry.file_name().is_some_and(|name| name == "modules") => image_classes(entry),
+                _ => archive_classes(entry),
+            })
             .collect();
         let mut classes = Vec::new();
         for (archived, entry) in loaded.into_iter().zip(entries) {
@@ -399,6 +443,14 @@ impl TypeIndex {
     pub fn nested(&self, outer: &str) -> Vec<String> {
         let prefix = format!("{outer}.");
         self.classes.keys().filter(|name| name.strip_prefix(prefix.as_str()).is_some_and(|rest| !rest.contains('.'))).cloned().collect()
+    }
+
+    /// The class file the index would read for a binary name with dots, from its jar or folder.
+    pub fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
+        match self.classes.get(name)? {
+            Slot::Later(origin, _) => read_bytes(origin),
+            Slot::Ready(_) => None,
+        }
     }
 
     pub fn get(&self, name: &str) -> Option<&ClassInfo> {
@@ -676,6 +728,13 @@ impl TypeIndex {
     }
 
     /// What the type parameters of `declaring` stand for when a member is used through `receiver`.
+    /// `member_map` without the type parameters of the classes around `declaring`: for an interface, which never sees
+    /// them, so a variable in the receiver's arguments stays the caller's own.
+    pub fn interface_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
+        let Some(info) = self.get(declaring) else { return HashMap::new() };
+        self.bindings(info, &self.arguments_as(receiver, declaring).unwrap_or_default())
+    }
+
     pub fn member_map(&self, receiver: &Type, declaring: &str) -> HashMap<String, Type> {
         let Some(info) = self.get(declaring) else { return HashMap::new() };
         let arguments = self.arguments_as(receiver, declaring).unwrap_or_default();
@@ -851,15 +910,35 @@ impl TypeIndex {
     /// break a bound, or the class path names more entries the index does not read. The class files are read once, and
     /// only when the sources and the manifests leave it open.
     pub fn super_wildcards_may_report(&self) -> bool {
-        self.manifest_paths || self.source_super_wildcards || *self.class_super_wildcards.get_or_init(|| super::super_wildcards::class_files_unsafe(self))
+        self.manifest_paths || self.source_super_wildcards || self.class_wildcard_names().is_none_or(|names| !names.is_empty())
     }
 
-    /// The bytes of a class that comes from a class file; `None` for a source class or an unknown one.
-    pub(super) fn class_bytes(&self, name: &str) -> Option<Vec<u8>> {
-        match self.classes.get(name)? {
-            Slot::Ready(_) => None,
-            Slot::Later(origin, _) => read_bytes(origin),
+    /// The first ask comes from a file's checks on a worker of the global pool, which must not steal another file's
+    /// checks while it waits for the read: those would wait for the same lock. So the class files are read on a pool
+    /// of their own, from a thread outside both pools. Both get the workers' stack, since the read walks the signatures
+    /// of class files. When a thread or the pool cannot start, every file goes back to Error Prone.
+    fn class_wildcard_names(&self) -> Option<&std::sync::Arc<ClassFileNames>> {
+        self.class_super_wildcards
+            .get_or_init(|| {
+                let read = || super::super_wildcards::class_file_names(self).map(std::sync::Arc::new);
+                let threads = rayon::current_num_threads();
+                let stack = crate::engine::guard::STACK;
+                std::thread::scope(|scope| {
+                    let pool = || rayon::ThreadPoolBuilder::new().num_threads(threads).stack_size(stack).build().ok();
+                    let reader = std::thread::Builder::new().stack_size(stack).spawn_scoped(scope, move || pool()?.install(read));
+                    reader.ok()?.join().ok().flatten()
+                })
+            })
+            .as_ref()
+    }
+
+    /// The names through which an unsafe `? super` argument of another file or a class file can reach a file: those of
+    /// the sources and those of the class files. `None` when the engine cannot tell.
+    pub fn unsafe_wildcard_names(&self) -> Option<(&WildcardNames, &ClassFileNames)> {
+        if self.manifest_paths {
+            return None;
         }
+        Some((self.source_wildcard_names.as_ref()?, self.class_wildcard_names()?))
     }
 
     /// Runs `scan` over the bytes of every class file the index holds that is not a source class, the JDK's and the
@@ -885,6 +964,16 @@ impl TypeIndex {
     /// The names of the methods carrying `@RestrictedApi`; see `Marked`.
     pub fn restricted_names(&self) -> &HashSet<String> {
         &self.marked().restricted
+    }
+
+    /// See `Marked::immutable_uses`.
+    pub fn immutable_uses(&self) -> &HashSet<String> {
+        &self.marked().immutable_uses
+    }
+
+    /// See `Marked::immutable_interface`.
+    pub fn immutable_interface(&self) -> bool {
+        self.marked().immutable_interface
     }
 
     /// Every class of the sources and every class file outside the JDK whose bytes mention a marking annotation.

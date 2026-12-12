@@ -1,0 +1,1 @@
+import fs from "fs-extra"; export async function copy(a, b) { fs.copySync(a, b); }

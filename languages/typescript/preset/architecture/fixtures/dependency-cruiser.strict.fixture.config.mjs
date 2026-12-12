@@ -5,6 +5,6 @@ export default {
   ...base,
   forbidden: [
     ...base.forbidden.filter(({ name }) => name !== 'features-do-not-import-bootstrap'),
-    ...strictBoundaryRules,
+    ...strictBoundaryRules(),
   ],
 };

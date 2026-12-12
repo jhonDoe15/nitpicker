@@ -9,6 +9,9 @@ import {
   useGitFixtures,
   writeFiles,
 } from '../test-support/git-fixtures.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { createGitRepository } = useGitFixtures();
 const PYPROJECT =

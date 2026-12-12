@@ -80,7 +80,7 @@ fn is_operator_expression(node: Node) -> bool {
     matches!(node.kind(), "BinaryExpression" | "LogicalExpression" | "AssignmentExpression")
 }
 
-fn nested_too_deep(node: Node) -> bool {
+pub(crate) fn nested_too_deep(node: Node) -> bool {
     is_operator_expression(node) && node.ancestors().filter(|ancestor| is_operator_expression(*ancestor)).nth(MAX_NESTING).is_some()
 }
 

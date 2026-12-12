@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const frag = document.createRange().createContextualFragment(html); return <div />; }

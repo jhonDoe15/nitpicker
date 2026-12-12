@@ -1,9 +1,8 @@
+import { NAN_GUARD_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { declarations, eachFrame, ownUses, textsOf } from '../scan.mts';
 import type { Declaration, ValueCheck, ValueFound } from '../scan.mts';
 import type { Frame, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
 import type { Token } from '../../../reuse/jvm-reuse-types.mts';
-
-const NAN_GUARD_RULE = 'NanOnlyGuard';
 
 const STATIC_PARSERS = new Set(['parseDouble', 'parseFloat', 'valueOf']);
 const RECEIVER_PARSERS = new Set(['toDoubleOrNull', 'toFloatOrNull']);

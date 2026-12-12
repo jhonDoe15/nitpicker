@@ -26,7 +26,8 @@ alone. Main and test sources are scanned. In main sources a catch that does noth
 Python preset), so this check looks at the catches that also handle the error some other way (throw,
 return a failure, answer with an error response); in test sources, where that rule does not run, every
 catch is checked. One finding per log call, identified by
-`catch-log:<receiver>.<level>`.
+`catch-log:<receiver>.<level>`. A log call that passes the exception and is followed by a throw of it
+is `kotlin-source/LogAndRethrow` instead, so the catch is reported once.
 
 **`test-without-assertion`.** A test method (`@Test`, `@ParameterizedTest`, `@RepeatedTest`,
 `@TestTemplate`, block or expression body, backtick names) that calls no assertion. A call counts when its

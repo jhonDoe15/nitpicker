@@ -1,0 +1,1 @@
+const repo = name.endsWith('.git') ? name.slice(0, -4) : name;

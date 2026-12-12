@@ -1,0 +1,176 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { translatePlan } from '../../oxlint-translation.mts';
+import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
+import { type NodeReplay, withNodeReplay, writtenReplay } from './node-replay.mts';
+import { replayHook } from './replay-pass.mts';
+
+const PLAIN = 'nitpicker/no-silent-catch';
+const TYPED = 'nitpicker/no-mutating-method-in-domain';
+const OTHER = 'react-x/no-leaked-render';
+
+function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
+  return {
+    rows: new Map(),
+    plainFiles: new Set(['a.ts', 'b.ts']),
+    typedFiles: new Set(['a.ts']),
+    plainRules: new Set([PLAIN, OTHER]),
+    typedRules: new Set([TYPED]),
+    handedBack: new Set(),
+    conditionsHold: () => true,
+    ...overrides,
+  };
+}
+
+function planOf(
+  rules: Readonly<Record<string, unknown>>,
+  typedPluginRules: string[] = [],
+): OxlintPlan {
+  return {
+    groups: [{ files: ['a.ts', 'b.ts', 'c.ts'], rules }],
+    noInlineConfig: [],
+    typedPluginRules,
+    ruleMessages: {},
+    nativeRules: [],
+  };
+}
+
+describe('rules Node replays', () => {
+  it('are the own engine rules, on the files the engine answered for them', () => {
+    const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error', [OTHER]: 'error' }), replayOf());
+
+    expect(groups).toEqual([
+      {
+        files: ['a.ts', 'b.ts'],
+        rules: { [PLAIN]: 'error', [OTHER]: 'error' },
+        replayRules: [PLAIN],
+      },
+      { files: ['c.ts'], rules: { [PLAIN]: 'error', [OTHER]: 'error' } },
+    ]);
+  });
+
+  it('need typed answers for a typed rule', () => {
+    const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error', [TYPED]: 'error' }), replayOf());
+
+    expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+      [['a.ts'], [PLAIN, TYPED]],
+      [['b.ts', 'c.ts'], undefined],
+    ]);
+  });
+
+  it('leave a rule the engine handed back on a file to the plugin host there', () => {
+    const replay = replayOf({ handedBack: new Set([JSON.stringify(['b.ts', PLAIN])]) });
+    const { groups } = withNodeReplay(planOf({ [PLAIN]: 'error' }), replay);
+
+    expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
+      [['a.ts'], [PLAIN]],
+      [['b.ts', 'c.ts'], undefined],
+    ]);
+  });
+
+  it('keep hand-back rows out of the replayed findings', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
+    try {
+      const file = path.join(folder, 'replay.jsonl');
+      const found = { file: 'a.ts', line: 1, column: 1 };
+      const replay = writtenReplay(
+        file,
+        {
+          findings: [
+            { ...found, rule: '_HandBack', message: `${PLAIN},regexp/no-empty-group` },
+            { ...found, rule: PLAIN, message: 'kept' },
+          ],
+          sections: { file: ['a.ts'], rule: [PLAIN], typedFile: [], typedRule: [] },
+        },
+        () => true,
+      );
+
+      expect([...replay.handedBack]).toEqual([
+        JSON.stringify(['a.ts', PLAIN]),
+        JSON.stringify(['a.ts', 'regexp/no-empty-group']),
+      ]);
+      expect(replay.rows.get('a.ts')?.map(({ message }) => message)).toEqual(['kept']);
+      expect(readFileSync(file, 'utf8')).not.toContain('_HandBack');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('leave rules that still need a program to ESLint', () => {
+    const plan = planOf({ [TYPED]: 'error' }, [TYPED]);
+
+    expect(withNodeReplay(plan, replayOf()).groups).toEqual(plan.groups);
+  });
+
+  it('skip an own rule the engine gave no answers for', () => {
+    const plan = planOf({ 'nitpicker/not-answered': 'error' });
+
+    expect(withNodeReplay(plan, replayOf()).groups).toEqual(plan.groups);
+  });
+
+  it('leave the plan alone when the engine did not run', () => {
+    const plan = planOf({ [PLAIN]: 'error' });
+
+    expect(withNodeReplay(plan, undefined)).toBe(plan);
+  });
+
+  it('are not staged for oxlint, but keep their names for directive comments', () => {
+    const plan = withNodeReplay(planOf({ [PLAIN]: 'error' }), replayOf());
+    const translation = translatePlan(plan, { nativeRules: new Map(), bridgedRules: new Set() });
+
+    expect(translation.partitions[0]?.overrides.map(({ rules }) => rules)).toEqual([
+      {},
+      { 'js-nitpicker/no-silent-catch': 'error' },
+    ]);
+    expect(translation.ruleNames.get('js-nitpicker/no-silent-catch')).toBe(PLAIN);
+    expect([...translation.replayed]).toEqual([
+      ['a.ts', [PLAIN]],
+      ['b.ts', [PLAIN]],
+    ]);
+  });
+});
+
+describe('the replay hook', () => {
+  const naming = { messageIdOf: () => undefined };
+  const row = { file: 'a.ts', rule: PLAIN, line: 1, column: 1, message: 'found' };
+
+  it('is absent without a replay or without replayed files', () => {
+    const translation = {
+      replayed: new Map([['a.ts', [PLAIN]]]),
+      ruleNames: new Map<string, string>(),
+    };
+    const none = { replayed: new Map<string, string[]>(), ruleNames: new Map<string, string>() };
+
+    expect(replayHook({ stage: '.', translation, naming, replay: undefined })).toBe(undefined);
+    expect(replayHook({ stage: '.', translation: none, naming, replay: replayOf() })).toBe(
+      undefined,
+    );
+  });
+
+  it('adds rows for staged files only and leaves the other results alone', () => {
+    const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-replay-hook-'));
+    try {
+      writeFileSync(path.join(stage, 'a.ts'), 'foo();\n');
+      const replayed = new Map([
+        ['a.ts', [PLAIN]],
+        ['../outside.ts', [PLAIN]],
+        ['b.ts', [PLAIN]],
+      ]);
+      const translation = { replayed, ruleNames: new Map<string, string>() };
+      const replay = replayOf({ rows: new Map([['a.ts', [row]]]) });
+      const hook = replayHook({ stage, translation, naming, replay });
+      const other = { filePath: 'c.ts', messages: [] };
+
+      const results = hook?.([other], ['a.ts', '../outside.ts', 'b.ts', 'c.ts']) ?? [];
+
+      expect(results.map(({ filePath }) => filePath)).toEqual(['c.ts', 'a.ts']);
+      expect(results[1]?.messages.map(({ ruleId, message }) => [ruleId, message])).toEqual([
+        [PLAIN, 'found'],
+      ]);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
+  });
+});

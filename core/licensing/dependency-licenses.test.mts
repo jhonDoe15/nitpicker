@@ -18,7 +18,7 @@ import {
   REJECTED,
   WEAK_COPYLEFT,
 } from './test-support/license-rule.mts';
-import { readPinnedTools } from '../../languages/java/builds/java-build.mts';
+import { readPinnedTools } from '../../languages/java/catalog/java-build.mts';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const temporaryRoots: string[] = [];

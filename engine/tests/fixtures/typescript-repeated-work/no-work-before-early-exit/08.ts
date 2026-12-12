@@ -1,0 +1,1 @@
+export function f(items: number[], bad: boolean) { function cleanup() { return rows.length; } const rows = items.map((x) => x + 1); if (bad) { cleanup(); return []; } return rows; }

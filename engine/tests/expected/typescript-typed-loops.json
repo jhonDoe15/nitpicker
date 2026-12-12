@@ -6,7 +6,26 @@
   105,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   14,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     664,
+     664,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0027.ts",
@@ -15,7 +34,26 @@
   88,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   14,
-  104
+  104,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     664,
+     664,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0028.ts",
@@ -24,7 +62,26 @@
   70,
   "`mapper.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   14,
-  93
+  93,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     664,
+     664,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "mapper.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0029.ts",
@@ -33,7 +90,26 @@
   84,
   "`mapper.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   14,
-  103
+  103,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     670,
+     670,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "mapper.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0030.ts",
@@ -42,7 +118,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     417,
+     417,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0031.ts",
@@ -51,7 +144,24 @@
   122,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  142
+  142,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     438,
+     438,
+     ", relations: ['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0032.ts",
@@ -60,7 +170,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  133
+  133,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     417,
+     417,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0033.ts",
@@ -69,7 +196,24 @@
   127,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     417,
+     417,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0034.ts",
@@ -78,7 +222,24 @@
   123,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  143
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     438,
+     438,
+     ", 'customer'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0035.ts",
@@ -87,7 +248,24 @@
   134,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  145
+  145,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     417,
+     417,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0036.ts",
@@ -114,7 +292,24 @@
   78,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  98
+  98,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     423,
+     423,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0039.ts",
@@ -123,7 +318,24 @@
   115,
   "`Order.lines` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { lines: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  132
+  132,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     417,
+     417,
+     "{ relations: ['lines'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "lines",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0040.ts",
@@ -132,7 +344,24 @@
   105,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `manager.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   10,
-  125
+  125,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     423,
+     423,
+     ", { relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "manager.find()"
+    }
+   ]
+  ]
  ],
  [
   "l01/src/case-0041.ts",
@@ -159,7 +388,24 @@
   99,
   "`Order.quoted` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { quoted: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['quoted'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "quoted",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0003.ts",
@@ -177,7 +423,24 @@
   99,
   "`Order.plainPromise` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { plainPromise: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  123
+  123,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['plainPromise'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "plainPromise",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0009.ts",
@@ -186,7 +449,24 @@
   99,
   "`Order.stacked` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { stacked: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  118
+  118,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['stacked'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "stacked",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0009.ts",
@@ -195,7 +475,24 @@
   125,
   "`Order.second` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { second: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  143
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['second'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "second",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0012.ts",
@@ -204,7 +501,24 @@
   109,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.findAndCount()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     884,
+     884,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.findAndCount()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0015.ts",
@@ -213,7 +527,24 @@
   127,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  147
+  147,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     899,
+     899,
+     ", 'customer'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0020.ts",
@@ -222,7 +553,24 @@
   134,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  154
+  154,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     905,
+     905,
+     ", customer: true"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0022.ts",
@@ -231,7 +579,24 @@
   121,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     893,
+     893,
+     ", 'customer'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0026.ts",
@@ -240,7 +605,24 @@
   127,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  147
+  147,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     898,
+     900,
+     "['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0027.ts",
@@ -285,7 +667,24 @@
   109,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `manager.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     882,
+     884,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "manager.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0036.ts",
@@ -303,7 +702,24 @@
   121,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `manager.getRepository().find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     896,
+     896,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "manager.getRepository().find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0040.ts",
@@ -312,7 +728,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     868,
+     868,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0041.ts",
@@ -321,7 +754,24 @@
   97,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0045.ts",
@@ -330,7 +780,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  123
+  123,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0045.ts",
@@ -339,7 +806,24 @@
   130,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  155
+  155,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0045.ts",
@@ -348,7 +832,24 @@
   162,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  189
+  189,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0049.ts",
@@ -357,7 +858,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  121
+  121,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0051.ts",
@@ -366,7 +884,24 @@
   103,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  123
+  123,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0052.ts",
@@ -375,7 +910,24 @@
   109,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0054.ts",
@@ -384,7 +936,24 @@
   118,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  138
+  138,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0057.ts",
@@ -393,7 +962,24 @@
   98,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  118
+  118,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0058.ts",
@@ -402,7 +988,24 @@
   78,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  98
+  98,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     861,
+     861,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0061.ts",
@@ -411,7 +1014,26 @@
   105,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0061.ts",
@@ -429,7 +1051,26 @@
   159,
   "`arrow` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  171
+  171,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "arrow"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0061.ts",
@@ -438,7 +1079,26 @@
   184,
   "`exprBody` receives each item loaded by `orders.find()` and awaits `order.quoted`, the lazy relation `Order.quoted`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { quoted: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  199
+  199,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['quoted'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "quoted",
+     "access": "order.quoted",
+     "origin": "orders.find()",
+     "helper": "exprBody"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0062.ts",
@@ -447,7 +1107,26 @@
   105,
   "`nested` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  118
+  118,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "nested"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0062.ts",
@@ -456,7 +1135,26 @@
   163,
   "`other` receives each item loaded by `orders.find()` and awaits `more.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  186
+  186,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "more.customer",
+     "origin": "orders.find()",
+     "helper": "other"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0064.ts",
@@ -465,7 +1163,26 @@
   105,
   "`obj.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  121
+  121,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "obj.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0064.ts",
@@ -474,7 +1191,26 @@
   161,
   "`Svc.smap` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  176
+  176,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "Svc.smap"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0064.ts",
@@ -483,7 +1219,26 @@
   189,
   "`renamedDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  206
+  206,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "renamedDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0065.ts",
@@ -492,7 +1247,26 @@
   105,
   "`dflt` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  116
+  116,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "dflt"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0065.ts",
@@ -501,7 +1275,26 @@
   129,
   "`H.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  143
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "H.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0065.ts",
@@ -510,7 +1303,26 @@
   156,
   "`H.default` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  172
+  172,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "H.default"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0066.ts",
@@ -519,7 +1331,26 @@
   70,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  86
+  86,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0066.ts",
@@ -528,7 +1359,26 @@
   93,
   "`H.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  111
+  111,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "H.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0066.ts",
@@ -537,7 +1387,26 @@
   118,
   "`obj.toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  138
+  138,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "obj.toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0066.ts",
@@ -555,7 +1424,26 @@
   70,
   "`dflt` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  85
+  85,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "dflt"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0067.ts",
@@ -564,7 +1452,26 @@
   92,
   "`arrow` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  112
+  112,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "arrow"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0067.ts",
@@ -573,7 +1480,26 @@
   119,
   "`exprBody` receives each item loaded by `orders.find()` and awaits `order.quoted`, the lazy relation `Order.quoted`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { quoted: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['quoted'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "quoted",
+     "access": "order.quoted",
+     "origin": "orders.find()",
+     "helper": "exprBody"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0068.ts",
@@ -582,7 +1508,26 @@
   121,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  129
+  129,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0070.ts",
@@ -591,7 +1536,26 @@
   153,
   "`f` receives each item loaded by `orders.find()` and awaits `o.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  161
+  161,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "o.customer",
+     "origin": "orders.find()",
+     "helper": "f"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0072.ts",
@@ -600,7 +1564,26 @@
   105,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0073.ts",
@@ -609,7 +1592,26 @@
   105,
   "`toDto` receives each item loaded by `orders.find()` and awaits `order.customer`, the lazy relation `Order.customer`: one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop passes a few items at most.",
   19,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "access": "order.customer",
+     "origin": "orders.find()",
+     "helper": "toDto"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0076.ts",
@@ -690,7 +1692,24 @@
   98,
   "`Customer.parent` is a lazy relation: awaiting it for each item loaded by `customers.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { parent: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  112
+  112,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     877,
+     877,
+     "{ relations: ['parent'] }"
+    ],
+    {
+     "entity": "Customer",
+     "relation": "parent",
+     "origin": "customers.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0083.ts",
@@ -699,7 +1718,24 @@
   141,
   "`Customer.parent` is a lazy relation: awaiting it for each item loaded by `customers.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { parent: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  153
+  153,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     877,
+     877,
+     "{ relations: ['parent'] }"
+    ],
+    {
+     "entity": "Customer",
+     "relation": "parent",
+     "origin": "customers.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0084.ts",
@@ -708,7 +1744,24 @@
   138,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  145
+  145,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0084.ts",
@@ -717,7 +1770,24 @@
   152,
   "`Order.quoted` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { quoted: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  164
+  164,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['quoted'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "quoted",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0086.ts",
@@ -726,7 +1796,24 @@
   125,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  139
+  139,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0094.ts",
@@ -735,7 +1822,24 @@
   105,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  141
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0095.ts",
@@ -744,7 +1848,24 @@
   99,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  119
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0095.ts",
@@ -753,7 +1874,24 @@
   126,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  146
+  146,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0096.ts",
@@ -762,7 +1900,24 @@
   97,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  117
+  117,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0097.ts",
@@ -771,7 +1926,24 @@
   105,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  125
+  125,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0100.ts",
@@ -780,7 +1952,24 @@
   34,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   6,
-  54
+  54,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     188,
+     188,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0100.ts",
@@ -798,7 +1987,24 @@
   98,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   5,
-  118
+  118,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     217,
+     217,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0101.ts",
@@ -807,7 +2013,24 @@
   102,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   6,
-  122
+  122,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     345,
+     345,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0102.ts",
@@ -816,7 +2039,24 @@
   73,
   "`Named.rel` is a lazy relation: awaiting it for each item loaded by `exprs.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { rel: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   5,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     237,
+     237,
+     "{ relations: ['rel'] }"
+    ],
+    {
+     "entity": "Named",
+     "relation": "rel",
+     "origin": "exprs.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0103.js",
@@ -852,7 +2092,24 @@
   9,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   8,
-  29
+  29,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     220,
+     220,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0105.ts",
@@ -861,7 +2118,24 @@
   97,
   "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   11,
-  114
+  114,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     354,
+     354,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0106.ts",
@@ -870,7 +2144,24 @@
   126,
   "`Order.__under` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { __under: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  139
+  139,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['__under'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "__under",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0106.ts",
@@ -879,7 +2170,24 @@
   176,
   "`Order.__under` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { __under: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  183
+  183,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['__under'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "__under",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l03/src/case-0106.ts",
@@ -888,7 +2196,24 @@
   190,
   "`Order.__under` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { __under: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
   19,
-  209
+  209,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     874,
+     874,
+     "{ relations: ['__under'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "__under",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
  ],
  [
   "l04/src/case-0015.ts",
@@ -2977,5 +4302,651 @@
   "This runs `db.select()` once per item inside a concurrent `Promise.all`: running them concurrently still sends one query per item. Fetch or write them in one query: a batch method (`findByIds`, `findAllById`, `createMany`, `insertMany`) or `WHERE id IN (...)`, run before the loop. An exception fits only when a call per item is intended (a store with no batch form).",
   1,
   46
+ ],
+ [
+  "l15/src/case-0001.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  99,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0002.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  78,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  98,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     357,
+     357,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0003.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  101,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  121,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     353,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0004.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  122,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  142,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     372,
+     372,
+     ", relations: ['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0005.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  131,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  151,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     381,
+     381,
+     ", relations: ['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0006.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  123,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     372,
+     372,
+     ", 'customer'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0007.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  123,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     372,
+     372,
+     ", \"customer\""
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0008.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  116,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  136,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     364,
+     366,
+     "['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0009.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  116,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  136,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     364,
+     366,
+     "{ customer: true }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0010.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  129,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  149,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     377,
+     377,
+     ", customer: true"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0011.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  131,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  151,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     380,
+     380,
+     ", 'customer'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0012.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  105,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `manager.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  125,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     357,
+     357,
+     ", { relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "manager.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0013.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  116,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `manager.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  136,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     366,
+     366,
+     ", relations: ['customer']"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "manager.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0014.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  99,
+  "`Order.lines` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { lines: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  116,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['lines'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "lines",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0015.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  123,
+  "`Order.payments` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { payments: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  143,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     372,
+     372,
+     ", 'payments'"
+    ],
+    {
+     "entity": "Order",
+     "relation": "payments",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0016.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  99,
+  "`Order.refunds` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { refunds: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  118,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['refunds'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "refunds",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0017.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  101,
+  "`Basket.owner` is a lazy relation: awaiting it for each item loaded by `baskets.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { owner: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  119,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     352,
+     352,
+     "{ relations: ['owner'] }"
+    ],
+    {
+     "entity": "Basket",
+     "relation": "owner",
+     "origin": "baskets.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0018.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  99,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  133,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0019.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  127,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  141,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0020.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  115,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  135,
+  null,
+  null,
+  [
+   [
+    "addRelation",
+    [
+     351,
+     351,
+     "{ relations: ['customer'] }"
+    ],
+    {
+     "entity": "Order",
+     "relation": "customer",
+     "origin": "orders.find()"
+    }
+   ]
+  ]
+ ],
+ [
+  "l15/src/case-0021.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  113,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.findBy()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  133
+ ],
+ [
+  "l15/src/case-0022.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  126,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.createQueryBuilder().getMany()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  146
+ ],
+ [
+  "l15/src/case-0023.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  126,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  146
+ ],
+ [
+  "l15/src/case-0024.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  123,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  143
+ ],
+ [
+  "l15/src/case-0025.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  124,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  144
+ ],
+ [
+  "l15/src/case-0026.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  132,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  152
+ ],
+ [
+  "l15/src/case-0027.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  112,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  132
+ ],
+ [
+  "l15/src/case-0028.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  126,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  146
+ ],
+ [
+  "l15/src/case-0029.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  123,
+  "`Order.payments` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { payments: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  143
+ ],
+ [
+  "l15/src/case-0030.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  129,
+  "`Order.refunds` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { refunds: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  148
+ ],
+ [
+  "l15/src/case-0031.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  131,
+  "`Order.lines` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { lines: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  148
+ ],
+ [
+  "l15/src/case-0032.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  125,
+  "`Order.lines` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { lines: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  142
+ ],
+ [
+  "l15/src/case-0033.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  101,
+  "`Basket.lines` is a lazy relation: awaiting it for each item loaded by `baskets.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { lines: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  119
+ ],
+ [
+  "l15/src/case-0034.ts",
+  "nitpicker/no-lazy-relation-in-loop",
+  8,
+  120,
+  "`Order.customer` is a lazy relation: awaiting it for each item loaded by `orders.find()` runs one more query per item. Fetch it in that query: name it in `relations` (`relations: { customer: true }`) or join it with `leftJoinAndSelect`. An exception fits only when the loop reads it for a few items at most.",
+  8,
+  140
  ]
 ]

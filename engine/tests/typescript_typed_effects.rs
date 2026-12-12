@@ -14,6 +14,14 @@ const ROWS: [&str; 2] = ["no-whole-rows-for-one-value", "no-loaded-rows-saved-ba
 /// Exchanges for the fixture project: 566 with one question per alias and per file, 505 batched.
 const LIMIT: u64 = 540;
 const LOOKUPS: [&str; 1] = ["no-lookup-per-element"];
+const JOINS: [&str; 1] = ["no-multiple-collection-joins"];
+const KEYS: [&str; 1] = ["no-ambiguous-lookup-key"];
+const WIDENING: [&str; 1] = ["no-known-value-widening"];
+const RESOLVERS: [&str; 1] = ["no-query-per-parent"];
+const LOCATOR: [&str; 1] = ["no-service-locator"];
+const PRESENCE: [&str; 1] = ["no-presence-truthiness"];
+const CYCLIC: [&str; 1] = ["no-unguarded-cyclic-recursion"];
+const DECIDED: [&str; 1] = ["no-decided-condition"];
 
 fn compiler() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("NITPICKER_TYPESCRIPT_COMPILER") {
@@ -79,16 +87,31 @@ fn test_sources(root: &Path, files: &[String]) -> PathBuf {
     path
 }
 
-fn lint(rules: &[&str], root: &Path, files: &[String], compiler: &Path) -> Vec<Row> {
+/// The settings of every rule, then the facts the plugin gives for files of the subproject, one per line of its
+/// `engine-settings` file.
+fn subproject_settings(root: &Path, file: &str, settings: &[String]) -> Vec<String> {
+    let subproject = file.split('/').next().unwrap_or_default();
+    let own = std::fs::read_to_string(root.join(subproject).join("engine-settings")).unwrap_or_default();
+    settings.iter().cloned().chain(own.lines().map(str::to_string)).collect()
+}
+
+/// Lints the fixture's cases; the first `bare` of them are listed without the test sources, as files of a group
+/// that does not turn the rules on are.
+fn lint(rules: &[&str], root: &Path, files: &[String], (compiler, bare): (&Path, usize)) -> Vec<Row> {
     let list = root.join("list.tsv");
     let out = root.join("rows.json");
     let sources = test_sources(root, files);
     let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.test-sources={}", sources.display())).collect();
-    let linted = files.iter().filter(|file| file.contains("/case-"));
-    let lines: Vec<String> = linted.map(|file| format!("{}\t{file}\t{}", root.join(file).display(), settings.join("\t"))).collect();
+    let linted = files.iter().filter(|file| file.contains("/case-")).enumerate();
+    let lines: Vec<String> = linted
+        .map(|(place, file)| {
+            let given = if place < bare { &[][..] } else { &settings[..] };
+            format!("{}\t{file}\t{}", root.join(file).display(), subproject_settings(root, file, given).join("\t"))
+        })
+        .collect();
     std::fs::write(&list, lines.join("\n")).expect("list");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", &rules.join(","), "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
         .arg(&list)
         .arg("--out")
         .arg(&out)
@@ -114,7 +137,7 @@ fn compare(name: &str, rules: &[&str]) {
     let mut expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
     expected.sort_by_key(|row| serde_json::to_string(row).expect("text"));
     let (root, files) = project(name, "compiler");
-    let rows = lint(rules, &root, &files, &compiler);
+    let rows = lint(rules, &root, &files, (&compiler, 0));
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(rows, expected);
 }
@@ -135,6 +158,11 @@ fn loop_rules_match_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
+fn batch_suggestions_match_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-batches", &["no-io-in-loop"]);
+}
+
+#[test]
 fn query_row_rules_match_the_plugin_on_the_fixture_project() {
     compare("typescript-typed-rows", &ROWS);
 }
@@ -145,10 +173,76 @@ fn lookup_rules_match_the_plugin_on_the_fixture_project() {
 }
 
 #[test]
+fn collection_join_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-joins", &JOINS);
+}
+
+#[test]
+fn lookup_key_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-lookup-keys", &KEYS);
+}
+
+#[test]
+fn known_value_widening_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-widening", &WIDENING);
+}
+
+#[test]
+fn resolver_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-resolvers", &RESOLVERS);
+}
+
+#[test]
+fn service_locator_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-locator", &LOCATOR);
+}
+
+#[test]
+fn presence_truthiness_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-presence", &PRESENCE);
+}
+
+#[test]
+fn cyclic_recursion_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-cyclic-recursion", &CYCLIC);
+}
+
+/// The first cases are listed without the test sources, the last of them a call of an interface member that
+/// builds the implementation index; the cases after them still read the listing, so none is handed back and
+/// their findings are the plugin's.
+#[test]
+fn files_after_some_without_test_sources_still_read_them() {
+    let Some(compiler) = compiler() else {
+        eprintln!("no TypeScript 7 compiler installed; test sources not checked");
+        return;
+    };
+    let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/typescript-typed-effects.json");
+    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(expected).expect("expected")).expect("json");
+    let (root, files) = project("typescript-typed-effects", "bare");
+    let cases: Vec<&String> = files.iter().filter(|file| file.contains("/case-")).collect();
+    let bare = cases.iter().position(|file| file.ends_with("p02/src/case-0060.ts")).expect("case") + 1;
+    let later: Vec<&str> = cases[bare..].iter().map(|file| file.as_str()).collect();
+    let rows = lint(&REMOTE_CALLS, &root, &files, (&compiler, bare));
+    let _ = std::fs::remove_dir_all(&root);
+    let after = |rows: &[Row]| -> Vec<String> {
+        let mut kept: Vec<String> = rows.iter().filter(|row| later.iter().any(|file| row[0] == *file)).map(|row| serde_json::to_string(row).expect("text")).collect();
+        kept.sort();
+        kept
+    };
+    assert!(!after(&expected).is_empty());
+    assert_eq!(after(&rows), after(&expected));
+}
+
+#[test]
+fn decided_condition_rule_matches_the_plugin_on_the_fixture_project() {
+    compare("typescript-typed-decided", &DECIDED);
+}
+
+#[test]
 fn every_file_stays_with_the_plugin_without_the_compiler() {
     let (root, files) = project("typescript-typed-effects", "missing");
     let missing = std::env::temp_dir().join("nitpicker-engine-no-such-compiler");
-    let rows = lint(&REMOTE_CALLS, &root, &files, &missing);
+    let rows = lint(&REMOTE_CALLS, &root, &files, (&missing, 0));
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(rows.len(), files.iter().filter(|file| file.contains("/case-")).count());
     assert!(rows.iter().all(|row| row[1] == "!types"));
@@ -169,7 +263,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
     let linted: Vec<String> = files.iter().filter(|file| file.contains("/case-")).map(|file| format!("{}\t{file}\t{settings}", root.join(file).display())).collect();
     std::fs::write(&list, linted.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .args(["typescript-lint", "--rules", "no-remote-call-in-transaction", "--files"])
+        .args(["typescript-lint", "--format", "legacy", "--rules", "no-remote-call-in-transaction", "--files"])
         .arg(&list)
         .arg("--out")
         .arg(root.join("rows.json"))
@@ -177,7 +271,7 @@ fn the_implementation_index_asks_alias_and_origin_questions_in_batches() {
         .arg(&compiler)
         .arg("--project")
         .arg(root.join("tsconfig.json"))
-        .env("NITPICKER_ENGINE_TRACE", "1")
+        .args(["--debug", "trace"])
         .current_dir(&root)
         .output()
         .expect("engine runs");

@@ -1,0 +1,1 @@
+readFile(p, 'utf8').match(/\bcase\b/g);

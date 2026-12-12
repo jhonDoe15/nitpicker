@@ -10,7 +10,7 @@ import {
   removeTemporaryProjects,
   rootReports,
 } from '../../reporting/__tests__/kotlin-report-project.mts';
-import { isJavaTouchedRule } from '../../touched-rules.mts';
+import { isJavaTouchedRule } from '../../../catalog/touched-rules.mts';
 
 type DetektInput = {
   results: readonly unknown[];

@@ -1,0 +1,1 @@
+function createClient() { const child = spawn(); child.on("error", fail); function stop() {} return { stop }; }

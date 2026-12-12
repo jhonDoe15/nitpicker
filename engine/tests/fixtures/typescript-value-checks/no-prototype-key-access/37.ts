@@ -1,0 +1,1 @@
+const signatures = { a: 1, b: 2 }; function find(name: string) { if (name in signatures) { return signatures[name]; } }

@@ -18,17 +18,6 @@ const SAME_START_SUPERSEDING = new Map<unknown, string>([
   ['nitpicker/no-wasted-collection-step', '@typescript-eslint/prefer-find'],
 ]);
 
-const ENCLOSING_SUPERSEDING = [
-  {
-    ruleId: 'nitpicker/no-accumulating-spread',
-    messageIds: new Set<unknown>(['domainLoopArray', 'domainLoopObject']),
-    supersededBy: {
-      ruleId: RESTRICTED_SYNTAX,
-      messagePrefixes: ['domain/ code has no loops'],
-    },
-  },
-];
-
 type MessageSuperseding = {
   readonly ruleId: string;
   readonly messagePrefixes?: readonly string[];
@@ -39,7 +28,16 @@ type MessageSuperseding = {
 const READONLY_DOMAIN_PREFIXES = ['domain/ types are readonly', 'domain/ data types are readonly'];
 const THROW_PREFIX = 'Throw an Error subclass that preserves cause';
 
+const DOMAIN_LOOP_SPREAD =
+  'Spreading the accumulator copies it on every step, which is quadratic, and domain/ has no loops';
+
 const MESSAGE_SUPERSEDING: readonly MessageSuperseding[] = [
+  {
+    ruleId: 'nitpicker/no-accumulating-spread',
+    messagePrefixes: [DOMAIN_LOOP_SPREAD],
+    supersededBy: { ruleId: RESTRICTED_SYNTAX, messagePrefixes: ['domain/ code has no loops'] },
+    within: 'enclosing',
+  },
   {
     ruleId: RESTRICTED_SYNTAX,
     messagePrefixes: READONLY_DOMAIN_PREFIXES,
@@ -111,21 +109,7 @@ function isSuperseded(
     return true;
   }
   const sameStart = SAME_START_SUPERSEDING.get(message.ruleId);
-  if (sameStart !== undefined && starts.has(startOf(sameStart, message))) {
-    return true;
-  }
-  const enclosing = ENCLOSING_SUPERSEDING.find(
-    ({ ruleId, messageIds }) => ruleId === message.ruleId && messageIds.has(message.messageId),
-  );
-  return (
-    enclosing !== undefined &&
-    records.some(
-      (other) =>
-        other.ruleId === enclosing.supersededBy.ruleId &&
-        hasPrefix(other, enclosing.supersededBy.messagePrefixes) &&
-        encloses(other, message),
-    )
-  );
+  return sameStart !== undefined && starts.has(startOf(sameStart, message));
 }
 
 export function withoutSupersededMessages(messages: readonly unknown[]): unknown[] {

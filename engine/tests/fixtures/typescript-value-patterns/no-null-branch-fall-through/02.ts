@@ -1,0 +1,1 @@
+function f(x) { if (x === null) { throw new Error("none"); } return x.name; }

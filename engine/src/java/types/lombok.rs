@@ -236,3 +236,11 @@ impl Resolver<'_> {
         info.setter_like |= info.methods.iter().any(|method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own);
     }
 }
+
+const DEEP_ANNOTATION_COPIES: [u32; 3] = [1, 18, 38];
+
+/// Whether a Lombok version copies annotations onto what it writes sharing their names and arguments: before 1.18.38.
+pub fn shares_annotations(version: &str) -> bool {
+    let parts: Vec<u32> = version.split(['.', '-']).take(3).map(|part| part.parse().unwrap_or(0)).collect();
+    parts.as_slice() < DEEP_ANNOTATION_COPIES.as_slice()
+}

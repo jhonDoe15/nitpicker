@@ -1,0 +1,1 @@
+function f(a) { const scaled = a * 3; return isNaN(scaled) ? 0 : scaled; }

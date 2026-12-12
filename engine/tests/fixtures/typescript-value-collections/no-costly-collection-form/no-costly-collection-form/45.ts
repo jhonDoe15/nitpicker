@@ -1,0 +1,1 @@
+let rows = load(); for (const x of xs) { use(rows); const first = rows.sort(byDate)[0]; rows = fresh(); }

@@ -7,6 +7,8 @@ use tree_sitter::Node;
 
 const MESSAGE: &str = "This string literal can be written more clearly as a text block";
 const DELIMITER: &str = "\"\"\"";
+/// The first language level with text blocks: Error Prone reports nothing below it.
+const TEXT_BLOCKS_FROM: u32 = 15;
 
 fn is_space(character: char) -> bool {
     super::doc::is_space(character)
@@ -129,11 +131,11 @@ fn string_pieces<'t>(node: Node<'t>, out: &mut Vec<Node<'t>>) -> bool {
 }
 
 fn literal_chain(context: &Context, node: Node) {
-    let mut pieces = Vec::new();
-    if node.kind() != "binary_expression" || !string_pieces(node, &mut pieces) {
+    if node.kind() != "binary_expression" || parent(node).is_some_and(|holder| holder.kind() == "binary_expression" && holder.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")) {
         return;
     }
-    if parent(node).is_some_and(|holder| holder.kind() == "binary_expression" && holder.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")) {
+    let mut pieces = Vec::new();
+    if !string_pieces(node, &mut pieces) {
         return;
     }
     let Some(strings) = pieces.iter().map(|piece| literal_text(context.file, *piece)).collect::<Option<Vec<String>>>() else { return };
@@ -222,6 +224,9 @@ fn method_form(context: &Context, call: Node) {
 }
 
 pub fn string_concat_to_text_block(context: &Context, node: Node) {
+    if context.resolver.index.source_level < TEXT_BLOCKS_FROM {
+        return;
+    }
     match node.kind() {
         "binary_expression" => literal_chain(context, node),
         "method_invocation" => {

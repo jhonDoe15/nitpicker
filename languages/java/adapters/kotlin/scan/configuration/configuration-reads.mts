@@ -1,4 +1,4 @@
-import { CONFIGURATION_READ_RULE } from '../../../spring/configuration/covered-reads.mts';
+import { CONFIGURATION_READ_RULE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { inImport, literalAt, splitArguments } from '../kotlin-source.mts';
 import { isConfigurationRoot } from './configuration-roots.mts';
 import { escapeRegExp } from '../../../typed/regex-escape.mts';

@@ -1,0 +1,1 @@
+import { execaSync } from 'execa'; execaSync('tool', [], { signal: AbortSignal.timeout(1) });

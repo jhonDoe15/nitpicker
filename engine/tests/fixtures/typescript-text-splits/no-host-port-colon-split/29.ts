@@ -1,0 +1,1 @@
+export function f(host: string) { const i = host.indexOf(":"); return host.slice(0, i); }

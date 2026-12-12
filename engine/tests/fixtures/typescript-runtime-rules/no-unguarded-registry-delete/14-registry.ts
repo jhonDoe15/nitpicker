@@ -1,0 +1,1 @@
+class Registry { private readonly providers = new Map<string, P>(); register(vendor: string, provider: P) { const mine = provider; this.providers.set(vendor, provider); return toDisposable(() => { if (this.providers.get(vendor) === mine) { this.providers.delete(vendor); } }); } }

@@ -1,0 +1,1 @@
+const text = 'Issue #123 is fixed';

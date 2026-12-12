@@ -13,6 +13,9 @@ import {
   useRepositories,
 } from '../test-support/python-e2e-support.mts';
 import type { Finding } from '../test-support/python-e2e-types.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { removeRepositories, repository } = useRepositories();
 

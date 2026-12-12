@@ -1,0 +1,1 @@
+export function has(pattern: { test(text: string): boolean }, text: string) { return pattern.test(text); }

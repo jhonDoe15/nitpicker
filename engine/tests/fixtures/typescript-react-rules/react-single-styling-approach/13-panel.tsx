@@ -1,0 +1,1 @@
+export function Panel({ style }) { return <div style={style} />; }

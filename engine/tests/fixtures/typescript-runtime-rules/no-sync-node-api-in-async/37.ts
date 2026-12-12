@@ -1,0 +1,1 @@
+import crypto from "node:crypto"; export async function hash(p) { return crypto.pbkdf2Sync(p, "s", 600000, 32, "sha256"); }

@@ -1252,5 +1252,84 @@
     "This use of app/SrcLeaf.queryForList(Ljava/lang/String;Ljava/util/Map;Ljava/lang/Class;)Ljava/util/List; can be vulnerable to SQL injection (with Spring JDBC)"
    ]
   ]
+ },
+ "hash_lib": {
+  "patterns": [
+   "HE_EQUALS_NO_HASHCODE",
+   "HE_EQUALS_USE_HASHCODE",
+   "HE_INHERITS_EQUALS_USE_HASHCODE"
+  ],
+  "none": [
+   [
+    "app/Below.java",
+    "HE_EQUALS_NO_HASHCODE",
+    2,
+    "app.Below defines equals but not hashCode"
+   ],
+   [
+    "app/Inherits.java",
+    "HE_INHERITS_EQUALS_USE_HASHCODE",
+    2,
+    "app.Inherits inherits equals and uses Object.hashCode()"
+   ],
+   [
+    "app/OverPlain.java",
+    "HE_EQUALS_USE_HASHCODE",
+    2,
+    "app.OverPlain defines equals and uses Object.hashCode()"
+   ],
+   [
+    "app/Own.java",
+    "HE_EQUALS_USE_HASHCODE",
+    2,
+    "app.Own defines equals and uses Object.hashCode()"
+   ]
+  ],
+  "listed": [
+   [
+    "app/Below.java",
+    "HE_EQUALS_NO_HASHCODE",
+    2,
+    "app.Below defines equals but not hashCode"
+   ],
+   [
+    "app/Inherits.java",
+    "HE_INHERITS_EQUALS_USE_HASHCODE",
+    2,
+    "app.Inherits inherits equals and uses Object.hashCode()"
+   ],
+   [
+    "app/OverPlain.java",
+    "HE_EQUALS_USE_HASHCODE",
+    2,
+    "app.OverPlain defines equals and uses Object.hashCode()"
+   ],
+   [
+    "app/Own.java",
+    "HE_EQUALS_USE_HASHCODE",
+    2,
+    "app.Own defines equals and uses Object.hashCode()"
+   ]
+  ],
+  "empty": [
+   [
+    "app/Below.java",
+    "HE_EQUALS_NO_HASHCODE",
+    2,
+    "app.Below defines equals but not hashCode"
+   ],
+   [
+    "app/BelowFinal.java",
+    "HE_EQUALS_NO_HASHCODE",
+    2,
+    "app.BelowFinal defines equals but not hashCode"
+   ],
+   [
+    "app/Own.java",
+    "HE_EQUALS_USE_HASHCODE",
+    2,
+    "app.Own defines equals and uses Object.hashCode()"
+   ]
+  ]
  }
 }

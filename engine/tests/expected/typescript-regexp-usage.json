@@ -1,0 +1,452 @@
+[
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  11,
+  13,
+  "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.test'.",
+  11,
+  14
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  19,
+  38,
+  "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.test'.",
+  19,
+  39
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  2,
+  34,
+  "The 'g' flag is unnecessary because 'String.prototype.search' ignores the 'g' flag.",
+  2,
+  35
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  21,
+  29,
+  "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.exec'.",
+  21,
+  30
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  29,
+  19,
+  "The 'g' flag is unnecessary because 'String.prototype.search' ignores the 'g' flag.",
+  29,
+  20
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  3,
+  30,
+  "The 'y' flag is unnecessary because 'String.prototype.split' ignores the 'y' flag.",
+  3,
+  31
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  32,
+  31,
+  "The flags of this RegExp literal are useless because only the source of the regex is used.",
+  32,
+  32
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  4,
+  19,
+  "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.test'.",
+  4,
+  20
+ ],
+ [
+  "flags.js",
+  "regexp/no-useless-flag",
+  5,
+  17,
+  "The 'g' flag is unnecessary because the regex is used only once in 'RegExp.prototype.exec'.",
+  5,
+  18
+ ],
+ [
+  "groups.js",
+  "regexp/no-lazy-ends",
+  10,
+  13,
+  "The quantifier can be removed because the quantifier is lazy and has a minimum of 1.",
+  10,
+  16
+ ],
+ [
+  "groups.js",
+  "regexp/no-lazy-ends",
+  7,
+  15,
+  "The quantifier can be removed because the quantifier is lazy and has a minimum of 1.",
+  7,
+  18
+ ],
+ [
+  "groups.js",
+  "regexp/no-useless-non-capturing-group",
+  14,
+  18,
+  "Unexpected unnecessary non-capturing group. This group can be removed without changing the behaviour of the regex.",
+  14,
+  21
+ ],
+ [
+  "groups.js",
+  "regexp/no-useless-non-capturing-group",
+  18,
+  20,
+  "Unexpected unnecessary non-capturing group. This group can be removed without changing the behaviour of the regex.",
+  18,
+  23
+ ],
+ [
+  "groups.js",
+  "regexp/no-useless-non-capturing-group",
+  19,
+  26,
+  "Unexpected unnecessary non-capturing group. This group can be removed without changing the behaviour of the regex.",
+  19,
+  29
+ ],
+ [
+  "groups.js",
+  "regexp/no-useless-non-capturing-group",
+  20,
+  31,
+  "Unexpected unnecessary non-capturing group. This group can be removed without changing the behaviour of the regex.",
+  20,
+  34
+ ],
+ [
+  "handback.js",
+  "regexp/no-missing-g-flag",
+  3,
+  25,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  3,
+  28
+ ],
+ [
+  "handback.js",
+  "regexp/no-missing-g-flag",
+  6,
+  28,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  6,
+  31
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  12,
+  20,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  12,
+  23
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  19,
+  20,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  19,
+  23
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  22,
+  20,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  22,
+  23
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  25,
+  18,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  25,
+  21
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  3,
+  16,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  3,
+  19
+ ],
+ [
+  "jsdoc.js",
+  "regexp/no-missing-g-flag",
+  37,
+  17,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  37,
+  20
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  11,
+  16,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  11,
+  38
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  14,
+  26,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  14,
+  29
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  15,
+  25,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  15,
+  28
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  16,
+  21,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  16,
+  24
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  17,
+  22,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  17,
+  25
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  19,
+  19,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  19,
+  22
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  2,
+  15,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  2,
+  18
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  20,
+  27,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  20,
+  30
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  21,
+  38,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  21,
+  41
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  22,
+  15,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  22,
+  19
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  23,
+  27,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  23,
+  31
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  3,
+  17,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  3,
+  20
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  7,
+  15,
+  "The pattern given to the argument of `String#matchAll()` requires the `g` flag, but is missing it.",
+  7,
+  22
+ ],
+ [
+  "strings.js",
+  "regexp/no-missing-g-flag",
+  9,
+  16,
+  "The pattern given to the argument of `String#replaceAll()` requires the `g` flag, but is missing it.",
+  9,
+  21
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  24,
+  29,
+  "'$3' replacement will insert '$3' because there are less than 3 capturing groups. Use '$$' if you want to escape '$'.",
+  24,
+  31
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  25,
+  30,
+  "'$<y>' replacement will be ignored because the named capturing group is not found. Use '$$' if you want to escape '$'.",
+  25,
+  34
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  26,
+  22,
+  "'$1' replacement will insert '$1' because capturing group is not found. Use '$$' if you want to escape '$'.",
+  26,
+  24
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  27,
+  25,
+  "'$02' replacement will insert '$02' because there are less than 2 capturing groups. Use '$$' if you want to escape '$'.",
+  27,
+  28
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  29,
+  26,
+  "'$2' replacement will insert '$2' because there are less than 2 capturing groups. Use '$$' if you want to escape '$'.",
+  29,
+  28
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  30,
+  20,
+  "'$1' replacement will insert '$1' because capturing group is not found. Use '$$' if you want to escape '$'.",
+  30,
+  22
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  33,
+  24,
+  "'$2' replacement will insert '$2' because there are less than 2 capturing groups. Use '$$' if you want to escape '$'.",
+  33,
+  26
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  35,
+  28,
+  "'$2' replacement will insert '$2' because there are less than 2 capturing groups. Use '$$' if you want to escape '$'.",
+  35,
+  30
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  36,
+  34,
+  "'$2' replacement will insert '$2' because there are less than 2 capturing groups. Use '$$' if you want to escape '$'.",
+  36,
+  36
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  37,
+  26,
+  "'$<m>' replacement will be ignored because the named capturing group is not found. Use '$$' if you want to escape '$'.",
+  37,
+  30
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  40,
+  24,
+  "'$1' replacement will insert '$1' because capturing group is not found. Use '$$' if you want to escape '$'.",
+  40,
+  26
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-dollar-replacements",
+  41,
+  22,
+  "'$<a>' replacement will insert '$<a>' because named capturing group is not found. Use '$$' if you want to escape '$'.",
+  41,
+  26
+ ],
+ [
+  "strings.js",
+  "regexp/no-useless-non-capturing-group",
+  40,
+  15,
+  "Unexpected unnecessary non-capturing group. This group can be removed without changing the behaviour of the regex.",
+  40,
+  18
+ ]
+]

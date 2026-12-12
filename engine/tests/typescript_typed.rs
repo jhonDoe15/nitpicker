@@ -133,3 +133,27 @@ fn an_unknown_check_is_a_usage_error() {
     let output = engine(Path::new("/nonexistent/tsc"), &fixtures().join("contracts/tsconfig.json"), "no-such-check", &[]);
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn design_facts_list_implemented_and_extended_types() {
+    let Some(compiler) = compiler() else { return };
+    let project = fixtures().join("heritage");
+    let file = |name: &str| {
+        let path = project.join("src").join(name).to_string_lossy().replace('\\', "/");
+        serde_json::json!([path, { "path": format!("src/{name}"), "frameworkDefault": false }])
+    };
+    let input = std::env::temp_dir().join(format!("nitpicker-engine-heritage-{}.json", std::process::id()));
+    let files = [file("ports.ts"), file("impl.ts")];
+    let request = serde_json::json!({ "files": files, "anySpecifier": false, "pathPrefixes": [], "published": false });
+    std::fs::write(&input, request.to_string()).expect("input");
+    let output = engine(&compiler, &project.join("tsconfig.json"), "design", &["--input", &format!("design={}", input.display())]);
+    let _ = std::fs::remove_file(&input);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("report");
+    let types = report["checks"]["design"]["types"].as_array().expect("types").clone();
+    let of = |id: &str| types.iter().find(|entry| entry["id"] == id).cloned().expect("type");
+    assert_eq!(of("src/ports.ts#CachedStore")["supertypes"], serde_json::json!(["src/ports.ts#Store", "src/ports.ts#Ports.Clock"]));
+    assert_eq!(of("src/ports.ts#Ports.Clock")["kind"], "interface");
+    let implemented = serde_json::json!(["src/ports.ts#Base", "src/ports.ts#CachedStore", "src/ports.ts#Ports.Clock"]);
+    assert_eq!(of("src/impl.ts#MemoryStore")["supertypes"], implemented);
+}

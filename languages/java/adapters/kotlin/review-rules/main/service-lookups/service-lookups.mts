@@ -1,3 +1,4 @@
+import { SERVICE_LOOKUP_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { ArgumentFact, KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { Found, Hierarchies, LookupFact, LookupLabel, LookupScope } from './lookup-types.mts';
@@ -10,8 +11,6 @@ import {
   receiverTypes,
   simpleName,
 } from './lookup-resolution.mts';
-
-export const SERVICE_LOOKUP_RULE = 'ServiceLocatorLookup';
 
 const ALLOWED =
   'The entry main function, Koin definitions and functions that take a Koin Scope, Android components, default parameter values, a Guice Module configure function, @Provides and @Produces functions, @Bean functions of a @Configuration class and CDI extensions may look dependencies up.';

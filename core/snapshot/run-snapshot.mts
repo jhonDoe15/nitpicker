@@ -13,13 +13,17 @@ import type { LabelFilter } from '../labels/taxonomy.mts';
 import { withoutCrossToolOverlaps } from '../../shared/findings/overlaps/cross-tool.mts';
 import { withSharedUnusedDirectives } from '../../languages/typescript/adapters/eslint/merge/unused-directives.mts';
 import { appendAll } from '../../shared/lists/lists.mts';
+import { type RunNote, runNoteEntries } from '../diff/comparison/run-notes/run-notes.mts';
 
 type Finding = ReportEntry;
 
 type Scope = ScopeValue | undefined;
 
 type SnapshotRun = {
-  readonly reports: ReadonlyMap<string, { readonly findings: readonly Finding[] }>;
+  readonly reports: ReadonlyMap<
+    string,
+    { readonly findings: readonly Finding[]; readonly runNotes?: readonly RunNote[] }
+  >;
   readonly toolErrors: Finding[];
   readonly metadata: MetadataMap;
 };
@@ -57,6 +61,7 @@ export type QualitySnapshot = {
   };
   readonly findings: Finding[];
   readonly toolErrors: Finding[];
+  readonly notes: Finding[];
 };
 
 const withPolicyFile: <Run>(headPolicy: object, run: (headPolicyFile: unknown) => Run) => Run =
@@ -141,6 +146,7 @@ export function runQualitySnapshot({
     summary: snapshotSummary({ ...collected, scope, analyzers, toolErrors, startedAt, labels }),
     findings: sortFindings(collected.findings),
     toolErrors: sortFindings(toolErrors.map((error) => ({ ...error, path: error.path ?? '' }))),
+    notes: runNoteEntries(reports, 'head'),
   };
 }
 

@@ -22,16 +22,16 @@ const functionTypes = new Set<string>([
 ]);
 const CLOSE = 'close';
 const DISCONNECT = 'disconnect';
-const closersByResource: Readonly<Record<string, string>> = {
-  WebSocket: CLOSE,
-  EventSource: CLOSE,
-  BroadcastChannel: CLOSE,
-  Worker: 'terminate',
-  SharedWorker: 'port.close',
-  MutationObserver: DISCONNECT,
-  PerformanceObserver: DISCONNECT,
-  ReportingObserver: DISCONNECT,
-};
+const closersByResource: ReadonlyMap<string, string> = new Map([
+  ['WebSocket', CLOSE],
+  ['EventSource', CLOSE],
+  ['BroadcastChannel', CLOSE],
+  ['Worker', 'terminate'],
+  ['SharedWorker', 'port.close'],
+  ['MutationObserver', DISCONNECT],
+  ['PerformanceObserver', DISCONNECT],
+  ['ReportingObserver', DISCONNECT],
+]);
 const closingMethods = new Set([CLOSE, 'terminate', DISCONNECT]);
 const globalObjects = new Set(['window', 'globalThis', 'self']);
 const WATCH_POSITION = /^(?:(?:window|globalThis|self)\.)?navigator\.geolocation\.watchPosition$/u;
@@ -123,7 +123,7 @@ function openedResource(sourceCode: SourceCode, node: TSESTree.Node): Leak | und
     return undefined;
   }
   const resource = globalName(sourceCode, node.callee);
-  const closer = resource === undefined ? undefined : closersByResource[resource];
+  const closer = resource === undefined ? undefined : closersByResource.get(resource);
   return resource !== undefined && closer !== undefined && neverClosed(sourceCode, node)
     ? { node, resource: `new ${resource}(...)`, close: `handle.${closer}()` }
     : undefined;

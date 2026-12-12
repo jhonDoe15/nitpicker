@@ -1,0 +1,1 @@
+function logName(date = new Date().toISOString().split("T")[0]) { return "log-" + date + ".txt"; }

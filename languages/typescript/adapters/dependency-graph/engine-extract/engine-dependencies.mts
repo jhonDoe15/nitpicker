@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
-import type { Environment } from '../../../../../shared/processes/environment.mts';
+import {
+  requiredSwitchCheck,
+  type Environment,
+} from '../../../../../shared/processes/environment.mts';
 import { fieldOf, fieldsOf, listOf, textOf } from '../../../../../shared/values/readers.mts';
 
 export type ExtractedDependency = {
@@ -19,8 +22,10 @@ export type KeptDependency = { readonly module: string; readonly dynamic: boolea
 export type EngineExtraction = {
   readonly dependencies: readonly ExtractedDependency[];
   readonly kept: readonly KeptDependency[];
-  /** Relative module names the engine resolved, as absolute paths. */
+  /** Module names the engine resolved, as absolute paths. */
   readonly resolved: ReadonlyMap<string, string>;
+  /** Module names the engine found nothing for, the way enhanced-resolve finds nothing. */
+  readonly missing: ReadonlySet<string>;
 };
 
 export const ENGINE_SWITCH = 'NITPICKER_IMPORT_GRAPH_ENGINE';
@@ -78,36 +83,39 @@ export function readExtraction(text: string): Map<string, EngineExtraction> {
       continue;
     }
     const entry: unknown = JSON.parse(line);
-    if (fieldOf(entry, 'unread') !== undefined) {
+    if (typeof fieldOf(entry, 'file') !== 'string' || fieldOf(entry, 'unread') !== undefined) {
       continue;
     }
     files.set(textOf(fieldOf(entry, 'file')), {
       dependencies: listOf(fieldOf(entry, 'dependencies')).map(dependencyOf),
       kept: listOf(fieldOf(entry, 'kept')).map(keptOf),
       resolved: resolvedOf(fieldOf(entry, 'resolved')),
+      missing: new Set(listOf(fieldOf(entry, 'missing')).map(textOf)),
     });
   }
   return files;
 }
 
-function checkNotRequired(environment: Environment, reason: string): void {
-  if (environment[ENGINE_SWITCH] === 'required') {
-    throw new Error(`${ENGINE_SWITCH}=required, but ${reason}`);
-  }
-}
+const checkNotRequired = requiredSwitchCheck(ENGINE_SWITCH);
 
 type Extraction = {
   readonly baseDirectory: string;
   readonly files: readonly string[];
   readonly extensions?: readonly string[];
+  readonly paths?: readonly unknown[];
+  readonly transpile?: string;
 };
 
 function runIn(
   folder: string,
   binary: string,
-  { baseDirectory, files, extensions }: Extraction,
+  { baseDirectory, files, extensions, paths, transpile = '' }: Extraction,
 ): string {
   const list = path.join(folder, 'files.tsv');
+  const mapping = path.join(folder, 'paths.json');
+  if (paths !== undefined) {
+    writeFileSync(mapping, JSON.stringify(paths));
+  }
   const out = path.join(folder, 'out.jsonl');
   const listed = files.filter((file) => !LIST_BREAKS.test(file));
   writeFileSync(
@@ -122,6 +130,8 @@ function runIn(
       '--out',
       out,
       ...(extensions === undefined ? [] : ['--extensions', extensions.join(',')]),
+      ...(paths === undefined ? [] : ['--paths', mapping]),
+      ...(transpile === '' ? [] : ['--transpile', transpile]),
     ],
     {
       binary,
@@ -155,7 +165,7 @@ export function engineExtraction(
   try {
     return readExtraction(runIn(folder, binary, request));
   } catch (error) {
-    checkNotRequired(environment, String(error));
+    checkNotRequired(environment, String(error), error);
     return new Map();
   } finally {
     rmSync(folder, { recursive: true, force: true });

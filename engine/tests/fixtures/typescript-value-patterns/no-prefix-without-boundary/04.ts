@@ -1,0 +1,1 @@
+const prefix = base + '/'; if (pathname.startsWith(prefix)) {}

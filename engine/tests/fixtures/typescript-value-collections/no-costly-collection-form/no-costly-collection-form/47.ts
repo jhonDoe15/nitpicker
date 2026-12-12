@@ -1,0 +1,1 @@
+const best = scores.reduce((top, x) => (x > top ? x : top));

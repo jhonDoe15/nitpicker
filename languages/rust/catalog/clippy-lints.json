@@ -1,0 +1,3265 @@
+{
+  "version": "0.1.97",
+  "lints": [
+    {
+      "name": "absolute_paths",
+      "group": "restriction"
+    },
+    {
+      "name": "absurd_extreme_comparisons",
+      "group": "correctness"
+    },
+    {
+      "name": "alloc_instead_of_core",
+      "group": "restriction"
+    },
+    {
+      "name": "allow_attributes",
+      "group": "restriction"
+    },
+    {
+      "name": "allow_attributes_without_reason",
+      "group": "restriction"
+    },
+    {
+      "name": "almost_complete_range",
+      "group": "suspicious"
+    },
+    {
+      "name": "almost_swapped",
+      "group": "correctness"
+    },
+    {
+      "name": "approx_constant",
+      "group": "correctness"
+    },
+    {
+      "name": "arbitrary_source_item_ordering",
+      "group": "restriction"
+    },
+    {
+      "name": "arc_with_non_send_sync",
+      "group": "suspicious"
+    },
+    {
+      "name": "arithmetic_side_effects",
+      "group": "restriction"
+    },
+    {
+      "name": "as_conversions",
+      "group": "restriction"
+    },
+    {
+      "name": "as_pointer_underscore",
+      "group": "restriction"
+    },
+    {
+      "name": "as_ptr_cast_mut",
+      "group": "nursery"
+    },
+    {
+      "name": "as_underscore",
+      "group": "restriction"
+    },
+    {
+      "name": "assertions_on_constants",
+      "group": "style"
+    },
+    {
+      "name": "assertions_on_result_states",
+      "group": "restriction"
+    },
+    {
+      "name": "assign_op_pattern",
+      "group": "style"
+    },
+    {
+      "name": "assigning_clones",
+      "group": "pedantic"
+    },
+    {
+      "name": "async_yields_async",
+      "group": "correctness"
+    },
+    {
+      "name": "await_holding_invalid_type",
+      "group": "suspicious"
+    },
+    {
+      "name": "await_holding_lock",
+      "group": "suspicious"
+    },
+    {
+      "name": "await_holding_refcell_ref",
+      "group": "suspicious"
+    },
+    {
+      "name": "bad_bit_mask",
+      "group": "correctness"
+    },
+    {
+      "name": "big_endian_bytes",
+      "group": "restriction"
+    },
+    {
+      "name": "bind_instead_of_map",
+      "group": "complexity"
+    },
+    {
+      "name": "blanket_clippy_restriction_lints",
+      "group": "suspicious"
+    },
+    {
+      "name": "blocks_in_conditions",
+      "group": "style"
+    },
+    {
+      "name": "bool_assert_comparison",
+      "group": "style"
+    },
+    {
+      "name": "bool_comparison",
+      "group": "complexity"
+    },
+    {
+      "name": "bool_to_int_with_if",
+      "group": "pedantic"
+    },
+    {
+      "name": "borrow_as_ptr",
+      "group": "pedantic"
+    },
+    {
+      "name": "borrow_deref_ref",
+      "group": "complexity"
+    },
+    {
+      "name": "borrow_interior_mutable_const",
+      "group": "style"
+    },
+    {
+      "name": "borrowed_box",
+      "group": "complexity"
+    },
+    {
+      "name": "box_collection",
+      "group": "perf"
+    },
+    {
+      "name": "box_default",
+      "group": "style"
+    },
+    {
+      "name": "boxed_local",
+      "group": "perf"
+    },
+    {
+      "name": "branches_sharing_code",
+      "group": "nursery"
+    },
+    {
+      "name": "builtin_type_shadow",
+      "group": "style"
+    },
+    {
+      "name": "byte_char_slices",
+      "group": "style"
+    },
+    {
+      "name": "bytes_count_to_len",
+      "group": "complexity"
+    },
+    {
+      "name": "bytes_nth",
+      "group": "style"
+    },
+    {
+      "name": "cargo_common_metadata",
+      "group": "cargo"
+    },
+    {
+      "name": "case_sensitive_file_extension_comparisons",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_abs_to_unsigned",
+      "group": "suspicious"
+    },
+    {
+      "name": "cast_enum_constructor",
+      "group": "suspicious"
+    },
+    {
+      "name": "cast_enum_truncation",
+      "group": "suspicious"
+    },
+    {
+      "name": "cast_lossless",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_nan_to_int",
+      "group": "suspicious"
+    },
+    {
+      "name": "cast_possible_truncation",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_possible_wrap",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_precision_loss",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_ptr_alignment",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_sign_loss",
+      "group": "pedantic"
+    },
+    {
+      "name": "cast_slice_different_sizes",
+      "group": "correctness"
+    },
+    {
+      "name": "cast_slice_from_raw_parts",
+      "group": "suspicious"
+    },
+    {
+      "name": "cfg_not_test",
+      "group": "restriction"
+    },
+    {
+      "name": "char_indices_as_byte_indices",
+      "group": "correctness"
+    },
+    {
+      "name": "char_lit_as_u8",
+      "group": "complexity"
+    },
+    {
+      "name": "chars_last_cmp",
+      "group": "style"
+    },
+    {
+      "name": "chars_next_cmp",
+      "group": "style"
+    },
+    {
+      "name": "checked_conversions",
+      "group": "pedantic"
+    },
+    {
+      "name": "clear_with_drain",
+      "group": "nursery"
+    },
+    {
+      "name": "clone_on_copy",
+      "group": "complexity"
+    },
+    {
+      "name": "clone_on_ref_ptr",
+      "group": "restriction"
+    },
+    {
+      "name": "cloned_instead_of_copied",
+      "group": "pedantic"
+    },
+    {
+      "name": "cloned_ref_to_slice_refs",
+      "group": "perf"
+    },
+    {
+      "name": "cmp_null",
+      "group": "style"
+    },
+    {
+      "name": "cmp_owned",
+      "group": "perf"
+    },
+    {
+      "name": "coerce_container_to_any",
+      "group": "nursery"
+    },
+    {
+      "name": "cognitive_complexity",
+      "group": "restriction"
+    },
+    {
+      "name": "collapsible_else_if",
+      "group": "pedantic"
+    },
+    {
+      "name": "collapsible_if",
+      "group": "style"
+    },
+    {
+      "name": "collapsible_match",
+      "group": "style"
+    },
+    {
+      "name": "collapsible_str_replace",
+      "group": "perf"
+    },
+    {
+      "name": "collection_is_never_read",
+      "group": "nursery"
+    },
+    {
+      "name": "comparison_chain",
+      "group": "pedantic"
+    },
+    {
+      "name": "comparison_to_empty",
+      "group": "style"
+    },
+    {
+      "name": "confusing_method_to_numeric_cast",
+      "group": "suspicious"
+    },
+    {
+      "name": "const_is_empty",
+      "group": "suspicious"
+    },
+    {
+      "name": "copy_iterator",
+      "group": "pedantic"
+    },
+    {
+      "name": "crate_in_macro_def",
+      "group": "suspicious"
+    },
+    {
+      "name": "create_dir",
+      "group": "restriction"
+    },
+    {
+      "name": "crosspointer_transmute",
+      "group": "suspicious"
+    },
+    {
+      "name": "dbg_macro",
+      "group": "restriction"
+    },
+    {
+      "name": "debug_assert_with_mut_call",
+      "group": "nursery"
+    },
+    {
+      "name": "decimal_bitwise_operands",
+      "group": "pedantic"
+    },
+    {
+      "name": "decimal_literal_representation",
+      "group": "restriction"
+    },
+    {
+      "name": "declare_interior_mutable_const",
+      "group": "suspicious"
+    },
+    {
+      "name": "default_constructed_unit_structs",
+      "group": "complexity"
+    },
+    {
+      "name": "default_instead_of_iter_empty",
+      "group": "style"
+    },
+    {
+      "name": "default_numeric_fallback",
+      "group": "restriction"
+    },
+    {
+      "name": "default_trait_access",
+      "group": "pedantic"
+    },
+    {
+      "name": "default_union_representation",
+      "group": "restriction"
+    },
+    {
+      "name": "deprecated_cfg_attr",
+      "group": "complexity"
+    },
+    {
+      "name": "deprecated_clippy_cfg_attr",
+      "group": "suspicious"
+    },
+    {
+      "name": "deprecated_semver",
+      "group": "correctness"
+    },
+    {
+      "name": "deref_addrof",
+      "group": "complexity"
+    },
+    {
+      "name": "deref_by_slicing",
+      "group": "restriction"
+    },
+    {
+      "name": "derivable_impls",
+      "group": "complexity"
+    },
+    {
+      "name": "derive_ord_xor_partial_ord",
+      "group": "correctness"
+    },
+    {
+      "name": "derive_partial_eq_without_eq",
+      "group": "nursery"
+    },
+    {
+      "name": "derived_hash_with_manual_eq",
+      "group": "correctness"
+    },
+    {
+      "name": "disallowed_fields",
+      "group": "style"
+    },
+    {
+      "name": "disallowed_macros",
+      "group": "style"
+    },
+    {
+      "name": "disallowed_methods",
+      "group": "style"
+    },
+    {
+      "name": "disallowed_names",
+      "group": "style"
+    },
+    {
+      "name": "disallowed_script_idents",
+      "group": "restriction"
+    },
+    {
+      "name": "disallowed_types",
+      "group": "style"
+    },
+    {
+      "name": "diverging_sub_expression",
+      "group": "complexity"
+    },
+    {
+      "name": "doc_broken_link",
+      "group": "pedantic"
+    },
+    {
+      "name": "doc_comment_double_space_linebreaks",
+      "group": "pedantic"
+    },
+    {
+      "name": "doc_include_without_cfg",
+      "group": "restriction"
+    },
+    {
+      "name": "doc_lazy_continuation",
+      "group": "style"
+    },
+    {
+      "name": "doc_link_code",
+      "group": "nursery"
+    },
+    {
+      "name": "doc_link_with_quotes",
+      "group": "pedantic"
+    },
+    {
+      "name": "doc_markdown",
+      "group": "pedantic"
+    },
+    {
+      "name": "doc_nested_refdefs",
+      "group": "suspicious"
+    },
+    {
+      "name": "doc_overindented_list_items",
+      "group": "style"
+    },
+    {
+      "name": "doc_paragraphs_missing_punctuation",
+      "group": "restriction"
+    },
+    {
+      "name": "doc_suspicious_footnotes",
+      "group": "suspicious"
+    },
+    {
+      "name": "double_comparisons",
+      "group": "complexity"
+    },
+    {
+      "name": "double_ended_iterator_last",
+      "group": "perf"
+    },
+    {
+      "name": "double_must_use",
+      "group": "style"
+    },
+    {
+      "name": "double_parens",
+      "group": "complexity"
+    },
+    {
+      "name": "drain_collect",
+      "group": "perf"
+    },
+    {
+      "name": "drop_non_drop",
+      "group": "suspicious"
+    },
+    {
+      "name": "duplicate_mod",
+      "group": "suspicious"
+    },
+    {
+      "name": "duplicate_underscore_argument",
+      "group": "style"
+    },
+    {
+      "name": "duplicated_attributes",
+      "group": "suspicious"
+    },
+    {
+      "name": "duration_suboptimal_units",
+      "group": "pedantic"
+    },
+    {
+      "name": "duration_subsec",
+      "group": "complexity"
+    },
+    {
+      "name": "eager_transmute",
+      "group": "correctness"
+    },
+    {
+      "name": "elidable_lifetime_names",
+      "group": "pedantic"
+    },
+    {
+      "name": "else_if_without_else",
+      "group": "restriction"
+    },
+    {
+      "name": "empty_docs",
+      "group": "suspicious"
+    },
+    {
+      "name": "empty_drop",
+      "group": "restriction"
+    },
+    {
+      "name": "empty_enum_variants_with_brackets",
+      "group": "restriction"
+    },
+    {
+      "name": "empty_enums",
+      "group": "pedantic"
+    },
+    {
+      "name": "empty_line_after_doc_comments",
+      "group": "suspicious"
+    },
+    {
+      "name": "empty_line_after_outer_attr",
+      "group": "suspicious"
+    },
+    {
+      "name": "empty_loop",
+      "group": "suspicious"
+    },
+    {
+      "name": "empty_structs_with_brackets",
+      "group": "restriction"
+    },
+    {
+      "name": "enum_clike_unportable_variant",
+      "group": "correctness"
+    },
+    {
+      "name": "enum_glob_use",
+      "group": "pedantic"
+    },
+    {
+      "name": "enum_variant_names",
+      "group": "style"
+    },
+    {
+      "name": "eq_op",
+      "group": "correctness"
+    },
+    {
+      "name": "equatable_if_let",
+      "group": "nursery"
+    },
+    {
+      "name": "erasing_op",
+      "group": "correctness"
+    },
+    {
+      "name": "err_expect",
+      "group": "style"
+    },
+    {
+      "name": "error_impl_error",
+      "group": "restriction"
+    },
+    {
+      "name": "excessive_nesting",
+      "group": "complexity"
+    },
+    {
+      "name": "excessive_precision",
+      "group": "style"
+    },
+    {
+      "name": "exhaustive_enums",
+      "group": "restriction"
+    },
+    {
+      "name": "exhaustive_structs",
+      "group": "restriction"
+    },
+    {
+      "name": "exit",
+      "group": "restriction"
+    },
+    {
+      "name": "expect_fun_call",
+      "group": "perf"
+    },
+    {
+      "name": "expect_used",
+      "group": "restriction"
+    },
+    {
+      "name": "expl_impl_clone_on_copy",
+      "group": "pedantic"
+    },
+    {
+      "name": "explicit_auto_deref",
+      "group": "complexity"
+    },
+    {
+      "name": "explicit_counter_loop",
+      "group": "complexity"
+    },
+    {
+      "name": "explicit_deref_methods",
+      "group": "pedantic"
+    },
+    {
+      "name": "explicit_into_iter_loop",
+      "group": "pedantic"
+    },
+    {
+      "name": "explicit_iter_loop",
+      "group": "pedantic"
+    },
+    {
+      "name": "explicit_write",
+      "group": "complexity"
+    },
+    {
+      "name": "extend_with_drain",
+      "group": "perf"
+    },
+    {
+      "name": "extra_unused_lifetimes",
+      "group": "complexity"
+    },
+    {
+      "name": "extra_unused_type_parameters",
+      "group": "complexity"
+    },
+    {
+      "name": "fallible_impl_from",
+      "group": "nursery"
+    },
+    {
+      "name": "field_reassign_with_default",
+      "group": "style"
+    },
+    {
+      "name": "field_scoped_visibility_modifiers",
+      "group": "restriction"
+    },
+    {
+      "name": "filetype_is_file",
+      "group": "restriction"
+    },
+    {
+      "name": "filter_map_bool_then",
+      "group": "style"
+    },
+    {
+      "name": "filter_map_identity",
+      "group": "complexity"
+    },
+    {
+      "name": "filter_map_next",
+      "group": "pedantic"
+    },
+    {
+      "name": "filter_next",
+      "group": "complexity"
+    },
+    {
+      "name": "flat_map_identity",
+      "group": "complexity"
+    },
+    {
+      "name": "flat_map_option",
+      "group": "pedantic"
+    },
+    {
+      "name": "float_arithmetic",
+      "group": "restriction"
+    },
+    {
+      "name": "float_cmp",
+      "group": "pedantic"
+    },
+    {
+      "name": "float_cmp_const",
+      "group": "restriction"
+    },
+    {
+      "name": "float_equality_without_abs",
+      "group": "suspicious"
+    },
+    {
+      "name": "fn_params_excessive_bools",
+      "group": "pedantic"
+    },
+    {
+      "name": "fn_to_numeric_cast",
+      "group": "style"
+    },
+    {
+      "name": "fn_to_numeric_cast_any",
+      "group": "restriction"
+    },
+    {
+      "name": "fn_to_numeric_cast_with_truncation",
+      "group": "style"
+    },
+    {
+      "name": "for_kv_map",
+      "group": "style"
+    },
+    {
+      "name": "forget_non_drop",
+      "group": "suspicious"
+    },
+    {
+      "name": "format_collect",
+      "group": "pedantic"
+    },
+    {
+      "name": "format_in_format_args",
+      "group": "perf"
+    },
+    {
+      "name": "format_push_string",
+      "group": "pedantic"
+    },
+    {
+      "name": "four_forward_slashes",
+      "group": "suspicious"
+    },
+    {
+      "name": "from_iter_instead_of_collect",
+      "group": "pedantic"
+    },
+    {
+      "name": "from_over_into",
+      "group": "style"
+    },
+    {
+      "name": "from_raw_with_void_ptr",
+      "group": "suspicious"
+    },
+    {
+      "name": "from_str_radix_10",
+      "group": "style"
+    },
+    {
+      "name": "future_not_send",
+      "group": "nursery"
+    },
+    {
+      "name": "get_first",
+      "group": "style"
+    },
+    {
+      "name": "get_last_with_len",
+      "group": "complexity"
+    },
+    {
+      "name": "get_unwrap",
+      "group": "restriction"
+    },
+    {
+      "name": "host_endian_bytes",
+      "group": "restriction"
+    },
+    {
+      "name": "identity_op",
+      "group": "complexity"
+    },
+    {
+      "name": "if_let_mutex",
+      "group": "correctness"
+    },
+    {
+      "name": "if_not_else",
+      "group": "pedantic"
+    },
+    {
+      "name": "if_same_then_else",
+      "group": "style"
+    },
+    {
+      "name": "if_then_some_else_none",
+      "group": "restriction"
+    },
+    {
+      "name": "ifs_same_cond",
+      "group": "correctness"
+    },
+    {
+      "name": "ignore_without_reason",
+      "group": "pedantic"
+    },
+    {
+      "name": "ignored_unit_patterns",
+      "group": "pedantic"
+    },
+    {
+      "name": "impl_hash_borrow_with_str_and_bytes",
+      "group": "correctness"
+    },
+    {
+      "name": "impl_trait_in_params",
+      "group": "restriction"
+    },
+    {
+      "name": "implicit_clone",
+      "group": "pedantic"
+    },
+    {
+      "name": "implicit_hasher",
+      "group": "pedantic"
+    },
+    {
+      "name": "implicit_return",
+      "group": "restriction"
+    },
+    {
+      "name": "implicit_saturating_add",
+      "group": "style"
+    },
+    {
+      "name": "implicit_saturating_sub",
+      "group": "style"
+    },
+    {
+      "name": "implied_bounds_in_impls",
+      "group": "complexity"
+    },
+    {
+      "name": "impossible_comparisons",
+      "group": "correctness"
+    },
+    {
+      "name": "imprecise_flops",
+      "group": "nursery"
+    },
+    {
+      "name": "incompatible_msrv",
+      "group": "suspicious"
+    },
+    {
+      "name": "inconsistent_digit_grouping",
+      "group": "style"
+    },
+    {
+      "name": "inconsistent_struct_constructor",
+      "group": "pedantic"
+    },
+    {
+      "name": "index_refutable_slice",
+      "group": "pedantic"
+    },
+    {
+      "name": "indexing_slicing",
+      "group": "restriction"
+    },
+    {
+      "name": "ineffective_bit_mask",
+      "group": "correctness"
+    },
+    {
+      "name": "ineffective_open_options",
+      "group": "suspicious"
+    },
+    {
+      "name": "inefficient_to_string",
+      "group": "pedantic"
+    },
+    {
+      "name": "infallible_destructuring_match",
+      "group": "style"
+    },
+    {
+      "name": "infallible_try_from",
+      "group": "suspicious"
+    },
+    {
+      "name": "infinite_iter",
+      "group": "correctness"
+    },
+    {
+      "name": "infinite_loop",
+      "group": "restriction"
+    },
+    {
+      "name": "inherent_to_string",
+      "group": "style"
+    },
+    {
+      "name": "inherent_to_string_shadow_display",
+      "group": "correctness"
+    },
+    {
+      "name": "init_numbered_fields",
+      "group": "style"
+    },
+    {
+      "name": "inline_always",
+      "group": "pedantic"
+    },
+    {
+      "name": "inline_asm_x86_att_syntax",
+      "group": "restriction"
+    },
+    {
+      "name": "inline_asm_x86_intel_syntax",
+      "group": "restriction"
+    },
+    {
+      "name": "inline_fn_without_body",
+      "group": "correctness"
+    },
+    {
+      "name": "inline_modules",
+      "group": "restriction"
+    },
+    {
+      "name": "inline_trait_bounds",
+      "group": "restriction"
+    },
+    {
+      "name": "inspect_for_each",
+      "group": "complexity"
+    },
+    {
+      "name": "int_plus_one",
+      "group": "complexity"
+    },
+    {
+      "name": "integer_division",
+      "group": "restriction"
+    },
+    {
+      "name": "integer_division_remainder_used",
+      "group": "restriction"
+    },
+    {
+      "name": "into_iter_on_ref",
+      "group": "style"
+    },
+    {
+      "name": "into_iter_without_iter",
+      "group": "pedantic"
+    },
+    {
+      "name": "invalid_regex",
+      "group": "correctness"
+    },
+    {
+      "name": "invalid_upcast_comparisons",
+      "group": "pedantic"
+    },
+    {
+      "name": "inverted_saturating_sub",
+      "group": "correctness"
+    },
+    {
+      "name": "invisible_characters",
+      "group": "correctness"
+    },
+    {
+      "name": "io_other_error",
+      "group": "style"
+    },
+    {
+      "name": "ip_constant",
+      "group": "pedantic"
+    },
+    {
+      "name": "is_digit_ascii_radix",
+      "group": "style"
+    },
+    {
+      "name": "items_after_statements",
+      "group": "pedantic"
+    },
+    {
+      "name": "items_after_test_module",
+      "group": "style"
+    },
+    {
+      "name": "iter_cloned_collect",
+      "group": "style"
+    },
+    {
+      "name": "iter_count",
+      "group": "complexity"
+    },
+    {
+      "name": "iter_filter_is_ok",
+      "group": "pedantic"
+    },
+    {
+      "name": "iter_filter_is_some",
+      "group": "pedantic"
+    },
+    {
+      "name": "iter_kv_map",
+      "group": "complexity"
+    },
+    {
+      "name": "iter_next_loop",
+      "group": "correctness"
+    },
+    {
+      "name": "iter_next_slice",
+      "group": "style"
+    },
+    {
+      "name": "iter_not_returning_iterator",
+      "group": "pedantic"
+    },
+    {
+      "name": "iter_nth",
+      "group": "style"
+    },
+    {
+      "name": "iter_nth_zero",
+      "group": "style"
+    },
+    {
+      "name": "iter_on_empty_collections",
+      "group": "nursery"
+    },
+    {
+      "name": "iter_on_single_items",
+      "group": "nursery"
+    },
+    {
+      "name": "iter_out_of_bounds",
+      "group": "suspicious"
+    },
+    {
+      "name": "iter_over_hash_type",
+      "group": "restriction"
+    },
+    {
+      "name": "iter_overeager_cloned",
+      "group": "perf"
+    },
+    {
+      "name": "iter_skip_next",
+      "group": "style"
+    },
+    {
+      "name": "iter_skip_zero",
+      "group": "correctness"
+    },
+    {
+      "name": "iter_with_drain",
+      "group": "nursery"
+    },
+    {
+      "name": "iter_without_into_iter",
+      "group": "pedantic"
+    },
+    {
+      "name": "iterator_step_by_zero",
+      "group": "correctness"
+    },
+    {
+      "name": "join_absolute_paths",
+      "group": "suspicious"
+    },
+    {
+      "name": "just_underscores_and_digits",
+      "group": "style"
+    },
+    {
+      "name": "large_const_arrays",
+      "group": "perf"
+    },
+    {
+      "name": "large_digit_groups",
+      "group": "pedantic"
+    },
+    {
+      "name": "large_enum_variant",
+      "group": "perf"
+    },
+    {
+      "name": "large_futures",
+      "group": "pedantic"
+    },
+    {
+      "name": "large_include_file",
+      "group": "restriction"
+    },
+    {
+      "name": "large_stack_arrays",
+      "group": "pedantic"
+    },
+    {
+      "name": "large_stack_frames",
+      "group": "nursery"
+    },
+    {
+      "name": "large_types_passed_by_value",
+      "group": "pedantic"
+    },
+    {
+      "name": "legacy_numeric_constants",
+      "group": "style"
+    },
+    {
+      "name": "len_without_is_empty",
+      "group": "style"
+    },
+    {
+      "name": "len_zero",
+      "group": "style"
+    },
+    {
+      "name": "let_and_return",
+      "group": "style"
+    },
+    {
+      "name": "let_underscore_future",
+      "group": "suspicious"
+    },
+    {
+      "name": "let_underscore_lock",
+      "group": "correctness"
+    },
+    {
+      "name": "let_underscore_must_use",
+      "group": "restriction"
+    },
+    {
+      "name": "let_underscore_untyped",
+      "group": "restriction"
+    },
+    {
+      "name": "let_unit_value",
+      "group": "style"
+    },
+    {
+      "name": "let_with_type_underscore",
+      "group": "complexity"
+    },
+    {
+      "name": "lines_filter_map_ok",
+      "group": "suspicious"
+    },
+    {
+      "name": "linkedlist",
+      "group": "pedantic"
+    },
+    {
+      "name": "lint_groups_priority",
+      "group": "correctness"
+    },
+    {
+      "name": "literal_string_with_formatting_args",
+      "group": "nursery"
+    },
+    {
+      "name": "little_endian_bytes",
+      "group": "restriction"
+    },
+    {
+      "name": "lossy_float_literal",
+      "group": "restriction"
+    },
+    {
+      "name": "macro_metavars_in_unsafe",
+      "group": "suspicious"
+    },
+    {
+      "name": "macro_use_imports",
+      "group": "pedantic"
+    },
+    {
+      "name": "main_recursion",
+      "group": "style"
+    },
+    {
+      "name": "manual_abs_diff",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_assert",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_assert_eq",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_async_fn",
+      "group": "style"
+    },
+    {
+      "name": "manual_bits",
+      "group": "style"
+    },
+    {
+      "name": "manual_c_str_literals",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_checked_ops",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_clamp",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_clear",
+      "group": "perf"
+    },
+    {
+      "name": "manual_contains",
+      "group": "perf"
+    },
+    {
+      "name": "manual_dangling_ptr",
+      "group": "style"
+    },
+    {
+      "name": "manual_div_ceil",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_filter",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_filter_map",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_find",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_find_map",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_flatten",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_hash_one",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_ignore_case_cmp",
+      "group": "perf"
+    },
+    {
+      "name": "manual_ilog2",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_inspect",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_instant_elapsed",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_is_ascii_check",
+      "group": "style"
+    },
+    {
+      "name": "manual_is_finite",
+      "group": "style"
+    },
+    {
+      "name": "manual_is_infinite",
+      "group": "style"
+    },
+    {
+      "name": "manual_is_multiple_of",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_is_power_of_two",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_is_variant_and",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_let_else",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_main_separator_str",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_map",
+      "group": "style"
+    },
+    {
+      "name": "manual_memcpy",
+      "group": "perf"
+    },
+    {
+      "name": "manual_midpoint",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_next_back",
+      "group": "style"
+    },
+    {
+      "name": "manual_non_exhaustive",
+      "group": "style"
+    },
+    {
+      "name": "manual_noop_waker",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_ok_err",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_ok_or",
+      "group": "style"
+    },
+    {
+      "name": "manual_option_as_slice",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_option_zip",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_pattern_char_comparison",
+      "group": "style"
+    },
+    {
+      "name": "manual_pop_if",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_range_contains",
+      "group": "style"
+    },
+    {
+      "name": "manual_range_patterns",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_rem_euclid",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_repeat_n",
+      "group": "style"
+    },
+    {
+      "name": "manual_retain",
+      "group": "perf"
+    },
+    {
+      "name": "manual_rotate",
+      "group": "style"
+    },
+    {
+      "name": "manual_saturating_arithmetic",
+      "group": "style"
+    },
+    {
+      "name": "manual_slice_fill",
+      "group": "style"
+    },
+    {
+      "name": "manual_slice_size_calculation",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_split_once",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_str_repeat",
+      "group": "perf"
+    },
+    {
+      "name": "manual_string_new",
+      "group": "pedantic"
+    },
+    {
+      "name": "manual_strip",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_swap",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_take",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_try_fold",
+      "group": "perf"
+    },
+    {
+      "name": "manual_unwrap_or",
+      "group": "complexity"
+    },
+    {
+      "name": "manual_unwrap_or_default",
+      "group": "suspicious"
+    },
+    {
+      "name": "manual_while_let_some",
+      "group": "style"
+    },
+    {
+      "name": "many_single_char_names",
+      "group": "pedantic"
+    },
+    {
+      "name": "map_all_any_identity",
+      "group": "complexity"
+    },
+    {
+      "name": "map_clone",
+      "group": "style"
+    },
+    {
+      "name": "map_collect_result_unit",
+      "group": "style"
+    },
+    {
+      "name": "map_entry",
+      "group": "perf"
+    },
+    {
+      "name": "map_err_ignore",
+      "group": "restriction"
+    },
+    {
+      "name": "map_flatten",
+      "group": "complexity"
+    },
+    {
+      "name": "map_identity",
+      "group": "complexity"
+    },
+    {
+      "name": "map_unwrap_or",
+      "group": "pedantic"
+    },
+    {
+      "name": "map_with_unused_argument_over_ranges",
+      "group": "restriction"
+    },
+    {
+      "name": "match_as_ref",
+      "group": "complexity"
+    },
+    {
+      "name": "match_bool",
+      "group": "pedantic"
+    },
+    {
+      "name": "match_like_matches_macro",
+      "group": "style"
+    },
+    {
+      "name": "match_overlapping_arm",
+      "group": "style"
+    },
+    {
+      "name": "match_ref_pats",
+      "group": "style"
+    },
+    {
+      "name": "match_result_ok",
+      "group": "style"
+    },
+    {
+      "name": "match_same_arms",
+      "group": "pedantic"
+    },
+    {
+      "name": "match_single_binding",
+      "group": "complexity"
+    },
+    {
+      "name": "match_str_case_mismatch",
+      "group": "correctness"
+    },
+    {
+      "name": "match_wild_err_arm",
+      "group": "pedantic"
+    },
+    {
+      "name": "match_wildcard_for_single_variants",
+      "group": "pedantic"
+    },
+    {
+      "name": "maybe_infinite_iter",
+      "group": "pedantic"
+    },
+    {
+      "name": "mem_forget",
+      "group": "restriction"
+    },
+    {
+      "name": "mem_replace_option_with_none",
+      "group": "style"
+    },
+    {
+      "name": "mem_replace_option_with_some",
+      "group": "style"
+    },
+    {
+      "name": "mem_replace_with_default",
+      "group": "style"
+    },
+    {
+      "name": "mem_replace_with_uninit",
+      "group": "correctness"
+    },
+    {
+      "name": "min_ident_chars",
+      "group": "restriction"
+    },
+    {
+      "name": "min_max",
+      "group": "correctness"
+    },
+    {
+      "name": "mismatching_type_param_order",
+      "group": "pedantic"
+    },
+    {
+      "name": "misnamed_getters",
+      "group": "suspicious"
+    },
+    {
+      "name": "misrefactored_assign_op",
+      "group": "suspicious"
+    },
+    {
+      "name": "missing_assert_message",
+      "group": "restriction"
+    },
+    {
+      "name": "missing_asserts_for_indexing",
+      "group": "restriction"
+    },
+    {
+      "name": "missing_const_for_fn",
+      "group": "nursery"
+    },
+    {
+      "name": "missing_const_for_thread_local",
+      "group": "perf"
+    },
+    {
+      "name": "missing_docs_in_private_items",
+      "group": "restriction"
+    },
+    {
+      "name": "missing_enforced_import_renames",
+      "group": "style"
+    },
+    {
+      "name": "missing_errors_doc",
+      "group": "pedantic"
+    },
+    {
+      "name": "missing_fields_in_debug",
+      "group": "pedantic"
+    },
+    {
+      "name": "missing_inline_in_public_items",
+      "group": "restriction"
+    },
+    {
+      "name": "missing_panics_doc",
+      "group": "pedantic"
+    },
+    {
+      "name": "missing_safety_doc",
+      "group": "style"
+    },
+    {
+      "name": "missing_spin_loop",
+      "group": "perf"
+    },
+    {
+      "name": "missing_trait_methods",
+      "group": "restriction"
+    },
+    {
+      "name": "missing_transmute_annotations",
+      "group": "suspicious"
+    },
+    {
+      "name": "mistyped_literal_suffixes",
+      "group": "correctness"
+    },
+    {
+      "name": "mixed_attributes_style",
+      "group": "style"
+    },
+    {
+      "name": "mixed_case_hex_literals",
+      "group": "style"
+    },
+    {
+      "name": "mixed_read_write_in_expression",
+      "group": "restriction"
+    },
+    {
+      "name": "mod_module_files",
+      "group": "restriction"
+    },
+    {
+      "name": "module_inception",
+      "group": "style"
+    },
+    {
+      "name": "module_name_repetitions",
+      "group": "restriction"
+    },
+    {
+      "name": "modulo_arithmetic",
+      "group": "restriction"
+    },
+    {
+      "name": "modulo_one",
+      "group": "correctness"
+    },
+    {
+      "name": "multi_assignments",
+      "group": "suspicious"
+    },
+    {
+      "name": "multiple_bound_locations",
+      "group": "style"
+    },
+    {
+      "name": "multiple_crate_versions",
+      "group": "cargo"
+    },
+    {
+      "name": "multiple_inherent_impl",
+      "group": "restriction"
+    },
+    {
+      "name": "multiple_unsafe_ops_per_block",
+      "group": "restriction"
+    },
+    {
+      "name": "must_use_candidate",
+      "group": "pedantic"
+    },
+    {
+      "name": "must_use_unit",
+      "group": "style"
+    },
+    {
+      "name": "mut_from_ref",
+      "group": "correctness"
+    },
+    {
+      "name": "mut_mut",
+      "group": "pedantic"
+    },
+    {
+      "name": "mut_mutex_lock",
+      "group": "style"
+    },
+    {
+      "name": "mut_range_bound",
+      "group": "suspicious"
+    },
+    {
+      "name": "mutable_key_type",
+      "group": "suspicious"
+    },
+    {
+      "name": "mutex_atomic",
+      "group": "restriction"
+    },
+    {
+      "name": "mutex_integer",
+      "group": "restriction"
+    },
+    {
+      "name": "naive_bytecount",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_arbitrary_self_type",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_as_bytes",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_bitwise_bool",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_bool",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_bool_assign",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_borrow",
+      "group": "style"
+    },
+    {
+      "name": "needless_borrowed_reference",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_borrows_for_generic_args",
+      "group": "style"
+    },
+    {
+      "name": "needless_character_iteration",
+      "group": "suspicious"
+    },
+    {
+      "name": "needless_collect",
+      "group": "nursery"
+    },
+    {
+      "name": "needless_continue",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_doctest_main",
+      "group": "style"
+    },
+    {
+      "name": "needless_else",
+      "group": "style"
+    },
+    {
+      "name": "needless_for_each",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_ifs",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_late_init",
+      "group": "style"
+    },
+    {
+      "name": "needless_lifetimes",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_match",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_maybe_sized",
+      "group": "suspicious"
+    },
+    {
+      "name": "needless_option_as_deref",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_option_take",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_parens_on_range_literals",
+      "group": "style"
+    },
+    {
+      "name": "needless_pass_by_ref_mut",
+      "group": "nursery"
+    },
+    {
+      "name": "needless_pass_by_value",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_pub_self",
+      "group": "style"
+    },
+    {
+      "name": "needless_question_mark",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_range_loop",
+      "group": "style"
+    },
+    {
+      "name": "needless_raw_string_hashes",
+      "group": "pedantic"
+    },
+    {
+      "name": "needless_raw_strings",
+      "group": "restriction"
+    },
+    {
+      "name": "needless_return",
+      "group": "style"
+    },
+    {
+      "name": "needless_return_with_question_mark",
+      "group": "style"
+    },
+    {
+      "name": "needless_splitn",
+      "group": "complexity"
+    },
+    {
+      "name": "needless_type_cast",
+      "group": "nursery"
+    },
+    {
+      "name": "needless_update",
+      "group": "complexity"
+    },
+    {
+      "name": "neg_cmp_op_on_partial_ord",
+      "group": "complexity"
+    },
+    {
+      "name": "neg_multiply",
+      "group": "style"
+    },
+    {
+      "name": "negative_feature_names",
+      "group": "cargo"
+    },
+    {
+      "name": "never_loop",
+      "group": "correctness"
+    },
+    {
+      "name": "new_ret_no_self",
+      "group": "style"
+    },
+    {
+      "name": "new_without_default",
+      "group": "style"
+    },
+    {
+      "name": "no_effect",
+      "group": "complexity"
+    },
+    {
+      "name": "no_effect_replace",
+      "group": "suspicious"
+    },
+    {
+      "name": "no_effect_underscore_binding",
+      "group": "pedantic"
+    },
+    {
+      "name": "no_mangle_with_rust_abi",
+      "group": "pedantic"
+    },
+    {
+      "name": "non_ascii_literal",
+      "group": "restriction"
+    },
+    {
+      "name": "non_canonical_clone_impl",
+      "group": "suspicious"
+    },
+    {
+      "name": "non_canonical_partial_ord_impl",
+      "group": "suspicious"
+    },
+    {
+      "name": "non_minimal_cfg",
+      "group": "style"
+    },
+    {
+      "name": "non_octal_unix_permissions",
+      "group": "correctness"
+    },
+    {
+      "name": "non_send_fields_in_send_ty",
+      "group": "nursery"
+    },
+    {
+      "name": "non_std_lazy_statics",
+      "group": "pedantic"
+    },
+    {
+      "name": "non_zero_suggestions",
+      "group": "restriction"
+    },
+    {
+      "name": "nonminimal_bool",
+      "group": "pedantic"
+    },
+    {
+      "name": "nonsensical_open_options",
+      "group": "correctness"
+    },
+    {
+      "name": "nonstandard_macro_braces",
+      "group": "nursery"
+    },
+    {
+      "name": "not_unsafe_ptr_arg_deref",
+      "group": "correctness"
+    },
+    {
+      "name": "obfuscated_if_else",
+      "group": "style"
+    },
+    {
+      "name": "octal_escapes",
+      "group": "suspicious"
+    },
+    {
+      "name": "ok_expect",
+      "group": "style"
+    },
+    {
+      "name": "only_used_in_recursion",
+      "group": "complexity"
+    },
+    {
+      "name": "op_ref",
+      "group": "style"
+    },
+    {
+      "name": "option_as_ref_cloned",
+      "group": "pedantic"
+    },
+    {
+      "name": "option_as_ref_deref",
+      "group": "complexity"
+    },
+    {
+      "name": "option_env_unwrap",
+      "group": "correctness"
+    },
+    {
+      "name": "option_filter_map",
+      "group": "complexity"
+    },
+    {
+      "name": "option_if_let_else",
+      "group": "nursery"
+    },
+    {
+      "name": "option_map_or_none",
+      "group": "style"
+    },
+    {
+      "name": "option_map_unit_fn",
+      "group": "complexity"
+    },
+    {
+      "name": "option_option",
+      "group": "pedantic"
+    },
+    {
+      "name": "or_fun_call",
+      "group": "nursery"
+    },
+    {
+      "name": "or_then_unwrap",
+      "group": "complexity"
+    },
+    {
+      "name": "out_of_bounds_indexing",
+      "group": "correctness"
+    },
+    {
+      "name": "overly_complex_bool_expr",
+      "group": "pedantic"
+    },
+    {
+      "name": "owned_cow",
+      "group": "style"
+    },
+    {
+      "name": "panic",
+      "group": "restriction"
+    },
+    {
+      "name": "panic_in_result_fn",
+      "group": "restriction"
+    },
+    {
+      "name": "panicking_overflow_checks",
+      "group": "correctness"
+    },
+    {
+      "name": "panicking_unwrap",
+      "group": "correctness"
+    },
+    {
+      "name": "partial_pub_fields",
+      "group": "restriction"
+    },
+    {
+      "name": "partialeq_ne_impl",
+      "group": "complexity"
+    },
+    {
+      "name": "partialeq_to_none",
+      "group": "style"
+    },
+    {
+      "name": "path_buf_push_overwrite",
+      "group": "nursery"
+    },
+    {
+      "name": "path_ends_with_ext",
+      "group": "suspicious"
+    },
+    {
+      "name": "pathbuf_init_then_push",
+      "group": "restriction"
+    },
+    {
+      "name": "pattern_type_mismatch",
+      "group": "restriction"
+    },
+    {
+      "name": "permissions_set_readonly_false",
+      "group": "suspicious"
+    },
+    {
+      "name": "pointer_format",
+      "group": "restriction"
+    },
+    {
+      "name": "pointers_in_nomem_asm_block",
+      "group": "suspicious"
+    },
+    {
+      "name": "possible_missing_comma",
+      "group": "correctness"
+    },
+    {
+      "name": "possible_missing_else",
+      "group": "suspicious"
+    },
+    {
+      "name": "precedence",
+      "group": "complexity"
+    },
+    {
+      "name": "precedence_bits",
+      "group": "restriction"
+    },
+    {
+      "name": "print_in_format_impl",
+      "group": "suspicious"
+    },
+    {
+      "name": "print_literal",
+      "group": "style"
+    },
+    {
+      "name": "print_stderr",
+      "group": "restriction"
+    },
+    {
+      "name": "print_stdout",
+      "group": "restriction"
+    },
+    {
+      "name": "print_with_newline",
+      "group": "style"
+    },
+    {
+      "name": "println_empty_string",
+      "group": "style"
+    },
+    {
+      "name": "ptr_arg",
+      "group": "style"
+    },
+    {
+      "name": "ptr_as_ptr",
+      "group": "pedantic"
+    },
+    {
+      "name": "ptr_cast_constness",
+      "group": "pedantic"
+    },
+    {
+      "name": "ptr_eq",
+      "group": "style"
+    },
+    {
+      "name": "ptr_offset_by_literal",
+      "group": "pedantic"
+    },
+    {
+      "name": "ptr_offset_with_cast",
+      "group": "complexity"
+    },
+    {
+      "name": "pub_underscore_fields",
+      "group": "pedantic"
+    },
+    {
+      "name": "pub_use",
+      "group": "restriction"
+    },
+    {
+      "name": "pub_with_shorthand",
+      "group": "restriction"
+    },
+    {
+      "name": "pub_without_shorthand",
+      "group": "restriction"
+    },
+    {
+      "name": "question_mark",
+      "group": "style"
+    },
+    {
+      "name": "question_mark_used",
+      "group": "restriction"
+    },
+    {
+      "name": "range_minus_one",
+      "group": "pedantic"
+    },
+    {
+      "name": "range_plus_one",
+      "group": "pedantic"
+    },
+    {
+      "name": "range_zip_with_len",
+      "group": "complexity"
+    },
+    {
+      "name": "rc_buffer",
+      "group": "restriction"
+    },
+    {
+      "name": "rc_clone_in_vec_init",
+      "group": "suspicious"
+    },
+    {
+      "name": "rc_mutex",
+      "group": "restriction"
+    },
+    {
+      "name": "read_line_without_trim",
+      "group": "correctness"
+    },
+    {
+      "name": "read_zero_byte_vec",
+      "group": "nursery"
+    },
+    {
+      "name": "readonly_write_lock",
+      "group": "perf"
+    },
+    {
+      "name": "recursive_format_impl",
+      "group": "correctness"
+    },
+    {
+      "name": "redundant_allocation",
+      "group": "perf"
+    },
+    {
+      "name": "redundant_as_str",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_async_block",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_at_rest_pattern",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_clone",
+      "group": "nursery"
+    },
+    {
+      "name": "redundant_closure",
+      "group": "style"
+    },
+    {
+      "name": "redundant_closure_call",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_closure_for_method_calls",
+      "group": "pedantic"
+    },
+    {
+      "name": "redundant_comparisons",
+      "group": "correctness"
+    },
+    {
+      "name": "redundant_else",
+      "group": "pedantic"
+    },
+    {
+      "name": "redundant_feature_names",
+      "group": "cargo"
+    },
+    {
+      "name": "redundant_field_names",
+      "group": "style"
+    },
+    {
+      "name": "redundant_guards",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_iter_cloned",
+      "group": "perf"
+    },
+    {
+      "name": "redundant_locals",
+      "group": "suspicious"
+    },
+    {
+      "name": "redundant_pattern",
+      "group": "style"
+    },
+    {
+      "name": "redundant_pattern_matching",
+      "group": "style"
+    },
+    {
+      "name": "redundant_pub_crate",
+      "group": "nursery"
+    },
+    {
+      "name": "redundant_slicing",
+      "group": "complexity"
+    },
+    {
+      "name": "redundant_static_lifetimes",
+      "group": "style"
+    },
+    {
+      "name": "redundant_test_prefix",
+      "group": "restriction"
+    },
+    {
+      "name": "redundant_type_annotations",
+      "group": "restriction"
+    },
+    {
+      "name": "ref_as_ptr",
+      "group": "pedantic"
+    },
+    {
+      "name": "ref_binding_to_reference",
+      "group": "pedantic"
+    },
+    {
+      "name": "ref_option",
+      "group": "pedantic"
+    },
+    {
+      "name": "ref_option_ref",
+      "group": "pedantic"
+    },
+    {
+      "name": "ref_patterns",
+      "group": "restriction"
+    },
+    {
+      "name": "regex_creation_in_loops",
+      "group": "perf"
+    },
+    {
+      "name": "renamed_function_params",
+      "group": "restriction"
+    },
+    {
+      "name": "repeat_once",
+      "group": "complexity"
+    },
+    {
+      "name": "repeat_vec_with_capacity",
+      "group": "suspicious"
+    },
+    {
+      "name": "replace_box",
+      "group": "perf"
+    },
+    {
+      "name": "repr_packed_without_abi",
+      "group": "suspicious"
+    },
+    {
+      "name": "reserve_after_initialization",
+      "group": "complexity"
+    },
+    {
+      "name": "rest_pat_in_fully_bound_structs",
+      "group": "restriction"
+    },
+    {
+      "name": "result_filter_map",
+      "group": "complexity"
+    },
+    {
+      "name": "result_large_err",
+      "group": "perf"
+    },
+    {
+      "name": "result_map_or_into_option",
+      "group": "style"
+    },
+    {
+      "name": "result_map_unit_fn",
+      "group": "complexity"
+    },
+    {
+      "name": "result_unit_err",
+      "group": "style"
+    },
+    {
+      "name": "return_and_then",
+      "group": "restriction"
+    },
+    {
+      "name": "return_self_not_must_use",
+      "group": "pedantic"
+    },
+    {
+      "name": "reversed_empty_ranges",
+      "group": "correctness"
+    },
+    {
+      "name": "same_functions_in_if_condition",
+      "group": "pedantic"
+    },
+    {
+      "name": "same_item_push",
+      "group": "style"
+    },
+    {
+      "name": "same_length_and_capacity",
+      "group": "pedantic"
+    },
+    {
+      "name": "same_name_method",
+      "group": "restriction"
+    },
+    {
+      "name": "search_is_some",
+      "group": "nursery"
+    },
+    {
+      "name": "seek_from_current",
+      "group": "complexity"
+    },
+    {
+      "name": "seek_to_start_instead_of_rewind",
+      "group": "complexity"
+    },
+    {
+      "name": "self_assignment",
+      "group": "correctness"
+    },
+    {
+      "name": "self_named_constructors",
+      "group": "style"
+    },
+    {
+      "name": "self_named_module_files",
+      "group": "restriction"
+    },
+    {
+      "name": "self_only_used_in_recursion",
+      "group": "pedantic"
+    },
+    {
+      "name": "semicolon_if_nothing_returned",
+      "group": "pedantic"
+    },
+    {
+      "name": "semicolon_inside_block",
+      "group": "restriction"
+    },
+    {
+      "name": "semicolon_outside_block",
+      "group": "restriction"
+    },
+    {
+      "name": "separated_literal_suffix",
+      "group": "restriction"
+    },
+    {
+      "name": "serde_api_misuse",
+      "group": "correctness"
+    },
+    {
+      "name": "set_contains_or_insert",
+      "group": "nursery"
+    },
+    {
+      "name": "shadow_reuse",
+      "group": "restriction"
+    },
+    {
+      "name": "shadow_same",
+      "group": "restriction"
+    },
+    {
+      "name": "shadow_unrelated",
+      "group": "restriction"
+    },
+    {
+      "name": "short_circuit_statement",
+      "group": "complexity"
+    },
+    {
+      "name": "should_implement_trait",
+      "group": "style"
+    },
+    {
+      "name": "should_panic_without_expect",
+      "group": "pedantic"
+    },
+    {
+      "name": "significant_drop_in_scrutinee",
+      "group": "nursery"
+    },
+    {
+      "name": "significant_drop_tightening",
+      "group": "nursery"
+    },
+    {
+      "name": "similar_names",
+      "group": "pedantic"
+    },
+    {
+      "name": "single_call_fn",
+      "group": "restriction"
+    },
+    {
+      "name": "single_char_add_str",
+      "group": "style"
+    },
+    {
+      "name": "single_char_lifetime_names",
+      "group": "restriction"
+    },
+    {
+      "name": "single_char_pattern",
+      "group": "pedantic"
+    },
+    {
+      "name": "single_component_path_imports",
+      "group": "style"
+    },
+    {
+      "name": "single_element_loop",
+      "group": "complexity"
+    },
+    {
+      "name": "single_match",
+      "group": "style"
+    },
+    {
+      "name": "single_match_else",
+      "group": "pedantic"
+    },
+    {
+      "name": "single_option_map",
+      "group": "nursery"
+    },
+    {
+      "name": "single_range_in_vec_init",
+      "group": "suspicious"
+    },
+    {
+      "name": "size_of_in_element_count",
+      "group": "correctness"
+    },
+    {
+      "name": "size_of_ref",
+      "group": "suspicious"
+    },
+    {
+      "name": "skip_while_next",
+      "group": "complexity"
+    },
+    {
+      "name": "sliced_string_as_bytes",
+      "group": "perf"
+    },
+    {
+      "name": "slow_vector_initialization",
+      "group": "perf"
+    },
+    {
+      "name": "some_filter",
+      "group": "complexity"
+    },
+    {
+      "name": "stable_sort_primitive",
+      "group": "pedantic"
+    },
+    {
+      "name": "std_instead_of_alloc",
+      "group": "restriction"
+    },
+    {
+      "name": "std_instead_of_core",
+      "group": "restriction"
+    },
+    {
+      "name": "str_split_at_newline",
+      "group": "pedantic"
+    },
+    {
+      "name": "str_to_string",
+      "group": "restriction"
+    },
+    {
+      "name": "string_add",
+      "group": "restriction"
+    },
+    {
+      "name": "string_add_assign",
+      "group": "pedantic"
+    },
+    {
+      "name": "string_extend_chars",
+      "group": "style"
+    },
+    {
+      "name": "string_from_utf8_as_bytes",
+      "group": "complexity"
+    },
+    {
+      "name": "string_lit_as_bytes",
+      "group": "nursery"
+    },
+    {
+      "name": "string_lit_chars_any",
+      "group": "restriction"
+    },
+    {
+      "name": "string_slice",
+      "group": "restriction"
+    },
+    {
+      "name": "strlen_on_c_strings",
+      "group": "complexity"
+    },
+    {
+      "name": "struct_excessive_bools",
+      "group": "pedantic"
+    },
+    {
+      "name": "struct_field_names",
+      "group": "pedantic"
+    },
+    {
+      "name": "suboptimal_flops",
+      "group": "nursery"
+    },
+    {
+      "name": "suspicious_arithmetic_impl",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_assignment_formatting",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_command_arg_space",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_doc_comments",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_else_formatting",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_map",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_op_assign_impl",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_open_options",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_operation_groupings",
+      "group": "nursery"
+    },
+    {
+      "name": "suspicious_splitn",
+      "group": "correctness"
+    },
+    {
+      "name": "suspicious_to_owned",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_unary_op_formatting",
+      "group": "suspicious"
+    },
+    {
+      "name": "suspicious_xor_used_as_pow",
+      "group": "restriction"
+    },
+    {
+      "name": "swap_ptr_to_ref",
+      "group": "suspicious"
+    },
+    {
+      "name": "swap_with_temporary",
+      "group": "complexity"
+    },
+    {
+      "name": "tabs_in_doc_comments",
+      "group": "style"
+    },
+    {
+      "name": "temporary_assignment",
+      "group": "complexity"
+    },
+    {
+      "name": "test_attr_in_doctest",
+      "group": "suspicious"
+    },
+    {
+      "name": "tests_outside_test_module",
+      "group": "restriction"
+    },
+    {
+      "name": "to_digit_is_some",
+      "group": "style"
+    },
+    {
+      "name": "to_string_in_format_args",
+      "group": "perf"
+    },
+    {
+      "name": "to_string_trait_impl",
+      "group": "style"
+    },
+    {
+      "name": "todo",
+      "group": "restriction"
+    },
+    {
+      "name": "too_long_first_doc_paragraph",
+      "group": "nursery"
+    },
+    {
+      "name": "too_many_arguments",
+      "group": "complexity"
+    },
+    {
+      "name": "too_many_lines",
+      "group": "pedantic"
+    },
+    {
+      "name": "toplevel_ref_arg",
+      "group": "style"
+    },
+    {
+      "name": "trailing_empty_array",
+      "group": "nursery"
+    },
+    {
+      "name": "trait_duplication_in_bounds",
+      "group": "nursery"
+    },
+    {
+      "name": "transmute_bytes_to_str",
+      "group": "complexity"
+    },
+    {
+      "name": "transmute_int_to_bool",
+      "group": "complexity"
+    },
+    {
+      "name": "transmute_int_to_non_zero",
+      "group": "complexity"
+    },
+    {
+      "name": "transmute_null_to_fn",
+      "group": "correctness"
+    },
+    {
+      "name": "transmute_ptr_to_ptr",
+      "group": "pedantic"
+    },
+    {
+      "name": "transmute_ptr_to_ref",
+      "group": "complexity"
+    },
+    {
+      "name": "transmute_undefined_repr",
+      "group": "nursery"
+    },
+    {
+      "name": "transmutes_expressible_as_ptr_casts",
+      "group": "complexity"
+    },
+    {
+      "name": "transmuting_null",
+      "group": "correctness"
+    },
+    {
+      "name": "trim_split_whitespace",
+      "group": "style"
+    },
+    {
+      "name": "trivial_regex",
+      "group": "nursery"
+    },
+    {
+      "name": "trivially_copy_pass_by_ref",
+      "group": "pedantic"
+    },
+    {
+      "name": "try_err",
+      "group": "restriction"
+    },
+    {
+      "name": "tuple_array_conversions",
+      "group": "nursery"
+    },
+    {
+      "name": "type_complexity",
+      "group": "complexity"
+    },
+    {
+      "name": "type_id_on_box",
+      "group": "suspicious"
+    },
+    {
+      "name": "type_repetition_in_bounds",
+      "group": "nursery"
+    },
+    {
+      "name": "unbuffered_bytes",
+      "group": "perf"
+    },
+    {
+      "name": "unchecked_time_subtraction",
+      "group": "pedantic"
+    },
+    {
+      "name": "unconditional_recursion",
+      "group": "suspicious"
+    },
+    {
+      "name": "undocumented_unsafe_blocks",
+      "group": "restriction"
+    },
+    {
+      "name": "unicode_not_nfc",
+      "group": "pedantic"
+    },
+    {
+      "name": "unimplemented",
+      "group": "restriction"
+    },
+    {
+      "name": "uninhabited_references",
+      "group": "nursery"
+    },
+    {
+      "name": "uninit_assumed_init",
+      "group": "correctness"
+    },
+    {
+      "name": "uninit_vec",
+      "group": "correctness"
+    },
+    {
+      "name": "uninlined_format_args",
+      "group": "pedantic"
+    },
+    {
+      "name": "unit_arg",
+      "group": "complexity"
+    },
+    {
+      "name": "unit_cmp",
+      "group": "correctness"
+    },
+    {
+      "name": "unit_hash",
+      "group": "correctness"
+    },
+    {
+      "name": "unit_return_expecting_ord",
+      "group": "correctness"
+    },
+    {
+      "name": "unnecessary_box_returns",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_cast",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_clippy_cfg",
+      "group": "suspicious"
+    },
+    {
+      "name": "unnecessary_debug_formatting",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_fallible_conversions",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_filter_map",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_find_map",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_first_then_check",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_fold",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_get_then_check",
+      "group": "suspicious"
+    },
+    {
+      "name": "unnecessary_join",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_lazy_evaluations",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_literal_bound",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_literal_unwrap",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_map_on_constructor",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_map_or",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_min_or_max",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_mut_passed",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_operation",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_option_map_or_else",
+      "group": "suspicious"
+    },
+    {
+      "name": "unnecessary_owned_empty_strings",
+      "group": "style"
+    },
+    {
+      "name": "unnecessary_result_map_or_else",
+      "group": "suspicious"
+    },
+    {
+      "name": "unnecessary_safety_comment",
+      "group": "restriction"
+    },
+    {
+      "name": "unnecessary_safety_doc",
+      "group": "restriction"
+    },
+    {
+      "name": "unnecessary_self_imports",
+      "group": "restriction"
+    },
+    {
+      "name": "unnecessary_semicolon",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_sort_by",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_struct_initialization",
+      "group": "nursery"
+    },
+    {
+      "name": "unnecessary_to_owned",
+      "group": "perf"
+    },
+    {
+      "name": "unnecessary_trailing_comma",
+      "group": "pedantic"
+    },
+    {
+      "name": "unnecessary_unwrap",
+      "group": "complexity"
+    },
+    {
+      "name": "unnecessary_wraps",
+      "group": "pedantic"
+    },
+    {
+      "name": "unneeded_field_pattern",
+      "group": "restriction"
+    },
+    {
+      "name": "unneeded_struct_pattern",
+      "group": "style"
+    },
+    {
+      "name": "unneeded_wildcard_pattern",
+      "group": "complexity"
+    },
+    {
+      "name": "unnested_or_patterns",
+      "group": "pedantic"
+    },
+    {
+      "name": "unreachable",
+      "group": "restriction"
+    },
+    {
+      "name": "unreadable_literal",
+      "group": "pedantic"
+    },
+    {
+      "name": "unsafe_derive_deserialize",
+      "group": "pedantic"
+    },
+    {
+      "name": "unsafe_removed_from_name",
+      "group": "style"
+    },
+    {
+      "name": "unseparated_literal_suffix",
+      "group": "restriction"
+    },
+    {
+      "name": "unsound_collection_transmute",
+      "group": "correctness"
+    },
+    {
+      "name": "unused_async",
+      "group": "pedantic"
+    },
+    {
+      "name": "unused_enumerate_index",
+      "group": "style"
+    },
+    {
+      "name": "unused_format_specs",
+      "group": "complexity"
+    },
+    {
+      "name": "unused_io_amount",
+      "group": "correctness"
+    },
+    {
+      "name": "unused_peekable",
+      "group": "nursery"
+    },
+    {
+      "name": "unused_result_ok",
+      "group": "restriction"
+    },
+    {
+      "name": "unused_rounding",
+      "group": "nursery"
+    },
+    {
+      "name": "unused_self",
+      "group": "pedantic"
+    },
+    {
+      "name": "unused_trait_names",
+      "group": "restriction"
+    },
+    {
+      "name": "unused_unit",
+      "group": "style"
+    },
+    {
+      "name": "unusual_byte_groupings",
+      "group": "style"
+    },
+    {
+      "name": "unwrap_in_result",
+      "group": "restriction"
+    },
+    {
+      "name": "unwrap_or_default",
+      "group": "style"
+    },
+    {
+      "name": "unwrap_used",
+      "group": "restriction"
+    },
+    {
+      "name": "upper_case_acronyms",
+      "group": "style"
+    },
+    {
+      "name": "use_debug",
+      "group": "restriction"
+    },
+    {
+      "name": "use_self",
+      "group": "nursery"
+    },
+    {
+      "name": "used_underscore_binding",
+      "group": "pedantic"
+    },
+    {
+      "name": "used_underscore_items",
+      "group": "pedantic"
+    },
+    {
+      "name": "useless_asref",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_attribute",
+      "group": "correctness"
+    },
+    {
+      "name": "useless_borrows_in_formatting",
+      "group": "perf"
+    },
+    {
+      "name": "useless_concat",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_conversion",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_format",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_let_if_seq",
+      "group": "nursery"
+    },
+    {
+      "name": "useless_nonzero_new_unchecked",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_transmute",
+      "group": "complexity"
+    },
+    {
+      "name": "useless_vec",
+      "group": "perf"
+    },
+    {
+      "name": "vec_box",
+      "group": "complexity"
+    },
+    {
+      "name": "vec_init_then_push",
+      "group": "perf"
+    },
+    {
+      "name": "vec_resize_to_zero",
+      "group": "correctness"
+    },
+    {
+      "name": "verbose_bit_mask",
+      "group": "pedantic"
+    },
+    {
+      "name": "verbose_file_reads",
+      "group": "restriction"
+    },
+    {
+      "name": "volatile_composites",
+      "group": "nursery"
+    },
+    {
+      "name": "waker_clone_wake",
+      "group": "perf"
+    },
+    {
+      "name": "while_float",
+      "group": "nursery"
+    },
+    {
+      "name": "while_immutable_condition",
+      "group": "correctness"
+    },
+    {
+      "name": "while_let_loop",
+      "group": "complexity"
+    },
+    {
+      "name": "while_let_on_iterator",
+      "group": "style"
+    },
+    {
+      "name": "wildcard_dependencies",
+      "group": "cargo"
+    },
+    {
+      "name": "wildcard_enum_match_arm",
+      "group": "restriction"
+    },
+    {
+      "name": "wildcard_imports",
+      "group": "pedantic"
+    },
+    {
+      "name": "wildcard_in_or_patterns",
+      "group": "complexity"
+    },
+    {
+      "name": "write_literal",
+      "group": "style"
+    },
+    {
+      "name": "write_with_newline",
+      "group": "style"
+    },
+    {
+      "name": "writeln_empty_string",
+      "group": "style"
+    },
+    {
+      "name": "wrong_self_convention",
+      "group": "style"
+    },
+    {
+      "name": "wrong_transmute",
+      "group": "correctness"
+    },
+    {
+      "name": "zero_divided_by_zero",
+      "group": "complexity"
+    },
+    {
+      "name": "zero_prefixed_literal",
+      "group": "complexity"
+    },
+    {
+      "name": "zero_ptr",
+      "group": "style"
+    },
+    {
+      "name": "zero_repeat_side_effects",
+      "group": "suspicious"
+    },
+    {
+      "name": "zero_sized_map_values",
+      "group": "pedantic"
+    },
+    {
+      "name": "zombie_processes",
+      "group": "suspicious"
+    },
+    {
+      "name": "zst_offset",
+      "group": "correctness"
+    }
+  ]
+}

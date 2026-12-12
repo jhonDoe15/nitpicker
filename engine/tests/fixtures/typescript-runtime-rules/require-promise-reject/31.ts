@@ -1,0 +1,1 @@
+export function loaded() { return new Promise((resolve) => window.addEventListener('load', resolve)); }

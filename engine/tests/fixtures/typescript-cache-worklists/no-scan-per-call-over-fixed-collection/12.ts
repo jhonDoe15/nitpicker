@@ -1,0 +1,1 @@
+let codes = load(); function indexOf(code) { return codes.findIndex((known) => known === code); } export function all(list) { codes = []; return list.map((c) => indexOf(c)); }

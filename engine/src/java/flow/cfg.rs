@@ -61,6 +61,10 @@ struct Builder<'t, 'f> {
     file: &'f SourceFile,
     guards: &'f dyn Fn(Node) -> bool,
     assertions: bool,
+    /// Assertions may or may not be switched on: the test runs on one path and is skipped on the other.
+    maybe: bool,
+    /// A `switch` without `default` that still matches every value, such as all constants of an enum.
+    covered: &'f dyn Fn(Node) -> bool,
     cfg: Cfg<'t>,
     current: usize,
     targets: Vec<Target>,
@@ -82,14 +86,8 @@ const TYPE_PARTS: &[&str] = &[
 const NESTED: &[&str] =
     &["class_declaration", "interface_declaration", "enum_declaration", "record_declaration", "annotation_type_declaration"];
 
-pub fn unwrap(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment")) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    crate::engine::source::unparenthesized(node)
 }
 
 /// The graph of a method, constructor or initializer body, a lambda body, or a field's initial value.
@@ -101,10 +99,22 @@ pub fn build<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> boo
 /// The same graph; with `assertions`, the test of an `assert` is run before the statement's own step, and where
 /// it fails its message is made and the statement ends the method as a `throw` would.
 pub fn build_with<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool) -> Cfg<'t> {
+    lowered(file, body, guards, assertions, false, &|_| false)
+}
+
+/// The same graph with assertions neither assumed on nor off, as Error Prone builds it: after an `assert`, what holds
+/// is what both paths agree on. A `switch` that `covered` accepts never leaves without taking a case.
+pub fn build_either<'t>(file: &SourceFile, body: Node<'t>, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
+    lowered(file, body, &|_| false, false, true, covered)
+}
+
+fn lowered<'t>(file: &SourceFile, body: Node<'t>, guards: &dyn Fn(Node) -> bool, assertions: bool, maybe: bool, covered: &dyn Fn(Node) -> bool) -> Cfg<'t> {
     let mut builder = Builder {
         file,
         guards,
         assertions,
+        maybe,
+        covered,
         cfg: Cfg { blocks: Vec::new(), results: HashMap::new(), end: 0, returns: Vec::new() },
         finals: Vec::new(),
         current: 0,
@@ -520,6 +530,21 @@ impl<'t> Builder<'t, '_> {
             }
             // Assertions count as switched off unless asked for, as NullAway assumes by default: the test is never
             // run. The statement is still a step, for an analysis that wants to know a test was written there.
+            "assert_statement" if self.maybe => {
+                let Some(test) = node.named_child(0) else { return self.step(node) };
+                let (check, holds, fails, after) = (self.block(), self.block(), self.block(), self.block());
+                self.leave(Exit::Any(vec![check, after]));
+                self.current = check;
+                self.test(test, holds, fails);
+                self.current = fails;
+                if let Some(message) = node.named_child(1) {
+                    self.expression(message);
+                }
+                self.leave(Exit::End);
+                self.current = holds;
+                self.jump(after);
+                self.current = after;
+            }
             "assert_statement" => {
                 let Some(test) = node.named_child(0).filter(|_| self.assertions) else { return self.step(node) };
                 let (holds, fails, after) = (self.block(), self.block(), self.block());
@@ -634,6 +659,7 @@ impl<'t> Builder<'t, '_> {
             children(*case).into_iter().filter(|part| part.kind() == "switch_label").any(|label| self.text(label).starts_with("default") || self.text(label).contains("default"))
         });
         let rules = cases.iter().any(|case| case.kind() == "switch_rule");
+        let total = total || (self.covered)(node);
         let mut exits = blocks.clone();
         if !total && (!rules || statement) {
             exits.push(after);
@@ -648,6 +674,12 @@ impl<'t> Builder<'t, '_> {
             self.current = blocks[position];
             for label in children(*case).into_iter().filter(|part| part.kind() == "switch_label") {
                 self.step(label);
+                let guard = named_children(label).into_iter().find(|part| part.kind() == "guard").and_then(|guard| guard.named_child(0));
+                if let Some(test) = guard.filter(|_| self.maybe) {
+                    let holds = self.block();
+                    self.test(test, holds, blocks.get(position + 1).copied().unwrap_or(after));
+                    self.current = holds;
+                }
             }
             if case.kind() == "switch_rule" {
                 for part in named_children(*case).into_iter().filter(|part| part.kind() != "switch_label") {

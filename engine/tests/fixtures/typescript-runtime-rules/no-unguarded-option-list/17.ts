@@ -1,0 +1,1 @@
+export function pick(globs) { const files = globs.filter(Boolean); list.push({ files, title: "x" }); }

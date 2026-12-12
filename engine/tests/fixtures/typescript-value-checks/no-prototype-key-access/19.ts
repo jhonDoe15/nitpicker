@@ -1,0 +1,1 @@
+const table = new Map(); function has(name: string) { return table.has(name); }

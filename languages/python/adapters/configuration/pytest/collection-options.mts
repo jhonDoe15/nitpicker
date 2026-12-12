@@ -9,7 +9,7 @@ import type {
 import { escapeRegExp as untypedEscape } from '../../../../../shared/paths/glob.mts';
 import { readPythonDependencies } from '../../../libraries/python-dependencies.mts';
 import { readPytestConfig } from './pytest-config.mts';
-import { TOP_LEVEL_TEST_DIRECTORIES } from '../../execution/python-project.mts';
+import { TOP_LEVEL_TEST_DIRECTORIES } from '../../../catalog/python-project.mts';
 
 const TEST_DIRECTORIES = new Set(['tests', 'test']);
 const STANDARD_TEST_FILES = ['test_*.py', '*_test.py'];

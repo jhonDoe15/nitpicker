@@ -1,0 +1,1 @@
+import { debounce } from 'es-toolkit'; export function onInput(v: string) { debounce(send, 100)(v); }

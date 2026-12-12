@@ -1,0 +1,1 @@
+import { execSync } from 'other-library'; execSync('tool');

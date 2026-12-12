@@ -1,0 +1,1 @@
+const Joi = require('joi'); module.exports = Joi.object({ a: Joi.any() });

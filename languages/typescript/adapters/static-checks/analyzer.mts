@@ -39,6 +39,7 @@ type StaticCheckAnalyzer = {
     command: string;
     args: (string | undefined)[];
     cwd: string;
+    launch: 'hosted';
   };
   readonly [field: string]: unknown;
 };
@@ -85,11 +86,7 @@ export function createStaticCheckAnalyzer({
         ...optionalArguments({ liveProjectRoot, ignoreRelativePath, includeOnly, exclude }),
         ...patterns.flatMap((pattern) => ['--pattern', pattern]),
       ];
-      return {
-        command: process.execPath,
-        args,
-        cwd: toolRoot,
-      };
+      return { command: process.execPath, args, cwd: toolRoot, launch: 'hosted' };
     },
   };
 }

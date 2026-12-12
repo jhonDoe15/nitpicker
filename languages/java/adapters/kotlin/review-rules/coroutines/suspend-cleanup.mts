@@ -1,3 +1,4 @@
+import { SUSPEND_CLEANUP_RULE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { FunctionFact, KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { CleanupCall, ImportResolver } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
@@ -8,8 +9,6 @@ import {
   isCoroutineExtension,
   coroutineFunction,
 } from './coroutine-names.mts';
-
-export const SUSPEND_CLEANUP_RULE = 'SuspendFunInFinallySection';
 
 const BOUNDED =
   'run the release as `withContext(NonCancellable) { withTimeout(5.seconds) { ... } }` so it finishes after cancellation but cannot wait forever, and shield only the release itself, in the scope that opened the resource';

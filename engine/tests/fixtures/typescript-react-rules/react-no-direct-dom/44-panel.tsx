@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { el.innerHTML = '<b/>'; return <div />; }

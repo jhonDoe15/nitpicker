@@ -1,3 +1,4 @@
+import { LOCK_ORDER_RULE, FIELD_LOCKING_RULE } from '../../catalog/rules/review-rule-names.mts';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,7 +9,7 @@ import {
   sourceProjectMaker,
 } from '../__tests__/sarif-fixtures.mts';
 import type { Ingested, SarifResult } from '../__tests__/sarif-fixtures.mts';
-import { FIELD_LOCKING_RULE, LOCK_ORDER_RULE, withLockEvidence } from './lock-evidence.mts';
+import { withLockEvidence } from './lock-evidence.mts';
 
 const RULESET = path.resolve(import.meta.dirname, '../../gradle/pmd-ruleset.xml');
 const FILE = 'src/main/java/shop/Ledger.java';

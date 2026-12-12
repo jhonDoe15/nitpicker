@@ -14,6 +14,7 @@ import {
   isText,
   listOf,
   parseJson,
+  messageOf,
 } from '../../../shared/values/readers.mts';
 
 const missingProjectConfig: (tool: string, looked: string) => string = untypedMissingProjectConfig;
@@ -94,10 +95,9 @@ function parsedJson(text: string): unknown {
   try {
     return parseJson(text);
   } catch (error) {
-    throw new Error(
-      `${JSCPD_PROJECT_FILE} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+    throw new Error(`${JSCPD_PROJECT_FILE} is not valid JSON: ${messageOf(error)}`, {
+      cause: error,
+    });
   }
 }
 

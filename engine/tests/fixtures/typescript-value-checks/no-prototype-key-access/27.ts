@@ -1,0 +1,1 @@
+for (const key of Object.keys(source)) { cache[key] = cache[key] + 1; }

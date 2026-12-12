@@ -1,0 +1,1 @@
+const classes = 'bg-[rgb(0,0,0)]';

@@ -1,0 +1,1 @@
+export function has(pattern, text) { return pattern.test(text); }

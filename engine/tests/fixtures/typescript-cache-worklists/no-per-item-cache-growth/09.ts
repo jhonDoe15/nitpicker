@@ -1,0 +1,1 @@
+const cache = new ns.Map(); export function f(files) { for (const file of files) { cache.set(file.path, parse(file)); use(cache.get(file.path)); } }

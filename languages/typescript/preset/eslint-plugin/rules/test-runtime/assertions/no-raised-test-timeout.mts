@@ -23,8 +23,10 @@ type Context = Readonly<TSESLint.RuleContext<MessageId, []>>;
 type TimeoutNode = { readonly node: TSESTree.Node; readonly hook: boolean };
 type TimeoutProperty = TSESTree.Property & { readonly key: TSESTree.Identifier };
 
-const isIntegrationTestFor: (file: string, policy: Readonly<Record<string, unknown>>) => boolean =
-  untypedIsIntegrationTestFor;
+export const isIntegrationTestFor: (
+  file: string,
+  policy: Readonly<Record<string, unknown>>,
+) => boolean = untypedIsIntegrationTestFor;
 
 export { TEST_TIMEOUT_CEILING_MS } from '../../../../../../../shared/test-timeouts/resolve.mts';
 

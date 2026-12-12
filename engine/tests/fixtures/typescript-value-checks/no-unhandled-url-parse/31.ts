@@ -1,0 +1,1 @@
+const A = "a"; export const long = new URL(A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + A + "https://a");

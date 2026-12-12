@@ -1,0 +1,1 @@
+const field = <input aria-label='#add' name='#bed' />;

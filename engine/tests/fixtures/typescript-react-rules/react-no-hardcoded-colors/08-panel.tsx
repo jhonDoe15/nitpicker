@@ -1,0 +1,1 @@
+const statuses = { ok: { color: 'green' }, failed: { color: 'red', fill: 'red' } };

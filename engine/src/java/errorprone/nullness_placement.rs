@@ -93,7 +93,7 @@ impl<'t> Mark<'t> {
         Mark { scope, start: written.start, end: written.end, name: written.name, written: name }
     }
 
-    fn simple(&self) -> &str {
+    pub(super) fn simple(&self) -> &str {
         self.written.rsplit('.').next().unwrap_or_default().trim()
     }
 

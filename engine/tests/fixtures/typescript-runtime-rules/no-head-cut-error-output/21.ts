@@ -1,0 +1,1 @@
+logger.error(`compile failed`, { output: buildStderr.slice(0, 3000) });

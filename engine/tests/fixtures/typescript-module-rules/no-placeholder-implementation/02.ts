@@ -1,0 +1,1 @@
+function f(pkg) { const list = pkg.keywords; return list.map(String); }

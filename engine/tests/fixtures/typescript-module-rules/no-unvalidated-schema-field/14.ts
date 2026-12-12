@@ -1,0 +1,1 @@
+const { Type } = require('@sinclair/typebox'); module.exports = Type.Object({ a: Type.Unknown() });

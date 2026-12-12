@@ -1,3 +1,7 @@
+import {
+  UNQUOTED_REGEX_VALUE,
+  PLAIN_TEXT_REGEX,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingOrEnd } from '../../../../source/frames/bracket-depths.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
@@ -9,7 +13,7 @@ import {
   splitArguments,
 } from '../kotlin-source.mts';
 import type { Scanned, Literal, Subjected } from '../typed/scan-shapes.mts';
-import { PLAIN_RULE, REGEX_MESSAGES, UNQUOTED_RULE } from './regex-messages.mts';
+import { REGEX_MESSAGES } from './regex-messages.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 
 const BRACE_DEPTH: Readonly<Record<string, number>> = { '{': 1, '}': -1 };
@@ -237,7 +241,7 @@ export function unquotedRegexValues(scanned: Scanned): Subjected[] {
     const runtime = unquotedIn(scanned, depths, site.part);
     return runtime === undefined
       ? []
-      : [{ rule: UNQUOTED_RULE, offset: site.start, subject: runtime.text }];
+      : [{ rule: UNQUOTED_REGEX_VALUE, offset: site.start, subject: runtime.text }];
   });
 }
 
@@ -279,7 +283,7 @@ export function plainTextRegexes(scanned: Scanned): Subjected[] {
     const text = site === undefined ? undefined : plainLiteral(scanned, site.part);
     return site === undefined || text === undefined
       ? []
-      : [{ rule: PLAIN_RULE, offset: site.start, subject: text }];
+      : [{ rule: PLAIN_TEXT_REGEX, offset: site.start, subject: text }];
   });
 }
 

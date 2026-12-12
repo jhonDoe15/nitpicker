@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; stream.write(JSON.stringify([...newFindings, ...oldFindings]));

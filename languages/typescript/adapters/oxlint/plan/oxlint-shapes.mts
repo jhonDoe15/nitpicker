@@ -12,8 +12,6 @@ export type OxlintDiagnostic = {
 };
 
 export type Position = { readonly line: number; readonly column: number };
-export type ReportedSpan = Position & { readonly endLine: number; readonly endColumn: number };
-
 export type LintMessage = Position & {
   readonly ruleId?: string | undefined;
   readonly messageId?: string | undefined;
@@ -34,6 +32,7 @@ export type PlanGroup = {
   readonly globals?: Readonly<Record<string, string>>;
   readonly settings?: unknown;
   readonly programRules?: readonly string[];
+  readonly replayRules?: readonly string[];
 };
 
 export type ListedRule = {
@@ -80,6 +79,7 @@ export type Translation = {
   readonly ruleNames: ReadonlyMap<string, string>;
   readonly plugins: readonly BridgedPlugin[];
   readonly typeAwareRules: ReadonlySet<string>;
+  readonly replayed: ReadonlyMap<string, readonly string[]>;
 };
 
 export type Naming = {
@@ -87,12 +87,6 @@ export type Naming = {
   readonly messageIdOf: (ruleId: string, text: string) => string | undefined;
   readonly ruleMessages: RuleMessages;
   readonly neutralized: ReadonlyMap<string, ReadonlySet<string>>;
-};
-
-export type SpreadCheck = {
-  readonly ruleId: string;
-  readonly reducer: boolean;
-  readonly spread: Position;
 };
 
 function isPlan(value: unknown): value is OxlintPlan {
@@ -128,26 +122,6 @@ export function lintResultsOf(value: unknown): readonly LintResult[] {
   }
   return value;
 }
-
-export type SpreadReport = { readonly reducer: boolean; readonly spreadOffset: number };
-
-export type OwnedNativeRule = {
-  readonly native: string;
-  readonly reportOf: (
-    diagnostic: OxlintDiagnostic,
-    filePath: string,
-  ) => { readonly messageId: string; readonly check: SpreadReport };
-  readonly checkerOf: (
-    filePath: string,
-    text: string,
-  ) => (check: SpreadCheck) => readonly ReportedSpan[];
-};
-
-export type OwnedMessage = {
-  readonly messageId: string;
-  readonly message: string;
-  readonly check: SpreadReport & { readonly ruleId: string };
-};
 
 export function residualPairs(residual: readonly ResidualGroup[]): Set<string> {
   return new Set(

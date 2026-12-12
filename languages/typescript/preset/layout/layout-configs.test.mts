@@ -343,4 +343,17 @@ describe('layout-aware tool configurations', () => {
     expect(isCustomLayout({ ...resolveLayout(), entryPoints: ['tools/run.mjs'] })).toBe(true);
     expect(isCustomLayout(resolveLayout())).toBe(false);
   });
+  it('compare the test roots with the executed ones when none are given', () => {
+    const layout = resolveLayout();
+
+    expect(isCustomLayout({ ...layout, executedTestRoots: undefined })).toBe(true);
+    expect(isCustomLayout({ ...layout, executedTestRoots: layout.testRoots })).toBe(true);
+  });
+  it('roots a source folder entry at the project root without a suffix', () => {
+    const knip = { entry: ['src'], project: ['src/**'], ignore: [] };
+
+    const rewritten = layoutKnipConfig(knip, resolveLayout({ sourceRoots: ['.'] }));
+
+    expect([rewritten.entry, rewritten.project]).toEqual([['.'], ['**']]);
+  });
 });

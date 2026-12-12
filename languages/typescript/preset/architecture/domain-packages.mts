@@ -83,3 +83,42 @@ export function packageSpecifierPattern(packages: readonly string[]): RegExp {
 export function resolvedPackagePattern(packages: readonly string[]): string {
   return `(?:^|(?:^|/)node_modules/)(?:${packages.join('|')})(?:/|$)`;
 }
+
+const pureNodeModules = [
+  'path',
+  'url',
+  'util',
+  'assert',
+  'buffer',
+  'events',
+  'string_decoder',
+  'punycode',
+  'querystring',
+];
+
+export const pureNodeModulePattern = `^(?:node:)?(?:${pureNodeModules.join('|')})(?:/(?:posix|win32|strict|types))?$`;
+
+const nodeIoModules = [
+  'fs',
+  'child_process',
+  'net',
+  'http',
+  'https',
+  'http2',
+  'tls',
+  'dgram',
+  'dns',
+  'cluster',
+  'worker_threads',
+  'os',
+  'readline',
+  'crypto',
+  'perf_hooks',
+  'timers',
+  'zlib',
+];
+
+export const reachableIoPatterns = [
+  `^(?:node:)?(?:${nodeIoModules.join('|')})(?:$|/)`,
+  resolvedPackagePattern([...networkAndDatabaseClients, ...loggers]),
+];

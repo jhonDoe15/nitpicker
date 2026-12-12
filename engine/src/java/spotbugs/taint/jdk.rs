@@ -1,6 +1,6 @@
-//! What FindSecBugs makes of JDK and servlet methods, from `jdk-taint.tsv`: one row per method, measured by
-//! running SpotBugs with FindSecBugs on lab code that hands each method safe and unknown values.
-use super::{THIS, Value};
+//! What FindSecBugs makes of JDK, servlet and encoding library methods, from `jdk-taint.tsv`: one row per method,
+//! measured by running SpotBugs with FindSecBugs on lab code that hands each method safe, unknown and tainted values.
+use super::{CRLF, THIS, Value, XSS};
 use crate::java::types::index::TypeIndex;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::OnceLock;
@@ -30,7 +30,8 @@ fn rows() -> &'static HashMap<Key, Row> {
                 arg if arg.starts_with("arg") => Value { params: value.params | 1 << arg[3..].parse::<u32>().unwrap_or(0), ..value },
                 _ => value,
             });
-            let row = Row { result: value, mutates: flags.contains("mutates"), spoils: flags.contains("spoils") };
+            let tags = if flags.contains("xss") { XSS } else { 0 } | if flags.contains("crlf") { CRLF } else { 0 };
+            let row = Row { result: Value { tags, ..value }, mutates: flags.contains("mutates"), spoils: flags.contains("spoils") };
             rows.insert((owner.to_string(), name.to_string(), parameters.to_string()), row);
         }
         rows

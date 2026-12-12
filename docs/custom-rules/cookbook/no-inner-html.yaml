@@ -1,0 +1,14 @@
+id: no-inner-html
+language: typescript
+message: 'dangerouslySetInnerHTML renders unescaped HTML; render the text, or sanitize it in one shared component.'
+labels: [security]
+match:
+  kind: JSXAttribute
+  has:
+    field: name
+    regex: ^dangerouslySetInnerHTML$
+examples:
+  invalid:
+    - 'export const Note = ({ html }: { html: string }) => <div /*^*/dangerouslySetInnerHTML={{ __html: html }} />;'
+  valid:
+    - 'export const Note = ({ text }: { text: string }) => <div>{text}</div>;'

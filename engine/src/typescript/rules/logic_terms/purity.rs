@@ -1,5 +1,5 @@
 //! `shared/logic/purity.mts`: which terms read without writing and which cannot throw.
-use super::Term;
+use super::{Term, ValueModel};
 
 const OPERATORS: [&str; 20] = ["!", "-", "+", "~", "typeof", "*", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "&", "|", "^", "<<", ">>", ">>>"];
 const REPEATABLE: [&str; 5] = ["/", "%", "**", "in", "instanceof"];
@@ -56,7 +56,7 @@ pub fn is_side_effect_free(node: &Term, repeatable: bool) -> bool {
         }
         "logical" | "conditional" | "index" | "abs" | "cast" => all(),
         "member" => node.children.first().is_some_and(|object| is_side_effect_free(object, repeatable)),
-        "call" => all() && is_pure_callee(node.children.first()),
+        "call" => all() && (node.model.is_some_and(ValueModel::is_stable) || is_pure_callee(node.children.first())),
         _ => false,
     }
 }

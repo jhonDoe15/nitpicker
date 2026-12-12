@@ -1,0 +1,1 @@
+throw new Error(`checksum mismatch ${output.slice(0, 8)}`);

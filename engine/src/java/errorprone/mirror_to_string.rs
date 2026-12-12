@@ -78,8 +78,10 @@ pub(super) fn matches_mirror(context: &Context, matched: Node, kind: &Type, symb
             && erased_subtype(context, matched, kind, ELEMENT, 0)
             && equals_call(context, matched).is_some();
     }
-    let auto_value = generated_by_enclosing(context, matched).iter().any(|name| name.starts_with("com.google.auto.value.processor."));
-    !auto_value && erased_subtype(context, matched, kind, TYPE_MIRROR, 0) && equals_call(context, matched).is_some()
+    if equals_call(context, matched).is_none() || !erased_subtype(context, matched, kind, TYPE_MIRROR, 0) {
+        return false;
+    }
+    !generated_by_enclosing(context, matched).iter().any(|name| name.starts_with("com.google.auto.value.processor."))
 }
 
 fn class_name_shape(text: &str) -> bool {

@@ -1,0 +1,1 @@
+function f(text) { let n = Number(text); n = Math.round(n); return isNaN(n) ? 0 : n; }

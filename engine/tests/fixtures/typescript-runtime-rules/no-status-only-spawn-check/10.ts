@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; const { status, error } = spawnSync('tool', []); process.exit(status);

@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { el.classList.add('y'); return <div />; }

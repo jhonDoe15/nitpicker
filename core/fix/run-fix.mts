@@ -10,8 +10,8 @@ import { fixerError as untypedFixerError } from './tool-steps/commands/fix-comma
 import { directWriter as untypedDirectWriter } from './engine/writer.mts';
 import { lowerBaseline as untypedLowerBaseline } from './all-files/lower-baseline.mts';
 import { verifyFixes as untypedVerifyFixes } from './verify/verify-fixes.mts';
-import { languageFixers as untypedLanguageFixers } from './language-fixers.mts';
-import { ALL_RECIPES } from './engine/all-recipes.mts';
+import { languageFixer } from './language-fixers.mts';
+import { allRecipes } from './engine/all-recipes.mts';
 import { emptyRuleNotes as untypedEmptyRuleNotes } from './status/rule-notes.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import type { Journal, LeftOutFix } from './dry-run/journal-types.mts';
@@ -92,9 +92,6 @@ const emptyRuleNotes: (options: {
   readonly recipes: unknown;
   readonly result: FixOutcome;
 }) => readonly string[] = untypedEmptyRuleNotes;
-const languageFixers: Readonly<
-  Record<string, ((settings: FixSettings) => FixOutcome) | undefined>
-> = untypedLanguageFixers;
 const spawn: (command: string, args: readonly string[], options: object) => unknown =
   spawnSyncWithOutputFile;
 
@@ -140,7 +137,7 @@ function fixOnce(options: RunOptions, writer: FixWriter): FixOutcome {
       options.executeFixCommand?.(invocation) ??
       spawnInvocation(invocation, options.spawnEnvironment),
   };
-  const fixer = languageFixers[presetOf(options.config) ?? ''];
+  const fixer = languageFixer(presetOf(options.config));
   return fixer === undefined ? fixTypeScript(settings) : fixer(settings);
 }
 
@@ -250,7 +247,7 @@ function withRuleNotes(options: RunOptions, result: FixOutcome): FixOutcome {
   const notes = emptyRuleNotes({
     selectedRules: options.selectedRules,
     preset: presetOf(options.config),
-    recipes: options.recipes ?? ALL_RECIPES,
+    recipes: options.recipes ?? allRecipes(),
     result,
   });
   return notes.length === 0 ? result : { ...result, notes: [...(result.notes ?? []), ...notes] };

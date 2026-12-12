@@ -192,3 +192,40 @@ describe('typed plugin rules handed to the engine', () => {
     },
   );
 });
+
+const fixingPolicy = policy
+  .split('\n')
+  .filter((line) => !line.includes("'nitpicker/no-"))
+  .join('\n')
+  .replace('rules: {', "rules: { 'nitpicker/no-comments': 'error',");
+
+describe('fixable plugin rules handed to the engine', () => {
+  const fixingRoot = createProject('nitpicker-engine-fixing-', {
+    'policy.mjs': fixingPolicy,
+    'package.json': JSON.stringify({ name: 'app' }),
+    'src/noted.ts':
+      'const a = 1; // trailing\nconst b = a/* inline */+1;\n/* alone */\nexport { b };\n',
+  });
+  removedAfterAll(fixingRoot);
+
+  async function fixingLines(engine: string): Promise<string[]> {
+    const lines = await reportedLines(
+      { root: fixingRoot, patterns: ['src/**/*.ts'], engine, environment: process.env },
+      (file, { ruleId, line, column }) => [file, line, column, ruleId].join(' | '),
+    );
+    return lines.sort();
+  }
+
+  it.skipIf(findEngine(process.env) === undefined)(
+    'replays the findings of a rule whose engine rows carry fixes',
+    async () => {
+      const [fromEngine, fromRules] = await Promise.all([
+        fixingLines(String(findEngine(process.env))),
+        fixingLines('off'),
+      ]);
+
+      expect(fromEngine).toEqual(fromRules);
+      expect(fromEngine).toHaveLength(3);
+    },
+  );
+});

@@ -1,0 +1,1 @@
+export function f(rows: string[]) { for (const row of rows) { document.getElementById("total")?.append(row); } }

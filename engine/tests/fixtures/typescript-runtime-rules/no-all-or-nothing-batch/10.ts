@@ -1,0 +1,1 @@
+import semver from "semver"; export async function load(files: string[]) { return Promise.all(files.map(async (file) => semver.parse(file))); }

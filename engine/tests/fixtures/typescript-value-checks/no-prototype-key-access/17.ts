@@ -1,0 +1,1 @@
+const table = { __proto__: null, a: 1 }; function has(name: string) { return name in table; }

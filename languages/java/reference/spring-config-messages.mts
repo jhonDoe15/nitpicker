@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { adviceOf } from './typed/entry-views.mts';
-import { readSpringConfigFindings, SPRING_CONFIG_RULES } from '../adapters/spring/java-spring.mts';
+import { readSpringConfigFindings } from '../adapters/spring/java-spring.mts';
+import { SPRING_CONFIG_RULES } from '../catalog/rules/spring-rule-names.mts';
 import { relaxKey } from '../adapters/spring/spring-config-parser.mts';
 
 type SpringFinding = { rule: string; identity: string; message: string };

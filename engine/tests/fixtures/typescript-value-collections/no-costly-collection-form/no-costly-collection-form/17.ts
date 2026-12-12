@@ -1,0 +1,1 @@
+class Bus { handlers = []; add(h) { this.handlers.push(h); } run(e) { e.forEach((m) => this.handlers.find((h) => h.message === m)); } }

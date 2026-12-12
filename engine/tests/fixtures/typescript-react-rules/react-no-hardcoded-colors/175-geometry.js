@@ -1,0 +1,1 @@
+export const note = 'color: #fff';

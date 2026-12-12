@@ -1,0 +1,96 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  commitBranch,
+  createWorkspace,
+  gate,
+  newFindings,
+  removeWorkspace,
+  rustRepository,
+  toolErrors,
+} from './test-support/rust-e2e-support.mts';
+import {
+  CRATE_FILES,
+  MISTYPED,
+  PANICKING_LOOKUP,
+  PRINTING_MODULE,
+  TESTED_LOOKUP,
+  UNFORMATTED,
+  WORKSPACE_FILES,
+} from './test-support/rust-fixtures.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['rust']);
+
+const rustE2eEnabled = process.env['NITPICKER_RUST_E2E'] === '1';
+const BASE_CHECKS = /^(?:clippy|rustc|rustfmt|build)\//u;
+
+function baseFindings(result: ReturnType<typeof gate>): string[] {
+  return newFindings(result).filter((finding) => BASE_CHECKS.test(finding));
+}
+
+describe.skipIf(!rustE2eEnabled)('Rust preset end to end', () => {
+  let workspace: string;
+  let crate: string;
+  let members: string;
+
+  beforeAll(() => {
+    workspace = createWorkspace();
+    crate = rustRepository(workspace, CRATE_FILES);
+    commitBranch(crate, 'green', {
+      'src/lib.rs': 'pub mod lookup;\npub mod price;\n',
+      'src/lookup.rs': TESTED_LOOKUP,
+    });
+    commitBranch(crate, 'red', {
+      'src/lib.rs': 'pub mod doubled;\npub mod lookup;\npub mod price;\n',
+      'src/lookup.rs': PANICKING_LOOKUP,
+      'src/doubled.rs': UNFORMATTED,
+    });
+    commitBranch(crate, 'broken', {
+      'src/lib.rs': 'pub mod label;\npub mod price;\n',
+      'src/label.rs': MISTYPED,
+    });
+    members = rustRepository(workspace, WORKSPACE_FILES);
+    commitBranch(members, 'printing', {
+      'crates/core/src/lib.rs': `${WORKSPACE_FILES['crates/core/src/lib.rs'] ?? ''}pub mod greet;\n`,
+      'crates/core/src/greet.rs': PRINTING_MODULE,
+    });
+  });
+
+  afterAll(() => {
+    removeWorkspace(workspace);
+  });
+
+  it('passes a change whose only unwrap is in a test', async () => {
+    const result = gate(crate, 'green');
+
+    expect(await result.exitCode).toBe(0);
+    expect(toolErrors(result)).toEqual([]);
+    expect(newFindings(result)).toEqual([]);
+  });
+
+  it('fails a change with an unwrap outside tests and an unformatted file', async () => {
+    const result = gate(crate, 'red');
+
+    expect(await result.exitCode).toBe(1);
+    expect(toolErrors(result)).toEqual([]);
+    expect(baseFindings(result)).toEqual([
+      'clippy/unwrap_used src/lookup.rs',
+      'rustfmt/format src/doubled.rs',
+    ]);
+  });
+
+  it('reports a compile error at its line', async () => {
+    const result = gate(crate, 'broken');
+
+    expect(await result.exitCode).toBe(1);
+    expect(baseFindings(result)).toEqual(['build/compile-error src/label.rs']);
+  });
+
+  it("checks every member of a workspace and leaves a binary's own printing alone", async () => {
+    const result = gate(members, 'printing');
+
+    expect(await result.exitCode).toBe(1);
+    expect(toolErrors(result)).toEqual([]);
+    expect(baseFindings(result)).toEqual(['clippy/print_stdout crates/core/src/greet.rs']);
+  });
+});

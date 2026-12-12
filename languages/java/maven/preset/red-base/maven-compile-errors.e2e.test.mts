@@ -4,6 +4,9 @@ import { describe } from 'vitest';
 import { createRepository } from '../../../adapters/red-base/test-support/red-base-cases.mts';
 import { compileErrorCases } from '../../../adapters/red-base/test-support/compile-error-cases.mts';
 import { runGitIn } from '../../../adapters/test-support/gradle-e2e.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const pom = path.join(import.meta.dirname, '../../fixtures/single');
 

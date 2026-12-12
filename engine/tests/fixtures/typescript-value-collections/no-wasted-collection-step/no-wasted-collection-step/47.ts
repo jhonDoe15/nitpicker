@@ -1,0 +1,1 @@
+const paid = Boolean(items.find((item) => item.paid));

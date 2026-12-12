@@ -50,7 +50,7 @@ describe('class components in the strict syntax rules', () => {
   it.each(['Component', 'PureComponent', 'React.Component', 'React.PureComponent'])(
     'still bans a class extending %s without React',
     (superclass) => {
-      const messages = classMessages(strictSyntaxConfig, 'src/main/ui/panel.tsx', superclass);
+      const messages = classMessages(strictSyntaxConfig(), 'src/main/ui/panel.tsx', superclass);
 
       expect(messages).toEqual([classBanMessage]);
     },
@@ -59,7 +59,7 @@ describe('class components in the strict syntax rules', () => {
   it.each(['Base', 'ComponentBase', 'MyComponent', 'React.Base'])(
     'bans a class extending %s whether or not React is on',
     (superclass) => {
-      const configs = [strictSyntaxConfig, reactConfig];
+      const configs = [strictSyntaxConfig(), reactConfig];
       expect(
         configs.map((config) => classMessages(config, 'src/main/ui/panel.tsx', superclass)),
       ).toEqual(configs.map(() => [classBanMessage]));
@@ -67,7 +67,7 @@ describe('class components in the strict syntax rules', () => {
   );
 
   it('keeps allowing Error subclasses', () => {
-    const configs = [strictSyntaxConfig, reactConfig];
+    const configs = [strictSyntaxConfig(), reactConfig];
     expect(
       configs.map((config) => classMessages(config, 'src/main/ui/panel.tsx', 'Error')),
     ).toEqual(configs.map(() => []));
@@ -89,7 +89,7 @@ describe('null in a React project', () => {
     'export const ref = useRef<number | null>(null);',
   ])('allows %s only with the React scope on', (code) => {
     expect(nullMessages(reactConfig, code)).toEqual([]);
-    expect(nullMessages(strictSyntaxConfig, code).length).toBeGreaterThan(0);
+    expect(nullMessages(strictSyntaxConfig(), code).length).toBeGreaterThan(0);
   });
 
   it.each([
@@ -205,12 +205,12 @@ describe('the preset config', () => {
       policy: { react: { major: 18 } },
     });
 
-    expect(ruleIdsOf(head19).has('react-x/no-forward-ref')).toBe(true);
-    expect(ruleIdsOf(head18).has('react-x/no-forward-ref')).toBe(false);
-    const versions = head19.flatMap(
-      (entry) => fieldOf(fieldOf(entry.settings, 'react-x'), 'version') ?? [],
-    );
-    expect(new Set(versions)).toEqual(new Set(['19.0.0']));
+    const versionsOf = (entries: typeof head19) =>
+      new Set(
+        entries.flatMap((entry) => fieldOf(fieldOf(entry.settings, 'react-x'), 'version') ?? []),
+      );
+    expect(versionsOf(head19)).toEqual(new Set(['19.0.0']));
+    expect(versionsOf(head18)).toEqual(new Set(['18.0.0']));
   });
 
   it('allows a default export only in the framework files the head policy detected', async () => {

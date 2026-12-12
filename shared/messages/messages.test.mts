@@ -5,6 +5,7 @@ import {
   allowedForm,
   allowedFormField,
   definedField,
+  listNames,
   messageFields,
   renderMessage,
 } from './messages.mts';
@@ -51,5 +52,16 @@ describe('every shared message template', () => {
 
     expect(message).not.toMatch(/[⟦⟧]/u);
     expect(message.includes(allowed ?? '')).toBe(true);
+  });
+});
+
+describe('listNames', () => {
+  it.each([
+    [[], ''],
+    [['a'], 'a'],
+    [['a', 'b'], 'a and b'],
+    [['a', 'b', 'c'], 'a, b and c'],
+  ])('lists %j as "%s"', (names, text) => {
+    expect(listNames(names)).toBe(text);
   });
 });

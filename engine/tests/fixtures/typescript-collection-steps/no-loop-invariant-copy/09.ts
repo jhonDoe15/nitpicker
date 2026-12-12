@@ -1,0 +1,1 @@
+export function f(lines: string[], out: Report[]) { out.push({ lines: [...lines] }); }

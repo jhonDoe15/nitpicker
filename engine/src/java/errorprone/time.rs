@@ -17,7 +17,7 @@ const UNITS: [&str; 7] = ["NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECOND
 /// Another method of the same name that takes just the wanted type and gives the same result.
 fn has_overload(context: &Context, call: Node, declaring: &ClassInfo, called: &Method, wanted: &str) -> bool {
     let index = context.resolver.index;
-    let around = ancestor(call, &["method_declaration"]).and_then(|method| declared_method(context, method));
+    let around = ancestor(call, &["method_declaration", "constructor_declaration"]).and_then(|method| declared_method(context, method));
     let mut classes = vec![declaring.name.clone()];
     classes.extend(super::hierarchy::closure(index, &declaring.name));
     classes.iter().filter_map(|class| index.get(class)).any(|class| {
@@ -145,8 +145,9 @@ fn unwrapped<'t>(context: &Context, arg: Node<'t>, name: &str) -> Option<Node<'t
     conversion.then(|| arg.child_by_field_name("arguments")?.named_child(0))?
 }
 
+/// Calls, `this(...)` and `super(...)` among them.
 pub fn prefer_java_time_overload(context: &Context, node: Node) {
-    if node.kind() != "method_invocation" {
+    if !matches!(node.kind(), "method_invocation" | "explicit_constructor_invocation") {
         return;
     }
     let Some(list) = node.child_by_field_name("arguments") else { return };
@@ -154,7 +155,8 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
     if arguments.is_empty() || arguments.len() > 2 {
         return;
     }
-    let Some(resolved) = context.resolver.resolve_call(node) else { return };
+    let resolved = if node.kind() == "method_invocation" { context.resolver.resolve_call(node) } else { context.resolver.resolve_delegation(node) };
+    let Some(resolved) = resolved else { return };
     let index = context.resolver.index;
     let method = &resolved.method;
     let Some(declaring) = index.get(&resolved.declaring) else { return };
@@ -167,7 +169,8 @@ pub fn prefer_java_time_overload(context: &Context, node: Node) {
     if single && matches!(first.as_str(), "int" | "long" | "double") {
         for (wanted, short) in [(DURATION, "Duration"), (INSTANT, "Instant")] {
             if overload(wanted) {
-                let end = node.child_by_field_name("name").map_or(list.start_byte(), |name| name.end_byte());
+                let name = node.child_by_field_name("name").or_else(|| node.child_by_field_name("constructor"));
+                let end = name.map_or(list.start_byte(), |name| name.end_byte());
                 let select = &context.file.text[node.start_byte()..end];
                 let message = format!(
                     "If the numeric primitive ({}) represents a {short}, please call {}({short}) instead.",

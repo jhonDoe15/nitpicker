@@ -2,10 +2,19 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
-import { projectFilesUnder as untypedProjectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import {
+  projectFilesUnder as untypedProjectFilesUnder,
+  projectFilesUnderEach,
+} from '../../../../shared/project-files/project-files.mts';
 import { codeExtensionNames } from '../layout.mts';
 import { workspacePaths } from './workspace/entries.mts';
+import { sharedWithin } from './inputs/shared-inputs.mts';
 import { relevantSiblingFiles } from './workspace/sibling-imports.mts';
+import {
+  type EngineSiblingRequest,
+  engineSiblingFiles,
+} from './workspace/sibling-engine/sibling-engine.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import type { PackageEntry, PackagesInfo, ProgramLayout } from './workspace/workspace-types.mts';
 import {
   TROUBLESHOOTING_ANCHORS,
@@ -88,14 +97,10 @@ export function codeFilesUnder(
   projectRoot: string,
 ): string[] {
   const walked = { layout, projectRoot };
-  return directories
-    .flatMap((dir) => [
-      ...projectFilesUnder(dir, {
-        includeIgnored: true,
-        skipDirectory: (absolute, entry) => isSkippedDirectory(absolute, entry, walked),
-      }),
-    ])
-    .filter((file) => isCodeFile(file));
+  return projectFilesUnderEach(directories, {
+    includeIgnored: true,
+    skipDirectory: (absolute, entry) => isSkippedDirectory(absolute, entry, walked),
+  }).filter((file) => isCodeFile(file));
 }
 
 function isInside(root: string, target: string): boolean {
@@ -160,11 +165,26 @@ function compilerOptions({
   };
 }
 
+function siblingFilesOf(request: EngineSiblingRequest): string[] {
+  const { projectRoot, roots, packages, excludedGlobs, options, environment } = request;
+  return (
+    engineSiblingFiles(request) ??
+    relevantSiblingFiles({
+      projectRoot,
+      files: codeFilesUnder(roots, { excludedGlobs }, projectRoot),
+      packages,
+      options,
+      environment,
+    })
+  );
+}
+
 export type ProgramRequest = {
   projectRoot: string;
   configPath: string;
   packagesInfo: PackagesInfo;
   layout: ProgramLayout;
+  environment?: Environment | undefined;
 };
 
 const reusablePrograms = new Map<string, TypeScript.Program>();
@@ -183,34 +203,43 @@ export type ProgramInputs = {
   readonly rootNames: readonly string[];
 };
 
-export function projectProgramInputs({
+function builtProgramInputs({
   projectRoot,
   configPath,
   packagesInfo,
   layout,
+  environment,
 }: ProgramRequest): ProgramInputs {
   const parsed = parseConfig(configPath, projectRoot);
   const options = compilerOptions({ parsed, packages: packagesInfo.packages, projectRoot, layout });
   const siblings = packagesInfo.packages.filter(
     ({ dir }) => dir !== projectRoot && !projectRoot.startsWith(`${dir}${path.sep}`),
   );
-  const siblingFiles = codeFilesUnder(
-    siblings.map(({ dir }) => dir),
-    layout,
-    projectRoot,
-  );
   const rootNames = new Set([
     ...parsed.fileNames,
     ...rootConfigsAndScripts(projectRoot, layout),
-    ...relevantSiblingFiles({
+    ...siblingFilesOf({
       projectRoot,
-      files: siblingFiles,
+      roots: siblings.map(({ dir }) => dir),
       packages: packagesInfo.packages,
+      excludedGlobs: layout.excludedGlobs,
       options,
+      environment: environment ?? {},
     }),
   ]);
   return { parsed, options, rootNames: [...rootNames] };
 }
+
+export const projectProgramInputs: (request: ProgramRequest) => ProgramInputs = sharedWithin(
+  builtProgramInputs,
+  ({ projectRoot, configPath, packagesInfo, layout, environment }) => [
+    projectRoot,
+    configPath,
+    packagesInfo,
+    layout,
+    environment,
+  ],
+);
 
 function builtProgram(request: ProgramRequest): TypeScript.Program {
   const { options, rootNames } = projectProgramInputs(request);

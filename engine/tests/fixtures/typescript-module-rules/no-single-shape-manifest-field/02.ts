@@ -1,0 +1,1 @@
+function f(pkg, n) { const { bundleDependencies } = pkg; return bundleDependencies.includes(n); }

@@ -1,0 +1,1 @@
+const settings = { ...defaults, ...options };

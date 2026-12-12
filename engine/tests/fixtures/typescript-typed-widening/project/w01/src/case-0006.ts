@@ -1,0 +1,1 @@
+const handlers: Record<string, Handler> = { [name]: startHandler };

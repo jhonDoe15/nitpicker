@@ -1,0 +1,1 @@
+for (const item of [...items]) { items.splice(0, 1); }

@@ -1,0 +1,1 @@
+export const set = Bun.env.API_URL !== undefined;

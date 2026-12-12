@@ -19,6 +19,7 @@ import {
   withoutEngineReports,
 } from '../builds/rulesets/engine/pmd-engine.mts';
 import { jdkHome } from './programs/jdk-home.mts';
+import { customRulesOnEngine } from '../builds/custom-rules/custom-rules-engine.mts';
 
 export { javaFiles } from './lint/java-files.mts';
 export { runSpotbugs } from './security/spotbugs-run.mts';
@@ -138,6 +139,25 @@ function pmdArguments(files: { report: string; rulesets: string[]; aux: string; 
   ];
 }
 
+function runCustomRules(options: PmdOptions, linted: readonly string[], aux: string): void {
+  if (options.environment !== undefined) {
+    customRulesOnEngine(
+      {
+        reportDir: options.reportDir,
+        sources: linted,
+        auxClasspath: aux,
+        javaHome: jdkHome(options.environment),
+      },
+      options.environment,
+    );
+  }
+}
+
+function writeNothingFound(reportDir: string, report: string): void {
+  writeFileSync(report, EMPTY_SARIF);
+  writeFileSync(path.join(reportDir, PMD_LOG), '');
+}
+
 export function runPmd(options: PmdOptions): void {
   const { module, reportDir, tools, classpaths, configs, spawn, timeoutMs } = options;
   const report = path.join(reportDir, 'pmd.sarif');
@@ -152,10 +172,10 @@ export function runPmd(options: PmdOptions): void {
     return;
   }
   const aux = writeAuxClasspath({ module, reportDir, classpaths });
+  runCustomRules(options, linted, aux);
   const rulesets = rulesetsToRun(options, { aux, dirs: linted });
   if (rulesets.length === 0) {
-    writeFileSync(report, EMPTY_SARIF);
-    writeFileSync(path.join(reportDir, PMD_LOG), '');
+    writeNothingFound(reportDir, report);
     return;
   }
   const result = runJava({

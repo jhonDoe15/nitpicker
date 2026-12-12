@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fixReport, useFixProject } from '../../../../core/fix/test-support/fix-project.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const enabled = process.env['NITPICKER_PYTHON_E2E'] === '1';
 const { fix } = useFixProject();

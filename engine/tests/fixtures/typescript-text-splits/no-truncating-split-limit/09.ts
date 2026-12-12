@@ -1,0 +1,1 @@
+const parts = text.split(":", limit); const last = parts[1];

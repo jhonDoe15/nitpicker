@@ -1,3 +1,7 @@
+import {
+  MEMBER_CYCLE_RULE,
+  SKIPPED_SUPER_RULE,
+} from '../../../../../catalog/rules/review-rule-names.mts';
 import type {
   ClassFact,
   FunctionFact,
@@ -13,10 +17,6 @@ import {
   cycleText as untypedCycleText,
   memberCycles as untypedMemberCycles,
 } from '../../../../../../../shared/rules/generated-members/member-cycles.mts';
-import {
-  MEMBER_CYCLE_RULE,
-  SKIPPED_SUPER_RULE,
-} from '../../../../../messages/generated-members/rule-names.mts';
 import {
   type ClassEntry,
   type ClassIndex,

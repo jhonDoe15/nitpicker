@@ -1,0 +1,1 @@
+export function a(text: string) { const value: unknown = JSON.parse(text); return value; }

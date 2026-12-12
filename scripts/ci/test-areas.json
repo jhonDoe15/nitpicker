@@ -33,8 +33,10 @@
         ".pre-commit-hooks.yaml",
         "scripts/errorprone-skip/skip-compare.mts",
         "scripts/gen-overlap-probe.mts",
+        "scripts/knip-plugins/write-plugin-table.mts",
         "scripts/record-eslint-reports.mts",
         "scripts/rule-cost/**",
+        "scripts/rule-plugins/**",
         "scripts/shard-weights/**",
         "evals/flow-model/census/run.mts"
       ],
@@ -62,6 +64,13 @@
   ],
   "computedImports": [
     {
+      "file": "core/diff/execution/processes/hosted-requests.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(script).href)"],
+      "loads": ["languages/typescript/adapters/*-runner.mts"],
+      "reason": "Request loop of the analyzer host child process: loads the analyzer runner script host-pool passes and calls its hostedRun export (the light TypeScript runners)."
+    },
+    {
       "file": "core/diff/tests/analysis/quality-areas/analyzer-catalog.test.mts",
       "kind": "repo-files",
       "calls": ["import(qualityConfigPath)"],
@@ -83,12 +92,28 @@
       "reason": "Child-process script text that loads the task URLs maven-module.mts builds from modules next to it."
     },
     {
+      "file": "languages/typescript/adapters/dependency-graph/cruiser-hooks/cruiser-hooks.test.mts",
+      "kind": "package",
+      "calls": ["import(result.url)"],
+      "reason": "Loads the installed typescript package through the data URL the loader hook answers with."
+    },
+    {
       "file": "languages/typescript/adapters/dependency-graph/engine-extract/engine-dependencies.test.mts",
       "kind": "package",
       "calls": [
         "import(new URL('helpers.mjs', EXTRACT).href)",
         "import(new URL('acorn/extract.mjs', EXTRACT).href)",
         "import(new URL('tsc/extract.mjs', EXTRACT).href)"
+      ],
+      "reason": "Loads extract modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-extract/transpile/transpile-profile.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('tsc/extract.mjs', EXTRACT).href)",
+        "import(new URL('acorn/extract.mjs', EXTRACT).href)",
+        "import(new URL('helpers.mjs', EXTRACT).href)"
       ],
       "reason": "Loads extract modules of the installed dependency-cruiser package."
     },
@@ -112,6 +137,26 @@
         "import(new URL('extract/resolve/resolve.mjs', CRUISER).href)"
       ],
       "reason": "Loads resolve modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-modules/module-walk.test.mts",
+      "kind": "package",
+      "calls": ["import(new URL(relative, CRUISER).href)"],
+      "reason": "Loads modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-rules/analyze-modules.test.mts",
+      "kind": "package",
+      "calls": ["import(new URL(relative, CRUISER).href)"],
+      "reason": "Loads modules of the installed dependency-cruiser package."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/engine-sources/gather-sources.test.mts",
+      "kind": "package",
+      "calls": [
+        "import(new URL('../extract/gather-initial-sources.mjs', import.meta.resolve('dependency-cruiser')).href )"
+      ],
+      "reason": "Loads the source gathering module of the installed dependency-cruiser package."
     },
     {
       "file": "languages/typescript/adapters/eslint-wrapper.config.mts",
@@ -157,11 +202,21 @@
       "reason": "Loads a temporary install of rule-listing.mts and its import closure."
     },
     {
-      "file": "languages/typescript/adapters/oxlint/run/engine-pass.mts",
+      "file": "languages/typescript/adapters/oxlint/run/requests/engine-requests.mts",
       "kind": "repo-files",
       "calls": ["import(checkoutModuleUrl(new URL(REQUESTS_MODULE, import.meta.url)).href)"],
       "loads": ["languages/typescript/preset/eslint-plugin/engine/engine-requests.m?s"],
       "reason": "Loads REQUESTS_MODULE, the engine requests of the preset ESLint plugin."
+    },
+    {
+      "file": "languages/typescript/adapters/oxlint/stage/shipped-policy-bridge.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(path.join(PACKAGE_ROOT, policy))"],
+      "loads": [
+        "languages/typescript/preset/defaults/eslint.config.mts",
+        "languages/typescript/preset/eslint-config/policies/*.config.mts"
+      ],
+      "reason": "Loads each shipped ESLint policy config (SHIPPED_POLICIES) to compare its plugins with the bridged ones."
     },
     {
       "file": "languages/typescript/adapters/quality-areas/knip/knip-reporter.mts",
@@ -373,6 +428,13 @@
       "reason": "Loads a preset config by a path relative to languages/typescript/preset."
     },
     {
+      "file": "languages/typescript/preset/head-policy/test-support/import-modules.mts",
+      "kind": "repo-files",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "loads": ["languages/typescript/**", "!**/*.test.*"],
+      "reason": "Child-process script of import-time-policy.test.mts: imports each shipped TypeScript module the test lists on stdin to check that none reads the policy at import time."
+    },
+    {
       "file": "languages/typescript/preset/project-configs/config-module.mts",
       "kind": "project-files",
       "calls": ["import(pathToFileURL(process.argv[1]).href)"],
@@ -517,6 +579,18 @@
       "reason": "Code under test held in a string literal; the test runs no import."
     },
     {
+      "file": "scripts/knip-plugins/plugin-table.mts",
+      "kind": "package",
+      "calls": ["import(pluginsModule)"],
+      "reason": "Loads the plugin index of the installed knip package."
+    },
+    {
+      "file": "scripts/knip-plugins/script-table.mts",
+      "kind": "package",
+      "calls": ["import(pluginsModule)"],
+      "reason": "Loads the plugin index of the installed knip package."
+    },
+    {
       "file": "scripts/reference/gen-rules.mjs",
       "kind": "repo-files",
       "calls": ["import(pathToFileURL(opened).href)"],
@@ -545,6 +619,69 @@
         "import (a published package or library counts its own tests as callers, so it is not judged)"
       ],
       "reason": "Prose in a rule description string, not a call."
+    },
+    {
+      "file": "languages/typescript/preset/test-environment/vite/read-environment.test.mts",
+      "kind": "project-files",
+      "calls": ["import(pathToFileURL(file).href)"],
+      "reason": "Source of a stand-in vite package held in a string; it loads the temporary Vite config the test writes."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/graph-entry/cruiser-source.mts",
+      "kind": "package",
+      "calls": ["import(hookedUrl(root, relative))"],
+      "reason": "Loads modules of the installed dependency-cruiser package by their path inside it."
+    },
+    {
+      "file": "languages/typescript/adapters/dependency-graph/project-dependency-graph.test.mts",
+      "kind": "repo-files",
+      "calls": ["import(workerData.module)"],
+      "loads": ["languages/typescript/adapters/dependency-graph/project-dependency-graph.mts"],
+      "reason": "Source of a worker thread held in a string; it loads the module under test by the URL the test hands it."
+    },
+    {
+      "file": "languages/typescript/fix/eslint-loop/fix-loop.mts",
+      "kind": "package",
+      "calls": ["require(path.join(root, 'lib', 'linter', 'source-code-fixer.js'))"],
+      "reason": "Loads the source code fixer of the installed eslint package."
+    }
+  ],
+  "languageGates": [
+    {
+      "language": "languages/java/",
+      "suites": ["java", "kotlin"],
+      "edges": [
+        { "from": "core/languages/language-table.mts", "to": "languages/java/entry.mts" },
+        {
+          "from": "core/diff/execution/test-support/in-process-analyzers.mts",
+          "to": "languages/java/adapters/java-runner.mts"
+        }
+      ],
+      "reason": "Core loads the Java entry only when a java or kotlin project runs (core/languages/language-table.mts), and the in-process runner runs the Java runner only for a Java analyzer's task. A test of another suite that loads Java itself imports a file under languages/java/ and so keeps these edges."
+    },
+    {
+      "language": "languages/python/",
+      "suites": ["python"],
+      "edges": [
+        { "from": "core/languages/language-table.mts", "to": "languages/python/entry.mts" },
+        {
+          "from": "core/diff/execution/test-support/in-process-analyzers.mts",
+          "to": "languages/python/adapters/python-runner.mts"
+        }
+      ],
+      "reason": "Core loads the Python entry only when a python project runs (core/languages/language-table.mts), and the in-process runner runs the Python runner only for a Python analyzer's task."
+    },
+    {
+      "language": "languages/go/",
+      "suites": ["go"],
+      "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/go/entry.mts" }],
+      "reason": "Core loads the Go entry only when a go project runs (core/languages/language-table.mts)."
+    },
+    {
+      "language": "languages/rust/",
+      "suites": ["rust"],
+      "edges": [{ "from": "core/languages/language-table.mts", "to": "languages/rust/entry.mts" }],
+      "reason": "Core loads the Rust entry only when a rust project runs (core/languages/language-table.mts)."
     }
   ]
 }

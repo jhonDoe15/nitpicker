@@ -1,0 +1,1 @@
+async function f(ids) { for (const id of ids) { const a = await prisma.user.findMany({ where: { id } }); const b = await prisma.order.findMany({ where: { id } }); } }

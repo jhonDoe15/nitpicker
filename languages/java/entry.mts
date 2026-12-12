@@ -1,0 +1,47 @@
+import type { LanguageEntry } from '../../core/languages/language-entry.mts';
+import { analyzersOf } from '../../shared/values/analyzers.mts';
+import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import { textsOf } from '../../shared/values/readers.mts';
+import { GRADLE_PRESETS } from './catalog/gradle-presets.mts';
+import { configuredRunnerAnalyzer, type StyleFiles } from './adapters/configured-analyzer.mts';
+import { javaHeadFacts } from './adapters/facts/head-facts.mts';
+import { createJavaAnalyzer } from './adapters/java-analyzer.mts';
+import { kotlinStyleFiles } from './adapters/kotlin/kotlin-tools.mts';
+import { callUntyped } from './adapters/typed/java-values.mts';
+import { fixJvm } from './fix/jvm-fix.mts';
+import { errorProneRecipes } from './fix/errorprone/recipes/error-prone-recipes.mts';
+import { JVM_RECIPES } from './fix/recipes/jvm-recipes.mts';
+import {
+  MEASURED_JAVA_CONVENTIONS,
+  MEASURED_KOTLIN_CONVENTIONS,
+} from './conventions/measured-conventions.mts';
+import { javaProjectStyle } from './conventions/java-project-style.mts';
+import { kotlinStyle } from './conventions/kotlin-style.mts';
+import { jvmNotices } from './adapters/notices/jvm-notices.mts';
+
+const KOTLIN = 'kotlin';
+const JAVA_CONVENTIONS = { definitions: MEASURED_JAVA_CONVENTIONS, styles: [javaProjectStyle] };
+const KOTLIN_CONVENTIONS = {
+  definitions: [...MEASURED_JAVA_CONVENTIONS, ...MEASURED_KOTLIN_CONVENTIONS],
+  styles: [javaProjectStyle, kotlinStyle],
+};
+
+function styleFilesOf(config: NitpickerConfig): StyleFiles | undefined {
+  return config.preset === KOTLIN
+    ? (policyRoot) => textsOf(callUntyped(kotlinStyleFiles, config, policyRoot))
+    : undefined;
+}
+
+export const entry: LanguageEntry = {
+  analyzers: (config) => analyzersOf([createJavaAnalyzer({ kotlin: config.preset === KOTLIN })]),
+  configureAnalyzer: (analyzer, config) =>
+    configuredRunnerAnalyzer(analyzer, config, {
+      names: GRADLE_PRESETS,
+      styleFiles: () => styleFilesOf(config),
+    }),
+  fix: fixJvm,
+  headFacts: javaHeadFacts,
+  notices: jvmNotices,
+  recipes: [...JVM_RECIPES, ...errorProneRecipes(new Map())],
+  conventions: (preset) => (preset === KOTLIN ? KOTLIN_CONVENTIONS : JAVA_CONVENTIONS),
+};

@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { codeFilesUnder, walkRules } from '../program.mts';
-import { publicEntryGlobs } from '../workspace/entries.mts';
+import { publicEntryGlobs, publicEntryGlobsUnder } from '../workspace/entries.mts';
 import type { PackagesInfo, ProgramLayout } from '../workspace/workspace-types.mts';
 import { entriesOf, keyOf } from './knip-report.mts';
 import type { KnipItem, KnipReport } from './typed/knip-types.mts';
 import { layoutProductionMatcher } from './production-config.mts';
+import { literalPrefix } from '../../../../../shared/paths/glob.mts';
 import { type ProductionLayout, globMatcher, toPosix } from './typed/layout-views.mts';
 import { exportLineOf, lazily, projectModules } from './project-modules.mts';
 import { EVERYTHING, NAMED_EXPORTS, isCovered, reexportGraph } from './reexport-graph.mts';
@@ -56,8 +57,12 @@ type Graph = ReturnType<typeof reexportGraph>;
 type Project = ReturnType<typeof projectOf>;
 
 function filesMatching(files: readonly string[], globs: readonly string[]): string[] {
-  const matchers = globs.filter((glob) => !glob.startsWith('!')).map((glob) => globMatcher(glob));
-  return files.filter((file) => matchers.some((matcher) => matcher.test(file)));
+  const matchers = globs
+    .filter((glob) => !glob.startsWith('!'))
+    .map((glob) => ({ prefix: literalPrefix(glob), matcher: globMatcher(glob) }));
+  return files.filter((file) =>
+    matchers.some(({ prefix, matcher }) => file.startsWith(prefix) && matcher.test(file)),
+  );
 }
 
 function slotOf(file: string, name: string): string {
@@ -124,7 +129,7 @@ export function publicFilesOf({
 }): string[] {
   const manifestGlobs = packagesInfo.packages
     .filter(({ published }) => published)
-    .flatMap((entry) => publicEntryGlobs(entry, layout));
+    .flatMap((entry) => publicEntryGlobsUnder(entry, layout, projectRoot));
   const configured = (layout.entryPoints ?? []).map((glob) => path.join(projectRoot, glob));
   return filesMatching(files, [...configured, ...manifestGlobs].map(toPosix));
 }

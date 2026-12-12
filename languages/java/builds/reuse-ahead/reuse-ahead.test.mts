@@ -1,4 +1,4 @@
-import type { ChildProcess } from 'node:child_process';
+import { ChildProcess } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,10 +7,13 @@ import {
   jvmReuseAhead,
   launchReuseProcess,
   startReuseAhead,
+  stopReuseAhead,
   takeReuseAhead,
 } from './reuse-ahead.mts';
+import type { MavenModule } from '../../maven/typed/maven-values.mts';
 import { REQUEST_FILE, RESULT_FILE } from './reuse-files.mts';
 import { reuseRequest } from './reuse-request.mts';
+import { hasManySources, startMavenReuse } from './reuse-start.mts';
 import {
   createReuseProjects,
   JAVA_ROOT,
@@ -116,6 +119,88 @@ describe('reuse facts computed ahead in a child process', () => {
 
     expect(
       takeReuseAhead(reuseRequest(root, { projects: SINGLE_PROJECT, kotlin: true, policy: {} })),
+    ).toBeUndefined();
+  });
+
+  it('removes the folder of a child that already exited without killing it', () => {
+    stopReuseAhead();
+    const folders: string[] = [];
+    const exited = Object.assign(new ChildProcess(), { exitCode: 0 });
+    const kill = vi.spyOn(exited, 'kill');
+    startReuseAhead(requestFor(reuseProject()), (folder) => {
+      folders.push(folder);
+      return exited;
+    });
+
+    stopReuseAhead();
+
+    expect({ killed: kill.mock.calls.length, folder: existsSync(folders[0] ?? '') }).toEqual({
+      killed: 0,
+      folder: false,
+    });
+  });
+});
+
+describe('whether a run starts the reuse child', () => {
+  const projects = [
+    { sourceRoots: [JAVA_ROOT, 'src/missing'], kotlinSourceRoots: ['src/main/kotlin'] },
+  ];
+
+  it('counts the Java and Kotlin sources of every root up to the limit', () => {
+    const root = project({
+      [RULES_FILE]: RULES,
+      'src/main/kotlin/shop/Copy.kt': 'class Copy\n',
+      'src/main/kotlin/shop/notes.txt': 'not a source\n',
+    });
+
+    expect([1, 2, 3].map((enough) => hasManySources(root, projects, enough))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('leaves a small project to the in-process computation', () => {
+    expect(hasManySources(reuseProject(), SINGLE_PROJECT)).toBe(false);
+  });
+});
+
+function appModule(root: string): MavenModule {
+  return {
+    coordinates: 'shop:app:1',
+    packaging: 'jar',
+    basedir: path.join(root, 'app'),
+    buildDirectory: path.join(root, 'app/target'),
+    sourceRoots: [path.join(root, 'app', JAVA_ROOT)],
+  };
+}
+
+describe('starting the reuse child for a large project', () => {
+  it('starts it once the project has many sources and not before', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        `app/${JAVA_ROOT}/shop/Rules${String(index)}.java`,
+        RULES,
+      ]),
+    );
+    const root = project(files);
+    const module = appModule(root);
+    const projects = [{ qualifier: 'app', sourceRoots: [`app/${JAVA_ROOT}`], published: false }];
+    const request = reuseRequest(root, { projects, kotlin: false, policy: {} });
+
+    startMavenReuse(root, [module]);
+
+    expect(takeReuseAhead(request)).toEqual(computeReusePart(request));
+  });
+
+  it('does not start it for a small project', () => {
+    const root = project({ [`app/${RULES_FILE}`]: RULES });
+    const projects = [{ qualifier: 'app', sourceRoots: [`app/${JAVA_ROOT}`], published: false }];
+
+    startMavenReuse(root, [appModule(root)]);
+
+    expect(
+      takeReuseAhead(reuseRequest(root, { projects, kotlin: false, policy: {} })),
     ).toBeUndefined();
   });
 });

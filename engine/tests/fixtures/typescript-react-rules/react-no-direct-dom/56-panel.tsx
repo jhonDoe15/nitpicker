@@ -1,0 +1,1 @@
+function setup(el) { el.innerHTML = 'x'; } export const A = () => <div />;

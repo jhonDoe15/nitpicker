@@ -1,3 +1,4 @@
+import { SIMPLER_BOOLEAN_LOGIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import { ends, isBlockStatement, standsFree } from './kotlin-context.mts';
 import {
@@ -26,7 +27,6 @@ type Report = { rule: string; offset: number; subject: string; message: string }
 type Located = { found: Report; open: number; close: number };
 type Head = { start: number; open: number; close: number };
 
-const RULE = 'SimplerBooleanLogic';
 const IF_HEAD = /(?<![\w.])if\s*\(/g;
 const NEGATED_GROUP = /(?<![\w)\]!])!\s*\(/g;
 const GROUP = /\(/g;
@@ -47,14 +47,14 @@ const BRACKET_STEPS = new Map<string, number>([
 ]);
 
 const MESSAGES = {
-  [RULE]:
+  [SIMPLER_BOOLEAN_LOGIC]:
     'Write this boolean logic in its simpler exact form; the finding prints it. A Kotlin condition is a non-null `Boolean`, so each form keeps the value.',
 };
 
 function report(offset: number, form: string, swapped = false): Report {
   const note = swapped ? ', with the two branches swapped' : '';
   return {
-    rule: RULE,
+    rule: SIMPLER_BOOLEAN_LOGIC,
     offset,
     subject: form,
     message: `Write this boolean logic in its simpler exact form: \`${form}\`${note}.`,

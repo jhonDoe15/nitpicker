@@ -1,0 +1,1 @@
+import { Type } from '@sinclair/typebox'; const s = Type.Object({ a: Type.Unknown(), b: Type.Optional(Type.Any()) });

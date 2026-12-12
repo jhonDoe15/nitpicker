@@ -10,6 +10,7 @@ import { withHeadCheckoutFacts } from '../../../languages/typescript/preset/head
 import { describeConfigOverrides, readConfigFile } from '../../configuration/config.mts';
 import { baseConfigCoveringHead } from '../base-config/base-coverage.mts';
 import { configureAll, presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { presetReady } from '../../languages/language-table.mts';
 import { withBaseTestRunner as untypedWithBaseTestRunner } from '../../../languages/typescript/preset/diff/base-runner.mts';
 import { applyRunProfile, withoutTestRun } from '../../quick/profile.mts';
 import { withoutTroubleshooting } from '../../../shared/messages/troubleshooting.mts';
@@ -133,7 +134,7 @@ function configuredBaseSetup({
   snapshot: BaseSnapshot,
 ) => object {
   return ({ baseProjectRoot, analyzers }) => {
-    const baseConfig = readBaseConfig(baseProjectRoot, warn, overlay);
+    const baseConfig = readyBaseConfig(readBaseConfig(baseProjectRoot, warn, overlay), warn);
     const unchanged = JSON.stringify(baseConfig ?? {}) === JSON.stringify(headConfig);
     return baseConfig === undefined || unchanged
       ? {}
@@ -146,6 +147,19 @@ function configuredBaseSetup({
           analyzers,
         });
   };
+}
+
+function readyBaseConfig(
+  baseConfig: NitpickerConfig | undefined,
+  warn: Warn,
+): NitpickerConfig | undefined {
+  if (baseConfig === undefined || presetReady(baseConfig.preset)) {
+    return baseConfig;
+  }
+  warn(
+    `The base's ${CONFIG_FILE_NAME} names the ${String(baseConfig.preset)} preset, which this run does not load; the base is analysed with the head config.`,
+  );
+  return undefined;
 }
 
 function withoutTimeouts(config: NitpickerConfig): NitpickerConfig {

@@ -54,6 +54,14 @@ export function unreviewedIn(model: Model): ComputedImportAudit {
   return { unlisted, stale };
 }
 
+/** The gated edges of test-areas.json that are no import of the checkout, as `from -> to`. */
+export function staleGatesIn(model: Model): string[] {
+  return (model.areas.languageGates ?? [])
+    .flatMap((gate) => gate.edges)
+    .filter(({ from, to }) => model.graph.get(from)?.has(to) !== true)
+    .map(({ from, to }) => `${from} -> ${to}`);
+}
+
 /** The files that no test, rule or run-everything entry accounts for, in a model of the checkout. */
 export function unaccountedIn(model: Model): string[] {
   return model.repoFiles.filter(

@@ -1,3 +1,7 @@
+import {
+  REACTOR_BLOCK_WITHOUT_TIMEOUT,
+  UNBOUNDED_WAIT,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { EVIDENCE_CALLS } from '../../review-rules/blocking/blocking-catalog.mts';
 import { closingIndex } from '../kotlin-source.mts';
@@ -5,8 +9,6 @@ import type { Scanned } from '../typed/scan-shapes.mts';
 
 type Hit = { rule: string; offset: number };
 
-const REACTOR_RULE = 'ReactorBlockWithoutTimeout';
-const WAIT_RULE = 'UnboundedWait';
 const REACTOR = EVIDENCE_CALLS.find(({ names }) => names.includes('block')) ?? {
   names: [],
   imports: [],
@@ -55,9 +57,9 @@ const PUBLISHER_CHAIN =
   /\b(?:Mono|Flux)\b|bodyToMono|bodyToFlux|\.toMono\b|\.toFlux\b|\.retrieve\s*\(/;
 
 const MESSAGES = {
-  [REACTOR_RULE]:
+  [REACTOR_BLOCK_WITHOUT_TIMEOUT]:
     'Use a deadline: `mono.block(Duration.ofSeconds(30))`, and likewise `blockOptional(Duration)`, `blockFirst(Duration)` and `blockLast(Duration)`, or keep the code reactive and let the caller subscribe. This call waits for the publisher with no limit, so a publisher that never completes (a stuck connection, a lost signal) hangs this thread for good. An exception fits only code whose purpose is to wait for the publisher, such as the main function of a command.',
-  [WAIT_RULE]:
+  [UNBOUNDED_WAIT]:
     'Wait with a deadline: `future.get(30, TimeUnit.SECONDS)`, `future.orTimeout(30, TimeUnit.SECONDS).join()`, `latch.await(30, TimeUnit.SECONDS)` or `thread.join(30_000)`, and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. An exception fits only code whose purpose is to wait for the work to finish, such as the main function of a command or a shutdown that joins a thread it just stopped.',
 };
 
@@ -158,7 +160,7 @@ export function reactorBlocksWithoutTimeout(scanned: Scanned): Hit[] {
   );
   return [...code.matchAll(REACTOR_BLOCK)]
     .filter(({ index }) => isPublisher(code, index, publishers))
-    .map(({ index }) => ({ rule: REACTOR_RULE, offset: index }));
+    .map(({ index }) => ({ rule: REACTOR_BLOCK_WITHOUT_TIMEOUT, offset: index }));
 }
 
 export function unboundedWaits(scanned: Scanned): Hit[] {
@@ -166,7 +168,7 @@ export function unboundedWaits(scanned: Scanned): Hit[] {
   const offsets = [...heldWaits(code), ...chainedWaits(code)];
   return [...new Set(offsets)]
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: WAIT_RULE, offset }));
+    .map((offset) => ({ rule: UNBOUNDED_WAIT, offset }));
 }
 
 export const kotlinSourceRules = {

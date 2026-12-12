@@ -1,0 +1,1 @@
+const withExtra = [...items.map(f), extra];

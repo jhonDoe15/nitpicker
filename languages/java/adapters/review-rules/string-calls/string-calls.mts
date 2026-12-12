@@ -1,3 +1,8 @@
+import {
+  PATTERN_TRANSLATION_RULE,
+  EXPANDING_REPLACEMENT_RULE,
+  UNESCAPED_HTML_RULE,
+} from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTexts } from '../java-sources.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
@@ -10,16 +15,6 @@ import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { findUnescapedMarkup } from './html/markup.mts';
 import { findExpandingReplacements } from './replacements/replacements.mts';
 import { findTranslations } from './translation/chains.mts';
-
-export const PATTERN_TRANSLATION_RULE = 'PatternTranslation';
-export const EXPANDING_REPLACEMENT_RULE = 'ExpandingReplacement';
-export const UNESCAPED_HTML_RULE = 'UnescapedHtmlValue';
-const STRING_CALL_RULES = [
-  PATTERN_TRANSLATION_RULE,
-  EXPANDING_REPLACEMENT_RULE,
-  UNESCAPED_HTML_RULE,
-];
-export const STRING_CALL_EXCEPTION_RULES = STRING_CALL_RULES.map((rule) => `pmd/${rule}`);
 
 function translationMessage({ kind, root }: { kind: string; root: string }): string {
   const target = kind === 'like' ? 'a SQL `LIKE` pattern' : 'a regular expression';

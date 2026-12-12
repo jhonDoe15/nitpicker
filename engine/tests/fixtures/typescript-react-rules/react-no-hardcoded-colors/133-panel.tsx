@@ -1,0 +1,1 @@
+const classes = 'hover:text-[#fff]';

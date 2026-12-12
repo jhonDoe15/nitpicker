@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const find = registry.getElementById("a"); return <div />; }

@@ -1,0 +1,1 @@
+export function Panel({ on }) { return <div style={on ? { width: 1 } : { width: 2 }} />; }

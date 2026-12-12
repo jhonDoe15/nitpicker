@@ -1,0 +1,1 @@
+function merge(target: Rec, source: Rec) { Object.keys(source).forEach((key) => { target[key] = merge(target[key], source[key]); }); }

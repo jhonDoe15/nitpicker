@@ -1,0 +1,13 @@
+id: domain-does-not-import-web
+language: java
+message: 'Domain code imports $NAME from the web layer; depend the other way round.'
+files:
+  include: ['**/domain/**']
+match:
+  pattern: import $NAME;
+  regex: ^import\s+(static\s+)?com\.example\.shop\.web\.
+examples:
+  invalid:
+    - "package com.example.shop.domain;\n/*^*/import com.example.shop.web.OrderController;\nclass Order {}"
+  valid:
+    - "package com.example.shop.domain;\nimport com.example.shop.domain.money.Money;\nclass Order {}"

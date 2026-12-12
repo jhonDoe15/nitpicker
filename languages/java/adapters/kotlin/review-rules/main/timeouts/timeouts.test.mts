@@ -1,8 +1,12 @@
+import {
+  REVIEW_TOOL,
+  TIMEOUT_RULE,
+} from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { file, testFile } from '../../test-support/loose-facts.mts';
-import { TIMEOUT_RULE, timeoutFindings } from './timeouts.mts';
+import { timeoutFindings } from './timeouts.mts';
 
 const COROUTINES_IMPORT = { path: 'kotlinx.coroutines.withTimeout', all: false };
 const STAR_IMPORT = { path: 'kotlinx.coroutines', all: true };
@@ -72,7 +76,7 @@ describe('Future.get timeouts in Kotlin', () => {
     const findings = findingsFor([get()]);
 
     expect(summary(findings)).toEqual([`${TIMEOUT_RULE} Orders.charge:get:future 4`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(findings[0]?.message).toBe(
       'future.get(timeout, unit) stops waiting for the future, not for its task: the TimeoutException handler ' +
         'neither cancels this future with cancel(true) nor rethrows, so the task keeps running and a retry ' +

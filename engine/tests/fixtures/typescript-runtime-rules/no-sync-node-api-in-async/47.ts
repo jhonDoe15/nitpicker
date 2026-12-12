@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; export class Store { async load(path) { return readFileSync("a.txt"); } }

@@ -1,0 +1,1 @@
+async function run(other) { const client = await other.helper(); await work(); client.release(); }

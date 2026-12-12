@@ -121,6 +121,9 @@ jobs:
       # The Python sample builds its own environment with uv from its development dependencies.
       - run: pip install -c .github/python-e2e-constraints.txt uv
       - run: npm ci
+      # The PMD ruleset load check starts `<JAVA_HOME>/bin/java` without an extension; on Windows the system must
+      # find java.exe for it.
+      - run: npx vitest run --config vitest.config.mts languages/java/builds/rulesets/engine/pmd-load-check.test.mts
       # Each sample's reports folder (report.txt, findings.json, tool-errors.json, and the coverage report each
       # TypeScript run read, under coverage-evidence/) goes into the artifact too.
       - name: Sample projects

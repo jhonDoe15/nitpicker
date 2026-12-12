@@ -1,0 +1,1 @@
+async function f(db, id) { const a = await db.select().from(users).for("update"); const b = await db.select().from(orders); }

@@ -1,0 +1,1 @@
+const lookup = Object.create(null); export function put(k) { lookup[k] = 1; }

@@ -1,0 +1,1 @@
+export function f(rows: string[]) { for (const row of rows) { const url = new URL("https://example.com"); url.hash = row; console.log(url.href); } }

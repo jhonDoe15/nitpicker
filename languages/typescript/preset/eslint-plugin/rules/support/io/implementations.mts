@@ -21,7 +21,6 @@ export type ImplementationState = {
 };
 
 const indexes = new WeakMap<TypeScript.Program, ImplementationIndex>();
-const layout = readLayout();
 const TEST_PATH =
   /(?:^|\/)(?:test|tests|__tests__|__mocks__|test-support|e2e|fixtures|__fixtures__)\/|\.(?:test|spec)\.[^/]+$/u;
 
@@ -150,7 +149,7 @@ function implementedTypes(node: TypeScript.Node): ImplementedType[] {
 
 export function isTestSourceIn(directory: string, fileName: string): boolean {
   const relative = path.relative(directory, fileName).replaceAll('\\', '/');
-  return TEST_PATH.test(relative) || layout.isTestFile(relative);
+  return TEST_PATH.test(relative) || readLayout().isTestFile(relative);
 }
 
 function isTestSource(program: TypeScript.Program, fileName: string): boolean {

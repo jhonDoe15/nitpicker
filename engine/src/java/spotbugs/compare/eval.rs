@@ -1,5 +1,5 @@
 //! Expressions in the order javac evaluates them, each giving its value.
-use super::values::{BOOLEAN, Frame, Origin, Value, Walk};
+use super::values::{Frame, Origin, Value, Walk};
 use crate::engine::source::named_children;
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
@@ -8,12 +8,15 @@ use tree_sitter::Node;
 const STATEMENTS: &[&str] = &["block", "switch_block", "local_variable_declaration", "expression_statement", "return_statement", "throw_statement"];
 
 impl<'c, 'a> Walk<'c, 'a> {
-    fn kind_of(&self, node: Node) -> Option<Type> {
+    pub fn kind_of(&self, node: Node) -> Option<Type> {
         self.context.resolver.type_of(node)
     }
 
     pub fn eval(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
+        if matches!(node.kind(), "identifier" | "field_access" | "binary_expression") && context.resolver.constant_string(node).is_some() {
+            return (self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)), Some(Type::class(super::values::STRING)));
+        }
         match node.kind() {
             "parenthesized_expression" => match named_children(node).into_iter().find(|part| !part.kind().ends_with("comment")) {
                 Some(inner) => self.eval(inner),
@@ -28,12 +31,13 @@ impl<'c, 'a> Walk<'c, 'a> {
                 }
                 let upcast = match (&value.1, &target) {
                     (Some(Type::Class(from, _)), Some(Type::Class(to, _))) => from == to || context.resolver.index.is_subtype(from, to),
+                    (Some(Type::Array(_)), Some(Type::Class(to, _))) => super::pairs::ARRAY_SUPERS.contains(&to.as_str()),
                     _ => false,
                 };
                 if upcast { value } else { (value.0, target) }
             }
             "null_literal" => (self.fresh(Origin::Null), Some(Type::Null)),
-            "string_literal" => (self.fresh(Origin::Literal), self.kind_of(node)),
+            "string_literal" => (self.kinded(Origin::Literal, Some(super::kinds::Kind::Literal)), self.kind_of(node)),
             "this" => (0, self.kind_of(node)),
             "identifier" => self.name(node),
             "field_access" => self.field_access(node),
@@ -72,7 +76,11 @@ impl<'c, 'a> Walk<'c, 'a> {
                         _ => {}
                     }
                 }
-                self.plain(self.kind_of(node))
+                let created = self.context.resolver.resolve_constructor(node).and_then(|found| super::created(self.context, &found));
+                match created {
+                    Some(label) => (self.fresh(Origin::Call(label)), self.kind_of(node)),
+                    None => self.plain(self.kind_of(node)),
+                }
             }
             "switch_expression" => {
                 self.switch(node);
@@ -164,34 +172,6 @@ impl<'c, 'a> Walk<'c, 'a> {
         self.field(holder, &declaring, field, kind)
     }
 
-    fn call(&mut self, node: Node<'a>) -> Value {
-        let context = self.context;
-        let mut held = None;
-        if let Some(object) = node.child_by_field_name("object") {
-            let receiver = context.resolver.receiver(object);
-            if !matches!(object.kind(), "super" | "this") && !matches!(receiver, Some(Receiver::Static(_))) {
-                held = Some(self.eval(object));
-            }
-        }
-        let arguments: Vec<Node> = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-        let values: Vec<Value> = arguments.iter().map(|argument| self.eval(*argument)).collect();
-        let Some(found) = context.resolver.resolve_call(node) else { return self.plain(self.kind_of(node)) };
-        let boxing = found.declaring == BOOLEAN && found.method.name == "valueOf" && matches!(found.method.parameters.as_slice(), [Type::Primitive("boolean")]);
-        if let (true, Some(value)) = (boxing, values.first()) {
-            let inner = self.boxed(value.clone(), Some(&Type::Primitive("boolean")));
-            return (self.fresh(Origin::Boxed(inner.0)), Some(Type::class(BOOLEAN)));
-        }
-        let unboxing = found.declaring == BOOLEAN && found.method.name == "booleanValue";
-        if let (true, Some(object)) = (unboxing, held) {
-            return (self.fresh(Origin::Unboxed(object.0)), Some(Type::Primitive("boolean")));
-        }
-        let kind = Some(found.method.returns.clone());
-        match super::called(context, node, &found) {
-            Some(label) => (self.fresh(Origin::Call(label)), kind),
-            None => self.plain(kind),
-        }
-    }
-
     fn assign(&mut self, node: Node<'a>) -> Value {
         let context = self.context;
         let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return self.plain(None) };
@@ -248,8 +228,20 @@ impl<'c, 'a> Walk<'c, 'a> {
         let second = self.eval(alternative);
         self.merge(after);
         let literal = |walk: &Self, value: &Value| if walk.origins[value.0 as usize] == Origin::Literal { Some(Type::class("java.lang.Object")) } else { value.1.clone() };
-        let kind = super::merged(self.context, &literal(self, &first), &literal(self, &second));
-        if first.0 == second.0 { (first.0, kind) } else { self.plain(kind) }
+        if let Some(numeric) = super::pairs::numeric_conditional(&first.1, &second.1) {
+            return self.plain(Some(numeric));
+        }
+        let kind = match (&first.1, &second.1) {
+            (Some(Type::Class(one, _)), Some(Type::Class(two, _))) if (one == super::values::STRING) != (two == super::values::STRING) => {
+                super::pairs::common_superclass(self.context, one, two).map(|name| Type::class(&name))
+            }
+            _ => super::merged(self.context, &literal(self, &first), &literal(self, &second)),
+        };
+        if first.0 == second.0 {
+            return (first.0, kind);
+        }
+        let met = self.met(first.0, second.0);
+        (self.kinded(Origin::Plain, met), kind)
     }
 
     fn binary(&mut self, node: Node<'a>) -> Value {
@@ -269,29 +261,6 @@ impl<'c, 'a> Walk<'c, 'a> {
         self.plain(self.kind_of(node))
     }
 
-    /// A lambda body: its own method, whose first parameters are the locals it captures.
-    pub fn lambda(&mut self, node: Node<'a>) {
-        let saved = (std::mem::take(&mut self.env), self.frame);
-        self.frame = Frame::Lambda(0);
-        if let Some(parameters) = node.child_by_field_name("parameters") {
-            let names: Vec<Node> = if parameters.kind() == "identifier" { vec![parameters] } else { named_children(parameters) };
-            for parameter in names {
-                let name = if parameter.kind() == "identifier" { Some(parameter) } else { parameter.child_by_field_name("name") };
-                if let Some(name) = name {
-                    let kind = self.context.resolver.binding(name, self.context.text(name)).and_then(|bound| match bound {
-                        Binding::Local(kind) => kind,
-                        Binding::Field(..) => None,
-                    });
-                    let value = self.plain(kind.clone());
-                    self.declare(self.context.text(name), value, kind);
-                }
-            }
-        }
-        if let Some(body) = node.child_by_field_name("body") {
-            self.eval(body);
-        }
-        (self.env, self.frame) = saved;
-    }
 }
 
 fn parent_is_record(body: Node) -> bool {

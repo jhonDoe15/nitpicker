@@ -127,6 +127,14 @@ fn print_statement(node: &Term, texts: &[String]) -> String {
 }
 
 pub fn print(node: &Term) -> String {
-    let texts: Vec<String> = node.children.iter().map(print).collect();
+    print_with(node, &|_| None)
+}
+
+/// `printWith`: a node `text_of` gives text for is printed as that text.
+pub fn print_with(node: &Term, text_of: &dyn Fn(&Term) -> Option<String>) -> String {
+    if let Some(text) = text_of(node) {
+        return text;
+    }
+    let texts: Vec<String> = node.children.iter().map(|child| print_with(child, text_of)).collect();
     if is_statement(node) { print_statement(node, &texts) } else { print_expression(node, &texts) }
 }

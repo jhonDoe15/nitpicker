@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; new Promise((resolve, reject) => exec('make', (error, stdout, stderr) => { if (error || stderr) reject(new Error(stderr)); else resolve(stdout); }));

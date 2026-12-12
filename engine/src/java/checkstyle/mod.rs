@@ -79,18 +79,19 @@ fn run(file: &SourceFile, report: &mut Report) -> bool {
 pub use comments::javadoc_comments;
 
 pub fn dump(args: &[String]) {
-    let list = args
-        .iter()
-        .position(|arg| arg == "--files")
-        .map(|at| args[at + 1].clone())
-        .expect("--files");
-    let out = args
-        .iter()
-        .position(|arg| arg == "--out")
-        .map(|at| args[at + 1].clone())
-        .expect("--out");
+    let mut arguments = crate::cli::Args::new("checkstyle-javadoc-trees", args);
+    let (mut list, mut out) = (None, None);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--files" => list = Some(arguments.value("--files")),
+            "--out" => out = Some(arguments.value("--out")),
+            other => arguments.unknown(other),
+        }
+    }
+    let (list, out) = (arguments.required(list, "--files"), arguments.required(out, "--out"));
     let mut text = String::new();
-    for path in std::fs::read_to_string(list).expect("list").lines() {
+    for path in crate::cli::args::lines(&list) {
+        let path = path.as_str();
         let Some(source) = crate::engine::source::read_text(std::path::Path::new(path)) else {
             continue;
         };
@@ -106,7 +107,7 @@ pub fn dump(args: &[String]) {
             }
         }
     }
-    std::fs::write(out, text).expect("write");
+    crate::cli::args::write(&out, &text);
 }
 
 fn print(node: &javadoc::JNode, depth: usize, out: &mut String) {

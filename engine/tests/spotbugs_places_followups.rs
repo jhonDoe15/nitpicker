@@ -6,7 +6,7 @@ use std::process::Command;
 fn places_follow_the_stored_type_and_the_null_local() {
     let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs/places_followups");
     let out = std::env::temp_dir().join(format!("nitpicker-places-followups-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&case).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"]).arg(&case).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);

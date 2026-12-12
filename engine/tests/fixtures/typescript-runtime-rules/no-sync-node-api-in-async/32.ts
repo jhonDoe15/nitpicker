@@ -1,0 +1,1 @@
+const { readFileSync } = require("node:fs"); exports.load = async (path) => readFileSync(path);

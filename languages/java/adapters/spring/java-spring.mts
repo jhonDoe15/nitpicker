@@ -1,3 +1,11 @@
+import {
+  OPEN_IN_VIEW_RULE,
+  MISSING_ENABLE_RULE,
+  DATASOURCE_WITHOUT_TIMEOUT_RULE,
+  UNBOUND_PROPERTY_RULE,
+  UNTRIMMED_REQUEST_TEXT_RULE,
+  SPRING_TOOL,
+} from '../../catalog/rules/spring-rule-names.mts';
 import { exceptionRoute } from '../../../../shared/exceptions/rule-names.mts';
 import { occurrenceCounter } from '../../../../shared/rules/finding-parts.mts';
 import { readSpringDocuments, usesJpa } from './spring-config-files.mts';
@@ -38,25 +46,12 @@ type RouteInput = {
 
 const routeSentence: (input: RouteInput) => string | undefined = exceptionRoute;
 
-const SPRING_TOOL = 'spring';
 const DEFAULT_RESOURCE_ROOTS = ['src/main/resources'];
 const OPEN_IN_VIEW = 'spring.jpa.open-in-view';
-const OPEN_IN_VIEW_RULE = 'open-in-view';
 const OPEN_IN_VIEW_MESSAGE =
   'Set spring.jpa.open-in-view=false. Spring Boot enables open-in-view by default, which holds a database connection through view rendering and hides N+1 queries.';
 
 export { ENTRY_RULES };
-
-export const SPRING_CONFIG_RULES: string[] = [
-  OPEN_IN_VIEW_RULE,
-  'missing-enable',
-  'datasource-without-timeout',
-  'unbound-property',
-  'untrimmed-request-text',
-  ...ENTRY_RULES.map(({ rule }) => rule),
-];
-
-export const SPRING_CONFIG_RULE_IDS = SPRING_CONFIG_RULES.map((rule) => `${SPRING_TOOL}/${rule}`);
 
 function allowance(rule: string, path: string): string {
   return (
@@ -94,7 +89,7 @@ function unboundFindings(
     testSourceRoots: [...new Set(testSourceRoots)],
     resourceRoots: resources,
   });
-  return problemFindings('unbound-property', problems, occurrences);
+  return problemFindings(UNBOUND_PROPERTY_RULE, problems, occurrences);
 }
 
 export function readSpringConfigFindings(
@@ -107,12 +102,12 @@ export function readSpringConfigFindings(
   const occurrences: Occurrences = occurrenceCounter();
   return [
     ...problemFindings(
-      'missing-enable',
+      MISSING_ENABLE_RULE,
       springWiringProblems(projectRoot, sourceRoots, resources),
       occurrences,
     ),
     ...problemFindings(
-      'untrimmed-request-text',
+      UNTRIMMED_REQUEST_TEXT_RULE,
       untrimmedRequestTextProblems(projectRoot, sourceRoots),
       occurrences,
     ),
@@ -141,7 +136,7 @@ function documentFindings({
     ...(usesJpa(projectRoot, sourceRoots) ? openInViewFindings(documents, occurrences) : []),
     ...datasourceTimeoutSites(documents).map(({ document, entry }) =>
       buildFinding({
-        rule: 'datasource-without-timeout',
+        rule: DATASOURCE_WITHOUT_TIMEOUT_RULE,
         document,
         entry,
         key: relaxKey(entry.key),

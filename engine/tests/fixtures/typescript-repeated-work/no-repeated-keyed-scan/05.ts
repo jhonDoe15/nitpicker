@@ -1,0 +1,2 @@
+export function f(items: Item[], groups: Map<string, Item[]>) { for (const item of items) {
+  const g = groups.get(item.key) ?? []; if (g.some((x) => x.done)) continue; g.push(item); groups.set(item.key, g); } }

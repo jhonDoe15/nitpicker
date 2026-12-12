@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chainOf } from '../../../shared/traversal.mts';
-import { fieldOf, parseJson } from '../../../shared/values/readers.mts';
+import { fieldOf, parseJson, textOf } from '../../../shared/values/readers.mts';
 
 const PACKAGE_MANIFEST = 'package.json';
 
@@ -72,7 +72,7 @@ function isPathSpecifier(specifier: string): boolean {
 
 function packageName(specifier: string, importer: string): string {
   const parts = specifier.split('/');
-  const first = parts[0] ?? '';
+  const first = textOf(parts[0]);
   const name = first.startsWith('@') ? parts.slice(0, 2).join('/') : first;
   const scopedWithoutName = name.startsWith('@') && !name.includes('/');
   if (scopedWithoutName || name.startsWith('.') || /[\\%]/u.test(name)) {

@@ -1,0 +1,1 @@
+import { execa } from 'execa'; import { spawnSync } from 'node:child_process'; export async function run(o) { const local = analyze(o); const other = await fetchAll(o); return [...local, ...other]; }

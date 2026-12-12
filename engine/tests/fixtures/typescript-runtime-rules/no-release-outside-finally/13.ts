@@ -1,0 +1,1 @@
+function run() { const socket = net.connect(80); socket.write(data); socket.end(); }

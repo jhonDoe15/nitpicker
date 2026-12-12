@@ -1,5 +1,5 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { readHeadPolicy, type LibraryChoices } from '../../typed/policy-views.mts';
+import { perPolicyRule, type LibraryChoices } from '../../typed/policy-views.mts';
 import { unwrapped } from '../../security/security-values.mts';
 import { isObjectArgument } from '../argument-kinds.mts';
 import { expandsFully as untypedExpandsFully } from '../../../../../../../shared/traversal.mts';
@@ -96,4 +96,6 @@ export function noInterpolatedLogMessageRule(
   };
 }
 
-export const rule = noInterpolatedLogMessageRule(readHeadPolicy().libraries);
+export const rule = perPolicyRule(noInterpolatedLogMessageRule(undefined), (policy) =>
+  noInterpolatedLogMessageRule(policy.libraries),
+);

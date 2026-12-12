@@ -1,0 +1,1 @@
+createWriteStream(`log-${new Date().getTime()}.txt`);

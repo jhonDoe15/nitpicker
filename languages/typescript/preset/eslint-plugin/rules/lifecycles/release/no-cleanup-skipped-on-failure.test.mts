@@ -30,6 +30,11 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
     inClass('await Promise.all(this.items.map((item) => item.load()));'),
     inClass('await this.a.close(); this.b.close();', 'load'),
     inClass('await this.a.close(); await this.b.close();', 'start'),
+    inClass('this.a.close(); this.b.end();', '[Symbol.iterator]'),
+    inClass('this.a.close(); this.b.end();', '[Symbol[kind]]'),
+    inClass('this.a.close(); this.b.end();', '[Symbol[a.b]]'),
+    inClass('this.a.close(); this.b.end();', '[close]'),
+    inClass('this.a.close(); this.b.end();', '42'),
     inClass('const stop = async () => { await this.a.close(); }; await stop();'),
     {
       filename,
@@ -42,6 +47,11 @@ tester.run('no-cleanup-skipped-on-failure', rule, {
   ],
   invalid: [
     invalid(inClass, 'this.a.close(); this.b.end();', [{ messageId: 'sequential' }]),
+    ...['[Symbol.dispose]', '[Symbol.asyncDispose]', "'close'"].map((name) =>
+      invalid((body) => inClass(body, name), 'this.a.close(); this.b.end();', [
+        { messageId: 'sequential' },
+      ]),
+    ),
     invalid(inClass, 'if (this.a) await this.a.close(); if (this.b) await this.b.close();', [
       { messageId: 'sequential' },
     ]),

@@ -6,7 +6,7 @@ use super::fixes::Fix;
 use super::junit_tests::is_test_case;
 use super::annotation_args::annotation_value;
 use crate::engine::source::{children, named_children, parent, walk};
-use crate::java::javac::locals::{Found, Scopes, declaration};
+use crate::java::javac::locals::{Found, declaration};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -32,12 +32,12 @@ fn parameter_of<'t>(catch: Node<'t>) -> Option<Node<'t>> {
 
 fn variable_used(context: &Context, catch: Node, block: Node) -> bool {
     let Some(name) = parameter_of(catch).and_then(|parameter| parameter.child_by_field_name("name")) else { return true };
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
+    let scopes = context.scopes();
     let text = context.text(name);
     let mut found = false;
     walk(block, |node| {
         if !found && node.kind() == "identifier" && context.text(node) == text {
-            found = matches!(declaration(context.resolver, &scopes, node, text), Some(Found::Local(declared)) if declared.end_byte() == name.end_byte());
+            found = matches!(declaration(context.resolver, scopes, node, text), Some(Found::Local(declared)) if declared.end_byte() == name.end_byte());
         }
     });
     found

@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/jhonDoe15/nitpicker/blob/main/spec/engine-report.schema.json",
+  "title": "nitpicker-engine findings report",
+  "description": "What `nitpicker-engine java`, `nitpicker-engine typescript-lint` and `nitpicker-engine rust` write by default (`--format json`). `--format sarif` writes the same findings as SARIF 2.1.0; `--format legacy` writes the output from before schemaVersion 1, for one release.",
+  "type": "object",
+  "required": ["schemaVersion", "engine", "command", "findings", "handBacks"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Raised when a field changes meaning or goes away; new optional fields do not raise it."
+    },
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "nitpicker-engine" },
+        "version": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "command": { "enum": ["java", "typescript-lint", "rust"] },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/finding" }
+    },
+    "handBacks": {
+      "type": "array",
+      "description": "Files, or rules on files, the engine did not check: the caller runs another tool on them or reports them as not checked.",
+      "items": { "$ref": "#/definitions/handBack" }
+    },
+    "language": { "enum": ["java", "rust"], "description": "Java and Rust runs: the language of the run." },
+    "files": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: files read." },
+    "lines": { "type": "integer", "minimum": 0, "description": "Java and Rust runs: lines read." },
+    "functions": {
+      "type": "array",
+      "description": "Java and Rust runs: size and complexity of each method or fn.",
+      "items": { "type": "object" }
+    },
+    "duplicates": {
+      "type": "array",
+      "description": "Java and Rust runs with --duplicates: token duplicates.",
+      "items": { "type": "object" }
+    },
+    "callAudit": { "description": "Java runs with --audit-calls: the counts of the audit." }
+  },
+  "definitions": {
+    "position": { "type": "integer", "minimum": 0 },
+    "finding": {
+      "type": "object",
+      "required": ["file", "rule", "line", "column", "message"],
+      "properties": {
+        "file": { "type": "string", "description": "The path as the caller gave it (Java) or as the file list names it for reports (TypeScript)." },
+        "rule": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rule, check or pattern id (`list-rules`), `custom/<id>` for a custom rule. An id that starts with `_` is a note for the caller, not a finding (SARIF leaves it out)."
+        },
+        "line": { "$ref": "#/definitions/position", "description": "1-based; 0 when the finding is about the whole file." },
+        "column": { "$ref": "#/definitions/position", "description": "1-based; 0 when the finding is about the whole file." },
+        "endLine": { "$ref": "#/definitions/position", "description": "Present when the engine knows where the finding ends." },
+        "endColumn": { "$ref": "#/definitions/position", "description": "Present with endLine: the column just after the end." },
+        "message": { "type": "string" },
+        "data": {
+          "type": "object",
+          "description": "What one language or rule adds. Java: symbol, priority and arguments (SpotBugs), arguments (Error Prone class annotations). TypeScript: conditions, fix and suggestions (ESLint's units).",
+          "properties": {
+            "symbol": { "type": "string" },
+            "priority": { "type": "integer" },
+            "arguments": { "type": "array", "items": { "type": "string" } },
+            "conditions": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+            },
+            "fix": {},
+            "suggestions": { "type": "array" }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "dependencies": { "endLine": ["endColumn"], "endColumn": ["endLine"] }
+    },
+    "handBack": {
+      "type": "object",
+      "required": ["file", "rules", "reason"],
+      "properties": {
+        "file": { "type": "string" },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "The rules not checked on the file; `*` for every rule."
+        },
+        "reason": {
+          "enum": ["unparsed", "no-types", "not-answered"],
+          "description": "unparsed: the engine could not read or parse the file, or a rule failed on it. no-types: the rules need the compiler's types, which are not available for the file. not-answered: the engine leaves these rules on this file to the tool it replaces."
+        },
+        "detail": { "type": "string", "description": "What went wrong, when the engine knows." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,3 @@
+disallowed-methods = [
+    { path = "tree_sitter::Node::parent", reason = "walks down from the root on every call; use crate::engine::source::parent or the Up trait", replacement = "crate::engine::source::parent" },
+]

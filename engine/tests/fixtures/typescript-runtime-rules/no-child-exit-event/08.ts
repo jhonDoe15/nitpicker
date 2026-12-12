@@ -1,0 +1,1 @@
+import { spawn } from 'other'; export const run = () => { const child = spawn('x'); child.on('exit', (code) => resolve(code ?? 0)); };

@@ -5,8 +5,8 @@ use std::process::Command;
 type Row = (String, String, u64, u64, String);
 
 /// A library compiled with javac; the uses compile against its class files. Error Prone reports nothing in
-/// `lookahead/Ahead.java`, whose path a look-ahead pattern allows: the engine does not match such patterns and hands
-/// the file back.
+/// `lookahead/Ahead.java`, whose path a look-ahead pattern allows, and in `letters/Letters.java`, allowed by a `\p{Lu}`
+/// pattern: the engine matches the first and hands the second file back.
 #[test]
 fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-restricted");
@@ -23,13 +23,13 @@ fn restricted_api_reads_class_files_and_hands_back_what_it_cannot_tell() {
     assert!(Command::new(javac).arg("-d").arg(&classes).args(&library).env_remove("JAVA_TOOL_OPTIONS").status().expect("javac runs").success());
     let sources = base.join("sources");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-restricted-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&sources)
         .args(["--rules", "_ErrorProne", "--classpath"])
         .arg(&classes)
         .arg("--out")
         .arg(&out)
-        .env("NP_EP_ONLY", "RestrictedApi")
+        .arg("--errorprone-only").arg("RestrictedApi")
         .status()
         .expect("engine runs");
     let _ = std::fs::remove_dir_all(&classes);

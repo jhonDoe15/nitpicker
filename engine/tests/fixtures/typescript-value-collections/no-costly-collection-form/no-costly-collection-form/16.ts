@@ -1,0 +1,1 @@
+const rows = load(); for (const e of events) { rows.find((row, index) => matches(row, e, index)); }

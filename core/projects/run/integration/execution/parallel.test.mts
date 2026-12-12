@@ -9,6 +9,9 @@ import {
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { statusList } from '../../test-support/status-list.mts';
+import { loadLanguages } from '../../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { repository, run, runAsync } = useMonorepoFixtures();
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
@@ -68,6 +71,27 @@ describe('projects run at once', () => {
       'nitpicker failed in web: the project run stopped with exit 1 before it finished',
       'nitpicker failed in api: the project run stopped with exit 1 before it finished',
     ]);
+  });
+  it('runs each project in the built-in project worker', async () => {
+    const root = repository({
+      'nitpicker.config.json': JSON.stringify({ projects: ['web', 'api'] }),
+      'web/package.json': '{"name":"web","version":"1.0.0"}\n',
+      'web/nitpicker.config.json': '{ broken\n',
+      'api/package.json': '{"name":"api","version":"1.0.0"}\n',
+      'api/nitpicker.config.json': '{ broken\n',
+    });
+
+    const result = await runAsync(root, ['--jobs', '2'], { builtInAnalyzers: true });
+
+    expect(result.exitCode).toBe(2);
+    expect(statusList(result)).toEqual(['error', 'error']);
+    expect(result.err.split('\n').filter((line) => line.startsWith('nitpicker failed'))).toEqual(
+      ['web', 'api'].map(
+        (name) =>
+          `nitpicker failed in ${name}: nitpicker.config.json is not valid JSON: ` +
+          "Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+      ),
+    );
   });
   it('refuses a --jobs value that is not a whole number of projects', () => {
     const result = run(monorepo(), ['--jobs', '0']);

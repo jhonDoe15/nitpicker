@@ -1,12 +1,10 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_RECIPES } from '../fix/engine/all-recipes.mts';
 import { fixWorkingTree } from '../fix/run-fix.mts';
 import type { FixInvocation, FixOutcome } from '../fix/typed/fix-types.mts';
 import { runGit } from '../diff/git/repository/command.mts';
 import { outputRootFor } from '../diff/reporting/reporters.mts';
 
-export const FIX_RECIPES: unknown = ALL_RECIPES;
 import type { TextOutput } from '../cli-context.mts';
 import { fixAnalysis, type VerifyCli } from './fix/verify-analysis.mts';
 import { clearDryRunOutput, reportDryRun } from './fix/dry-run-report.mts';

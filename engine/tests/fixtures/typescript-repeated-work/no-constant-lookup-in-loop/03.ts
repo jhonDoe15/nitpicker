@@ -1,0 +1,1 @@
+export function f(els: HTMLElement[]) { for (const el of els) { el.id = "x"; console.log(document.getElementById("x")); } }

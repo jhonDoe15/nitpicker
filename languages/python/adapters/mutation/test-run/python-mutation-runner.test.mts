@@ -8,6 +8,7 @@ import {
 } from '../../execution/test-support/python-tools-project.mts';
 import type { IngestedFinding } from '../../../ingest/typed/ingest-types.mts';
 import { createToolContext } from '../../test-support/typed/tool-context.mts';
+import { spawnFakeToolsAsText } from '../../test-support/fake-toolchain.mts';
 import type { ToolContext } from '../../test-support/typed/tool-context.mts';
 import { MUTATION_FAILED_RULE, mutationFindings as untypedFindings } from '../python-mutation.mts';
 import { MUTATION_SKIPPED_RULE } from './python-mutation-runner.mts';
@@ -28,6 +29,7 @@ describe('running mutmut for the other test runners', () => {
       liveRoot: root,
       reportRoot: temporaryRoot(),
       settings: { testRunner },
+      spawn: spawnFakeToolsAsText,
     });
 
   it.each(['unittest', 'nose2'])(

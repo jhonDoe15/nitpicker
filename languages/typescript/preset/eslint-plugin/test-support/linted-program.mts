@@ -1,4 +1,4 @@
-import type { TSESTree } from '@typescript-eslint/utils';
+import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 import { Linter } from 'eslint';
 import * as parser from '@typescript-eslint/parser';
 
@@ -31,4 +31,15 @@ export function programOf(code: string): TSESTree.Program {
     return program;
   }
   throw new TypeError('The parser did not return a program.');
+}
+
+export function typedSourceCode(value: unknown): Readonly<TSESLint.SourceCode> {
+  if (!isTypedSourceCode(value)) {
+    throw new TypeError('Expected a typescript-eslint source code.');
+  }
+  return value;
+}
+
+function isTypedSourceCode(value: unknown): value is Readonly<TSESLint.SourceCode> {
+  return typeof value === 'object' && value instanceof Object && 'scopeManager' in value;
 }

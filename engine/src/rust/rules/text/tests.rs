@@ -1,0 +1,115 @@
+use super::byte_slice::UncheckedByteSlice;
+use super::pools::{IgnoredGlobalInit, SkippedPoolSettings};
+use crate::rust::rules::{lines, messages};
+
+const SLICES: &str = r#"
+struct Cursor { text: String, at: usize }
+fn after_prefix(line: &str, start: usize) -> &str {
+    &line[start..]
+}
+fn before(text: &str, i: usize) -> &str {
+    let at = text.find(':').unwrap_or(0);
+    &text[..at - 1]
+}
+fn word(text: &str, other: &str) -> &str {
+    let end = other.find(' ').unwrap_or(0);
+    &text[..end]
+}
+impl Cursor {
+    fn rest(&self) -> &str {
+        &self.text[self.at..]
+    }
+}
+fn fine(text: &str, name: &str) -> &str {
+    let at = text.find("::").unwrap_or(0);
+    let tail = &text[at + 2..];
+    let colon = text.find(':').map_or(0, |i| i + 1);
+    let found = text.find(name).map(|i| &text[i + name.len()..]);
+    let short = if text.ends_with(".rs") { &text[..text.len() - 3] } else { text };
+    for (i, _) in text.char_indices() {
+        let _ = &text[..i];
+    }
+    &text[colon..]
+}
+fn guarded(text: &str, i: usize) -> &str {
+    if text.is_char_boundary(i) { &text[i..] } else { text }
+}
+fn numbers(values: &[u8], i: usize) -> &[u8] {
+    &values[i - 1..]
+}
+fn plus(text: &str) -> &str {
+    let at = text.find(':').unwrap_or(0);
+    &text[at + 2..]
+}
+#[cfg(test)]
+mod tests {
+    fn cut(text: &str, i: usize) -> &str { &text[i..] }
+}
+"#;
+
+#[test]
+fn slices_at_offsets_not_known_to_be_char_boundaries_are_reported() {
+    assert_eq!(lines(&UncheckedByteSlice, "src/a.rs", SLICES), [4, 8, 12, 16, 38]);
+    let found = messages(&UncheckedByteSlice, SLICES);
+    assert!(found[0].contains("an offset passed in"), "{}", found[0]);
+    assert!(found[1].contains("an offset minus a count"), "{}", found[1]);
+    assert!(found[2].contains("from a different string"), "{}", found[2]);
+    assert!(found[3].contains("stored in a field"), "{}", found[3]);
+    assert!(found[4].contains("plus a count"), "{}", found[4]);
+}
+
+const POOLS: &str = r#"
+fn local(items: &[u32]) -> u32 {
+    let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("pool");
+    let wrong: u32 = items.par_iter().map(|item| deep(*item)).sum();
+    let right: u32 = pool.install(|| items.par_iter().map(|item| deep(*item)).sum());
+    wrong + right
+}
+fn global(items: &[u32]) {
+    items.par_iter().for_each(|item| deep(*item));
+    rayon::ThreadPoolBuilder::new().num_threads(4).build_global().expect("pool");
+    items.par_iter().for_each(|item| deep(*item));
+}
+fn plain(items: &[u32]) {
+    let pool = rayon::ThreadPoolBuilder::new().build().expect("pool");
+    items.par_iter().for_each(|item| deep(*item));
+}
+fn lazy(items: &[u32]) {
+    let pool = || rayon::ThreadPoolBuilder::new().num_threads(2).stack_size(1 << 20).build().ok();
+    pool().map(|pool| pool.install(|| items.par_iter().count()));
+    rayon::join(|| 1, || 2);
+}
+"#;
+
+#[test]
+fn parallel_work_outside_the_configured_pool_is_reported() {
+    assert_eq!(lines(&SkippedPoolSettings, "src/a.rs", POOLS), [4, 9, 20]);
+    let found = messages(&SkippedPoolSettings, POOLS);
+    assert!(found[0].contains("`stack_size` does not apply"), "{}", found[0]);
+    assert!(found[1].contains("`num_threads` never applies"), "{}", found[1]);
+    assert!(found[2].contains("`stack_size` and `num_threads`"), "{}", found[2]);
+}
+
+const INITS: &str = r#"
+fn start() {
+    let _ = rayon::ThreadPoolBuilder::new().stack_size(1 << 26).build_global();
+    rayon::ThreadPoolBuilder::new().num_threads(2).build_global().ok();
+    log::set_logger(&LOGGER).unwrap_or(());
+    let _ = tracing::subscriber::set_global_default(subscriber).ok();
+    drop(env_logger::try_init());
+    rayon::ThreadPoolBuilder::new().build_global().map_err(|problem| problem.to_string())?;
+    if let Err(problem) = log::set_logger(&LOGGER) { eprintln!("{problem}"); }
+    let _ = SLOW.set(slow);
+}
+#[test]
+fn logs() {
+    let _ = env_logger::try_init();
+}
+"#;
+
+#[test]
+fn dropped_results_of_one_shot_initialisers_are_reported() {
+    assert_eq!(lines(&IgnoredGlobalInit, "src/a.rs", INITS), [3, 4, 5, 6, 7]);
+    assert!(messages(&IgnoredGlobalInit, INITS)[1].contains("`.ok()` drops that error"));
+    assert!(lines(&IgnoredGlobalInit, "src/start_test.rs", INITS).is_empty());
+}

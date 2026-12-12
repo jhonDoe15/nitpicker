@@ -1,0 +1,1 @@
+export const parts = "localhost:3000".split(":");

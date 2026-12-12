@@ -9,11 +9,16 @@ mod errorprone;
 mod exceptions;
 mod flow;
 mod frameworks;
+mod imports;
+mod lambdas;
 mod logging;
 mod loops;
+pub(crate) mod naming;
 pub(crate) mod message;
 mod performance;
+pub(crate) mod redundant;
 mod resources;
+mod shape;
 pub mod suppressions;
 mod text;
 mod unused;
@@ -26,6 +31,12 @@ pub type Port = fn(&ctx::Ctx, &mut Vec<ctx::Hit>);
 
 const PACKAGE: &str = "net.sourceforge.pmd.lang.java.rule.";
 
+/// Why a ported rule cannot run on the engine with the properties a ruleset gives it, if it cannot.
+pub fn property_problem(class: &str, properties: &mut dyn Iterator<Item = (&str, &str)>) -> Option<String> {
+    let (_, name) = class.strip_prefix(PACKAGE)?.split_once('.')?;
+    naming::property_problem(name, properties)
+}
+
 pub fn port(class: &str) -> Option<Port> {
     if class == suppressions::CLASS {
         return Some(suppressions::placeholder);
@@ -37,7 +48,12 @@ pub fn port(class: &str) -> Option<Port> {
         .or_else(|| loops::port(name))
         .or_else(|| logging::port(name))
         .or_else(|| flow::port(name))
-        .or_else(|| resources::port(name)) {
+        .or_else(|| resources::port(name))
+        .or_else(|| naming::port(name))
+        .or_else(|| shape::port(name))
+        .or_else(|| redundant::port(name))
+        .or_else(|| lambdas::port(name))
+        .or_else(|| imports::port(name)) {
         return Some(found);
     }
     match category {

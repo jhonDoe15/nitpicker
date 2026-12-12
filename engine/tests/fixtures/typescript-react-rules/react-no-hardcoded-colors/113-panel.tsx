@@ -1,0 +1,1 @@
+const sheet = StyleSheet.create({ box: { color: 'red', borderWidth: 1 } });

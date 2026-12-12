@@ -3,6 +3,8 @@ import { fieldOf } from '../../../../shared/values/readers.mts';
 
 type Awaitable<T> = T | Promise<T>;
 
+const NON_FATAL_CONFIG_CODES = new Set([5023, 5025]);
+
 export type NativeDiagnostic = {
   readonly fileName?: string | undefined;
   readonly pos: number;
@@ -26,22 +28,54 @@ export type NativeProgram = {
   readonly getSourceFileNames: () => Awaitable<readonly string[]>;
 };
 
-type NativeProject = {
+export type NativeProject = {
   readonly configFileName: string;
   readonly program: NativeProgram;
   readonly compilerOptions: Readonly<Record<string, unknown>>;
   readonly rootFiles: readonly string[];
 };
 
+type ParsedProject = {
+  readonly configFileName: string;
+  readonly program: NativeProgram;
+  readonly parsedCommandLine: {
+    readonly options: Readonly<Record<string, unknown>>;
+    readonly fileNames: readonly string[];
+  };
+};
+
+type OpenRequest = { readonly openProjects: readonly string[] };
+
 export type NativeApi = {
   ensureInitialized(): Awaitable<void>;
   close(): Awaitable<void>;
-  updateSnapshot(request: {
-    readonly openProjects: readonly string[];
-  }): Awaitable<{ getProjects(): readonly NativeProject[] }>;
+  createSnapshot?(request: OpenRequest): Awaitable<{ getProjects(): readonly ParsedProject[] }>;
+  updateSnapshot?(request: OpenRequest): Awaitable<{ getProjects(): readonly NativeProject[] }>;
 };
 
-type NativeApiConstructor = new (options: { readonly cwd: string }) => NativeApi;
+export async function openedProjects(
+  api: NativeApi,
+  configPaths: readonly string[],
+): Promise<readonly NativeProject[]> {
+  const request = { openProjects: configPaths };
+  if (api.createSnapshot !== undefined) {
+    const snapshot = await api.createSnapshot(request);
+    return snapshot.getProjects().map(({ configFileName, program, parsedCommandLine }) => ({
+      configFileName,
+      program,
+      compilerOptions: parsedCommandLine.options,
+      rootFiles: parsedCommandLine.fileNames,
+    }));
+  }
+  if (api.updateSnapshot === undefined) {
+    throw new TypeError('The TypeScript 7 API has no way to open a project');
+  }
+  return (await api.updateSnapshot(request)).getProjects();
+}
+
+type ApiOptions = { readonly cwd: string; readonly tsserverPath?: string };
+
+type NativeApiConstructor = new (options: ApiOptions) => NativeApi;
 
 export type ProgramFiles = {
   readonly complete: readonly string[];
@@ -76,6 +110,7 @@ export type NativeRequest = {
   readonly engineHint: boolean;
   readonly entry?: string;
   readonly scopedConfigPath?: string | undefined;
+  readonly tsserverPath?: string | undefined;
 };
 
 function isApiConstructor(value: unknown): value is NativeApiConstructor {
@@ -88,4 +123,12 @@ export function apiConstructorOf(module: unknown): NativeApiConstructor {
     throw new TypeError('The TypeScript 7 API module has no API class');
   }
   return api;
+}
+
+export function isNonFatalConfigCode(code: number): boolean {
+  return NON_FATAL_CONFIG_CODES.has(code);
+}
+
+export function configFailure(message: string): Error & { readonly configError: true } {
+  return Object.assign(new Error(message), { configError: true as const });
 }

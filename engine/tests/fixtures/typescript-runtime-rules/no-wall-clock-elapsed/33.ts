@@ -1,0 +1,1 @@
+function run(task) { const started = new Date().getTime(); task(); metrics.record(Date.now() - started); }

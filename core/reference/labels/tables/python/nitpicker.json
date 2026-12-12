@@ -82,6 +82,7 @@
   "python-rules/linear-lookup-in-loop": ["performance"],
   "python-rules/list-used-as-set": ["performance"],
   "python-rules/lock-order-inversion": ["bug"],
+  "python-rules/log-and-rethrow": ["maintainability"],
   "python-rules/logger-in-domain": ["maintainability"],
   "python-rules/malformed-query-text": ["bug", "persistence"],
   "python-rules/managed-resource-outside-composition-root": ["maintainability"],

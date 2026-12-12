@@ -21,6 +21,7 @@ export const PRESET_TITLES: Readonly<Record<string, string>> = {
   java: 'Java',
   kotlin: 'Kotlin',
   python: 'Python',
+  rust: 'Rust',
 };
 
 export const PRESETS: string[] = Object.keys(PRESET_TITLES);

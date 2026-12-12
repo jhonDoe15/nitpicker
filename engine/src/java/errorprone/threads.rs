@@ -185,10 +185,7 @@ fn returns_constant(context: &Context, method: Node) -> bool {
 }
 
 fn is_test_class(context: &Context, class: Node) -> bool {
-    let annotated = modifiers(class).map(children).unwrap_or_default().into_iter().any(|part| {
-        matches!(part.kind(), "marker_annotation" | "annotation")
-            && part.child_by_field_name("name").is_some_and(|name| context.resolver.class_name(part, context.text(name)).is_some_and(|full| full == "org.junit.runner.RunWith"))
-    });
+    let annotated = super::junit3::has_class_annotation(context, class, "org.junit.runner.RunWith");
     let named = context.resolver.scope.names.get(&class.id());
     annotated || named.is_some_and(|name| context.resolver.index.is_subtype(name, "junit.framework.TestCase"))
 }

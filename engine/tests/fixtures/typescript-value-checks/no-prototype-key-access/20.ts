@@ -1,0 +1,1 @@
+function has(name: string, table: Rec) { return name in table; }

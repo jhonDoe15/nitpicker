@@ -1,5 +1,6 @@
+import { FIXED_SLEEP_RULE } from '../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { FIXED_SLEEP_RULE, withWaitAdvice } from './wait-advice.mts';
+import { withWaitAdvice } from './wait-advice.mts';
 import { applyRuleMessages } from './rule-messages.mts';
 import { exceptionHint } from '../../../shared/rules/exceptions.mts';
 import { defined } from '../builds/test-support/defined.mts';

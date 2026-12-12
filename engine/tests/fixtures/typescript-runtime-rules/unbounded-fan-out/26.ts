@@ -1,0 +1,1 @@
+import Bottleneck from "bottleneck"; const limiter = new Bottleneck({ maxConcurrent: 5 }); await Promise.all(urls.map((url) => limiter.schedule(() => fetch(url))));

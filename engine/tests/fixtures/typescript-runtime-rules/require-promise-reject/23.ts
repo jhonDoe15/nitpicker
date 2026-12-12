@@ -1,0 +1,1 @@
+export function loads(src) { return new Promise((resolve) => { const image = new Image(); image.addEventListener('load', () => resolve(true)); image.addEventListener('error', () => resolve(false)); image.src = src; }); }

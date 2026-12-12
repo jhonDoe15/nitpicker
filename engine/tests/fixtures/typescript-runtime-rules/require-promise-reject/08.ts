@@ -1,0 +1,1 @@
+export function ready() { return new Promise((resolve) => { this.markReady = resolve; }); }

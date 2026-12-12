@@ -1,0 +1,38 @@
+  <rule name="CatchOnlyLogsOrReturnsDefault" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This catch only logs the failure or returns a default, and carries on, so the caller never learns that the work failed. Rethrow it with the cause (throw new OrderException(message, e)), return a failure result that carries the exception, or answer with an error response. A catch that has to swallow the failure is the exception: say why in a suppression.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause
+  [Block/*]
+  [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
+  [not(parent::TryStatement
+         [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
+                                  or self::ForeachStatement]]
+         [Block//*[self::ReturnStatement or self::BreakStatement]])]
+  [let $catch := .,
+       $caught := string(CatchParameter/VariableId/@Name),
+       $reports := function($call) as xs:boolean {
+         $call/@MethodName = 'printStackTrace'
+         or exists($call[@MethodName = ('print', 'println', 'printf', 'format')]
+              /*[1][self::FieldAccess][@Name = ('out', 'err')]/*[1][pmd-java:typeIs('java.lang.System')])
+         or exists($call/*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+              or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
+              or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')])
+       }
+   return empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
+                                                    or self::LocalClassStatement][ancestor::CatchClause[1] is $catch])])
+     and empty(Block//MethodCall[@MethodName = ('status', 'internalServerError', 'badRequest', 'notFound',
+                                                'unprocessableEntity', 'sendError', 'serverError', 'setStatus',
+                                                'setStatusCode', 'forStatus', 'forStatusAndDetail', 'fail')
+                                 or starts-with(@MethodName, 'assert')])
+     and empty(Block//MethodCall[pmd-java:matchesSig('java.lang.System#exit(int)')])
+     and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
+     and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
+     and empty(Block//VariableAccess[@Name = $caught]
+       [not(ancestor::MethodCall[$reports(.)][ancestor::CatchClause[1] is $catch])])]
+]]></value>
+      </property>
+    </properties>
+  </rule>

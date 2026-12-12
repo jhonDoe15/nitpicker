@@ -1,0 +1,1 @@
+async function f() { const [rows, count] = await Promise.all([await a(), b()]); }

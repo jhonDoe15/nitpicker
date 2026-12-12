@@ -1,0 +1,1 @@
+console.error(error.stack.slice(0, 500));

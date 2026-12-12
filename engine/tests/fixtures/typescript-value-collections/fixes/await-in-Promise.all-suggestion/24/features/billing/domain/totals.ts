@@ -1,0 +1,1 @@
+async function f() { return knex.transaction(async (trx) => { return Promise.all([await a(trx), b(trx)]); }); }

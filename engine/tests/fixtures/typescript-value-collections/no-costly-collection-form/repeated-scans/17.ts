@@ -1,0 +1,1 @@
+export function f(ids: string[]) { for (const id of ["a", "b", "c"]) { if (ids.includes(id)) return id; } return undefined; }

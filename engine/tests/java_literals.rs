@@ -13,11 +13,15 @@ fn folder(name: &str, sources: &[(&str, &str)]) -> PathBuf {
 
 fn engine(folder: &Path, rules: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.args(["--format", "legacy"]);
     command.arg(folder).args(["--rules", rules]);
     command
 }
 
-/// PMD reports a parse error for each of these files and javac rejects them; the grammar accepts them.
+/// PMD reports a parse error for each of these files and javac rejects them; the grammar accepts them. A name
+/// written as an escaped surrogate pair is a lexical error for PMD. Escaped comment delimiters and separators are
+/// read (the PMD tree of such files matched PMD's own); an escaped digit, quote or keyword leaves the file broken,
+/// so PMD reads it.
 #[test]
 fn literals_java_rejects_break_the_file() {
     let sources = [
@@ -35,10 +39,16 @@ fn literals_java_rejects_break_the_file() {
         ("CatchComment", "void f() { try { } catch /*c*/ (IllegalStateException | @A IllegalArgumentException e) { } }"),
         ("StringMultiU", "String s = \"\\uuuu0041\";"),
         ("MultiCatch", "void f() { try { } catch (IllegalStateException | @A(v = {1}) IllegalArgumentException | @B Error e) { } }"),
+        ("EscapedCommentEnd", "/* note *\\u002f int a = 1; /\\u002a b \\u002a/ \\u002f\\u002f c\nint d;"),
+        ("EscapedSeparators", "int[] b = {1}; int c = b\\u005b0]; int f(int x) \\u007b return x\\u003b \\u007d int g = f\\u00281\\u0029;"),
+        ("SurrogateName", "int a\\uD801\\uDC00 = 1;"),
+        ("EscapedDigit", "int b = \\u0030x1F;"),
+        ("EscapedQuote", "char c = \\u0027x';"),
+        ("EscapedKeyword", "void g() { \\u0076ar x = 1; }"),
     ];
     let folder = folder("literals", &sources);
     let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("edges.json");
-    let output = engine(&folder, "_XPath").env("NP_XPATH_RULES", rules).env("NP_XPATH_ONLY", "Field").output().expect("engine runs");
+    let output = engine(&folder, "_XPath").arg("--xpath-rules").arg(rules).arg("--xpath-only").arg("Field").output().expect("engine runs");
     let _ = std::fs::remove_dir_all(&folder);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
@@ -49,7 +59,7 @@ fn literals_java_rejects_break_the_file() {
         .map(|file| Path::new(file.as_str().expect("file")).file_stem().expect("name").to_string_lossy().into_owned())
         .collect();
     broken.sort();
-    let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch", "CatchComment", "StringMultiU"].contains(name)).collect();
+    let mut wanted: Vec<&str> = sources.iter().map(|(name, _)| *name).filter(|name| !["Valid", "MultiCatch", "CatchComment", "StringMultiU", "EscapedCommentEnd", "EscapedSeparators"].contains(name)).collect();
     wanted.sort_unstable();
     assert_eq!(broken, wanted);
 }
@@ -65,7 +75,7 @@ fn literal_attributes_match_pmd() {
     let folder = folder("literal-tree", &sources);
     let out = folder.join("tree");
     std::fs::create_dir_all(&out).expect("out");
-    let output = engine(&folder, "_PmdTree").env("NP_TREE_OUT", &out).output().expect("engine runs");
+    let output = engine(&folder, "_PmdTree").arg("--debug").arg(format!("tree-out={}", out.display())).output().expect("engine runs");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
     assert_eq!(report["syntaxErrorFiles"].as_array().map(Vec::len), Some(0));

@@ -1,0 +1,1 @@
+export function reach(root) { const queue = [[root, 0]]; while (queue.length > 0) { const [node, level] = queue.shift(); if (level >= 5) continue; for (const source of sourcesOf(node)) { queue.push([source, level + 1]); } } }

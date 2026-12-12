@@ -2,6 +2,7 @@
 mod flow;
 mod locks;
 mod loops;
+mod obligations;
 mod screen;
 mod streams;
 
@@ -15,6 +16,9 @@ pub fn resources(context: &Context) {
     }
     if context.wants(streams::PATTERNS) {
         streams::open(context);
+    }
+    if context.wants(obligations::PATTERNS) {
+        obligations::unsatisfied(context);
     }
 }
 

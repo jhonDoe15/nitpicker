@@ -1,0 +1,1 @@
+import { Sema } from "async-sema"; const sema = new Sema(4); await Promise.all(urls.map(async (url) => { await sema.acquire(); try { return await fetch(url); } finally { sema.release(); } }));

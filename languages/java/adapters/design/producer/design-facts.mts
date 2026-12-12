@@ -12,7 +12,7 @@ import path from 'node:path';
 import { isGeneratedJvm } from '../../generated/generated-sources.mts';
 import { compileDesignProgram, runDesignProgram } from './design-program.mts';
 import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
-import type { JavaEnvironment } from '../../typed/java-values.mts';
+import type { JavaEnvironment, JavaSpawn } from '../../typed/java-values.mts';
 import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 import { byText } from '../../../../../shared/text-order/by-text.mts';
 import { fieldOf, fieldsOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
@@ -31,12 +31,14 @@ type ProgramInput = {
   readonly target: string;
   readonly java: string | undefined;
   readonly environment: JavaEnvironment | undefined;
+  readonly spawn: JavaSpawn | undefined;
 };
 type FactsRequest = {
   readonly projectRoot: string;
   readonly modules: readonly DesignModule[];
   readonly output?: string | undefined;
   readonly environment?: JavaEnvironment | undefined;
+  readonly spawn?: JavaSpawn | undefined;
 };
 
 const SKIPPED_FILES = new Set(['module-info.java', 'package-info.java']);
@@ -121,18 +123,21 @@ function programFacts({
   target,
   java,
   environment,
+  spawn,
 }: ProgramInput): unknown {
   if (files.length === 0) {
     return { modules: [], types: [], callables: [] };
   }
   const fileList = path.join(work, 'files.txt');
   writeFileSync(fileList, files.join('\n'));
+  const spawned = spawn === undefined ? {} : { spawn };
   runDesignProgram({
-    classes: compileDesignProgram({ environment }),
+    classes: compileDesignProgram({ environment, ...spawned }),
     projectRoot,
     fileList,
     output: target,
     java,
+    ...spawned,
   });
   return JSON.parse(readFileSync(target, 'utf8'));
 }
@@ -142,6 +147,7 @@ export function produceDesignFacts({
   modules,
   output,
   environment,
+  spawn,
 }: FactsRequest): Readonly<Record<string, unknown>> {
   const files = designSourceFiles(projectRoot, modules);
   const work = mkdtempSync(path.join(tmpdir(), 'nitpicker-design-'));
@@ -156,6 +162,7 @@ export function produceDesignFacts({
       target,
       java: sourceJava(modules),
       environment,
+      spawn,
     });
     const bundle = {
       ...fieldsOf(facts),

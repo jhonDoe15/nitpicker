@@ -1,0 +1,344 @@
+[
+ [
+  "k01/src/case-0024.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  26
+ ],
+ [
+  "k01/src/case-0025.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  26
+ ],
+ [
+  "k01/src/case-0026.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  26
+ ],
+ [
+  "k01/src/case-0027.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  14,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  29
+ ],
+ [
+  "k01/src/case-0028.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  10,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  25
+ ],
+ [
+  "k01/src/case-0029.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  10,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  25
+ ],
+ [
+  "k01/src/case-0030.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  31
+ ],
+ [
+  "k01/src/case-0031.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  28
+ ],
+ [
+  "k01/src/case-0032.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  40,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  43
+ ],
+ [
+  "k01/src/case-0033.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  24
+ ],
+ [
+  "k01/src/case-0034.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  48
+ ],
+ [
+  "k01/src/case-0035.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  51,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  66
+ ],
+ [
+  "k01/src/case-0036.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  51,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  66
+ ],
+ [
+  "k01/src/case-0037.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  46,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  66
+ ],
+ [
+  "k01/src/case-0038.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  27
+ ],
+ [
+  "k01/src/case-0040.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  28
+ ],
+ [
+  "k01/src/case-0041.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  36
+ ],
+ [
+  "k01/src/case-0042.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  42
+ ],
+ [
+  "k01/src/case-0044.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  43,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  56
+ ],
+ [
+  "k01/src/case-0046.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  41,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  56
+ ],
+ [
+  "k01/src/case-0048.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  36
+ ],
+ [
+  "k01/src/case-0050.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  58,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  62
+ ],
+ [
+  "k01/src/case-0052.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  66,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  81
+ ],
+ [
+  "k01/src/case-0054.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  40
+ ],
+ [
+  "k01/src/case-0058.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  49,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  61
+ ],
+ [
+  "k01/src/case-0061.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  26
+ ],
+ [
+  "k01/src/case-0062.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  26
+ ],
+ [
+  "k01/src/case-0063.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  13,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  28
+ ],
+ [
+  "k01/src/case-0068.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  37,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  56
+ ],
+ [
+  "k01/src/case-0069.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  47,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  62
+ ],
+ [
+  "k01/src/case-0070.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  64,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  79
+ ],
+ [
+  "k01/src/case-0071.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  60,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  75
+ ],
+ [
+  "k01/src/case-0073.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  31,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  62
+ ],
+ [
+  "k01/src/case-0074.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  30
+ ],
+ [
+  "k01/src/case-0075.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  28
+ ],
+ [
+  "k01/src/case-0076.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  43
+ ],
+ [
+  "k01/src/case-0077.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  31
+ ],
+ [
+  "k01/src/case-0078.ts",
+  "nitpicker/no-ambiguous-lookup-key",
+  4,
+  11,
+  "This key joins runtime values with a delimiter, so `\"a-b\"` and `\"c\"` collide with `\"a\"` and `\"b-c\"` (one entry overwrites or answers for another), and an object part becomes `[object Object]`. Key it with `JSON.stringify([a, b])`, a nested `Map`, or parts that are encoded so the delimiter cannot appear in them. Numbers, ids that cannot hold the delimiter and enum or literal-union parts are fine.",
+  4,
+  31
+ ]
+]

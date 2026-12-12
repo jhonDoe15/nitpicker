@@ -1,5 +1,4 @@
-import { ownedNativeName } from './native/owned-native-rules.mts';
-import { fieldsOf, listOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, listOf } from '../../../../shared/values/readers.mts';
 import type {
   BridgedPlugin,
   ListedRule,
@@ -51,6 +50,9 @@ export const PARITY_BRIDGED_RULES = new Set([
   'vitest/no-identical-title',
   'vitest/valid-expect',
 ]);
+export const OXLINT_REJECTED_DEFAULT_RULES: ReadonlySet<string> = new Set([
+  'preserve-caught-error',
+]);
 const NEVER_MATCHING_PATTERN = '[^\\s\\S]';
 const ESLINT_DEFAULTS_FOR_NATIVE_RULES = new Map<string, Readonly<Record<string, string>>>([
   [
@@ -96,13 +98,8 @@ export function translateRule(
   const { namespace, rule } = splitRuleId(ruleId);
   const candidates = bridgedRules.has(ruleId)
     ? []
-    : [
-        ...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`),
-        ownedNativeName(ruleId),
-      ];
-  const nativeName = candidates.find(
-    (candidate) => candidate !== undefined && nativeRules.has(candidate),
-  );
+    : [...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`)];
+  const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {
     return { name: nativeName, typeAware: native.typeAware };
@@ -128,20 +125,34 @@ function oxlintSetting(name: string, setting: unknown): unknown {
   return options.length === 0 ? level : [level, ...options];
 }
 
+function needsProgram(ruleId: string, translated: TranslatedRule, context: GroupContext): boolean {
+  return translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
+}
+
+function registerRule(ruleId: string, translated: TranslatedRule, context: GroupContext): void {
+  if (translated.plugin !== undefined) {
+    addBridgedRule(context.plugins, translated.plugin, ruleId);
+  }
+  if (translated.typeAware) {
+    context.typeAwareRules.add(translated.name);
+  }
+}
+
 function translateGroup(group: PlanGroup, context: GroupContext): TranslatedGroup {
   const rules: Record<string, unknown> = {};
   const residualRules: string[] = [];
   for (const [ruleId, setting] of Object.entries(group.rules)) {
     const translated = translateRule(ruleId, context);
-    const needsProgram = translated.plugin !== undefined && context.typedPluginRules.has(ruleId);
-    if (needsProgram || (group.programRules ?? []).includes(ruleId)) {
+    if (needsProgram(ruleId, translated, context) || (group.programRules ?? []).includes(ruleId)) {
       residualRules.push(ruleId);
       continue;
     }
-    rules[translated.name] = oxlintSetting(translated.name, setting);
     context.ruleNames.set(translated.name, ruleId);
-    if (translated.plugin !== undefined) addBridgedRule(context.plugins, translated.plugin, ruleId);
-    if (translated.typeAware) context.typeAwareRules.add(translated.name);
+    if ((group.replayRules ?? []).includes(ruleId)) {
+      continue;
+    }
+    rules[translated.name] = oxlintSetting(translated.name, setting);
+    registerRule(ruleId, translated, context);
   }
   return {
     override: { files: group.files.map(escapeGlob), globals: group.globals ?? {}, rules },
@@ -181,6 +192,11 @@ export function translatePlan(
     ruleNames: context.ruleNames,
     plugins: [...context.plugins.values()],
     typeAwareRules: context.typeAwareRules,
+    replayed: new Map(
+      plan.groups.flatMap(({ files, replayRules = [] }) =>
+        replayRules.length === 0 ? [] : files.map((file) => [file, replayRules] as const),
+      ),
+    ),
   };
 }
 
@@ -239,4 +255,18 @@ function templatePattern(template: string): RegExp {
     .split(MESSAGE_PLACEHOLDER)
     .map((literal) => literal.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   return new RegExp(`^${literals.join('[\\s\\S]*?')}$`, 'u');
+}
+
+export type RejectedAttempt = { readonly results: undefined; readonly bridge: readonly string[] };
+
+export function rejectedAttempt(
+  error: unknown,
+  ruleNames: ReadonlyMap<string, string>,
+  bridgedRules: ReadonlySet<string>,
+): RejectedAttempt {
+  const rejected = rejectedRuleIds(String(fieldOf(error, 'message')), ruleNames);
+  if (rejected.every((ruleId) => bridgedRules.has(ruleId))) {
+    throw error;
+  }
+  return { results: undefined, bridge: rejected };
 }

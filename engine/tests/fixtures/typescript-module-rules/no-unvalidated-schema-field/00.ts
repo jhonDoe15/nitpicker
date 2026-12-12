@@ -1,0 +1,1 @@
+import { ajv } from './validation'; const check = ajv.compile({ type: 'object', properties: { a: { type: 'string' } }, additionalProperties: {} });

@@ -1,0 +1,1 @@
+function useBanner() { const [banner, setBanner] = useState(1); const remove = useCallback(() => { setTimeout(() => { setBanner(0); }, 100); }, []); return remove; }

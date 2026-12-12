@@ -1,6 +1,9 @@
 import { describe } from 'vitest';
 import { createRepository } from '../../red-base/test-support/red-base-cases.mts';
 import { compileErrorCases } from '../../red-base/test-support/compile-error-cases.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 

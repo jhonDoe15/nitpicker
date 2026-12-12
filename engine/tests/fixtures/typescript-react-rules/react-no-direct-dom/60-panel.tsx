@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { ref.current?.insertAdjacentHTML('beforeend', html); return <div />; }

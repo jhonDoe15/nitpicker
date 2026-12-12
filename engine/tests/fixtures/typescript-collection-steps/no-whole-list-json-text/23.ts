@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; process.stdout.write(`${JSON.stringify({ findings })}\n`);

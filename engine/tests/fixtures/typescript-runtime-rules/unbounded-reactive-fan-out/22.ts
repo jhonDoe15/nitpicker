@@ -1,0 +1,2 @@
+import { forkJoin, from, merge, combineLatest, zip, of, mergeMap, mergeAll, concatMap, bufferCount, toArray, map, defer, flatMap } from "rxjs";
+forkJoin({ first: from(fetch(a)), second: from(fetch(b)) });

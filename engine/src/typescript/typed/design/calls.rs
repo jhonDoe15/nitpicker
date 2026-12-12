@@ -1,5 +1,6 @@
 //! What a callable does: the project callables it calls and names, and the fact that describes it.
 use super::decisions::decision_facts;
+use super::names::may_name_constant;
 use super::syntax::*;
 use super::targets::{symbol_of, target_site, value_site};
 use super::uses::{own_field_names, param_facts, param_use_facts, read_facts, returned_field, declared_return_type};
@@ -9,7 +10,7 @@ use crate::typescript::types::server::Symbol;
 use crate::typescript::types::tables::kind as K;
 use crate::typescript::types::tables::node_flags;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// One callable while its facts are collected.
@@ -20,6 +21,8 @@ pub struct Scope {
     pub nodes: Vec<u32>,
     pub keys: HashMap<u64, String>,
     pub name_counts: HashMap<String, u32>,
+    /// Names of the parameters and variables declared inside the callable.
+    pub declared: HashSet<String>,
 }
 
 pub fn is_owner_this(cx: &Cx, scope: &Scope, expression: u32) -> bool {
@@ -365,6 +368,9 @@ fn held_references(cx: &mut Cx, file: u32, nodes: &[u32]) -> Found<Vec<usize>> {
         if t.kind(*node) != K::IDENTIFIER || !cx.registry.constant_names.contains(&own_text(t, *node)) || is_name_position(t, *node) {
             continue;
         }
+        if !may_name_constant(cx, file, &own_text(t, *node))? {
+            continue;
+        }
         let symbol = symbol_of(cx, At { file, node: *node })?;
         let Some(declaration) = cx.value_declaration(symbol.as_deref())?.filter(|declaration| is_module_constant(cx, *declaration)) else { continue };
         let known = match cx.registry.held_by_constant.get(&declaration) {
@@ -529,7 +535,9 @@ pub fn callable_fact(cx: &mut Cx, index: usize) -> Found<Value> {
     let site = &cx.registry.sites[index];
     let (file, root, kind, bodyless) = (site.node.file, site.node.node, site.kind, site.bodyless);
     let table = cx.table(file);
-    let mut scope = Scope { site: index, file, root, nodes: descendants(&table, root), keys: HashMap::new(), name_counts: HashMap::new() };
+    let nodes = descendants(&table, root);
+    let declared = nodes.iter().filter(|node| is_value_declaration(table.kind(**node))).filter_map(|node| name_of(&table, *node)).filter(|name| table.kind(*name) == K::IDENTIFIER).map(|name| own_text(&table, name)).collect();
+    let mut scope = Scope { site: index, file, root, nodes, keys: HashMap::new(), name_counts: HashMap::new(), declared };
     let mut fact = json!({ "id": site.id, "file": site.path, "name": site.name, "line": site.line, "kind": kind, "exported": site.exported });
     if let Some(owner) = &site.owner {
         fact["owner"] = json!(owner);

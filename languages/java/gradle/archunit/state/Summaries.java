@@ -133,9 +133,13 @@ final class Summaries {
         reach.sinks.add(new Reach.Sink(found.owner, found.field, found.op, onSelf));
       }
     }
+    boolean instance = targetsOf(call).stream().anyMatch(target -> target.instance);
     for (int retainer : callee.retains) {
       if (retainer < call.alias.size()) {
-        call.alias.get(retainer).forEach(target -> classify(method, target, call.name, reach));
+        boolean receiver = instance && retainer == 0;
+        call.alias.get(retainer).stream()
+            .filter(target -> !(receiver && target.startsWith(Flow.STATIC)))
+            .forEach(target -> classify(method, target, call.name, reach));
       }
     }
   }

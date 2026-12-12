@@ -1,0 +1,2 @@
+import picomatch from "picomatch";
+export function each(files: string[], config: { glob: string }) { let count = 0; while (count < files.length) { picomatch(config.glob)(files[count] ?? ""); count += 1; } }

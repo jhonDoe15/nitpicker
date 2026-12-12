@@ -1,9 +1,8 @@
+import { METHOD_ALIAS_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { ClassFact, FunctionFact, KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import { compactType } from '../../kotlin-facts.mts';
 import { forwardsArguments, isPlainForwarder } from './forwarding-shape.mts';
-
-export const METHOD_ALIAS_RULE = 'ForwardingMethodAlias';
 
 const MESSAGE = `This method only passes its parameters, in order, to another method of the same class. Call that method directly and delete the alias.`;
 const RENAME_MESSAGE = `This method only passes its parameters, in order, to a less visible method of the same class. Rename that method to this method's name and delete the alias.`;

@@ -106,7 +106,7 @@ describe('NestJS class forms', () => {
   });
 
   it('keeps the class ban when the project does not use NestJS', () => {
-    expect(restricted(ALLOWED_FORMS.provider, { config: strictSyntaxConfig })).toHaveLength(1);
+    expect(restricted(ALLOWED_FORMS.provider, { config: strictSyntaxConfig() })).toHaveLength(1);
   });
 });
 
@@ -174,6 +174,6 @@ describe('dependencies of NestJS classes', () => {
   it('leaves the dependency rules out of projects without NestJS', () => {
     const code = 'export class CatMissing extends Error {\n  @Inject(Store) store!: Store;\n}';
 
-    expect(restricted(code, { config: strictSyntaxConfig })).toEqual([]);
+    expect(restricted(code, { config: strictSyntaxConfig() })).toEqual([]);
   });
 });

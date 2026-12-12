@@ -1,0 +1,72 @@
+//! `no-costly-collection-form`: collection forms that have a cheaper equivalent: an array used as a set, a keyed find,
+//! filter or membership scan in a loop, and a sort to take one end. Of the suggestions only `useSet` is offered without
+//! type information, so only it is ported.
+mod array_membership;
+pub(super) mod lookup;
+pub(super) mod runs;
+mod scans;
+mod sorted_extreme;
+
+use super::fixes::{sets::set_fix, suggesting};
+use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::Fixes;
+
+const RULE: &str = "no-costly-collection-form";
+const EXCEPTION: &str = "An exception fits only for a list that always stays a handful of items.";
+
+fn array_as_set(name: &str, method: &str) -> String {
+    format!(
+        "`{name}` is appended to and searched with `{method}`, so every search scans the whole array. Keep it in a `Set`: `add` to append and `has` to test (`[...set]` gives the items back in insertion order). {EXCEPTION}"
+    )
+}
+
+fn group_in_loop(name: &str, key: &str) -> String {
+    format!(
+        "`{name}.filter` compares `{key}` against every item, once per iteration, item or event. Group the items by `{key}` once, outside the loop (`Map.groupBy({name}, (item) => item.{key})`), and use `get` with `?? []`. {EXCEPTION}"
+    )
+}
+
+pub(crate) fn scan_in_loop(name: &str, method: &str, value: &str) -> String {
+    format!(
+        "`{name}.{method}({value})` scans the whole array once per iteration or item, and the array does not change in between. Build a `Set` of its items once, before the loop, and use `has` (for `indexOf`, a `Map` from item to position). The cost matters when both lists can be large. {EXCEPTION}"
+    )
+}
+
+fn lookup_in_loop(name: &str, method: &str, key: &str) -> String {
+    format!(
+        "`{name}.{method}` compares `{key}` against every item, once per iteration, item or event. Build a `Map` keyed by `{key}` once, outside the loop or handler, and use `get` (for `some`, a `Set` of keys and `has`). {EXCEPTION}"
+    )
+}
+
+fn sort_for_extreme(method: &str) -> String {
+    format!(
+        "`{method}` sorts the whole array only to take its first or last element. Take the smallest or largest in one pass: `xs.reduce((best, x) => (compare(x, best) < 0 ? x : best))`, or `Math.min`/`Math.max` for a few numbers. {EXCEPTION}"
+    )
+}
+
+pub fn no_costly_collection_form(context: &mut Context) {
+    let Some((view, scopes)) = context.estree else { return };
+    let text = context.file.text;
+    let mut found = Vec::new();
+    for node in view.nodes() {
+        if node.is("VariableDeclarator") {
+            if let Some((identifier, name, method)) = array_membership::array_membership(scopes, node) {
+                found.push((identifier, array_as_set(&name, &method), suggesting("useSet", set_fix(context, node))));
+            }
+        } else if node.is("CallExpression") {
+            let lookup = lookup::keyed_lookup(scopes, text, node);
+            if let Some(lookup) = lookup.as_ref().filter(|lookup| lookup.group) {
+                found.push((node, group_in_loop(&lookup.name, &lookup.key), Fixes::default()));
+            } else if let Some(message) = lookup.is_none().then(|| scans::membership_scan(scopes, text, node)).flatten() {
+                found.push((node, message, Fixes::default()));
+            } else if let Some(lookup) = lookup {
+                found.push((node, lookup_in_loop(&lookup.name, &lookup.method, &lookup.key), Fixes::default()));
+            } else if let Some(method) = sorted_extreme::sorted_extreme(scopes, node) {
+                found.push((node, sort_for_extreme(&method), Fixes::default()));
+            }
+        }
+    }
+    for (node, message, fixes) in found {
+        context.report_fixing(RULE, (node.start(), Some(node.end())), message, &fixes);
+    }
+}

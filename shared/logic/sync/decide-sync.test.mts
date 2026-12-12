@@ -42,11 +42,17 @@ describe('decide for synchronous callers', () => {
     decideSync(
       [],
       flags.reduce((chain, flag) => or(chain, flag)),
-      { timeoutMs: 1 },
+      { timeoutMs: 0 },
     );
     expect(['open', expected]).toContain(decideSync(conditions, query));
+    let attempt = 0;
     await vi.waitFor(() => {
-      expect(decideSync(conditions, query), label).toBe(expected);
+      attempt += 1;
+      const fresh = name(`recovered${String(attempt)}`);
+      expect(decideSync([binary('>', fresh, number('20'))], binary('>', fresh, number('10')))).toBe(
+        'true',
+      );
     }, 10_000);
+    expect(decideSync(conditions, query), label).toBe(expected);
   });
 });

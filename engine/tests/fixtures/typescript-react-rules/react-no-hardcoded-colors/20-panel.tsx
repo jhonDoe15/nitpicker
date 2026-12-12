@@ -1,0 +1,1 @@
+const link = <a href='https://example.com/page#abc123'>Top</a>;

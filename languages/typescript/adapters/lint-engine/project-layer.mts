@@ -35,13 +35,15 @@ const precedenceOf: (precedence?: string[]) => {
   nitpickerFirst: boolean;
 } = precedenceLayers;
 
+function precedenceList(settings: LayerSettings | undefined): string[] | undefined {
+  return settings?.precedence === undefined ? undefined : [...settings.precedence];
+}
+
 export function projectLayerValue(
   settings: LayerSettings | undefined,
   { liveProjectRoot, addsRules }: { readonly liveProjectRoot: string; readonly addsRules: boolean },
 ): string {
-  const layers = precedenceOf(
-    settings?.precedence === undefined ? undefined : [...settings.precedence],
-  );
+  const layers = precedenceOf(precedenceList(settings));
   if (layers.usesProject && settings?.projectConfigMissing === true) {
     throw new Error(
       missingConfigMessage(
@@ -145,9 +147,9 @@ function isGlobalIgnores(entry: FlatEntry): boolean {
 }
 
 function addedIgnores(entry: FlatEntry): FlatEntry[] {
-  const ignores = (listField(entry, IGNORES) ?? []).filter(
-    (pattern) => typeof pattern !== 'string' || !pattern.startsWith('!'),
-  );
+  const ignores = [entry[IGNORES]]
+    .flat()
+    .filter((pattern) => typeof pattern !== 'string' || !pattern.startsWith('!'));
   return ignores.length === 0 ? [] : [{ ...entry, ignores }];
 }
 
@@ -184,7 +186,7 @@ function unowned(
 }
 
 function isOwnedSetting(key: string, owned: OwnedPolicy): boolean {
-  const namespace = key.split('/')[0] ?? key;
+  const namespace = textOf(key.split('/')[0]);
   return (
     owned.settings.has(key) ||
     key.startsWith(NITPICKER_NAMESPACE) ||

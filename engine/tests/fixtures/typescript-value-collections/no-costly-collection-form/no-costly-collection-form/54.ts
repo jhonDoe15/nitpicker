@@ -1,0 +1,1 @@
+const top = rows.toSorted(byDate).slice(0, 3);

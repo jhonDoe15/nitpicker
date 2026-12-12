@@ -1,0 +1,1 @@
+function f(source) { parse(x); return source.match(/\bcase\b/g); }

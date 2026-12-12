@@ -1,0 +1,1 @@
+class Client { async load() { await this.a.close(); this.b.close(); } }

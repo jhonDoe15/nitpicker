@@ -1,12 +1,16 @@
 // Writes what ESLint reports for a list of files with the testing-library rules of the React preset, for
-// comparison with `nitpicker-engine typescript-lint --files <list> --rules <the same rules>`.
+// comparison with `nitpicker-engine typescript-lint --format legacy --files <list> --rules <the same rules>`.
 // Usage: node engine/parity/typescript-lint-expected.mts <list> <out.json> [rules] [options]
 // With `rules`, a comma-separated list of rules of nitpicker's own ESLint plugin, those are reported instead.
 // With `options`, a JSON object from rule name to its options array, those rules run with those options.
+// With NITPICKER_PARITY_FIXES=1, each row also carries the fix and suggestions ESLint gives, in the cells the engine
+// writes after the conditions: `[start, end, text]` and `[[messageId, [start, end, text], data]]`.
+// With NITPICKER_PARITY_GLOBALS, a comma-separated list of `globals` package sets, those globals are configured.
 // Each line of the list is the path to read, a tab, and the path to report.
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as parser from '@typescript-eslint/parser';
 import { Linter } from 'eslint';
+import globals from 'globals';
 import testingLibrary from 'eslint-plugin-testing-library';
 
 const ruleNames = [
@@ -33,11 +37,13 @@ const files = readFileSync(list, 'utf8')
   .split('\n')
   .filter((line) => line !== '')
   .map((line) => line.split('\t'));
-const { directoryRules }: { directoryRules: Record<string, unknown> } =
-  own === undefined
-    ? { directoryRules: {} }
-    : await import('../../languages/typescript/preset/eslint-plugin/rules.generated.mts');
 const ownNames = own?.split(',') ?? [];
+const directoryRules: Record<string, unknown> =
+  own === undefined
+    ? {}
+    : await (
+        await import('../../languages/typescript/preset/eslint-plugin/plugin-rules.mts')
+      ).ruleModulesNamed(ownNames);
 const plugins =
   own === undefined
     ? { 'testing-library': testingLibrary }
@@ -50,6 +56,34 @@ const enabled =
   own === undefined
     ? ruleNames.map((name) => `testing-library/${name}`)
     : ownNames.map((name) => `nitpicker/${name}`);
+const configuredGlobals = Object.assign(
+  {},
+  ...(process.env['NITPICKER_PARITY_GLOBALS']?.split(',') ?? []).map(
+    (name) => globals[name as keyof typeof globals],
+  ),
+);
+const withFixes = process.env['NITPICKER_PARITY_FIXES'] === '1';
+const editCell = (edit: Linter.LintMessage['fix']) =>
+  edit === undefined ? null : [edit.range[0], edit.range[1], edit.text];
+function fixCells(row: unknown[], message: Linter.LintMessage): unknown[] {
+  const suggest = (message.suggestions ?? []).map((suggestion) => [
+    suggestion.messageId,
+    editCell(suggestion.fix),
+    'data' in suggestion ? suggestion.data : null,
+  ]);
+  const cells = [...row.slice(5), null, null].slice(0, 2);
+  const all = [
+    ...row.slice(0, 5),
+    ...cells,
+    null,
+    editCell(message.fix),
+    suggest.length === 0 ? null : suggest,
+  ];
+  while (all.length > 0 && all.at(-1) === null) {
+    all.pop();
+  }
+  return all;
+}
 const linter = new Linter();
 const rows = [];
 for (const [file = '', display = file] of files) {
@@ -61,6 +95,7 @@ for (const [file = '', display = file] of files) {
         languageOptions: {
           parser,
           sourceType: 'module',
+          globals: configuredGlobals,
           parserOptions: { ecmaFeatures: { jsx: true } },
         },
         linterOptions: { noInlineConfig: true },
@@ -77,14 +112,9 @@ for (const [file = '', display = file] of files) {
     { filename: file },
   );
   for (const message of messages) {
-    rows.push([
-      display,
-      message.ruleId,
-      message.line,
-      message.column,
-      message.message,
-      ...(message.endLine === undefined ? [] : [message.endLine, message.endColumn]),
-    ]);
+    const ends = message.endLine === undefined ? [] : [message.endLine, message.endColumn];
+    const row = [display, message.ruleId, message.line, message.column, message.message, ...ends];
+    rows.push(withFixes ? fixCells(row, message) : row);
   }
 }
 writeFileSync(out, JSON.stringify(rows.toSorted(), undefined, 1));

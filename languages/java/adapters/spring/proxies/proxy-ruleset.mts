@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../../catalog/java-build.mts';
 import { escapeXml } from '../../../../../shared/xml/xml-write.mts';
 import { type ProxyAnnotations, projectProxyAnnotations } from './proxy-annotations.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';

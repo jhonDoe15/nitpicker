@@ -1,0 +1,1 @@
+export function f(file) { for (const decl of file.classes) { const s = new ns.SummaryCache(file); s.describe(decl); } }

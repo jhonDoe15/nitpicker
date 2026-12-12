@@ -1,0 +1,1 @@
+const rel = url.replace(parsedBaseUrl.pathname, '');

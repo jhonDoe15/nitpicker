@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { LAZY_RELATION_IN_LOOP } from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from './subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -23,5 +24,5 @@ function allowed(subject: string): string {
 }
 
 export const LAZY_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['lazy-relation-in-loop'], describe, allowed },
+  { tool: RULES_TOOL, rules: [LAZY_RELATION_IN_LOOP], describe, allowed },
 ];

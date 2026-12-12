@@ -1,0 +1,1 @@
+export function check(node) { const symbol = checker.getSymbolAtLocation(node); if (!node.name) return; }

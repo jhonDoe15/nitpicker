@@ -1,7 +1,9 @@
-import { rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createProject, lintProject, TYPED_POLICY } from '../test-support/oxlint-project.mts';
+import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
+import { createStage, hideNestedTypeScriptConfigs } from './oxlint-stage.mts';
 
 const PINNED_OPTIONS = { types: [], lib: ['ES2022'] };
 const CONSUMER = [
@@ -181,5 +183,87 @@ describe('lintWithOxlint with a tsconfig oxlint rejects', () => {
     await expect(failure).rejects.toThrow(
       /troubleshooting\.md#the-typescript-config-cannot-be-read$/u,
     );
+  });
+});
+
+describe('the stage of a project', () => {
+  function stagedConfig(files: Readonly<Record<string, string>>, configName = 'tsconfig.json') {
+    const root = createProject('nitpicker-oxlint-stage-config-test-', files);
+    roots.push(root);
+    const project = path.join(root, 'proj');
+    const { root: stageRoot, stage } = createStage(project, path.join(project, configName));
+    roots.push(stageRoot);
+    return { project, config: parseJson(readFileSync(path.join(stage, 'tsconfig.json'), 'utf8')) };
+  }
+
+  it('rebases the relative entries of an extends list and leaves package names alone', () => {
+    const { project, config } = stagedConfig({
+      'proj/tsconfig.json': JSON.stringify({ extends: ['./a.json', '../b.json', '@scope/base'] }),
+      'proj/a.json': '{}',
+      'b.json': '{}',
+      'proj/node_modules/@scope/base/tsconfig.json': '{}',
+    });
+
+    expect(fieldOf(config, 'extends')).toEqual([
+      path.join(project, 'a.json'),
+      path.resolve(project, '../b.json'),
+      '@scope/base',
+    ]);
+  });
+
+  it('leaves a single package name in extends alone', () => {
+    const { config } = stagedConfig({
+      'proj/tsconfig.json': JSON.stringify({ extends: '@scope/base' }),
+      'proj/node_modules/@scope/base/tsconfig.json': '{}',
+    });
+
+    expect(fieldOf(config, 'extends')).toBe('@scope/base');
+  });
+
+  it('lists the type definition files the stage cannot resolve next to the config files', () => {
+    const { project, config } = stagedConfig(
+      {
+        'proj/config/tsconfig.json': JSON.stringify({
+          files: ['src/a.ts'],
+          compilerOptions: { types: ['ambient'], lib: ['ES2022'] },
+        }),
+        'proj/config/node_modules/@types/ambient/index.d.ts': 'export {};\n',
+      },
+      'config/tsconfig.json',
+    );
+
+    expect(fieldOf(config, 'files')).toEqual([
+      'src/a.ts',
+      `${project.replaceAll('\\', '/')}/config/node_modules/@types/ambient/index.d.ts`,
+    ]);
+  });
+
+  it('refuses a lint config that is not valid JSON and leaves no stage behind', () => {
+    const root = createProject('nitpicker-oxlint-stage-config-test-', {
+      'proj/tsconfig.json': '{ "compilerOptions": ',
+    });
+    roots.push(root);
+    const project = path.join(root, 'proj');
+
+    expect(() => createStage(project, path.join(project, 'tsconfig.json'))).toThrow(
+      `Lint TypeScript config ${path.join(project, 'tsconfig.json')} is not valid JSON`,
+    );
+  });
+
+  it('hides the nested configs of the folders that hold listed files, not the root one', () => {
+    const root = createProject('nitpicker-oxlint-stage-hide-test-', {
+      'tsconfig.json': '{}',
+      'pkg/tsconfig.json': '{}',
+      'pkg/a.ts': 'export {};\n',
+      'b.ts': 'export {};\n',
+    });
+    roots.push(root);
+    const { root: stageRoot, stage } = createStage(root, undefined);
+    roots.push(stageRoot);
+    hideNestedTypeScriptConfigs(stage, root, ['b.ts']);
+    const before = readFileSync(path.join(stage, 'tsconfig.json'), 'utf8');
+    hideNestedTypeScriptConfigs(stage, root, ['pkg/a.ts']);
+
+    expect([before, readdirSync(path.join(stage, 'pkg'))]).toEqual(['{}', ['a.ts']]);
   });
 });

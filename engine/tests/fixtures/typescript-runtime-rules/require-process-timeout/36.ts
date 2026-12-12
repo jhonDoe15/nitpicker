@@ -1,0 +1,1 @@
+import { promisify } from 'node:util'; import { execFile } from 'node:child_process'; export async function f() { const run = promisify(execFile); await run('git', ['a']); }

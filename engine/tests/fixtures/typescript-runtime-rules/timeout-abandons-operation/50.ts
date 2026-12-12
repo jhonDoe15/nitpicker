@@ -1,0 +1,1 @@
+import { once } from "node:events"; export const run = (ms) => Promise.race([sendPayment(), once(AbortSignal.timeout(ms), "abort").then(() => { throw new Error("t"); })]);

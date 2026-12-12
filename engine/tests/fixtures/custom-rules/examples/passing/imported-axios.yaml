@@ -1,0 +1,11 @@
+id: imported-axios
+language: javascript
+message: "axios.create from axios"
+match:
+  kind: CallExpression
+  imports: { module: axios, name: create }
+examples:
+  invalid:
+    - "import { create } from 'axios';\n/*^*/create();"
+  valid:
+    - "function f(create) { create(); }"

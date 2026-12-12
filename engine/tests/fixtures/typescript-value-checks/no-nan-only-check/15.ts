@@ -1,0 +1,1 @@
+function f(value) { return isNaN(+value) ? value : parseInt(value, 10); }

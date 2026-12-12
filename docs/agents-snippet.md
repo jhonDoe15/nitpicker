@@ -27,9 +27,9 @@ base and fails only on **new enforceable findings**. Existing debt is baselined 
   them.
 - `npx nitpicker --fix` first applies the preset's fixers to the changed files (ESLint and Prettier;
   `ruff check --fix` and ruff format or black; google-java-format or palantir-java-format; ktlint or
-  ktfmt; gofmt, gofumpt or goimports), then runs the comparison. Use it to clear formatting and
-  auto-fixable lint findings, and re-read the files it lists under "Fixed files:" before you edit
-  them again. It cannot be combined with `--all` unless you name a rule (next item).
+  ktfmt; gofmt, gofumpt or goimports; rustfmt), then runs the comparison. Use it to clear formatting
+  and auto-fixable lint findings, and re-read the files it lists under "Fixed files:" before you
+  edit them again. It cannot be combined with `--all` unless you name a rule (next item).
 - `npx nitpicker --fix --dry-run` changes no file: it writes `fix.patch` (apply it with `git apply`
   from the repository root) and `fixes.json` to the output folder and prints one line per fix.
   `npx nitpicker --fix --rule <tool/rule>` (repeatable) applies only the fixes of the named rules,

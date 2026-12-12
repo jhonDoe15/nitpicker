@@ -1,3 +1,8 @@
+import {
+  LOG_STRING_CONCATENATION,
+  SHELL_COMMAND,
+  STANDARD_STREAM_OUTSIDE_ENTRY_POINT,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { isCompositionRoot, literalAt, literalsIn } from '../kotlin-source.mts';
 import { logCalls } from '../log-calls.mts';
 import { operands } from '../logging/log-format-rules.mts';
@@ -34,11 +39,11 @@ const MESSAGE_LEVELS = new Set(['info', 'warn', 'error', 'log', 'config', 'warni
 const STANDARD_STREAM =
   /(?<![\w.])(?:java\s*\.\s*lang\s*\.\s*)?`?System`?\s*\??\.\s*`?(?:out|err)`?(?!\w)/g;
 const CALL_MESSAGES = {
-  LogStringConcatenation:
+  [LOG_STRING_CONCATENATION]:
     'Pass values as placeholders (`log.info("user {}", user)`), or give a lambda logger the message (`logger.info { "user $user" }`), not a message built with a string template, `+` or `format`.',
-  ShellCommand:
+  [SHELL_COMMAND]:
     'Run the program directly with an argument list (`ProcessBuilder("git", "log", ref)`), not through a shell with `-c`.',
-  StandardStreamOutsideEntryPoint:
+  [STANDARD_STREAM_OUTSIDE_ENTRY_POINT]:
     'Take an `Appendable`, `PrintStream` or `Writer` parameter and write to it (`out.append(text)`, `out.println(text)`); the file with `fun main` passes `System.out` or `System.err`. An exception fits only for a program entry point the gate does not recognize as a composition root.',
 };
 
@@ -77,7 +82,7 @@ export function logTemplates(scanned: Scanned): { rule: string; offset: number }
     return MESSAGE_LEVELS.has(call.method) &&
       message !== undefined &&
       builtMessage(scanned, message)
-      ? [{ rule: 'LogStringConcatenation', offset: call.start }]
+      ? [{ rule: LOG_STRING_CONCATENATION, offset: call.start }]
       : [];
   });
 }
@@ -90,7 +95,7 @@ export function shellCommands(scanned: Scanned): Flagged[] {
       return [];
     }
     return SHELLS.has(first.text) && SHELL_FLAGS.has(second.text)
-      ? [{ rule: 'ShellCommand', offset: first.start, subject: `${first.text} ${second.text}` }]
+      ? [{ rule: SHELL_COMMAND, offset: first.start, subject: `${first.text} ${second.text}` }]
       : [];
   });
 }
@@ -100,7 +105,7 @@ export function standardStreams(scanned: Scanned): { rule: string; offset: numbe
     return [];
   }
   return [...scanned.contextCode.matchAll(STANDARD_STREAM)].map(({ index }) => ({
-    rule: 'StandardStreamOutsideEntryPoint',
+    rule: STANDARD_STREAM_OUTSIDE_ENTRY_POINT,
     offset: index,
   }));
 }

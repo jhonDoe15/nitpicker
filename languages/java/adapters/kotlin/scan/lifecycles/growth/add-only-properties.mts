@@ -1,13 +1,13 @@
+import { UNBOUNDED_COLLECTION_PROPERTY } from '../../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { statementBefore } from '../../collectors/null-map-values.mts';
 import { escapeRegExp } from '../../typed/typed-scan.mts';
 import { type ClassScope, scopesOf } from '../scopes/class-scopes.mts';
 import type { Member } from '../scopes/kotlin-scopes.mts';
 import type { Located, Ruled, Scanned } from '../../typed/scan-shapes.mts';
 
-const RULE = 'UnboundedCollectionProperty';
 const ANNOTATION_LOOKBEHIND = 200;
 const MESSAGES = {
-  [RULE]:
+  [UNBOUNDED_COLLECTION_PROPERTY]:
     'This property of a singleton bean only ever gains entries, so memory grows for the life of the process. Remove the entry when its request, session or run ends (in `finally` or the destroy function), keep a bounded cache (Caffeine or Guava with a maximum size or expiry), or use a `WeakHashMap` keyed by the object. An exception fits only for a registry filled at startup.',
 };
 const STEREOTYPE =
@@ -100,7 +100,7 @@ export function unboundedCollectionProperty(scanned: Scanned): Ruled[] {
             adderIn(code, scope, property.name) !== undefined &&
             !removes(text, property.name),
         )
-        .map((property) => ({ rule: RULE, offset: property.offset }));
+        .map((property) => ({ rule: UNBOUNDED_COLLECTION_PROPERTY, offset: property.offset }));
     });
 }
 

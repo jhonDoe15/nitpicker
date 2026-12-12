@@ -1,0 +1,1 @@
+const text = 'font-size: 12px; margin: 0';

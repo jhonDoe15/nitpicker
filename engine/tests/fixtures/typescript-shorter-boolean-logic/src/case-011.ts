@@ -1,0 +1,1 @@
+export function f(p: number, q: number, r: number, s: number, t: number, u: number, v: number) { return (p > 1 && q > 1) || (p > 1 && !(q > 1)) || r > 1 || s > 1 || t > 1 || u > 1 || v > 1; }

@@ -1,3 +1,8 @@
+import {
+  REVIEW_TOOL,
+  SWALLOWED_CANCELLATION_RULE,
+  SWALLOWED_INTERRUPT_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,8 +13,6 @@ import { file, klass, testFile } from '../test-support/loose-facts.mts';
 import {
   INTERRUPT_MESSAGE,
   INTERRUPT_PROBLEM,
-  SWALLOWED_CANCELLATION_RULE,
-  SWALLOWED_INTERRUPT_RULE,
   swallowedHandlerFindings,
 } from './swallowed-handlers.mts';
 
@@ -65,7 +68,7 @@ describe('swallowed cancellation and interrupt in Kotlin', () => {
     const findings = findingsFor([caught(type)], { imports });
 
     expect(summary(findings)).toEqual([`${SWALLOWED_CANCELLATION_RULE} Loader.load 4`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(routeOf(findings[0]?.message ?? '')).toBe(
       'If this is intended, add {"rule":"pmd/SwallowedCancellation","paths":["src/main/kotlin/demo/Sample.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );

@@ -1,0 +1,1 @@
+const Title = styled.h1`mask: url(#abc123); color: #fff;`;

@@ -1,0 +1,2 @@
+import { createRequire } from 'node:module';
+export function names(files: string[]) { const out: string[] = []; for (const file of files) { out.push(createRequire(import.meta.url).resolve('typescript/package.json') + file); } return out; }

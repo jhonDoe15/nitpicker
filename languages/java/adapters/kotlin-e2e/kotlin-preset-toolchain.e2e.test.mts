@@ -19,6 +19,9 @@ import {
   collectJavaFindings,
 } from './test-support/views/kotlin-e2e-views.mts';
 import type { KotlinProject } from './__tests__/kotlin-e2e-project.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset JDK selection end to end', () => {
   let project: KotlinProject;

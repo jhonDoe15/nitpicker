@@ -1,9 +1,10 @@
+import { SUSPEND_CLEANUP_RULE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { Loose } from '../test-support/loose-facts.mts';
 import type { CleanupCallFact } from '../test-support/facts.mts';
 import { run, sourceRouted, summary } from '../test-support/facts.mts';
 import { cleanupCall, file, fn, importOf, klass } from '../test-support/loose-facts.mts';
-import { SUSPEND_CLEANUP_RULE, suspendCleanupFindings } from './suspend-cleanup.mts';
+import { suspendCleanupFindings } from './suspend-cleanup.mts';
 
 const BOUNDED =
   'run the release as `withContext(NonCancellable) { withTimeout(5.seconds) { ... } }` so it finishes after cancellation but cannot wait forever, and shield only the release itself, in the scope that opened the resource.';

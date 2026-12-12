@@ -1,0 +1,1 @@
+async function f() { const { a } = await prisma.user.findFirst(); const { b } = await prisma.order.findFirst(); }

@@ -47,9 +47,11 @@ const pythonRunnerPath = sourcePath(
 );
 
 const cliPath = sourcePath(path.resolve(import.meta.dirname, '../../../cli.mjs'));
+const binPath = sourcePath(path.resolve(import.meta.dirname, '../../../bin.mjs'));
 
 const inProcessScripts = new Map<string, Script>([
   [cliPath, inProcessHygiene],
+  [binPath, inProcessHygiene],
   [fakeAnalyzerPath, runFakeAnalyzer],
   [javaRunnerPath, inProcessRunner(javaRunner)],
   [pythonRunnerPath, inProcessRunner(pythonRunner)],

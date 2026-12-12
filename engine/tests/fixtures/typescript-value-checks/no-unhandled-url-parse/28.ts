@@ -1,0 +1,1 @@
+const ROOT = new URL("../", import.meta.url); export function file(name: string) { return new URL(name, ROOT); }

@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; spawnSync('node_modules/.bin/tsgolint', ['run', ...readdirSync('src')]);

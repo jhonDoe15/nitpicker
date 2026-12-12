@@ -1,0 +1,1 @@
+const icon = <Icon color='#2024' />;

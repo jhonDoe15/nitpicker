@@ -357,7 +357,7 @@ fn through(graph: &Cfg, mut block: usize) -> usize {
 
 /// The line javac gives a `new` or a call: that of its statement (of a variable, of its name), or of the last
 /// call that finished before it.
-fn line_of(context: &Context, site: Node) -> usize {
+pub(super) fn line_of(context: &Context, site: Node) -> usize {
     let call_line = |call: Node| call.child_by_field_name("arguments").map_or_else(|| context.line(call), |list| context.line(list));
     if site.kind() == "method_invocation" {
         return call_line(site);
@@ -391,7 +391,7 @@ fn line_of(context: &Context, site: Node) -> usize {
 }
 
 /// Where each site's step is met first, as a position in the order of the blocks.
-fn ranks(graph: &Cfg, sites: &[Node]) -> Vec<usize> {
+pub(super) fn ranks(graph: &Cfg, sites: &[Node]) -> Vec<usize> {
     let order = order(graph);
     let mut first: HashMap<usize, usize> = HashMap::new();
     let mut position = 0;

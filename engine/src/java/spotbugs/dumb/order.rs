@@ -20,7 +20,7 @@ fn reordered(nodes: Vec<Node>) -> Vec<Node> {
     let listed: HashSet<usize> = nodes.iter().map(|node| node.id()).collect();
     let mut out = Vec::with_capacity(nodes.len());
     for node in &nodes {
-        if !node.parent().is_some_and(|parent| listed.contains(&parent.id())) {
+        if !crate::engine::source::parent(*node).is_some_and(|parent| listed.contains(&parent.id())) {
             emit(*node, &listed, &mut out);
         }
     }

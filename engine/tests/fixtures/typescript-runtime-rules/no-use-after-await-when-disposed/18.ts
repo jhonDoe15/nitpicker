@@ -1,0 +1,1 @@
+class Terminal { dispose() { this._isDisposed = true; } async start() { const env = await this.resolveEnvironment(); this.process = spawn(env); this._onDidStart.fire(); } }

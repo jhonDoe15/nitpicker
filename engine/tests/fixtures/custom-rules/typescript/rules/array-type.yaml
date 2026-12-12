@@ -1,0 +1,6 @@
+id: array-type
+language: typescript
+message: "use ReadonlyArray<$T>"
+match:
+  pattern: $T[]
+  inside: { kind: TSPropertySignature }

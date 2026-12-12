@@ -1,3 +1,4 @@
+import { UNORDERED_QUERY } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { sqlOrderGaps } from '../../../../../../shared/rules/queries/sql-order.mts';
 import { lineAt, splitArguments } from '../kotlin-source.mts';
@@ -10,8 +11,6 @@ import {
   type FunctionScope,
 } from './query-scope.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
-
-const UNORDERED_RULE = 'UnorderedQuery';
 
 const STATEMENT_START = /^\s*(?:\(\s*)?(?:select|with)\b/iu;
 const FIND_ALL_WINDOW = 40;
@@ -43,7 +42,7 @@ const PROBE_USE = /^\s*\??\.\s*(?:isEmpty|isNotEmpty|size)\b/u;
 const PROBE_LIMIT = /^[12]$/u;
 
 export const QUERY_ORDER_MESSAGES = {
-  [UNORDERED_RULE]:
+  [UNORDERED_QUERY]:
     'Order on a unique key, or add a tie-breaker after a non-unique key: `order by a.createdAt desc, a.id` in the query text, `criteria.orderBy(...)`, `PageRequest.of(page, size, Sort.by("createdAt", "id"))`, or `json_agg(t.name order by t.name)`. This query takes a page of rows (`setMaxResults`, `setFirstResult`, an unsorted `PageRequest` passed to `findAll`, or SQL `LIMIT`, `OFFSET` or `FETCH`) or builds an `array_agg`/`json_agg` list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. `setMaxResults(1)` or `LIMIT 1` is fine when the query selects only a constant or a count. `setMaxResults(1)` or `(2)` is fine when the result is only tested with `isEmpty()` or `size()`. An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.',
 };
 
@@ -228,5 +227,5 @@ export function unorderedQueries(scanned: Scanned): Ruled[] {
   const offsets = [...textGaps(scanned), ...pageCalls(scanned), ...unsortedPageRequests(scanned)];
   return [...new Set(offsets)]
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: UNORDERED_RULE, offset }));
+    .map((offset) => ({ rule: UNORDERED_QUERY, offset }));
 }

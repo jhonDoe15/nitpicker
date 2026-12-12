@@ -1,0 +1,1 @@
+export function f(file, out) { for (const decl of file.classes) { const summaries = new SummaryCache(file); register(summaries); } }

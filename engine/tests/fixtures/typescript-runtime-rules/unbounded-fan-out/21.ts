@@ -1,0 +1,1 @@
+import { chunk } from "lodash"; for (const part of chunk(urls, 20)) { await Promise.all(part.map((url) => fetch(url))); }

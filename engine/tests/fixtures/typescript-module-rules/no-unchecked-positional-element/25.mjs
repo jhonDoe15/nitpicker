@@ -1,0 +1,1 @@
+const f = (opts) => { const [first = empty] = opts.items; return first.length; };

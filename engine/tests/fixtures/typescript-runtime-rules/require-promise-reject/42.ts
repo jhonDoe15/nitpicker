@@ -1,0 +1,1 @@
+export function watch(target) { return new Promise((resolve) => { new Watcher(target, () => resolve()); }); }

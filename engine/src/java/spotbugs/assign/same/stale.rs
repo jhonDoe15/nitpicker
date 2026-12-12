@@ -3,6 +3,7 @@
 //! a method of the run that `returns` settles the same way, where a `throw` has none and a method returning `void` with
 //! no code has one), and so does any call when the run stores into the field only in constructors and initializers
 //! (Lombok's setters count, from the class files or from `@Setter` and `@Data`). Those findings wait for the whole run.
+use crate::engine::source::Up;
 use super::super::super::{Context, lombok, names, returns};
 use super::super::flow::values::Key;
 use crate::java::helpers::{declarators, has_modifier};
@@ -57,14 +58,14 @@ pub fn written(context: &Context) -> HashSet<Key> {
 
 /// Whether the nearest code around a node is a method or a lambda.
 fn outside_construction(node: Node) -> bool {
-    let mut at = node.parent();
+    let mut at = node.up();
     while let Some(holder) = at {
         match holder.kind() {
             "method_declaration" | "lambda_expression" => return true,
             "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "field_declaration" => return false,
-            "block" if holder.parent().is_some_and(|body| body.kind() == "class_body") => return false,
+            "block" if holder.up().is_some_and(|body| body.kind() == "class_body") => return false,
             kind if TYPE_DECLARATIONS.contains(&kind) => return false,
-            _ => at = holder.parent(),
+            _ => at = holder.up(),
         }
     }
     false

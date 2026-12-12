@@ -1,0 +1,1 @@
+const shared: CSSProperties = { color: "red" }; export function Panel() { return <div style={shared} />; }

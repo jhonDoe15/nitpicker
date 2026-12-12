@@ -1,0 +1,1 @@
+export const page = new URL("./page.html", import.meta.url);

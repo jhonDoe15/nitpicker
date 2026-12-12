@@ -1,0 +1,1 @@
+class Client { start() { setInterval(() => {}, 10); } }

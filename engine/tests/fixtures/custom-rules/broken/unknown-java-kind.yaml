@@ -1,0 +1,5 @@
+id: unknown-java-kind
+language: java
+message: m
+match:
+  kind: MethodInvocation

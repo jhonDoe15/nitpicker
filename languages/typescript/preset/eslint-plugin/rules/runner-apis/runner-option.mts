@@ -28,8 +28,6 @@ const posixRelative: (from: string, to: string) => string = untypedPosixRelative
 const recordedTestRunner: (policy: unknown) => string | undefined = untypedRecordedTestRunner;
 const defaultRunner: string = DEFAULT_TEST_RUNNER;
 
-const layout = readLayout();
-
 export const RUNNER_OPTION_PROPERTY: Readonly<Record<string, JSONSchema.JSONSchema4>> = {
   runner: { type: 'string', enum: [...TEST_RUNNERS] },
 };
@@ -66,14 +64,14 @@ export function projectRelative(filename: string, cwd: string): string {
   if (project !== undefined) {
     return posixRelative(project, filename);
   }
-  const roots = [...layout.sourceRoots, ...layout.testRoots];
+  const roots = [...readLayout().sourceRoots, ...readLayout().testRoots];
   const root = roots.find((candidate) => filename.includes(`/${candidate}/`));
   return root === undefined ? relative : filename.slice(filename.indexOf(`/${root}/`) + 1);
 }
 
 function runnerTestFileMatcher(runner: string): FileMatcher {
   return runner === projectRunner()
-    ? layout.isRunnerTestFile
+    ? readLayout().isRunnerTestFile
     : testFileMatcher(defaultTestFiles(runner));
 }
 

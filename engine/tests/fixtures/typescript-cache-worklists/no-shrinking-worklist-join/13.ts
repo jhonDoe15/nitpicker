@@ -1,0 +1,1 @@
+export function solve(entry, state) { const work = [entry]; for (const node of work) { const out = new Set(state[node.id]); if (node.kills) out.clear(); for (const next of node.successors) { if (mergeInto(state[next], out)) work.push(next); } } }

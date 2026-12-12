@@ -1,0 +1,1 @@
+export const home = new URL("https://shop.example/");

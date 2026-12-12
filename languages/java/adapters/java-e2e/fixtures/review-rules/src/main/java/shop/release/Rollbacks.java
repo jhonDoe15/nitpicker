@@ -70,7 +70,7 @@ public final class Rollbacks {
   public void rollbackAndRecover(Runnable work) throws SQLException {
     try {
       work.run();
-    } catch (RuntimeException e) {
+    } catch (RuntimeException e) { // violation: CatchOnlyLogsOrReturnsDefault
       connection.rollback();
     }
   }

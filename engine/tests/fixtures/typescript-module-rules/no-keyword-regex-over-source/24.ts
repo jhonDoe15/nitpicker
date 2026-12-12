@@ -1,0 +1,1 @@
+function f(source) { return source[0](/\bcase\b/); }

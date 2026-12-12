@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function load(p) { return fs["readFileSync"](p); }

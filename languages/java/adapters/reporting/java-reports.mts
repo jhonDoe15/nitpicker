@@ -25,6 +25,7 @@ import { checkstyleFindings, formatFindings } from './format-findings.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
+import { readCustomRuleFindings } from '../custom-rules/custom-rule-findings.mts';
 import { projectWideReport, reportModuleProjects } from '../../builds/project-wide.mts';
 import { applyRuleMessages } from '../../messages/rule-messages.mts';
 import { readKotlinFindings, requireKotlinManifest, sourceLocator } from './kotlin-reports.mts';
@@ -115,6 +116,7 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
       moduleDir: fieldOf(context['module'], 'moduleDir'),
     }),
     ...findingsFrom(sarifFindings, { ...context, spotbugsFilter }),
+    ...findingsFrom(readCustomRuleFindings, { reportRoot, projectRoot, roots: context['roots'] }),
     ...findingsFrom(readErrorProneFindings, context),
     ...findingsFrom(formatFindings, context),
     ...(skipped.has(CHECKSTYLE_SKIPPED) ? [] : findingsFrom(checkstyleFindings, context)),

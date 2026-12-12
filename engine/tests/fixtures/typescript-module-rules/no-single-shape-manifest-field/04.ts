@@ -1,0 +1,1 @@
+function f(manifest) { return manifest.man.map(String); }

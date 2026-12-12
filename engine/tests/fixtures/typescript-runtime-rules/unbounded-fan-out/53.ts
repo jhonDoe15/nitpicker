@@ -1,0 +1,1 @@
+enum Region { Eu = "eu", Us = "us" } await Promise.all(Object.values(Region).map((region) => fetch(region)));

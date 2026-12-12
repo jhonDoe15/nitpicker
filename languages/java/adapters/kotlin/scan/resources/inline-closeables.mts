@@ -1,3 +1,4 @@
+import { UNCLOSED_INLINE_RESOURCE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { afterGroup, closingIndex, inImport } from '../kotlin-source.mts';
 import { LOOKBEHIND, chainStart, openedCloseables, segmentBefore } from './closeable-calls.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -6,7 +7,6 @@ import type { Opened } from './closeable-calls.mts';
 
 type Use = { kind: string; span?: Span };
 
-const RULE = 'UnclosedInlineResource';
 const NEXT_MEMBER = /^(?:\s|!|\?)*\.\s*([A-Za-z_]\w*)/;
 const ARGUMENT_BEFORE = /[(,]\s*(?:[A-Za-z_]\w*\s*=\s*)?$/;
 const ARGUMENT_AFTER = /^\s*[),]/;
@@ -59,7 +59,7 @@ const OWNERS =
 const CLOSING_OWNERS = new Set(['FileCopyUtils']);
 
 const INLINE_CLOSEABLE_MESSAGES = {
-  [RULE]:
+  [UNCLOSED_INLINE_RESOURCE]:
     'Close what this opens: `resource.inputStream.use { it.readBytes() }`, `FileInputStream(file).bufferedReader().use { it.readLine() }`, or a variable passed to `.use { }`. The closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. `readLines()`, `useLines { }` and `forEachLine { }` close the reader, and returning the closeable or passing it to a closeable wrapper that is closed also matches.',
 };
 
@@ -150,7 +150,7 @@ export function unclosedInlineResources(
     }
     reported.add(used.start);
     const subject = source.slice(opened.start, opened.end).replaceAll(/\s+/g, ' ');
-    return [{ rule: RULE, offset: opened.start, subject }];
+    return [{ rule: UNCLOSED_INLINE_RESOURCE, offset: opened.start, subject }];
   });
 }
 

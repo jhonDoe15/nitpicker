@@ -3,32 +3,22 @@
 //! project sets `RefactorSwitch:EnableSimplifySwitch`, and a project that sets any of its options keeps the check on
 //! Error Prone, so only the two default analyses are read here.
 //!
-//! The engine decides whether Error Prone would report the switch and hands the file back when it would, or when the
-//! engine cannot tell: Error Prone prints the fixes (their text depends on comments and on the variable declared before
-//! the switch). A switch the analyses reject is silent, as it is on Error Prone.
+//! The message shows the first changed line of each fix: `return ` or the assignment put before the switch, or the line of
+//! the variable declared just before it that the assignment switch declares instead, with the rewritten cases where they
+//! share that line. The engine hands the file back where it cannot tell.
 use super::reach::{can_complete_normally, cases, continues_out_of, is_default, is_rule, is_statement_switch, rule_body};
 use super::switch_cases::{default_removable, label_names, labels, statements_of, Removable};
+use super::fixes::Fix;
+use super::refactor_switch_fix::with_cases;
+use super::switch_fixes::{assignment_of, combinable, parenthesized_target, rendered_declaration, same_symbol, value_of, written_type, Answer};
 use super::Context;
-use crate::engine::source::{named_children, parent};
+use crate::engine::source::{children, named_children, parent};
 use tree_sitter::Node;
 
 const CHECK: &str = "RefactorSwitch";
+const MESSAGE: &str = "This switch can be refactored to be more readable";
 /// `SourceVersion.supportsPatternMatchingSwitch`: the check does nothing below this source level.
 const FIRST_LEVEL: u32 = 21;
-
-/// What the engine knows about a condition of Error Prone's analysis.
-#[derive(Clone, Copy, PartialEq)]
-enum Answer {
-    Yes,
-    No,
-    Maybe,
-}
-
-impl Answer {
-    fn of(value: bool) -> Answer {
-        if value { Answer::Yes } else { Answer::No }
-    }
-}
 
 /// `CaseQualifications`.
 #[derive(Clone, Copy, PartialEq)]
@@ -36,15 +26,6 @@ enum Qualify {
     Nothing,
     All,
     Some,
-}
-
-fn is_comment(node: Node) -> bool {
-    matches!(node.kind(), "line_comment" | "block_comment")
-}
-
-/// The first part of a statement that is not a comment: the expression of an expression statement or a `return`.
-fn value_of(statement: Node) -> Option<Node> {
-    named_children(statement).into_iter().find(|part| !is_comment(*part))
 }
 
 /// `analyzeCaseForReturnSwitch`: every case ends in `return` or `throw`, and the first `return` has a value.
@@ -58,49 +39,10 @@ fn return_case(previous: Qualify, statements: &[Node]) -> Qualify {
     }
 }
 
-/// What an assignment target is to `ASTHelpers.getSymbol`: a name or a field access has one symbol, an array element none.
-#[derive(Clone, Copy, PartialEq)]
-enum Shape {
-    Name,
-    Selected,
-    Indexed,
-    Other,
-}
-
-struct Target<'t> {
-    shape: Shape,
-    /// The name the symbol has: the last name of the target.
-    last: &'t str,
-    text: &'t str,
-}
-
-fn target_of<'t>(context: &'t Context, left: Node) -> Target<'t> {
-    let text = context.text(left).trim();
-    let shape = match left.kind() {
-        "identifier" => Shape::Name,
-        "field_access" => Shape::Selected,
-        "array_access" => Shape::Indexed,
-        _ => Shape::Other,
-    };
-    Target { shape, last: text.rsplit('.').next().unwrap_or(text).trim(), text }
-}
-
-/// `isCompatibleWithFirstAssignment`: both targets have the same symbol.
-fn same_symbol(first: &Target, other: &Target) -> Answer {
-    match (first.shape, other.shape) {
-        (Shape::Indexed, _) | (_, Shape::Indexed) => Answer::No,
-        (Shape::Other, _) | (_, Shape::Other) => Answer::Maybe,
-        _ if first.last != other.last => Answer::No,
-        (Shape::Name, Shape::Name) => Answer::Yes,
-        (Shape::Selected, Shape::Selected) if first.text == other.text => Answer::Yes,
-        _ => Answer::Maybe,
-    }
-}
-
 /// `AssignmentSwitchAnalysisState`: the first assignment's target and operator, which the others must match.
 struct Assigned<'t> {
     qualify: Qualify,
-    target: Option<Target<'t>>,
+    target: Option<Node<'t>>,
     operator: Option<&'t str>,
     /// A target that may or may not be the first one's symbol was taken to be.
     unsure: bool,
@@ -115,19 +57,13 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
     if statement.kind() == "throw_statement" {
         return;
     }
-    let assignment = if statement.kind() == "expression_statement" { value_of(*statement).filter(|expression| expression.kind() == "assignment_expression") } else { None };
-    let Some(assignment) = assignment else {
+    state.unsure |= parenthesized_target(context, *statement);
+    let Some((target, operator)) = assignment_of(context, *statement) else {
         state.qualify = Qualify::Some;
         return;
     };
-    let (Some(left), Some(operator)) = (assignment.child_by_field_name("left"), assignment.child_by_field_name("operator")) else {
-        state.qualify = Qualify::Some;
-        return;
-    };
-    let target = target_of(context, left);
-    let operator = context.text(operator).trim();
     let same_operator = state.operator.is_none_or(|first| first == operator);
-    let same_target = state.target.as_ref().map_or(Answer::Yes, |first| same_symbol(first, &target));
+    let same_target = state.target.map_or(Answer::Yes, |first| same_symbol(context, first, target));
     if same_operator && same_target != Answer::No {
         state.unsure |= same_target == Answer::Maybe;
         if state.qualify == Qualify::Nothing {
@@ -137,9 +73,7 @@ fn assignment_case<'t>(context: &'t Context, state: &mut Assigned<'t>, statement
         state.qualify = Qualify::Some;
     }
     state.operator.get_or_insert(operator);
-    if state.target.is_none() {
-        state.target = Some(target);
-    }
+    state.target.get_or_insert(target);
 }
 
 fn has_pattern(case: Node) -> bool {
@@ -177,6 +111,7 @@ pub fn refactor_switch(context: &Context, node: Node) {
     if !(returns || assigns) || continues_out_of(context, node) {
         return;
     }
+    let has_default = all.iter().any(|case| is_default(context, *case));
     let covers = || {
         let Some(selector) = node.child_by_field_name("condition").and_then(|condition| condition.named_child(0)) else { return Answer::Maybe };
         match default_removable(context, selector, &label_names(context, &all)) {
@@ -186,7 +121,7 @@ pub fn refactor_switch(context: &Context, node: Node) {
         }
     };
     // The assignment switch must be exhaustive, which a default, a pattern or an enum covered in full makes it.
-    let assignment = match (assigns, all.iter().any(|case| is_default(context, *case) || has_pattern(*case))) {
+    let assignment = match (assigns, has_default || all.iter().any(|case| has_pattern(*case))) {
         (false, _) => Answer::No,
         (true, true) => Answer::Yes,
         (true, false) => covers(),
@@ -200,7 +135,66 @@ pub fn refactor_switch(context: &Context, node: Node) {
     } else {
         covers()
     };
-    if assignment != Answer::No || returning != Answer::No {
-        context.hand_back(CHECK, node);
+    if assignment == Answer::No && returning == Answer::No {
+        return;
     }
+    let removes_default = if has_default { covers() } else { Answer::No };
+    if assignment == Answer::Maybe || returning == Answer::Maybe || removes_default == Answer::Maybe || code_after_one_line(context, node, returning) {
+        context.hand_back(CHECK, node);
+        return;
+    }
+    let assigned = if assignment == Answer::Yes { assigned.target.zip(assigned.operator) } else { None };
+    match fixes(context, node, &all, returning == Answer::Yes, assigned, removes_default == Answer::Yes) {
+        Ok(found) => context.report_fixed(CHECK, node, node.start_byte(), MESSAGE, &found),
+        Err(()) => context.hand_back(CHECK, node),
+    }
+}
+
+/// A return switch written on one line with statements after it in an enclosing block: the fix also deletes what
+/// becomes unreachable, up to the end of the block, which the engine does not work out.
+fn code_after_one_line(context: &Context, node: Node, returning: Answer) -> bool {
+    if returning != Answer::Yes || context.text(node).contains(['\n', '\r']) {
+        return false;
+    }
+    let mut inner = node;
+    let mut above = parent(node);
+    while let Some(at) = above {
+        if matches!(at.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression" | "class_body") {
+            return false;
+        }
+        let statement = |part: &Node| part.is_named() && !matches!(part.kind(), "line_comment" | "block_comment");
+        if matches!(at.kind(), "block" | "constructor_body") && children(at).iter().any(|part| part.start_byte() >= inner.end_byte() && (statement(part) || part.kind() == ";")) {
+            return true;
+        }
+        inner = at;
+        above = parent(at);
+    }
+    false
+}
+
+/// The fixes `convertToReturnSwitch` and `convertToAssignmentSwitch` make.
+fn fixes(context: &Context, node: Node, all: &[Node], returning: bool, assigned: Option<(Node, &str)>, removes_default: bool) -> Result<Vec<Fix>, ()> {
+    let start = node.start_byte();
+    let variants: &[bool] = if removes_default { &[false, true] } else { &[false] };
+    let mut found = Vec::new();
+    if returning {
+        for removing in variants {
+            found.push(with_cases(context, node, all, true, *removing, Fix::new().insert(start, "return ")).ok_or(())?);
+        }
+    }
+    if let Some((target, operator)) = assigned {
+        let assignment = format!("{} {operator} ", context.text(target));
+        let base = match combinable(context, node, target, true)? {
+            Some((declaration, declarator)) => {
+                let written = written_type(context, declaration).ok_or(())?;
+                let declared = format!("{} {assignment}", rendered_declaration(context, declaration, declarator, written));
+                Fix::new().delete(declaration.start_byte(), declaration.end_byte()).insert(start, declared)
+            }
+            None => Fix::new().insert(start, assignment),
+        };
+        for removing in variants {
+            found.push(with_cases(context, node, all, false, *removing, base.clone()).ok_or(())?);
+        }
+    }
+    Ok(found)
 }

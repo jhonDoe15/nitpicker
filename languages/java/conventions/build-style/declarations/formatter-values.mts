@@ -21,7 +21,7 @@ export function createReading(
 }
 
 import type { Optional } from '../../typed/optional.mts';
-import { FORMATTER_VERSION } from '../java-formatter-options.mts';
+import { FORMATTER_VERSION } from '../../../catalog/conventions/convention-files.mts';
 
 export function unquoted(argument: string): string {
   return argument

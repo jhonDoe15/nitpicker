@@ -1,0 +1,5 @@
+id: type-in-javascript
+language: javascript
+message: "m"
+match:
+  subtypeOf: Error

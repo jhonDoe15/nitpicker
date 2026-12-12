@@ -1,4 +1,5 @@
 import { reactRuleIds, reactTestRuleIds } from '../preset/eslint-config/react/react-rules.mts';
+import { reactMajorFrom } from '../preset/dependency-versions/upgrade-note.mts';
 import { i18nRuleIds } from '../preset/eslint-config/i18n/i18n-rules.mts';
 import { readEslintInventory } from './eslint-inventory.mts';
 import { fixerRuns, suggestionApplies } from './fixer-options.mts';
@@ -80,9 +81,20 @@ function whyOf(id: string, sets: readonly RuleSet[]): string | undefined {
     : WHY_OF_SET.get(own.id);
 }
 
+const OLDER_REACT =
+  'on an older React (installed, then lockfile, then the declared range) ' +
+  'its findings are descriptive and say they apply when you upgrade.';
+
+function reactScopeOf(id: string): string {
+  const from = reactMajorFrom[id];
+  return from === undefined
+    ? REACT_SCOPE
+    : `${REACT_SCOPE} Only from React ${String(from)}: ${OLDER_REACT}`;
+}
+
 function scopeOf(id: string, presets: readonly string[]): string | undefined {
   if (REACT_IDS.has(id)) {
-    return REACT_SCOPE;
+    return reactScopeOf(id);
   }
   if (I18N_IDS.has(id)) {
     return I18N_SCOPE;

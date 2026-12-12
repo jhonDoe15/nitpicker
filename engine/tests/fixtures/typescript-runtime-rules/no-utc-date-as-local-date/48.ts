@@ -1,0 +1,1 @@
+function Filter() { const now = new Date(); now.setDate(now.getDate() - 7); const [day, setDay] = useState(now.toISOString().split("T")[0]); return null; }

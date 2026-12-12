@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { PARAMETER_NOT_FORWARDED } from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const FORWARD = /^(\S+): (.+?) > (.+)$/u;
@@ -19,7 +20,7 @@ function notForwardedDescription(subject = ''): string {
 export const FORWARDED_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['parameter-not-forwarded'],
+    rules: [PARAMETER_NOT_FORWARDED],
     describe: notForwardedDescription,
     allowed:
       'Pass the parameter on (`super().parse_result(result, partial=partial)`, a `"region_name": self.region_name` entry in `serialize()`), forward everything with `*args, **kwargs`, or drop the parameter from the signature when the override deliberately narrows the base method.',

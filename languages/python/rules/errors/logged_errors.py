@@ -7,9 +7,9 @@ ERROR_METHODS = {"warning", "warn", "error", "critical"}
 DERIVING_CALLS = {"bind", "opt", "new", "unbind", "patch", "contextualize"}
 
 
-def is_error_log(call, aliases):
+def is_log_method(call, aliases, methods):
     func = call.func
-    if not isinstance(func, ast.Attribute) or func.attr not in ERROR_METHODS:
+    if not isinstance(func, ast.Attribute) or func.attr not in methods:
         return False
     owner = func.value
     while (
@@ -19,6 +19,10 @@ def is_error_log(call, aliases):
     ):
         owner = owner.func.value
     return is_log_owner(owner, aliases)
+
+
+def is_error_log(call, aliases):
+    return is_log_method(call, aliases, ERROR_METHODS)
 
 
 def is_disabled(value):
@@ -67,7 +71,14 @@ def reraises(handler):
         return True
     return any(
         isinstance(node, ast.Raise)
-        and (is_name(node.exc, handler.name) or is_name(node.cause, handler.name))
+        and (
+            is_name(node.exc, handler.name)
+            or is_name(node.cause, handler.name)
+            or (
+                isinstance(node.exc, ast.Call)
+                and any(is_name(argument, handler.name) for argument in node.exc.args)
+            )
+        )
         for node in handler_nodes(handler.body)
     )
 

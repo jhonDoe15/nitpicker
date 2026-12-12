@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); process.abort(); } return x.name; }

@@ -1,0 +1,1 @@
+export function projectFacts(root, files) { const parsed = files.map((file) => ({ file, tree: parse(readFileSync(file, 'utf8')) })); const definitions = parsed.flatMap(definitionsOf); return { definitions, units: readUnitTrees(root, files) }; }

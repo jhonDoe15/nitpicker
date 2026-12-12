@@ -1,4 +1,8 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  SOFT_DELETE_FILTER_MISSING,
+  DELETED_ITEM_FILTER_MISSING,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -25,7 +29,7 @@ const itemDetails = detailsOf('<type>', '<flag>');
 export const SOFT_DELETE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['soft-delete-filter-missing'],
+    rules: [SOFT_DELETE_FILTER_MISSING],
     describe: (subject) => {
       const { name, target, field, via, share } = rowDetails(subject);
       if (field === via && via.endsWith('()')) {
@@ -41,7 +45,7 @@ export const SOFT_DELETE_HINTS: readonly RuleHint[] = [
 export const DELETED_ITEM_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['deleted-item-filter-missing'],
+    rules: [DELETED_ITEM_FILTER_MISSING],
     describe: (subject) => {
       const { name, target, field, via, share } = itemDetails(subject);
       return `\`${name}\` goes over a collection of \`${target}\` without skipping items flagged by \`${field}\`, which ${share} of the project's iterations over \`${target}\` do (\`${via}\`): deleted items take part in the result`;

@@ -7,6 +7,7 @@ import {
   type JavaEnvironment,
   type JavaFinding,
   type JavaPolicy,
+  type JavaSpawn,
   findingsOf,
 } from '../typed/java-values.mts';
 
@@ -19,6 +20,7 @@ type DesignRequest = {
   readonly output?: string | undefined;
   readonly evaluate?: Evaluate;
   readonly environment?: JavaEnvironment | undefined;
+  readonly spawn?: JavaSpawn | undefined;
 };
 
 export const DESIGN_FACTS_FAILURE_RULE = 'design-facts-failure';
@@ -57,6 +59,7 @@ export function designFindings({
   output,
   evaluate = sharedFactFindings,
   environment,
+  spawn,
 }: DesignRequest): JavaFinding[] {
   if (analyzerName !== 'java') {
     return [];
@@ -67,6 +70,7 @@ export function designFindings({
       modules: listModules(),
       output,
       environment,
+      spawn,
     });
     return findingsOf(
       evaluate(facts, {

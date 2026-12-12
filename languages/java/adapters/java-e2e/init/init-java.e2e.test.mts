@@ -6,6 +6,9 @@ import {
   copyFixtureRepository,
   runInitThenAll,
 } from '../../../../../core/init/test-support/init-then-all.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const adapters = path.resolve(import.meta.dirname, '../..');

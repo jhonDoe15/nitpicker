@@ -1,0 +1,1 @@
+export async function load(files: string[]) { const rows = files.map((file) => JSON.parse(file)); return rows; }

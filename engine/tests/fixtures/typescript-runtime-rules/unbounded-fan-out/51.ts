@@ -1,0 +1,1 @@
+const REGIONS = ["eu", "us"] satisfies string[]; await Promise.all(REGIONS.map((region) => fetch(region)));

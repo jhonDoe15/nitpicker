@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { canvasRef.current.style.width = `${width}px`; return <div />; }

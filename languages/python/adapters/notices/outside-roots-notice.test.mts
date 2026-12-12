@@ -1,5 +1,9 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pythonOutsideRootsNotices } from './outside-roots-notice.mts';
+import { pythonNotices } from './python-notices.mts';
 
 const project = {
   projectRoot: '/missing',
@@ -42,5 +46,21 @@ describe('pythonOutsideRootsNotices', () => {
     ];
 
     expect(pythonOutsideRootsNotices(files, { ...project, exclude: ['vendor/**'] })).toEqual([]);
+  });
+});
+
+describe('pythonNotices', () => {
+  it('reads the declared source roots and exclusions of the config', () => {
+    const notices = pythonNotices(
+      { preset: 'python', python: { sourceRoots: ['lib'] } },
+      { exclude: ['vendor/**'] },
+      mkdtempSync(path.join(tmpdir(), 'nitpicker-python-notices-')),
+    );
+
+    expect(notices(['lib/a.py', 'tools/b.py', 'vendor/c.py'])).toEqual([
+      '1 changed Python file is outside python.sourceRoots, so only the lint and format checks see it: ' +
+        'tools/b.py. Move it under a source root or add its folder to python.sourceRoots; ' +
+        'to leave it unchecked, list it in "exclude" in nitpicker.config.json.',
+    ]);
   });
 });

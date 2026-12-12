@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fixReport, useFixProject } from '../../../../../core/fix/test-support/fix-project.mts';
 import { entriesOf } from '../../../../../shared/values/findings.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const { fix } = useFixProject();

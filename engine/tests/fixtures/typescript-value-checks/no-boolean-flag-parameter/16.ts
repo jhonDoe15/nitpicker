@@ -1,0 +1,1 @@
+export function fromFlag(flag: boolean) { return flag ? a : b; }

@@ -1,0 +1,1 @@
+const line = "=".repeat(width - text.length);

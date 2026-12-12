@@ -33,6 +33,11 @@ describe('aliasesFromConfig', () => {
     ]);
   });
 
+  it('keeps a root-relative replacement that would leave the project as it is', () => {
+    const config = { resolve: { alias: { up: '/../outside' } } };
+    expect(aliasesFromConfig(config, root)).toEqual([{ find: 'up', replacement: '/../outside' }]);
+  });
+
   it('skips entries it cannot pass on and configs without aliases', () => {
     const config = {
       resolve: { alias: [{ find: 1, replacement: '/x' }, { find: 'y', customResolver: {} }, 'z'] },

@@ -1,0 +1,1 @@
+import { execFileSync } from 'other'; export const f = () => execFileSync('git', ['ls-files']);

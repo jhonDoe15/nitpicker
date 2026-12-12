@@ -1,0 +1,1 @@
+import { open } from 'node:fs/promises'; export async function run(file) { const handle = await open(file); try { await handle.readFile(); } finally { await handle.close(); } }

@@ -102,6 +102,12 @@ describe('policyTestRunner', () => {
     expect(policyTestRunner({}, root)).toBe('mocha');
   });
 
+  it('defaults to vitest when the project shows several runners and the policy records none', () => {
+    const root = projectWith({ devDependencies: { jest: '30', mocha: '11' } });
+
+    expect(policyTestRunner({}, root)).toBe('vitest');
+  });
+
   it('defaults to vitest for a project that shows no runner', () => {
     expect(policyTestRunner({}, projectWith({}))).toBe('vitest');
   });

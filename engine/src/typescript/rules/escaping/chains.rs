@@ -1,5 +1,5 @@
 //! `replace-chains.mts` of the escaping rules: what each `replace` call of a chain matches and inserts.
-use super::js_regex::JsRegex;
+use crate::typescript::js_regex::JsRegex;
 use crate::typescript::rules::security_values::{member_name, resolve_constant, unwrapped};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::{Node, Value};

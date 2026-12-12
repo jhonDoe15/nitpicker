@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; exec(command, { maxBuffer: 1000 }, (error, stdout) => stdout.split('\n'));

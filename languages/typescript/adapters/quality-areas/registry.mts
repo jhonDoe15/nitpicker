@@ -10,6 +10,7 @@ import {
 import { runDuplicates } from './runners/duplicates/duplicates.mts';
 import { runMutation } from './runners/mutation.mts';
 import { runTestConsole } from './runners/console/test-console.mts';
+import { runCustomRules } from './runners/custom-rules/custom-rules.mts';
 
 type AreaRunner = (
   options: QualityAreaOptions,
@@ -28,4 +29,5 @@ export const QUALITY_AREA_RUNNERS: ReadonlyMap<string, AreaRunner> = new Map<str
   ['crap', runCrap],
   ['test-console', runTestConsole],
   ['mutation', runMutation],
+  ['custom-rules', runCustomRules],
 ]);

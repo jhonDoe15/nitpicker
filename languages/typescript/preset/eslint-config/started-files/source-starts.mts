@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { scrubSource as untypedScrubSource } from '../../../../../shared/started-files/scrub-source.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 type Launch = { moduleRelative: string[]; projectRelative: string[] };
 
@@ -44,12 +45,10 @@ function callArguments(text: string, start: number): string {
 }
 
 function moduleRelative(text: string): string[] {
-  const urls = [...text.matchAll(URL_LITERAL)].flatMap(([, , literal]) =>
-    literal === undefined ? [] : [literal],
-  );
+  const urls = [...text.matchAll(URL_LITERAL)].map(([, , literal]) => textOf(literal));
   const joined = [...text.matchAll(JOINED_LITERAL)].map(([, literals]) =>
-    [...(literals ?? '').matchAll(STRING_LITERAL)]
-      .flatMap(([, , literal]) => (literal === undefined ? [] : [literal]))
+    [...textOf(literals).matchAll(STRING_LITERAL)]
+      .map(([, , literal]) => textOf(literal))
       .join('/'),
   );
   return [...urls, ...joined].filter((literal) => CODE_FILE.test(literal));
@@ -57,9 +56,7 @@ function moduleRelative(text: string): string[] {
 
 function launchRelative(text: string): Launch {
   const own = new Set(moduleRelative(text));
-  const plain = [...text.matchAll(STRING_LITERAL)].flatMap(([, , literal]) =>
-    literal === undefined ? [] : [literal],
-  );
+  const plain = [...text.matchAll(STRING_LITERAL)].map(([, , literal]) => textOf(literal));
   return {
     moduleRelative: [...own],
     projectRelative: plain.filter((literal) => CODE_FILE.test(literal) && !own.has(literal)),
@@ -68,8 +65,8 @@ function launchRelative(text: string): Launch {
 
 function bindingsOf(code: string): Map<string, Launch> {
   return new Map(
-    [...code.matchAll(BINDING)].flatMap(([, name, value]) =>
-      name === undefined || value === undefined ? [] : [[name, launchRelative(value)] as const],
+    [...code.matchAll(BINDING)].map(
+      ([, name, value]) => [textOf(name), launchRelative(textOf(value))] as const,
     ),
   );
 }

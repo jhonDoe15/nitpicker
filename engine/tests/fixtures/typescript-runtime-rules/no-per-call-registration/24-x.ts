@@ -1,0 +1,1 @@
+class Client { setup() { run(() => this.track(1)); } track(i: I) { this._register(new Row(i)); } }

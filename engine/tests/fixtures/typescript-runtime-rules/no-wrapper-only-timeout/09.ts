@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; export function run() { const child = spawn('npm', ['run', 'build'], { detached: true, timeout: 60_000 }); setTimeout(() => process.kill(-child.pid, 'SIGKILL'), 60_000); return child; }

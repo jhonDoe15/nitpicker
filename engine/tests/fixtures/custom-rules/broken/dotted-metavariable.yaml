@@ -1,0 +1,5 @@
+id: dotted-metavariable
+language: java
+message: m
+match:
+  pattern: foo.$B.baz

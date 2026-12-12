@@ -1,0 +1,1 @@
+function f(node) { return node.childForFieldName('anything'); }

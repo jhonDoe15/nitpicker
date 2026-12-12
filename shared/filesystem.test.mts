@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { filesEndingWith, pathInside } from './filesystem.mts';
+import { filesEndingWith, pathInside, readBoundedText, readTextIfExists } from './filesystem.mts';
 
 describe('pathInside', () => {
   it('resolves a path inside the root and refuses one that leaves it', () => {
@@ -35,6 +35,39 @@ describe('filesEndingWith', () => {
         path.join(root, 'a/One.kt'),
         path.join(root, 'a/b/Two.kt'),
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('readBoundedText', () => {
+  it('reads a file inside the root and nothing for a path outside it, a missing file or a big one', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'bounded-text-'));
+    try {
+      writeFileSync(path.join(root, 'a.txt'), 'hello');
+
+      expect(
+        ['a.txt', '../a.txt', 'missing.txt'].map((file) => readBoundedText(root, file, 10)),
+      ).toEqual(['hello', undefined, undefined]);
+      expect(readBoundedText(root, 'a.txt', 4)).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('readTextIfExists', () => {
+  it('reads a file, answers empty for a missing one and rethrows any other failure', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'text-if-exists-'));
+    try {
+      writeFileSync(path.join(root, 'a.txt'), 'hello');
+
+      expect(readTextIfExists(path.join(root, 'a.txt'))).toBe('hello');
+      expect(readTextIfExists(path.join(root, 'missing.txt'))).toBe('');
+      expect(() => readTextIfExists(root)).toThrow(
+        'EISDIR: illegal operation on a directory, read',
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

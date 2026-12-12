@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; function run(batch) { return spawnSync('tsc', ['--noEmit', ...batch]); } export function f(files) { for (const b of chunks(files)) run(b); }

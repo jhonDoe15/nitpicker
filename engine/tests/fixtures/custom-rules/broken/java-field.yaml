@@ -1,0 +1,6 @@
+id: java-field
+language: java
+message: m
+match:
+  kind: MethodCall
+  has: { field: qualifier, kind: AmbiguousName }

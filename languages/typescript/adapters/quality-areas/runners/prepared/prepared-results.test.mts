@@ -117,3 +117,54 @@ describe('test results prepared for the head', () => {
     ).toThrow('test-report.json cannot be read');
   });
 });
+
+describe('test results prepared for the base', () => {
+  it('reads the base results into the base snapshot when they are handed in', () => {
+    const live = tree({});
+    const project = tree({});
+    const results = tree(recorded(live));
+    const options = {
+      ...optionsFor('base', { live, project }),
+      preparedBaseTestResults: path.join(results, 'results'),
+    };
+
+    const run = preparedTestRun(options, 'head-results');
+    const coverage: unknown = JSON.parse(
+      readFileSync(path.join(project, 'reports/quality/coverage/coverage-final.json'), 'utf8'),
+    );
+
+    const file = path.join(project, 'src', 'a.ts');
+    expect([run.findings, run.report?.testResults, coverage]).toEqual([
+      undefined,
+      [{ name: path.join(project, 'src', 'a.test.ts') }],
+      { [file]: { path: file, s: { 0: 1 } } },
+    ]);
+  });
+
+  it('names the base variable when the base results fail or cannot be read', () => {
+    const live = tree({});
+    const failing = tree(recorded(live, { numTotalTests: 2, numFailedTests: 1 }));
+    const base = (folder: string) => ({
+      ...optionsFor('base', { live, project: tree({}) }),
+      preparedBaseTestResults: folder,
+    });
+
+    const run = preparedTestRun(base(path.join(failing, 'results')), 'head-results');
+
+    expect(run.findings?.map(({ message }) => message)).toEqual([
+      'The test results in NITPICKER_BASE_TEST_RESULTS record failing tests. Fix them and record the results again.',
+    ]);
+    expect(() => preparedTestRun(base(tree({}) + '/results'), 'head-results')).toThrow(
+      'NITPICKER_BASE_TEST_RESULTS: test-report.json cannot be read',
+    );
+  });
+
+  it('marks the base tests as not run when the base folder is empty', () => {
+    const live = tree({});
+    const options = { ...optionsFor('base', { live, project: live }), preparedBaseTestResults: '' };
+
+    expect(preparedTestRun(options, 'head-results').findings?.map(({ rule }) => rule)).toEqual([
+      'tests-not-run-on-base',
+    ]);
+  });
+});

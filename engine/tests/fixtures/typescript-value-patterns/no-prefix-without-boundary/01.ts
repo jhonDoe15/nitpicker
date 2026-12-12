@@ -1,0 +1,1 @@
+if (pathname === base || pathname.startsWith(`${base}/`)) {}

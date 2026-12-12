@@ -1,0 +1,1 @@
+export const a = `const ${local} = ${mod}["${importedName}"]`;

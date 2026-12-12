@@ -1,0 +1,1 @@
+fs.readFileSync('notes.txt', 'utf8').match(/\bcase\b/g);

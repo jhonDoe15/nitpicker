@@ -16,7 +16,7 @@ import {
   variableNamed,
   type SourceCode,
 } from '../typed/node-views.mts';
-import { readHeadPolicy, type LibraryChoices } from '../typed/policy-views.mts';
+import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 import { ts } from '../typed/typescript-views.mts';
 import { isParameterOwner } from './no-handwritten-boundary-guard.mts';
 
@@ -252,4 +252,6 @@ export function unknownInDomainRule(
   };
 }
 
-export const rule = unknownInDomainRule(readHeadPolicy().libraries);
+export const rule = perPolicyRule(unknownInDomainRule(undefined), (policy) =>
+  unknownInDomainRule(policy.libraries),
+);

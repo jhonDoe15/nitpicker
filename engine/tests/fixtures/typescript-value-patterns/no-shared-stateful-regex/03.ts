@@ -1,0 +1,1 @@
+export function count(text: string) { const word = /\w+/g; let total = 0; while (word.exec(text) !== null) { total += 1; } return total; }

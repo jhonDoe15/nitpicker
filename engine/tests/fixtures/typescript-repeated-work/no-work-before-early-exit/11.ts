@@ -1,0 +1,1 @@
+export function f(text: string, enabled: boolean) { if (!enabled) return []; const parsed = JSON.parse(text); return parsed; }

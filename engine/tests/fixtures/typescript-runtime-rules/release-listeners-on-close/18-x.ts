@@ -1,0 +1,1 @@
+class Client { start() { this.timer = setInterval(() => this.tick(), 10); } close() { clearInterval(this.timer); } }

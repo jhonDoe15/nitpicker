@@ -1,0 +1,1 @@
+import { Object, Record, Unknown } from 'runtypes'; const s = Object({ a: Unknown.optional() }); const r = Record({ b: Unknown });

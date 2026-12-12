@@ -26,7 +26,7 @@ pub fn definitions<'s>(scopes: &Scopes<'_, 's>, identifier: Node<'s>) -> Option<
     scopes.variable_by_name(&name, identifier.start()).map(|symbol| scopes.defs(symbol))
 }
 
-fn is_from_packages(source: &str, packages: &[&str]) -> bool {
+pub fn is_from_packages(source: &str, packages: &[&str]) -> bool {
     packages.iter().any(|name| source == *name || source.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
 }
 
@@ -40,7 +40,7 @@ fn require_source(init: Option<Node>) -> Option<String> {
     string_literal(call.nodes("arguments").first().copied())
 }
 
-fn key_name(property: Node) -> Option<String> {
+pub fn key_name(property: Node) -> Option<String> {
     let key = property.node("key")?;
     if key.is("Identifier") {
         return key.name().map(|name| name.into_owned());
@@ -52,14 +52,14 @@ fn same(left: Node, right: Node) -> bool {
     left == right || (left.is("Identifier") && right.is("Identifier") && left.start() == right.start() && left.end() == right.end())
 }
 
-fn destructured_property<'v>(pattern: Node<'v>, name: Node<'v>) -> Option<Node<'v>> {
+pub fn destructured_property<'v>(pattern: Node<'v>, name: Node<'v>) -> Option<Node<'v>> {
     pattern.nodes("properties").into_iter().filter(|property| property.is("Property")).find(|property| {
         let Some(value) = property.node("value") else { return false };
         same(value, name) || (value.is("AssignmentPattern") && value.node("left").is_some_and(|left| same(left, name)))
     })
 }
 
-fn of_definition(definition: &Def) -> Option<Binding> {
+pub fn of_definition(definition: &Def) -> Option<Binding> {
     let node = definition.node;
     if definition.kind == DefKind::ImportBinding {
         if node.is("TSImportEqualsDeclaration") {

@@ -1,0 +1,1 @@
+program.pipe(Effect.map((value) => value._tag === "Some"));

@@ -1,0 +1,1 @@
+declare function g(): number; export function f(n: number, x: number, a: boolean, b: boolean, c: boolean) { return g() > 3 && g() > 5; }

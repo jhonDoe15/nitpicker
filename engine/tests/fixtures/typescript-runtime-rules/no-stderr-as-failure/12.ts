@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; const r = spawnSync('fmt', []); if (r.stderr.length > 0) { const l = reject(lines, isNoise); use(l); }

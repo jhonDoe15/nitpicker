@@ -5,22 +5,30 @@ use super::values::operator;
 use crate::engine::source::{ancestor, named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::Binding;
+use std::collections::HashMap;
+use std::rc::Rc;
 use tree_sitter::Node;
 
 const DEPTH: usize = 6;
 
 const LOOPS: &[&str] = &["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
 
-fn loop_start(usage: Node, store: Node, body: Node) -> Option<usize> {
+/// The loops around a use, inside the body, innermost first.
+fn loops_around<'t>(usage: Node<'t>, body: Node<'t>) -> Vec<Node<'t>> {
     let mut above = parent(usage);
-    let mut start = None;
+    let mut found = Vec::new();
     while let Some(node) = above.filter(|node| node.id() != body.id()) {
-        if LOOPS.contains(&node.kind()) && node.end_byte() >= store.end_byte() {
-            start = Some(node.start_byte());
+        if LOOPS.contains(&node.kind()) {
+            found.push(node);
         }
         above = parent(node);
     }
-    start
+    found
+}
+
+/// The start of the outermost loop around the use that also holds `store`.
+fn loop_start(loops: &[Node], store: Node) -> Option<usize> {
+    loops.iter().rev().find(|node| node.end_byte() >= store.end_byte()).map(|node| node.start_byte())
 }
 
 /// The stores a local variable gets before a use, from the last one that always runs, and those later in a loop
@@ -31,21 +39,55 @@ pub fn stores<'t>(context: &Context, usage: Node<'t>, name: &str) -> Vec<Node<'t
     reach(usage, &writes(context, body, name), body, &floor, covering(context, usage, body, name))
 }
 
-/// Every declarator with a value, assignment and update of a name in a body, in the order they are written.
-pub fn writes<'t>(context: &Context, body: Node<'t>, name: &str) -> Vec<Node<'t>> {
-    let mut found = Vec::new();
+/// What one walk of a body finds: the stores of each name in the order they are written, and the statements that
+/// may store on every path through them.
+pub struct Body<'t> {
+    writes: HashMap<String, Vec<Node<'t>>>,
+    compounds: Vec<Node<'t>>,
+}
+
+fn scan<'t>(context: &Context, body: Node<'t>) -> Body<'t> {
+    let mut found = Body { writes: HashMap::new(), compounds: Vec::new() };
     walk(body, |node| {
-        let writes = match node.kind() {
-            "variable_declarator" => node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) && node.child_by_field_name("value").is_some(),
-            "assignment_expression" => node.child_by_field_name("left").is_some_and(|left| left.kind() == "identifier" && context.text(left) == name),
-            "update_expression" => crate::engine::source::named_children(node).iter().any(|part| part.kind() == "identifier" && context.text(*part) == name),
-            _ => false,
+        let mut names: Vec<&str> = match node.kind() {
+            "variable_declarator" if node.child_by_field_name("value").is_some() => node.child_by_field_name("name").map(|declared| context.text(declared)).into_iter().collect(),
+            "assignment_expression" => node.child_by_field_name("left").filter(|left| left.kind() == "identifier").map(|left| context.text(left)).into_iter().collect(),
+            "update_expression" => named_children(node).into_iter().filter(|part| part.kind() == "identifier").map(|part| context.text(part)).collect(),
+            "if_statement" | "switch_expression" | "switch_statement" | "try_statement" => {
+                found.compounds.push(node);
+                Vec::new()
+            }
+            _ => Vec::new(),
         };
-        if writes {
-            found.push(node);
+        names.sort_unstable();
+        names.dedup();
+        for name in names {
+            found.writes.entry(name.to_string()).or_default().push(node);
         }
     });
     found
+}
+
+/// The stores and compound statements of a body, kept for the next use in it when the body is a node of the file's
+/// tree, whose parent table is live.
+fn body_of<'t>(context: &Context, body: Node<'t>) -> Rc<Body<'t>> {
+    if !crate::engine::source::in_table_of(context.file.tree.root_node(), body) {
+        return Rc::new(scan(context, body));
+    }
+    let known = context.memo.bodies.borrow().get(&body.id()).cloned();
+    let kept = known.unwrap_or_else(|| {
+        // SAFETY: `body` is a node of the file's tree, which outlives the context; the nodes kept are of that tree.
+        let made: Rc<Body<'static>> = Rc::new(unsafe { std::mem::transmute::<Body<'t>, Body<'static>>(scan(context, body)) });
+        context.memo.bodies.borrow_mut().insert(body.id(), made.clone());
+        made
+    });
+    // SAFETY: the nodes were found under `body`, a node of a tree that lives for `'t`.
+    unsafe { std::mem::transmute::<Rc<Body<'static>>, Rc<Body<'t>>>(kept) }
+}
+
+/// Every declarator with a value, assignment and update of a name in a body, in the order they are written.
+pub fn writes<'t>(context: &Context, body: Node<'t>, name: &str) -> Vec<Node<'t>> {
+    body_of(context, body).writes.get(name).cloned().unwrap_or_default()
 }
 
 /// Which of the writes of a local reach a use, as `stores` counts them.
@@ -59,32 +101,48 @@ pub fn reaching_from<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>, f
     reach(usage, writes, body, floor, None)
 }
 
+/// `writes` come in the order they are written, so the stores before the use are a prefix of them, less the few
+/// that hold the use: a use costs the stores that reach it, not every store of the body.
 fn reach<'t>(usage: Node<'t>, writes: &[Node<'t>], body: Node<'t>, floor: &dyn Fn(Node<'t>) -> Option<usize>, cover: Option<Node<'t>>) -> Vec<Node<'t>> {
-    let mut found: Vec<(usize, Node)> = Vec::new();
-    for node in writes.iter().copied() {
-        let at = if node.end_byte() <= usage.start_byte() { Some(node.start_byte()) } else { loop_start(usage, node, body) };
-        if let Some(at) = at {
-            found.push((at, node));
+    let loops = loops_around(usage, body);
+    let used = usage.start_byte();
+    let cut = writes.partition_point(|store| store.start_byte() < used);
+    let before = |index: &usize| writes[*index].end_byte() <= used;
+    let mut later: Vec<(usize, usize)> = Vec::new();
+    if !loops.is_empty() {
+        let after = writes.iter().enumerate().filter(|(_, store)| store.end_byte() > used);
+        later.extend(after.filter_map(|(index, store)| loop_start(&loops, *store).map(|at| (at, index))));
+    }
+    let mut start = 0;
+    for index in (0..cut).rev().filter(before) {
+        if writes[index].start_byte() < start {
+            break;
+        }
+        start = start.max(floor(writes[index]).unwrap_or(0));
+    }
+    if let Some(cover) = cover.map(|cover| cover.start_byte()) {
+        let first = (writes.partition_point(|store| store.start_byte() < cover)..cut).find(before).map(|index| writes[index].start_byte());
+        let looped = later.iter().filter(|(_, index)| writes[*index].start_byte() >= cover).map(|(at, _)| *at).min();
+        if let Some(inside) = first.into_iter().chain(looped).min() {
+            start = start.max(inside);
         }
     }
-    found.sort_by_key(|(at, _)| *at);
-    let mut start = found.iter().filter(|(_, store)| store.end_byte() <= usage.start_byte()).filter_map(|(_, store)| floor(*store)).max().unwrap_or(0);
-    if let Some((inside, _)) = cover.and_then(|cover| found.iter().find(|(_, store)| store.start_byte() >= cover.start_byte())) {
-        start = start.max(*inside);
-    }
-    found.into_iter().filter(|(at, _)| *at >= start).map(|(_, node)| node).collect()
+    let from = writes.partition_point(|store| store.start_byte() < start).min(cut);
+    let mut found: Vec<(usize, usize)> = (from..cut).filter(before).map(|index| (writes[index].start_byte(), index)).collect();
+    found.extend(later.into_iter().filter(|(at, _)| *at >= start));
+    found.sort_unstable();
+    found.into_iter().map(|(_, index)| writes[index]).collect()
 }
 
 /// The last `if`/`else`, `switch` with a `default` or `try` before a use that gives the local a value on every path
 /// through it, so that the stores before it no longer reach the use.
 fn covering<'t>(context: &Context, usage: Node<'t>, body: Node<'t>, name: &str) -> Option<Node<'t>> {
     let mut best: Option<Node> = None;
-    walk(body, |node| {
-        let compound = matches!(node.kind(), "if_statement" | "switch_expression" | "switch_statement" | "try_statement");
-        if compound && node.end_byte() <= usage.start_byte() && best.is_none_or(|b| node.end_byte() >= b.end_byte()) && always_before(node, usage, body) && stores_on_every_path(context, node, name) {
+    for node in body_of(context, body).compounds.iter().copied() {
+        if node.end_byte() <= usage.start_byte() && best.is_none_or(|b| node.end_byte() >= b.end_byte()) && always_before(node, usage, body) && stores_on_every_path(context, node, name) {
             best = Some(node);
         }
-    });
+    }
     best
 }
 

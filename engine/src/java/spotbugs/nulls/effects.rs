@@ -1,6 +1,7 @@
 //! What each step of a body does to the values it works with: dereferences, stores, tests, and calls that can
 //! change the fields of the object the method runs on.
 use super::super::Context;
+use super::forget::{self, Forget};
 use super::paths::{Finder, strip};
 use super::{jdk, marks};
 use crate::engine::source::{children, named_children, parent};
@@ -33,6 +34,8 @@ pub enum How {
     /// A field or an array element is read or written through the value, or it is unboxed, iterated, locked on,
     /// switched on or thrown: none of these has a line of its own in the class file.
     Other,
+    /// The value is returned from a method whose result is marked never null.
+    Return,
 }
 
 pub enum Effect<'a> {
@@ -48,8 +51,8 @@ pub enum Effect<'a> {
         from: Option<Node<'a>>,
         sources: Vec<usize>,
     },
-    /// A call that can change the fields of `this`.
-    Invalidate,
+    /// A step that makes SpotBugs forget fields, see `forget`.
+    Invalidate(Forget),
     /// The path is not null afterwards, or the step did not finish: `Objects.requireNonNull`, an assertion.
     Checked(usize, Check),
     /// An `assert` was passed: SpotBugs reports nothing later for a value that only may be null here.
@@ -142,6 +145,7 @@ pub struct Shared<'c, 'a> {
     cut: Cell<bool>,
     built: Cell<u32>,
     marked: RefCell<HashMap<(String, String, String), bool>>,
+    nonnull_parameters: RefCell<HashMap<(String, String, String), u64>>,
     overridden: RefCell<HashMap<(String, String, usize), bool>>,
     never_null: RefCell<HashMap<usize, bool>>,
     proving: RefCell<Vec<usize>>,
@@ -209,6 +213,7 @@ impl<'c, 'a> Shared<'c, 'a> {
             cut: Cell::new(false),
             built: Cell::new(0),
             marked: RefCell::default(),
+            nonnull_parameters: RefCell::default(),
             overridden: RefCell::default(),
             never_null: RefCell::default(),
             proving: RefCell::default(),
@@ -246,6 +251,17 @@ impl<'c, 'a> Shared<'c, 'a> {
         found
     }
 
+    /// A bit per parameter of the called method marked never null, which SpotBugs takes as dereferenced.
+    pub fn nonnull_parameters(&self, call: &Call) -> u64 {
+        let key = (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters));
+        if let Some(known) = self.nonnull_parameters.borrow().get(&key) {
+            return *known;
+        }
+        let found = marks::nonnull_parameters(self.context.resolver.index, &call.declaring, &call.method);
+        self.nonnull_parameters.borrow_mut().insert(key, found);
+        found
+    }
+
     fn overridden(&self, call: &Call) -> bool {
         let key = Self::key(call);
         if let Some(known) = self.overridden.borrow().get(&key) {
@@ -274,24 +290,26 @@ impl<'c, 'a> Shared<'c, 'a> {
                 "method_declaration" => member
                     .child_by_field_name("name")
                     .is_some_and(|name| self.context.text(name) == method.name),
-                "constructor_declaration" => method.name == "<init>",
+                "constructor_declaration" | "compact_constructor_declaration" => method.name == "<init>",
                 _ => false,
             };
-            named
-                && self
-                    .context
-                    .resolver
-                    .parameters(member.child_by_field_name("parameters"))
-                    .0
-                    == method.parameters
+            named && self.context.resolver.parameters(Self::parameters(class, *member)).0 == method.parameters
         })
+    }
+
+    /// The parameters of a member: those of the record for its compact constructor.
+    fn parameters(class: Node<'a>, member: Node<'a>) -> Option<Node<'a>> {
+        match member.kind() {
+            "compact_constructor_declaration" => class.child_by_field_name("parameters"),
+            _ => member.child_by_field_name("parameters"),
+        }
     }
 
     /// Whether the called method never returns null: a JDK method SpotBugs knows so, or a method of this file
     /// that no class of the run overrides and whose every `return` hands back a value known not to be null.
     pub fn never_null(&self, call: &Call) -> bool {
         let index = self.context.resolver.index;
-        if jdk::object_never_null(call) {
+        if jdk::object_never_null(call) || marks::nonnull_result(index, &call.declaring, &call.method) {
             return true;
         }
         let Some(class) = self.context.classes.get(&call.declaring) else {
@@ -330,7 +348,7 @@ impl<'c, 'a> Shared<'c, 'a> {
             self,
             &call.declaring,
             body,
-            declaration.child_by_field_name("parameters"),
+            Self::parameters(*class, declaration),
             Mode::Returns,
         );
         let (starts, ends) = super::must::run(&unit);
@@ -353,14 +371,14 @@ impl<'c, 'a> Shared<'c, 'a> {
             return elsewhere
                 .unwrap_or_else(|| jdk::dereferenced(self.context.resolver.index, call));
         };
-        if call.method.varargs {
-            return 0;
-        }
+        // What a method with a variable number of parameters does to its array is not counted: SpotBugs reports
+        // nothing for the array javac builds from the arguments, only for the parameters before it.
+        let varargs = if call.method.varargs { !(1u64 << (call.method.parameters.len() - 1).min(63)) } else { !0 };
         let Some(declaration) = self.declaration(*class, &call.method) else {
             return 0;
         };
         if let Some(known) = self.summaries.borrow().get(&declaration.id()) {
-            return *known;
+            return *known & varargs;
         }
         let final_class = self
             .context
@@ -381,7 +399,7 @@ impl<'c, 'a> Shared<'c, 'a> {
         );
         if let Some(known) = self.passing.borrow().get(&declaration.id()) {
             self.cut.set(true);
-            return *known;
+            return *known & varargs;
         }
         if again || deep >= DEEPEST {
             self.cut.set(true);
@@ -399,7 +417,7 @@ impl<'c, 'a> Shared<'c, 'a> {
                 self,
                 &call.declaring,
                 body,
-                declaration.child_by_field_name("parameters"),
+                Self::parameters(*class, declaration),
                 Mode::Dereferences,
             );
             let (entry, _) = super::must::run(&unit);
@@ -423,7 +441,7 @@ impl<'c, 'a> Shared<'c, 'a> {
             self.passing.borrow_mut().clear();
         }
         self.cut.set(before || (cut && deep > 0));
-        bits
+        bits & varargs
     }
 }
 
@@ -446,11 +464,14 @@ pub struct Unit<'c, 'a> {
     /// Each assignment of a call's result to a variable: the variable, where the call ends, and the callee as
     /// `producer_label` names it. A later test of the variable is named under the latest one before it.
     pub made: Vec<(usize, usize, String)>,
-    /// Calls that hand a value to a parameter the callee dereferences, keyed by the node a site points at:
-    /// the pattern for a value that is certainly null (`NP_NULL_PARAM_DEREF_NONVIRTUAL` for a call that cannot be
-    /// redirected, `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for one that can) and the callee as SpotBugs names it.
-    /// A value that only may be null is `NP_NULL_PARAM_DEREF` whichever the call. Filled when reporting.
-    pub parameter_calls: HashMap<usize, (&'static str, String)>,
+    /// Calls that hand a value to a parameter the callee dereferences, keyed by the node a site points at.
+    /// Filled when reporting.
+    pub parameter_calls: HashMap<usize, super::handed::Passed>,
+    /// The arguments handed to a parameter marked never null. A value certainly null there is
+    /// `NP_NONNULL_PARAM_VIOLATION`, not one of the patterns of `parameter_calls`.
+    pub marked_arguments: HashSet<usize>,
+    /// The body is that of a method whose result is marked never null: what it returns is dereferenced.
+    pub returns_nonnull: bool,
     /// The path each identifier or field access reads.
     pub reads: HashMap<usize, usize>,
     pub parameters: Vec<usize>,
@@ -503,6 +524,8 @@ impl<'c, 'a> Unit<'c, 'a> {
             producers: HashMap::new(),
             made: Vec::new(),
             parameter_calls: HashMap::new(),
+            marked_arguments: HashSet::new(),
+            returns_nonnull: false,
             reads: HashMap::new(),
             parameters: Vec::new(),
             of_this: Vec::new(),
@@ -525,6 +548,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 unit.parameters.push(path);
             }
         }
+        unit.returns_nonnull = mode == Mode::Report && returns_nonnull(context, class, body);
         let mut called = Vec::new();
         let mut waiting = Vec::new();
         for block in 0..unit.cfg.blocks.len() {
@@ -556,11 +580,7 @@ impl<'c, 'a> Unit<'c, 'a> {
                 .into_iter()
                 .filter(|(step, _)| reaching.contains(step));
             let named = |call: &Call| {
-                format!(
-                    "{}.{}()",
-                    call.declaring.rsplit('.').next().unwrap_or_default(),
-                    call.method.name
-                )
+                crate::java::spotbugs::idioms::called(shared.context, &call.declaring, &call.method.name, &call.method.parameters)
             };
             let never: Vec<_> = called.filter(|(_, call)| shared.never_null(call)).collect();
             if mode == Mode::Report {
@@ -852,7 +872,8 @@ impl<'c, 'a> Unit<'c, 'a> {
             if !any {
                 continue;
             }
-            let bits = shared.summary(&handed.call);
+            let marked = shared.nonnull_parameters(&handed.call);
+            let bits = shared.summary(&handed.call) | marked;
             // SpotBugs reports nothing for a default method of an interface, whoever calls it.
             let default = !handed.call.method.is_static
                 && !handed.call.method.is_abstract
@@ -864,22 +885,28 @@ impl<'c, 'a> Unit<'c, 'a> {
                     .is_some_and(|info| info.is_interface);
             if mode == Mode::Report && bits != 0 && !default {
                 let call = &handed.call;
-                let on_super = handed
-                    .step
-                    .child_by_field_name("object")
-                    .is_some_and(|object| strip(object).kind() == "super");
+                let on_super = handed.step.child_by_field_name("object").is_some_and(|object| strip(object).kind() == "super")
+                    || crate::engine::source::children(handed.step).iter().any(|child| child.kind() == "super");
                 let fixed = call.method.is_static
                     || call.method.is_private
                     || call.method.name == "<init>"
                     || on_super;
                 let pattern = if fixed { super::NONVIRTUAL } else { super::ALL_TARGETS };
-                let callee = self.callee(shared, call);
-                self.parameter_calls.insert(handed.at.id(), (pattern, callee));
+                let placed = super::handed::declared(shared.context, call, handed.step);
+                let callee = self.shortened(shared, &super::handed::named(shared.context, call, &placed));
+                let shown = self.shortened(shared, &placed);
+                let inherited = super::handed::inherited_on_this(handed.step, call);
+                let on_static = call.method.is_static;
+                let passed = super::handed::Passed { certain: pattern, callee, placed, shown, inherited, on_static };
+                self.parameter_calls.insert(handed.at.id(), passed);
             }
             let mut inserted = Vec::new();
             for (position, argument) in listed.into_iter().enumerate().take(64) {
                 if bits & (1 << position) != 0 {
                     inserted.push(self.deref(argument, handed.at, How::Parameter));
+                }
+                if marked & (1 << position) != 0 {
+                    self.marked_arguments.insert(argument.id());
                 }
             }
             let effects = &mut self.effects[handed.block][handed.position];
@@ -926,20 +953,24 @@ impl<'c, 'a> Unit<'c, 'a> {
         self.callee_label(shared, call)
     }
 
-    /// The callee as SpotBugs names it in a message: `callee_label` without the package of the class the body
-    /// belongs to, and without that class itself for its own methods.
-    fn callee(&self, shared: &Shared<'c, 'a>, call: &Call) -> String {
+    /// A method as SpotBugs names it in a message: without the package of the class the body belongs to when the
+    /// method's class is right in it, and without that class itself for its own methods.
+    fn shortened(&self, shared: &Shared<'c, 'a>, label: &str) -> String {
         let context = shared.context;
-        let label = self.callee_label(shared, call);
         let own = crate::java::spotbugs::names::binary(context, self.finder.class);
         let package = crate::java::spotbugs::names::package_of(&own);
         let (new, rest) = match label.strip_prefix("new ") {
             Some(rest) => ("new ", rest),
-            None => ("", label.as_str()),
+            None => ("", label),
         };
         let rest = rest.strip_prefix(&format!("{own}.")).unwrap_or(rest);
-        let rest = if package.is_empty() { rest } else { rest.strip_prefix(&format!("{package}.")).unwrap_or(rest) };
-        format!("{new}{rest}")
+        // The package is dropped only for a class right in it, not for one in a package below it.
+        let class = |rest: &str| {
+            let head = rest.split('(').next().unwrap_or_default();
+            if new.is_empty() { head.rsplit_once('.').map_or("", |(class, _)| class).to_string() } else { head.to_string() }
+        };
+        let shorter = rest.strip_prefix(&format!("{package}.")).filter(|shorter| !package.is_empty() && !class(shorter).contains('.'));
+        format!("{new}{}", shorter.unwrap_or(rest))
     }
 
     /// The expressions whose value an expression is: both arms of `?:`, the value of an assignment.
@@ -1065,6 +1096,18 @@ impl<'c, 'a> Unit<'c, 'a> {
                 .any(|argument| strip(*argument).kind() == "this")
         };
         match step.kind() {
+            "lambda_expression" | "method_reference" => {
+                for forget in forget::captured(self.finder.context, step, self.finder.class) {
+                    let effect = match forget {
+                        forget::Captured::Own => Forget::Own,
+                        forget::Captured::Value(node) => match self.finder.of(node) {
+                            Some(path) => Forget::Value(path),
+                            None => continue,
+                        },
+                    };
+                    found.push(Effect::Invalidate(effect));
+                }
+            }
             "method_invocation" => {
                 let call = resolver.resolve_call(step);
                 let name = step.child_by_field_name("name").unwrap_or(step);
@@ -1106,8 +1149,29 @@ impl<'c, 'a> Unit<'c, 'a> {
                     Some(object) => matches!(strip(object).kind(), "this" | "super"),
                     None => !fixed,
                 };
-                if on_this || hands_this(&listed) {
-                    found.push(Effect::Invalidate);
+                let context = self.finder.context;
+                let keeps = forget::keeps(context, call.as_ref());
+                let own = on_this || object.is_some_and(|object| forget::outer_this(context, object, self.finder.class));
+                if !keeps {
+                    if own {
+                        found.push(Effect::Invalidate(Forget::Own));
+                    } else if let Some(path) = object.filter(|_| !fixed).and_then(|object| self.finder.of(object)) {
+                        found.push(Effect::Invalidate(Forget::Value(path)));
+                    }
+                    for argument in &listed {
+                        if hands_this(&[*argument]) {
+                            found.push(Effect::Invalidate(Forget::Own));
+                        } else if let Some(path) = self.finder.of(*argument) {
+                            found.push(Effect::Invalidate(Forget::Value(path)));
+                        }
+                    }
+                }
+                if fixed || call.as_ref().is_some_and(|call| forget::boxes(context, call, &listed)) {
+                    found.push(Effect::Invalidate(Forget::Statics));
+                }
+                let stored = call.as_ref().map(|call| forget::stores(context, call)).unwrap_or_default();
+                if !stored.is_empty() {
+                    found.push(Effect::Invalidate(Forget::Stores(stored)));
                 }
             }
             "object_creation_expression" => {
@@ -1118,15 +1182,18 @@ impl<'c, 'a> Unit<'c, 'a> {
                         self.producers.insert(step.id(), label);
                     }
                 }
-                if hands_this(&arguments(step)) {
-                    found.push(Effect::Invalidate);
+
+            }
+            "enum_constant" => {
+                if let Some((call, _)) = resolver.call_formals(step) {
+                    self.passed(&call, step, step, &found, waiting);
                 }
             }
             "explicit_constructor_invocation" => {
                 if let Some((call, _)) = resolver.call_formals(step) {
                     self.passed(&call, step, step, &found, waiting);
                 }
-                found.push(Effect::Invalidate);
+                found.push(Effect::Invalidate(Forget::Own));
             }
             "field_access" => {
                 if let Some(object) = step
@@ -1218,6 +1285,11 @@ impl<'c, 'a> Unit<'c, 'a> {
                     found.push(self.assign(to, None));
                 }
             }
+            "return_statement" if self.returns_nonnull => {
+                if let Some(value) = named_children(step).into_iter().find(|part| !part.kind().ends_with("comment")) {
+                    found.push(self.deref(value, step, How::Return));
+                }
+            }
             "throw_statement" => {
                 if let Some(thrown) = named_children(step)
                     .into_iter()
@@ -1278,7 +1350,7 @@ impl<'c, 'a> Unit<'c, 'a> {
         if self.consumed(step) {
             found.push(self.deref(step, step, How::Other));
             if parent(step).is_some_and(|above| above.kind() == "synchronized_statement") {
-                found.push(Effect::Invalidate);
+                found.push(Effect::Invalidate(Forget::Everything));
             }
         }
         found
@@ -1444,4 +1516,14 @@ fn in_loop_non_short_circuit_or(node: Node) -> bool {
         current = above;
     }
     false
+}
+
+/// Whether a body is that of a method whose result SpotBugs takes as never null by its marks.
+fn returns_nonnull(context: &Context, class: &str, body: Node) -> bool {
+    let Some(declaration) = parent(body).filter(|above| above.kind() == "method_declaration") else { return false };
+    let Some(name) = declaration.child_by_field_name("name").map(|name| context.text(name)) else { return false };
+    let resolver = context.resolver;
+    let parameters = resolver.parameters(declaration.child_by_field_name("parameters")).0;
+    let index = resolver.index;
+    index.get(class).and_then(|info| info.methods.iter().find(|method| method.name == name && method.parameters == parameters)).is_some_and(|method| marks::nonnull_result(index, class, method))
 }

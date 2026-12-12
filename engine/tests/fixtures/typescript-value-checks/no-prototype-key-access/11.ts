@@ -1,0 +1,1 @@
+function grow(target: Rec, source: Rec) { for (const key of Object.keys(source)) { target[key] = new Big(target[key]); } }

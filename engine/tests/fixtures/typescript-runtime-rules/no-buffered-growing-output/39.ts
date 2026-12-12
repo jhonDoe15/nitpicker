@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; exec('git log --format=%H', (error, stdout) => use(stdout));

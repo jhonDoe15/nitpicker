@@ -1,0 +1,1 @@
+const text = readFileSync('a.ts', 'utf8'); (text as string).match(/\bcase\b/g);

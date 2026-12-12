@@ -1,0 +1,1 @@
+async function f() { const db = open(); try { void audit(); } finally { await db.close(); } }

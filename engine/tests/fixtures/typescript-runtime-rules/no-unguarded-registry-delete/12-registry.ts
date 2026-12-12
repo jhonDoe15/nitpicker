@@ -1,0 +1,1 @@
+const seen = new Set<string>(); function mark(name: string) { seen.add(name); return () => { seen.delete(name); }; }

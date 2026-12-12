@@ -1,0 +1,1 @@
+import { $ } from 'execa'; $.sync({ timeout: 1000 })`make`;

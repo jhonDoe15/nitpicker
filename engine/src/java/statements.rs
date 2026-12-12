@@ -1,4 +1,5 @@
 //! Statement and declaration shape checks from google_checks.xml.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{declarators, modifiers, report};
 use crate::engine::source::{SourceFile, children, walk};
@@ -52,7 +53,7 @@ const STATEMENT_PARENTS: &[&str] = &[
 ];
 
 fn missing_switch_default(file: &SourceFile, node: Node, out: &mut Vec<Finding>) {
-    if node.kind() != "switch_expression" || !node.parent().is_some_and(|p| STATEMENT_PARENTS.contains(&p.kind())) {
+    if node.kind() != "switch_expression" || !node.up().is_some_and(|p| STATEMENT_PARENTS.contains(&p.kind())) {
         return;
     }
     let mut has_default = false;
@@ -61,12 +62,12 @@ fn missing_switch_default(file: &SourceFile, node: Node, out: &mut Vec<Finding>)
         if inner.kind() != "switch_label" {
             return;
         }
-        let mut owner = inner.parent();
+        let mut owner = inner.up();
         while let Some(candidate) = owner {
             if candidate.kind() == "switch_expression" {
                 break;
             }
-            owner = candidate.parent();
+            owner = candidate.up();
         }
         if owner != Some(node) {
             return;
@@ -106,7 +107,7 @@ fn multiple_variable_declarations(file: &SourceFile, node: Node, out: &mut Vec<F
     if !matches!(node.kind(), "field_declaration" | "local_variable_declaration" | "constant_declaration") {
         return;
     }
-    let in_for = node.parent().is_some_and(|p| p.kind() == "for_statement");
+    let in_for = node.up().is_some_and(|p| p.kind() == "for_statement");
     let count = declarators(node).len();
     if count > 1 && !in_for {
         let message = "Each variable declaration must be in its own statement.".to_string();
@@ -173,7 +174,7 @@ const JLS_ORDER: &[&str] = &[
 ];
 
 fn annotation_on_type(list: Node) -> bool {
-    let Some(owner) = list.parent() else { return false };
+    let Some(owner) = list.up() else { return false };
     match owner.kind() {
         "field_declaration" | "local_variable_declaration" | "constant_declaration" | "formal_parameter"
         | "spread_parameter" | "constructor_declaration" | "resource" | "enhanced_for_statement"

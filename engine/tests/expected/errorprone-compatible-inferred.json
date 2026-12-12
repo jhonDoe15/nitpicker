@@ -1,0 +1,13 @@
+[
+["inf/Methods.java", "IncompatibleArgumentType", 37, 9, "[IncompatibleArgumentType] Argument '\"a\"' should not be passed to this method. Its type String is not compatible with the required type: Integer."],
+["inf/Methods.java", "IncompatibleArgumentType", 40, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: Long."],
+["inf/Methods.java", "IncompatibleArgumentType", 41, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 42, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 43, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 47, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: StringBuilder."],
+["inf/Methods.java", "IncompatibleArgumentType", 48, 9, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 49, 22, "[IncompatibleArgumentType] Argument '1' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 52, 14, "[IncompatibleArgumentType] Argument '2' should not be passed to this method. Its type int is not compatible with the required type: String."],
+["inf/Methods.java", "IncompatibleArgumentType", 53, 13, "[IncompatibleArgumentType] Argument '\"a\"' should not be passed to this method. Its type String is not compatible with the required type: Integer."],
+["inf/Undecided.java", "_HandBack", 1, 1, "IncompatibleArgumentType"]
+]

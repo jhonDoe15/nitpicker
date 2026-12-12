@@ -1,0 +1,2 @@
+controller=shop.layers.data.Endpoint
+repository=shop.layers.data.StoreMarker

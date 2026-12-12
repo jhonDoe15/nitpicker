@@ -1,0 +1,1 @@
+function isUser(value: unknown): value is User { return true; } isUser(input);

@@ -1,0 +1,1 @@
+class Client { constructor() { this._register(new Monitor()); } }

@@ -1,0 +1,1 @@
+export const set = process.env.hasOwnProperty("API_URL");

@@ -1,3 +1,4 @@
+import { UNUSED_OPTION_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile, ParameterFact } from '../../typed/kotlin-fact-types.mts';
 import type { FactsModule, FactsView } from '../../typed/review-context-types.mts';
 import type { FindingFactory, ReviewFinding } from '../../typed/review-finding-types.mts';
@@ -8,10 +9,7 @@ import {
   messageFields as untypedMessageFields,
 } from '../../../../../../../shared/policy.mts';
 import { exceptionText as untypedExceptionText } from '../../../../../../../shared/rules/exceptions.mts';
-import {
-  UNUSED_API_RULE_IDS,
-  UNUSED_OPTION_SCOPES,
-} from '../../../../../../../shared/unused-api/unused-api-policy.mts';
+import { UNUSED_OPTION_SCOPES } from '../../../../../../../shared/unused-api/unused-api-policy.mts';
 import { grouping } from '../../kotlin-facts.mts';
 import { declaredNames } from '../../spring/spring-names.mts';
 import { callReaches, typeAliasNames } from './call-reach.mts';
@@ -41,7 +39,6 @@ type UnusedOptionOptions = {
   serialization: boolean;
 };
 
-export const UNUSED_OPTION_RULE = UNUSED_API_RULE_IDS.unusedOption;
 export const UNUSED_OPTION_TOOL = 'structure';
 
 const SCOPES = UNUSED_OPTION_SCOPES.kotlin;

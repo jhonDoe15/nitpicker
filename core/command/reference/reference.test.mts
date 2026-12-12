@@ -7,12 +7,15 @@ import { useCliFixtures } from '../test-support/cli-harness.mts';
 import { docsUrl } from '../../../shared/messages/docs-url.mts';
 import { readReferenceEntries } from '../../../shared/reference/store.mts';
 import { presetAnalyzers } from '../../configuration/preset-analyzers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { makeTemporaryRoot, runCli } = useCliFixtures(nitpickerCli);
 
 const EXPLAIN_USAGE = 'Usage: nitpicker explain <tool/rule>...\n';
 const RULES_USAGE =
-  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python>] [--tool <name>] [--label <label>]... [--fixable]\n';
+  'Usage: nitpicker rules [--preset <typescript|javascript|java|kotlin|python|rust>] [--tool <name>] [--label <label>]... [--fixable]\n';
 const ENTRIES = readReferenceEntries();
 const SAMPLES = [
   'crap/crap-score-limit',
@@ -144,6 +147,14 @@ describe('nitpicker explain', () => {
     expect(stdout.split('\n').filter((line) => line.includes('`'))).toEqual([]);
     expect(lineOf(stdout, 'Reference')).toBe(
       `Reference: ${docsUrl(`docs/rules/${page ?? ''}.md`, anchor) ?? ''}`,
+    );
+  });
+
+  it('names the React version a rule applies from', () => {
+    const { stdout } = run(['explain', 'react-x/refs']);
+
+    expect(lineOf(stdout, 'Scope')).toBe(
+      'Scope: A TypeScript or JavaScript project with React: react in package.json or react.enabled. Only from React 18: on an older React (installed, then lockfile, then the declared range) its findings are descriptive and say they apply when you upgrade.',
     );
   });
 
@@ -392,7 +403,7 @@ describe('nitpicker rules', () => {
     expect(run(['rules', '--preset', 'cobol'])).toEqual({
       exitCode: 2,
       stdout: '',
-      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python.\n${RULES_USAGE}`,
+      stderr: `nitpicker: --preset got "cobol". Presets: typescript, javascript, java, kotlin, python, rust.\n${RULES_USAGE}`,
     });
     expect(listedIds(run(['rules', '--preset=java']).stdout)).toEqual(idsReportedBy('java'));
     expect(run(['rules', '--preset='])).toEqual({

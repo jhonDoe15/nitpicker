@@ -1,0 +1,1 @@
+const counts: Record<string, number> = {};

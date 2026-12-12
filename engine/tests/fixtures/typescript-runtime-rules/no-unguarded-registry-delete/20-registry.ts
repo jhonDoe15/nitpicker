@@ -1,0 +1,1 @@
+class Registry { private readonly providers = new Map<string, P>(); attach(group: G, scope: S) { this.providers.set(group.id, scope); group.onDidClose(() => { this.providers.delete(group.id); }); } }

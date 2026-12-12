@@ -1,0 +1,1 @@
+export function check(node: Node) { const lastComment = node; return lastComment.value.indexOf("\n"); }

@@ -1,0 +1,1 @@
+function delay(attempt) { return Math.min(100 * 2 ** (attempt - 1), 30000); }

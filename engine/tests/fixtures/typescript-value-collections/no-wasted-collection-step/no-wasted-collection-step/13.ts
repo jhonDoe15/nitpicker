@@ -1,0 +1,1 @@
+const nested = items.map(split).flat(2);

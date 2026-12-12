@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withoutSupersededMessages } from './overlapping-reports.mts';
+import { accumulatingSpreadMessages } from '../../preset/eslint-plugin/rules/collections/accumulating-spread-messages.mts';
 
 const RULE = 'nitpicker/no-accumulating-spread';
 const LOOP_BAN = 'domain/ code has no loops: transform with map, filter or flatMap.';
@@ -12,8 +13,11 @@ const loopBan = {
   endColumn: 4,
 };
 
-function spread(messageId: string, line: number, column: number) {
-  return { ruleId: RULE, messageId, line, column, endLine: line, endColumn: column + 3 };
+type SpreadMessageId = keyof typeof accumulatingSpreadMessages;
+
+function spread(messageId: SpreadMessageId, line: number, column: number) {
+  const message = accumulatingSpreadMessages[messageId];
+  return { ruleId: RULE, messageId, message, line, column, endLine: line, endColumn: column + 3 };
 }
 
 describe('withoutSupersededMessages', () => {
@@ -40,6 +44,11 @@ describe('withoutSupersededMessages', () => {
   it('drops a domain loop accumulator report inside a loop that the domain loop ban reports', () => {
     const messages = [loopBan, spread('domainLoopArray', 6, 12), spread('domainLoopObject', 7, 5)];
     expect(withoutSupersededMessages(messages)).toEqual([loopBan]);
+  });
+
+  it('tells a domain loop report by its message when the report carries no message id', () => {
+    const replayed = { ...spread('domainLoopArray', 6, 12), messageId: undefined };
+    expect(withoutSupersededMessages([loopBan, replayed])).toEqual([loopBan]);
   });
 
   it('keeps reduce reports, other loop messages and reports outside the loop ban', () => {

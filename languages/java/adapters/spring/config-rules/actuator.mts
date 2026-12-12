@@ -1,3 +1,4 @@
+import { ACTUATOR_EXPOSURE_RULE } from '../../../catalog/rules/spring-rule-names.mts';
 import { stripBracketsAndQuotes } from '../spring-config-files.mts';
 import { relaxKey } from '../spring-config-parser.mts';
 import { isTestOrLocal, isTrue } from './profiles.mts';
@@ -68,7 +69,7 @@ function accessProblem(entry: ConfigEntry, key: string): string | undefined {
 }
 
 export const ACTUATOR_RULE: ConfigRule = {
-  rule: 'actuator-exposure',
+  rule: ACTUATOR_EXPOSURE_RULE,
   exempt: isTestOrLocal,
   lists: true,
   problem: (entry, key) => (key === EXPOSURE ? exposureProblem(entry) : accessProblem(entry, key)),

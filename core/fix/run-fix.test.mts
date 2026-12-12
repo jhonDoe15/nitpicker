@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { fixtureGit, useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { TOOL_TIMEOUT_MS } from '../../shared/processes/deadlines.mts';
@@ -7,6 +7,9 @@ import { fakeGoFormat, fakeJvmTools, fakePythonTools } from './test-support/tool
 import { fieldAt } from '../../scripts/json/fields.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import type { FixInvocation } from './typed/fix-types.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 
@@ -80,6 +83,9 @@ function operationsFor(config: unknown, selectedRules: readonly string[] = []) {
 }
 
 describe('fixWorkingTree', () => {
+  beforeAll(() => {
+    operationsFor({ preset: 'typescript' });
+  });
   it.each([undefined, { preset: 'typescript' }, { preset: 'javascript' }])(
     'keeps the TypeScript fixers for %j',
     (config) => {

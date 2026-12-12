@@ -271,6 +271,9 @@ impl<'t> Flow<'_, 't> {
         if crate::java::helpers::marked_nullable(self.context.file, declaration) || super::fields::excluded(self.context, declaration) {
             return;
         }
+        if super::super::lombok_rewrites::moves_initializer(self.context, declaration) {
+            return;
+        }
         if self.may_be_null(value) {
             self.context.report("NullAway", declarator, name.start_byte(), "assigning @Nullable expression to @NonNull field");
         }

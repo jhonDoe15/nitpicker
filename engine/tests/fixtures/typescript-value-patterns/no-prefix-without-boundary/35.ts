@@ -1,0 +1,1 @@
+const prefix = dir.endsWith(sep) ? dir : dir + sep; if (filePath.startsWith(prefix)) {}

@@ -1,0 +1,1 @@
+export const name = host.slice(0, host.indexOf(":"));

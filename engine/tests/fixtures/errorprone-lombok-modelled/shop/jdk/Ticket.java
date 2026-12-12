@@ -6,4 +6,6 @@ public class Ticket {
   public static boolean open(@NonNull String id) {
     return id == null;
   }
+
+  private Ticket() {}
 }

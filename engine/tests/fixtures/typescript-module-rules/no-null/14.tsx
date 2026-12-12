@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { } return x.name; }

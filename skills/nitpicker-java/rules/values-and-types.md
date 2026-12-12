@@ -177,7 +177,9 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   from the start to the first element between two bounds (`pmd/SortedRangeScan`).
 - Do repeated work once: look a reflective member up by its constant name before the loop, not in it
   (`pmd/ConstantLookupInLoop`); test the kind of a level before you search its subtree while you climb
-  a parent chain (`pmd/SubtreeSearchPerAncestor`); keep the result of `resolve(key)` in a local
+  a parent chain (`pmd/SubtreeSearchPerAncestor`); in a visitor method, never walk the whole subtree of the visited
+  node with a recursive helper or climb to the root, since the visitor runs at every node: act at the outermost node
+  or keep the answer per node (`pmd/RecursiveWalkPerVisitedNode`); keep the result of `resolve(key)` in a local
   instead of calling it again after `isPresent()` or a null test, and call a recursive method once per
   sub-result (`pmd/RepeatedCall`); declare a local after the early exit that does not read it
   (`pmd/WorkBeforeEarlyExit`); and read and handle one file at a time instead of reading every file

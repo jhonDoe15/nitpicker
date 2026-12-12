@@ -1,0 +1,1 @@
+const cache = new Map(); export function f(files, other) { for (const file of files) { cache.set(other, parse(file)); use(cache.get(other)); } }

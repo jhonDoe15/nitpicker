@@ -1,0 +1,1 @@
+export function f(paths: string[]) { for (const path of paths) { const base = new URL("https://example.com/api"); console.log(base.origin, base.toString(), path); } }

@@ -1,0 +1,1 @@
+export function Panel() { return <div style={{ 1: "a" }} />; }

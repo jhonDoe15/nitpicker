@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; const bin = `${root}/node_modules/@typescript/native-preview/bin/tsgo`; spawn(bin, []);

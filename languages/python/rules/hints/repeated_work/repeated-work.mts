@@ -1,4 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  CONSTANT_LOOKUP_IN_LOOP,
+  SUBTREE_SEARCH_PER_ANCESTOR,
+  REPEATED_CALL,
+  WORK_BEFORE_EARLY_EXIT,
+  READ_ALL_BEFORE_PASS,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 function constantLookupDescribe(subject = 'lookup|value'): string {
@@ -39,27 +46,27 @@ function repeatedCallAllowed(subject = 'call|lookup(key)'): string {
 export const REPEATED_WORK_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['constant-lookup-in-loop'],
+    rules: [CONSTANT_LOOKUP_IN_LOOP],
     describe: constantLookupDescribe,
     allowed:
       'Look up or parse the constant value once at module scope or before the loop and reuse the result.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['subtree-search-per-ancestor'],
+    rules: [SUBTREE_SEARCH_PER_ANCESTOR],
     describe: subtreeSearchDescribe,
     allowed:
       'Check the kind of the level first and search only the levels that can answer, or keep the answer per level in a `dict`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['repeated-call'],
+    rules: [REPEATED_CALL],
     describe: repeatedCallDescribe,
     allowed: repeatedCallAllowed,
   },
   {
     tool: RULES_TOOL,
-    rules: ['work-before-early-exit'],
+    rules: [WORK_BEFORE_EARLY_EXIT],
     describe: (subject) =>
       `\`${subject}\` is worked out before the early exit on the next line, which leaves without reading it, so every call that takes the exit pays for it and throws it away`,
     allowed:
@@ -67,7 +74,7 @@ export const REPEATED_WORK_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['read-all-before-pass'],
+    rules: [READ_ALL_BEFORE_PASS],
     describe: (subject) =>
       `Every input is read into \`${subject}\` before the one pass over it, so all of them sit in memory at once and peak memory grows with the number of inputs`,
     allowed:

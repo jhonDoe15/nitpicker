@@ -1,0 +1,1 @@
+export class Walker { pending = []; run(node) { for (const item of this.pending) { if (item.depth > 8) continue; this.pending.push(...sourcesOf(item.node).map((next) => ({ node: next, depth: item.depth + 1 }))); } } }

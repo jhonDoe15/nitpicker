@@ -97,3 +97,23 @@ export function shapes(groups: number[][], names: string[]) {
 
 declare const Lists: { new (): unknown; reduce: new (reducer: (acc: number[], item: number) => number[], start: number[]) => unknown };
 export const built = new Lists.reduce((acc: number[], item: number) => acc.concat([item]), []);
+
+export function copies(items: { id: string; tags: string[] }[], seed: string[]) {
+  const byId = items.reduce((acc, item) => Object.assign({}, acc, { [item.id]: item }), {});
+  const kept = items.reduce((acc, item) => Object.assign(acc, { [item.id]: item }), {});
+  const fromAll = items.reduce((acc: string[], item) => {
+    const next = Array.from(acc);
+    next.push(item.id);
+    return next;
+  }, []);
+  const sliced = items.reduce((acc, item) => {
+    const all = acc;
+    return [...all.slice(), item.id];
+  }, seed);
+  const spliced = items.reduceRight((acc, item) => acc.toSpliced(0, 0, item.id), seed);
+  const sorted = items.reduce((acc, item) => acc.toSorted().concat(item.id), seed);
+  const flipped = items.reduce((acc, item, index) => acc.toReversed().with(index, item.id), seed);
+  const text = items.reduce((acc, item) => acc.slice(1) + item.id, '');
+  const ids = items.reduce((acc: Set<string>, item) => new Set(Array.from(acc, (id) => id + item.id)), new Set<string>());
+  return [byId, kept, fromAll, sliced, spliced, sorted, flipped, text, ids];
+}

@@ -1,0 +1,2 @@
+function transfer(node, input) { const out = { ...input }; for (const name of Object.keys(out)) { if (node.weakens(name)) delete out[name]; } return out; }
+export function solve(entry, input) { const work = [entry]; while (work.length > 0) { const node = work.pop(); const out = transfer(node, input.get(node)); for (const next of node.successors) { if (join(input.get(next), out)) work.push(next); } } }

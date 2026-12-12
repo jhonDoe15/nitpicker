@@ -5,6 +5,7 @@ use super::tables::kind::{JSX_TEXT, JS_DOC, SOURCE_FILE};
 use super::tables::node_flags::REPARSED;
 use super::tables::shape::child_properties;
 use super::text::SourceText;
+pub use super::protocol::handles::parse_handle;
 use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -13,14 +14,15 @@ const HEADER_STRING_OFFSETS: usize = 24;
 const HEADER_STRINGS: usize = 28;
 const HEADER_EXTENDED: usize = 32;
 const HEADER_NODES: usize = 40;
-const HEADER_LENGTH: usize = 44;
+const HEADER_FILE: usize = 44;
+const HEADER_LENGTH: usize = 64;
 const NODE_LENGTH: usize = 28;
 const DATA_KIND: u32 = 0xc000_0000;
 const DATA_CHILDREN: u32 = 0;
 const DATA_STRING: u32 = 0x4000_0000;
 const DATA_INDEX: u32 = 0x00ff_ffff;
 /// The layout this file reads; the server writes its own in the top byte of the first header word.
-pub const PROTOCOL: u32 = 5;
+pub const PROTOCOL: u32 = 9;
 pub const NODE_LIST: u32 = u32::MAX;
 /// The source file node. Index 0 is an empty sentinel.
 pub const ROOT: u32 = 1;
@@ -136,11 +138,6 @@ impl NodeTable {
         self.flags(index) & REPARSED != 0
     }
 
-    /// Whether the compiler added any node to the file: in a JavaScript file, the types of its documentation comments.
-    pub fn has_reparsed(&self) -> bool {
-        (1..self.count()).any(|index| self.is_reparsed(index))
-    }
-
     fn entry_named(&self, index: u32, name: &str) -> Option<u32> {
         let data = self.data(index);
         let order = child_properties(self.kind(index)).iter().position(|property| *property == name)?;
@@ -156,6 +153,11 @@ impl NodeTable {
     /// and a single node.
     pub fn child(&self, index: u32, name: &str) -> Option<u32> {
         self.entry_named(index, name).filter(|entry| self.kind(*entry) != NODE_LIST && !self.is_reparsed(*entry))
+    }
+    /// The child a property names when the compiler made it from a documentation comment: in a JavaScript
+    /// file, a parameter's type from `@param` or a function's return type from `@returns`.
+    pub fn documented_child(&self, index: u32, name: &str) -> Option<u32> {
+        self.entry_named(index, name).filter(|entry| self.kind(*entry) != NODE_LIST && self.is_reparsed(*entry))
     }
     /// The elements of a list property (`statements`, `members`, `modifiers`); empty when absent.
     pub fn listed(&self, index: u32, name: &str) -> Vec<u32> {
@@ -243,9 +245,13 @@ impl NodeTable {
         let pos = nodes.iter().map(|index| self.pos(*index)).filter(|pos| *pos <= start).max()?;
         nodes.iter().copied().find(|index| self.pos(*index) == pos)
     }
-    /// The server's name for a node of this table.
+    /// The server's name for this file's tree: questions name a node by its index and this number.
+    pub fn file_id(&self) -> u64 {
+        u64::from(word(&self.bytes, HEADER_FILE)) | (u64::from(word(&self.bytes, HEADER_FILE + 4)) << 32)
+    }
+    /// The server's name for a node of this table, as it names declarations: `index.kind.#file.path`.
     pub fn handle(&self, index: u32, path: &str) -> String {
-        format!("{index}.{}.{path}", self.kind(index))
+        format!("{index}.{}.#{}.{path}", self.kind(index), self.file_id())
     }
 }
 
@@ -253,21 +259,15 @@ fn is_documentation(kind: u32) -> bool {
     (super::tables::kind::FIRST_JS_DOC_NODE..=super::tables::kind::LAST_JS_DOC_NODE).contains(&kind)
 }
 
-/// `index.kind.path`, split.
-pub fn parse_handle(handle: &str) -> Option<(u32, u32, &str)> {
-    let (index, rest) = handle.split_once('.')?;
-    let (kind, path) = rest.split_once('.')?;
-    Some((index.parse().ok()?, kind.parse().ok()?, path))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn table(nodes: &[(u32, u32, u32, u32)]) -> NodeTable {
-        let mut bytes = vec![0u8; 44];
+        let mut bytes = vec![0u8; HEADER_LENGTH];
         bytes[0..4].copy_from_slice(&(PROTOCOL << 24).to_le_bytes());
-        bytes[HEADER_NODES..HEADER_NODES + 4].copy_from_slice(&44u32.to_le_bytes());
+        bytes[HEADER_NODES..HEADER_NODES + 4].copy_from_slice(&(HEADER_LENGTH as u32).to_le_bytes());
+        bytes[HEADER_FILE..HEADER_FILE + 8].copy_from_slice(&77u64.to_le_bytes());
         for (at, (kind, pos, end, parent)) in nodes.iter().enumerate() {
             let next = nodes.iter().enumerate().skip(at + 1).find(|(_, later)| later.3 == *parent && at > 0).map_or(0, |(later, _)| later as u32);
             let length = if *kind == NODE_LIST { nodes.iter().filter(|later| later.3 == at as u32).count() as u32 } else { 0 };
@@ -280,10 +280,10 @@ mod tests {
 
     #[test]
     fn another_layout_is_refused() {
-        let mut bytes = vec![0u8; 44];
-        bytes[0..4].copy_from_slice(&(6u32 << 24).to_le_bytes());
-        bytes[HEADER_NODES..HEADER_NODES + 4].copy_from_slice(&44u32.to_le_bytes());
-        assert!(NodeTable::read(bytes).is_err_and(|error| error.contains("layout 6")));
+        let mut bytes = vec![0u8; HEADER_LENGTH];
+        bytes[0..4].copy_from_slice(&(5u32 << 24).to_le_bytes());
+        bytes[HEADER_NODES..HEADER_NODES + 4].copy_from_slice(&(HEADER_LENGTH as u32).to_le_bytes());
+        assert!(NodeTable::read(bytes).is_err_and(|error| error.contains("layout 5")));
         assert!(NodeTable::read(vec![0u8; 10]).is_err());
     }
 
@@ -311,8 +311,8 @@ mod tests {
     }
 
     #[test]
-    fn handles_split_at_the_first_two_dots() {
-        assert_eq!(parse_handle("12.265./src/a.b.ts"), Some((12, 265, "/src/a.b.ts")));
-        assert_eq!(parse_handle("12"), None);
+    fn a_handle_names_the_file_the_server_sent() {
+        let nodes = table(&[(307, 0, 9, 0), (79, 0, 1, 1)]);
+        assert_eq!(nodes.handle(1, "/src/a.ts"), "1.79.#77./src/a.ts");
     }
 }

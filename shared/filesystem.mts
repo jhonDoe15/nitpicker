@@ -1,4 +1,13 @@
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';
 import { depthFirst } from './traversal.mts';
@@ -102,5 +111,20 @@ export function* filesUnder(
     if (frame.entry?.isFile() || (includeLinks && frame.entry?.isSymbolicLink())) {
       yield frame.absolute;
     }
+  }
+}
+
+export function writeLines<T>(
+  file: string,
+  items: readonly T[],
+  lineOf: (item: T) => string,
+): void {
+  const descriptor = openSync(file, 'w');
+  try {
+    for (const item of items) {
+      writeSync(descriptor, `${lineOf(item)}\n`);
+    }
+  } finally {
+    closeSync(descriptor);
   }
 }

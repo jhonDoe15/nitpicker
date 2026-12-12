@@ -1,8 +1,10 @@
 import path from 'node:path';
 import { appendAll } from '../lists/lists.mts';
+import { textOf } from '../values/readers.mts';
 
 const SKIPPED_COMMANDS = new Set(['echo', 'printf']);
 const UNRESOLVED = /[$`~*{}()<>]/u;
+const QUOTES = new Set(['"', "'"]);
 const SEPARATOR_CHARACTERS = new Set([';', '|', '&', '\n']);
 
 type State = {
@@ -31,12 +33,16 @@ function endSegment(state: State): void {
   state.words = [];
 }
 
+function appendCharacter(state: State, character: string): void {
+  state.word = (state.word ?? '') + character;
+}
+
 function readQuoted(state: State, character: string): void {
   if (character === state.quote) {
     state.quote = undefined;
     return;
   }
-  state.word = (state.word ?? '') + character;
+  appendCharacter(state, character);
 }
 
 function readComment(state: State, character: string): void {
@@ -46,22 +52,26 @@ function readComment(state: State, character: string): void {
   }
 }
 
+function startsComment(state: State, character: string): boolean {
+  return character === '#' && state.word === undefined;
+}
+
 function readCharacter(state: State, character: string): void {
   if (state.comment) {
     readComment(state, character);
   } else if (state.quote !== undefined) {
     readQuoted(state, character);
-  } else if (character === '"' || character === "'") {
+  } else if (QUOTES.has(character)) {
     state.quote = character;
     state.word ??= '';
-  } else if (character === '#' && state.word === undefined) {
+  } else if (startsComment(state, character)) {
     state.comment = true;
   } else if (SEPARATOR_CHARACTERS.has(character)) {
     endSegment(state);
   } else if (/\s/u.test(character)) {
     endWord(state);
   } else {
-    state.word = (state.word ?? '') + character;
+    appendCharacter(state, character);
   }
 }
 
@@ -105,7 +115,7 @@ function commandLevel(command: string, baseDirectory = ''): (Command | Nested)[]
   for (const words of splitWords(command)) {
     if (words[0] === 'cd') {
       directory = changedDirectory(directory, words[1]);
-    } else if (!SKIPPED_COMMANDS.has(words[0] ?? '')) {
+    } else if (!SKIPPED_COMMANDS.has(textOf(words[0]))) {
       appendAll(items, [{ tokens: words, directory }, ...nestedItems(words, directory)]);
     }
   }

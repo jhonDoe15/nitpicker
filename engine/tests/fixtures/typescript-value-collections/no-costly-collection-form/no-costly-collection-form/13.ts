@@ -1,0 +1,1 @@
+for (const e of events) { const rows = load(e); rows.find((row) => row.id === e.id); }

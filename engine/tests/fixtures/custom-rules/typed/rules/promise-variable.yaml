@@ -1,0 +1,14 @@
+id: promise-variable
+language: typescript
+message: "$NAME holds a promise"
+files: { include: ["src/**"] }
+match:
+  kind: Identifier
+  pattern: $NAME
+  type: Promise
+  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }
+examples:
+  invalid:
+    - "declare function load(): Promise<number>;\nconst /*^*/pending = load();"
+  valid:
+    - "declare function load(): number;\nconst done = load();"

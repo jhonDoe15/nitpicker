@@ -1,8 +1,7 @@
+import { SPRING_UNUSED_CONTEXT_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { insideClass, simpleTypeName } from '../kotlin-facts.mts';
 import type { AnnotationEntry, ClassFact, KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
-
-export const SPRING_UNUSED_CONTEXT_RULE = 'SpringUnusedContext';
 
 const ALLOWED_FORM =
   'Make this @SpringBootTest a unit test that creates the class with its constructor, or use a slice such as @WebMvcTest for one layer; @SpringBootTest is for integration and component tests.';

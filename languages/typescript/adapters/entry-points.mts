@@ -45,6 +45,7 @@ export function createEntryPointAnalyzer({
     command: string;
     args: string[];
     cwd: string;
+    launch: 'hosted';
   };
   readonly [field: string]: unknown;
 } {
@@ -68,6 +69,7 @@ export function createEntryPointAnalyzer({
           ...sourceRoots.flatMap((sourceRoot) => ['--source-root', sourceRoot]),
         ],
         cwd: toolRoot,
+        launch: 'hosted',
       };
     },
   };

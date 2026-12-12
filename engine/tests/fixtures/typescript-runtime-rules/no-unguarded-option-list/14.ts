@@ -1,0 +1,1 @@
+import { spawnSync } from 'node:child_process'; import { readdirSync } from 'node:fs'; export function f(all) { const dirs = all.filter(Boolean); const [first] = dirs; if (!first) return; spawnSync('x', ['--dir', dirs.join(',')]); }

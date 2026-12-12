@@ -24,7 +24,7 @@ export function readJsonc(file: string): unknown {
 export function parsedTsconfig(configFile: string): TypeScript.ParsedCommandLine {
   const typescript = typescriptCompiler();
   return typescript.parseJsonConfigFileContent(
-    readJsonc(configFile) ?? {},
+    readJsonc(configFile),
     { ...typescript.sys, readDirectory: () => [] },
     path.dirname(configFile),
     undefined,
@@ -37,7 +37,7 @@ export function projectRootFiles(projectDirectory: string, configName: string): 
   const configFile = path.join(projectDirectory, configName);
   return typescript
     .parseJsonConfigFileContent(
-      readJsonc(configFile) ?? {},
+      readJsonc(configFile),
       typescript.sys,
       projectDirectory,
       undefined,
@@ -51,7 +51,7 @@ export function configFileNames(configFile: string): string[] {
   const typescript = typescriptCompiler();
   return typescript
     .parseJsonConfigFileContent(
-      readJsonc(configFile) ?? {},
+      readJsonc(configFile),
       typescript.sys,
       path.dirname(configFile),
       undefined,

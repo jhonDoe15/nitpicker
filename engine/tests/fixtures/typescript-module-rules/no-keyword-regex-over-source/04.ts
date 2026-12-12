@@ -1,0 +1,1 @@
+function f(source) { const code = maskStrings(source); return code.match(/\bcase\b/g); }

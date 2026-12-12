@@ -32,22 +32,24 @@ function usage(
   );
 }
 
+const policyFolders: string[] = [];
+
 async function analyzerForRoots(sourceRoots: readonly string[]): Promise<SharedUsage> {
   const directory = mkdtempSync(path.join(tmpdir(), 'shared-usage-'));
   const policyFile = path.join(directory, 'policy.json');
   writeFileSync(policyFile, JSON.stringify({ layout: { sourceRoots } }));
   vi.stubEnv('NITPICKER_POLICY', policyFile);
   vi.resetModules();
-  try {
-    return (await import('./shared-usage.mts')).sharedUsedByOneFeature;
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  policyFolders.push(directory);
+  return (await import('./shared-usage.mts')).sharedUsedByOneFeature;
 }
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
+  for (const directory of policyFolders.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('shared modules used by one feature', () => {

@@ -1,0 +1,1 @@
+export function wait(queue) { return new Promise((resolve) => { queue.push(resolve); }); }

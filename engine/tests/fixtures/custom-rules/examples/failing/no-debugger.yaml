@@ -1,0 +1,13 @@
+id: no-debugger
+language: typescript
+message: "debugger left in"
+match:
+  kind: DebuggerStatement
+examples:
+  invalid:
+    - "debugger;"
+    - "const x = 1;"
+    - "let a = 1;\n/*^*/a = 2; debugger;"
+    - "const = ;"
+  valid:
+    - "debugger;"

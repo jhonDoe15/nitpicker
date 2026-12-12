@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { GRADLE_DIRECTORY, readPinnedTools } from '../../../builds/java-build.mts';
+import { GRADLE_DIRECTORY, readPinnedTools } from '../../../catalog/java-build.mts';
 import { javaCommand, runJava } from '../../../maven/maven-command.mts';
 import { compiledProgram, programSources } from '../../../maven/programs/helper-programs.mts';
 import { callUntyped } from '../../typed/java-values.mts';

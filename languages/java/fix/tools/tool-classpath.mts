@@ -3,7 +3,7 @@ import path from 'node:path';
 import { containedPath } from '../../../../core/fix/tool-steps/paths/contained-path.mts';
 import { fixSpawn, runFixCommand } from '../../../../core/fix/tool-steps/commands/fix-command.mts';
 import { gradleTarget } from '../../adapters/gradle-wrapper/gradle-command.mts';
-import { detectJavaBuild } from '../../builds/java-build.mts';
+import { detectJavaBuild } from '../../catalog/java-build.mts';
 import {
   cacheDirectory,
   dependency,

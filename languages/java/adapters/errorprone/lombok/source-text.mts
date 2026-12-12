@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { WHOLE_SOURCE } from '../../../builds/errorprone/skip/source-set-plan.mts';
 
 const ALIASES: readonly (readonly [RegExp, string])[] = [
   [/^cp(\d+)$/iu, 'windows-$1'],
@@ -28,8 +29,12 @@ function sourceEncodings(reportRoot: string): Map<string, string> {
       const head = lines.slice(0, separator);
       const flag = head.indexOf('-encoding');
       const encoding = flag === -1 ? 'utf-8' : (head[flag + 1] ?? 'utf-8');
-      return lines
-        .slice(separator + 1)
+      const whole = head.filter((line) => line.startsWith(WHOLE_SOURCE));
+      const sources =
+        whole.length === 0
+          ? lines.slice(separator + 1)
+          : whole.map((line) => line.slice(WHOLE_SOURCE.length));
+      return sources
         .filter((line) => line !== '')
         .map((source): [string, string] => [source, encoding]);
     }),

@@ -1,0 +1,1 @@
+class Terminal { destroy() { this.destroyed = true; } async start() { await this.resolve(); this._onDidStart.fire(); } }

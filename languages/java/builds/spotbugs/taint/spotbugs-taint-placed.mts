@@ -15,6 +15,8 @@ export const INJECTIONS: readonly string[] = [
   'SCALA_COMMAND_INJECTION',
   'UNVALIDATED_REDIRECT',
   'URLCONNECTION_SSRF_FD',
+  'XSS_SERVLET',
+  'HTTP_RESPONSE_SPLITTING',
 ];
 
 export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
@@ -41,4 +43,6 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
     text: 'URLConnection Server-Side Request Forgery (SSRF) and File Disclosure',
     levels: INJECTION_LEVELS,
   },
+  XSS_SERVLET: { text: 'Potential XSS in Servlet', levels: INJECTION_LEVELS },
+  HTTP_RESPONSE_SPLITTING: { text: 'Potential HTTP Response Splitting', levels: INJECTION_LEVELS },
 };

@@ -1,0 +1,6 @@
+//! Rules from engine bugs (#3379): text sliced at byte offsets, and worker pool settings that never apply.
+pub mod byte_slice;
+pub mod pools;
+mod strings;
+#[cfg(test)]
+mod tests;

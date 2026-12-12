@@ -1,0 +1,1 @@
+async function f() { return Promise.all([await db.users.count(), await db.rows.find({ id })]); }

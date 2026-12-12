@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { isJavaModule } from '../../builds/lint/lint-arguments.mts';
 import type { JavaEnvironment, JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { javaFiles } from '../maven-lint.mts';

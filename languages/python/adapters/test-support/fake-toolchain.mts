@@ -2,10 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FakeSpawnOptions, FakeSpawnResult } from './typed/fake-call.mts';
+import type { SpawnOptions, SpawnResult } from '../execution/typed/process-types.mts';
 import { runFake } from './fake-tools/run-fake.mts';
 
 const fakeTools = path.join(import.meta.dirname, '../fixtures/fake-python-tools.mjs');
 const FAKE_MARKER = '# nitpicker fake python tool';
+const PYTHON = 'python';
+const PYTHON3 = 'python3';
 const TOOLS = [
   'ruff',
   'black',
@@ -13,11 +16,15 @@ const TOOLS = [
   'mypy',
   'pyright',
   'basedpyright',
-  'python',
-  'python3',
+  PYTHON,
+  PYTHON3,
   'mutmut',
   'lint-imports',
 ];
+
+function fakeName(tool: string): string {
+  return tool.replace(PYTHON3, PYTHON);
+}
 
 function install(binDirectory: string, name: string, script: string): void {
   mkdirSync(binDirectory, { recursive: true });
@@ -31,7 +38,7 @@ export function installFakeToolchain(binDirectory: string, tools: readonly strin
     install(
       binDirectory,
       tool,
-      `${FAKE_MARKER}\nexec "${process.execPath}" "${fakeTools}" ${tool.replace('python3', 'python')} "$@"`,
+      `${FAKE_MARKER}\nexec "${process.execPath}" "${fakeTools}" ${fakeName(tool)} "$@"`,
     );
   }
 }
@@ -56,7 +63,19 @@ export function spawnFakeTools(
   if (!isInstalledFake(command)) {
     return spawnSync(command, args, options);
   }
-  const tool = path.basename(command).replace('python3', 'python');
+  const tool = fakeName(path.basename(command));
   const { status, stdout, stderr } = runFake({ tool, args, cwd: options.cwd, env: options.env });
   return { status, signal: undefined, stdout, stderr, error: undefined };
+}
+
+export function spawnFakeToolsAsText(
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+): SpawnResult {
+  if (!isInstalledFake(command)) {
+    return spawnSync(command, args, { ...options, encoding: 'utf8' });
+  }
+  const tool = fakeName(path.basename(command));
+  return runFake({ tool, args, cwd: String(options.cwd), env: { ...options.env } });
 }

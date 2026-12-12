@@ -1,0 +1,1 @@
+program.pipe(Effect.catchAll((error) => Effect.fail(error)));

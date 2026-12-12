@@ -80,6 +80,19 @@
           "type": "array",
           "items": { "$ref": "#/$defs/toolError" }
         },
+        "notes": {
+          "description": "What the run says about itself without failing it: the tests failing on the base, and the run notes of the analyzers (for a Java run, whether Error Prone started for each source set and why).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "tool": { "$ref": "#/$defs/text" },
+              "message": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
         "skippedAnalyzers": {
           "description": "The analyzers no changed file can affect, skipped on both sides.",
           "type": "array",

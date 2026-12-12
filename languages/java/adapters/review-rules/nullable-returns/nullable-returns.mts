@@ -1,3 +1,4 @@
+import { NULLABLE_RETURN_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { matchPairs } from '../../../../../shared/lists/match-pairs.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTexts, packageOf } from '../java-sources.mts';
@@ -10,9 +11,6 @@ import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-findi
 import type { MainSourceOptions } from '../java-sources.mts';
 import type { MethodInfo, Nullable } from './declarations.mts';
 import type { FileModel, ProjectClass, Target, Use } from './uses.mts';
-
-export const NULLABLE_RETURN_RULE = 'NullableReturnUse';
-export const NULLABLE_RETURN_EXCEPTION_RULE = `pmd/${NULLABLE_RETURN_RULE}`;
 
 const WHERE = {
   return: 'returns `null` on line',

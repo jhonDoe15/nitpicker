@@ -1,5 +1,8 @@
 use super::caught::{Catch, ERROR_FIELD, has_caught_argument, has_error_field, is_caught_value, is_logger_call};
 use crate::typescript::rules::Context;
+use crate::typescript::rules::support::fixes::edits::{has_comment_in, text_of};
+use crate::typescript::rules::support::fixes::{Edit, Fixes};
+use crate::typescript::rules::support::view::Value;
 use crate::typescript::rules::support::view::Node;
 use oxc_ast::AstKind;
 use oxc_semantic::SymbolId;
@@ -22,6 +25,23 @@ fn shapes(context: &Context) -> Vec<String> {
         found.push(ERROR_FIELD.to_string());
     }
     found
+}
+
+fn is_message(node: Node) -> bool {
+    let string = node.is("Literal") && matches!(node.get("value"), Value::Text(..)) && !node.has("regex") && !node.has("bigint");
+    string || node.is("TemplateLiteral")
+}
+
+/// `catchLoggingFix`: `logger.x(message, error)` or `logger.x(error, message)` as `logger.x({ err: error }, message)`.
+fn catch_logging_fix(context: &Context, call: Node, state: &Catch) -> Option<Edit> {
+    let arguments = call.list("arguments");
+    let [Some(first), Some(second)] = arguments.as_slice() else { return None };
+    if has_comment_in(context, call.start(), call.end()) {
+        return None;
+    }
+    let (caught, message) = if is_caught_value(Some(*first), state) { (*first, *second) } else { (*second, *first) };
+    let text = format!("{{ err: {} }}, {}", text_of(context, caught), text_of(context, message));
+    (is_caught_value(Some(caught), state) && is_message(message)).then(|| Edit::replace(first.start(), second.end(), text))
 }
 
 fn declared(context: &Context) -> HashMap<u32, Vec<SymbolId>> {
@@ -52,7 +72,7 @@ pub fn check(context: &mut Context) {
     };
     let declared = declared(context);
     let mut stack: Vec<(Node, Catch)> = Vec::new();
-    let mut reports: Vec<(u32, u32)> = Vec::new();
+    let mut reports: Vec<(u32, u32, Fixes)> = Vec::new();
     for node in view.nodes() {
         while stack.last().is_some_and(|(clause, _)| !clause.contains(node)) {
             stack.pop();
@@ -86,13 +106,15 @@ pub fn check(context: &mut Context) {
                     if shape == ERROR_FIELD { has_error_field(node, state) } else { has_caught_argument(node, state) }
                 });
                 if !accepted {
-                    reports.push((node.start(), node.end()));
+                    let only_error_field = shapes.len() == 1 && shapes[0] == ERROR_FIELD;
+                    let fix = if only_error_field { catch_logging_fix(context, node, state) } else { None };
+                    reports.push((node.start(), node.end(), Fixes::fix(fix.into_iter().collect())));
                 }
             }
             _ => {}
         }
     }
-    for (start, end) in reports {
-        context.report_range(RULE, start, Some(end), message.to_string());
+    for (start, end, fixes) in reports {
+        context.report_fixing(RULE, (start, Some(end)), message.to_string(), &fixes);
     }
 }

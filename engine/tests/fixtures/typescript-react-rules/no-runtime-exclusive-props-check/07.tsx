@@ -1,0 +1,1 @@
+function Panel({ a, b }) { if (a && b) { setValue(1); } return <div />; }

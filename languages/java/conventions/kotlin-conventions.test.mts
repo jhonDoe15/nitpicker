@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import { callUntyped } from '../adapters/typed/java-values.mts';
+import { MEASURED_KOTLIN_CONVENTIONS } from './measured-conventions.mts';
 import {
-  KOTLIN_CONVENTIONS,
   KOTLIN_INDENTATION,
   KOTLIN_LINE_LENGTH,
   KOTLIN_TRAILING_COMMAS,
   KOTLIN_WILDCARD_IMPORTS,
-} from './kotlin-conventions.mts';
+} from '../catalog/conventions/kotlin-conventions.mts';
 
 function measure(id: string, text: string): unknown {
   return callUntyped(
     fieldOf(
-      KOTLIN_CONVENTIONS.find((convention) => convention.id === id),
+      MEASURED_KOTLIN_CONVENTIONS.find((convention) => convention.id === id),
       'measure',
     ),
     text,

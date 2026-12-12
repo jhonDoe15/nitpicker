@@ -1,0 +1,12 @@
+it('trailing argument', () => {}, 20_000);
+it('inline option', { timeout: 20_000 }, () => {});
+it('inline option first', { timeout: 20_000, retry: 1 }, () => {});
+it('inline option last', { retry: 1, timeout: 20_000 }, () => {});
+it('commented option', { timeout: 20_000 /* prettier-ignore */ }, () => {});
+it('commented argument', () => {}, /* prettier-ignore */ 20_000);
+const OPTIONS = { timeout: 20_000 };
+it('shared options', OPTIONS, () => {});
+beforeAll(() => {}, { hookTimeout: 20_000 });
+vi.setConfig({ testTimeout: 20_000 });
+jest.setTimeout(20_000);
+it('unknown', () => {}, Number(process.env.SLOW));

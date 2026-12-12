@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; for (const m of modules) spawn('java', ['-Xmx2g', compute(), m]);

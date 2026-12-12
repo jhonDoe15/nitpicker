@@ -1,0 +1,1 @@
+function size(level) { return 1024 * 2 ** level; }

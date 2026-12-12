@@ -1,0 +1,1 @@
+class Client { async close() { await Promise.allSettled([this.a.close(), this.b.close()]); } }

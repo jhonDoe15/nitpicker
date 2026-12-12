@@ -1,0 +1,1 @@
+const names = [...items.map((item) => item.name)];

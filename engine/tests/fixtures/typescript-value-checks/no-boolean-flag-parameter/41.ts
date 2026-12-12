@@ -1,0 +1,1 @@
+export const send = function (urgent: boolean) { if (urgent === true) { run(); } };

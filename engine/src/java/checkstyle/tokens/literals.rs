@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use crate::engine::source::SourceFile;
 use crate::java::checkstyle::report::Report;
 use tree_sitter::Node;
@@ -133,7 +134,7 @@ fn target_line(node: Node) -> usize {
     let line = |node: Node| node.start_position().row + 1;
     let mut target = line(node);
     let mut current = node;
-    while let Some(parent) = current.parent() {
+    while let Some(parent) = current.up() {
         let operator = match parent.kind() {
             "binary_expression" => parent.child_by_field_name("operator"),
             "method_invocation" | "field_access"

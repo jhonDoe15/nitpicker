@@ -1,0 +1,13 @@
+id: no-console-log
+language: typescript
+message: "console.log left in"
+files:
+  include: ["src/**"]
+match:
+  pattern: console.log($$$ARGS)
+examples:
+  invalid:
+    - "function f(value: number) { /*^*/console.log(value); }"
+    - "const view = <div onClick={() => console.log(1)} />;"
+  valid:
+    - "console.error('kept');"

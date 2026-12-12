@@ -5,6 +5,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { gradle, kotlinE2eEnabled, kotlinPolicy } from './__tests__/kotlin-e2e-project.mts';
 import { collectJavaFindings } from './test-support/views/kotlin-e2e-views.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const fixture = path.resolve(import.meta.dirname, '../fixtures/test-frameworks/kotest');
 const CALC = 'src/main/kotlin/demo/Calc.kt';

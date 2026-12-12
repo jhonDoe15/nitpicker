@@ -1,0 +1,1 @@
+const merged = ids.flatMap((id) => [fetch(id)]);

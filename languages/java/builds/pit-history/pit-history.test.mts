@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gradleStages } from '../../adapters/gradle-wrapper/gradle-stages.mts';
 import { defined } from '../test-support/defined.mts';
-import { INIT_SCRIPT } from '../java-build.mts';
+import { INIT_SCRIPT } from '../../catalog/java-build.mts';
 import {
   PIT_HISTORY_DIRECTORY,
   pitHistoryArguments,

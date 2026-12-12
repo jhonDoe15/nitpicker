@@ -1,0 +1,1 @@
+async function f() { await using db = open(); const rows = await run(db); return rows; }

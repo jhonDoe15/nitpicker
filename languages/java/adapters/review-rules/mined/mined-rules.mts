@@ -19,7 +19,6 @@ const MINED_RULES: readonly MinedRule[] = [
   queryTextRule,
   unpagedListingRule,
 ];
-export const MINED_EXCEPTION_RULES = MINED_RULES.map(({ id }) => `pmd/${id}`);
 
 export function readMinedFindings(
   projectRoot: string,

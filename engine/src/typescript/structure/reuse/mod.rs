@@ -8,6 +8,7 @@ pub mod trees;
 pub mod units;
 pub mod untyped;
 
+use crate::engine::report;
 use crate::typescript::{ParsedFile, with_tokens};
 use crate::typescript::tokens::TokenTexts;
 use crate::typescript::tree::Tree;
@@ -18,8 +19,8 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct FileFacts {
     pub path: String,
-    /// Set when the engine cannot read the file the way the compiler does; the other facts are then empty.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Set when the engine cannot read the file the way the compiler does; the file is then handed back.
+    #[serde(skip)]
     pub unparsed: Option<String>,
     pub definitions: Vec<definitions::Definition>,
     pub imports: Vec<modules::Import>,
@@ -64,28 +65,30 @@ pub fn file_facts(file: &ParsedFile, display: &str) -> FileFacts {
     }
 }
 
-/// Writes one JSON line per file, in the order listed. `files` pairs the path to read with the path to report.
+/// Writes one JSON line per file, in the order listed: its facts, or a hand-back when the engine cannot read it. `files` pairs the path to read with the path to report.
 /// Files are read in batches so the text of all facts is never held at once.
 pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> std::io::Result<()> {
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(64 << 20).build().expect("threads");
     for batch in files.chunks(256) {
-        let lines: Vec<String> = pool.install(|| {
-            batch
-                .par_iter()
-                .map(|(path, display)| {
-                    let bytes = match std::fs::read(path) {
-                        Ok(bytes) => bytes,
-                        Err(error) => {
-                            let unread = FileFacts { path: display.clone(), unparsed: Some(error.to_string()), ..FileFacts::default() };
-                            return serde_json::to_string(&unread).expect("json");
-                        }
-                    };
+        let lines: Vec<String> = batch
+            .par_iter()
+            .map(|(path, display)| {
+                let line = || {
+                    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
                     let text = String::from_utf8_lossy(&bytes);
                     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-                    with_tokens(path, text, |file| file.halves.json(serde_json::to_string(&file_facts(file, display)).expect("json")))
+                    with_tokens(path, text, |file| {
+                        let facts = file_facts(file, display);
+                        match facts.unparsed {
+                            Some(reason) => Err(reason),
+                            None => Ok(file.halves.json(serde_json::to_string(&facts).expect("json"))),
+                        }
+                    })
+                };
+                crate::engine::guard::file("typescript-reuse", display, line).and_then(|line| line).unwrap_or_else(|reason| {
+                    report::fact_hand_back_line(display, report::Reason::Unparsed, Some(&reason)).to_string()
                 })
-                .collect()
-        });
+            })
+            .collect();
         for line in lines {
             out.write_all(line.as_bytes())?;
             out.write_all(b"\n")?;

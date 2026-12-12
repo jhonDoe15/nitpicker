@@ -1,0 +1,2 @@
+import path from "node:path";
+export function each(files: string[]) { for (const file of files) { const glob = `${path.dirname(file)}/**`; if (path.matchesGlob(file, glob)) return file; } return undefined; }

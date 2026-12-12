@@ -1,0 +1,1 @@
+function f(name, value) { invariant(name, 'value of the field'); }

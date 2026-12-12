@@ -19,6 +19,33 @@ enum Part {
     Folded,
 }
 
+/// The enclosing names of a scope, shared with the scopes inside it, so a deeply nested literal does not copy the
+/// whole path at every level.
+struct Path {
+    outer: Option<Rc<Path>>,
+    name: String,
+}
+
+impl Drop for Path {
+    fn drop(&mut self) {
+        let mut outer = self.outer.take();
+        while let Some(link) = outer {
+            outer = Rc::try_unwrap(link).ok().and_then(|mut path| path.outer.take());
+        }
+    }
+}
+
+fn joined(path: &Option<Rc<Path>>) -> String {
+    let mut names = Vec::new();
+    let mut at = path.as_deref();
+    while let Some(link) = at {
+        names.push(link.name.as_str());
+        at = link.outer.as_deref();
+    }
+    names.reverse();
+    names.join(".")
+}
+
 struct Entry {
     node: u32,
     depth: u32,
@@ -100,33 +127,28 @@ pub fn function_names(shape: &Shape) -> HashMap<u32, String> {
     }
     let mut order: Vec<usize> = (0..entries.len()).collect();
     order.sort_by_key(|entry| (entries[*entry].depth, entries[*entry].node));
-    let empty: Rc<Vec<String>> = Rc::new(Vec::new());
-    let mut resolved: Vec<Option<Rc<Vec<String>>>> = vec![None; entries.len()];
+    let mut resolved: Vec<Option<Rc<Path>>> = vec![None; entries.len()];
     let mut anonymous: HashMap<String, u32> = HashMap::new();
     let mut names = HashMap::new();
     for at in order {
         let entry = &entries[at];
-        let outer = entry.parent.and_then(|parent| resolved[parent].clone()).unwrap_or_else(|| empty.clone());
-        let with = |name: String| {
-            let mut path = (*outer).clone();
-            path.push(name);
-            Rc::new(path)
-        };
+        let outer = entry.parent.and_then(|parent| resolved[parent].clone());
+        let with = |name: String| Some(Rc::new(Path { outer: outer.clone(), name }));
         let own = match &entry.part {
             Part::Named(name) => with(name.clone()),
             Part::Maybe(Some(name)) => with(name.clone()),
             Part::Maybe(None) | Part::Folded => outer.clone(),
             Part::Function(name) if name != ANONYMOUS => with(name.clone()),
             Part::Function(_) => {
-                let seen = anonymous.entry(outer.join(".")).or_insert(0);
+                let seen = anonymous.entry(joined(&outer)).or_insert(0);
                 *seen += 1;
                 with(if *seen == 1 { ANONYMOUS.to_string() } else { format!("<anonymous#{seen}>") })
             }
         };
         if matches!(entry.part, Part::Function(_)) {
-            names.insert(entry.node, own.join("."));
+            names.insert(entry.node, joined(&own));
         }
-        resolved[at] = Some(own);
+        resolved[at] = own;
     }
     names
 }

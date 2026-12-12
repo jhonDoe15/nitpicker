@@ -1,0 +1,1 @@
+import { promisify } from 'node:util'; import { exec } from 'node:child_process'; export async function f() { await promisify(exec)('make'); }

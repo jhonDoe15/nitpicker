@@ -1,0 +1,1 @@
+export const parts = text.split(":"); export const [a, b] = parts;

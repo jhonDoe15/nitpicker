@@ -1,12 +1,10 @@
+import { FIXED_DELAY_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingsFromSources } from '../self-recursion/parsed-sources.mts';
 import { delayCalls } from './delay-calls.mts';
 import { delayConstants } from './delay-constants.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
-
-export const FIXED_DELAY_RULE = 'UninjectableDelay';
-export const FIXED_DELAY_EXCEPTION_RULE = `pmd/${FIXED_DELAY_RULE}`;
 
 const MIN_FIXED_DELAY_MS = 500;
 const OPTION_PARAMETER_NAME = new RegExp(

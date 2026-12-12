@@ -1,0 +1,1 @@
+testing-library/no-test-id-queries

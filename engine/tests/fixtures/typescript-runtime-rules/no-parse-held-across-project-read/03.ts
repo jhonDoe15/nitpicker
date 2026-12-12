@@ -1,0 +1,1 @@
+export function f(files) { const parsed = files.map((file) => parse(file)); const units = readUnitTrees(files); return { units, count: parsed.length }; }

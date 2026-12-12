@@ -1,0 +1,6 @@
+id: sleep-in-loop
+language: java
+message: "sleeps $MS ms in a loop"
+match:
+  pattern: Thread.sleep($MS)
+  inside: { any: [ { kind: ForStatement }, { kind: WhileStatement } ] }

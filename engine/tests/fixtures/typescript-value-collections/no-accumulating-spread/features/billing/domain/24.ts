@@ -1,0 +1,1 @@
+let out = []; for (const x of xs) { other = [...out, x]; }

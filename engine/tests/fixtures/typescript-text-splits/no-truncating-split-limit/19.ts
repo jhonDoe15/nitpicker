@@ -1,0 +1,1 @@
+const [all, val] = value.split(/[=](.+)/, 2);

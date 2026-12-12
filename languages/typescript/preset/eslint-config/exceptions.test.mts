@@ -159,6 +159,12 @@ describe('strict rule exceptions', () => {
     await expect(ruleSeverity(config, file, name)).resolves.toBe(2);
   });
 
+  it('accepts exception blocks that name no rules', () => {
+    expect(() => {
+      checkExceptionRules(presetConfig, [{ files: ['src/**'] }]);
+    }).not.toThrow();
+  });
+
   it('travels through the head policy', () => {
     expect(resolveHeadPolicy({ exceptions: [exception] }).exceptions).toEqual([exception]);
   });

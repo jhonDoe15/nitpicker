@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { JOB_ITEM_FAILURE_STOPS_RUN } from '../../../catalog/rules/ids/runtime-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from '../effects/subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -11,7 +12,7 @@ function describe(subject: string): string {
 export const JOB_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['job-item-failure-stops-run'],
+    rules: [JOB_ITEM_FAILURE_STOPS_RUN],
     describe,
     allowed:
       'Wrap the work for one item in `try`/`except` that records the failure and goes on, enqueue one task per item (`task.delay(item)`) so the queue isolates them, or collect the results and report the failures after the loop. A job that must fail the whole run on purpose belongs in an exception with that reason.',

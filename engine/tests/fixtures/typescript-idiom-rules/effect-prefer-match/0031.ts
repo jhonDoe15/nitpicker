@@ -1,0 +1,1 @@
+const label = left === right ? "A" : left === "b" ? "B" : "C";

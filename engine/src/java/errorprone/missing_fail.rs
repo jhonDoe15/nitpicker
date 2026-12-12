@@ -3,13 +3,13 @@ use super::Context;
 use super::assert_throws_fix::{Namer, catch_parameter, catch_type, catches, try_fail_to_assert_throws};
 use super::call_match::static_on_class;
 use super::fixes::Fix;
-use super::missing_fail_parts::{any_argument, called, contains, instance_field, log_call, on_asserts, real_assert, strip, symbol_kind, throw_or_fail};
+use super::missing_fail_parts::{any_argument, called, contains, field_or_variable, instance_field, log_call, on_asserts, real_assert, strip, throw_or_fail};
 use super::guice::has_annotation;
 use super::junit_init::{TEST, annotated_on_overridden, members, runner_annotation};
 use super::shape::is_class;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::has_modifier;
-use crate::java::types::expr::Binding;
+use std::cell::Cell;
 use tree_sitter::Node;
 
 const MESSAGE: &str = "Not calling fail() when expecting an exception masks bugs";
@@ -104,8 +104,12 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         || while_true
         || contains(tree, &mut |node| node.kind() == "continue_statement")
         || named_children(tree).iter().any(|part| part.kind() == "finally_clause")
-        || any_catch(tree, &mut |node| log_call(context, node))
     {
+        return false;
+    }
+    let unsure = Cell::new(false);
+    let known = |answer: Option<bool>| answer.unwrap_or_else(|| { unsure.set(true); false });
+    if any_catch(tree, &mut |node| known(log_call(context, node))) {
         return false;
     }
     let body = super::assert_throws::javac_statements(block);
@@ -113,11 +117,11 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         let field_assignment = any_catch(tree, &mut |node| {
             node.kind() == "assignment_expression"
                 && node.child_by_field_name("operator").is_some_and(|operator| context.text(operator) == "=")
-                && node.child_by_field_name("left").is_some_and(|left| instance_field(context, left))
+                && node.child_by_field_name("left").is_some_and(|left| known(instance_field(context, left)))
         });
         let boolean_variable = any_catch(tree, &mut |node| {
             (on_asserts(context, node, "assertTrue") || on_asserts(context, node, "assertFalse"))
-                && any_argument(context, node, &|argument| instance_field(context, argument) || matches!(symbol_kind(context, argument), Some(Binding::Local(_))))
+                && any_argument(context, node, &|argument| known(field_or_variable(context, argument)))
         });
         let last_asserts = body.last().is_some_and(|last| {
             contains(last.declarator.unwrap_or(last.node), &mut |node| real_assert(context, node) || static_on_class(context, node, "org.mockito.Mockito", &["verify"]))
@@ -125,6 +129,10 @@ fn matches_try(context: &Context, tree: Node, block: Node) -> bool {
         if field_assignment || boolean_variable || last_asserts {
             return false;
         }
+    }
+    if unsure.get() && !body.is_empty() {
+        context.hand_back("MissingFail", tree);
+        return false;
     }
     !body.is_empty()
 }

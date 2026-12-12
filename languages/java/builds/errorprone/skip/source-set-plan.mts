@@ -109,8 +109,9 @@ export function sourceSetPlan(
 }
 
 /**
- * The arguments file for the plan: no sources, or the narrowed sources compiled against the build's classes, with the
- * whole source set listed so the runner compiles all of it when the narrowed compile reports an error.
+ * The arguments file for the plan: no sources, or the narrowed sources compiled against the build's classes. Both list
+ * the whole source set: the runner compiles all of it when the narrowed compile reports an error, and reading the
+ * report looks at every source of the set, as it does when Error Prone compiles all of them.
  */
 export function plannedArguments(
   set: ArgumentSet,
@@ -118,13 +119,11 @@ export function plannedArguments(
   flags: readonly string[],
 ): string {
   const head = [...set.head, ...flags.map((flag) => `--errorprone-flag=${flag}`)];
+  const whole = set.sources.map((file) => `${WHOLE_SOURCE}${file}`);
   if (plan.kind === 'none') {
-    return [...head, '--sources', ''].join('\n');
+    return [...head, ...whole, '--sources', ''].join('\n');
   }
-  const narrowed =
-    plan.files.length < set.sources.length
-      ? [...set.sources.map((file) => `${WHOLE_SOURCE}${file}`), NARROWED]
-      : [];
+  const narrowed = plan.files.length < set.sources.length ? [...whole, NARROWED] : [];
   return [...head, ...narrowed, '--sources', ...plan.files, ''].join('\n');
 }
 

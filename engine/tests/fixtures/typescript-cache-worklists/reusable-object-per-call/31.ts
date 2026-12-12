@@ -1,0 +1,1 @@
+export function names() { try { return makeNames(); } catch (error) { return new Intl.Collator("de").compare("a", "b") + String(error); } }

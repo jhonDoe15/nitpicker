@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(a, o) { const p = ts['createProgram'](a, o); const q = ts['createProgram'](a, o); return [p, q]; }

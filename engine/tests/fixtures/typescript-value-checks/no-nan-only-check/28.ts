@@ -1,0 +1,1 @@
+const check = (text) => { const n = Number(text); return !Number.isNaN(n) && text !== ""; };

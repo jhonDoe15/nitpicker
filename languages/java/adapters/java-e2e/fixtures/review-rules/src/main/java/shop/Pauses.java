@@ -94,7 +94,7 @@ public final class Pauses {
     } catch (InterruptedException e) { // violation: SwallowedInterrupt
       try {
         throw new IllegalStateException(e);
-      } catch (IllegalStateException wrapped) {
+      } catch (IllegalStateException wrapped) { // violation: CatchOnlyLogsOrReturnsDefault
         LOG.info("recovered");
       }
     }

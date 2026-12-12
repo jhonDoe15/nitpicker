@@ -11,7 +11,8 @@ Licensed under the Apache License, Version 2.0; a copy is in engine/licenses/Apa
   same names. They were rewritten in Rust for a different syntax tree and type model, and their
   messages are those of Error Prone. The doc comment parser in that folder (doc.rs, docparse.rs,
   doctags.rs, docref.rs) is not derived from Error Prone or from the JDK: it was written from the
-  Documentation Comment Specification for the Standard Doclet.
+  Documentation Comment Specification for the Standard Doclet. Most case folders in
+  engine/tests/fixtures/errorprone-immutable/cases/ hold the sources of Error Prone's ImmutableCheckerTest.
 
 PMD (https://pmd.github.io)
 Copyright (c) 2003-2009, InfoEther, LLC. All rights reserved.
@@ -23,3 +24,68 @@ This product includes software developed in part by support from the Defense Adv
   The rules in engine/src/java/pmd/coded/ are ports of the PMD 7.16.0 Java rules of the same names, which PMD
   writes in Java. They were rewritten in Rust for the engine's PMD-shaped tree, and their messages are those of
   PMD.
+
+knip (https://knip.dev)
+Licensed under the ISC License; a copy with its copyright notice is in engine/licenses/knip-ISC.txt.
+
+  engine/src/typescript/knip/plugins.json is generated from the plugins of knip 6.32.3 by
+  scripts/knip-plugins/write-plugin-table.mts, and the plugin enabling and entry rules in
+  engine/src/typescript/knip/ follow knip's plugins and its WorkspaceWorker, rewritten in Rust.
+
+ASM (https://asm.ow2.io)
+Copyright (c) 2000-2011 INRIA, France Telecom. All rights reserved.
+Licensed under the BSD 3-Clause License; a copy is in engine/licenses/ASM-BSD.txt.
+
+  The class file reader and the frame analysis in engine/src/java/bytecode/ are ports of ASM 9.9's ClassReader,
+  Analyzer, Frame, SourceInterpreter and BasicInterpreter. They were rewritten in Rust for the engine's own node
+  list, and give the same node order and the same frames as ASM's tree API.
+  The ordered producer sets in engine/src/java/effects/frames/source.rs follow ASM 9.9's SmallSet and
+  SourceInterpreter.merge.
+
+eslint-plugin-regexp (https://github.com/ota-meshi/eslint-plugin-regexp), regexp-ast-analysis, refa,
+@eslint-community/regexpp, @eslint-community/eslint-utils, comment-parser and jsdoc-type-pratt-parser
+Copyright (c) 2018-2021 Yosuke Ota, Michael Schmidt and Toru Nagashima; comment-parser Copyright (c) 2014 Sergii
+Iavorskyi; jsdoc-type-pratt-parser Copyright (c) 2021 Simon Seyock.
+Licensed under the MIT License; the license texts with their copyright notices are in engine/licenses/regexp-MIT.txt.
+
+  The rules in engine/src/typescript/rules/regexp/ are ports of the eslint-plugin-regexp 3.1.1 rules of the same
+  names, with their messages. The tree they read has the shape regexpp 4.12.2 gives; the analysis helpers follow
+  regexp-ast-analysis 0.7.1, and the character set relations refa 0.12.1. The finding of RegExp calls and the
+  static values in engine/src/typescript/rules/support/static_value/ follow eslint-utils 4.10.1. Most lines of
+  engine/tests/fixtures/typescript-regexp/patterns.js are inputs of the plugin's own rule tests.
+  The character sets, case folding, printing and first-character analysis in
+  engine/src/typescript/rules/regexp/analysis/ follow refa 0.12.1 and regexp-ast-analysis 0.7.1, and most lines of
+  engine/tests/fixtures/typescript-regexp-analysis/ are inputs of the plugin's own rule tests.
+  The usage tracking and type tracker in engine/src/typescript/rules/regexp/usage/ follow the plugin's
+  extractExpressionReferences, getUsageOfPattern and type tracker with its type data; the JSDoc types it reads are
+  read as comment-parser 1.4.9 and jsdoc-type-pratt-parser 7.3.0 read them.
+
+ESLint (https://eslint.org)
+Copyright OpenJS Foundation and other contributors, <www.openjsf.org>
+Licensed under the MIT License; a copy is in engine/licenses/ESLint-MIT.txt.
+
+  The rules in engine/src/typescript/rules/eslint_core/ are ports of the ESLint 10.9.1 core rules no-octal,
+  no-restricted-syntax and preserve-caught-error. They were rewritten in Rust for the engine's ESTree-shaped
+  view, and their messages are those of ESLint.
+
+esquery (https://github.com/estools/esquery)
+Copyright (c) 2013, Joel Feenstra. All rights reserved.
+Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.
+
+  The selector parser and matcher in engine/src/typescript/rules/esquery/ are ports of esquery 1.7.0's grammar
+  and matchers, rewritten in Rust for the engine's ESTree-shaped view.
+
+oxlint (https://oxc.rs)
+Copyright (c) 2024-present VoidZero Inc. & Contributors; Copyright (c) 2023 Boshen.
+Licensed under the MIT License; a copy is in engine/licenses/oxlint-MIT.txt.
+
+  engine/src/typescript/rules/esquery/ follows oxlint 1.88.0's JavaScript plugin host: which selectors it treats
+  as plain node types, its child keys (keys.rs is generated from them) and its node classes.
+
+Unicode Character Database
+Copyright (c) 1991-2026 Unicode, Inc.
+Licensed under the Unicode License V3; the license text is in engine/licenses/Unicode-3.0.txt.
+
+  The property and case folding tables in engine/src/typescript/rules/regexp/analysis/chars/data/ are the tables
+  refa 0.12.1 ships, which it derives from the Unicode 15.0.0 character database, written out by
+  engine/parity/regexp-refa-tables.mts.

@@ -1,0 +1,1 @@
+async function run() { const bundle = await rollup(options); await bundle.write(output); await bundle.close(); }

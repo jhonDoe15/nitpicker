@@ -144,6 +144,21 @@ describe('readJavaFindings', () => {
     expect(rules({ crapLimit: 156 })).toEqual(['crap-score-limit']);
   });
 
+  it("reads the engine's structure files, which wrap the same entries in its header", () => {
+    const root = projectWithReports();
+    const plain = readJavaFindings(root).findings.map(({ identity }) => identity);
+    const header = { schemaVersion: 1, command: 'java-structure', handBacks: [] };
+    const structure = path.join(rootReports(root), 'structure.json');
+    const functions: unknown = JSON.parse(readFileSync(structure, 'utf8'));
+    writeFileSync(structure, JSON.stringify({ ...header, functions }));
+    const classes = path.join(rootReports(root), 'classes.json');
+    const classFacts: unknown = JSON.parse(readFileSync(classes, 'utf8'));
+    writeFileSync(classes, JSON.stringify({ ...header, ...Object(classFacts) }));
+
+    expect(readJavaFindings(root).findings.map(({ identity }) => identity)).toEqual(plain);
+    expect(plain).toHaveLength(14);
+  });
+
   it('re-keys the CRAP finding when the method text changes but keeps its ratchet key', () => {
     const crapOf = (root: string) =>
       first(readJavaFindings(root).findings.filter(({ rule }) => rule === 'crap-score-limit'));

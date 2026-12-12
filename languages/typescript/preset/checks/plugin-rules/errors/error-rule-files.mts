@@ -1,0 +1,16 @@
+export const ERROR_RULE_FILES = [
+  'languages/typescript/preset/eslint-plugin/rules/errors/no-throw.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/preserve-error-cause.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/exception-filters.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/nest-classes.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/no-unmapped-exception.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/unmapped/thrown-classes.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/no-silent-catch.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/catch-handling/catch-shapes.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/catch-handling/no-log-and-rethrow.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/structured-catch-logging.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/no-falsy-error-check.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/error-sources.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/falsy-errors/null-guards.mjs',
+  'languages/typescript/preset/eslint-plugin/rules/errors/catch-handling/handling-shapes.mjs',
+];

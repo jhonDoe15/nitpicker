@@ -1,0 +1,1 @@
+import { execaSync } from 'execa'; execaSync({ cwd: '/repo' })`make`;

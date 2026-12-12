@@ -1,0 +1,1 @@
+const short = path.replace(process.cwd(), '');

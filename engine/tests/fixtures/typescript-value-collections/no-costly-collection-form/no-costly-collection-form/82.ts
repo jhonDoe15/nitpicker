@@ -1,0 +1,1 @@
+const newest = [...rows].sort(byDate).pop();

@@ -1,9 +1,8 @@
+import { NEWLINE_ONLY_LINE_SPLIT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 
-const LINE_RULE = 'NewlineOnlyLineSplit';
-
 const LINE_MESSAGES = {
-  [LINE_RULE]:
+  [NEWLINE_ONLY_LINE_SPLIT]:
     'Split on every line terminator with `text.lines()` or `split(Regex("\\\\r\\\\n|\\\\r|\\\\n"))`, or ' +
     'read the file with `readLines()` or `useLines`. Splitting file text on `"\\n"` only leaves a ' +
     'carriage return on every line of a CRLF file, so comparisons and regular expressions are off, and ' +
@@ -38,7 +37,7 @@ export function newlineOnlyLineSplits(scanned: Scanned): Ruled[] {
     const named = NAME_BEFORE.exec(before)?.[1];
     return NEWLINE_ARGUMENT.test(source.slice(match.index, end)) &&
       (READ_RECEIVER.test(before) || (named !== undefined && fileTexts.has(named)))
-      ? [{ rule: LINE_RULE, offset: match.index }]
+      ? [{ rule: NEWLINE_ONLY_LINE_SPLIT, offset: match.index }]
       : [];
   });
 }

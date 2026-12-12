@@ -1,0 +1,1 @@
+class Client { handleOpen() { this._register(toDisposable(() => {})); } }

@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.documentElement.classList.toggle("dark", dark); return <div />; }

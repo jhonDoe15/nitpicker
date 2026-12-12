@@ -1,10 +1,7 @@
+import { RELAXED_MOCK_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { file, klass, type RuleFinding } from '../../test-support/facts.mts';
-import {
-  RELAXED_MOCK_RULE,
-  relaxedMessage as untypedRelaxedMessage,
-  relaxedMockFindings,
-} from './relaxed-mocks.mts';
+import { relaxedMessage as untypedRelaxedMessage, relaxedMockFindings } from './relaxed-mocks.mts';
 import { mockProject } from './mock-project.mts';
 import { routedMessage } from './routed-message.mts';
 

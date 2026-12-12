@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); [x] = load(); } return x.name; }

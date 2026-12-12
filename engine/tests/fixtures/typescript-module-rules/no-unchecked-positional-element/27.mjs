@@ -1,0 +1,1 @@
+const f = () => { const [first] = shared.items; return first.length; };

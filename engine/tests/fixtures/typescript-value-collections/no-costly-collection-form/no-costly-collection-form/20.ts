@@ -1,0 +1,1 @@
+const known = load(); emitter.on("message", (m) => { if (known.some((k) => k.id === m.id)) handle(m); });

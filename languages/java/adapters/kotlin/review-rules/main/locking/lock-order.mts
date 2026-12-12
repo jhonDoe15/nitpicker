@@ -1,3 +1,4 @@
+import { LOCK_ORDER_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { ClassScope, ItemScope, LockAcquisition } from './locking-types.mts';
@@ -12,7 +13,6 @@ type Site = {
 };
 
 import { classView, enclosingClass, heldLocks, lockKey, unitOf } from './lock-scopes.mts';
-import { LOCK_ORDER_RULE } from '../../../../../messages/locking/lock-evidence.mts';
 
 function memberName(unit: ItemScope | undefined): string {
   return unit?.k === 'fun' ? (unit.name ?? '') : 'init';

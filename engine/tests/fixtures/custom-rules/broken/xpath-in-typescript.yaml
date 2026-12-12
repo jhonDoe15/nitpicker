@@ -1,0 +1,5 @@
+id: xpath-in-typescript
+language: typescript
+message: m
+match:
+  xpath: //Foo

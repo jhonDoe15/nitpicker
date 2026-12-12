@@ -1,0 +1,1 @@
+export function f(findings: Finding[], options: Options) { return findings.map((finding) => structuredClone(options)); }

@@ -33,6 +33,7 @@ describe('the root config of a monorepo as the base layer of each member', () =>
           { rule: 'file-lines-limit', paths: ['packages/b/x.ts'], reason: 'other member' },
         ],
         layout: { entryPoints: ['packages/a/scripts/**'], sourceRoots: ['packages/a/lib'] },
+        customRules: ['packages/a/rules', 'packages/b/rules'],
       }),
       'packages/a/src/a.ts': '',
     });
@@ -43,6 +44,7 @@ describe('the root config of a monorepo as the base layer of each member', () =>
       thresholds: { fileLines: 400 },
       exceptions: [{ rule: 'file-lines-limit', paths: ['src/big.ts'], reason: 'tables' }],
       layout: { entryPoints: ['scripts/**'], sourceRoots: ['lib'] },
+      customRules: ['rules'],
     });
   });
 

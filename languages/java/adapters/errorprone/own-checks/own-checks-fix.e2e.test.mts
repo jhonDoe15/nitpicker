@@ -11,6 +11,9 @@ import type { FixOutcome } from '../../../../../core/fix/typed/fix-types.mts';
 import { fixJava } from '../test-support/fix-java.mts';
 import { OWN_CHECKS } from '../../../fix/errorprone/own/own-checks.mts';
 import { PERFORMANCE_CASES } from '../../java-e2e/test-support/own-checks/own-check-projects.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 type Repository = { readonly root: string };
 

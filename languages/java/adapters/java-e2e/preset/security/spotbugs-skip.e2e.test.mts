@@ -1,17 +1,10 @@
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { collectJavaFindings } from '../../../java-diff.mts';
+import { reportFiles } from '../../test-support/pmd/pmd-project-ruleset.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const engineAvailable = findEngine(process.env) !== undefined;
@@ -187,12 +180,6 @@ function projectOf(build: Build, { sources, libraries }: Module): string {
   return root;
 }
 
-function filesNamed(directory: string, name: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name === name)
-    .map((entry) => path.join(entry.parentPath, entry.name));
-}
-
 function run(
   build: Build,
   environment: Record<string, string>,
@@ -236,10 +223,10 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
 
       expect(started.rows).toEqual([EXPECTED_ROW]);
       expect(skipped.rows).toEqual([EXPECTED_ROW]);
-      expect(filesNamed(started.reports, 'spotbugs-aux-classpath.txt')).toHaveLength(1);
-      const [stub] = filesNamed(skipped.reports, 'spotbugs.sarif');
+      expect(reportFiles(started.reports, 'spotbugs-aux-classpath.txt')).toHaveLength(1);
+      const [stub] = reportFiles(skipped.reports, 'spotbugs.sarif');
       expect(readFileSync(stub ?? '', 'utf8')).toBe(EMPTY_SPOTBUGS_REPORT);
-      expect(filesNamed(skipped.reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
+      expect(reportFiles(skipped.reports, 'spotbugs-aux-classpath.txt')).toEqual([]);
     }, 180_000);
 
     it('reports what SpotBugs reports when the engine runs beside it, and when it fails there', (context) => {
@@ -267,7 +254,7 @@ describe.skipIf(!enabled).each(['gradle', 'maven'] as const)(
 
       expect(beside.rows).toEqual([EXPECTED_ROW]);
       expect(failed.rows).toEqual([EXPECTED_ROW]);
-      const [sarif] = filesNamed(beside.reports, 'spotbugs.sarif');
+      const [sarif] = reportFiles(beside.reports, 'spotbugs.sarif');
       expect(readFileSync(sarif ?? '', 'utf8')).not.toBe(EMPTY_SPOTBUGS_REPORT);
     }, 180_000);
 

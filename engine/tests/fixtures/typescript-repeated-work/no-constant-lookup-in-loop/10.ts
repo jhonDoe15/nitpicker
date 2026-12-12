@@ -1,0 +1,1 @@
+export function f(rows: string[]) { for (const row of rows) { const total = document.querySelector("#total"); if (total) total.textContent = row; } }

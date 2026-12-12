@@ -1,4 +1,9 @@
 import {
+  TEST_RUNTIME_TOOL,
+  CONSOLE_RULE,
+  CONSOLE_EXCEPTION_RULE,
+} from '../../catalog/rules/review-rule-names.mts';
+import {
   consoleAllowMatcher as consoleAllowMatcherUntyped,
   consoleTokens as consoleTokensUntyped,
 } from '../../../../shared/rules/console/console-findings.mts';
@@ -34,16 +39,13 @@ const exceptionMatcher: (
 const hash: (text: string) => string = hashUntyped;
 const inModule: (modulePath: string | undefined, relativePath: string) => string = inModuleUntyped;
 
-const CONSOLE_TOOL = 'test-runtime';
-const CONSOLE_RULE = 'test-console-output';
-export const CONSOLE_EXCEPTION_RULE = `${CONSOLE_TOOL}/${CONSOLE_RULE}`;
 const MESSAGE =
   'Tests print new console output: {output}. Fix the cause (for example a warning the code under test now logs, or a mock or thread that outlives the test), or allow a third-party message in "testConsole.allow" of nitpicker.config.json. {exception}';
 
 function isLifted(exceptions: readonly unknown[]): (file: string) => boolean {
   const matches = exceptionMatcher(exceptions);
   return (file: string) =>
-    matches(CONSOLE_RULE, file) || matches(`${CONSOLE_TOOL}/${CONSOLE_RULE}`, file);
+    matches(CONSOLE_RULE, file) || matches(`${TEST_RUNTIME_TOOL}/${CONSOLE_RULE}`, file);
 }
 
 function moduleMessages(
@@ -79,7 +81,7 @@ function moduleMessages(
 function findingFor({ file, test, message }: PrintedMessage, moduleRoot: string): JavaFinding {
   const where = test === '' ? file : `${file}, test "${test}"`;
   return {
-    tool: CONSOLE_TOOL,
+    tool: TEST_RUNTIME_TOOL,
     rule: CONSOLE_RULE,
     path: moduleRoot,
     identity: `console:${hash(message)}`,

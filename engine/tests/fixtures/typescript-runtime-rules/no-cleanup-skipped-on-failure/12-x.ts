@@ -1,0 +1,1 @@
+class Client { async close() { const stop = async () => { await this.a.close(); }; await stop(); } }

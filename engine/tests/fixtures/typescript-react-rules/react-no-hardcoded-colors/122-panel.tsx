@@ -1,0 +1,1 @@
+const icon = <Text color='gray' />;

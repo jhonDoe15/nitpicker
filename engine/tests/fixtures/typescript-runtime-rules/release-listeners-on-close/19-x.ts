@@ -1,0 +1,1 @@
+class Client { wait() { return new Promise((resolve) => setTimeout(resolve, 10)); } close() {} }

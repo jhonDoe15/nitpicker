@@ -78,7 +78,7 @@ function insideOtherBranch(node: TSESTree.Node): boolean {
 
 type Context = Readonly<TSESLint.RuleContext<'mismatch' | 'initial', []>>;
 
-function serverRendered(filename: string): boolean {
+export function serverRendered(filename: string): boolean {
   return (
     (packageDependsOn(filename, SERVER_RENDERERS) ||
       (packageDependsOn(filename, ['react-dom']) && hydratesServerMarkup(filename))) &&

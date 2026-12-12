@@ -1,0 +1,1 @@
+const Box = styled('div')({ border: '1px solid #ccc' });

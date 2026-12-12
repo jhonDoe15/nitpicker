@@ -2,6 +2,7 @@
 //! callback, unless the loop pages, drains, polls or retries, the call takes a whole chunk, relays a published
 //! row, builds an entity or a query it does not run, or runs concurrently (requests only).
 use super::advice::{Advice, advice_of, batch_form, message};
+use super::batch::Ask;
 use super::exemptions::{is_concurrent_batch, is_pushed_for_concurrency, is_unexecuted_builder, passes_chunk};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::collections::loops::{Site, enclosing_loop};
@@ -18,6 +19,7 @@ use crate::typescript::rules::loop_repeats::drains::Drained;
 use crate::typescript::rules::loop_repeats::names::pattern_identifiers;
 use crate::typescript::rules::loop_repeats::paging::is_paging_call;
 use crate::typescript::rules::loop_repeats::polling::{is_polling_call, is_reread_in_catch};
+use crate::typescript::rules::support::fixes::Fixes;
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::typed::types::Types;
@@ -45,11 +47,13 @@ struct Element<'v> {
 }
 
 struct Check<'c, 'a, 'v> {
+    context: &'c Context<'a, 'v>,
+    program: Node<'v>,
     types: &'c RefCell<Types>,
     scopes: &'c Scopes<'a, 'v>,
     state: State,
     drained: Drained,
-    found: Vec<(u32, u32, String)>,
+    found: Vec<(u32, u32, String, Fixes)>,
 }
 
 fn awaited(node: Option<Node>) -> Option<Node> {
@@ -68,7 +72,12 @@ fn message_id(effect: &IoEffect, concurrent: bool, advice: Advice) -> &'static s
     }
 }
 
-impl<'v> Check<'_, '_, 'v> {
+impl<'a, 'v> Check<'_, 'a, 'v> {
+    fn ask(&mut self) -> Ask<'_, 'a, 'v> {
+        let module = !self.context.file.path.to_ascii_lowercase().ends_with(".cjs");
+        Ask { context: self.context, text: self.context.file.text, scopes: self.scopes, types: self.types, state: &mut self.state, module, program: self.program }
+    }
+
     fn refused(&self) -> bool {
         self.types.borrow().refused.is_some()
     }
@@ -221,8 +230,10 @@ impl<'v> Check<'_, '_, 'v> {
         };
         let form = batch_form(effect.path.first().map(String::as_str).unwrap_or_default(), package.as_deref());
         let text = interpolate(&message(message_id(&effect, concurrent, advice)), &[("callee", &describe_path(&effect.path)), ("form", form)]);
+        let batchable = call.is("CallExpression") && matches!(advice, Advice::Query | Advice::ForeignKeyQuery);
+        let fixes = if batchable { self.ask().batch_suggestion(call) } else { Fixes::default() };
         if !self.refused() {
-            self.found.push((call.start(), call.end(), text));
+            self.found.push((call.start(), call.end(), text, fixes));
         }
         Some(())
     }
@@ -239,7 +250,7 @@ pub fn no_io_in_loop(context: &mut Context) {
         borrowed.take_store()
     };
     state.with_tests(setting.as_deref());
-    let mut check = Check { types, scopes, state, drained: Drained::default(), found: Vec::new() };
+    let mut check = Check { context: &*context, program: view.program(), types, scopes, state, drained: Drained::default(), found: Vec::new() };
     for node in view.nodes().filter(|node| is_call(*node)) {
         if check.check(node).is_none() {
             types.borrow_mut().refuse("a question of the per-item input/output check had no answer");
@@ -254,7 +265,7 @@ pub fn no_io_in_loop(context: &mut Context) {
     if refused {
         return;
     }
-    for (start, end, text) in found {
-        context.report_range(RULE, start, Some(end), text);
+    for (start, end, text, fixes) in found {
+        context.report_fixing(RULE, (start, Some(end)), text, &fixes);
     }
 }

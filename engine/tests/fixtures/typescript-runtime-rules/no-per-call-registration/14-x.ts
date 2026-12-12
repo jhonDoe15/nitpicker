@@ -1,0 +1,1 @@
+class Client { onTask() { const h = () => {}; process.on("exit", h); } }

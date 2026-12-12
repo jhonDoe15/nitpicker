@@ -1,0 +1,1 @@
+class R { cache = new Map(); find(host, org) { const key = `${host}`; const hit = this.cache.get(key); if (hit) return hit; const c = create(host, org); this.cache.set(key, c); return c; } }

@@ -1,3 +1,4 @@
+use crate::engine::source::Up;
 use super::{Doc, source};
 use crate::java::checkstyle::report::Report;
 use tree_sitter::Node;
@@ -90,7 +91,7 @@ fn public(declaration: Node, text: &str) -> bool {
         return false;
     }
     let mut node = declaration;
-    while let Some(parent) = node.parent() {
+    while let Some(parent) = node.up() {
         match parent.kind() {
             "class_declaration"
             | "interface_declaration"
@@ -115,7 +116,7 @@ fn declared_public(declaration: Node, text: &str) -> bool {
     if has_modifier(declaration, text, "public") {
         return true;
     }
-    let body = declaration.parent().map_or("", |parent| parent.kind());
+    let body = declaration.up().map_or("", |parent| parent.kind());
     matches!(body, "interface_body" | "annotation_type_body")
         && !has_modifier(declaration, text, "private")
 }
@@ -147,8 +148,8 @@ fn parameters(declaration: Node, text: &str) -> (Vec<String>, Vec<String>) {
     let mut parameters = Vec::new();
     let list = match declaration.kind() {
         "compact_constructor_declaration" => declaration
-            .parent()
-            .and_then(|body| body.parent())
+            .up()
+            .and_then(|body| body.up())
             .and_then(|record| record.child_by_field_name("parameters")),
         _ => declaration.child_by_field_name("parameters"),
     };

@@ -1,5 +1,5 @@
 import { listNames as untypedListNames } from '../../../shared/messages/messages.mts';
-import { rejectMissingConfiguredBuild as untypedRejectMissingConfiguredBuild } from '../../../languages/java/builds/build-tool/build-tool-setting.mts';
+import { rejectMissingConfiguredBuild as untypedRejectMissingConfiguredBuild } from '../../../languages/java/catalog/settings/build-tool-setting.mts';
 import { factRuleSettings as untypedFactRuleSettings } from '../../../shared/project-rules/fact-rules.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 

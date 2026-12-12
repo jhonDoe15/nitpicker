@@ -1,0 +1,1 @@
+const handlers = new Map<string, H>(); export function on(name: string, handler: H) { handlers.set(name, handler); return () => { handlers.delete(name); }; }

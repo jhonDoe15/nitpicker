@@ -14,13 +14,9 @@ pub struct Rewrite {
 }
 
 /// Annotations whose handler rewrites the written code around them, by the name Lombok gives them.
+/// Annotations whose rewrite `lombok_wrapping` and `types::lombok_locks` model.
+const WRAPPING: &[&str] = &["lombok.SneakyThrows", "lombok.Cleanup", "lombok.Synchronized", "lombok.Locked", "lombok.Locked.Read", "lombok.Locked.Write"];
 const REWRITING: &[(&str, &str)] = &[
-    ("lombok.SneakyThrows", "SneakyThrows"),
-    ("lombok.Cleanup", "Cleanup"),
-    ("lombok.Synchronized", "Synchronized"),
-    ("lombok.Locked", "Locked"),
-    ("lombok.Locked.Read", "Locked"),
-    ("lombok.Locked.Write", "Locked"),
     ("lombok.experimental.ExtensionMethod", "ExtensionMethod"),
     ("lombok.experimental.Helper", "Helper"),
 ];
@@ -91,7 +87,7 @@ fn on_demand(context: &Context, first: &str) -> String {
     let owners: Vec<&String> = statics.chain(wide).collect();
     let known = |name: &String| {
         let name = name.as_str();
-        REWRITING.iter().any(|(full, _)| *full == name) || ACCESSORS.contains(&name) || OTHERS.contains(&name)
+        REWRITING.iter().any(|(full, _)| *full == name) || WRAPPING.contains(&name) || ACCESSORS.contains(&name) || OTHERS.contains(&name)
     };
     let candidates: Vec<String> = owners.iter().map(|owner| format!("{owner}.{first}")).collect();
     match candidates.iter().find(|name| known(name)) {
@@ -107,7 +103,7 @@ fn annotations(node: Node) -> Vec<Node> {
 }
 
 /// Whether the annotation names one of `names`.
-fn named(context: &Context, annotation: Node, names: &[&str]) -> bool {
+pub(super) fn named(context: &Context, annotation: Node, names: &[&str]) -> bool {
     full_name(context, annotation).is_some_and(|name| names.contains(&name.as_str()))
 }
 
@@ -187,6 +183,12 @@ pub(super) fn moved_initializer(context: &Context, annotation: Node) -> Option<(
     Some((value.start_byte(), value.end_byte()))
 }
 
+/// Whether `@Builder.Default` moves the initializer of this field declaration out of it (`moved_initializer`).
+pub(super) fn moves_initializer(context: &Context, field: Node) -> bool {
+    let default = |annotation: &Node| full_name(context, *annotation).as_deref() == Some("lombok.Builder.Default");
+    context.resolver.index.lombok && annotations(field).iter().filter(|annotation| default(annotation)).any(|annotation| moved_initializer(context, *annotation).is_some())
+}
+
 /// The ranges of all the initializers `@Builder.Default` moves in a file.
 pub fn moved_initializers(context: &Context, root: Node) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
@@ -206,6 +208,9 @@ pub(super) fn non_null(context: &Context, parameter: Node) -> bool {
 /// A `@NonNull` whose null check the engine does not model (`lombok_nonnull`).
 fn non_null_unmodelled(context: &Context, annotation: Node) -> bool {
     use super::lombok_nonnull::{Placement, modelled, placement};
+    if super::lombok_nonnull::shares_qualified_name(context) {
+        return true;
+    }
     match placement(annotation) {
         Placement::Parameter(parameter) => parent(parameter).and_then(parent).is_none_or(|method| !modelled(context, method)),
         Placement::Nothing => false,
@@ -247,10 +252,10 @@ pub fn rewrites(context: &Context, root: Node) -> Vec<Rewrite> {
         }
         "local_variable_declaration" | "enhanced_for_statement" => {
             let written = node.child_by_field_name("type").map(|kind| context.text(kind));
-            let lombok = |written: &str| ["val", "var"].iter().any(|name| context.resolver.lombok_name(written, name));
+            let lombok = |written: &str| context.resolver.lombok_name(written, "var");
             let inferred = context.resolver.index.lombok && written.is_some_and(lombok);
             if inferred && modifiers(node).is_some_and(|list| list.child_count() > 0) {
-                found.push(Rewrite { at: node.start_byte(), feature: "val" });
+                found.push(Rewrite { at: node.start_byte(), feature: "var" });
             }
         }
         "field_declaration" if documented_accessor_field(context, node) => {

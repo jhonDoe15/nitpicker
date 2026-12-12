@@ -1,0 +1,1 @@
+const text = readFileSync(path.join(dir, 'notes.txt'), 'utf8'); text.match(/\bcase\b/g);

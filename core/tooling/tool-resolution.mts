@@ -1,5 +1,5 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { fieldOf } from '../../shared/values/readers.mts';
+import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import { findPackageJSON } from './package-lookup/package-json.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -163,12 +163,12 @@ function declaredPackage(name: string, specifier: string | undefined): Declared 
   const alias = /^npm:(?<name>@?[^@]+)@(?<version>.+)$/u.exec(specifier ?? '');
   return alias === null
     ? { name, version: specifier }
-    : { name: alias.groups?.['name'] ?? '', version: alias.groups?.['version'] ?? '' };
+    : { name: textOf(alias.groups?.['name']), version: textOf(alias.groups?.['version']) };
 }
 
 export function toolNameForPath(relativeToolPath: string): string {
   const parts = relativeToolPath.split('/');
-  const first = parts[0] ?? '';
+  const first = textOf(parts[0]);
   return first.startsWith('@') ? parts.slice(0, 2).join('/') : first;
 }
 

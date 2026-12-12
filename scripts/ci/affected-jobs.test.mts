@@ -227,6 +227,7 @@ const SUITE_SHARDS: Readonly<Record<string, { suite: string; shards: number }>> 
   'kotlin-e2e.yml': { suite: 'kotlin', shards: 3 },
   'python-e2e.yml': { suite: 'python', shards: 2 },
   'go-e2e.yml': { suite: 'go', shards: 1 },
+  'rust-e2e.yml': { suite: 'rust', shards: 1 },
 };
 
 function selectionStep(name: string): string {

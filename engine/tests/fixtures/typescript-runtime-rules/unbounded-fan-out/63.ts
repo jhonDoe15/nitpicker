@@ -1,0 +1,1 @@
+const loader = { all(urls) { return Promise.all(urls.map((url) => this.limit(() => fetch(url)))); } };

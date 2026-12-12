@@ -1,9 +1,13 @@
 //! `java-structure --structure <out> --classes <out> --project <dir> <root>...`: the structure metrics of
 //! `languages/java/gradle/StructureMetrics.java` (one entry per method, constructor, initializer block, field
 //! initializer and lambda, and the classes of each file) from the tree-sitter tree, without a JVM. The two files
-//! hold what that program writes; `parity/java-structure/` regenerates the expected answers from it. Exit status 3
+//! hold what that program writes, after the header every engine output starts with: the structure file's entries as
+//! `functions`, the classes file's `files` and `classes`. `parity/java-structure/` regenerates the expected answers
+//! from it. Exit status 3
 //! (reason on stderr) means "leave this module to StructureMetrics": a file the grammar rejects, a symbolic link,
 //! or a type spelling the printer does not cover.
+use crate::engine::source::Up;
+use crate::engine::report;
 use crate::engine::Language;
 use crate::engine::source::{SourceFile, children, named_children};
 use crate::java::Java;
@@ -21,30 +25,20 @@ fn leave(reason: &str) -> ! {
 }
 
 pub fn run(args: &[String]) {
-    let mut structure = None;
-    let mut classes = None;
-    let mut project = None;
+    let mut arguments = crate::cli::Args::new("java-structure", args);
+    let (mut structure, mut classes, mut project) = (None, None, None);
     let mut roots = Vec::new();
-    let mut index = 0;
-    while index < args.len() {
-        let slot = match args[index].as_str() {
-            "--structure" => Some(&mut structure),
-            "--classes" => Some(&mut classes),
-            "--project" => Some(&mut project),
-            _ => None,
-        };
-        match slot {
-            Some(slot) => {
-                index += 1;
-                *slot = Some(args.get(index).cloned().unwrap_or_else(|| leave("an option needs a value")));
-            }
-            None => roots.push(args[index].clone()),
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--structure" => structure = Some(arguments.value("--structure")),
+            "--classes" => classes = Some(arguments.value("--classes")),
+            "--project" => project = Some(arguments.value("--project")),
+            _ => roots.push(arguments.positional(argument)),
         }
-        index += 1;
     }
-    let (Some(structure), Some(classes), Some(project)) = (structure, classes, project) else {
-        leave("needs --structure, --classes and --project")
-    };
+    let structure = arguments.required(structure, "--structure");
+    let classes = arguments.required(classes, "--classes");
+    let project = arguments.required(project, "--project");
     let project = std::path::absolute(&project).unwrap_or_else(|problem| leave(&format!("cannot resolve {project}: {problem}")));
     let files = java_files(&project, &roots);
     let mut entries = Vec::new();
@@ -64,21 +58,30 @@ pub fn run(args: &[String]) {
             errors.push(format!("{relative}: syntax error"));
             continue;
         }
-        let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
-        let root = file.tree.root_node();
-        for member in named_children(root) {
-            collector.visit_type(member, "");
+        if !crate::engine::guard::within_limit(&file.tree) {
+            errors.push(format!("{relative}: {}", crate::engine::guard::TOO_DEEP));
+            continue;
         }
-        file_entries.insert(relative.clone(), describe_file(&file, root));
-        let mut found = ClassCollector { file: &file, name: &relative, classes: &mut class_entries };
-        found.scan(root, "");
+        let described = crate::engine::guard::file("java-structure", &relative, || {
+            let mut collector = Collector { file: &file, name: &relative, entries: &mut entries, scopes: Vec::new() };
+            let root = file.tree.root_node();
+            for member in named_children(root) {
+                collector.visit_type(member, "");
+            }
+            file_entries.insert(relative.clone(), describe_file(&file, root));
+            let mut found = ClassCollector { file: &file, name: &relative, classes: &mut class_entries };
+            found.scan(root, "");
+        });
+        if let Err(reason) = described {
+            errors.push(format!("{relative}: {reason}"));
+        }
     }
     if !errors.is_empty() {
         let shown: Vec<&str> = errors.iter().take(MAX_REPORTED_ERRORS).map(String::as_str).collect();
         leave(&format!("could not parse the sources:\n{}", shown.join("\n")));
     }
-    write(&structure, &Value::Array(entries));
-    write(&classes, &json!({ "files": file_entries, "classes": class_entries }));
+    write(&structure, &report::facts("java-structure", Vec::new(), json!({ "functions": entries })));
+    write(&classes, &report::facts("java-structure", Vec::new(), json!({ "files": file_entries, "classes": class_entries })));
 }
 
 fn write(path: &str, value: &Value) {
@@ -284,7 +287,7 @@ struct Body {
 }
 
 fn is_statement_switch(node: Node) -> bool {
-    node.parent().is_some_and(|parent| {
+    node.up().is_some_and(|parent| {
         matches!(
             parent.kind(),
             "block" | "constructor_body" | "switch_block_statement_group" | "if_statement" | "while_statement"
@@ -295,13 +298,13 @@ fn is_statement_switch(node: Node) -> bool {
 
 /// The body of an arrow arm of a switch expression: javac holds it as an expression, not a statement.
 fn is_expression_arm(node: Node) -> bool {
-    let Some(rule) = node.parent().filter(|parent| parent.kind() == "switch_rule") else { return false };
-    rule.parent().and_then(|block| block.parent()).is_some_and(|switch| !is_statement_switch(switch))
+    let Some(rule) = node.up().filter(|parent| parent.kind() == "switch_rule") else { return false };
+    rule.up().and_then(|block| block.up()).is_some_and(|switch| !is_statement_switch(switch))
 }
 
 /// Whether a `;` is a statement of its own: the body of a statement or a statement in a block, not a separator.
 fn is_empty_statement(node: Node) -> bool {
-    let Some(parent) = node.parent() else { return false };
+    let Some(parent) = node.up() else { return false };
     match parent.kind() {
         "block" | "constructor_body" | "switch_block_statement_group" | "labeled_statement" => true,
         "if_statement" => ["consequence", "alternative"].iter().any(|field| parent.child_by_field_name(field) == Some(node)),
@@ -595,7 +598,7 @@ impl<'a, 't> Collector<'a, 't> {
     /// The parameters of a method; a compact constructor takes the components of its record.
     fn parameters_of(&self, node: Node<'t>) -> Vec<Node<'t>> {
         let list = if node.kind() == "compact_constructor_declaration" {
-            node.parent().and_then(|body| body.parent()).and_then(|record| record.child_by_field_name("parameters"))
+            node.up().and_then(|body| body.up()).and_then(|record| record.child_by_field_name("parameters"))
         } else {
             node.child_by_field_name("parameters")
         };

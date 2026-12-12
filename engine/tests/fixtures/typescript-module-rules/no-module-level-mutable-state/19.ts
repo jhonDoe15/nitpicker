@@ -1,0 +1,1 @@
+const table = { a: 1 }; export function fill(x) { Object.assign(table, x); }

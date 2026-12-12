@@ -1,0 +1,1 @@
+export class Mailer { set urgent(value: boolean) { if (value) { run(); } } }

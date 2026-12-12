@@ -122,7 +122,7 @@ export function optionsMayChange(
   const visited = new Set<TSESLint.Scope.Variable>();
   for (const identifier of pending) {
     const variable = variableNamed(context.sourceCode, identifier);
-    if (variable === undefined || visited.has(variable)) {
+    if (variable === undefined || variable.defs.length === 0 || visited.has(variable)) {
       continue;
     }
     visited.add(variable);

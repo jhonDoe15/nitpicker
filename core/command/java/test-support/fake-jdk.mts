@@ -104,6 +104,12 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
       }),
     );
   },
+  'nitpicker.designfacts.DesignFacts'({ after }) {
+    put(
+      after('nitpicker.designfacts.DesignFacts'),
+      JSON.stringify({ modules: [], types: [], callables: [] }),
+    );
+  },
 };
 
 const PROGRAMS: ReadonlySet<string> = new Set([

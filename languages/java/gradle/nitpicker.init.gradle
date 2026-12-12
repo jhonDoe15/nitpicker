@@ -1055,6 +1055,7 @@ allprojects {
                 }
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('format.txt').asFile.text = ''
+                reportDir.get().file('format-errors.txt').asFile.text = ''
                 false
             }
             ignoreExitValue = true
@@ -1064,11 +1065,25 @@ allprojects {
             def formatErrors = new ByteArrayOutputStream()
             errorOutput = formatErrors
             def checkFormatExit = { int exit, String errors ->
-                if (exit != 0) {
-                    def detail = errors.readLines()
-                        .findAll { it.trim() && !(it ==~ /^(?:NOTE: )?Picked up .*/) }.take(20).join('\n')
+                def lines = errors.readLines().findAll { it.trim() && !(it ==~ /^(?:NOTE: )?Picked up .*/) }
+                def passed = javaFiles()*.absolutePath as Set
+                def unread = []
+                def at = 0
+                while (at < lines.size()) {
+                    def found = lines[at] =~ /^(.+):\d+:\d+: error: .*$/
+                    if (!found.matches() || !passed.contains(found.group(1))) {
+                        unread = []
+                        break
+                    }
+                    unread << lines[at]
+                    def caret = { int index -> index < lines.size() && lines[index] ==~ /^\s*\^\s*$/ }
+                    at += caret(at + 1) ? 2 : (caret(at + 2) ? 3 : 1)
+                }
+                def noneUnread = unread.isEmpty()
+                reportDir.get().file('format-errors.txt').asFile.setText(noneUnread ? '' : unread.join('\n'), 'UTF-8')
+                if (exit != 0 && noneUnread) {
                     throw new GradleException("${mainClass.get().contains('palantir') ? 'palantir-java-format' : 'google-java-format'} " +
-                        "failed with exit code ${exit}: ${detail}")
+                        "failed with exit code ${exit}: ${lines.take(20).join('\n')}")
                 }
             }
             toolHost.exec(it) { int status, String output, String errors ->
@@ -1174,6 +1189,7 @@ allprojects {
                 }
                 reportDir.get().asFile.mkdirs()
                 reportDir.get().file('spring-arch.json').asFile.text = '{"root":"","violations":[]}\n'
+                reportDir.get().file('spring-arch-engine-log.txt').asFile.delete()
                 false
             }
             def ruleSources = []
@@ -1197,6 +1213,29 @@ allprojects {
                 def libraries = existing(configurations.nitpickerSpringArch.files)
                 def projectPath = existing(mainClasses + testClasses + sourceSets.main.compileClasspath.files
                     + testSourceSets().collectMany { it.compileClasspath.files })
+                def output = reportDir.get().file('spring-arch.json').asFile
+                // The engine runs the same rules on the class files when its binary is there; ArchRules on
+                // ArchUnit runs only when the engine is off or fails.
+                def enginePlan = new File(directory, 'spring-arch-engine-plan.json')
+                enginePlan.text = groovy.json.JsonOutput.toJson([
+                    output    : output.absolutePath,
+                    main      : mainClasses*.absolutePath,
+                    unitTests : unitTestClasses*.absolutePath,
+                    otherTests: otherTestClasses*.absolutePath,
+                    classpath : projectPath.unique(false)*.absolutePath,
+                    roles     : springRoles == null ? null : project.file(springRoles).absolutePath,
+                    javaHome  : System.getProperty('java.home'),
+                ])
+                writeRules('spring-arch-engine', enginePlan)
+                if (output.isFile()) {
+                    return
+                }
+                def engineLog = reportDir.get().file('spring-arch-engine-log.txt').asFile
+                def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
+                if (fellBack.startsWith('ArchUnit runs: ')) {
+                    logger.warn('nitpicker: the engine did not run the Spring architecture rules, ArchUnit runs them: ' +
+                        fellBack.substring('ArchUnit runs: '.length()))
+                }
                 def argumentFile = { String name, Collection<File> entries ->
                     def file = new File(directory, name)
                     def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
@@ -1233,7 +1272,6 @@ allprojects {
                         }
                     }
                 }
-                def output = reportDir.get().file('spring-arch.json').asFile
                 output.delete()
                 def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
                 run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles + ['ArchRules',

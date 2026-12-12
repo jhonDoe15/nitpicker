@@ -1,0 +1,1 @@
+function f() { const rows = load(); return () => rows.sort(byDate)[0] ?? read(rows); }

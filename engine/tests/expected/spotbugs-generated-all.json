@@ -22,5 +22,17 @@
   "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT",
   20,
   "Return value of Dto.maybe() ignored, but method has no side effect"
+ ],
+ [
+  "p/Holder.java",
+  "ES_COMPARING_PARAMETER_STRING_WITH_EQ",
+  26,
+  "Comparison of String parameter using == or != in p.Holder.same(String)"
+ ],
+ [
+  "p/HolderFiller.java",
+  "ES_COMPARING_PARAMETER_STRING_WITH_EQ",
+  18,
+  "Comparison of String parameter using == or != in p.HolderFiller.same2(String)"
  ]
 ]

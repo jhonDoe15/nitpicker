@@ -1,0 +1,1 @@
+export const a = items.length > max ? items.slice(0, max) : items;

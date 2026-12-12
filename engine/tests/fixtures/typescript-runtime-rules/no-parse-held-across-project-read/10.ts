@@ -1,0 +1,1 @@
+export function f(files) { const parsed = files.map((file) => JSON.parse(readFileSync(file, 'utf8'))); const names = parsed.map((entry) => entry.name); const second = JSON.parse(execFileSync(tool, files)); return { names, second }; }

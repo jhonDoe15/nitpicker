@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { ref.current?.classList.add("open"); return <div />; }

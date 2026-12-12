@@ -1,0 +1,1 @@
+const other = items.length > 0 && rows.some(isPaid);

@@ -1,0 +1,1 @@
+const text = 'Pass hsl(210 50% 40%) or a name';

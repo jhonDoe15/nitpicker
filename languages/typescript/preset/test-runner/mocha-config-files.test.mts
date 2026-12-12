@@ -60,6 +60,12 @@ describe('the config files Mocha reads', () => {
     ]);
   });
 
+  it('names no file for a --package option that points at a file that does not exist', () => {
+    const root = projectWith({ 'package.json': MANIFEST });
+
+    expect(mochaConfigFiles(root, ['--package', 'missing.json'])).toEqual([]);
+  });
+
   it('names no file for a package.json without a mocha key or with invalid JSON', () => {
     expect(mochaConfigFiles(projectWith({ 'package.json': '{ "name": "p" }' }))).toEqual([]);
     expect(mochaConfigFiles(projectWith({ 'package.json': '{ nope' }))).toEqual([]);

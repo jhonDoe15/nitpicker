@@ -23,7 +23,7 @@ fn run_pmd(files: &[(&str, &str)], rules_file: &str) -> Vec<(String, String, u64
         .arg(&dir)
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
-        .env("NP_XPATH_RULES", &rules)
+        .arg("--xpath-rules").arg(&rules)
         .status()
         .expect("run nitpicker-engine");
     assert!(status.success(), "nitpicker-engine exited with {status}");

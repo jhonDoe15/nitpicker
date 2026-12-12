@@ -150,6 +150,7 @@ export const existingRoots: (projectRoot: string, roots: readonly string[]) => s
 export const testEnvironmentsFromVariables: (variables: NodeJS.ProcessEnv) => TestEnvironments =
   untypedTestEnvironmentsFromVariables;
 export { fileNameRuleOptions } from '../../conventions/file-name-casing.mts';
+export { readableSpacingLevel } from '../../conventions/measures/spacing/blank-lines.mts';
 export const typeImportFixStyle: (conventions: Conventions) => unknown = untypedTypeImportFixStyle;
 export const assertionFunctionNames: (conventions: Conventions) => string[] =
   untypedAssertionFunctionNames;

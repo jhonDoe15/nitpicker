@@ -87,7 +87,7 @@ public final class GeneratedClasses {
             .collect(Collectors.toList());
       }
       for (Path source : sources) {
-        String text = Files.readString(source, StandardCharsets.UTF_8);
+        String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
         Matcher declared = PACKAGE.matcher(text);
         String prefix = declared.find() ? declared.group(1).replace('.', '/') + "/" : "";
         String name = source.getFileName().toString();

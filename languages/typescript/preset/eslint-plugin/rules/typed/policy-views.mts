@@ -1,8 +1,13 @@
+import type { TSESLint } from '@typescript-eslint/utils';
+import type { HeadPolicy } from '../../../typed/head-policy-types.mts';
 import type { ProjectLibraries } from '../../../libraries/typed/library-types.mts';
 import {
+  perPolicy,
   readHeadPolicy as untypedReadHeadPolicy,
   readLayout as untypedReadLayout,
 } from '../../../head-policy.mts';
+
+export { perLayout, perPolicy } from '../../../head-policy.mts';
 
 export type PluginLayout = {
   readonly extensions: readonly string[];
@@ -31,3 +36,16 @@ export type PluginHeadPolicy = { readonly libraries: ProjectLibraries | undefine
 export const readLayout: () => PluginLayout = untypedReadLayout;
 
 export const readHeadPolicy: () => PluginHeadPolicy = untypedReadHeadPolicy;
+
+export function perPolicyRule<
+  MessageId extends string,
+  Options extends readonly unknown[],
+  Docs,
+  Listener extends TSESLint.RuleListener,
+>(
+  shape: TSESLint.RuleModule<MessageId, Options, Docs, Listener>,
+  build: (policy: HeadPolicy) => TSESLint.RuleModule<MessageId, Options, Docs, Listener>,
+): TSESLint.RuleModule<MessageId, Options, Docs, Listener> {
+  const current = perPolicy(build);
+  return { ...shape, create: (context) => current().create(context) };
+}

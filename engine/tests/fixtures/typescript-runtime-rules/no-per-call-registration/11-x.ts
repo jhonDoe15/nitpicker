@@ -1,0 +1,1 @@
+class Client { private readonly seen = new Set<string>(); onChange(x: string) { this.seen.add(x); } }

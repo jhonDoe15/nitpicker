@@ -1,0 +1,5 @@
+id: first-last
+language: typescript
+message: "$FIRST then $$$REST"
+match:
+  pattern: pair($FIRST, $$$REST)

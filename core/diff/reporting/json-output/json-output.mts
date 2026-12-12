@@ -10,7 +10,11 @@ import type { ReportData, ReportEntry } from '../../../../shared/values/findings
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { findingLabeler, labelCounts } from '../../../labels/finding-labels.mts';
 
-type JsonReport = { readonly summary: unknown; readonly toolErrors: readonly ReportEntry[] };
+type JsonReport = {
+  readonly summary: unknown;
+  readonly toolErrors: readonly ReportEntry[];
+  readonly notes?: readonly ReportEntry[] | undefined;
+};
 
 type ComparisonJson = {
   readonly report: ReportData;
@@ -113,6 +117,7 @@ function renderJson({
     },
     findings: withHelpLinks(folded(inPriorityOrder(failing))).map(findingEntry),
     toolErrors: withoutSkips(report.toolErrors).map(toolErrorEntry),
+    ...notesField(report.notes),
     ...(partialRun === undefined
       ? {}
       : {
@@ -125,6 +130,14 @@ function renderJson({
     reports: path.resolve(outputRoot),
   };
   return `${JSON.stringify(output)}\n`;
+}
+
+function notesField(notes: readonly ReportEntry[] = []): object {
+  return notes.length === 0
+    ? {}
+    : {
+        notes: notes.map(({ tool, message }) => ({ tool: textOf(tool), message: textOf(message) })),
+      };
 }
 
 function labelsField(labels: unknown): object {

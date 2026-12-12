@@ -1,0 +1,1 @@
+const start = Date.now(); function check() { return Date.now() - start > 5; }

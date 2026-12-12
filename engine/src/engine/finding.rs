@@ -17,4 +17,7 @@ pub struct Finding {
     /// nitpicker exempts in annotated classes, the annotations of the classes around the finding.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arguments: Option<Vec<String>>,
+    /// Where the reported code ends (line, column after its last character), for a rule that reports a whole node.
+    #[serde(skip)]
+    pub end: Option<(usize, usize)>,
 }

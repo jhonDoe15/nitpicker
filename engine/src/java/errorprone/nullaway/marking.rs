@@ -1,5 +1,6 @@
 //! RequireExplicitNullMarking (NullAway 0.14.2, MIT licence, Copyright (c) 2017 Uber Technologies, Inc.): a top-level
 //! class needs `@NullMarked` or `@NullUnmarked` on itself, its package or its module.
+use crate::engine::source::Up;
 use super::Context;
 use crate::java::errorprone::nodes::class_position;
 use crate::java::types::model::flag;
@@ -12,7 +13,7 @@ pub fn require_explicit_null_marking(context: &Context, node: Node) {
     let top_level = matches!(
         node.kind(),
         "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" | "annotation_type_declaration"
-    ) && node.parent().is_some_and(|parent| parent.kind() == "program");
+    ) && node.up().is_some_and(|parent| parent.kind() == "program");
     if !top_level || context.resolver.marks(node) & MARKS != 0 || context.resolver.index.module_flags & MARKS != 0 {
         return;
     }

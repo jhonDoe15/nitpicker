@@ -1,0 +1,1 @@
+const day = lastupdate ?? new Date().toISOString().split("T")[0];

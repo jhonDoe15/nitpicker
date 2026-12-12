@@ -2,8 +2,10 @@
 //! compiler's API server, opened for the project's tsconfig; a file outside that program is left to the
 //! ESLint-plugin rule, which the caller learns from a `!types` row.
 pub mod caller_objects;
+pub mod callbacks;
 pub mod contracts;
 pub mod effects;
+pub mod handles;
 pub mod lookups;
 pub mod numbers;
 pub mod offsets;
@@ -26,6 +28,7 @@ use super::chunks;
 use super::collections;
 use super::contracts as contract_rules;
 use super::defaults;
+use super::deleted_items;
 use super::delegation;
 use super::domain;
 use super::dual_writes;
@@ -35,21 +38,34 @@ use super::forwarding;
 use super::handlers;
 use super::io_loops;
 use super::jobs;
+use super::json_values;
 use super::lazy_relations;
+use super::collection_joins;
+use super::lookup_keys;
 use super::lookups as lookup_rules;
 use super::held_scopes;
 use super::number_input;
 use super::patterns;
 use super::presence as presence_rules;
 use super::promises;
+use super::react;
+use super::runtime;
 use super::saved_rows;
 use super::signatures;
 use super::spreads;
 use super::stale_retries;
+use super::test_assertions;
 use super::time_zones;
+use super::record_scope;
+use super::rendering;
+use super::presence_truthiness;
+use super::resolvers;
+use super::service_locator;
+use super::truthiness;
 use super::union_members;
 use super::unknown_types;
 use super::whole_rows;
+use super::widening;
 use super::writes;
 
 pub const TYPED: &[(&str, Rule)] =
@@ -57,11 +73,18 @@ pub const TYPED: &[(&str, Rule)] =
     ("contract-infrastructure-type", contract_rules::contract_infrastructure_type::check),
     ("exhaustive-union-predicate", union_members::exhaustive_union_check),
     ("handler-entity-type", handlers::handler_entity_type),
+    ("no-ambiguous-lookup-key", lookup_keys::no_ambiguous_lookup_key::check),
+    ("no-unguarded-cyclic-recursion", super::recursion::cyclic::check),
+    ("no-known-value-widening", widening::check),
     ("no-accumulator-concat", collections::no_accumulator_concat::check),
     ("no-array-spread-arguments", spreads::no_array_spread_arguments::check),
     ("no-blank-number-coercion", number_input::no_blank_number_coercion::check),
     ("no-chunkwise-stream-text", chunks::no_chunkwise_stream_text::check),
+    ("no-cached-rejection", runtime::memo::no_cached_rejection::check),
     ("no-dropped-delegate-result", delegation::no_dropped_delegate_result::check),
+    ("no-dropped-subscription-handle", runtime::subscriptions::no_dropped_subscription_handle::check),
+    ("no-dropped-test-callback", test_assertions::dropped_callback::check),
+    ("no-early-wait-on-started-work", super::runtime::waterfalls::early_waits::no_early_wait_on_started_work::check),
     ("no-empty-every-signal", empty_lists::no_empty_every_signal::check),
     ("no-expanding-replacement-string", patterns::replacements::no_expanding_replacement_string::check),
     ("no-falsy-default", defaults::no_falsy_default::check),
@@ -71,10 +94,16 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-local-time-zone", time_zones::no_local_time_zone::check),
     ("no-loaded-rows-saved-back", saved_rows::no_loaded_rows_saved_back::check),
     ("no-lookup-as-presence", presence_rules::no_lookup_as_presence::check),
+    ("no-multiple-collection-joins", collection_joins::check),
     ("no-mutating-method-in-domain", domain::no_mutating_method_in_domain::check), ("no-parameter-mutation", signatures::no_parameter_mutation::check),
+    ("no-query-per-parent", resolvers::no_query_per_parent::check),
+    ("no-service-locator", service_locator::check),
+    ("no-presence-truthiness", presence_truthiness::check),
+    ("no-decided-condition", super::decided::check),
     ("no-remote-call-in-transaction", held_scopes::remote_in_scope::no_remote_call_in_transaction),
     ("no-remote-call-under-lock", held_scopes::remote_in_scope::no_remote_call_under_lock),
     ("no-io-in-loop", io_loops::no_io_in_loop::no_io_in_loop),
+    ("no-lossy-json-stringify", json_values::no_lossy_json_stringify::check),
     ("no-lookup-per-element", lookup_rules::no_lookup_per_element::no_lookup_per_element),
     ("no-lazy-relation-in-loop", lazy_relations::no_lazy_relation_in_loop::no_lazy_relation_in_loop),
     ("no-retry-without-idempotency", writes::no_retry_without_idempotency::no_retry_without_idempotency),
@@ -87,9 +116,16 @@ pub const TYPED: &[(&str, Rule)] =
     ("no-unhandled-void-promise", promises::no_unhandled_void_promise::check),
     ("no-union-order-dependence", union_members::no_union_order_check),
     ("no-unknown-in-domain", unknown_types::no_unknown_in_domain::check),
+    ("no-unguarded-deleted-items", deleted_items::check),
     ("no-unmapped-exception", handlers::unmapped_exception),
+    ("no-unscoped-record-access", record_scope::check),
     ("no-unversioned-orm-entity", entity_versions::no_unversioned_orm_entity::check),
     ("no-whole-rows-for-one-value", whole_rows::no_whole_rows_for_one_value::check),
+    ("strict-boolean-expressions", truthiness::strict_boolean_expressions::check),
+    ("simpler-boolean-logic", super::boolean_logic::check),
+    ("shorter-boolean-logic", super::shorter_logic::check),
+    ("react-no-dropped-effect-handle", react::handles::dropped_effect_handle::check),
+    ("react-x/no-leaked-conditional-rendering", rendering::no_leaked_conditional_rendering::check),
 ];
 
 pub fn is_typed(name: &str) -> bool {

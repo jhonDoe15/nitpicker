@@ -1,0 +1,1 @@
+worker.onmessage = async (q) => { const solver = new z3.Solver(); solver.add(q); await solver.check(); };

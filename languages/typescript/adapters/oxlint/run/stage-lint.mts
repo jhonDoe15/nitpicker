@@ -6,14 +6,20 @@ import type { Environment } from '../../../../../shared/processes/environment.mt
 import type { StageConfig } from '../stage/oxlint-stage.mts';
 import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { type Pass, mergedPassResults } from './pass-directives.mts';
+import { nativeCompilerPath } from '../../typed-engine/compiler-binary.mts';
 import { lintInPrograms } from '../programs/type-aware-programs.mts';
+import type { ReplayHook } from './replay/replay-pass.mts';
 
 export type LintTiming = {
   readonly environment: Environment;
   readonly timeoutMs: number | undefined;
 };
 
-export type StageRun = LintTiming & { readonly stage: string; readonly naming: Naming };
+export type StageRun = LintTiming & {
+  readonly stage: string;
+  readonly naming: Naming;
+  readonly replay?: ReplayHook | undefined;
+};
 
 export type ReportSpawner = typeof spawnJsonAsync;
 
@@ -79,10 +85,15 @@ async function lintConfig(
   const lintFiles = stageLinter(run, config, spawnReport);
   const reports = await Promise.allSettled(
     config.typeAware
-      ? [lintInPrograms({ ...run, files: config.files }, lintFiles)]
+      ? [lintInPrograms({ ...run, files: config.files, compiler: nativeCompilerPath() }, lintFiles)]
       : fileSlices(config.files).map(lintFiles),
   );
-  return { typeAware: config.typeAware, results: valuesOrFirstFailure(reports).flat() };
+  const results = valuesOrFirstFailure(reports).flat();
+  const { replay } = run;
+  return {
+    typeAware: config.typeAware,
+    results: config.typeAware || replay === undefined ? results : replay(results, config.files),
+  };
 }
 
 async function lintBeside(
@@ -194,15 +205,20 @@ async function lintStage(
 }
 
 function argumentChunks(files: readonly string[]): string[][] {
-  const chunks: string[][] = [[]];
+  const chunks: string[][] = [];
+  let current: string[] = [];
   let size = 0;
   for (const file of files) {
-    if (size + file.length > MAX_ARGUMENT_BYTES && (chunks.at(-1)?.length ?? 0) > 0) {
-      chunks.push([]);
+    if (size + file.length > MAX_ARGUMENT_BYTES && current.length > 0) {
+      chunks.push(current);
+      current = [];
       size = 0;
     }
-    chunks.at(-1)?.push(file);
+    current.push(file);
     size += file.length + 1;
   }
-  return chunks.filter((chunk) => chunk.length > 0);
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks;
 }

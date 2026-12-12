@@ -5,7 +5,7 @@ use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use super::symbol_key::same_declaration;
 use crate::engine::source::{children, named_children};
-use crate::java::javac::locals::{Found, Scopes, declaration, is_use};
+use crate::java::javac::locals::{Found, declaration, is_use};
 use tree_sitter::Node;
 
 const LOGGING_API: &str = "com.google.common.flogger.LoggingApi";
@@ -85,11 +85,11 @@ pub fn flogger_log_with_cause(context: &Context, clause: Node) {
         return;
     }
     let Some(name) = parameter.child_by_field_name("name") else { return };
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
+    let scopes = context.scopes();
     let mut used = false;
     crate::engine::source::walk(block, |part| {
         if part.kind() == "identifier" && !used && context.text(part) == context.text(name) && is_use(part) {
-            used = matches!(declaration(context.resolver, &scopes, part, context.text(name)), Some(Found::Local(found)) if found.id() == parameter.id());
+            used = matches!(declaration(context.resolver, scopes, part, context.text(name)), Some(Found::Local(found)) if found.id() == parameter.id());
         }
     });
     if used {

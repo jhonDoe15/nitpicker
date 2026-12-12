@@ -1,0 +1,1 @@
+function f(title) { const stripped = title.trim(); if (!stripped) throw new Error('title must be non-empty'); }

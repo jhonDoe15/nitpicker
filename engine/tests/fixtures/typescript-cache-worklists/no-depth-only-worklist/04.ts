@@ -1,0 +1,1 @@
+export function reach(root) { const pending = [root]; for (const node of pending) { pending.push(...childrenOf(node)); } }

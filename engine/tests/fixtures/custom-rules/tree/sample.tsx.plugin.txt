@@ -1,0 +1,34 @@
+Program #0 1:1-5:1 fields=[body] sourceType="module"
+  body: ImportDeclaration #1 1:1-1:32 fields=[specifiers,source] importKind="value"
+    specifiers: ImportSpecifier #2 1:10-1:16 fields=[imported,local] importKind="value"
+      imported: Identifier #3 1:10-1:16 name="create" optional="false" "create"
+      local: Identifier #4 1:10-1:16 name="create" optional="false" "create"
+    source: Literal #5 1:24-1:31 value="axios" raw="\"axios\"" "\"axios\""
+  body: ExportNamedDeclaration #6 3:1-3:50 fields=[declaration] exportKind="value"
+    declaration: VariableDeclaration #7 3:8-3:50 fields=[declarations] kind="const" declare="false"
+      declarations: VariableDeclarator #8 3:14-3:49 fields=[id,init] definite="false"
+        id: Identifier #9 3:14-3:20 name="client" optional="false" "client"
+        init: CallExpression #10 3:23-3:49 fields=[callee,arguments] optional="false"
+          callee: Identifier #11 3:23-3:29 name="create" optional="false" "create"
+          arguments: ObjectExpression #12 3:30-3:48 fields=[properties]
+            properties: Property #13 3:32-3:46 fields=[key,value] kind="init" method="false" shorthand="false" computed="false" optional="false"
+              key: Identifier #14 3:32-3:39 name="timeout" optional="false" "timeout"
+              value: Literal #15 3:41-3:46 value="5000" raw="5_000" "5_000"
+  body: ExportNamedDeclaration #16 4:1-4:72 fields=[declaration] exportKind="value"
+    declaration: VariableDeclaration #17 4:8-4:72 fields=[declarations] kind="const" declare="false"
+      declarations: VariableDeclarator #18 4:14-4:71 fields=[id,init] definite="false"
+        id: Identifier #19 4:14-4:18 name="View" optional="false" "View"
+        init: ArrowFunctionExpression #20 4:21-4:71 fields=[body] expression="true" async="false" generator="false"
+          body: JSXElement #21 4:27-4:71 fields=[openingElement,children,closingElement]
+            openingElement: JSXOpeningElement #22 4:27-4:44 fields=[name,attributes] selfClosing="false"
+              name: JSXIdentifier #23 4:28-4:29 name="p" "p"
+              attributes: JSXAttribute #24 4:30-4:43 fields=[name,value]
+                name: JSXIdentifier #25 4:30-4:39 name="className" "className"
+                value: Literal #26 4:40-4:43 value="é" raw="\"é\"" "\"é\""
+            children: JSXExpressionContainer #27 4:44-4:67 fields=[expression]
+              expression: ConditionalExpression #28 4:45-4:66 fields=[test,consequent,alternate]
+                test: Identifier #29 4:45-4:51 name="client" optional="false" "client"
+                consequent: Literal #30 4:54-4:58 value="on" raw="\"on\"" "\"on\""
+                alternate: Literal #31 4:61-4:66 value="off" raw="\"off\"" "\"off\""
+            closingElement: JSXClosingElement #32 4:67-4:71 fields=[name]
+              name: JSXIdentifier #33 4:69-4:70 name="p" "p"

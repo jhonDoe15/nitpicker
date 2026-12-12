@@ -14,6 +14,7 @@
 //! after the call, report nothing, while the ones before it do (SpotBugs only flushes the crashed method's earlier
 //! findings when it goes on to another class, which a nested class or a later file of a run does).
 mod boxes;
+mod checked;
 mod effects;
 pub(in crate::java::spotbugs) mod jdk;
 mod settle;
@@ -71,7 +72,7 @@ const BOUNDARIES: &[&str] = &["lambda_expression", "class_body", "method_declara
 pub fn covered(context: &Context, node: Node) -> bool {
     let mut inner = node;
     let mut at = parent(node);
-    let filled = |part: &Node| part.kind() == "finally_clause" && part.named_child(0).is_some_and(|block| block.named_child_count() > 0);
+    let filled = |part: &Node| part.kind() == "finally_clause" && part.named_child(0).is_some_and(|block| children(block).iter().any(|code| code.is_named() && !code.kind().ends_with("comment")));
     while let Some(holder) = at {
         let locked = holder.kind() == "method_declaration" && super::lombok::annotated(context, holder, "Synchronized");
         if BOUNDARIES.contains(&holder.kind()) && !locked {
@@ -315,11 +316,13 @@ pub fn returns(context: &Context, effects: &Effects) {
     }
     let bad = context.wants(&[BAD_PRACTICE]);
     let side = context.wants(&[NO_SIDE_EFFECT]);
-    if side {
-        effects.note(effects::summaries(context, false));
+    if side || context.wants(checked::PATTERNS) {
         effects.refer(settle::referenced(context));
     }
-    if !bad && !side {
+    if side {
+        effects.note(effects::summaries(context, false));
+    }
+    if !bad && !side && !context.wants(checked::PATTERNS) {
         return;
     }
     let package = context.resolver.scope.package.clone();
@@ -333,10 +336,13 @@ pub fn returns(context: &Context, effects: &Effects) {
             *first = (*first).min(order);
         }
     }
-    for dropped in all {
-        if written_at(dropped.node).is_some_and(|(class, order)| crashes.get(&class).is_some_and(|crash| order > *crash)) {
-            continue;
-        }
+    let all: Vec<Dropped> = all.into_iter().filter(|dropped| !written_at(dropped.node).is_some_and(|(class, order)| crashes.get(&class).is_some_and(|crash| order > *crash))).collect();
+    checked::checked(context, &all, &mut waiting);
+    if !bad && !side {
+        effects.wait(waiting);
+        return;
+    }
+    for dropped in &all {
         let call = &dropped.call;
         let on = made_on(context, call);
         let from_source = context.resolver.index.from_source(&on);
@@ -361,7 +367,7 @@ pub fn returns(context: &Context, effects: &Effects) {
                 let place = format!("function:{full}|{package}@{full}");
                 context.report_listed(BAD_PRACTICE, dropped.node, dropped.line, message, place, 2, vec![full.clone(), label.clone()]);
             }
-            if !side || ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) {
+            if !side || ignorable(context, call) || boxes_into_varargs(context, dropped.node, call) || checked::takes(context, call) {
                 continue;
             }
             let priority = if lost_return(context, dropped.node, call) { 1 } else { 2 } + u8::from(covered);

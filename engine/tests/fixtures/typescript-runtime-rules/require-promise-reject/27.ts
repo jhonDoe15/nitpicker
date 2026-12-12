@@ -1,0 +1,1 @@
+export function parsed(a) { return new Promise((resolve) => { resolve(JSON.parse(a, (key, value) => value)); }); }

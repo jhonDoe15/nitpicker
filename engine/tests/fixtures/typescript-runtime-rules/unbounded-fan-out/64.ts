@@ -1,0 +1,1 @@
+class Loader { all(urls) { return Promise.all(urls.map((url) => this.gate(() => fetch(url)))); } }

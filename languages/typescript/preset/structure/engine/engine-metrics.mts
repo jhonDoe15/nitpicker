@@ -7,7 +7,8 @@ type EngineAnalysis = {
   readonly summary: { readonly lines: number };
   readonly functions: readonly AnalysisFunction[];
   readonly classes: readonly AnalysisClass[];
-  readonly unparsed: readonly { readonly file: string }[];
+  readonly handBacks?: readonly { readonly file: string }[];
+  readonly unparsed?: readonly { readonly file: string }[];
 };
 
 export type EngineMetrics = {
@@ -28,7 +29,7 @@ function bySource<Entry extends { readonly source: string }>(
 }
 
 function metricsOf(analysis: EngineAnalysis, listed: readonly ListedFile[]): EngineMetrics {
-  const unparsed = new Set(analysis.unparsed.map(({ file }) => file));
+  const unparsed = new Set((analysis.handBacks ?? analysis.unparsed ?? []).map(({ file }) => file));
   const analyzed = new Set(
     listed.map(({ display }) => display).filter((file) => !unparsed.has(file)),
   );

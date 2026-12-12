@@ -1,3 +1,5 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
+
 const NODE_WORD = /\bnode\b/u;
 const QUOTED_CODE_FILE = /['"]([^'"\s$]+\.[cm]?[jt]sx?)['"]/gu;
 const SHELL_NODE = /['"`]\s*node\s+([^'"`\s]+)/gu;
@@ -12,6 +14,6 @@ export function filesStartedByBuildTool(text: string): string[] {
     return [];
   }
   return [QUOTED_CODE_FILE, SHELL_NODE, MAVEN_NODE].flatMap((pattern) =>
-    [...text.matchAll(pattern)].map(([, file]) => stripped(file ?? '')),
+    [...text.matchAll(pattern)].map(([, file]) => stripped(textOf(file))),
   );
 }

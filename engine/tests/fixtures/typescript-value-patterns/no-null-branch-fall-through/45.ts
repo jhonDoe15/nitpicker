@@ -1,0 +1,1 @@
+function f(x) { if (x == null) log("none"); for (const a of x) use(a); }

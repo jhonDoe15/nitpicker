@@ -1,0 +1,21 @@
+id: no-axios-without-timeout
+language: typescript
+message: "axios.create($$$ARGS) without a timeout: a request can hang forever. Pass { timeout }."
+severity: error
+labels: [reliability]
+files:
+  include: ["src/**"]
+  exclude: ["**/*.test.ts"]
+match:
+  pattern: axios.create($$$ARGS)
+  not:
+    has:
+      kind: Property
+      has:
+        field: key
+        regex: ^timeout$
+examples:
+  invalid:
+    - "const client = axios.create({ baseURL })"
+  valid:
+    - "const client = axios.create({ baseURL, timeout: 5_000 })"

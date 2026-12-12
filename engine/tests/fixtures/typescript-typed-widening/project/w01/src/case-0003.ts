@@ -1,0 +1,1 @@
+const labels: Record<'a' | 'b', string> = { a: 'A', b: 'B' };

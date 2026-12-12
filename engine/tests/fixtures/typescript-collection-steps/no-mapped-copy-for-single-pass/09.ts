@@ -1,0 +1,1 @@
+function w(items) { for (const a of xs) for (const i of items) use(a, i); } export const f = (findings) => w(findings.map(g));

@@ -1,4 +1,5 @@
 //! The pipe to the API server: MessagePack tuples `[kind, method, payload]` with a JSON or binary payload.
+use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -14,6 +15,14 @@ fn collector_setting(current: Option<std::ffi::OsString>) -> Option<(&'static st
     current.is_none().then_some((GOGC_NAME, GOGC_DEFAULT))
 }
 
+/// What the questions of one method cost: how many, the time waited on them and the bytes of their answers.
+#[derive(Default)]
+pub struct MethodTotals {
+    pub questions: u64,
+    pub waited: Duration,
+    pub received: u64,
+}
+
 pub struct Channel {
     child: Child,
     input: BufWriter<ChildStdin>,
@@ -24,6 +33,9 @@ pub struct Channel {
     pub sent: u64,
     pub received: u64,
     pub waited: Duration,
+    pub by_method: HashMap<String, MethodTotals>,
+    /// Whether an exchange failed part way, so questions and answers may no longer pair up.
+    broken: bool,
 }
 
 impl Channel {
@@ -42,20 +54,35 @@ impl Channel {
             .spawn()?;
         let input = BufWriter::with_capacity(1 << 16, child.stdin.take().expect("stdin"));
         let output = BufReader::with_capacity(1 << 16, child.stdout.take().expect("stdout"));
-        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO })
+        Ok(Channel { child, input, output, requests: 0, round_trips: 0, sent: 0, received: 0, waited: Duration::ZERO, by_method: HashMap::new(), broken: false })
     }
 
     pub fn process_id(&self) -> u32 {
         self.child.id()
     }
 
+    /// Marks the server as no longer fit for more questions, for a failure the channel itself cannot see.
+    pub fn mark_broken(&mut self) {
+        self.broken = true;
+    }
+
+    /// Whether the server still runs and every question so far got its answer, so it can take more.
+    pub fn is_usable(&mut self) -> bool {
+        !self.broken && matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub fn request(&mut self, method: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
         let started = Instant::now();
-        let answer = self.exchange(method, payload).map_err(|error| format!("{method}: {error}"))?;
+        let answer = self.exchange(method, payload).map_err(|error| {
+            self.broken = true;
+            format!("{method}: {error}")
+        })?;
         self.requests += 1;
         self.round_trips += 1;
         self.sent += payload.len() as u64;
-        self.waited += started.elapsed();
+        let spent = started.elapsed();
+        self.waited += spent;
+        self.tally(method, 1, spent, if answer.0 == RESPONSE { answer.1.len() as u64 } else { 0 });
         match answer {
             (RESPONSE, body) => {
                 self.received += body.len() as u64;
@@ -85,11 +112,17 @@ impl Channel {
             let written = writer.join().unwrap_or_else(|_| Err(std::io::Error::other("the writer stopped")));
             written.and(answers)
         })
-        .map_err(|error| format!("{method}: {error}"))?;
+        .map_err(|error| {
+            self.broken = true;
+            format!("{method}: {error}")
+        })?;
         self.requests += payloads.len() as u64;
         self.round_trips += 1;
         self.sent += payloads.iter().map(|payload| payload.len() as u64).sum::<u64>();
-        self.waited += started.elapsed();
+        let spent = started.elapsed();
+        self.waited += spent;
+        let received = answers.iter().filter(|(kind, _)| *kind == RESPONSE).map(|(_, body)| body.len() as u64).sum();
+        self.tally(method, payloads.len() as u64, spent, received);
         answers
             .into_iter()
             .map(|answer| match answer {
@@ -103,11 +136,28 @@ impl Channel {
             .collect()
     }
 
+    fn tally(&mut self, method: &str, questions: u64, waited: Duration, received: u64) {
+        if !self.by_method.contains_key(method) {
+            self.by_method.insert(method.to_string(), MethodTotals::default());
+        }
+        let Some(totals) = self.by_method.get_mut(method) else { return };
+        totals.questions += questions;
+        totals.waited += waited;
+        totals.received += received;
+    }
+
     fn exchange(&mut self, method: &str, payload: &[u8]) -> std::io::Result<(u8, Vec<u8>)> {
         write_request(&mut self.input, method, payload)?;
         self.input.flush()?;
         read_answer(&mut self.output)
     }
+}
+
+/// One line per method, the costliest first: method, questions, milliseconds waited, bytes received.
+fn method_lines(by_method: &HashMap<String, MethodTotals>) -> Vec<String> {
+    let mut methods: Vec<(&String, &MethodTotals)> = by_method.iter().collect();
+    methods.sort_by(|left, right| right.1.waited.cmp(&left.1.waited).then_with(|| left.0.cmp(right.0)));
+    methods.into_iter().map(|(method, totals)| format!("{method}\t{}\t{}\t{}", totals.questions, totals.waited.as_millis(), totals.received)).collect()
 }
 
 fn write_request(input: &mut impl Write, method: &str, payload: &[u8]) -> std::io::Result<()> {
@@ -132,6 +182,12 @@ fn read_answer(output: &mut impl Read) -> std::io::Result<(u8, Vec<u8>)> {
 
 impl Drop for Channel {
     fn drop(&mut self) {
+        if crate::engine::settings::debugging("trace") {
+            let mut error = std::io::stderr();
+            for line in method_lines(&self.by_method) {
+                let _ = writeln!(error, "compiler questions\t{line}");
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -179,6 +235,14 @@ fn read_bin(input: &mut impl Read) -> std::io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_the_methods_that_cost_most_first() {
+        let mut by_method = HashMap::new();
+        by_method.insert("cheap".to_string(), MethodTotals { questions: 9, waited: Duration::from_millis(2), received: 10 });
+        by_method.insert("dear".to_string(), MethodTotals { questions: 1, waited: Duration::from_millis(30), received: 5 });
+        assert_eq!(method_lines(&by_method), ["dear\t1\t30\t5", "cheap\t9\t2\t10"]);
+    }
 
     #[test]
     fn sets_a_collector_target_unless_the_caller_chose_one() {

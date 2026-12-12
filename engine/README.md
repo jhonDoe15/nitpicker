@@ -10,20 +10,23 @@ module to the engine and leaves PMD the rules it implements in Java (see "In a J
 - `src/engine/`: language-neutral part (file walk, parallel run, findings, token duplicates).
 - `src/java/`: Java checks on the syntax tree (a set of Checkstyle checks, facts, metrics).
 - `src/java/cpd/`: PMD CPD's Java tokens and match search, for the duplicates step (see "In a Java run").
-- `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods`) and the sources, and
-  expression and call resolution.
+- `src/java/types/`: type index over class files (jars, folders, the JDK's `jmods` or `lib/modules`) and the
+  sources, and expression and call resolution.
+- `src/java/bytecode/`: class files with method bodies as ASM's tree API shows them, and ASM's frame analysis (see
+  "Class files with method bodies").
+- `src/rust/`: Rust on tree-sitter-rust (see "Rust").
 - `src/java/pmd/`: the tree as PMD shapes it (`tree.rs`), the XPath evaluator (`xpath/`), the PMD functions
   `pmd-java:typeIs`, `typeIsExactly`, `matchesSig`, `modifiers` and friends (`xpath/library.rs`), suppressions
   (`suppress.rs`) and the rule runner (`rules.rs`).
 - `tests/`: Java fixtures, rule lists and the findings PMD gave for them.
 - `parity/`: scripts that ask PMD for its findings and compare.
-- `../scripts/errorprone-skip/skip-compare.mts` (`npm run errorprone:skip-compare -- --java <JDK 21+ java> --work <empty dir> [--json <results.jsonl>] <project> <arguments file or folder of .args files>...`) runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both, then the project's summary; `--json` (default `<work>/results.jsonl`) gets one JSON line per source set. The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`), kept next to the build output whose class folders they name. `NITPICKER_ENGINE` names the engine binary; CPU time and memory come from `/usr/bin/time`.
+- `../scripts/errorprone-skip/skip-compare.mts` (`npm run errorprone:skip-compare -- --java <JDK 21+ java> --work <empty dir> [--json <results.jsonl>] [--tools <class path>] <project> <arguments file or folder of .args files>...`) runs each source set of a built project with whole Error Prone and with the plan from the same arguments files and prints outcome, findings same / missed / extra, and time and memory of both, then the project's summary; `--json` (default `<work>/results.jsonl`) gets one JSON line per source set. The arguments files are the ones a build's Error Prone step writes (`<report dir>/errorprone/*.args`), kept next to the build output whose class folders they name. A Gradle build leaves Error Prone's own jars out of them and passes them when it runs, so give that class path (Error Prone and NullAway jars, `:`-separated) with `--tools`; Maven's files carry them. `NITPICKER_ENGINE` names the engine binary; CPU time and memory come from `/usr/bin/time`.
 
 ## Run
 
 ```
 cargo build --release
-NP_XPATH_RULES=tests/rules/all.json JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> \
+JAVA_HOME=<jdk 21> target/release/nitpicker-engine <source dir> --xpath-rules tests/rules/all.json \
   --rules _XPath --classpath <file with one jar or class folder per line, absolute paths> --out report.json
 ```
 
@@ -36,9 +39,272 @@ PMD selects nothing for an element name it has no node type for, without an erro
 query of the Java rulesets and fails on a name missing from `tests/rules/pmd-node-names.txt`, the concrete
 node types of PMD 7.16.0's Java tree.
 
-Other switches: `NP_XPATH_ONLY=<rule,rule>` runs some rules, `NP_XPATH_STATS=<file>` writes time
-and findings per rule, `NP_SLOW=<ms>` prints the files slower than that, `NP_DBG=1` prints each type question
-the resolver gave up on.
+Other switches: `--xpath-only <rule,rule>` (or the rule names in `--rules`) runs some rules, `--debug xpath-stats=<file>` writes time
+and findings per rule, `--debug slow-xpath=<ms>` prints the files slower than that, `--debug resolver` prints each
+type question the resolver gave up on.
+
+### Run settings and debug switches
+
+What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
+`nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
+`--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
+`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
+`--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
+`xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
+`custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
+
+`--run <file.json>` gives flags as one JSON object, keys without their `--`: `true` turns a switch on, `false` and
+`null` leave the flag out, a text or number is its value and a list repeats the flag per item
+(`{"xpath-rules": "rules.json", "lombok": true, "custom-rules": ["a.yaml", "b.yaml"]}`); it may stand anywhere among
+the flags (`src/engine/run_file.rs`).
+
+The environment variables that carried these settings (`NP_XPATH_RULES`, `NP_SUPPRESS_MARKER`, `NITPICKER_JDK`,
+`NP_EP_MAY_REPORT`, `NP_DBG`, `NITPICKER_ENGINE_TRACE`, ...) are still read for one release when no flag gives the
+setting, each with a line `nitpicker-engine: <variable> is deprecated; use <flag>` on stderr. `JAVA_HOME` stays the
+default of `--jdk`. Variables read only by `cargo test` (`NP_UPDATE_VOUCHED`, `NP_DOC_TREES`, ...) are not run
+settings and stay.
+
+## Command line
+
+`nitpicker-engine --help` lists the commands, `nitpicker-engine <command> --help` the flags of one, and
+`nitpicker-engine --version` prints the version. The table and the texts are in `src/cli/help.rs`; every subcommand
+reads its arguments with `src/cli/args.rs`, so an unknown flag, a missing value or a file that cannot be read is one
+line `nitpicker-engine: <problem>` on stderr and exit status 2, never a panic. A first word that is not a command is
+a folder of the default `java` command when it names something on disk (or has a `/`, `\` or `.`), else an unknown
+command.
+
+Exit statuses, for every command:
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Done. Findings do not change the status. |
+| 1 | `test-rules`: an example failed. `tree`: the file does not parse. |
+| 2 | Usage or input error: unknown flag, command or rule, missing value, unreadable or unwritable file, bad rule file. |
+| 3 | The work is handed back to the tool the engine replaces (`cpd`, `java-structure`), or the compiler's types are not available (`typescript-typed`). |
+| 101 | Never: a crash is a bug. A panic on one file is caught and that file handed back (`src/engine/guard.rs`). |
+
+`nitpicker-engine list-rules [--language java|typescript] [--json]` lists every name `--rules` takes: the id, the
+language, the group it runs in (`engine`, `_ErrorProne`, `_SpotBugs`, `_XPath`, `typescript-lint`,
+`typescript-typed`, `custom`, `development`), what it needs besides the source (`classpath`, `types`) and a
+one-line description. The descriptions of built-in rules live in one table per kind of rule
+(`src/cli/rules/descriptions/*.tsv`: name, source, text); the text comes from nitpicker's rule reference, or from
+`core/reference/engine/own-descriptions.json` for a rule the reference does not list. A new rule needs a line there
+(the `list-rules` tests fail without one), and `node core/reference/engine/write-engine-descriptions.mts` refreshes
+the texts; a test fails when they drift from the reference. With `--custom-rules <path>` it lists those rules too, with `--xpath-rules
+<file>` the rules of that file. `--rules` on a Java run takes these names: an Error Prone check, a SpotBugs pattern or
+an XPath rule runs its group narrowed to the names given, a group named whole runs whole, and a name that is no rule
+exits 2 (`src/java/selection.rs`). A name that is both an engine rule and a check (`ParameterName`) runs the engine
+rule; `--errorprone-only ParameterName` runs the check. The SpotBugs patterns the engine reports are listed in
+`src/java/spotbugs/patterns.txt`; a nitpicker test checks that every pattern nitpicker hands the engine is there.
+
+### Findings report
+
+`java` and `typescript-lint` write one report (`src/engine/report.rs`, schema `../spec/engine-report.schema.json`,
+checked against both commands' output by `tests/report_schema.rs`): `schemaVersion` (1), `engine` (name, version),
+`command`, `findings` and `handBacks`, then the command's own fields (a Java run adds `language`, `files`, `lines`,
+`functions`, `duplicates`). A finding has the same keys in every language: `file`, `rule`, `line`, `column`,
+`endLine` and `endColumn` when the engine knows the end, `message` and an optional `data` object (Java: SpotBugs'
+`symbol`, `priority`, `arguments`; TypeScript: `conditions`, `fix`, `suggestions`). A rule id that starts with `_`
+is a note for the caller, not a finding. A hand-back names a file, the rules not checked there (`*` for all) and why:
+`unparsed` (the engine cannot read the file or a rule failed on it), `no-types` (the rules need the compiler's types)
+or `not-answered` (the tool the engine replaces runs these rules on this file).
+
+`--format sarif` writes the same findings as SARIF 2.1.0 (notes left out, hand-backs as tool execution
+notifications, lines and columns at least 1, absolute paths as `file://` URIs). `--format legacy` writes the output
+from before `schemaVersion` 1 (the Java report object with `syntaxErrorFiles` and `_HandBack` rows, the positional
+rows of `typescript-lint` with `!parse` and `!types` markers) for one release. nitpicker reads the report through
+`shared/engine/report/engine-report.mts`.
+
+### Fact outputs
+
+The commands that write facts rather than findings start their JSON with the same header (`schemaVersion`, `engine`,
+`command`; `report::header`) and hand files back in one form, `{file, reason, detail}` with the reasons above
+(schema `../spec/engine-facts.schema.json`, one definition per command, checked against each command's output by
+`tests/fact_schemas.rs`):
+
+- one JSON document (`typescript-structure`, `typescript-typed`, both files of `java-structure`, `effects`,
+  `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
+  entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
+  back the project class files it cannot read.
+- JSON lines (`typescript-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the first line;
+  a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+
+`cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
+
+## Custom rules
+
+A project can write its own rules as YAML or JSON files, one rule per file, without Rust (design in issue #3107;
+schema `../spec/custom-rule.schema.json`). `src/custom/` reads them: `nitpicker-engine check-rules <file or folder>...`
+checks every `.yaml`, `.yml` and `.json` file it finds and prints each problem as `file:line:column: message`, exit 2
+when there is one. It refuses unknown keys, node kinds that are not ESTree (TypeScript, JavaScript) or PMD 7 (Java)
+names (`src/custom/language/estree-fields.txt`, `tests/rules/pmd-node-names.txt`), fields a kind does not have,
+patterns that do not parse, regular expressions and XPath queries that do not compile, `ref`s with no `define`, cycles
+in `define`, metavariables in `message`, `where` or `report` that no pattern captures, and two rules with one id.
+With `--json` first and no problem, it prints one JSON line listing each rule's file, id, language, severity and
+labels; nitpicker's `custom-rules` analyzer reads that, then runs `typescript-lint --custom-rules` on the project.
+
+```yaml
+id: no-axios-without-timeout
+language: typescript
+message: "axios.create($$$ARGS) without a timeout can hang forever"
+match:
+  pattern: axios.create($$$ARGS)
+  not:
+    has:
+      kind: Property
+      has: { field: key, regex: ^timeout$ }
+```
+
+A map with several matcher keys matches a node that all of them match. `field` goes inside `has`, where only the
+node's direct child in that field is looked at (`has: { field: superClass }` alone means the field is set), or inside
+`inside`, the field of the ancestor the node is in. `stopBy` is `end` (any distance, the default), `neighbor`, or a
+matcher. A pattern is tried as a statement or declaration (an expression statement stands for its expression), then
+an expression, a class member and a type, and must be one whole node; `pattern.kind` is the kind of that node.
+Metavariables in `message`, `where` and `report` must be bound by a pattern of `match` or a `define` it refers to,
+not one under `not`. Plain YAML numbers, `true`, `false` and `null` are not texts: quote them. `tests/fixtures/custom-rules/` holds valid and broken rule files and the problems expected for them.
+
+`typescript-lint --custom-rules <file or folder>` (repeatable) runs the `typescript` rules on `.ts`, `.tsx`, `.mts`
+and `.cts` files and the `javascript` rules on the other JavaScript files, narrowed by `files.include` and
+`files.exclude` (globs on the reported path). They run in the same file pass as the built-in rules, on the same
+ESTree view: each rule is compiled once, rules are indexed by the node kinds their outer matcher can match, and each
+file's nodes are walked once for all of them, each node offered only to the rules for its kind. Findings are rows like
+the built-in ones, rule `custom/<id>`. `--rules` takes `custom/<id>` names too; when it names none, every custom rule
+runs; an unknown `custom/<id>`, or one named without `--custom-rules`, exits 2. A bad rule file stops the run with exit
+2 and the problems on stderr. Globs know `**`, `*`, `?`, `{a,b}` and `[...]`; a leading `./` of the path is dropped. `--debug custom-stats=<file>` writes time and
+findings per custom rule.
+
+A pattern matches a node of the same kind whose fields match the pattern's (parentheses and comments are not in the
+tree). It ignores the type annotations, type arguments and decorators it does not write. `$X` takes any node and
+`$$$X` takes any run of list items (a bare JSX text `$$$X` takes the children); the same name twice must take the
+same code (spacing, quotes and parentheses aside). `$X: string` takes a name with that type. Bindings made inside
+`not` are dropped; a `where` or `report` uses the bindings of the first way the match succeeded.
+
+### Java
+
+The Java run (`nitpicker-engine <folders or --files> --custom-rules <file or folder>`, repeatable) runs the `java`
+rules on PMD 7's tree (`src/java/pmd/tree.rs`), the tree the XPath rules read, so `kind` takes PMD 7 node names. The
+custom rules run in the same file pass as the XPath rules (`--rules _XPath`) and share each file's tree with them;
+without `--xpath-rules` the tree is built for the custom rules alone. Each rule visits only the nodes of the kinds
+its outer matcher can match (`tree.named`), or the nodes its `xpath` selects; each query runs once per file. `--rules`
+works as for `typescript-lint`; `--rules custom/<id>` alone runs no built-in rule. Rows are the usual findings,
+placed where PMD places a finding on the node, rule `custom/<id>`. `files` globs are matched against the path
+as given, made relative to the working folder when it is inside it, so run the engine from the project root.
+`--custom-rules` does not go with `--audit-calls`. `--debug custom-stats=<file>` writes time and findings per rule.
+
+A Java pattern is tried as an expression, a statement (with or without its `;`), a class member and a compilation
+unit, and must be one whole node; a snippet that starts with a member modifier (`public`, `static`, ...) is not
+tried as a statement. If it does not parse, a metavariable alone on a line, or alone in braces (`{ $$$BODY }`), gets a `;`. `$X` takes
+any node where a name, a type, or an expression statement stands, and the name of a method, class or variable
+(`void $NAME() {}`); the same name twice must take the same code. A pattern matches a node of the same kind with
+the same written attributes (names, operators, literal images) and children; PMD's derived attributes (visibility,
+types, `Static` of a variable) are not compared. Dotted names match by their text whatever PMD makes of them
+(`AmbiguousName`, `VariableAccess`, `FieldAccess`, `TypeExpression`). Modifiers the pattern writes must be there,
+others may be too; a pattern without modifiers or annotations takes any; `throws` and type parameters it does not
+write are ignored. A type matches by what the pattern writes: `List<String>` also matches `java.util.List<String>`.
+A metavariable may stand before the last dot of a name (`$A.size`) but not between dots (`foo.$B.baz`, refused).
+`precedes` and `follows` on a call written without `;` look at the statements around the call's statement. A
+`where` regex on a name a metavariable took matches the name. Suppression comments and annotations do not hide
+custom findings; nitpicker's `exceptions` do. A snippet is tried as written first, then with the `;`s above added.
+
+`xpath: <query>` matches the nodes a PMD-dialect query selects from the file's root, run by the engine's XPath
+evaluator. The query must stay inside the vouched set (`src/java/pmd/xpath/vouched.txt`): a function or element
+outside it is a problem when the rule is read, since there is no PMD to hand the rule back to. Attributes are read as
+the engine has them, as for the built-in rules. A query that fails on a file gives one `!custom/<id>` row for the
+file with the reason, and no findings of that rule there. A rule copied from a ruleset as `xpath:` gives the built-in rule's rows (`tests/custom_rules_java.rs`).
+
+### Rust
+
+`nitpicker-engine rust <folders or --files> --custom-rules <file or folder>` (repeatable) runs the `rust` rules on
+the tree of `src/rust/tree.rs`: tree-sitter-rust's named nodes, so `kind` and `field` take tree-sitter-rust's kind
+and field names (`call_expression`, `function: ...`), without comments and empty statements. The arguments of a macro
+called with `(..)` or `[..]` are read as expressions when they parse as a comma-separated list of them (`format!`,
+`println!`, `vec!`, `assert_eq!`, also inside one another), so a pattern or a `has` sees the calls inside; other
+macro arguments (`m! { .. }`, `matches!(x, Some(1) | None)`, `log!(target: "a", ..)`) stay tokens, and nothing
+inside a `macro_rules!` definition is in the tree. A pattern is
+tried as statements in a function body, then an expression statement, an `impl` member, an item, a type and a match
+arm; `$X` is any node, `$$$X` a run of list items (arguments, statements). A metavariable alone in braces also
+stands for the items, fields, variants or match arms there (`impl $T { $$$B }`, `struct $S { $$$F }`,
+`match $X { $$$A }`); next to other items it is not read. It compares kinds, the
+operators and keywords a node holds and, for a node without children, its text; it ignores the visibility, function
+modifiers, generic parameters, `where` clause, return type, `let` type and attributes it does not write. Custom Rust
+rules have no `type`, `subtypeOf`, `annotated`, `imports` or `xpath`.
+
+### Tree printer and cookbook
+
+`nitpicker-engine tree [--language typescript|javascript|java|rust] <file>` (`src/custom/printer.rs`) prints the tree
+custom rules match against, one node per line indented by depth: the field it sits in (`callee: `, `arguments[0]: `),
+its kind, where it starts (line:column, UTF-16 columns from 1, as findings give them), its scalar fields (ESTree) or
+the attributes a Java pattern compares (PMD 7) or the operators and keywords of a Rust node, and the text of a node
+with no child nodes. The language comes from
+the extension when `--language` is left out. `docs/custom-rules.md` is the rule author's guide, and
+`docs/custom-rules/cookbook/` holds twelve rules whose examples `tests/custom_rule_cookbook.rs` runs.
+
+### Examples: `test-rules`
+
+`nitpicker-engine test-rules [--compiler <tsc of TypeScript 7>] <file or folder>...` runs each rule's `examples` (`src/custom/examples.rs`): every
+`invalid` snippet must give a finding of the rule, at each `/*^*/` marker when it has any (the marker stands just
+before the code the finding starts at), and every `valid` snippet none. Each snippet becomes a file of the rule's
+language (`.ts`, or `.tsx` when it needs JSX; `.js`; `.java`) run through the same pass as a project's files, with
+the rule's `files` globs left out. A Java snippet is read as a whole file when it is only declarations, else as
+class members, else as a method body. It prints one line per failing example, `<rule file>: <id>: invalid example
+2: gives no finding` (examples count from 1), and exits 1 when there is one; a rule file with a problem prints the
+problems as `check-rules` does and exits 2. nitpicker's `custom-rules` analyzer runs it after `check-rules`, so a
+rule that stopped matching its own example stops the run like a bad rule file. `tests/custom_rule_examples.rs`. The examples of a TypeScript rule that asks for types run against the compiler
+given with `--compiler`, in a project of their own (each example a module); without it they are not run, and a
+`warning:` line on stderr names the rule.
+
+### Semantic matchers
+
+`imports: { module, name }` (TypeScript and JavaScript) matches a name, a member (`ns.create`, `ns["create"]`), or
+a call, `new` or tagged template of one, that the file's scopes resolve to an import of `module`: a default import
+is `name: default`, a namespace import or `import x = require(...)` is `name: *`, and `name` left out takes any.
+`require('m')` of the global `require` is `name: default` of `m`. Renamed imports, namespace members, destructuring
+of a namespace or default import (`const { create } = axios`) and aliases (up to four in a row: a `const`, or a
+`let` or `var` declared once and never assigned again) are followed; a parameter, a local or
+a global with the same name does not match, and neither does the name in the import itself or a shorthand
+property's key. The module is compared as written, so `./db` and `./db.ts` differ. `src/custom/typescript/imports.rs`.
+
+`type: <class>`, `subtypeOf: <class>` and `annotated: <annotation>` (Java) use the type resolver the XPath rules
+use: `type` is PMD's `typeIsExactly`, `subtypeOf` is `typeIs` (the class, or one that extends or implements it),
+and `annotated` is `hasAnnotation`, all by fully qualified name (`java.util.Map$Entry` and `java.util.Map.Entry`
+both work). A class neither on the classpath nor in the sources resolves by its import.
+
+`type: <name>` and `subtypeOf: <name>` of a TypeScript rule (`src/custom/typescript/types.rs`) take the type's own
+name: a class or interface by its symbol's name, or a primitive (`string`, `number`, `bigint`, `boolean`, `symbol`,
+`any`, `unknown`, `never`, `void`, `null`, `undefined`, `object`). The node's type comes from the compiler's
+`getTypeAtLocation`, with `null` and `undefined` left out unless the name is one of them. A union matches when each
+member does, an intersection when one does; `subtypeOf` also walks base classes and interfaces (from the generic
+target of an instantiation) and type parameter constraints, and takes literal types under their primitive. A rule
+with either runs in the typed pass (`--compiler`, `--project`), one file after another against one compiler
+session, and not in the untyped pass; `Selection::has_typed` counts it, so the typed pass runs for custom rules
+alone. Without a compiler, each file such a rule targets gets a `!types` row. `check-rules --json` gives each rule's
+`types`. JavaScript rules refuse both.
+
+Each TypeScript rule is also given the identifier names (three letters or more) every match must contain: the
+plain identifiers of its patterns, through `all`, `ref` and relations, and only the names common to every `any`
+branch (`src/custom/typescript/words.rs`). One Aho-Corasick scan of the file's text turns off the rules whose words
+are not all there, and a file with no rule left skips the ESTree view. A file with a `\u` escape keeps every rule.
+
+With only custom rules selected, a file no custom rule of the typed pass covers is not read by that pass, so it
+gives no `!types` row.
+
+## What runs on the engine, per tool
+
+With `NITPICKER_ENGINE=off`, or with no engine binary for the platform, every tool runs as before. The Java steps
+also need a JDK with a `jmods` folder or a readable `lib/modules` for PMD, Error Prone and SpotBugs. Each row below assumes the engine is found.
+
+| Tool | On the engine | The tool still starts when | Why |
+| --- | --- | --- | --- |
+| PMD | XPath rules of every ruleset and the Java rules ported to Rust (`PORTED_RULES` in `languages/java/builds/rulesets/engine/pmd-rule-parts.mts`), vouched for a project's own rulesets | a rule is neither, a project rule uses what the engine does not vouch for, a ruleset fails to load, the engine fails or hands a rule back; with `UnnecessaryPmdSuppression` on, one rule left to PMD sends them all | PMD is skipped when every rule of the module runs on the engine |
+| CPD | the whole duplicate search (`cpd.xml`) | the engine fails or writes no report | none left |
+| Checkstyle | the bundled configuration with the guard checks | the project adds its own configuration, the engine fails, or for the files the engine cannot parse (only those files) | Checkstyle is skipped when the engine answers every file |
+| StructureMetrics | `structure.json` and `classes.json` | the engine fails or declines the module | none left |
+| Error Prone and NullAway | the checks in `languages/java/gradle/errorprone/engine-checks.json`, NullAway on main sources | a source set still has a check that may report in one of its files: a check the engine lacks or hands back, a check plugin other than NullAway; or the whole source set when an option, a processor setup or Lombok version is outside what the engine follows | no compile starts when no remaining check may report |
+| SpotBugs and FindSecBugs | the patterns of `ON_ENGINE` (`languages/java/builds/spotbugs/spotbugs-patterns.mts`); their detectors are omitted | always today: the detectors with patterns not yet ported stay; without the omissions when the engine fails or the module is outside its plan (Kotlin, processors, project SpotBugs settings) | detectors left to port; dropped detectors (see "SpotBugs patterns") are omitted too |
+| oxlint and ESLint (JS-plugin rules) | the rules of `ENGINE_PLUGIN_RULES` and, with simple settings, the testing-library rules; their findings are replayed | always: the native oxlint rules and the rules not ported run there | rules left to port |
+| typed lint (tsgolint) | typed rules on the engine, through TypeScript 7's compiler | for the rules and files the engine does not cover, and with no native `tsc` or `NITPICKER_TYPED_LINT_ENGINE=off` | rules left to port |
+| jdeps, forbiddenapis, the formatter, the effects tool, detekt, Kotlin PSI | nothing | always | not moved |
 
 ## In a Java run
 
@@ -46,7 +312,7 @@ The PMD step of a module (Gradle or Maven) resolves its rulesets the way PMD doe
 (`languages/java/builds/rulesets/engine/`): each rule whose class is `XPathRule` goes to the engine with the
 include and exclude patterns of the ruleset it runs in, and the rules PMD implements in Java go to PMD in
 generated rulesets. The engine reads the same source folders and class path file as PMD and the JDK PMD runs
-on (`NITPICKER_JDK`), and takes PMD's `--suppress-marker` from `NP_SUPPRESS_MARKER`. Its findings are written
+on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
@@ -56,7 +322,7 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
   pair or `@*`, or a `{0}` message on another node type; a regular expression using XPath-only syntax (`-[` subtraction, `\i` `\c`, `\p{Is…}`) or one the engine cannot read) gets one `_HandBack` row per file in its scope (message =
   the rule name, line 0) and no findings, so the caller runs it on PMD. Rules without `vouch` and ported rules
   behave as before. Regenerate the set with `NP_UPDATE_VOUCHED=1 cargo test --release --test pmd_vouched` after a
-  parity case changes; `NP_XPATH_VOUCHED_OUT=<file>` writes what one run's rules used. Parity compares file, rule,
+  parity case changes; `--debug xpath-vouched-out=<file>` writes what one run's rules used. Parity compares file, rule,
   line and column only; message text is not compared.
 - A file the grammar cannot read in full (`syntaxErrorFiles` in the report) goes back to PMD with the XPath
   rules that cover it, and the engine's findings in it are dropped. Grammar gaps in valid Java are masked before
@@ -73,38 +339,50 @@ as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the repor
 - The engine reads class declarations (supertypes, setter-like methods) from the whole compile class path, but
   SpotBugs only loads the entries it is given. `--spotbugs-classpath <file>` lists those entries; a class whose
   winning entry is not among them is hidden from the SpotBugs patterns (a source class of the same name replaces
-  it). Without the flag every entry is visible. So far the mutability reads (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`,
-  `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`) use that second view: a hidden type is not mutable and a superclass
-  walk stops at a hidden class. `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
+  it). Without the flag every entry is visible. Eight pattern families use that second view: mutability
+  (`EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `EI_EXPOSE_STATIC_REP2`, `MS_EXPOSE_REP`; a hidden type is not mutable and a
+  superclass walk stops at a hidden class), equals and method hiding, clone / iterator / map iterator / calendar,
+  comparator and serializable, null-return marks and annotation retention, casts and singletons, unread fields and
+  `NM_CLASS_NOT_EXCEPTION`, and the taint sink walk. The other families still read the whole compile class path
+  (#3032). `tests/spotbugs_visible.rs` compares the three ways to run (no flag, flag listing
   the library, empty flag) with SpotBugs rows kept in `tests/expected/spotbugs-visible.json`.
 - PMD runs every rule, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for the
-  platform, when the engine fails, or when the JDK has no `jmods` folder.
+  platform, when the engine fails, or when the JDK has neither a `jmods` folder nor a readable `lib/modules`.
 
 The Error Prone step of a module (Gradle or Maven) asks the engine first
-(`languages/java/builds/errorprone/`). For each source set it runs `--rules _ErrorProne` with the checks of
-`ENGINE_CHECKS` in `NP_EP_ONLY`: NullAway (main sources only, `NP_NULLAWAY_PACKAGES` set to the packages of the
-module's own classes, as the Error Prone run sets `AnnotatedPackages`) and the checks whose whole message the
-engine gives: `ArrayRecordComponent`, `EmptyCatch`, `EnumOrdinal`, `EscapedEntity`, `InconsistentOverloads`,
-`JavaUtilDate`, `SuppressWarningsWithoutExplanation`, `SystemOut` and `TypeParameterUnusedInFormals`. Those
-checks get `-Xep:<Check>:OFF` in the arguments file of the Error Prone run, and the engine's findings are
-written as `errorprone-engine.json` next to `errorprone.json`, in the same shape, and join it when the reports
-are read. The engine skips the checks a run did not select. A library class counts as checked by NullAway the way
-NullAway decides it: `@NullMarked` on the class, a class around it or its `package-info`, `@NullUnmarked` to
-switch it off again. The module path of a source set reaches the engine apart from the class path
-(`--module-path`): a module on it whose declaration carries `@NullMarked` makes NullAway check its packages,
-except a `@NullUnmarked` one, as NullAway decides it. A class file's nullness comes from its
-declaration annotations and from its type annotations (JSpecify's `@Nullable` is written that way): a mark on
-the type itself makes a field, a result or a parameter nullable, one on a variable arity parameter's elements
-lets each argument be null, and one on its array lets the array be null. A parameter list printed in a message
-shows the type annotations the way javac prints them.
+(`languages/java/builds/errorprone/`) and starts Error Prone only where a check the engine does not run may report;
+`docs/java-preset/error-prone-and-nullaway.md`, "When Error Prone starts", has the plans (none, narrowed, whole), the
+reasons a source set stays whole and where they are written. For each source set it runs `--rules _ErrorProne` with
+the checks of `ENGINE_CHECKS` (`languages/java/gradle/errorprone/engine-checks.json` and NullAway) in
+`--errorprone-only` (in a `--run` file), and asks `_MayReport` for the checks it leaves to Error Prone: a check with
+a precondition in `src/java/errorprone/may_report.rs` may report only in a file where it holds, any other check in
+every file. A file the engine cannot answer for exactly gets a `_HandBack` row for the check. NullAway runs on main
+sources only, with `--nullaway-packages` set to the packages of the module's own classes, as the Error Prone run sets
+`AnnotatedPackages`. Every source set, test sets too, gets `--checkreturnvalue-packages` set to the same packages of
+its own classes (for a test set they hold the main output), as the Error Prone run sets `CheckReturnValue:Packages`;
+without the flag the engine checks the packages of the sources it reads. The engine's findings are written as `errorprone-engine.json` next to `errorprone.json`, in the
+same shape, and join it when the reports are read. The engine skips the checks a run did not select. A library class
+counts as checked by NullAway the way NullAway decides it: `@NullMarked` on the class, a class around it or its
+`package-info`, `@NullUnmarked` to switch it off again. The module path of a source set reaches the engine apart from
+the class path (`--module-path`): a module on it whose declaration carries `@NullMarked` makes NullAway check its
+packages, except a `@NullUnmarked` one, as NullAway decides it. A class file's nullness comes from its declaration
+annotations and from its type annotations (JSpecify's `@Nullable` is written that way): a mark on the type itself
+makes a field, a result or a parameter nullable, one on a variable arity parameter's elements lets each argument be
+null, and one on its array lets the array be null. A parameter list printed in a message shows the type annotations
+the way javac prints them.
 
-- The other ported checks stay with Error Prone: it ends their messages with a `Did you mean ...?` sentence
-  made from its suggested fix, which the engine does not write yet.
-- `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `NP_EP_ONLY` names it, which the
+- `RequireExplicitNullMarking` (NullAway's, silent at its default suggestion level) runs on the engine only when `--errorprone-only` or `--rules` names it, which the
   Error Prone step does for a project that raises it to a warning; it reads `@NullMarked` on a source `module-info.java` too.
-- A source set stays with Error Prone as a whole when an annotation processor runs in its compile (Lombok and
-  generated sources change what the compiler sees), when the project passes Error Prone options other than
-  check levels, when the engine cannot read one of its files, or when the engine fails.
+- `JSpecifyUnrecognizedAnnotationLocation` (NullAway's, also silent at its default suggestion level) runs the same
+  way: it reports a JSpecify `@Nullable` or `@NonNull` where JSpecify gives it no meaning, reading the grammar's tree
+  the way javac builds it (an annotation before a type lands on the element of an array or the outermost qualifier of
+  a name; one in a declaration's modifiers stays with the declaration, read once per variable of `T a, b[];` with
+  that variable's brackets). A file goes back to Error Prone where the grammar does not show javac's tree: such an
+  annotation in brackets after a name (`String x @Nullable [];`), on a for-each `var`, or on a qualified variable
+  arity type with annotations before `...`. Its option `CheckLocalVariableRootType` keeps it on Error Prone.
+- Source sets that run annotation processors keep their checks on the engine when the processors only add files
+  (below, "Error Prone next to annotation processors that only add files") or run a compared Lombok version (below,
+  "Error Prone on code Lombok rewrote"); otherwise they stay whole on Error Prone, with the reason in the plan.
 - Test sources run with `--test-only`, Error Prone's `-XepCompilingTestOnlyCode`: the checks that return early
   on test-only code report nothing there, `NarrowCalculation` leaves out products, `UseCorrectAssertInTests`
   looks at every method and an ignored `boolean` result is fixed with `assertThat(...).isTrue()`.
@@ -113,6 +391,12 @@ shows the type annotations the way javac prints them.
   engine, and Error Prone keeps the checks of that source set.
 - A check the project switched off is not run. Findings in generated source folders are dropped, as the Error
   Prone run excludes those paths.
+- With `-XepDisableWarningsInGeneratedCode`, the step passes `--errorprone-quiet-generated` with the checks at error level
+  (`src/java/errorprone/generated.rs`). The engine then drops the other checks' findings inside a declaration that
+  carries an annotation named `Generated`, and in a whole file when a top-level type carries one, as Error Prone
+  does. An annotation whose `value` is an empty array does not count. A finding a check reports without its matched
+  node, at a place inside such a declaration, goes back to Error Prone, and so does a check under a `Generated` on a
+  member or variable that is not a known declaration annotation (a type-use one is not on the declaration).
 - `RedundantNullCheck` reports the `==` and `!=` null checks Error Prone flags (`src/java/errorprone/null_check_gate.rs`
   works out, per checked expression, whether it is non-null by language semantics, a non-null annotation or a JSpecify
   `@NullMarked` scope). A file goes back to Error Prone for it (a `_HandBack` row) when it holds a unicode escape or
@@ -120,6 +404,16 @@ shows the type annotations the way javac prints them.
   file, a record component, a pattern binding, a nullable annotation inside an array type, a `NullMarked` that is not
   JSpecify's, or overloads the resolver cannot tell apart. `Objects.requireNonNull` is flagged only with the check's
   `CheckRequireNonNull` option, which keeps the check on Error Prone for the project.
+- `UnsafeWildcard` reports the `? super` wildcards Error Prone flags whose lower bound does not fit inside the type
+  variable's bound (`src/java/errorprone/unsafe_wildcard*.rs`): written supertypes, uninitialised non-final fields,
+  explicit type arguments, `new` expressions, and `null` (bare, parenthesised or in a `?:`) flowing to a variable,
+  field, return, lambda result, cast or same-file parameter of such a type. The project index first names the members
+  and classes through which an unsafe wildcard can reach other files (`src/java/types/wildcard_names.rs`). A file goes
+  back to Error Prone (a `_HandBack` row) when a wildcard type is inferred there (a diamond, a generic call, a
+  switch of nulls) from code that mentions one of those names, when a reported type carries a type-use annotation,
+  for a parse error, for Lombok code that writes `super`, or when a unicode escape outside a string, character or
+  comment decodes to a `? super` wildcard or to one of those names (in a declaration that other files read, the whole
+  run goes back).
 - `NullArgumentForNonNullParameter` reports the definitely-null arguments Error Prone flags (`src/java/errorprone/null_argument.rs`):
   `null`, a `?:`, switch expression, cast, parenthesised or assigned form of it, `Optional.orNull()`,
   `Strings.emptyToNull`, or a value of type `Void`, passed to a primitive parameter, to `Optional.of` or
@@ -136,14 +430,11 @@ shows the type annotations the way javac prints them.
   same symbol (`x` and `this.x`), an enum or selector the engine cannot resolve, and the file go back too. The check's
   simplify rewrite is off unless the project sets an option, which keeps the check on Error Prone.
 - Error Prone runs every check, as before, when `NITPICKER_ENGINE=off`, when there is no engine binary for
-  the platform or when the JDK has no `jmods` folder. When Error Prone is skipped for a module, the engine's
-  findings for it are not reported either.
+  the platform or when the JDK has neither a `jmods` folder nor a readable `lib/modules`. When Error Prone is
+  skipped for a module, the engine's findings for it are not reported either.
 
-On 16 Gradle modules of Apache Kafka (clients, metadata, raft, server-common and smaller ones) the reports hold
-the same 17,557 findings either way, 3,025 of them from the engine. The step takes as long as before: Error
-Prone alone 185 s, the engine 19 s plus Error Prone without those checks 167 s, with the same peak memory
-(1.8 GB in the largest module), since the compile stays. The time goes down when a module needs no Error Prone
-run at all.
+Measured times with the engine on and off are in `docs/java-preset/error-prone-and-nullaway.md`, "When Error Prone
+starts".
 
 The duplicates step of a module (Gradle `nitpickerCpd`, Maven) runs `cpd --report <cpd.xml> <source dir>...`
 in place of PMD CPD (`src/java/cpd/`). It is CPD as nitpicker's `CpdReport.java` runs it, step for step: the
@@ -239,33 +530,156 @@ whole project. Class files are listed at start and read on first use.
 - `matchesSig` compares the parameter types after type arguments are filled in; a single-type import names a
   class even when its jar is missing; columns count UTF-16 units.
 
-## Spring architecture rules (not wired yet)
+## Spring architecture rules
 
-`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>` takes the
+`nitpicker-engine spring-arch <out.json> <main-dirs> <unit-test-dirs> [<other-test-dirs>] --classpath <file>
+[--roles <file>]` takes the
 arguments of `languages/java/gradle/archunit` `ArchRules` and writes the same `{root, violations}` JSON, from the class
-files alone and without a JVM. Nothing calls it yet: the Gradle and Maven steps still run ArchUnit.
+files alone and without a JVM. The Gradle and Maven steps run it when the engine binary is there
+(`languages/java/builds/spring-arch/spring-arch-engine.mts`, with the JDK that runs ArchRules as `--jdk`) and
+run ArchRules on ArchUnit only when the engine is off, cannot read that JDK, or fails; `spring-arch-engine-log.txt` in
+the module's report directory says which one ran. Directory lists are joined with the platform's path separator, and
+the `--classpath` file holds one entry per line.
 
-It ports the layout rules so far: root-package detection and `spring-layout`, `spring-feature-boundary` and
-`spring-shared-pure`. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
+It ports every ArchRules rule: root-package detection and `spring-layout`, `spring-feature-boundary` and
+`spring-shared-pure` (`layout.rs`); `spring-controller-repository`, `spring-controller-controller`,
+`spring-controller-entity`, `spring-service-web` and `spring-repository-service`, with the project's role markers from
+the `--roles` file of `role=name` lines (`layers.rs`); and the jMolecules rules `ddd-aggregate-reference`,
+`ddd-foreign-entity` and `ddd-value-object-reference` (`ddd.rs`); and `contract-infrastructure-type` (`contracts/`),
+which also runs without Spring; the test rules (`tests.rs`); and the request rules `spring-typed-request-field` and
+`spring-unmapped-exception` (`web/`). The request rules read method code the way ArchUnit records it through ASM
+(`web/bytecode/`, over the shared reader of `src/java/bytecode/`): try blocks with a catch, lambda bodies counted for the method that creates them, and the lines of
+directly thrown constructor calls. When one exception is reachable along two call paths of the same length, ArchUnit
+reports the path it meets first in hash-set order; the engine follows the code order. `spring-scope-capture`
+(`beans/`) finds a singleton bean that has a request, session, websocket, step or job scoped bean injected without a
+proxy; annotation elements include the defaults their type declares (`@RequestScope` proxies through `TARGET_CLASS`),
+as ArchUnit gives them. ArchUnit meets a class's annotations and constructors in hash-set order; the engine takes the
+class-file order, which only matters for a class with two scope annotations or several `@Autowired` constructors.
+`spring-request-state` (`state/`) follows request data (handler arguments, request objects, the request and
+security context holders) through each method with an ASM-style frame analysis over the shared reader
+(`interpreter.rs`, `flows.rs`), carries it across calls with per-method summaries settled over the call graph
+(`summaries.rs`), and reports the singleton, enum, Kotlin `object` or static fields it ends up in. Library receivers
+(maps, collections, atomic references, builders, request types) are recognised through the type index where ArchRules
+loads the class from its class path. A type whose superclasses and interfaces do not all resolve on the class path is
+unknown to both, as `Class.forName` fails on it (`state/Unloadable.java` in the fixture extends classes left off every
+class path). One difference, not seen on the fixtures, the adapter projects or the library jars compared: ArchUnit
+meets the run's classes in hash order and the engine in name order, which can change what a recursive call cycle
+returns to the method that enters it first. Other load failures are not modelled: a class the JVM rejects for another reason
+(`IncompatibleClassChangeError` from mismatched library versions, `IllegalAccessError` from a superclass it cannot
+see) still counts on the engine. One ArchRules defect is left out on purpose: a default-package project class named
+like one of ArchRules' own default-package classes (`Flow`, `Library`, ...) loads as that rule class on ArchRules'
+class path, so ArchRules misses its collection or request supertypes; the engine reads the project class
+(`ShadowedHolder` in the fixture, `KNOWN_DIFFERENCES` in `tests/spring_arch.rs`).
+A `--roles` file that cannot be read fails the run, as it fails ArchRules. `types/compiled.rs` gives each class its enclosing class, source file, Kotlin kind and the
 classes it depends on, listed as ArchUnit's `getDirectDependenciesFromSelf` lists them: a cast or an array creation is
 no dependency, an array of a class is one in every dimension, and a catch type, a method reference and an enum or
 class value in an annotation are. Library lookups (meta-annotations, supertypes) go through the type index over the
-main directories and the class path; `usesSpring` means it holds `ApplicationContext`.
+main directories, the class path and the JDK's `jmods`; `usesSpring` means it holds `ApplicationContext`. The layer and jMolecules rules
+read a class-path class from its class file when a rule first asks (`world.rs`), with the generic field, method and
+supertype signatures ArchUnit models (`signature.rs`); a class the class path lacks has only its name, as ArchUnit's
+stub classes have.
 
 `tests/spring_arch.rs` compares the ported rows with `tests/expected/spring-arch.json`, which the real ArchRules wrote
 for the class files in `tests/fixtures/spring-arch-classes` (sources: `tests/fixtures/spring-arch`).
 `parity/spring-arch/archrules-expected.py <archunit+asm class path> <out> [<classes dir>]` compiles the fixture and the
-rules and writes both, so the class files and the rows come from one compile.
+rules and writes both, so the class files and the rows come from one compile; it also writes
+`tests/expected/spring-arch-no-spring.json`, ArchRules' rows for the same classes without the stubs (no Spring).
 
 Known difference, left to the later slices: ArchUnit also counts the classes an annotation type's own default values
 name; the engine reads only what the annotated class file writes.
 
+## Class files with method bodies (`src/java/bytecode/`)
+
+The effects analysis and the Spring request-state rule read compiled code through ASM's tree API and its frame
+analyser (issue #2429, #2428). `src/java/bytecode/` gives the engine the same view without a JVM. The Spring request
+rules (`spring_arch/web/bytecode/`) read method code through it; it is the base the other ports build on.
+
+- `class.rs`, `annotations.rs`, `pool.rs`: `ClassFile::read(bytes, options)` is `new ClassReader(bytes).accept(node,
+  flags)`: header, `SourceFile`, `SourceDebugExtension`, `InnerClasses`, `EnclosingMethod`, fields and methods with
+  access (ASM's pseudo flags for `Deprecated`, `Synthetic` and `Record` included), descriptor, generic signature,
+  `MethodParameters`, and visible and invisible annotations with every element value. `Options` are ASM's
+  `SKIP_CODE`, `SKIP_DEBUG` and `SKIP_FRAMES`. An error means ASM throws for the file.
+- `code/`: a method body as `MethodNode.instructions`: instructions with resolved operands (short forms such as
+  `iload_0`, `ldc_w`, `goto_w` and `wide` folded as ASM folds them), and label, line-number and frame nodes where
+  `ClassReader.readCode` puts them. A node's index is ASM's `InsnList.indexOf`; jump and switch targets, exception
+  ranges and local-variable ranges are node indices.
+- `analysis/`: ASM's `Analyzer` and `Frame`, generic over an `Interpreter` trait with ASM's operations.
+  `source::SourceInterpreter` (which instructions produced each value) and `basic::BasicInterpreter` (the kind of
+  each value) are ports of ASM's; a rule brings its own by implementing the trait, as the unit test's constant
+  folder does.
+
+Where labels come from decides the indices, so the reader copies ASM's sources of labels exactly: jump and switch
+targets, exception ranges, line entries, local-variable ranges, the ranges of type annotations on local variables,
+the offset of every stack map frame (read one frame ahead, so a first frame at offset 0 gets no label), and every
+byte 8 in the stack map table that is followed by the offset of a `new` instruction (ASM's shortcut for
+uninitialised types, false positives included).
+
+Methods with `jsr` and `ret` (class files older than Java 6) are analysed as ASM's `Analyzer` analyses them
+(`analysis/subroutine.rs`): each node belongs to the subroutine first found to reach it, a subroutine records the
+locals it uses and the `jsr` nodes that call it, and a `ret` merges into the node after each caller, with the
+caller's values in the locals the subroutine leaves alone.
+
+Known differences from ASM, none of which a compiler produces today:
+
+- A jump or exception range that points inside an instruction makes the class unreadable; ASM returns a label node
+  that is in no list. A variable range that does so reads as `code::NOT_IN_LIST`, ASM's index -1.
+- An unpaired surrogate in a string reads as U+FFFD.
+- Opcodes above 201, which only ASM's writer uses between two of its passes, make the class unreadable.
+- A `Code` attribute whose code is longer than the attribute itself is unreadable, so that the work stays in step
+  with the size of the file. ASM reads on into the bytes that follow.
+- Dynamic constants nested more than 16 deep are unreadable. Each one is built once, as in ASM.
+- Names and descriptors are not validated. A missing name (pool index 0) is unreadable here and `null` in ASM. A
+  descriptor that is no type, a class constant with an empty name, an index to a pool entry of the wrong kind, a
+  `StackMap` attribute before a `StackMapTable`, a `tableswitch` whose size overflows an `int` and a number
+  element of an annotation that points at a string are taken differently on the two sides: one reads the class or
+  analyses the method where the other refuses (#3204).
+
+### Same nodes and frames as ASM
+
+`nitpicker-engine bytecode-dump [--digest] [--stats] [--interpreter source|basic|none] [--skip-frames] [--only
+<text>] <jar, folder or class file>...` prints, per class, everything the reader decodes and, per method, every
+node (index, line, opcode and operands) and the frame before every node (for each local and stack slot its size and
+the node indices of its producers, or its kind with `basic`). `parity/bytecode/Dump.java` prints the same text from
+ASM 9.9, and `parity/bytecode/compare.sh <folder with the ASM jars> <engine binary> <inputs>...` runs both and
+shows the first difference. `--digest` prints one SHA-256 per class, `--stats` only totals.
+
+Equal text, with both interpreters and with `--skip-frames`, on:
+
+| Input | Classes |
+| --- | --- |
+| `kafka-clients` 4.1.0 | 3,976 |
+| `kotlin-stdlib` 2.2.20 | 974 |
+| `commons-lang3` 3.12.0 (compiled for Java 8) | 345 |
+| `java.base` of JDK 21 | 7,616 |
+| the effects fixture projects, built with Gradle (`effects-project`, `effects-kotlin-project`, `kotlin-fan-out-project`, `kotlin-reactive-fan-out-project`) and `effects-samples` compiled with `javac -g` | 379 |
+| every jar those builds download (Spring, Hibernate, Reactor, the Kotlin compiler and more) | 88,443 |
+| the jars of a Gradle 8.14.3 distribution (all but 11 classes, #3433) | 82,496 |
+| `tests/fixtures/spring-arch-classes` and the other class files under `tests/fixtures` | 307 |
+
+Until #3225 the methods with `jsr`/`ret` (39 in the downloaded jars, 65 in the Gradle distribution) were refused on
+both sides of that comparison. Both sides now analyse them: on the Gradle 8.14.3 jars the 62 classes with such
+methods give equal text with both interpreters. 11 other classes there differ in a line entry of 0 (#3433).
+
+`tests/bytecode.rs` keeps that true for `tests/fixtures/bytecode/classes` (javac output with every instruction
+family, annotations of every element kind, lambdas, switches, `finally`, type annotations on locals; plus classes
+ASM wrote with `jsr` (one subroutine called twice, nested subroutines with a long local, `finally` around a throw, a
+switch inside a subroutine), a dynamic constant, wide instructions, every stack shuffle and code the analysis
+rejects). The
+spring-arch fixture classes change with their own tests, so no ASM output is kept for them: the test checks that
+every one is read and analysed. A unit test damages four of those class files byte by byte and cuts them at
+every length: the result is an error or a class, never a panic. `tests_hostile.rs` builds class files by hand for
+the cases above that have a rule: overlapping `Code` attributes, a dynamic constant used many times, a variable
+range that ends inside an instruction and versions with the top bit set.
+
+Decoding all of `kafka-clients` and analysing its 50,978 method bodies (1,535,697 nodes) with the source
+interpreter takes 0.43 s wall and 1.2 s CPU on 4 cores, 49 MB peak (`bytecode-dump --stats`).
+
 ## Not done yet
 
 - `tests/rules/all.json` is generated but checked in; a Java run builds its rule list from the rulesets.
-- The rules PMD implements in Java (#2031) still run in PMD. A Java run does not start the engine's Error
-  Prone, NullAway and SpotBugs checks yet.
-- The JDK classes are read from `jmods`; a JDK without that folder leaves all rules to PMD.
+- The JDK classes are read from `jmods`, or from `lib/modules` when a JDK has no `jmods` (the class files there are
+  the same bytes, besides a few that jlink writes). The engine exits with an error when `lib/modules` holds compressed
+  class files, and the tools run everything.
 - A type question that needs more than 20,000 resolution steps is answered "unknown" (29 on Elasticsearch).
 
 ## TypeScript structure and reuse facts
@@ -273,16 +687,50 @@ name; the engine reads only what the annotated class file writes.
 The TypeScript structure analyzer asks the engine for the function and class metrics (`typescript-structure`) and
 for the definitions, imports, exports and near-duplicate units the reuse rules read (`typescript-reuse`). Imported
 names in the units keep their module specifier; nitpicker resolves them to modules afterwards. A file the engine
-cannot read the way the TypeScript compiler does is marked `unparsed`, and nitpicker reads that file, and any file
+cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
+
+## Rust
+
+`src/rust/` reads `.rs` files with tree-sitter-rust (MIT) for what clippy does not do; type-aware Rust checks stay
+with clippy. A walk of folders leaves out `target`, `node_modules` and hidden folders.
+
+- `rust <folders> | --files <list>`: the findings report of the custom Rust rules (above), each function's metrics
+  (`functions`) and, with `--duplicates <tokens>`, the token-window duplicates of the Java run: imports, attributes
+  and comments are left out, and names count by their text, so renamed copies are the near-duplicate rules' job.
+  A file the grammar cannot read is handed back as `unparsed`.
+- `rust-structure`: per `fn` (free functions, methods of `impl` and `trait` blocks, a `fn` inside another named
+  `outer::inner`, modules and the `impl`'s type in front: `inner::Cache::get`): lines, parameters (`self`
+  included), statements (the items of every block), control nesting (`if`, `match`, loops; `else if` stays at its
+  `if`'s depth), cyclomatic complexity (one per branch, loop, `&&`/`||`, match arm past the first and guard) and
+  cognitive complexity as SonarSource defines it (closures add nesting, `else if` and `else` add one, a sequence
+  of one logical operator adds one, a labelled `break` or `continue` adds one). A closure counts in its function.
+  Branches inside the arguments of a macro called with `(..)` or `[..]` count when the arguments read as
+  expressions (`assert!(a && b)`), and a `let .. else` is a branch. `test` is set inside `#[cfg(test)]` modules
+  and files (`#![cfg(test)]`), under conditions that need `test` (`cfg(all(test, ..))`), on `#[test]` and
+  `#[<runtime>::test]` functions, and, in `rust-structure`, in the files of a module that a `#[cfg(test)] mod
+  name;` (or one with `#[path]`) declares at the top of a listed file; a declaration inside an inline `mod { }`,
+  or in a file not listed, is not followed. Functions in a `const` initializer or inside an item macro
+  (`cfg_if! { .. }`) are not reported, and a file the grammar cannot read (Rust 2024's `unsafe extern` blocks
+  with `safe fn` among them, with the grammar of tree-sitter-rust 0.24) is unparsed.
+  `tests/fixtures/rust/expected-structure.json` holds the hand-checked answers.
+- `rust-reuse`: one JSON line per file with `nearDuplicateUnits` shaped like the TypeScript units (`function`,
+  `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
+  `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
+  children; a block's last expression is a `return` in a function body.
+
+On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
+--duplicates 100` about 1.7 s (release build, 4 cores).
 
 ## TypeScript checks that need types
 
 The engine has no TypeScript type system. A check that needs types reads the tree the TypeScript compiler's
 API server (`tsc --api`, TypeScript 7) parsed and asks that server over a pipe: symbols, types, signatures and
 type text, by node, alone or in batches (`src/typescript/types/`). All checks of a run share one server and
-one loaded project.
+one loaded project. `--compiler` takes TypeScript 7's `tsc` or tsrs, a Rust port of it: the engine only talks to
+the TypeScript version its tables were generated from (`src/typescript/types/compiler.rs`), and reads tsrs's
+`Version 7.1.1-rc (tsrs ...)` line as the TypeScript version it pins.
 
 ```
 nitpicker-engine typescript-typed --compiler <tsc of TypeScript 7> --project <tsconfig.json> --checks <name,name>
@@ -350,14 +798,75 @@ members or properties in the type text, or in the escaping of names that start w
 (0.08%) differ in substance (index-signature symbols, the declaration node of a property assigned onto a
 function, standard library versions).
 
+## The solver (`src/solver/`)
+
+`nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript
+check puts that question to Z3 (`shared/logic/decide.mts`); the engine answers it with its own solver, so no
+foreign solver has to be built for, or shipped with, the five engine targets. No check calls it yet: the rule
+moves to the engine in a later change.
+
+`solver::facts::solve_facts(conditions, query)` is `solveFacts`: the truth table of
+`shared/logic/propositional.mts` first (`table.rs`), then `solver::decide` when values matter. `decide` gives
+"true", "false", "open" or "unreachable", and works in four steps:
+
+1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
+   `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
+   whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
+   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are not read yet.
+2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
+   inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
+3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
+   assigned first, and a branch stops as soon as its numbers cannot be met.
+4. `theory/` decides whether numbers exist for the assigned facts, with fractions of big integers, so nothing
+   rounds or overflows. Equalities are solved first, between whole numbers the way Euclid finds a common
+   divisor (`equalities.rs`); the bounds that are left go to the simplex method, strict bounds as an infinitely
+   small step (`simplex.rs`); whole numbers are sharpened to the nearest whole bound and split when the answer
+   is a fraction, and "not equal" facts are split to one side (`split.rs`, `integers.rs`).
+
+A product of two unknowns is only known through rules the search adds when the numbers it found break it
+(`formula/products.rs`): the sign of the product, the planes through the found point it must lie above or
+below, and, for a whole factor, that the product is that many times the other factor.
+
+"true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
+as when Z3 runs out of its resource limit.
+
+### Compared with Z3
+
+`cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
+and 960 random ones (`parity/solver/expected.mts <profile> <seed> <count> <out>` wrote them with the
+JavaScript solver's answers; seed 2026, a quarter of the open answers kept). Each line also checks the truth
+table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` adds more files to the replay.
+
+| Questions | Count | Different |
+| --- | --- | --- |
+| The rule's tests | 58 | 0 |
+| What the rule asks on Grafana `public/app`, novu `apps/api` and twenty `packages/twenty-server` | 6,029 | 0 |
+| Random: real numbers, mixed, many conditions (profiles `real`, `mixed`, `many`; seed 7) | 10,000 | 0 |
+| Random: whole-number sums (`whole`, seed 7) | 4,000 | 1 |
+| Random: one product of two unknowns per question (`product`, seed 7) | 4,000 | 0 |
+| Random: several nested products per question (`products`, seed 2026) | 3,000 | 44 |
+
+The answers differ in three kinds of question, and none of the three projects asks any of them.
+
+- Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
+  Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
+  question, four to six seconds, and leaves it open. The engine reports such a condition and says nothing
+  when the facts before it cannot hold together. `two_sizes_that_differ_are_at_least_one_apart` pins this.
+- Nine or more `? :` choices inside one comparison. The engine reads a comparison once for every way its
+  choices can fall and stops at 256 ways, leaving the question open; Z3 still answers.
+- Several products of unknowns. All 44 are questions Z3 proves and the engine leaves open: products of three
+  and four unknowns, or a product whose factors an equality ties together. Z3 is not steady on such questions
+  either: it answered one of them differently in two calls in a row, and gave up on another after 31 seconds
+  that the engine proves from its sums alone.
+
 ## Error Prone checks
 
 `--rules _ErrorProne` runs checks written after Error Prone 2.50.0 (`src/java/errorprone/`): `OperatorPrecedence`,
 `UngroupedOverloads`, `MissingBraces`, `EmptyCatch`, `NonFinalStaticField`, `ThrowSpecificExceptions`, `SystemOut`,
 `JavaUtilDate`, `StringCaseLocaleUsage`, `MissingOverride`, `ReferenceEquality`, `PrivateConstructorForUtilityClass`
 and `InconsistentOverloads`, and the ones added since: `parity/errorprone/ported.json` lists every check. A finding carries the check, the line and column javac reports for it, and the
-message; `@SuppressWarnings` with the check name or `all` hides it. `NP_EP_ONLY=<check>` runs one check.
-`NP_EP_PROFILE=1` times every check on every node and prints the checks by total time (CPU of all threads) to stderr when the run ends.
+message; `@SuppressWarnings` with the check name or `all` hides it. `--rules <check>` runs one check.
+`--debug errorprone-profile` times every check on every node and prints the checks by total time (CPU of all threads) to stderr when the run ends.
 
 `tests/expected/errorprone.json` holds what Error Prone reported for `tests/fixtures/errorprone`. For a real
 project, `parity/errorprone/ErrorProneRun.java` compiles a source list with Error Prone and writes its findings
@@ -368,20 +877,34 @@ project, since nitpicker turns the check off in Error Prone when the annotation 
 carry their own copy of the three annotations the check reads; to run Error Prone on them, put an entry whose
 path contains `error_prone_annotations` on the class path so `ErrorProneRun` leaves the check on.
 
-`ReferenceEquality` reports where its suggested fix needs no nullness dataflow: the left side (after a constant moves to
-the front) is a literal, `this`, a `new`, an array, a string concatenation, a boxing `valueOf`, a `static final` field of
-the file with a non-null initializer, or a local or parameter never reassigned that its initializer, a null test around it,
-an earlier dereference or a `requireNonNull` call proves non-null. Error Prone then offers `a.equals(b)` alone. Any other
-left side (a field, a call, a reassigned variable, a use inside a lambda or an assertion) is a `_HandBack` row and no row
-from the engine, since Error Prone adds `Objects.equals(a, b)` there by a dataflow `nullness.rs` does not reproduce.
-A unicode escape that changes how javac reads the file, or a syntax error, hands the file back too.
+`ReferenceEquality`, `BoxedPrimitiveEquality`, `MemorySegmentReferenceEquality`, `OptionalEquality`, `BadInstanceof` and
+`EqualsBrokenForNull` read Error Prone's nullness dataflow (the non-trusting `NullnessAnalysis` of Error Prone 2.50.0,
+on the Checker Framework's flow graph). `errorprone/flow_nullness/` ports it: the lattice, access paths (locals by
+declaration, field chains through `this`, a type name or a local), the transfer rules (null tests, `instanceof`,
+dereferences, unboxing, `+` on text, `requireNonNull` and the other tables, `equals`, field initializers of the file,
+annotations, AutoValue accessors), the graph Error Prone builds (`assert` both on and off, `switch` guards, an exhaustive
+`switch` that never falls out, exceptional edges with the store before the step) and the lub over every node a tree maps
+to. Each answer is sure or unsure; a check that needs an unsure answer (or one the graph has no node for) hands the file
+back. A call whose declared result is a type variable is answered the way Error Prone's `NullnessQualifierInference`
+answers it: when its constraint graph stays empty (the callee, its type variable bounds, the arguments tied to the
+result, the receiver and the place the result goes carry no nullness annotation and no literal, `null`, `new` or `this`
+that would add a fact) the assumed nullness stands and the answer is sure. A `?:` is typed the way javac types it
+(primitive when both arms are numeric or boolean, boxed otherwise) before unboxing is decided. Unsure: a generic result
+whose inference may hold a fact, a type-use annotation on the result or a type parameter bound of a class-file method
+(javac reads those from class files depending on the JDK), a `?:` whose type the engine cannot tell, a method with a
+`try`-with-resources that has `catch` or `finally`, and a path the engine cannot name.
+`--debug nullness=<file>` writes the engine's answer for every expression (path, line, start byte, end byte, kind, answer)
+to compare with a javac plugin that prints Error Prone's. On Error Prone's own `check_api` and `core` sources,
+commons-lang3, Guava and jackson-databind, 399,224 answers were sure and 10,585 unsure; 76 sure answers differ from
+Error Prone (a type-pattern `switch` selector after the switch, polymorphic-signature calls and a few others, #3487). A
+unicode escape that changes how javac reads the file, or a syntax error, hands `ReferenceEquality` back too.
 
-`BadInstanceof` runs under `--rules _ErrorProne`, but a Java run leaves it to Error Prone: its message depends on Error
-Prone's nullness dataflow, which `nullness.rs` and `flow_nullness.rs` only approximate. It moves once that dataflow exists.
-
-`IncompatibleArgumentType` hands a file back to Error Prone where `@CompatibleWith` names a type parameter of the called
-method that a parameter type mentions (it needs inference), or a type parameter of a class that encloses an inner class
-(it needs the type of the outer instance).
+`IncompatibleArgumentType` infers a type parameter of the called method that `@CompatibleWith` names when the call
+gives it explicitly, or when every parameter that mentions it is the bare type variable and the arguments there have
+one same standalone type (`null` adds nothing). It hands the file back to Error Prone for other inferences (a nested
+mention, varargs, a result or `throws` clause alone, arguments of different types, a generic call or lambda as the
+argument, a call inside a class or method that declares type parameters, an annotation inherited from a generic
+super method) and for a type parameter of a class that encloses an inner class (it needs the type of the outer instance).
 
 The checks are ports of Error Prone's (Apache-2.0, see `NOTICE` at the root of the repository). The doc comment
 parser under them (`doc.rs`, `docparse.rs`, `doctags.rs`, `docref.rs`) is written from the Documentation Comment
@@ -414,10 +937,10 @@ it was measured.
 Most annotation processors (AutoValue, MapStruct, Dagger, Immutables, JMH, metamodel generators) only write new
 files, so a source set that runs them keeps its checks on the engine. The Java run lists the sources the build's
 processors wrote (`--processor-output=` in the arguments file) after the source set's own and sets
-`NP_EP_CONTEXT_ROOTS` to their folders: the engine types code against them and reports nothing there. Error Prone
+`--errorprone-context-roots` to their folders: the engine types code against them and reports nothing there. Error Prone
 checks such as `AutoValueConstructorOrderChecker` need them, since class files keep no parameter names.
 
-With `NP_EP_AUDIT_CLASSES` (the build's class folders), the engine compares every class of the source, local and
+With `--errorprone-audit-classes` (the build's class folders), the engine compares every class of the source, local and
 anonymous ones by javac's numbering (`Outer$1`, `Outer$1Local`), with its class file
 (`src/java/errorprone/processor_audit.rs`): fields by name and `static`, methods by name, parameter count and
 `static`, constructors by count and member classes by name, leaving out what javac adds itself (synthetic and bridge
@@ -460,8 +983,15 @@ known differences, which the engine never reports: nobody can fix them, and chec
 file get past the `@SuppressWarnings("all")` Lombok puts on what it writes (the maintainers decided this in #2585).
 A finding is inside generated code when only trees a plain parse of the file does not give sit at its position
 (`parity/errorprone/ErrorProneRun.java` marks it `generated`; `shared` when a written tree has its preferred
-position there too, which the comparison keeps). Lombok places what it writes at the annotation that asks for
-it, so a finding on a written Lombok annotation itself (none in the corpus) counts as generated. The kinds; the
+position there too, which the comparison keeps). Lombok places what it writes at the annotation or field that asks
+for it, so while Error Prone checks a file, the runner gives each member Lombok added and marked
+(`@lombok.Generated` or `@SuppressWarnings("all")`) a position of its own, a whitespace offset, and puts the member's
+own position back afterwards: a finding on such a member is inside generated code even where it shares a position
+with a written field, and NullAway's findings on it stay at the member's own position (#2819). The member's start
+stays where it was and counts as generated (Error Prone reports a copied doc comment there), and trees inside a
+member marked `@SuppressWarnings("all")` do not count. Both runners share this code
+(`ErrorProneReport.recordGenerated`); a finding on a written Lombok annotation at a generated member's start (none in
+the corpus) still counts as generated. The kinds; the
 first three are in `tests/fixtures/errorprone-lombok` (`tests/errorprone_lombok.rs`), the others were seen only in
 the corpus below:
 
@@ -485,8 +1015,8 @@ generated code keeps the class around it from being static, as in Error Prone. `
 comes with its class files. Without class files these differences stay (#2583).
 
 Lombok also rewrites code the programmer wrote, and Error Prone checks the rewritten statements. The engine models
-three of these rewrites (#2723); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error Prone's
-rows for them:
+these rewrites (#2723, #2934, #2935, #2936); `tests/fixtures/errorprone-lombok-modelled` (with its class files) has Error
+Prone's rows for them:
 
 - Doc comments on fields Lombok writes a getter, setter, wither or builder setter from
   (`src/java/errorprone/lombok_javadoc.rs`). Lombok copies the comment to the accessor and strips the field's own:
@@ -494,11 +1024,32 @@ rows for them:
   the accessor took its text from a section; the new comment reports every position at the start of the field. Which
   accessors Lombok wrote comes from the class files (methods marked `@lombok.Generated`), so one it skipped because
   the class already has it changes nothing.
-- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type, after
-  a `this(...)` or `super(...)` call, unless the leading statements already check it (`lombok_nonnull.rs`):
-  `AlreadyChecked` then knows the parameter is not null in the rest of the method.
+- The null check `@NonNull` writes at the start of a method for each annotated parameter of a reference type (varargs
+  included), after a `this(...)` or `super(...)` call, unless the leading statements already check it
+  (`lombok_nonnull.rs`): `AlreadyChecked` then knows the parameter is not null in the rest of the method. With
+  `lombok.nonNull.exceptionType` set to `JDK`, `Guava` or `Assertion` the check is a call or an `assert`, which
+  `AlreadyChecked` does not take as a check, so nothing changes. On a record component the check goes into the
+  canonical constructor Lombok writes with `@SuppressWarnings("all")`, which `InconsistentOverloads` then skips.
+- `val` with modifiers or annotations: Lombok adds a `@val` annotation after the modifiers, written where the type
+  was, so `AnnotationPosition` reports it after `final` (`annotated.rs`). Error Prone crashes in `AnnotationPosition`
+  on a `val` without modifiers, so a Java run switches the check off for that compile (`_Crash` rows, #3210).
 - The initializer `@Builder.Default` moves into a static method Lombok writes with `@SuppressWarnings("all")`:
   nothing inside it is reported.
+- `@SneakyThrows` puts the body (after a `this(...)` or `super(...)` call) in a `try` with a `catch` per listed
+  exception that throws `Lombok.sneakyThrow($ex)` (`lombok_wrapping.rs`): what the body throws, as
+  `CheckedExceptionNotThrown` and `InterruptedExceptionSwallowed` count it, loses what the catches take and gains a
+  `RuntimeException`. Findings on the generated `catch` sit at the annotation, inside generated code. The first
+  listed `catch` takes an `AssertionError` when it is `Throwable`, `Error` or `AssertionError`, so
+  `AssertionFailureIgnored` reports JUnit assertions in the body, and `ReturnValueIgnored` counts a call before
+  `fail()` as tested for an exception. Error Prone crashes building the fix for a `fail()` that ends such a body
+  (`_Crash` row).
+- `@Cleanup` puts the rest of the block in a `try` whose `finally` calls `close` (or the named method) on the
+  variable: what that method throws counts as thrown for `CheckedExceptionNotThrown`, a stream closed that way is
+  not reported by `StreamResourceLeak`, and `LockNotBeforeTry` sees the statements after the declaration as a block
+  of their own inside that `try`.
+- `@Synchronized` and `@Locked` (`.Read`, `.Write`) wrap the body in a `synchronized` block or lock calls on a field
+  (`src/java/types/lombok_locks.rs`): the type index gets the `$lock` or `$LOCK` field Lombok adds when the class
+  has none, and `GuardedBy` holds that lock in the body.
 
 Two `lombok.config` keys decide these, read as Lombok reads them from the source file's folder upwards
 (`lombok_config.rs`): `lombok.nonNull.exceptionType` (only the throwing kinds are modelled) and
@@ -506,17 +1057,16 @@ Two `lombok.config` keys decide these, read as Lombok reads them from the source
 `_LombokRewrite` row whose message names the feature (`src/java/errorprone/lombok_rewrites.rs`), so a run can leave
 that file to Error Prone instead of guessing (#2584):
 
-- `SneakyThrows`, `Cleanup`, `Synchronized`, `Locked`: the body or the rest of the block wrapped in a
-  try/catch, a try/finally, a synchronized block or lock calls.
-- `NonNull` on a record component, in a type-use position (`String @NonNull []`), on a varargs parameter that gets
-  a check, or with `exceptionType` set to `JDK`, `Guava` or `Assertion`: Error Prone reports on the check Lombok
-  writes at the annotation's position there.
+- `NonNull` in a type-use position (`String @NonNull []`), or on a component of a record that writes its canonical
+  constructor: Error Prone keeps findings on the check Lombok writes there, at the position of the written annotation
+  (#2819). Also any `NonNull` in a file that writes the class of the configured `JDK` or `Guava` check by its full
+  name: Error Prone's `UnnecessarilyFullyQualified` fix then rewrites the generated calls too.
 - `ExtensionMethod` and `Helper`: calls rewritten to static calls or to a helper instance.
 - `Getter(lazy)`: the field's initializer moved into a generated method.
 - `Builder.Default` where the move is not modelled: a static field, several declarators, no `@Builder` or
   `@SuperBuilder` on the class, or `lombok.addSuppressWarnings = false`.
 - `onX`: an `onMethod`, `onParam` or `onConstructor` argument, which Lombok takes off the annotation.
-- `val`: a `val` or Lombok `var` local with modifiers or annotations, after which Lombok adds a `@val` annotation.
+- `var`: a Lombok `var` local with modifiers or annotations (Java 10 and later read `var` as Java's own).
 - `Javadoc`: a documented field that gets accessors when the engine cannot tell which: no class files, several
   declarators, accessor names a configured prefix changed, or clean-ups whose result depends on their order. Static
   fields, and fields Lombok's class-level annotations skip, are left alone: names starting with `$`, final fields for
@@ -524,24 +1074,45 @@ that file to Error Prone instead of guessing (#2584):
 
 `tests/fixtures/errorprone-lombok-rewrites` uses each of them, also through on-demand and static imports.
 
+Some Error Prone checks crash on code Lombok writes, and a Java run then turns the check off and compiles the whole
+source set again, so the check reports nothing anywhere in that set (#3210). With `--lombok` the engine lists such a
+file with a `_Crash` row whose message names the checks (`src/java/errorprone/lombok_crashes.rs`); a run sends the file
+to Error Prone with those checks, where they crash the same way and the crash is reported as in a run without the
+engine, and drops the engine's findings of those checks in the whole source set. Measured with Error Prone 2.50.0
+and Lombok 1.18.30 to 1.18.46:
+
+- `AnnotationPosition` on a `val` local (also a `for` variable or a resource) written without a modifier or annotation.
+- `StringConcatToTextBlock`, from Java 15 on, on the message of a null check Lombok writes for `@NonNull`: a parameter
+  of a written method or constructor (any `lombok.nonNull.exceptionType`), a component of a record that writes its
+  canonical constructor, and under `lombok.addSuppressWarnings = false` any `@NonNull` field or record component
+  (that pass has the check off).
+- `UnnecessarilyFullyQualified` on `@lombok.Builder` written with its package, on a class, constructor or method.
+
+`tests/fixtures/errorprone-lombok-crashes` holds each case and the forms that do not crash.
+
 `parity/errorprone/lombok/corpus.sh <work folder> <Lombok version>...` compares the engine with Error Prone on
 Lombok's own transformation test sources (`test/transform/resource/before`, fetched with the release, not kept
 here): each file compiled alone with javac 21, its `//CONF:` lines as a `lombok.config` (its `//version`
 lines are not followed: a file that does not compile on 21 is counted as such), Lombok on the processor
 path, the libraries of Lombok's own tests and its stubs on the class path, and Error Prone with the preset's
-`checks.json` (NullAway off). A check that crashes is switched off and the file compiled again, as Java runs do;
-the engine's findings of that check are then not compared in that file. Files with a `_LombokRewrite` row are
-counted per feature and not compared, since a run leaves them to Error Prone.
+`checks.json` (NullAway off; `NULLAWAY=1` runs it too, with each file without a package statement moved into package
+`corpus` on its first line so NullAway checks it). A check that crashes is switched off and the file compiled
+again, as Java runs do; the engine's findings of that check are then not compared in that file. Files with a
+`_LombokRewrite` row are counted per feature and not compared, since a run leaves them to Error Prone.
 It prints a table per version: files compared, findings the same, only from Error Prone, only from the engine,
 with another sentence, and inside generated code; `ONLY=<file pattern>` runs part of the files. Real runs read the
 Lombok version from the `Lombok-Version` line of the jar's manifest and keep a source set on Error Prone with
 the reason in the log when the version is outside the range compared (`TESTED_LOMBOK` in
-`languages/java/builds/errorprone/engine-arguments.mts`). A Java run moves a Lombok source set's checks to the
+`languages/java/builds/spotbugs/processors/processor-whole.mts`). A Java run moves a Lombok source set's checks to the
 engine when its Lombok version is in that range, Lombok is the only processor that changes code (processors that only
 write files, such as MapStruct, may sit next to it), and the sources' `lombok.config` files mark what Lombok writes
 (`@lombok.Generated`). The engine then runs with `--lombok --classes <the module's class directories>` and without
-`NP_EP_AUDIT_CLASSES`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
-check the engine ran. NullAway stays on Error Prone for these sets, since the comparison ran with it off. A Lombok set
+`--errorprone-audit-classes`, and a file with a `_LombokRewrite` row is handed back to a narrowed Error Prone run for every
+check the engine ran. NullAway runs on the engine too (#2932): the class files give it the constructors Lombok wrote,
+which fields each stores, and the nullness annotations Lombok copied onto accessors and builder setters. Java runs keep
+NullAway's findings inside generated code, since a field a generated constructor leaves without a value is fixed in
+written code, so the engine reports those at the annotation that asked for the constructor (the line javac gives it);
+where two such annotations share that line the file goes back to Error Prone for NullAway. A Lombok set
 next to a processor that may rewrite classes, or under a `lombok.config` that does not mark generated code, still
 compiles whole on Error Prone with the reason in the log.
 
@@ -551,9 +1122,7 @@ Error Prone sit on a class annotation at the start of a file without a package s
 `NonCanonicalType` that does not depend on Lombok; the one finding only from the engine is a `NonCanonicalType` on
 `a.new B(s) {}`, also not Lombok's (#2724); the other sentences are Error Prone fixes printed from
 positions Lombok moved. Modelling doc comments, `@NonNull` checks and `@Builder.Default` moved 28 files from Error
-Prone to the engine in each version (85 to 57 left). Lombok 1.18.36 shares the annotations it copies from a field to
-the accessors and constructors it writes, so Error Prone reports a `UnnecessarilyFullyQualified` on a written
-`@lombok.NonNull` at the generated position; the range compared (`TESTED_LOMBOK`) therefore starts at 1.18.38.
+Prone to the engine in each version (85 to 57 left).
 
 | Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings | Inside generated code |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
@@ -561,6 +1130,37 @@ the accessors and constructors it writes, so Error Prone reports a `Unnecessaril
 | 1.18.40 | 301 | 57 | 61 | 261 | 1425 / 62 / 1 / 10 | 717 |
 | 1.18.46 | 316 | 57 | 61 | 274 | 1531 / 66 / 1 / 12 | 727 |
 | 1.18.48 | 319 | 57 | 63 | 274 | 1528 / 70 / 1 / 12 | 727 |
+
+Measured on 2026-12-08 with NullAway on (`NULLAWAY=1`, Lombok 1.18.46): 322 files compared, 49 left to Error Prone
+(57 before `val` and the other `@NonNull` forms were modelled), 301 identical; NullAway has no difference, its 15
+findings at constructors Lombok wrote included.
+
+Lombok before 1.18.38 differs in two ways, both handled since 2026-12-10 (#2933), so the range compared
+(`TESTED_LOMBOK`) starts at 1.18.30. Java runs pass the version to the engine (`--lombok-version`, from the
+`Lombok-Version` line of the jar's manifest):
+
+- It copies an annotation onto the members it writes (accessors, constructor, `with` and builder parameters) with
+  the annotation's own name and arguments, and gives them the written member's position, so Error Prone reads a
+  qualified name there at the position of the last member written with it: inside generated code, or on a written
+  name that shares it. A file with a qualified name in an annotation Lombok may copy (on a field, a record component,
+  a parameter of a `@Builder` method or constructor, or on a `@Jacksonized` class; Lombok's own annotations other than
+  `@NonNull` are not copied) goes back to Error Prone for `UnnecessarilyFullyQualified`.
+- It makes a member `@UtilityClass` static by its modifier only: the class keeps its outer instance, which the
+  constructor Lombok wrote takes in the class file. `ClassCanBeStatic` reports it, without a fix, as Error Prone does.
+
+`tests/fixtures/errorprone-lombok-shared` (class files written with Lombok 1.18.36) holds both. Measured on 2026-12-10
+with NullAway on (`NULLAWAY=1`; below 1.18.34 the corpus adds `lombok.addLombokGeneratedAnnotation = true`, as Java
+runs need it there):
+
+| Lombok | Compared | Left to Error Prone | Do not compile alone | Identical | Findings |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1.18.30 | 305 | 35 | 56 | 294 | 1587 / 0 / 0 / 14 |
+| 1.18.32 | 315 | 35 | 60 | 304 | 1640 / 0 / 0 / 14 |
+| 1.18.34 | 319 | 36 | 60 | 308 | 1649 / 0 / 0 / 14 |
+| 1.18.36 | 320 | 36 | 61 | 309 | 1651 / 0 / 0 / 14 |
+
+The other sentences are the fix texts of #3293, as with 1.18.46. Error Prone's rows are the same for 1.18.30 and
+1.18.32.
 
 Error Prone's own rows on the files that compile alone in all versions (rewrite rows aside) are the same for 1.18.40
 and 1.18.42 and for 1.18.44 and 1.18.46 (measured 2026-11-27), so those two are not run again; each other step changes
@@ -572,9 +1172,31 @@ some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, 
 `--rules _SpotBugs` runs bug patterns rebuilt after SpotBugs 4.9.8 (`src/java/spotbugs/`). SpotBugs is LGPL: each
 pattern is rebuilt from its documented meaning and from what SpotBugs reports on test code written for the
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
-`@SuppressFBWarnings` with the pattern name, or without a value, hides it. `NP_SB_ONLY=<pattern,...>` runs some.
+`@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before.
+
+Dropped, not ported (#3024): the maintainers decided to remove the low-value detectors from the default run
+instead of rebuilding them. `DROPPED_DETECTORS` (`languages/java/builds/spotbugs/detectors/spotbugs-dropped.mts`)
+lists them and they are omitted whenever the engine runs (a module the engine does not run on, or an
+engine failure, still runs them, as for every omission): Android (`AndroidSqlInjectionDetector`, `BroadcastDetector`,
+`ExternalFileAccessDetector`, `GeolocationDetector`, `WebViewJavascriptEnabledDetector`,
+`WebViewJavascriptInterfaceDetector`, `WorldWritableDetector`), legacy or niche frameworks and the security manager
+(`AwsQueryInjectionDetector`, `BadlyOverriddenAdapter`, `DangerousPermissionCombination`,
+`EnabledExtensionsInApacheXmlRpcDetector`, `FindPotentialSecurityCheckBasedOnUntrustedSource`,
+`FindVulnerableSecurityCheckMethods`, `GroovyShellDetector`, `LostLoggerDueToWeakReference`,
+`NormalizationAfterValidationDetector`, `OgnlInjectionDetector`, `PebbleDetector`, `PermissionsSuper`,
+`ReflectionIncreaseAccessibility`, `StdXmlTransformDetector`, `XSSRequestWrapperDetector`), and serialization
+declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `DontCatchIllegalMonitorStateException`,
+`DontUseFloatsAsLoopCounters`, `DuplicateBranches`, `FinalizerNullsFields`, `FindEmptySynchronizedBlock`,
+`FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
+`OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
+`UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
+`DROPPED_PATTERNS` (`UUF_UNUSED_FIELD`, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD`) belong to `UnreadFields`, which
+stays: they are filtered out and count as covered when that detector is omitted. Duplicate branches, uncalled
+private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
+`SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
+(`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
 
 Done: `EI_EXPOSE_REP`, `MS_EXPOSE_REP`, `EI_EXPOSE_REP2` and `EI_EXPOSE_STATIC_REP2` (#2098) and
 `CT_CONSTRUCTOR_THROW` (#2112), together 76% of what SpotBugs with FindSecBugs reports on the seven code bases
@@ -695,7 +1317,7 @@ not rebuild. Of the visiting order: two classes in the same `HashMap` slot are t
 classes the compiler adds for a `switch` over an enum, the bodies of enum constants, and the calls the compiler adds
 (the iterator of a `for` over a collection, the constructor call of an inner superclass) are not counted, and neither
 is a call on a lambda parameter without a declared type inside nested call arguments, which costs seconds per file to
-resolve. `NP_SB_CALLS=<file>` writes the calls the order is built from; `parity/spotbugs/calls.py` reads the same from
+resolve. `--debug spotbugs-calls=<file>` writes the calls the order is built from; `parity/spotbugs/calls.py` reads the same from
 class files and compares (Nacos: 10,350 same, 76 only in class files, 2 only in the engine).
 
 A stored value also carries the variable SpotBugs names as the place of the finding (`symbol` in the report,
@@ -776,9 +1398,21 @@ What SpotBugs does, as measured (`tests/fixtures/spotbugs/null_*`, 240 findings 
   this file, another file or the JDK) makes the null side of a test of its result impossible, so nothing on that
   side is reported. Other files are worked out in two rounds: the first knows nothing of calls into further
   files, the second uses the first; a third round changes nothing on the code bases above.
-- What is known of a `final` field stays known across calls. What is known of another field of `this` ends at a
-  call on `this` (also `super.` and `this(...)`), a call or constructor handed `this` and a `synchronized` block;
-  the field then counts as read again at that point. A `volatile` field is read anew each time.
+- What is known of a field ends only for fields some code of the run stores into outside constructors and
+  initializers, and then at: a call that returns nothing, `getClass`, `clone`, an instance call of a library method
+  that returns a value (not `toString`, `hashCode`, `equals`) and a call that does not resolve, for the fields of
+  the value it is made on (`this` for an unqualified call, `super.`, `Outer.this`) and of each value handed to it; a
+  static call, also the one boxing an argument makes, for static fields; `this(...)` and `super(...)`; a lambda or
+  method reference, for the fields of what it captures; a `synchronized` block, for every field; a call to a method
+  of the same file that stores into the field itself, for that field on every value. The field then holds a value
+  nothing is known about, so a null that reaches the same place by another way is still a null on some path. A
+  `volatile` field is read anew each time.
+- A `catch` of `NullPointerException` itself around a dereference ends every report of it. Priority 2 instead of 1
+  inside a `try` with resources, inside a `finally` block, and when the innermost `try` has only a `finally` that
+  calls something; also when the method can only throw past the dereference. Past which it can neither return nor
+  throw, nothing is reported.
+- A test `== null` whose null way only throws a new `NullPointerException` is reported as a dereference of the
+  value tested when that value may already be null on some path.
 - The test of an `assert` is run (where it fails, its message is made and the method ends as at a `throw`), and
   past any `assert` a value that only may be null is no longer reported.
 - Lambda bodies are not reported by these three patterns; anonymous classes, constructors, initializers and field
@@ -796,11 +1430,8 @@ Differences on Elasticsearch `server`, 100:
   rule tried so far fits both the experiments and this code base, so none is built in.
 - A helper that always throws, 2 extra: SpotBugs knows the call does not return.
 - `switch` with `case null`, 1 extra.
-- Not looked at one by one yet: 31 missed and 13 extra. One known cause among them is which calls end what is
-  known of a field that is not `final`: lab code shows a call handed `this` keeps it when the method returns a
-  value and writes no field, and ends it when the method returns nothing, is abstract or inherited, or is one of
-  a few JDK methods (`getClass`, `notifyAll`, a collection's `add` or `put`, `StringBuilder.append`). Not built
-  in yet.
+- Not looked at one by one yet: 31 missed and 13 extra (counted before the rule above for which calls end what is
+  known of a field).
 
 #### Redundant tests, known nulls, `Boolean` and `equals`
 
@@ -879,8 +1510,42 @@ normally. It runs on the engine in real runs, with the parameter name as its mes
   constructor without `this(...)` or `super(...)`, the line of its name. Constructors are reported, lambdas are not
   (an explicitly typed marked lambda parameter gets nothing).
 
-Not rebuilt yet: `NP_GUARANTEED_DEREF`, `NP_NULL_ON_SOME_PATH_EXCEPTION` and
-`NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+Not rebuilt yet: `NP_GUARANTEED_DEREF` and `NP_NULL_ON_SOME_PATH_MIGHT_BE_INFEASIBLE`.
+`NP_NULL_ON_SOME_PATH_EXCEPTION` is rebuilt only for the `default` way of a `switch` (priority 2); the way through a
+`catch` handler is not, so the pattern stays with SpotBugs in real runs.
+
+#### Non-null marks and overrides that change them
+
+`nulls/marks.rs` reads which parameters and results a method marks non-null, the way SpotBugs' null patterns read
+them (fixture `null_nonnull_marks`). `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` counts a possibly null result handed
+to a marked parameter, or returned from a method whose result is marked, as a dereference; the `RCN_*` patterns and
+`NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` count a marked parameter as dereferenced. As measured:
+
+- Non-null: JSR-305 `@Nonnull` (not with `when` other than `ALWAYS`), SpotBugs `@NonNull`, JetBrains `@NotNull`,
+  Lombok, AndroidX, Android support, Checker Framework, Eclipse and Spring `@NonNull`, and an annotation that carries
+  `@Nonnull` and `@TypeQualifierNickname`. Not Jakarta `@Nonnull` or JSpecify `@NonNull`. A parameter or method that
+  also carries a possibly-null mark is not marked.
+- Defaults: `@ParametersAreNonnullByDefault`, SpotBugs `@ReturnValuesAreNonnullByDefault`, Spring `@NonNullApi`, and
+  an annotation carrying `@Nonnull` and `@TypeQualifierDefault` (Guava's included), on the class, an outer class or
+  `package-info.java`. A possibly-null mark on the element wins over a default.
+- A method without a mark of its own takes the one of a method it overrides, in a class or an interface, also
+  where the overridden parameter is a type variable the subclass fills in. Varargs methods take none.
+- A local or anonymous class takes the defaults of its package but not those of the classes around it.
+- A certainly null value handed to a marked parameter is `NP_NONNULL_PARAM_VIOLATION`, which is not rebuilt yet, so
+  the engine reports nothing there; a possibly null one stays `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
+
+The `RCN_*` messages now name the callee as SpotBugs does: `java.lang` classes without their package, others in
+full with their parameter types (`p.K.k8(boolean)`).
+
+`NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION` and `NP_METHOD_RETURN_RELAXING_ANNOTATION` (`methods/relaxing.rs`, fixture
+`checkrelaxingnullnessannotation`) report an override that marks a parameter stricter, or its result looser, than a
+method it overrides. They run on the engine in real runs (SpotBugs' `CheckRelaxingNullnessAnnotation` is no longer
+run), except in Lombok modules. The module comment of `relaxing.rs` lists what SpotBugs does, as measured: marks read
+by simple name with the last one winning, no nicknames or defaults, declaration marks only on the overriding side,
+bridge methods reported on the class line, and the parameter named by its local variable slot. Known gaps: a
+parameter marked with only a type-use annotation in a class file of the class path is not seen on the overridden
+side. For a call handing a possibly null result to a parameter that carries both a non-null and a possibly-null
+mark, SpotBugs reports a finding in some runs and not in others; the engine reports none, as most XML runs do.
 
 #### Parameters handed null
 
@@ -892,32 +1557,62 @@ fixtures that hand null to a method:
 
 - The variant: a value that only may be null (some path) is `NP_NULL_PARAM_DEREF`, whatever the call. A value that
   is certainly null is `NP_NULL_PARAM_DEREF_NONVIRTUAL` when the call cannot be redirected (a static or private
-  method, a constructor, `this(...)`, `super(...)`, `super.m()`) and `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS`
-  for any other call, a `final` method or a method of a `final` class included.
+  method, a constructor, `this(...)`, `super(...)`, `super.m()`, `Outer.super.m()`) and
+  `NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS` for any other call, a `final` method or a method of a `final` class
+  included.
 - The message is "Null passed for non-null parameter of {callee} in {method}" for the first two kinds and "Non-virtual
   method call in {method} passes null for non-null parameter of {callee}" for the nonvirtual one. The callee is
-  named after the class the call is made on (not the one that declares the method), without the package of the
-  class the call is in, and without that class for its own methods; a constructor is `new C(Type)`.
-- The line is the line of the method name of a call, and of `new` for a constructor. One finding for each call, at
+  named after the class that declares the method (not the one the call is made on: `D.inst(String)` for an
+  inherited `inst` called on a subclass, `Thread.setName(String)` from a subclass of `Thread`), without the package
+  of the class the call is in, and without that class for its own methods. A JDK method is named after the class
+  whose row of the JDK table answered, looking from the class the call is made on up
+  (`java.io.BufferedWriter.write(String)`). A constructor is `new C(Type)` with the parameters javac writes: the
+  instance around an inner class, or around a local class made in an instance method, first (`new C$Inner(C,
+  String)`), the name and position of an enum constant first (`new E(String, int, String)`), and what a local class
+  takes from its method last; an anonymous class is named by javac's numbering with the instance around it, if
+  any, and the superclass constructor's parameters (`new C$1(C, String)`). The message arguments are the callee
+  and the calling method, the other way round for the nonvirtual one (fixtures `null_handed_declaring`,
+  `null_handed_built`).
+- The line is the line of the method name of a call. For a constructor it is the line javac gives the instruction:
+  the line of the last call made among its arguments (at the call's `(`), or of a `?:` branch, else the line of
+  the statement (a local at its name, `return` at the keyword), not the line of `new` when the call spans lines
+  (fixture `null_handed_lines`). One finding for each call, at
   most, however many arguments are null; a value handed at several places past a split is
   `NP_GUARANTEED_DEREF`, not reported here. A result of a `@CheckForNull` method handed on stays
   `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`.
 - A certainly null value that is dereferenced or handed to such a parameter ends its way: nothing after it on that
   way is reported (a second null argument on the next line, a second call on the same value). A way that only
   may be null goes on.
-- Not reported: a call to a method that something overrides without dereferencing the parameter, a varargs method
-  handed separate arguments, a default method of an interface, a null in a lambda body, and a field that is only
-  null because of its initializer.
+- Also reported: the arguments of an enum constant (in the static initializer), a record's compact or explicit
+  constructor, and the parameters before the array of a varargs method.
+- Not reported: a call to a method that something overrides without dereferencing the parameter, the array of a
+  varargs method (handed separate arguments), a default method of an interface, a null in a lambda body, a field
+  that is only null because of its initializer, and a value that only may be null when a check call starts after
+  the place the value came from: `Objects.requireNonNull`, any method whose name starts with `check` or `assert`,
+  or the check javac adds for `outer.new Inner()` and for a method reference on a value (`field::method`, not
+  `new X()::method`). Certainly null values are still reported there (fixture `null_required`, which shows the
+  same for `NP_NULL_ON_SOME_PATH`).
+
+The place of a value with no name is the method that declares the parameter (`java.io.Writer.write(String)` for a
+call made on a `BufferedWriter`). A field is named under the class of the calling method, which also gives the
+file's folder (`p.D.f` read in `r.R` is `r.R.f`). A field of `this` that is certainly null and handed to a method
+another class declares, called on `this`, has no name when the code writes the field anywhere but while building
+the object; a static field that is certainly null and handed to a static method has none when the code writes it
+outside the static initializers of its class. Writes are read from the file that declares the field and the file
+of the call (fixture `null_handed_fields`).
 
 Known differences, left out of the expected rows: the engine does not report a certainly null array passed to a
-varargs method (`va((Object[]) null)`), a call through an interface method whose implementations dereference the
-parameter, a `static final` field that holds `null`, a JDK method of an interface (`Map.putAll`, `List.addAll`)
-or outside `java.base` (`javax.security.auth.kerberos`), which the table does not list, and it reports a
-certainly null value handed to `Integer.parseInt(String)` / `Long.parseLong(String)` / `Long.valueOf(String)`,
-which SpotBugs does not (it does when the value only may be null). The patterns are not switched on in real runs
-(`languages/java/builds/spotbugs/spotbugs-engine.mts` is unchanged), the same as `RCN_*`.
+varargs method (`va((Object[]) null)`), a call through an interface or abstract method whose implementations
+dereference the parameter (also JDK interface methods such as `Map.putAll` and `List.addAll`), or a `static final`
+field that holds `null`; and it reports `NP_NULL_PARAM_DEREF_NONVIRTUAL` for a certainly null value handed to
+`Integer.parseInt(String)`, where SpotBugs reports `NP_NONNULL_PARAM_VIOLATION` (it reports
+`NP_NULL_PARAM_DEREF` when the value only may be null).
 
-Not yet compared on the seven code bases.
+The three patterns run on the engine in real runs, except in Lombok modules (SpotBugs' FindNullDeref still runs
+for the patterns not rebuilt, which are filtered out here). Compared with SpotBugs 4.9.8 on commons-lang 3.18.0,
+mybatis-3 3.5.19 and jackson-databind 2.19.2, rows, priority, SARIF place, level and arguments are the same for
+these three patterns and `NP_NULL_ON_SOME_PATH` (jackson-databind: 8 `NP_NULL_PARAM_DEREF`, 2
+`NP_NULL_PARAM_DEREF_NONVIRTUAL`, 6 `NP_NULL_ON_SOME_PATH`; none on the other two).
 
 
 ### Dead stores
@@ -927,7 +1622,7 @@ Not yet compared on the seven code bases.
 `DLS_DEAD_LOCAL_INCREMENT_IN_RETURN` and `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN`. On the seven code bases all 71
 findings SpotBugs reports are the same (Elasticsearch `server` 17, Guava 20, javaparser-core 21, Nacos 12,
 jackson-databind 1). They run on the engine in real runs, with SpotBugs' priority and SARIF place (the variable);
-SpotBugs no longer runs FindDeadLocalStores, except in modules where Lombok runs. `NP_SB_LOW=1` also reports
+SpotBugs no longer runs FindDeadLocalStores, except in modules where Lombok runs. `--spotbugs-low-priority` also reports
 priority 3, which SpotBugs shows with `-low`, for comparing with lab runs.
 
 What SpotBugs does, as measured (`tests/fixtures/spotbugs/dead_stores*`, all priorities):
@@ -1094,13 +1789,42 @@ stay in the pattern lists so the detector can be dropped. Measured on SpotBugs 4
   its blocks (the jump target of a branch before the code after it, handlers last). Initializer blocks and field
   initializers are not followed.
 
+### Unsatisfied obligations
+
+`src/java/spotbugs/resources/obligations/` rebuilds FindUnsatisfiedObligation: `OBL_UNSATISFIED_OBLIGATION` when a
+path without a checked exception leaves a stream, `Statement` or `ResultSet` open, else
+`OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` when a path through a checked exception does (only in a method where no
+type leaks on a normal path). Both are priority 2 and run on the engine; SpotBugs no longer runs the detector.
+Measured on SpotBugs 4.9.8 (`tests/fixtures/spotbugs/obligation*`):
+
+- SpotBugs counts open obligations per type (`InputStream`, `OutputStream`, `Reader`, `Writer`, `Statement`,
+  `ResultSet`) and never tells two of a type apart. Opened: `new` of a subtype of `FileInputStream`,
+  `FileOutputStream`, `FileReader` or `FileWriter`; `getResourceAsStream` on a `Class`; `createStatement` and
+  `prepareStatement` on a `Connection` give a `Statement`, `executeQuery` on a `Statement` a `ResultSet`. A local
+  declared as a wider type takes the type of what is stored into it.
+- Settled: `close()` or `getChannel()` on the type (a `Statement`'s close settles a `ResultSet` too); a static method
+  or constructor with a parameter of the type, whatever the argument, one per parameter; a `Closeable` parameter given
+  one; returning it or storing it into a field (a `ResultSet` settles a `Statement` too); the side of a `null` test
+  where it is `null`; leaving a try-with-resources over one; an anonymous or local class created where it is captured.
+  A constructor of a subtype of the type that takes only a value of the type settles one more (two more for subclasses
+  of `BufferedReader` and `PrintWriter`), except for `BufferedInputStream`, `DataInputStream`, `ObjectInputStream`,
+  `BufferedOutputStream`, `PrintStream`, `DataOutputStream`, `DeflaterOutputStream` and `GZIPOutputStream`. Only
+  wrappers measured in the fixtures are listed; this only matters with two or more of a type open at once.
+- Only checked exceptions make edges; a `throw` of an unchecked exception ends its path. SpotBugs reports nothing for
+  a method when a loop opens more on every round, or a loop head is reached with counts it has not seen while it
+  already holds some.
+- One finding per method and type, on the line of the step that opened the first obligation still open. Paths that
+  reach a point with the same counts keep the step with the fewest calls since, then before it, then the earliest in
+  the order SpotBugs builds its blocks; of the ways out with different counts, the earliest step in that order counts.
+  Methods, constructors, lambdas and static initializers each count as a method.
+
 ### Dataflow patterns (#2264)
 
 The SpotBugs patterns that need dataflow, by analysis. Findings are those on the seven code bases.
 
 | Analysis | Patterns | SpotBugs findings | Status |
 | --- | --- | --- | --- |
-| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH` and `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
+| Nulls | `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE`, `NP_NULL_PARAM_DEREF` and the rest of "Null patterns" | 618 same, 29 missed, 73 extra on Elasticsearch `server` | engine; `NP_ALWAYS_NULL`, `NP_NULL_ON_SOME_PATH`, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` and the three `NP_NULL_PARAM_DEREF*` patterns are on in real runs; `NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE` is on in real runs; `NP_GUARANTEED_DEREF` is in #2146 and #2267 |
 | Dead stores | `DLS_*`, `IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN` | 71 | engine, same findings |
 | Locks | `UL_UNRELEASED_LOCK`, `UL_UNRELEASED_LOCK_EXCEPTION_PATH` | 4 | engine, same findings |
 | Streams | `OS_OPEN_STREAM`, `ODR_OPEN_DATABASE_RESOURCE` (and their `_EXCEPTION_PATH` variants) | 16 | engine; the exception-path variants are priority 3 and not reported |
@@ -1109,8 +1833,8 @@ The SpotBugs patterns that need dataflow, by analysis. Findings are those on the
 | Conditions | `UC_USELESS_CONDITION`, `UC_USELESS_CONDITION_TYPE` | see "Useless conditions" | engine |
 | Reads | `SR_NOT_CHECKED`, `RR_NOT_CHECKED`, `UR_UNINIT_READ` | see "Unchecked reads and uninitialized reads" | engine |
 | Secrets | `HARD_CODE_PASSWORD`, `HARD_CODE_KEY` | see "Hard-coded passwords and keys" | engine |
-| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | SpotBugs |
-| Obligations | `OBL_UNSATISFIED_OBLIGATION*` (FindUnsatisfiedObligation) | 9 | SpotBugs |
+| Sync | `IS2_INCONSISTENT_SYNC` (FindInconsistentSync2) | 23 | engine, see "Inconsistent synchronization" |
+| Obligations | `OBL_UNSATISFIED_OBLIGATION`, `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` | 9 | engine, same findings; see "Unsatisfied obligations" |
 
 ### Unchecked reads and uninitialized reads
 
@@ -1454,6 +2178,50 @@ the build makes, and finds most sinks by name). Known differences (#2632 for the
   only, a `for` over some JDK collections made in the method (`HashSet`, `ArrayDeque`, `LinkedList`, a `keySet()`)
   is safe for FindSecBugs and unknown for the engine.
 
+#### Servlet XSS and response splitting (#2986)
+
+`XSS_SERVLET` and `HTTP_RESPONSE_SPLITTING` use the same layer and waiting rules (fixture `taint_xss_splitting`,
+labs on servlet stubs, the OWASP encoder, ESAPI, Commons Text and Lang, Spring and Guava escapers). What was
+measured:
+
+- XSS sinks: `PrintWriter`'s `print`, `println`, `write`, `append`, `printf` and `format` with text, `char` or
+  `Object` values, `ServletOutputStream.print` and `println(String)`, and the message of `sendError(int, String)`
+  and `setStatus(int, String)`, for `javax` only. `PrintStream`, `Writer`, `JspWriter` and primitive values are no
+  sinks. Priority 1 for a tainted value, 2 for an unknown one.
+- XSS is checked only in classes that declare a field, a parameter or a local variable (a lambda's, a pattern's or
+  a `for` loop's too) of a servlet response type, `javax` or `jakarta`: `ServletResponse`, `HttpServletResponse`
+  and their wrappers, by name. A cast, a class literal, a returned type, an array, a type argument, a subclass, an
+  abstract method's parameter and a nested class's variables do not count. A value that comes from a parameter is
+  raised to priority 1 only by calls made in such classes.
+- Splitting sinks: the name and the value of `setHeader` and `addHeader`, the `Cookie` constructor and
+  `Cookie.setValue`. Only tainted values are reported, at priority 2, in any class.
+- Encoders tag the value they return: an XSS encoder makes no XSS finding, a URL encoder neither XSS nor splitting
+  (rows in `taint/jdk-taint.tsv`), and `replace` of a line break (`"\r"`, `"\n"` or the `char`) or a `replaceAll`
+  pattern holding one makes no splitting finding. A tagged value handed to a parameter counts as safe for the
+  waiting rule.
+
+Real code: commons-lang 3.14.0, jackson-databind 2.17.0 and mybatis 3.5.16 (release jars, sources jars) give the
+same rows for both patterns. SQL escapers (`escapeSql`, `encodeForSQL`) are not modelled as safe for SQL yet
+(#3614).
+
+### Untrusted input patterns (FindSecBugs)
+
+`OBJECT_DESERIALIZATION` (#2990, `src/java/spotbugs/serial/deserialization.rs`), `REDOS` (#2991,
+`src/java/spotbugs/taint/redos.rs`) and `SAML_IGNORE_COMMENTS` (#2991, `src/java/spotbugs/xml/saml.rs`), measured
+on lab code and left to the engine; fixtures `objectdeserializationdetector_deserializ` and
+`redosdetector_samlignorecommentsdetector`. Real code (the projects above) gives the same rows.
+
+- OBJECT_DESERIALIZATION (priority 1): each `readObject()` or `readUnshared()` call on an `ObjectInput`, once per
+  line and method, except in a method named `readObject` of a serializable class. Method references and other
+  readers (`XMLDecoder`) are no finding.
+- REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
+  check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
+  character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
+  braces after a bracket (#3613).
+- SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
+  `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
+- `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).
+
 ### Crypto patterns (FindSecBugs)
 
 Ten FindSecBugs detectors that look at one call, constructor or class (#2534, `src/java/spotbugs/crypto/`), labs in
@@ -1636,11 +2404,11 @@ SpotBugs reports nothing inside the members Lombok writes when Lombok marks them
 Lombok does by default from 1.18.34 on (earlier versions only with `lombok.addLombokGeneratedAnnotation = true` in
 a `lombok.config`). Real runs read the version from the `Lombok-Version` line of the jar's manifest, or from the
 declared processor coordinates, and leave a module whose Lombok does not mark them to SpotBugs alone (#2595).
-The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.38 to
+The orchestrator applies the same conditions as for Error Prone, from one shared function: only Lombok 1.18.30 to
 1.18.48 answers on the engine, and a module whose processors run with `-proc:none` or `-proc:only`, without class
 folders or without the folder they write sources to, stays whole on SpotBugs, as does Lombok next to another processor.
 Generated sources (source-set generated roots and the processors' output) are read as context, as SpotBugs analyzes only
-the hand-written classes next to them (`NP_SB_CONTEXT_ROOTS`), unless `analyzeGenerated` is on and they are checked
+the hand-written classes next to them (`--spotbugs-context-roots`), unless `analyzeGenerated` is on and they are checked
 like any other source.
 What Lombok changes in hand-written code matters (`tests/fixtures/spotbugs/lombok`):
 
@@ -2084,7 +2852,46 @@ its final field.
 On the six comparison code bases, SARIF results of the patterns above except the eight MS_* ones added later (not
 measured there), same / missed / extra: commons-lang 1 / 0 / 0, jackson-databind
 15 / 0 / 0, the other four 0 / 0 / 0. Differences left on hand-written edge cases (final fields where values meet,
-the line of a merged finding, `var` loop variables, pattern switch guards) are in #2599. `FindRefComparison` still runs in SpotBugs for its other patterns.
+the line of a merged finding, `var` loop variables, pattern switch guards) are in #2599.
+
+### String, boxed and unrelated reference comparisons
+
+ES_COMPARING_STRINGS_WITH_EQ, ES_COMPARING_PARAMETER_STRING_WITH_EQ, EC_NULL_ARG (#2983), RC_REF_COMPARISON and
+EC_UNRELATED_TYPES_USING_POINTER_EQUALITY (#2984) share the value numbering above (`src/java/spotbugs/compare/`,
+fixtures `string_ref_comparison` and `ref_comparison_and_unrelated`). Types are those of the class file: an upcast
+keeps the value's type (an array cast to `Object`, `Cloneable` or `Serializable` too), a call gives its erased
+return type except `get` of the common maps, `getKey`/`getValue` of `Map.Entry` and `Iterator.next` on a receiver
+declared with type arguments (or a view of one), which give the type argument, values of two classes that meet give
+their first common superclass, and `c ? a : b` of two different number types unboxes and promotes them.
+
+- Strings: one side typed `String`, the other `String`, a supertype of it or a type variable. Each `String` value has
+  a kind: a constant (literal, constant field, folded expression), a static string (`intern()`, a final field, a
+  captured local of a local class), a dynamic string (any `String` method of `String` but `intern`, an instance
+  `toString()`), a parameter (also a lambda parameter or a local a lambda captures), or plain. Where values meet,
+  `null` changes nothing except that a parameter met with `null` or with anything but a parameter is never reported;
+  a static string wins, then two equal kinds stay, else plain. A loop keeps a value's kind from before the loop unless
+  a parameter meets it. Any dynamic side gives ES_COMPARING_STRINGS_WITH_EQ priority 1; any parameter side gives
+  ES_COMPARING_PARAMETER_STRING_WITH_EQ, priority 1 in a public or protected method (interface methods unless
+  private), else 2; two constants are not reported; one constant or static side gives priority 3 (hidden); the rest
+  is ES_COMPARING_STRINGS_WITH_EQ priority 2.
+- RC_REF_COMPARISON, priority 1: one side `Integer`, `Long`, `Short`, `Byte`, `Character`, `Float` or `Double`, the
+  other the same type, a supertype or a type variable. The message names the left side's type (`Object` for a type
+  variable).
+- EC_UNRELATED_TYPES_USING_POINTER_EQUALITY: neither type a subtype of the other, every class above both known.
+  Two classes: priority 1; two interfaces: 2; a class and an interface: 1 when the class is final (an enum with no
+  constant body is) or either is in `java.util`, else 2. An array against a non-array other than `Object`,
+  `Cloneable` or `Serializable`, or arrays of different primitive types, or of a primitive and a reference type:
+  priority 1; arrays of references compare their element types the same way. The message reads "compare a {right}
+  with a {left}".
+- A string or boxed comparison drops to priority 3 when the method (not a lambda) later calls `equals(Object)` or
+  `Objects.equals` on related types one of which is `String` (or a box type) and no such call came before it.
+- EC_NULL_ARG, priority 2: a call of an instance `equals(Object)` with a `null` argument, once per method.
+
+Comparisons of one method with the same pattern, priority and notes are one finding, on the first one's line. The
+SARIF place follows the notes as for the Boolean pattern. On the five comparison code bases, same / missed / extra:
+commons-lang 6 / 0 / 0, jackson-databind 6 / 0 / 0, the other three 0 / 0 / 0. `FindRefComparison` still runs in
+SpotBugs for its `equals`-call patterns (EC_UNRELATED_TYPES and the rest of that family, RC_REF_COMPARISON_BAD_PRACTICE,
+DMI_DOH), tracked in #3473.
 
 ### Thread patterns
 
@@ -2149,7 +2956,56 @@ The five were not re-measured offline on the seven code bases.
 
 On the seven comparison code bases, SARIF results, same / missed / extra: MyBatis 22 / 0 / 0, Guava 16 / 0 / 0,
 Nacos 70 / 0 / 0, jackson-databind 4 / 0 / 0, commons-lang 0 / 0 / 0, javaparser-core 0 / 0 / 0, Elasticsearch
-server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 of #2522 still runs in SpotBugs.
+server 2 / 0 / 0 on the classes javac could compile for SpotBugs. FindInconsistentSync2 is in "Inconsistent synchronization".
+
+### Inconsistent synchronization
+
+IS2_INCONSISTENT_SYNC (FindInconsistentSync2, #2997 #2998, `src/java/spotbugs/inconsistent/`, labs in
+`tests/fixtures/spotbugs/inconsistent_sync`), priority 2, level `note`, place: the field, arguments the field and
+the locked share. Measured on SpotBugs 4.9.8 with lab grids of up to 60 accesses per field and random method names;
+the documented "one third, writes weighed twice" rule is not what it does.
+
+- Fields: instance fields that are not `final`, `volatile` or `public`, declared in a class of the run. A field with
+  an annotation named `GuardedBy` gets IS_FIELD_NOT_GUARDED instead, and a class annotated `NotThreadSafe` is left
+  alone.
+- Accesses: every read and write of the field in the run's methods, nested and other classes included. `f++` and `f
+  += x` are a read and a write. An access in a `finally` block counts once per copy javac writes of the block: one
+  where the `try` block or a `catch` block can end normally, one per `return`, `break` or `continue` leaving them,
+  and one for the exception path; SpotBugs skips the copies no path reaches (the `catch` blocks and the exception
+  path when the `try` block cannot throw), but the priority below counts every copy. Constructors, initializers,
+  private methods only constructors (or such methods) call, the code of anonymous classes (their lambdas too) and
+  methods named `init`, `initialize`, `close`, `dispose`, `finalize`, `readObject`, `writeObject`, `clone` or
+  `toString` (any parameters) do not count. A lambda is a method of its own.
+- Locked: the monitor of the very object whose field is accessed is held there. A `synchronized` instance method
+  holds `this`; a `synchronized (x)` block holds `x`, where `this`, `Outer.this` and a local variable set once are
+  told apart. A lock object, a field, a `java.util.concurrent` lock or a `static synchronized` method locks nothing
+  here, and `other.f` is not locked by holding `this`. A private instance method is locked when every call of it in
+  its class's own methods (constructors left out) is made on `this` with `this` held, directly or from a locked
+  private method; a call from a lambda, another class or on another object is not locked, and a private method no
+  one calls is not locked.
+- Rule, with `lr`, `lw` the locked reads and writes and `ur`, `uw` the unlocked ones: reported when the field is
+  both read and written outside construction, some method of the field's own class (its lambdas too, not nested
+  classes) holds the lock right where it makes an access (a private method locked only through its callers does not
+  count here), `lr + lw >= ur + uw`, and, when `ur > 0`, `5 * (lr + 2 * lw) >= 8 * (ur + 2 * uw) - 12`. The
+  threshold is exact on 11,000 lab classes.
+- Priority: 2 when `uw > 0`, or when some method that reads the field without the lock makes two heap accesses or
+  more in its class file (`getfield`, `putfield`, array loads and stores; not static fields, not `length`). Javac
+  adds such accesses for array initializers, arguments gathered into a varargs array, `for` over an array, a
+  `switch` over an enum and the field of an outer object. Otherwise 3, which a Java run does not show.
+- SpotBugs gives up on a field when the first eight accesses it meets are all unlocked. It meets the classes in its
+  visiting order (`order.rs`), the methods of a class in the order of a Java hash table of the class file's methods
+  keyed by name and descriptor (hash `31 * (31 + descriptor.hashCode()) + name.hashCode()`, 16 slots doubled while
+  more than three quarters full, counting constructors, javac's default constructor, the static initializer (when a
+  static field is set to something other than a constant expression of a primitive or `String` type), an enum's
+  `$values` and lambda methods; one slot in class-file order, where javac writes the members, then the lambda
+  methods last-numbered first, then the static initializer), and the accesses of a method in code order.
+- Line: the first unlocked access met in that order (exact on 3,400 lab classes), with the line javac gives the load
+  or store. Message `Inconsistent synchronization of pkg.C.f; locked N% of time`, N the locked share of all
+  accesses, rounded down.
+- IS_FIELD_NOT_GUARDED and MSF_MUTABLE_SERVLET_FIELD come from the same detector and are not on the engine yet, so
+  FindInconsistentSync2 keeps running in Java runs (#3633); its IS2 rows are taken from the engine. In modules built
+  with Lombok SpotBugs keeps IS2: the getters, setters and `@Synchronized` locks Lombok writes are accesses the
+  source does not show.
 
 ### Naming, unread fields, random and initialization
 
@@ -2261,6 +3117,41 @@ labs (`no_side_effect` and the lab notes):
   judged wrong.
 The SpotBugs detectors behind these patterns still run in SpotBugs for their other patterns.
 
+### Checked return values and format strings
+
+Three patterns, labs in `tests/fixtures/spotbugs/return_checked` and `format_newline`.
+
+RV_RETURN_VALUE_IGNORED and RV_EXCEPTION_NOT_THROWN (`src/java/spotbugs/returns/checked.rs`), level `error`, take
+the dropped calls of "Ignored results, reboxing and caught exceptions":
+- RV_RETURN_VALUE_IGNORED: a JDK method of `jdk-checked.tsv`, at the priority there (1 or 2). The table was
+  measured by calling every public method and constructor of the JDK's `java.*` modules on a value typed as the
+  class the call is made on. A method of the run or of a library marked with an annotation named
+  `CheckReturnValue`, from any package, is priority 2; a mark on its class or package, or on a method it overrides,
+  makes it priority 3 (not reported); `@CanIgnoreReturnValue` on the method wins.
+- RV_EXCEPTION_NOT_THROWN: a dropped `new` of a `Throwable`, priority 1.
+- A handler that covers code all on the call's line adds one, and one more when the code right after the covered
+  range is on that line too (the next statement, the jump past a `try`'s handlers, the copy of a `finally`). In a
+  `try`-with-resources or `synchronized` body the lines on the line of the resources or the lock do not count, and
+  the closing of the resources or the monitor exit is on the line of the body's `}`. A `finally` holding only
+  comments is no handler.
+- The table rows of `ReentrantLock` and the `ReentrantReadWriteLock` locks count only when the code of the run names
+  `Lock`; a call on a class of the run that inherits a JDK method is looked up on the JDK class.
+- A call either pattern takes at any priority is not RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT.
+- One finding per method, called method and priority, on the first call's line. The SARIF place is the called
+  method; the message arguments are the called method and the method around.
+- RV_RETURN_VALUE_IGNORED_INFERRED (a method whose result SpotBugs infers must be used) is not rebuilt yet
+  (#3620), so MethodReturnCheck still runs on SpotBugs.
+
+VA_FORMAT_STRING_USES_NEWLINE (`src/java/spotbugs/formats/`), level `note`, priority 2: a call of
+`String.format`, `String.formatted`, `printf` or `format` of `PrintStream`, `PrintWriter` or `Formatter`, made on
+that class (not a subclass, not `Console`), whose format string has a `\n`. The format string must be known: a
+constant, `intern()` or `toString()` of one, a local with the same value on every path, or a field every store of
+the run gives the same constant (not public or volatile; an instance field without an initializer needs every
+constructor to set it). The arguments must be made in the call (varargs, `new Object[]{…}` or `new Object[n]` with
+a constant `n`). A format call inside the arguments hides the outer one. One finding per method, called method,
+format string and line; the line is that of the call's `(`. SpotBugs reports no other FormatStringChecker pattern:
+its release leaves out the library that checks format strings, so FormatStringChecker no longer runs on SpotBugs.
+
 ### URLs in maps and sets
 
 URLProblems' two patterns of #2532 (`src/java/spotbugs/dumb/urls.rs`), labs in
@@ -2288,8 +3179,8 @@ DMI_COLLECTION_OF_URLS:
 DMI_BLOCKING_METHODS_ON_URL: `equals(Object)` or `hashCode()` called on a receiver declared `java.net.URL`
 (`((Object) url).equals(…)` and `Objects.equals` are not); one finding per method and called method.
 
-Methods of enum constant bodies count like those of anonymous classes. Known gap (#2668): SpotBugs
-types a `final` field initialised with `null` as `Object`, which the engine does not.
+Methods of enum constant bodies count like those of anonymous classes. A `final` field initialised with `null`
+counts as no `URL`, as in SpotBugs, which types such a field by its `null` value.
 
 On the six comparison code bases, SARIF results, same / missed / extra: Nacos 2 / 0 / 0 (two blocking calls),
 the others 0 / 0 / 0.
@@ -2424,9 +3315,8 @@ runs first gave it one (a field initializer or initializer block before the use,
 - DMI_USELESS_SUBSTRING, DMI_MISLEADING_SUBSTRING: `substring(0)` written against `String`, or `StringBuilder` and
   `StringBuffer`; priority 2.
 - Constants of `final` fields are folded from the type index and, for `byte`, `long`, `double` and other fields
-  the index has no value for, from their declaration in the same file, also through a local stored once;
-  constants declared in another source file are not (#2690), nor folded expressions such as `"x" + 1` or
-  `cond ? a : b` (#2695, #2696).
+  the index has no value for, from their declaration in the same file or in another source file, also through a
+  local stored once. Folded expressions such as `"x" + 1`, `ROOT + 1` and `cond ? a : b` are folded too.
 - DM_CONVERT_CASE is priority 3 only, which `-medium` hides.
 
 ### Division casts, waits, thread starts, mutable enums, double-checked locking and overridable calls
@@ -2512,7 +3402,7 @@ these DumbMethods no longer runs in SpotBugs.
   field) sets it; a field Lombok may set (`@Setter`, `@Data`, `@Builder` and the like) is not followed. A parameter
   holds an unknown value until a store that always runs; a store on the other arm of an `if` does not count.
   SpotBugs also follows other fields across the whole run; the engine does not (#2719).
-  Compound stores to a local (`i += 2`, `i++`) end what is known (#2720); a field holding `System.out` is named
+  Compound stores to a local (`i += 2`, `i++`) keep what is known; a field holding `System.out` is named
   by its declared type (#2721).
 - NP_IMMEDIATE_DEREFERENCE_OF_READLINE: a call written against `String` with no arguments right on the result of
   `readLine()` returning `String`; priority 2, once per method.
@@ -2730,6 +3620,50 @@ Three whole detectors (#2533): ComparatorIdiom (`src/java/spotbugs/comparators/m
 
 On the six comparison code bases, SARIF results for the four patterns are exact: Guava 2, MyBatis 1,
 javaparser 1, Nacos 1, commons-lang and jackson 0.
+
+### equals without hashCode
+
+Three of the patterns of FindHEmismatch (#3003, `src/java/spotbugs/equality/hashcode/`); the detector still runs
+in SpotBugs for its other patterns. Labs in `tests/fixtures/spotbugs/hashcode_equals`, `hashcode_bridges` and
+`hashcode_folds`, and the class path view case `spotbugs-visible/hash_lib`. Each looks at a class (also nested, inner, local or anonymous)
+that is not an interface, enum or record, does not declare `hashCode()` (abstract counts), gets no bridge
+`hashCode()` from javac and has no `equals` or `hashCode` that Lombok wrote. `hashCode()` comes from the nearest
+superclass that declares it; a superclass SpotBugs cannot load ends the search and counts as declaring it, and a
+superclass chain that loops (code mid-edit) is skipped.
+
+- Which `equals` a class defines: a non-abstract `equals(Object)`, or the bridge javac writes into a class the
+  source declares `public` (a protected member class gets none) whose `equals(Object)` comes from a superclass
+  that is not public, through classes that are not public either, and declares it public or protected and not
+  `final` (placed on the first line of the class declaration); else a public `equals(Self)`. A public class with
+  such a bridge counts as declaring `equals(Object)` (or `hashCode()`) for its subclasses. `equals` of another
+  type, with two parameters, static or private does not count.
+- Trivial `equals(Object)`: the only statement returns `this` compared with the argument by reference (`==` or
+  `!=`, either order, through parentheses, `!`, a cast to `Object`, or a `?:` of two literals), or an `if` on
+  such a test that returns two literals; or `return arg instanceof T` (also `(Object) arg`) without a pattern
+  variable; or a body that always returns false as javac lays it out: no conditional jump or `goto` before the
+  first `return`, which returns a value javac folds to `false` (also through a `(boolean)` cast, a `?:` on a
+  constant, a one-arm `switch` or a `final` local), and every later `return` (a `switch` case, a `catch`) ends
+  with `false` or a test javac turns into a value. javac drops tests it folds and the dead code they leave, loops
+  it never tests that return or break out, labels and `goto`s to the next instruction; a `switch` and a `catch` are
+  not jumps, but a `break` out of a `switch` case, a `try` block that goes on past its handlers and a `finally`
+  with code are. Lambdas and classes inside do not count.
+- HE_EQUALS_USE_HASHCODE: the class defines `equals` and gets `hashCode()` from `Object`. With `equals(Object)`:
+  priority 1, plus one when the class is abstract, plus one when its class file is not public (public or
+  protected member classes are; local and anonymous ones are not), plus two when the method is trivial. With only
+  `equals(Self)`: priority 2, 3 when the class file is not public. Priority 1 is level `warning`, 2 `note`; 3 is
+  hidden. On the first instruction line of the method, the method as place.
+- HE_EQUALS_NO_HASHCODE: the class defines a non-trivial `equals(Object)` (`equals(Self)` alone is not reported),
+  gets `hashCode()` from a superclass other than `Object`, is not abstract and declares an instance field that is
+  not `transient` (final counts; static fields and the outer instance do not). Not reported when that `hashCode()`
+  is `final` or its class's name starts with `java.util.Abstract` (`AbstractList`, `AbstractMap`, `AbstractSet`,
+  `AbstractMap$SimpleEntry`, ...). Priority 2, level `note`, on the first instruction line of `equals(Object)`.
+- HE_INHERITS_EQUALS_USE_HASHCODE: a concrete class that defines no `equals`, whose nearest superclass declaring
+  `equals(Object)` is abstract and below every `hashCode()` but `Object`'s. A trivial `equals` there still counts.
+  Priority 2, level `note`, on the class's first line (the line of `{` for an anonymous class), the class as place.
+
+On seven code bases built from their release jars and source jars (commons-lang 3.17.0, MyBatis 3.5.16,
+jackson-databind 2.18.2, Guava 33.3.1, commons-collections 4.4, javaparser-core 3.26.2, joda-time 2.13.0), the
+three patterns are exact: Guava 7, jackson-databind 5, the others 0.
 
 ## Names the compiler makes up
 

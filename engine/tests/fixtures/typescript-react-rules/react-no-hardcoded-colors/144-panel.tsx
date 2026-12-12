@@ -1,0 +1,1 @@
+const Title = styled(Base)`border: 1px solid #ccc;`;

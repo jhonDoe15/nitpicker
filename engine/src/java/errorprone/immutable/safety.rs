@@ -27,12 +27,22 @@ fn known(name: &str) -> Option<Vec<String>> {
     IMMUTABLE.iter().find(|(class, _)| *class == name).map(|(_, held)| held.iter().map(|name| (*name).to_string()).collect())
 }
 
+/// Whether the class or a type it extends or implements carries `@Immutable`: the cheap question that lets deep
+/// hierarchies without the annotation skip the walk Error Prone repeats for every supertype.
+pub fn any_marked(context: &Context, class: &str) -> bool {
+    let index = context.resolver.index;
+    index.lineage(class).iter().any(|name| index.get(name).is_some_and(|info| info.flags & flag::IMMUTABLE != 0))
+}
+
 /// The annotation `@Immutable` on a class, or inherited from the nearest annotated supertype.
 pub fn inherited(context: &Context, class: &str) -> Option<Marker> {
     let index = context.resolver.index;
     let info = index.get(class)?;
     if info.flags & flag::IMMUTABLE != 0 {
         return Some(Marker { type_name: info.name.clone(), container_of: info.container_of.clone() });
+    }
+    if !any_marked(context, class) {
+        return None;
     }
     let own = Type::Class(info.name.clone(), info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect());
     for above in closure(index, &info.name) {

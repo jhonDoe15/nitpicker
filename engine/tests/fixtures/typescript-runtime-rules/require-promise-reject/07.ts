@@ -1,0 +1,1 @@
+export function wait(waiters) { return new Promise((resolve) => waiters.add(() => resolve())); }

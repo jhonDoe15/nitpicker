@@ -1,0 +1,1 @@
+async function run(pool) { const client = await pool.connect(); await client.query(sql); client.release(); }

@@ -1,0 +1,1 @@
+function delay(retries) { return Math.pow(2, retries) * 250; }

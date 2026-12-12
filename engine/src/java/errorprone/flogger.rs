@@ -93,6 +93,15 @@ const NUMBER_LITERALS: [&str; 8] = [
     "hex_floating_point_literal", "character_literal", "string_literal",
 ];
 
+/// An integral division or remainder whose divisor is a constant zero: javac gives it no constant value.
+fn divides_by_zero(context: &Context, expression: Node) -> bool {
+    use super::consts::{Const, constant};
+    let integral = |value: Option<Const>| matches!(value, Some(Const::Int(_) | Const::Long(_) | Const::Char(_)));
+    let (Some(left), Some(right)) = (expression.child_by_field_name("left"), expression.child_by_field_name("right")) else { return false };
+    let zero = matches!(constant(context, right), Some(Const::Int(0) | Const::Long(0) | Const::Char(0)));
+    zero && integral(constant(context, left))
+}
+
 /// Whether the compiler knows a constant value for the expression.
 fn has_value(context: &Context, expression: Node) -> bool {
     let expression = unwrap(expression);
@@ -100,7 +109,11 @@ fn has_value(context: &Context, expression: Node) -> bool {
         kind if NUMBER_LITERALS.contains(&kind) => true,
         "true" | "false" => true,
         "unary_expression" => expression.child_by_field_name("operand").is_some_and(|operand| has_value(context, operand)),
-        "binary_expression" => ["left", "right"].iter().all(|field| expression.child_by_field_name(field).is_some_and(|part| has_value(context, part))),
+        "binary_expression" => {
+            let both = ["left", "right"].iter().all(|field| expression.child_by_field_name(field).is_some_and(|part| has_value(context, part)));
+            let dividing = expression.child_by_field_name("operator").is_some_and(|operator| matches!(context.text(operator), "/" | "%"));
+            both && !(dividing && divides_by_zero(context, expression))
+        }
         "ternary_expression" => ["condition", "consequence", "alternative"].iter().all(|field| expression.child_by_field_name(field).is_some_and(|part| has_value(context, part))),
         "cast_expression" => {
             let primitive = expression.child_by_field_name("type").is_some_and(|written| {
@@ -167,7 +180,7 @@ fn local_constant(context: &Context, usage: Node) -> bool {
     let Some((statement, Some(declarator))) = declaration_of(context, usage) else { return false };
     let is_final = crate::java::helpers::has_modifier(statement, "final");
     let simple = statement.child_by_field_name("type").is_some_and(|written| {
-        matches!(context.text(written), "int" | "long" | "short" | "byte" | "char" | "boolean" | "double" | "float" | "String" | "java.lang.String")
+        matches!(context.text(written), "int" | "long" | "short" | "byte" | "char" | "boolean" | "double" | "float" | "String" | "java.lang.String" | "var")
     });
     is_final && simple && declarator.child_by_field_name("value").is_some_and(|value| has_value(context, value))
 }

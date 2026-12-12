@@ -1,0 +1,1 @@
+import { createClient } from "redis"; const client = createClient(); await Promise.all(events.map((event) => client.publish("events", event)));

@@ -19,6 +19,7 @@ pub struct Subprocess<'v> {
     pub command_node: Option<Node<'v>>,
     pub args_node: Option<Node<'v>>,
     pub tokens: Vec<String>,
+    pub options_node: Option<Node<'v>>,
 }
 
 /// `subprocessBindings`.
@@ -120,14 +121,16 @@ fn is_argument_list(scopes: &Scopes, node: Option<Node>) -> bool {
 
 fn argument_form<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, command: Option<String>) -> Subprocess<'v> {
     let arguments = call.nodes("arguments");
-    let (first, second) = (arguments.first().copied(), arguments.get(1).copied());
+    let (first, second, third) = (arguments.first().copied(), arguments.get(1).copied(), arguments.get(2).copied());
     let has_args = is_argument_list(scopes, second);
     let tokens = if has_args { literal_tokens(scopes, second) } else { Vec::new() };
-    Subprocess { command, command_node: first, args_node: second.filter(|_| has_args), tokens }
+    let options_node = if has_args { third } else { second };
+    Subprocess { command, command_node: first, args_node: second.filter(|_| has_args), tokens, options_node }
 }
 
 fn shell_form<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Subprocess<'v> {
-    let first = call.nodes("arguments").first().copied();
+    let arguments = call.nodes("arguments");
+    let (first, second) = (arguments.first().copied(), arguments.get(1).copied());
     let words: Vec<String> = match static_text(resolve_constant(scopes, first)) {
         Some(text) => {
             let trimmed = text.trim_matches(is_space);
@@ -136,7 +139,7 @@ fn shell_form<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>) -> Subprocess<'v> {
         None => Vec::new(),
     };
     let command = words.first().cloned();
-    Subprocess { command, command_node: first, args_node: first, tokens: words.into_iter().skip(1).collect() }
+    Subprocess { command, command_node: first, args_node: first, tokens: words.into_iter().skip(1).collect(), options_node: second }
 }
 
 /// `describeSubprocess`.

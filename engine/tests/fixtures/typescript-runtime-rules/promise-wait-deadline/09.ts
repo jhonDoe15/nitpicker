@@ -1,0 +1,1 @@
+export function frame(socket) { return new Promise((resolve, reject) => socket.once("message", resolve).once("error", reject)); }

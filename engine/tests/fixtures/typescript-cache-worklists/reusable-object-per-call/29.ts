@@ -1,0 +1,1 @@
+export function names() { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return new Intl.DisplayNames(["en"], { type: "language" }); } }

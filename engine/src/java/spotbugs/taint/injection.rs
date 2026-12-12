@@ -12,6 +12,10 @@
 //! - The redirect and outgoing-request patterns come from FindSecBugs plugin detectors, which match the class a call
 //!   names exactly (`exact` rows): a wrapper or another implementation of the response is no sink. A header is a
 //!   redirect only when its name is the constant `Location` in any case.
+//! - The XSS and response splitting sinks come from the taint configuration and follow the general rule (a subclass or
+//!   wrapper of the response is a sink too); javax only, as FindSecBugs 1.14.0 lists no jakarta rows for them. A value
+//!   an encoder tagged for the pattern (`guard`) is no finding, and the last position whose value is neither safe nor
+//!   tagged decides. Response splitting reports tainted values only, at priority 2.
 use crate::engine::source::children;
 use crate::java::spotbugs::Context;
 use crate::java::spotbugs::names;
@@ -33,6 +37,8 @@ pub const PATTERNS: &[&str] = &[
     "SCALA_COMMAND_INJECTION",
     "UNVALIDATED_REDIRECT",
     "URLCONNECTION_SSRF_FD",
+    "XSS_SERVLET",
+    "HTTP_RESPONSE_SPLITTING",
 ];
 
 /// One sink row: the pattern, the argument positions, and whether the receiver (`this`) is a sink, the call is a
@@ -46,8 +52,8 @@ struct Row {
     exact: bool,
 }
 
-/// The rows of one class and method, or `None` for a method that is not a sink.
-type Rows = HashMap<(String, String, String), Option<Row>>;
+/// The rows of one class and method, one per pattern; no rows for a method that is not a sink.
+type Rows = HashMap<(String, String, String), Vec<Row>>;
 
 fn rows() -> &'static Rows {
     static ROWS: OnceLock<Rows> = OnceLock::new();
@@ -61,7 +67,7 @@ fn rows() -> &'static Rows {
             let (receiver, header, exact) = (flag("this"), flag("header"), flag("exact"));
             let positions: Vec<usize> = tokens.iter().filter_map(|position| position.parse().ok()).collect();
             let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row { pattern, positions, receiver, header, exact });
-            rows.insert((owner.to_string(), name.to_string(), parameters.to_string()), found);
+            rows.entry((owner.to_string(), name.to_string(), parameters.to_string())).or_default().extend(found);
         }
         rows
     })
@@ -77,28 +83,39 @@ pub struct Sink {
     pub named: String,
 }
 
-/// The row of a method named on a value of class `start`, from the nearest class on the way up that has one. The
-/// walk expands only classes SpotBugs can see, so a hidden class between the call's class and a sink class ends it.
-fn row(context: &Context, start: &str, name: &str, parameters: &str) -> Option<Row> {
+/// The rows of a method named on a value of class `start`, for each pattern from the nearest class on the way up
+/// that has one. The walk expands only classes SpotBugs can see, so a hidden class between the call's class and a
+/// sink class ends it, and a class whose rows are all `-` ends it too.
+/// Rows of different patterns found on the way up are all kept: a wrapper class and the interface it implements
+/// can each make the call a sink of another pattern.
+fn rows_of(context: &Context, start: &str, name: &str, parameters: &str) -> Vec<Row> {
     let rows = rows();
     let mut pending = VecDeque::from([start.to_string()]);
     let mut seen = HashSet::new();
+    let mut found: Vec<Row> = Vec::new();
     while let Some(class) = pending.pop_front() {
         if !seen.insert(class.clone()) {
             continue;
         }
-        if let Some(found) = rows.get(&(class.clone(), name.to_string(), parameters.to_string())) {
-            if found.as_ref().is_some_and(|row| row.exact) && class != start {
+        if let Some(listed) = rows.get(&(class.clone(), name.to_string(), parameters.to_string())) {
+            if listed.is_empty() {
+                return found;
+            }
+            if class != start && listed.iter().all(|row| row.exact) {
                 continue;
             }
-            return found.clone();
+            for row in listed.iter().filter(|row| !row.exact || class == start) {
+                if found.iter().all(|known| known.pattern != row.pattern) {
+                    found.push(row.clone());
+                }
+            }
         }
         if let Some(info) = context.resolver.index.get_seen(&class) {
             pending.extend(info.superclass.iter().cloned());
             pending.extend(info.interfaces.iter().cloned());
         }
     }
-    None
+    found
 }
 
 /// The class a call names in the compiled code.
@@ -144,9 +161,13 @@ fn hidden_parameters(context: &Context, class: &str) -> bool {
     })
 }
 
-/// The sink a call, `new` or `this(...)`/`super(...)` is, if any. An anonymous class's `new` is the call of the
-/// superclass constructor that javac writes in the anonymous class's constructor.
-pub fn sink(context: &Context, node: Node, own: &str) -> Option<Sink> {
+/// The sinks a call, `new` or `this(...)`/`super(...)` is, one per pattern. An anonymous class's `new` is the call
+/// of the superclass constructor that javac writes in the anonymous class's constructor.
+pub fn sinks(context: &Context, node: Node, own: &str) -> Vec<Sink> {
+    sink_rows(context, node, own).unwrap_or_default()
+}
+
+fn sink_rows(context: &Context, node: Node, own: &str) -> Option<Vec<Sink>> {
     let call = match node.kind() {
         "method_invocation" => context.resolver.resolve_call(node)?,
         "object_creation_expression" => context.resolver.resolve_constructor(node)?,
@@ -159,11 +180,41 @@ pub fn sink(context: &Context, node: Node, own: &str) -> Option<Sink> {
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let name = if node.kind() == "method_invocation" { call.method.name.clone() } else { "<init>".to_string() };
     let class = owner(context, node, own, &call);
-    let Row { pattern, positions, receiver, header, .. } = row(context, &class, &name, &parameters.join(","))?;
+    let listed = rows_of(context, &class, &name, &parameters.join(","));
+    if listed.is_empty() {
+        return None;
+    }
     let given: String = call.method.parameters.iter().map(|kind| descriptor(context, kind)).collect();
     let returned = if name == "<init>" { "V".to_string() } else { descriptor(context, &call.method.returns) };
     let named = format!("{}.{name}({given}){returned}", names::binary(context, &class).replace('.', "/"));
-    Some(Sink { pattern, positions, receiver, header, named })
+    Some(listed.into_iter().map(|Row { pattern, positions, receiver, header, .. }| Sink { pattern, positions, receiver, header, named: named.clone() }).collect())
+}
+
+/// Whether only the calls made in classes that hold a servlet response raise a finding of the pattern that waits
+/// for its callers.
+pub fn answering(pattern: &str) -> bool {
+    pattern == "XSS_SERVLET"
+}
+
+/// The tags of values a pattern's sinks take as safe.
+pub fn guard(pattern: &str) -> u8 {
+    match pattern {
+        "XSS_SERVLET" => super::XSS,
+        "HTTP_RESPONSE_SPLITTING" => super::CRLF,
+        _ => 0,
+    }
+}
+
+/// The priority FindSecBugs gives a pattern's finding for a value of a level; `None` for one it reports below the
+/// medium threshold nitpicker runs at. Response splitting reports a tainted value at 2 and an unknown one at 3.
+pub fn priority(pattern: &str, level: super::Level) -> Option<u8> {
+    let shift = u8::from(pattern == "HTTP_RESPONSE_SPLITTING");
+    let base = match level {
+        super::Level::Tainted => 1,
+        super::Level::Unknown => 2,
+        super::Level::Safe => return None,
+    };
+    Some(base + shift).filter(|priority| *priority <= 2)
 }
 
 /// Whether the header a call sets is a redirect: its name is the constant `Location`, in any case. A name that is
@@ -186,6 +237,8 @@ pub fn message(pattern: &str, named: &str) -> String {
         "SCALA_COMMAND_INJECTION" => "The command execution could be vulnerable to injection".to_string(),
         "UNVALIDATED_REDIRECT" => "The following redirection could be used by an attacker to redirect users to a phishing website.".to_string(),
         "URLCONNECTION_SSRF_FD" => "This web server request could be used by an attacker to expose internal services and filesystem.".to_string(),
+        "XSS_SERVLET" => format!("This use of {named} could be vulnerable to XSS in the Servlet"),
+        "HTTP_RESPONSE_SPLITTING" => format!("This use of {named} might be used to include CRLF characters into HTTP headers"),
         _ => format!("This use of {named} can be vulnerable to LDAP injection"),
     }
 }

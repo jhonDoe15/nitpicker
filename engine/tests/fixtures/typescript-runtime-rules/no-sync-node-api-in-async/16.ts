@@ -1,0 +1,1 @@
+import { Controller, Get } from "@nestjs/common"; @Controller() export class A { @Post() save() { return 1; } }

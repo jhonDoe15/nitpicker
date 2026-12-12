@@ -3,7 +3,7 @@ import path from 'node:path';
 import { listOf, requiredFields, requiredText } from '../../json/fields.mts';
 import type { ComputedImportReview, Reader } from '../graph/import-graph.mts';
 
-export const LANGUAGES = ['java', 'kotlin', 'python', 'go'] as const;
+export const LANGUAGES = ['java', 'kotlin', 'python', 'go', 'rust'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export type Rule = {
@@ -16,6 +16,20 @@ export type Rule = {
   readonly reason: string;
 };
 
+type GatedEdge = { readonly from: string; readonly to: string };
+
+/**
+ * Edges into a language that only its own end-to-end suites follow: the importing file reaches
+ * the language only when a project of its presets runs. A test of another suite still follows
+ * them when it imports a file under `language` itself, as a test that runs several languages does.
+ */
+export type LanguageGate = {
+  readonly language: string;
+  readonly suites: readonly Language[];
+  readonly edges: readonly GatedEdge[];
+  readonly reason: string;
+};
+
 export type Areas = {
   readonly runAll: readonly string[];
   readonly runAllRoots: readonly string[];
@@ -24,6 +38,7 @@ export type Areas = {
   readonly rules: readonly Rule[];
   /** The reviewed import() and require() calls whose specifier is computed. */
   readonly computedImports?: readonly ComputedImportReview[];
+  readonly languageGates?: readonly LanguageGate[];
 };
 
 /** Where the repository's files and rules come from; tests replace both. */
@@ -53,7 +68,13 @@ export function readFromDisk(file: string): string {
 
 /** One value per language, so that a new language cannot be forgotten by a caller. */
 export function byLanguage<T>(pick: (language: Language) => T): Record<Language, T> {
-  return { java: pick('java'), kotlin: pick('kotlin'), python: pick('python'), go: pick('go') };
+  return {
+    java: pick('java'),
+    kotlin: pick('kotlin'),
+    python: pick('python'),
+    go: pick('go'),
+    rust: pick('rust'),
+  };
 }
 
 function languageOf(value: unknown): Language {
@@ -105,9 +126,24 @@ function parseSetupFiles(value: unknown): Record<string, Language[]> {
   );
 }
 
+function parseEdge(value: unknown): GatedEdge {
+  const { from, to } = requiredFields(value, 'a gated edge');
+  return { from: requiredText(from, 'the importer of an edge'), to: requiredText(to, 'an import') };
+}
+
+function parseGate(value: unknown): LanguageGate {
+  const { language, suites, edges, reason } = requiredFields(value, 'a language gate');
+  return {
+    language: requiredText(language, 'the language folder of a gate'),
+    suites: textsOf(suites, 'the suites of a gate').map(languageOf),
+    edges: listOf(edges).map(parseEdge),
+    reason: requiredText(reason, 'the reason of a gate'),
+  };
+}
+
 /** The rules of a parsed test-areas.json; an unknown language or review kind throws. */
 export function parseAreas(value: unknown): Areas {
-  const { runAll, runAllRoots, setupFiles, rules, computedImports } = requiredFields(
+  const { runAll, runAllRoots, setupFiles, rules, computedImports, languageGates } = requiredFields(
     value,
     AREAS_FILE,
   );
@@ -119,6 +155,7 @@ export function parseAreas(value: unknown): Areas {
     ...(computedImports === undefined
       ? {}
       : { computedImports: listOf(computedImports).map(parseReview) }),
+    ...(languageGates === undefined ? {} : { languageGates: listOf(languageGates).map(parseGate) }),
   };
 }
 

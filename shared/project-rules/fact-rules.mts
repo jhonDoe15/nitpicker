@@ -20,6 +20,7 @@ const TYPESCRIPT_AND_JAVASCRIPT = {
   python: false,
   kotlin: false,
   go: false,
+  rust: false,
 };
 
 export const OWN_TOOL = 'own-tool';
@@ -40,6 +41,7 @@ const FEATURE_BOUNDARY_LANGUAGES: LanguageColumns = {
   python: true,
   kotlin: true,
   go: true,
+  rust: false,
 };
 
 const FEATURE_LAYOUT_SETTINGS = ['layout.sharedRoots', 'layout.featureRoots'];
@@ -76,6 +78,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     ...JVM,
     python: false,
     go: true,
+    rust: false,
   },
   'shorter-condition': {
     ...TYPESCRIPT_AND_JAVASCRIPT,
@@ -96,6 +99,7 @@ export const FACT_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = {
     python: true,
     kotlin: true,
     go: false,
+    rust: false,
   },
   'public-alternative-bypass': {
     ...TYPESCRIPT_AND_JAVASCRIPT,
@@ -199,7 +203,7 @@ function column(value: Enforcement | undefined): Enforcement | undefined {
   return value === OWN_TOOL ? true : value;
 }
 
-const OWN_COLUMN_LANGUAGES = new Set(['go']);
+const OWN_COLUMN_LANGUAGES = new Set(['go', 'rust']);
 
 function defaultEnforcement(
   enforcedBy: LanguageColumns | undefined,

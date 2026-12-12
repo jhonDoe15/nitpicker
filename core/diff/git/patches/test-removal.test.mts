@@ -94,6 +94,18 @@ describe('the code a removed test imported', () => {
     expect(targets(['app/tests/x.test.ts'], texts, 'app')).toEqual(new Set(files));
   });
 
+  it('follows an index file named with its extension', () => {
+    const texts = new Map([
+      ['app/a.test.ts', "import { a } from './hints/index.mts';"],
+      ['app/hints/index.mts', "export { a } from './a.mts';"],
+      ['app/hints/a.mts', 'export const a = 1;'],
+    ]);
+
+    expect(targets(['app/a.test.ts'], texts, 'app')).toEqual(
+      new Set(['hints/index.mts', 'hints/a.mts']),
+    );
+  });
+
   it('makes the targets relative to the project', () => {
     const texts = new Map([
       ['app/a.test.ts', "import { a } from './a.ts';\nimport 'vitest';"],
@@ -120,7 +132,7 @@ describe('the code a removed test imported', () => {
   });
 
   it('widens when the removed test reaches too many files', () => {
-    const files = Array.from({ length: 512 }, (_, index) => `./source-${String(index)}.ts`);
+    const files = Array.from({ length: 4096 }, (_, index) => `./source-${String(index)}.ts`);
     const texts = new Map(files.map((file) => [file.slice(2), 'export {};']));
     texts.set('a.test.ts', files.map((file) => `import '${file}';`).join('\n'));
 
@@ -146,10 +158,44 @@ describe('the code a removed test imported', () => {
     expect(targets(['tests/expected/a.json'], texts, '')).toEqual(new Set());
   });
 
-  it('knows no targets when a removed test is in another language', () => {
-    const texts = new Map([['src/test/java/a/ATest.java', 'import a.A;']]);
+  it('counts every file of the language as a target of a removed test in another language', () => {
+    const texts = new Map([
+      ['app/src/test/java/a/ATest.java', 'import a.A;'],
+      ['app/src/main/java/a/A.java', 'class A {}'],
+      ['app/src/main/kotlin/a/B.kt', 'class B'],
+      ['app/engine/tests/a.rs', 'use a::A;'],
+      ['app/engine/src/a.rs', 'pub struct A;'],
+      ['app/web/a.ts', 'export const a = 1;'],
+      ['lib/C.java', 'class C {}'],
+    ]);
 
-    expect(targets(['src/test/java/a/ATest.java'], texts, '')).toBeUndefined();
+    expect(targets(['app/src/test/java/a/ATest.java'], texts, 'app')).toEqual(
+      new Set(['src/test/java/a/ATest.java', 'src/main/java/a/A.java', 'src/main/kotlin/a/B.kt']),
+    );
+    expect(targets(['app/engine/tests/a.rs'], texts, 'app')).toEqual(
+      new Set(['engine/tests/a.rs', 'engine/src/a.rs']),
+    );
+  });
+
+  it('knows no targets when a removed test is in a language it cannot place', () => {
+    const texts = new Map([['tests/a.sh', 'source ./a.sh']]);
+
+    expect(targets(['tests/a.sh'], texts, '')).toBeUndefined();
+  });
+
+  it('does not read import words in text as imports', () => {
+    const texts = new Map([
+      [
+        'a.test.ts',
+        [
+          "import { a } from './a.ts';",
+          'const note = "Kotlin `require`/`check` and their import (`Objects.requireNonNull`)";',
+        ].join('\n'),
+      ],
+      ['a.ts', 'export const a = 1;'],
+    ]);
+
+    expect(targets(['a.test.ts'], texts, '')).toEqual(new Set(['a.ts']));
   });
 
   it.each([
@@ -170,7 +216,7 @@ describe('the code a removed test imported', () => {
     ['cannot be read at the base', new Map<string, string>()],
     ['imports code outside the project', new Map([['a.test.ts', "import '../lib/b.ts';"]])],
     ['imports through an alias', new Map([['a.test.ts', "import './a.ts';\nimport '#/b';"]])],
-    ['imports a barrel', new Map([['a.test.ts', "import './a.ts';\nimport '../index.ts';"]])],
+    ['imports a bare index', new Map([['a.test.ts', "import './a.ts';\nimport './index';"]])],
     ['imports a directory', new Map([['a.test.ts', "import './a.ts';\nimport '..';"]])],
     [
       'imports a missing file',

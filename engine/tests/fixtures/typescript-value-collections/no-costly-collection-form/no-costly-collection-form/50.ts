@@ -1,0 +1,1 @@
+const first = rows.sort(byDate)[0]; render(rows);

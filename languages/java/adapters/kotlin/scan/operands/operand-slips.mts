@@ -1,3 +1,4 @@
+import { OPERAND_SLIP } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { depthFirst } from '../typed/typed-scan.mts';
 import { comparisonVerdict, constantComparison } from './constant-comparisons.mts';
 import type { ConstantComparison, Verdict } from './constant-comparisons.mts';
@@ -18,7 +19,6 @@ import type { Forest, Node, Tree } from '../typed/operand-shapes.mts';
 type Slip = Required<Reported>;
 type Sources = 'main' | 'test';
 
-const RULE = 'OperandSlip';
 const SELF_OPERATORS = new Set(['<', '<=', '>', '>=', '-', '/', '%', 'and', 'or', 'xor']);
 const EQUALITIES = new Set(['==', '!=', '===', '!==']);
 const ERASING = new Set(['*', 'and']);
@@ -31,13 +31,13 @@ const MAX_COMPARED = 16;
 const FIX_COPY = 'One side was probably copied: fix the operand that was meant to differ.';
 
 const MESSAGES = {
-  [RULE]:
+  [OPERAND_SLIP]:
     'An operand looks copied by mistake: the same value on both sides of an operator or twice in one `&&`/`||` chain, comparisons of one value that contradict or repeat each other, `x * 0`, or `a += a + b`. The finding names the slip.',
 };
 
 function report(forest: Forest, node: Tree, message: string): Slip {
   const offset = forest.tokens[node.first]?.start ?? 0;
-  return { rule: RULE, offset, subject: `${message}\0${nodeText(forest, node)}`, message };
+  return { rule: OPERAND_SLIP, offset, subject: `${message}\0${nodeText(forest, node)}`, message };
 }
 
 function sameOperandMessage(forest: Forest, node: Node): string | undefined {

@@ -1,0 +1,1 @@
+{ "name": "compiled-app", "devDependencies": { "babel-plugin-react-compiler": "1" } }

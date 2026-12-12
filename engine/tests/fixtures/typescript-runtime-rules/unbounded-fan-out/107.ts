@@ -1,0 +1,1 @@
+import pMap from "p-map"; await pMap(urls, (url) => fetch(url));

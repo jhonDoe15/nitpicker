@@ -1,0 +1,2 @@
+import { Item, NonDeleted, items, shapes, getNonDeletedItems, isLive, notDeleted, stats } from './store';
+export function f() { for (let i = 0; i < items.length; i++) { const item = items[i]; if (item.isDeleted) continue; console.log(item.id); } }

@@ -1,0 +1,1 @@
+function merge(target: Rec, source: Rec) { for (const [key, value] of Object.entries(source)) { target[key] = isObject(value) ? merge(target[key], value) : value; } }

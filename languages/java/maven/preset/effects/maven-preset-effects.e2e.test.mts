@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../../adapters/java-diff.mts';
-import { INIT_SCRIPT } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import {
   effectsSummary,
   JAVA_BATCHED_EFFECTS,

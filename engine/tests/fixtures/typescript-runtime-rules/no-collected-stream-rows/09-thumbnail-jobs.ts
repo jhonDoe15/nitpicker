@@ -1,0 +1,1 @@
+async function f(request) { const chunks = []; for await (const chunk of request) { chunks.push(chunk); } return Buffer.concat(chunks); }

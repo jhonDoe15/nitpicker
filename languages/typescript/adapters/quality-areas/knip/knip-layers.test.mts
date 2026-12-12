@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layeredKnipConfig, writtenKnipConfig } from './knip-layers.mts';
+import { layeredKnipConfig, withoutTemporaryFiles, writtenKnipConfig } from './knip-layers.mts';
 import type { KnipConfig } from '../typed/policy.mts';
 
 const NITPICKER = {
@@ -94,5 +94,26 @@ describe('layered knip config', () => {
       'packages/*': { entry: ['src/cli.ts'] },
     });
     expect(writtenKnipConfig(NITPICKER)).toBe(NITPICKER);
+  });
+
+  it('keeps the temporary files of other analyzers out of every entry and project list', () => {
+    const config = {
+      ...NITPICKER,
+      workspaces: {
+        '.': { entry: ['src/main.ts'] },
+        'packages/*': { project: ['src/**'] },
+        'apps/*': {},
+      },
+    };
+    expect(withoutTemporaryFiles(config)).toEqual({
+      ...NITPICKER,
+      entry: ['src/main.ts', '!**/.nitpicker-*'],
+      project: ['src/**/*.ts', '!**/.nitpicker-*'],
+      workspaces: {
+        '.': { entry: ['src/main.ts', '!**/.nitpicker-*'] },
+        'packages/*': { project: ['src/**', '!**/.nitpicker-*'] },
+        'apps/*': {},
+      },
+    });
   });
 });

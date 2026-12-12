@@ -24,7 +24,7 @@ fn statement_patterns_stay_fast_on_deeply_nested_code() {
     std::fs::write(dir.join("A.java"), java).expect("write java");
     let out = dir.join("out.json");
     let started = Instant::now();
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).env("NP_SB_ONLY", "SF_SWITCH_FALLTHROUGH").arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("--spotbugs-only").arg("SF_SWITCH_FALLTHROUGH").arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
     let took = started.elapsed();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(status.success());

@@ -1,7 +1,6 @@
+import { UNBOUNDED_POOL_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { InvocationFact, KotlinFile, ScopeFact } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
-
-export const UNBOUNDED_POOL_RULE = 'UnboundedThreadPool';
 
 const MESSAGE =
   'Use a bounded pool, such as Executors.newFixedThreadPool(n), a ThreadPoolExecutor with a bounded maximum size and queue (in Spring, a ThreadPoolTaskExecutor with a queue capacity) or Dispatchers.IO.limitedParallelism(n). A cached pool starts a new thread for every task that finds no idle thread, with no upper limit, so a burst of tasks can exhaust memory and native threads.';

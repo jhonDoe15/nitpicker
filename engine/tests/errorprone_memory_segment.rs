@@ -11,7 +11,7 @@ fn reports(source: &str) -> Vec<(u64, String)> {
         .arg(&dir)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .env("NP_EP_ONLY", "MemorySegmentReferenceEquality")
+        .arg("--errorprone-only").arg("MemorySegmentReferenceEquality")
         .status()
         .expect("engine runs");
     assert!(status.success());

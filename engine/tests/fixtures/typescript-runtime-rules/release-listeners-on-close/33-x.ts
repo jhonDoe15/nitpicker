@@ -1,0 +1,1 @@
+function createClient() { let timer; function start() { timer = setInterval(() => {}, 10); } function close() {} return { start, close }; }

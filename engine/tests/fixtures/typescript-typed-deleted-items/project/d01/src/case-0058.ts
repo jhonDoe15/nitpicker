@@ -1,0 +1,2 @@
+import { Item, NonDeleted, items, shapes, getNonDeletedItems, isLive, notDeleted, stats } from './store';
+export function f(m: Map<string, Item>) { for (const item of m.values()) { console.log(item.id); } }

@@ -1,11 +1,9 @@
+import { HIDDEN_INHERITED_FIELD_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { PROJECT, useTempProjects } from '../test-support/temp-projects.mts';
 import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { kindAt, lineAt, openerAt, partnerAt, textAt } from './own-regions.mts';
-import {
-  HIDDEN_INHERITED_FIELD_RULE,
-  readHiddenInheritedFieldFindings,
-} from './hidden-inherited-field.mts';
+import { readHiddenInheritedFieldFindings } from './hidden-inherited-field.mts';
 
 const projectWith = useTempProjects('nitpicker-hidden-inherited-');
 

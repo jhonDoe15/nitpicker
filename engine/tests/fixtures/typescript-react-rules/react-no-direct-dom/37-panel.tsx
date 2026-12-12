@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.getElementById('banner'); return <div />; }

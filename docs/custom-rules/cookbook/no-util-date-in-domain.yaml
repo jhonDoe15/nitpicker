@@ -1,0 +1,14 @@
+id: no-util-date-in-domain
+language: java
+message: 'java.util.Date in domain code: use java.time (Instant, LocalDate) and pass a Clock.'
+labels: [maintainability]
+files:
+  include: ['**/domain/**']
+match:
+  kind: ConstructorCall
+  type: java.util.Date
+examples:
+  invalid:
+    - 'Object created = /*^*/new java.util.Date();'
+  valid:
+    - 'Object created = java.time.Instant.now();'

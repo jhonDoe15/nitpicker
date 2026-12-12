@@ -1,0 +1,1 @@
+export const h = new URL(`http://${host}`).hostname;

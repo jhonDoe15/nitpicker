@@ -1,0 +1,1 @@
+import { scryptSync } from "crypto"; export async function hash(p) { return scryptSync(p, "s", 64); }

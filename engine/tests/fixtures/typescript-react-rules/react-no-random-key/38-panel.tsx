@@ -1,0 +1,1 @@
+export function List({ items }) { const id = uuid(); return items.map((item) => <li key={id}>{item}</li>); }

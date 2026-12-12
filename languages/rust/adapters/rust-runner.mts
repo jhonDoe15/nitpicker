@@ -1,0 +1,123 @@
+import { realpathSync } from 'node:fs';
+import { parseRunnerArguments } from '../../../core/tooling/runner-arguments.mts';
+import { precedenceToolNames } from '../../java/catalog/gradle-presets.mts';
+import { applyFindingPolicy } from '../../../shared/findings/finding-policy.mts';
+import { sharedRouteRule } from '../../../shared/exceptions/routes.mts';
+import { describeError } from '../../../shared/messages/error-chain.mts';
+import { textOf } from '../../../shared/values/readers.mts';
+import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
+import {
+  CARGO_DENY_TOOL,
+  RUST_ANALYZER_COMMAND,
+  RUST_ANALYZER_NAME,
+  RUST_LINT_TOOLS,
+  RUST_PART_NAMES,
+} from '../catalog/rust-config.mts';
+import { createRustContext, runRustSteps } from './rust-steps.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
+import type { FindingRow, RustPolicy, Spawn, ToolFailure } from './rust-types.mts';
+
+type Output = { write(text: string): unknown };
+
+const PART_OPTION = '--part';
+const OWN_ROUTE_TOOLS = [...RUST_LINT_TOOLS, CARGO_DENY_TOOL];
+
+function rustRouteRule(finding: { tool: string; rule: string }): string | undefined {
+  return OWN_ROUTE_TOOLS.includes(finding.tool)
+    ? `${finding.tool}/${finding.rule}`
+    : sharedRouteRule(finding);
+}
+
+function toolError({ rule, message }: ToolFailure, part: string): FindingRow {
+  return {
+    tool: part,
+    rule,
+    path: '.',
+    identity: rule,
+    message,
+    classification: 'tool-error',
+  };
+}
+
+export function analyzeRustSnapshot({
+  projectRoot,
+  policy = {},
+  environment,
+  spawn,
+  part = RUST_ANALYZER_NAME,
+}: {
+  projectRoot: string;
+  policy?: RustPolicy;
+  environment?: Environment | undefined;
+  spawn?: Spawn | undefined;
+  part?: string | undefined;
+}): { findings: FindingRow[] } {
+  const context = createRustContext({ projectRoot, policy, environment, spawn });
+  const { findings, failures } = runRustSteps(context, policy, part);
+  if (failures.length > 0) {
+    return { findings: failures.map((failure) => toolError(failure, part)) };
+  }
+  const kept = applyFindingPolicy(findings, {
+    exclude: policy.exclude ?? [],
+    exceptions: policy.exceptions ?? [],
+    legacyInventory:
+      typeof policy['legacyInventory'] === 'string' ? policy['legacyInventory'] : undefined,
+    policyRoot: policy.policyRoot,
+    baselineRoot: typeof policy['baselineRoot'] === 'string' ? policy['baselineRoot'] : undefined,
+    snapshot: policy.snapshot ?? 'head',
+    inventoryTool: part,
+    routeRule: rustRouteRule,
+  });
+  return { findings: kept.map((finding) => ({ ...finding })) };
+}
+
+function partOf(commandArguments: readonly string[]): { part: string; rest: string[] } {
+  const at = commandArguments.indexOf(PART_OPTION);
+  if (at === -1) {
+    return { part: RUST_ANALYZER_NAME, rest: [...commandArguments] };
+  }
+  const part = commandArguments[at + 1] ?? '';
+  if (!RUST_PART_NAMES.includes(part)) {
+    throw new Error(`${PART_OPTION} must be one of: ${RUST_PART_NAMES.join(', ')}`);
+  }
+  return { part, rest: commandArguments.toSpliced(at, 2) };
+}
+
+function parseRustArguments(commandArguments: readonly string[]): {
+  projectRoot: string;
+  policy: RustPolicy;
+  part: string;
+} {
+  const { part, rest } = partOf(commandArguments);
+  const { projectRoot, policy } = parseRunnerArguments(rest, {
+    runner: `nitpicker ${RUST_ANALYZER_COMMAND}`,
+    precedenceTools: precedenceToolNames(),
+  });
+  return {
+    projectRoot: realpathSync(textOf(projectRoot)),
+    policy,
+    part,
+  };
+}
+
+export function runRustCli({
+  commandArguments,
+  stdout,
+  stderr,
+  environment,
+}: {
+  commandArguments: readonly string[];
+  stdout: Output;
+  stderr: Output;
+  environment: Environment | undefined;
+}): number {
+  try {
+    const { projectRoot, policy, part } = parseRustArguments(commandArguments);
+    const result = analyzeRustSnapshot({ projectRoot, policy, environment, part });
+    stdout.write(`${JSON.stringify(result)}\n`);
+    return 0;
+  } catch (error) {
+    stderr.write(`Rust analyzer failed: ${withInternalFrames(describeError(error), error)}\n`);
+    return 2;
+  }
+}

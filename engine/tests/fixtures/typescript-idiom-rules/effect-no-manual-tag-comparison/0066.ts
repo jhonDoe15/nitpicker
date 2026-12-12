@@ -1,0 +1,1 @@
+program.pipe(Effect.catchAll((error) => error._tag === "A" ? a : b));

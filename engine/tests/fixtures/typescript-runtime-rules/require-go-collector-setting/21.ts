@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; export const f = (tsgoPath) => spawn(tsgoPath, ['--lsp'], { env: { ...process.env, NODE_ENV: 'x' } });

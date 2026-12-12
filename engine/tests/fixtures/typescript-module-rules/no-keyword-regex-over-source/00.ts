@@ -1,0 +1,1 @@
+function f(code) { return /\bimport\b/.test(code); }

@@ -7,6 +7,7 @@
 //!   values, and a field of such a type after the class stored one in it;
 //! - a local is hard-coded when every path into it gives a hard-coded value; `c ? a : b` is the same constant on
 //!   both sides for a string, and what `b` is for an array.
+use crate::engine::source::Up;
 use super::fields::{Summaries, field_of};
 use super::{Hard, Held, Kind, Origin};
 use crate::engine::source::{children, named_children};
@@ -148,7 +149,7 @@ impl<'c, 'a> Visit<'c, 'a> {
         let get = |values: &Values, node: Node| values.get(&(unwrap(node).id(), copy)).cloned().unwrap_or(Held::NO);
         let held = match node.kind() {
             "variable_declarator" => {
-                let declared = node.parent().and_then(|parent| parent.child_by_field_name("type")).and_then(|written| context.resolver.type_node(written));
+                let declared = node.up().and_then(|parent| parent.child_by_field_name("type")).and_then(|written| context.resolver.type_node(written));
                 let value = node.child_by_field_name("value");
                 let held = match value {
                     Some(value) if value.kind() == "array_initializer" => self.array(value, declared.as_ref()),

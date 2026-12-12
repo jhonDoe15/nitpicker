@@ -11,6 +11,10 @@ import { cacheKey } from '../diff/cache/findings-cache.mts';
 import { baseSetupResolver } from '../command/policy-review/base-setup.mts';
 import { runCli } from '../cli.mts';
 import { fieldOf, listOf } from '../../shared/values/readers.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+import { conventionStyle, measuredConventions } from './definitions.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 
@@ -145,5 +149,27 @@ describe('conventions in a run', () => {
       });
 
     expect(key({ 'java.indentation': '2' })).not.toBe(key({ 'java.indentation': '4' }));
+  });
+});
+
+describe('conventions of a preset whose language has none', () => {
+  it('measures nothing and adds no style for Go', () => {
+    const style = conventionStyle('go', {
+      config: { preset: 'go' },
+      projectRoot: '/repo',
+      headPolicy: undefined,
+      source: { paths: () => [], readMany: () => new Map() },
+      configRoot: () => ({ path: '/repo', snapshot: 'head', dispose: () => {}, notes: [] }),
+    });
+
+    expect({
+      measured: measuredConventions('go'),
+      unused: style.unused,
+      summary: style.summary,
+    }).toEqual({
+      measured: [],
+      unused: {},
+      summary: undefined,
+    });
   });
 });

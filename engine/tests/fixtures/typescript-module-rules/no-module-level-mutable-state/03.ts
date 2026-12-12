@@ -1,0 +1,1 @@
+const table = { a: 1 }; export const copy = { ...table, b: 2 };

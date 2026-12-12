@@ -1,0 +1,1 @@
+const BASE = "https://shop.example"; export const help = new URL(`${BASE}/help`);

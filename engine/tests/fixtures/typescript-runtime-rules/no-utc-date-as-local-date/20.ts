@@ -1,0 +1,1 @@
+const partition = options.partition || new Date().toISOString().split("T")[0];

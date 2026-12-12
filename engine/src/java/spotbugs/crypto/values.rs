@@ -10,6 +10,7 @@
 //!
 //! Calls (`String.valueOf`, `toUpperCase`), `new String(..)`, parameters and values captured by lambdas are
 //! unknown.
+use crate::engine::source::Up;
 use super::super::Context;
 use super::super::dumb::numbers::values::{reaching, reaching_from, writes};
 use super::super::fields::field_key;
@@ -202,7 +203,7 @@ fn declared_empty(context: &Context, body: Node, name: &str) -> bool {
     let mut found = false;
     walk(body, |node| {
         let named = node.kind() == "variable_declarator" && node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name);
-        found |= named && node.child_by_field_name("value").is_none() && node.parent().is_some_and(|holder| holder.kind() == "local_variable_declaration");
+        found |= named && node.child_by_field_name("value").is_none() && node.up().is_some_and(|holder| holder.kind() == "local_variable_declaration");
     });
     found
 }
@@ -278,7 +279,7 @@ fn stepped(context: &Context, update: Node, depth: usize) -> Option<String> {
 
 /// Whether a store is the update of a `for` loop whose test or body holds the use: written before it, run after.
 fn loop_update(store: Node, usage: Node) -> bool {
-    let mut at = store.parent();
+    let mut at = store.up();
     while let Some(around) = at {
         if around.kind() == "for_statement" {
             let update = around.child_by_field_name("update").is_some_and(|update| update.start_byte() <= store.start_byte() && store.end_byte() <= update.end_byte());
@@ -287,7 +288,7 @@ fn loop_update(store: Node, usage: Node) -> bool {
             let listed = updates.iter().any(|update| update.start_byte() <= store.start_byte() && store.end_byte() <= update.end_byte());
             return (update || listed) && around.start_byte() <= usage.start_byte() && usage.end_byte() <= around.end_byte();
         }
-        at = around.parent();
+        at = around.up();
     }
     false
 }
@@ -359,7 +360,7 @@ fn captured(context: &Context, usage: Node, body: Node, name: &str) -> Held {
         let mut found = None;
         walk(outer, |node| {
             let named = node.kind() == "variable_declarator" && node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name);
-            let kept = node.parent().filter(|holder| holder.kind() == "local_variable_declaration" && has_modifier(*holder, "final"));
+            let kept = node.up().filter(|holder| holder.kind() == "local_variable_declaration" && has_modifier(*holder, "final"));
             if named && kept.is_some() && node.start_byte() < usage.start_byte() {
                 found = node.child_by_field_name("value");
             }
@@ -388,7 +389,7 @@ fn truth(context: &Context, node: Node, depth: usize) -> Option<bool> {
             let mut value = None;
             walk(body, |found| {
                 let named = found.kind() == "variable_declarator" && found.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name);
-                if named && found.parent().is_some_and(|holder| holder.kind() == "local_variable_declaration" && has_modifier(holder, "final")) {
+                if named && found.up().is_some_and(|holder| holder.kind() == "local_variable_declaration" && has_modifier(holder, "final")) {
                     value = found.child_by_field_name("value");
                 }
             });

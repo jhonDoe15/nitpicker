@@ -1,0 +1,1 @@
+const m = new Map<string, H>(); export function put(key: string, h: H) { if (!m.get(key)) { m.set(key, h); } return () => { m.delete(key); }; }

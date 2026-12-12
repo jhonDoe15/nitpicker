@@ -1,3 +1,7 @@
+import {
+  LOG_FORMAT_ARGUMENTS,
+  LOG_EXCEPTION_FIRST,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { literalAt, literalsIn, splitArguments } from '../kotlin-source.mts';
 import { templatePieces } from '../security/sql-values.mts';
@@ -13,13 +17,10 @@ import type { Scanned, Literal } from '../typed/scan-shapes.mts';
 import type { Span } from '../typed/rule-shapes.mts';
 import type { Checked, FormatCall, FormatValue, ParsedFormat } from './log-format-types.mts';
 
-const ARGUMENTS_RULE = 'LogFormatArguments';
-const EXCEPTION_RULE = 'LogExceptionFirst';
-
 const LOG_FORMAT_MESSAGES = {
-  [ARGUMENTS_RULE]:
+  [LOG_FORMAT_ARGUMENTS]:
     "Pass one argument per placeholder, in the method's own syntax: `%s` for printf methods (JBoss Logging `infof`, Log4j 2 `printf` and formatter loggers), `{0}` for MessageFormat methods (JBoss Logging `infov`, `java.util.logging` `log`), with `''` for an apostrophe there. Keep the format a constant, not a string template. Otherwise values are dropped or the call throws.",
-  [EXCEPTION_RULE]:
+  [LOG_EXCEPTION_FIRST]:
     'Pass the exception first (`log.errorf(e, "Cannot read %s", path)`), or `e.message` when only the text is wanted. After the format, JBoss Logging never logs its stack trace.',
 };
 
@@ -195,9 +196,11 @@ function argumentsFinding(scanned: Scanned, call: FormatCall): boolean {
 
 export function logFormatArguments(scanned: Scanned): { rule: string; offset: number }[] {
   return formatCalls(scanned).flatMap((call) => [
-    ...(argumentsFinding(scanned, call) ? [{ rule: ARGUMENTS_RULE, offset: call.start }] : []),
+    ...(argumentsFinding(scanned, call)
+      ? [{ rule: LOG_FORMAT_ARGUMENTS, offset: call.start }]
+      : []),
     ...(call.api === 'jboss' && call.rest.some((text) => isThrowable(scanned.code, text))
-      ? [{ rule: EXCEPTION_RULE, offset: call.start }]
+      ? [{ rule: LOG_EXCEPTION_FIRST, offset: call.start }]
       : []),
   ]);
 }

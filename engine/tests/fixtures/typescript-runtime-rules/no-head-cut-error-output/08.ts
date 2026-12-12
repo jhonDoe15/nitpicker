@@ -1,0 +1,1 @@
+const catalog = items.slice(0, 10); throw new Error(String(catalog));

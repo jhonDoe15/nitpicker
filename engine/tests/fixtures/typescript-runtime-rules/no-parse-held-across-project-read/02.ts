@@ -1,0 +1,1 @@
+export function f(files) { const parsed = files.map((file) => parse(file)); return readAll(files, parsed); }

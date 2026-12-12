@@ -1,0 +1,1 @@
+const rows = load(); while (go()) { if (seen) use(rows[0]); const first = rows.sort(byDate)[0]; seen = true; }

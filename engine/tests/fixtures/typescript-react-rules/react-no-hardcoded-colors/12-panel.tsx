@@ -1,0 +1,1 @@
+const note = { border: '1px solid #ccc', boxShadow: '0 0 4px rgba(0, 0, 0, 0.2)' };

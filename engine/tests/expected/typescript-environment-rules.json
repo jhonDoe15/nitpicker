@@ -307,5 +307,124 @@
   "This test asserts a limit below one second on measured time: an upper bound fails whenever the machine is slow (a busy CI runner, a garbage collection pause or a cold cache), and a lower bound fails when a timer or a coarse clock fires early. Assert the behaviour instead (the calls made, or the work counted), and keep speed checks in a benchmark.",
   5,
   42
+ ],
+ [
+  "no-unused-dom-environment/01.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file runs in jsdom, the project default, but never uses the DOM. Add `/** @vitest-environment node */` here, or default to node and add `/** @vitest-environment jsdom */` to DOM tests. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  6,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"./helper\"],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/02.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM, and the project default is a DOM environment too. Change the directive to `@vitest-environment node`. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  29,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"../src/total\"],\"aliases\":[]}"
+   ]
+  ],
+  [
+   23,
+   28,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/03.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file declares jsdom but never uses the DOM. Change the directive to `@jest-environment node` or remove it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  3,
+  4,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"left-pad\",\"./format\"],\"aliases\":[]}"
+   ]
+  ],
+  [
+   25,
+   30,
+   "node"
+  ]
+ ],
+ [
+  "no-unused-dom-environment/04.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file runs with jsdom, which the Mocha `require` setup (.mocharc or the test script) registers for every test file through `global-jsdom/register`, but never uses the DOM. Remove `global-jsdom/register` from the Mocha `require` setup (.mocharc or the test script), then import it at the top of the test files that use the DOM, or move those files to a separate Mocha run that registers it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  4,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/05.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file runs with happy-dom, which the `--import` or `--require` flags of the `node --test` script registers for every test file through `./setup-dom.mjs`, but never uses the DOM. Remove `./setup-dom.mjs` from the `--import` or `--require` flags of the `node --test` script, then import it at the top of the test files that use the DOM, or move those files to a separate `node --test` run that registers it. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  7,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"node:assert\",\"node:test\"],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/06.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file registers jsdom by importing `global-jsdom/register` but never uses the DOM. Remove the import. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  1,
+  32,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"global-jsdom/register\"],\"aliases\":[]}"
+   ]
+  ]
+ ],
+ [
+  "no-unused-dom-environment/08.ts",
+  "nitpicker/no-unused-dom-environment",
+  1,
+  1,
+  "This test file runs in jsdom, the project default, but never uses the DOM. Add `/** @vitest-environment node */` here, or default to node and add `/** @vitest-environment jsdom */` to DOM tests. An exception fits only when the file uses the DOM in a way nitpicker cannot see.",
+  6,
+  1,
+  [
+   [
+    "closure-without-dom",
+    "{\"specifiers\":[\"#app/load\"],\"aliases\":[{\"find\":\"#app\",\"replacement\":\"/p/src\"}]}"
+   ],
+   [
+    "setup-without-dom",
+    "{\"runner\":\"vitest\",\"environment\":\"jsdom\",\"setupFiles\":[\"./setup.ts\"],\"aliases\":[{\"find\":\"#app\",\"replacement\":\"/p/src\"}],\"cwd\":\"/p\"}"
+   ]
+  ]
  ]
 ]

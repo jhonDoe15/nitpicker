@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; writeFileSync(out, JSON.stringify(findings.slice(0, 100)));

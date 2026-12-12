@@ -6,6 +6,7 @@
 //!   `new String(array, offset, length)`: an offset is allowed in `0..=size` (`0..=size-1` for `arraycopy`), a length
 //!   in `0..=size-offset` (an unknown offset counts as 0; for `arraycopy` the smaller of the two arrays' room). Both
 //!   offsets of `arraycopy` are checked, then the length; placed on the called method.
+use crate::engine::source::Up;
 use super::super::super::Context;
 use super::super::super::idioms::called;
 use super::super::super::idioms::encoding::written_owner;
@@ -68,15 +69,15 @@ fn stored_owner(context: &Context, node: Node) -> Option<String> {
         "field_access" if object.child_by_field_name("object").is_some_and(|this| this.kind() == "this") => context.text(object.child_by_field_name("field")?),
         _ => return None,
     };
-    let mut scope = node.parent();
+    let mut scope = node.up();
     while let Some(up) = scope {
         if matches!(up.kind(), "method_declaration" | "constructor_declaration" | "lambda_expression") && shadows(context, up, name) && object.kind() == "identifier" {
             return None;
         }
-        scope = up.parent();
+        scope = up.up();
     }
     let mut root = node;
-    while let Some(up) = root.parent() {
+    while let Some(up) = root.up() {
         root = up;
     }
     let mut stores: Vec<Node> = Vec::new();

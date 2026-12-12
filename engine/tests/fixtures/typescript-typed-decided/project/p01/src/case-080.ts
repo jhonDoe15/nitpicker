@@ -1,0 +1,1 @@
+type Hover = { type: "arrow"; anchor: number } | { type: "text" }; export function same(a: Hover, b: Hover) { if (a.type !== b.type) return false; return a.type !== "arrow" || b.type !== "arrow" || a.anchor === b.anchor; }

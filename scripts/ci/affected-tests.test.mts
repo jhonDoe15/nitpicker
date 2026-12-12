@@ -2,8 +2,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OPAQUE_IMPORT } from './graph/import-graph.mts';
 import { matchesPaths } from './graph/paths.mts';
-import { type Areas, loadAreas } from './selector/areas.mts';
-import { unaccountedIn, unreviewedIn } from './selector/audit.mts';
+import { type Areas, type LanguageGate, loadAreas } from './selector/areas.mts';
+import { staleGatesIn, unaccountedIn, unreviewedIn } from './selector/audit.mts';
 import { ancestors, createModel } from './selector/model.mts';
 import { random, tracked } from './selector/sampling.mts';
 import { type Selection, select, selectIn } from './selector/select.mts';
@@ -21,7 +21,7 @@ const AREAS: Areas = {
   ],
 };
 
-const NO_E2E = { java: [], kotlin: [], python: [], go: [] };
+const NO_E2E = { java: [], kotlin: [], python: [], go: [], rust: [] };
 
 function selectedOf(unit: readonly string[], why: Readonly<Record<string, string>>): Selection {
   return {
@@ -127,6 +127,7 @@ describe('select on a small repository', () => {
       kotlin: [],
       python: [],
       go: [],
+      rust: [],
     });
   });
 
@@ -155,6 +156,76 @@ describe('select on a small repository', () => {
       'core/top.test.mts',
     ]);
     expect(selectFrom(['core/opaque.mts'], files).mode).toBe('all');
+  });
+
+  describe('with a language gate', () => {
+    const gated: Readonly<Record<string, string>> = {
+      ...FIXTURE,
+      'core/table.mts': "import '../languages/j/entry.mts';",
+      'languages/j/entry.mts': '',
+      'languages/a/python.e2e.test.mts': `import '../../core/table.mts';\n${FIXTURE['languages/a/python.e2e.test.mts'] ?? ''}`,
+      'languages/a/java.e2e.test.mts': `import '../../core/table.mts';\n${FIXTURE['languages/a/java.e2e.test.mts'] ?? ''}`,
+      'languages/a/mixed.e2e.test.mts': `import '../../core/table.mts';\nimport '../j/entry.mts';\nconst on = process.env.${suiteFlag('python')} === '1';`,
+    };
+    const gate: LanguageGate = {
+      language: 'languages/j/',
+      suites: ['java'],
+      edges: [{ from: 'core/table.mts', to: 'languages/j/entry.mts' }],
+      reason: 'j only for java',
+    };
+    const areas: Areas = { ...AREAS, languageGates: [gate] };
+
+    function gatedSelection(changed: string): Selection {
+      return select([changed], Object.keys(gated), {
+        areas,
+        complete: true,
+        read: (file) => gated[file] ?? '',
+      });
+    }
+
+    it('keeps a gated edge for unit tests and its own suites, and for a test that imports the language itself', () => {
+      const selection = gatedSelection('languages/j/entry.mts');
+
+      expect(selection.unit).toEqual([
+        'languages/a/java.e2e.test.mts',
+        'languages/a/mixed.e2e.test.mts',
+        'languages/a/python.e2e.test.mts',
+      ]);
+      expect(selection.e2e.java).toEqual(['languages/a/java.e2e.test.mts']);
+      expect(selection.e2e.python).toEqual(['languages/a/mixed.e2e.test.mts']);
+    });
+
+    it('selects every suite for a change to the gated importer itself', () => {
+      expect(gatedSelection('core/table.mts').e2e.python).toEqual([
+        'languages/a/mixed.e2e.test.mts',
+        'languages/a/python.e2e.test.mts',
+      ]);
+    });
+
+    it('names a gated edge that is no import, and refuses one outside its language', () => {
+      const model = createModel(Object.keys(gated), {
+        areas: {
+          ...areas,
+          languageGates: [
+            { ...gate, edges: [{ from: 'core/leaf.mts', to: 'languages/j/entry.mts' }] },
+          ],
+        },
+        read: (file) => gated[file] ?? '',
+      });
+
+      expect(staleGatesIn(model)).toEqual(['core/leaf.mts -> languages/j/entry.mts']);
+      expect(gatedSelectionWith({ from: 'core/table.mts', to: 'core/leaf.mts' }).reason).toBe(
+        'the dependency graph could not be built (the gate of languages/j/ needs suites and edges whose imports are under it)',
+      );
+    });
+
+    function gatedSelectionWith(edge: { from: string; to: string }): Selection {
+      return select(['core/leaf.mts'], Object.keys(gated), {
+        areas: { ...areas, languageGates: [{ ...gate, edges: [edge] }] },
+        complete: true,
+        read: (file) => gated[file] ?? '',
+      });
+    }
   });
 
   describe('with reviewed computed imports', () => {
@@ -380,6 +451,10 @@ describe('select on this repository', () => {
 
   it('has every computed import() and require() reviewed in test-areas.json, and no stale review', () => {
     expect(unreviewedIn(model)).toEqual({ unlisted: [], stale: [] });
+  });
+
+  it('has every gated edge of test-areas.json among the imports', () => {
+    expect(staleGatesIn(model)).toEqual([]);
   });
 
   it('has every file reached by a test, named by a rule, or in the run-everything list', () => {

@@ -130,6 +130,7 @@ describe('the E2E gates', () => {
       kotlin: ['kotlin.e2e.test.mjs > f'],
       python: ['python.e2e.test.mjs > g'],
       go: ['go.e2e.test.mjs > h'],
+      rust: [],
     });
   });
 });

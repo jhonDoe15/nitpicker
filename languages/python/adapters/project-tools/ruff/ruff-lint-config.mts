@@ -1,6 +1,7 @@
+import { RUFF_CONFIG } from '../../../catalog/ruff-config-file.mts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { RUFF_CONFIG, ruffConfigFor } from '../../configuration/python-ruff-config.mts';
+import { ruffConfigFor } from '../../configuration/python-ruff-config.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -12,7 +13,7 @@ import {
 import type { ToolContext } from '../../typed/context/tool-context-types.mts';
 import type { IgnoreEntry, LintSettings, RuffLayers, RuffProject } from '../typed/ruff-types.mts';
 import type { ToolLayers } from '../typed/tool-types.mts';
-import { PYTHON_SETTING_IDS } from '../../../conventions/python-conventions.mts';
+import { PYTHON_SETTING_IDS } from '../../../catalog/python-conventions.mts';
 import { followed } from '../../formatting/format-options.mts';
 import { readRuffLayers as untypedReadLayers } from '../../formatting/project-format-config.mts';
 import {

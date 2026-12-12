@@ -31,7 +31,7 @@ fn implemented_types(node: &At) -> Vec<(At, At)> {
     let kind = node.kind();
     if (kind == k::CLASS_DECLARATION || kind == k::CLASS_EXPRESSION) && node.table.has_list(node.index, "heritageClauses") {
         let clauses = node.listed("heritageClauses");
-        return clauses.iter().flat_map(|clause| clause.listed("types")).filter_map(|each| each.child("expression")).map(|expression| (expression, node.clone())).collect();
+        return clauses.iter().flat_map(|clause| clause.listed("types")).filter_map(|each| each.child("expression").or_else(|| each.child("typeName"))).map(|expression| (expression, node.clone())).collect();
     }
     if kind == k::VARIABLE_DECLARATION {
         let Some(written) = node.child("type").filter(|written| written.is(k::TYPE_REFERENCE)) else { return Vec::new() };

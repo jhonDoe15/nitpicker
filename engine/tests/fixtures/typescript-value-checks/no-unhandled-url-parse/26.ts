@@ -1,0 +1,1 @@
+export function copy(url: URL) { return new URL(url); }

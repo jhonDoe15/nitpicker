@@ -1,0 +1,1 @@
+function f(name, value) { invariant(value, 'Name must be set'); }

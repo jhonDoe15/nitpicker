@@ -28,6 +28,7 @@ export type JavaReport = {
   readonly imports: unknown;
   readonly testsFailures?: unknown;
   readonly notAffected?: unknown;
+  readonly runNotes?: readonly { readonly tool: string; readonly message: string }[];
 };
 
 export function budgetOf(value: unknown): TimeBudget {

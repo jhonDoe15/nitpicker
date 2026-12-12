@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { EFFECTS_RULE_NAMES } from '../../../catalog/rules/effects-rule-names.mts';
 import { EFFECTS_MESSAGES } from '../effects-messages.mts';
+
+describe('the effects rule names', () => {
+  it('has a message for exactly the effects rules of the catalog', () => {
+    expect(Object.keys(EFFECTS_MESSAGES).toSorted()).toEqual(EFFECTS_RULE_NAMES.toSorted());
+  });
+});
 
 describe('the messages of the check-then-write rule', () => {
   it('leads with the atomic forms and names the read and the write', () => {

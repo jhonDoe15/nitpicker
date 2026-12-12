@@ -1,0 +1,1 @@
+const table = {}; function has(name: string) { return name in table; }

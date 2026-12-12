@@ -1,0 +1,1 @@
+function run(task) { const start = performance.now(); task(); if (performance.now() - start > 1000) { warn(); } }

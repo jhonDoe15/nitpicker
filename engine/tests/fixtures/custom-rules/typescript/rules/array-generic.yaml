@@ -1,0 +1,5 @@
+id: array-generic
+language: typescript
+message: "Array<$T>"
+match:
+  pattern: Array<$T>

@@ -1,11 +1,11 @@
-import { readHeadPolicy } from '../../head-policy.mts';
+import { perPolicy } from '../../head-policy.mts';
 import { validationBehavior } from '../../libraries/project-libraries.mts';
 import { SYNTAX_EXCEPTION_HINT } from '../rule-hints.mts';
 import type { StrictOptions } from '../typed/config-types.mts';
 
 type ReactScope = Pick<StrictOptions, 'react'>;
 
-const validationName = validationBehavior(readHeadPolicy().libraries).name;
+const validationName = perPolicy((policy) => validationBehavior(policy.libraries).name);
 
 const nullLiteral = "Literal[raw='null']";
 const strictEqualityOperand = 'BinaryExpression[operator=/^[!=]==$/] > Literal';
@@ -22,16 +22,19 @@ function nullMessageFor({ react }: ReactScope): string {
   return `Use \`undefined\` for an absent value, and an optional field or parameter (\`value?: T\`) where it may be missing. \`null\` is only for strict comparison with a library value and as a value in the data passed to \`JSON.stringify\` (an object field, an array element, or its replacer argument), where it is the JSON value for nothing${reactForm}.${SYNTAX_EXCEPTION_HINT}`;
 }
 
-export const typeAssertionSelectors = [
-  {
-    selector: "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
-    message: `Do not assert with \`as\`. Narrow the value (a discriminated union check or a ${validationName} parse) or give it the correct type at its source. \`as const\` is allowed.`,
-  },
-  {
-    selector: 'TSTypeAssertion',
-    message: `Do not assert with \`<Type>value\`. Narrow the value (a discriminated union check or a ${validationName} parse) or give it the correct type at its source.`,
-  },
-];
+export function typeAssertionSelectors(): { selector: string; message: string }[] {
+  const validation = validationName();
+  return [
+    {
+      selector: "TSAsExpression:not([typeAnnotation.typeName.name='const'])",
+      message: `Do not assert with \`as\`. Narrow the value (a discriminated union check or a ${validation} parse) or give it the correct type at its source. \`as const\` is allowed.`,
+    },
+    {
+      selector: 'TSTypeAssertion',
+      message: `Do not assert with \`<Type>value\`. Narrow the value (a discriminated union check or a ${validation} parse) or give it the correct type at its source.`,
+    },
+  ];
+}
 
 function except(allowed: readonly string[]): string {
   return allowed.map((selector) => `:not(${selector})`).join('');
@@ -62,18 +65,20 @@ export function nullSelectorsFor({ react }: ReactScope = {}): {
   ];
 }
 
-export const escapeHatchSelectors = [
-  ...typeAssertionSelectors,
-  {
-    selector: 'TSAnyKeyword',
-    message: `Use \`unknown\` and parse it into a specific type at the boundary with ${validationName}, or write the specific type.`,
-  },
-  {
-    selector: 'TSNonNullExpression',
-    message:
-      'Do not use the non-null assertion `!`. Check for `undefined` and return early, or make the type non-optional at its source.',
-  },
-];
+export function escapeHatchSelectors(): { selector: string; message: string }[] {
+  return [
+    ...typeAssertionSelectors(),
+    {
+      selector: 'TSAnyKeyword',
+      message: `Use \`unknown\` and parse it into a specific type at the boundary with ${validationName()}, or write the specific type.`,
+    },
+    {
+      selector: 'TSNonNullExpression',
+      message:
+        'Do not use the non-null assertion `!`. Check for `undefined` and return early, or make the type non-optional at its source.',
+    },
+  ];
+}
 
 export const escapeHatchRules = {
   'nitpicker/no-comments': 'error',

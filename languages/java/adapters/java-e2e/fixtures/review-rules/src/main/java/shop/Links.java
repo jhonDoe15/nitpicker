@@ -40,7 +40,7 @@ public final class Links {
   public static String decodedSafely(String text) {
     try {
       return URLDecoder.decode(text, StandardCharsets.UTF_8);
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return text;
     }
   }
@@ -48,7 +48,7 @@ public final class Links {
   public static Optional<URI> parsed(String text) {
     try {
       return Optional.of(URI.create(text));
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return Optional.empty();
     }
   }
@@ -60,7 +60,7 @@ public final class Links {
   public static List<URI> all(List<String> texts) {
     try {
       return texts.stream().map(text -> URI.create(text)).toList();
-    } catch (RuntimeException e) {
+    } catch (RuntimeException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return List.of();
     }
   }
@@ -68,7 +68,7 @@ public final class Links {
   public static List<URI> mappedInTry(List<String> texts) {
     try {
       return texts.stream().map(URI::create).toList();
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return List.of();
     }
   }
@@ -76,7 +76,7 @@ public final class Links {
   public static Optional<URI> multi(String text) {
     try {
       return Optional.of(URI.create(text));
-    } catch (IllegalStateException | IllegalArgumentException e) {
+    } catch (IllegalStateException | IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return Optional.empty();
     }
   }
@@ -84,7 +84,7 @@ public final class Links {
   public static Optional<URI> wrongCatch(String text) {
     try {
       return Optional.of(URI.create(text)); // violation: UriCreateDynamic
-    } catch (IllegalStateException e) {
+    } catch (IllegalStateException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return Optional.empty();
     }
   }
@@ -92,7 +92,7 @@ public final class Links {
   public static URI inCatch(String text) {
     try {
       return URI.create(HOME);
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return URI.create(text); // violation: UriCreateDynamic
     }
   }
@@ -105,7 +105,7 @@ public final class Links {
           URI.create(text); // violation: UriCreateDynamic
         }
       };
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return () -> {};
     }
   }
@@ -113,7 +113,7 @@ public final class Links {
   public static Optional<URI> encoded(String host, String path) {
     try {
       return Optional.of(new URI("https", host, path, null));
-    } catch (URISyntaxException e) {
+    } catch (URISyntaxException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return Optional.empty();
     }
   }

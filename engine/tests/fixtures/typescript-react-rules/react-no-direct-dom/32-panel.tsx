@@ -1,0 +1,1 @@
+const target = document.getElementById('modal'); export const Modal = ({ children }) => createPortal(children, target);

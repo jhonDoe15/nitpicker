@@ -1,0 +1,1 @@
+const codes = load(); const { x } = (code) => codes.findIndex((k) => k === code);

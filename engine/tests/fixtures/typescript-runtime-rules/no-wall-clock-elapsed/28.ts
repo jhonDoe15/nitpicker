@@ -1,0 +1,1 @@
+async function f(held) { const from = Date.now(); await held; return Date.now() - from < HOLD_THRESHOLD_MS; }

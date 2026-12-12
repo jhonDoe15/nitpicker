@@ -1,0 +1,1 @@
+const msg = { label: `at ${Date.now()}` };

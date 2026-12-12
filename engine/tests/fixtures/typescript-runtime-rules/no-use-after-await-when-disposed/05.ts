@@ -1,0 +1,1 @@
+class Terminal { dispose() { this._isDisposed = true; } async start() { await this.resolve(); if (token.isCancellationRequested) { return; } this._onDidStart.fire(); } }

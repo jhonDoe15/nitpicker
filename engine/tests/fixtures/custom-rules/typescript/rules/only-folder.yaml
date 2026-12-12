@@ -1,0 +1,9 @@
+id: only-folder
+language: typescript
+message: "debugger"
+files:
+  include: ["src/only/**"]
+  exclude: ["**/*.skip.ts"]
+match: { ref: stop }
+define:
+  stop: { kind: DebuggerStatement }

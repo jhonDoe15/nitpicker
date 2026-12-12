@@ -1,3 +1,7 @@
+import {
+  BLOCKING_TIMEOUT_RULE,
+  SOURCE_TOOL,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type {
   BlockingProject,
@@ -6,12 +10,9 @@ import type {
   CoroutineTimeout,
 } from '../typed/kotlin-flow-types.mts';
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
-import { SOURCE_TOOL } from '../finding/review-finding.mts';
 import { NON_SUSPENDING_STANDARD } from './blocking-catalog.mts';
 import { classifyBlocking } from './classify.mts';
 import { resolverFor } from './type-names.mts';
-
-export const TIMEOUT_RULE = 'TimeoutWithoutSuspension';
 
 const COOPERATIVE_REFERENCES = new Set(['isActive', 'coroutineContext']);
 const COROUTINES_PACKAGE = 'kotlinx.coroutines.';
@@ -100,7 +101,7 @@ function fileTimeouts(
         keys: timeout.calls.map((call) => callKey(file, call)),
         finding: finding({
           tool: SOURCE_TOOL,
-          rule: TIMEOUT_RULE,
+          rule: BLOCKING_TIMEOUT_RULE,
           file: file.file,
           line: timeout.line,
           symbol: `${scope}.${timeout.builder}`,

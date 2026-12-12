@@ -1,0 +1,1 @@
+import fetchy from "ofetch"; await Promise.all(urls.map((url) => fetchy(url)));

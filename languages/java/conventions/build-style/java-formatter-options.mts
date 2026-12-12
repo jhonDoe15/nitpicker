@@ -1,8 +1,8 @@
 import type { Optional } from '../typed/optional.mts';
+import { FORMATTER_VERSION } from '../../catalog/conventions/convention-files.mts';
 
 export const SKIP_JAVADOC = 'skipJavadocFormatting';
 export const SKIP_REFLOW = 'skipReflowingLongStrings';
-export const FORMATTER_VERSION = /^\d+\.\d+(?:\.\d+)?$/u;
 
 export type FormatterDetails = {
   version?: string | undefined;

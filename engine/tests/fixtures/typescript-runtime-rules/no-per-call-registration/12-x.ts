@@ -1,0 +1,1 @@
+class Client { onChange() { this._register(this.value); } }

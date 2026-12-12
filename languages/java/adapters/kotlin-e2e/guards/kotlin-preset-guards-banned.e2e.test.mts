@@ -15,6 +15,9 @@ import {
   summary,
 } from '../test-support/guards/kotlin-guard-data.mts';
 import type { DiffResult, KotlinProject } from '../__tests__/kotlin-e2e-project.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 describe.skipIf(!kotlinE2eEnabled)('Kotlin preset banned source guards end to end', () => {
   let project: KotlinProject;

@@ -1,5 +1,21 @@
+import {
+  TRI_STATE_BOOLEAN,
+  FALSY_DEFAULT,
+  NULL_BRANCH_FALL_THROUGH,
+  UNINJECTABLE_DELAY,
+  NUMBER_TRUTHINESS,
+  PRESENCE_TRUTHINESS,
+  UNTRIMMED_REQUEST_TEXT,
+  PARAMETER_MUTATION,
+  MUTATING_METHOD_IN_DOMAIN,
+  COMPATIBILITY_SHIM,
+  PATTERN_TRANSLATION,
+  EXPANDING_REPLACEMENT,
+  UNESCAPED_HTML_VALUE,
+  SWAPPED_ARGUMENTS,
+} from '../../../catalog/rules/ids/code-rule-ids.mts';
 import { hintText } from '../typed/message-views.mts';
-import { RULES_TOOL } from '../tool.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const OWNED_MUTATION = /^(.+) \((.+)\)$/u;
@@ -70,14 +86,14 @@ function swappedDescription(subject = ''): string {
 export const SIGNATURE_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['tri-state-boolean'],
+    rules: [TRI_STATE_BOOLEAN],
     describe: (subject) => `\`${subject}\` is a boolean that can also be \`None\`, a third state`,
     allowed:
       'Name the three states with an enum (`class Consent(Enum)` with `GRANTED`, `DENIED` and `UNKNOWN`), or take a keyword-only `bool` with a default (`*, urgent: bool = False`) when `None` only means false. A method that overrides a base class takes `@typing.override` and keeps the base signature.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['falsy-default'],
+    rules: [FALSY_DEFAULT],
     describe: (subject) =>
       `\`${subject}\` replaces a falsy argument with a default, so \`0\`, \`""\`, \`[]\` and \`False\` count as not given`,
     allowed:
@@ -85,21 +101,21 @@ export const SIGNATURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['null-branch-fall-through'],
+    rules: [NULL_BRANCH_FALL_THROUGH],
     describe: fallThroughDescription,
     allowed:
       'Add `return` (or an `else`) so the null case is handled once; a branch that only logs and then continues still fails at the later use.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['uninjectable-delay'],
+    rules: [UNINJECTABLE_DELAY],
     describe: delayDescription,
     allowed:
       'Accept the delay as a parameter with the constant as its default (`def poll(delay=RETRY_DELAY)`), or as a constructor argument kept in a field; an exception fits only when the delay is deliberately fixed.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['number-truthiness'],
+    rules: [NUMBER_TRUTHINESS],
     describe: (subject) =>
       `\`${subject}\` is a number, zero duration or queryset tested for truth, so \`0\` or an empty value reads as false or missing`,
     allowed:
@@ -107,7 +123,7 @@ export const SIGNATURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['presence-truthiness'],
+    rules: [PRESENCE_TRUTHINESS],
     describe: (subject, _libraries, data) =>
       `\`${subject}\` is an optional string, boolean, generic or looked-up value tested for truth, so \`''\`, \`0\` or \`False\` reads as missing, and ${hintText(data, 'evidence')}`,
     referenceData: { evidence: '<why the falsy value is valid here>' },
@@ -116,7 +132,7 @@ export const SIGNATURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['untrimmed-request-text'],
+    rules: [UNTRIMMED_REQUEST_TEXT],
     describe: (subject) =>
       `\`${subject}\` is request text that reaches a lookup without \`strip()\`, so a padded value finds nothing`,
     allowed:
@@ -124,35 +140,35 @@ export const SIGNATURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['parameter-mutation'],
+    rules: [PARAMETER_MUTATION],
     describe: mutationDescription,
     allowed:
       'Build and return a new value (`[*items, item]`, `{**table, key: value}`), or copy the argument first (`items = [*items]`, `copy.deepcopy(items)` when a nested item changes) when the function needs a working copy; do not hand a result back through a parameter.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['mutating-method-in-domain'],
+    rules: [MUTATING_METHOD_IN_DOMAIN],
     describe: domainMutationDescription,
     allowed:
       'Domain code builds new values: use a comprehension or an unpacking (`[*items, item]`, `[x for x in items if x]`, `{**table, key: value}`, `sorted(items)`), or copy the argument first (`items = list(items)`) when the function needs a working copy. A list or dict created and filled in the same function is fine.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['compatibility-shim'],
+    rules: [COMPATIBILITY_SHIM],
     describe: shimDescription,
     allowed:
       'When code moves or is renamed, change every caller in the same change and delete the old name: keep no alias, forwarding function, module `__getattr__`, `@deprecated` marker or deprecation warning. A published library keeps the deprecation of its public names, and that path takes an exception.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['pattern-translation'],
+    rules: [PATTERN_TRANSLATION],
     describe: translationDescription,
     allowed:
       'Escape the value for the target language first (`re.escape(value)`, or `%`, `_` and the escape character for `LIKE`) and restore the wildcards from their escaped form (`\\*` to `.*`), tokenise the pattern and map each token, or use `fnmatch.translate`. A `.` in a configured glob then matches only a dot.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['expanding-replacement'],
+    rules: [EXPANDING_REPLACEMENT],
     describe: (subject) =>
       `The replacement \`${subject}\` is built at run time, and \`re.sub\` reads \`\\1\`, \`\\g<name>\` and backslash escapes in it`,
     allowed:
@@ -160,14 +176,14 @@ export const SIGNATURE_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unescaped-html-value'],
+    rules: [UNESCAPED_HTML_VALUE],
     describe: (subject) => `The value \`${subject}\` goes into an HTML string without escaping`,
     allowed:
       'Escape it first (`html.escape(value)`, `markupsafe.escape(value)`) or build the page with a template engine that escapes, so a `<`, `&` or quote in the value cannot break the markup.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['swapped-arguments'],
+    rules: [SWAPPED_ARGUMENTS],
     describe: swappedDescription,
     allowed:
       'Pass the arguments in the order of the parameters, or pass them by keyword (`_pipe(docs=docs, proc=pipe, kwargs=kwargs)`) when the order is easy to mix up.',

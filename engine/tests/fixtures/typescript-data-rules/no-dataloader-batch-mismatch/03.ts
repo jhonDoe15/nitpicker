@@ -1,0 +1,2 @@
+import DataLoader from 'dataloader';
+new DataLoader(async (keys) => { const byId = new Map(keys.map((key) => [key, null])); for (const row of await load(keys)) { byId.set(row.id, row); } return keys.map((key) => byId.get(key)!); });

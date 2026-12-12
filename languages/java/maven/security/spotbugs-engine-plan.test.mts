@@ -1,8 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import { compilerOf } from '../compile-sets/compiler-types.mts';
+import { classFile } from '../test-support/class-constants.mts';
 import { spotbugsEnginePlan, startSpotbugsEngine } from './spotbugs-engine-plan.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-maven-');
@@ -161,6 +162,43 @@ describe('spotbugsEnginePlan', () => {
         compiler: compilerOf({ proc: 'none', processorPaths: ['org.example:processor:1'] }),
       })?.processorPath,
     ).toStrictEqual([]);
+  });
+
+  it('counts a source compiled when only classes of other names came from it', () => {
+    const options = {
+      reportDir: '/r',
+      compiler: compilerOf({}),
+      compileClasspath: [],
+      auxiliary: [],
+      javaHome: '/jdk',
+      analyzeGenerated: false,
+    };
+    const named = moduleIn('p/A');
+    rmSync(path.join(named.module.outputDirectory, 'p/A.class'));
+    writeFileSync(
+      path.join(named.module.outputDirectory, 'p/First.class'),
+      classFile({ sourceFile: 'A.java' }),
+    );
+    writeFileSync(
+      path.join(named.module.outputDirectory, 'p/Helper.class'),
+      classFile({ sourceFile: 'B.java' }),
+    );
+    writeFileSync(path.join(named.module.outputDirectory, 'p/notes.txt'), 'B.java');
+    writeFileSync(
+      path.join(named.module.outputDirectory, 'p/Broken.class'),
+      Buffer.from([0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 65, 0, 9, 99]),
+    );
+    const other = moduleIn('p/A');
+    writeFileSync(
+      path.join(other.module.outputDirectory, 'p/Helper.class'),
+      classFile({ sourceFile: 'C.java' }),
+    );
+
+    expect(spotbugsEnginePlan({ ...options, module: named.module })).toStrictEqual(
+      expectedPlan(named.root, named.module.outputDirectory),
+    );
+    expect(spotbugsEnginePlan({ ...options, module: other.module })).toBeUndefined();
+    expect(spotbugsEnginePlan({ ...options, module: moduleIn().module })).toBeUndefined();
   });
 
   it('reads declared processor paths as javac uses them, in place of the classpath', () => {

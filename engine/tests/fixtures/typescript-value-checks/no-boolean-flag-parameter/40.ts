@@ -1,0 +1,1 @@
+export const send = (order: Order, urgent: boolean) => { while (urgent && more()) { run(); } };

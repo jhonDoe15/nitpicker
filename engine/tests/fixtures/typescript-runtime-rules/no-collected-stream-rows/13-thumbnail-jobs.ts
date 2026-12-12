@@ -1,0 +1,1 @@
+async function f(ids) { const pending = Promise.all(ids.map(load)); const out = []; for await (const row of pending) { out.push(row); } return out; }

@@ -1,0 +1,1 @@
+export function safe(text: string) { try { return decodeURIComponent(text); } catch { return text; } }

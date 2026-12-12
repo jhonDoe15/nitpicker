@@ -1,0 +1,1 @@
+import axios from "axios"; export const first = (ids: string[]) => Promise.race(ids.map(async (id) => { const response = await axios.get(id); return response.data; }));

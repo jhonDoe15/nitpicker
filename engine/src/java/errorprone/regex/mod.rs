@@ -1,5 +1,6 @@
 //! What `Pattern.compile` throws for a regular expression, written from the `java.util.regex.Pattern`
 //! documentation and observed JDK behaviour, and checked against the JDK by `cases.rs`.
+mod canonical;
 mod class;
 mod escape;
 mod parse;
@@ -74,13 +75,16 @@ pub fn syntax_error(pattern: &str, flags: u32, jdk: u32) -> Option<String> {
     if flags & !ALL_FLAGS != 0 || flags & LITERAL != 0 {
         return None;
     }
+    let mut points: Vec<u32> = pattern.chars().map(u32::from).collect();
     if flags & CANON_EQ != 0 && !pattern.is_ascii() {
-        return None;
+        points = canonical::rewrite(&points, jdk)?;
     }
-    let points: Vec<u32> = pattern.chars().map(u32::from).collect();
     match parse::Parser::new(unquote(&points), flags, jdk).run() {
         Ok(()) | Err(Failure::Unknown) => None,
-        Err(Failure::Syntax(description, index)) => Some(message(&description, index, pattern)),
+        Err(Failure::Syntax(description, index)) => {
+            let shown: String = points.iter().filter_map(|point| char::from_u32(*point)).collect();
+            Some(message(&description, index, &shown))
+        }
     }
 }
 

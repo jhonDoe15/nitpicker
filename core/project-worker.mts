@@ -1,3 +1,3 @@
-import { workOnJob } from './project-job.mts';
+import { workerStreamsOf, workOnJobs } from './project-job.mts';
 
-await workOnJob();
+await workOnJobs(workerStreamsOf(process), {});

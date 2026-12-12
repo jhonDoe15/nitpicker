@@ -1,0 +1,1 @@
+export class Index { private readonly byName = new Map(); named(name) { for (const entry of this.byName.values()) { if (entry.name === name) { return entry; } } return undefined; } run(names) { for (const n of names) { this.named(n); } } }

@@ -1,0 +1,1 @@
+export function send(order: Order, ...flags: boolean[]) { if (flags[0]) { run(); } }

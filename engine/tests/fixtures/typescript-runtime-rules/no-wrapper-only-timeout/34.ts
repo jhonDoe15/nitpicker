@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; execFile('scripts/build.sh', [], { signal: AbortSignal.timeout(1000) }, done);

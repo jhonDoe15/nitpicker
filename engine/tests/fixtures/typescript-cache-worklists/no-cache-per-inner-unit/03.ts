@@ -1,0 +1,1 @@
+export function f(files) { for (const file of files) { const summaries = new SummaryCache(file); summaries.describe(); } }

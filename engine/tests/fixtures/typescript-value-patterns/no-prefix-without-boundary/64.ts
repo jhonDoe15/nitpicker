@@ -1,0 +1,1 @@
+if (redirectUri.startsWith('http://localhost')) {}

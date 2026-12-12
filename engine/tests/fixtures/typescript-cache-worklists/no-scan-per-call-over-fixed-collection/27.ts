@@ -1,0 +1,1 @@
+export function f(p) { return [].find((x) => x === p); }

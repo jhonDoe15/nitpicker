@@ -1,0 +1,1 @@
+export abstract class Mailer { abstract send(urgent: boolean): void; }

@@ -1,0 +1,1 @@
+class Registry { private readonly providers = new Map<string, P>(); register(vendor: string, provider: P) { this.providers.set(vendor, provider); return toDisposable(() => { if (this.providers.get(vendor)) { this.providers.delete(vendor); } }); } }

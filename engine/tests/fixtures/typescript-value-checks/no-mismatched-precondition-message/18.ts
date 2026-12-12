@@ -1,0 +1,1 @@
+class A { f() { if (!this.config) throw new Error('AppRig not initialized'); } }

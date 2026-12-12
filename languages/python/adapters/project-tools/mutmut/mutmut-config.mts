@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseIni } from '../../configuration/ini-parser.mts';
 import { isDjangoProject } from '../../configuration/pytest/collection-options.mts';
-import { readOptional } from '../../execution/python-project.mts';
+import { readOptional } from '../../../catalog/python-project.mts';
 import { mutmutTestPatterns } from '../../execution/python-test-files.mts';
 import {
   fieldOf,

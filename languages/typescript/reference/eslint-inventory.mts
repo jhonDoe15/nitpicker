@@ -28,6 +28,7 @@ const run = promisify(execFile);
 const INVENTORY_FILE = new URL('./eslint-inventory.json', import.meta.url);
 const INVENTORY_OUTPUT = 'inventory.json';
 const POLICY_FILE = 'policy.json';
+const PADDED = { 'typescript.blankLines': 'padded' };
 const POLICIES = new URL('../preset/eslint-config/policies/', import.meta.url);
 
 type ProjectVariant = {
@@ -99,7 +100,11 @@ export const ESLINT_VARIANTS: Readonly<Record<string, ProjectVariant>> = {
     project: {
       'package.json': JSON.stringify(FULL_MANIFEST),
       'vitest.config.ts': VITEST_CONFIG,
-      [POLICY_FILE]: JSON.stringify({ react: { enabled: true }, i18n: { enabled: true } }),
+      [POLICY_FILE]: JSON.stringify({
+        react: { enabled: true },
+        i18n: { enabled: true },
+        conventions: PADDED,
+      }),
     },
   },
   javascript: {
@@ -114,7 +119,11 @@ export const ESLINT_VARIANTS: Readonly<Record<string, ProjectVariant>> = {
     project: {
       'package.json': JSON.stringify(FULL_MANIFEST),
       'vitest.config.ts': VITEST_CONFIG,
-      [POLICY_FILE]: JSON.stringify({ preset: 'javascript', react: { enabled: true } }),
+      [POLICY_FILE]: JSON.stringify({
+        preset: 'javascript',
+        react: { enabled: true },
+        conventions: PADDED,
+      }),
     },
   },
 };

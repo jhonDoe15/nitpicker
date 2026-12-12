@@ -1,0 +1,1 @@
+export function local(path: string) { return new URL(path, "http://localhost"); }

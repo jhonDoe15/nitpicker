@@ -1,3 +1,4 @@
+import { RELAXED_MOCK_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { FindingFactory, ReviewFinding } from '../../typed/review-finding-types.mts';
 
@@ -8,7 +9,6 @@ import { readText } from '../typed/read-text.mts';
 import { lineOf, scanKotlinSource } from '../../../scan/kotlin-source.mts';
 import { mockSites, subjectsOf, type MockSite } from './mock-sites.mts';
 
-export const RELAXED_MOCK_RULE = 'RelaxedMockInTest';
 const MOCKK_IMPORT = /^[ \t]*import\s+(?:io\.mockk|com\.ninjasquad\.springmockk)\./mu;
 
 export function relaxedMessage(type: string): string {

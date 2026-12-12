@@ -1,0 +1,1 @@
+function useThing(a) { assert(a, 'useThing must be called inside a provider'); }

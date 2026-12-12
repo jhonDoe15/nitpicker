@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../../builds/java-build.mts';
+import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
 import { collectJavaFindings } from '../../kotlin-e2e/test-support/views/kotlin-e2e-views.mts';
 import { textsOf } from '../../../../../shared/values/readers.mts';
 import { assigned } from '../../kotlin-e2e/test-support/views/assigned.mts';
@@ -13,6 +13,9 @@ import {
   resolveKotlinTools,
 } from '../test-support/kotlin-tools-views.mts';
 import type { ToolOptions } from '../test-support/kotlin-tools-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const FOLLOWED = {
   'kotlin.indentation': '4',

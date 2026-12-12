@@ -1,0 +1,1 @@
+class A { async start() { await this.resolve(); this._onDidStart.fire(); } }

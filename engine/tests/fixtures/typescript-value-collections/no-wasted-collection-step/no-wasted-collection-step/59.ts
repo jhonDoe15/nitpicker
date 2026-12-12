@@ -1,0 +1,1 @@
+const settings = { strict: true, ...(options ?? {}) };

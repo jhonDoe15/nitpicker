@@ -1,0 +1,1 @@
+readFileSync('a.ts', 'utf8')!.match(/\bcase\b/g);

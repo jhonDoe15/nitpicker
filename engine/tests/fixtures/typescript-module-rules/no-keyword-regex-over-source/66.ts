@@ -1,0 +1,1 @@
+const source = raw.trim; source.match(/\bcase\b/g);

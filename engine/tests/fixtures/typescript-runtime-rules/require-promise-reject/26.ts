@@ -1,0 +1,1 @@
+export function probe(exec, cmd) { return new Promise((resolve) => exec(cmd, (error, stdout) => resolve({ error, stdout }))); }

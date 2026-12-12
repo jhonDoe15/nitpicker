@@ -1,0 +1,1 @@
+for (const key in source) { if (key === "__proto__") continue; target[key] = merge(target[key], source[key]); }

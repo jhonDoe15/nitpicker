@@ -1,22 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { hasAssertion, isHelperName, terminalCall } from '../../source/assertions.mts';
 import { definedFunctions, testMethods } from '../../source/test-methods.mts';
-import { isTestSource, TEST_SOURCE_GLOB } from './java-imports.mts';
+import { isTestSource } from './java-imports.mts';
 
 const EXTRA_NAMES = /name="extraAssertMethodNames"\s+value="([^"]*)"/;
-const SUPPORT_FOLDERS = ['test-support', 'test-utils', 'testkit', 'testing'];
 const THROWS = /\bthrow\b/;
-
-export const MIN_FILES = 3;
-export const SAMPLE_LIMIT = 1000;
-export function testAndSupportGlobs(extension: string): string[] {
-  return [
-    `${TEST_SOURCE_GLOB}*.${extension}`,
-    `**/{${SUPPORT_FOLDERS.join(',')}}/**/*.${extension}`,
-  ];
-}
 
 export function nitpickerAssertionNames(): string[] {
   const ruleset = readFileSync(path.join(GRADLE_DIRECTORY, 'pmd-ruleset.xml'), 'utf8');

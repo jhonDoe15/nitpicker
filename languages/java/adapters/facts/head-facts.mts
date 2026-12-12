@@ -5,14 +5,14 @@ import { readInside as readInsideUntyped } from '../../../../shared/conventions/
 import { projectFilePaths as projectFilePathsUntyped } from '../../../../shared/project-files/project-files.mts';
 import { messageOf, optionalText } from '../../../../shared/values/readers.mts';
 import { removeQuietly } from '../../builds/cleanup/remove-quietly.mts';
-import { detectJavaBuild as detectJavaBuildUntyped } from '../../builds/java-build.mts';
+import { detectJavaBuild as detectJavaBuildUntyped } from '../../catalog/java-build.mts';
 import { readEffectivePom as readEffectivePomUntyped } from '../../maven/configuration/effective-pom.mts';
 import {
   kotlinFormatterOf as kotlinFormatterOfUntyped,
   mavenKotlinFacts as mavenKotlinFactsUntyped,
 } from '../kotlin/kotlin-tools.mts';
 import { featureFaceMatcher as featureFaceMatcherUntyped } from '../spring-arch/contract-types.mts';
-import { springRolesFact } from '../spring-arch/spring-roles.mts';
+import { springRolesFact } from '../../catalog/settings/spring-roles.mts';
 import type { JavaSpawn } from '../typed/java-values.mts';
 
 type HeadConfig = {

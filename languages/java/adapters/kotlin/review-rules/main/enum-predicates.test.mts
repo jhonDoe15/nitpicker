@@ -1,3 +1,4 @@
+import { ENUM_PREDICATE_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,7 +6,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { routeOf, routed, run, summary } from '../test-support/facts.mts';
 import type { Loose } from '../test-support/loose-facts.mts';
 import { file, klass } from '../test-support/loose-facts.mts';
-import { ENUM_PREDICATE_RULE } from '../../../review-rules/enum-predicates.mts';
 import { enumMessage, enumPredicateFindings } from './enum-predicates.mts';
 
 const status = klass('Status', { kind: 'enum', entries: ['NEW', 'PAID', 'SHIPPED', 'CANCELLED'] });

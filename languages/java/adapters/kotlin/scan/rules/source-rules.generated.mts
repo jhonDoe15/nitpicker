@@ -24,6 +24,7 @@ import { kotlinSourceRules as rulesRegexDefects } from '../regexes/regex-defects
 import { kotlinSourceRules as rulesRegexValues } from '../regexes/regex-values.mts';
 import { kotlinSourceRules as rulesRepeatedWork } from '../repeated-work/repeated-work.mts';
 import { kotlinSourceRules as rulesInlineCloseables } from '../resources/inline-closeables.mts';
+import { kotlinSourceRules as rulesLogAndRethrow } from '../rethrows/log-and-rethrow.mts';
 import { kotlinSourceRules as rulesCalls } from './calls.mts';
 import { kotlinSourceRules as rulesCatches } from './catches.mts';
 import { kotlinSourceRules as rulesDeclarations } from './declarations.mts';
@@ -73,6 +74,7 @@ export const directoryRules = [
   rulesRegexValues,
   rulesRepeatedWork,
   rulesInlineCloseables,
+  rulesLogAndRethrow,
   rulesCalls,
   rulesCatches,
   rulesDeclarations,

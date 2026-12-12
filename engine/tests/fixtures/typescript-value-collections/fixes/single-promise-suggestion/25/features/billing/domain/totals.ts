@@ -1,0 +1,1 @@
+const onSuccess = () => Promise.all([utils.invalidate()]);

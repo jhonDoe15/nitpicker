@@ -1,0 +1,1 @@
+import { spawnSync } from 'other'; import { readdirSync } from 'node:fs'; spawnSync('tool', [...readdirSync('.')]);

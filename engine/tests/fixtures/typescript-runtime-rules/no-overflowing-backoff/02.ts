@@ -1,0 +1,1 @@
+function delay(attempt) { const delay = 100 * 2 ** attempt; return Math.min(delay, 30000); }

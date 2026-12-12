@@ -1,0 +1,1 @@
+export function drain(s) { return new Promise((resolve) => { s.on('error', () => resolve(null)); s.on('end', () => resolve(1)); }); }

@@ -1,0 +1,1 @@
+export function f(files) { for (const file of files) { unknownCache.set(file.path, parse(file)); use(unknownCache.get(file.path)); } }

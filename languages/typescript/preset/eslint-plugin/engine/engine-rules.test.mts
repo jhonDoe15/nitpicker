@@ -52,7 +52,6 @@ describe('facts the engine rules get from the project', () => {
     writeFileSync(path.join(directory, 'package.json'), '{}');
 
     expect(settingsOf(rules, filename, directory)).toEqual([
-      'cognitive-complexity.max=15',
       'contract-infrastructure-type.feature=',
       'no-assertion-in-loop.assertion-function-names=[]',
       'no-check-then-write.orms=[]',
@@ -62,9 +61,10 @@ describe('facts the engine rules get from the project', () => {
       'no-git-repository-per-test.shared-setup-hook=beforeAll',
       'no-interval-polling-in-tests.poll-instead=vi.waitFor / expect.poll',
       'no-interval-polling-in-tests.fixture=false',
+      ...['no-io-in-loop', 'no-lookup-per-element'].map(testSourcesSetting),
+      'no-multiple-collection-joins.joins-by-default=true',
       ...[
-        'no-io-in-loop',
-        'no-lookup-per-element',
+        'no-query-per-parent',
         'no-remote-call-in-transaction',
         'no-remote-call-under-lock',
         'no-retry-without-idempotency',
@@ -77,6 +77,8 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=',
       'no-process-access-outside-composition-root.allow-bundler-env=',
+      'no-managed-resource-construction-outside-composition-roots.composition-root=false',
+      'no-service-locator.root-file=false',
       'no-server-or-worker-per-test.shared-setup-hook=beforeAll',
       'no-test-helpers-in-source.path=src/a.ts',
       'no-test-helpers-in-source.colocated=false',
@@ -97,6 +99,7 @@ describe('facts the engine rules get from the project', () => {
       'require-http-timeout.node-fetch-timeout=',
       'require-http-timeout.project-defaults=',
       'report-module-load-effects.common-js-exports=false',
+      'strict-boolean-expressions.options={}',
       expect.stringMatching(/^structured-catch-logging\.logger-shapes=/u),
       expect.stringMatching(/^test-must-use-production-runtime\.exempt=(?:true|false)$/u),
       expect.stringMatching(/^test-must-use-production-runtime\.helper-file=./u),
@@ -105,6 +108,8 @@ describe('facts the engine rules get from the project', () => {
       'integration-test-uses-approved-harness.integration=false',
       'integration-test-uses-approved-harness.approved-functions=null',
       'integration-test-uses-approved-harness.approved-subprocesses=null',
+      'fake-timers-require-restore.globals=false',
+      'fake-timers-require-restore.envs=false',
       'no-first-test-charged-setup.shared-setup-hook=beforeAll',
       'no-fixed-sleep-synchronization.wait-on-condition=vi.waitFor or expect.poll',
       'no-fixed-sleep-synchronization.advance-fake-time=vi.advanceTimersByTime',
@@ -119,7 +124,51 @@ describe('facts the engine rules get from the project', () => {
       'no-real-time-random-or-network.network=false',
       'no-uncollected-tests.collect-it=Rename it `*.test.ts` (or `*.spec.ts`).',
       'no-uncollected-tests.collected=false',
+      'no-unused-dom-environment.runnable=false',
       'no-worker-state-in-concurrent-tests.concurrent=false',
+      'no-raised-test-timeout.test-ceiling=10000',
+      'no-raised-test-timeout.hook-ceiling=10000',
+      'require-test-process-timeout.timeout=10000',
+      `untested-round-trip.root=${directory}`,
+      'no-comments.jsdoc-types=false',
+      'no-comments.suppressions-only=false',
+      'no-comments.validation=zod',
+      'file-name-casing.casing=kebab-case',
+      'file-name-casing.folder=false',
+      'file-name-casing.generated=false',
+      'no-tri-state-boolean.jsdoc=false',
+      'no-compatibility-shim.jsdoc=false',
+      'no-handwritten-boundary-guard.jsdoc=false',
+      'no-handwritten-boundary-guard.phrase=a zod schema',
+      'no-handwritten-boundary-guard.example=schema.parse or schema.safeParse',
+      'no-handwritten-boundary-guard.call=schema.safeParse',
+      expect.stringMatching(/^no-handwritten-boundary-guard\.libraries=\[\{"anyReceiver":/u),
+      'no-module-level-mutable-state.composition-root=false',
+      'no-undefined-only-env-check.composition-root=false',
+      'no-unknown-main-folder.source-roots=null',
+      'no-unknown-main-folder.react=false',
+      expect.stringMatching(/^no-dropped-log-arguments\.loggers=\[/u),
+      expect.stringMatching(/^no-interpolated-log-message\.loggers=\[/u),
+      'no-promise-chain.bans=[]',
+      'no-default-export.bans=[]',
+      'no-null.bans=[]',
+      'no-placeholder-implementation.production=true',
+      expect.stringMatching(/^no-ui-framework-in-domain\.frameworks=\^\(\?:react\|/u),
+      'no-ui-framework-in-domain.through-shared={}',
+      'no-sequential-independent-reads.orms=[]',
+      'timeout-abandons-operation.fetch=',
+      'timeout-abandons-operation.node-fetch-timeout=',
+      'react-single-styling-approach.approach=',
+      'effect-no-manual-error-tag.effect=false',
+      'effect-no-manual-tag-comparison.effect=false',
+      'effect-no-manual-tagged-construction.effect=false',
+      'effect-no-service-constructor-imports.effect=false',
+      'effect-prefer-match.effect=false',
+      'cognitive-complexity.max=15',
+      'no-magic-numbers.options={}',
+      'naming-convention.options=[]',
+      'require-atomic-updates.allowProperties=false',
+      'require-atomic-updates.globals=',
     ]);
   });
 
@@ -170,6 +219,7 @@ describe('facts the engine rules get from the project', () => {
         'error',
         { allowImportMetaEnv: true, allowBundlerEnv: false },
       ],
+      'nitpicker/no-service-locator': ['error', { entryPoints: ['src/a.ts'] }],
     };
 
     expect(settingsOf(rules)).toEqual([
@@ -177,12 +227,31 @@ describe('facts the engine rules get from the project', () => {
       'no-process-access-outside-composition-root.composition-root=false',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-service-locator.root-file=true',
+    ]);
+    expect(settingsOf(rules, `${root}/src/domain/app.ts`)).toEqual([
+      'no-branch-in-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.composition-root=false',
+      'no-process-access-outside-composition-root.allow-import-meta-env=true',
+      'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-service-locator.root-file=false',
     ]);
     expect(settingsOf(rules, `${root}/src/main.ts`)).toEqual([
       'no-branch-in-composition-root.composition-root=true',
       'no-process-access-outside-composition-root.composition-root=true',
       'no-process-access-outside-composition-root.allow-import-meta-env=true',
       'no-process-access-outside-composition-root.allow-bundler-env=false',
+      'no-service-locator.root-file=true',
+    ]);
+  });
+
+  it('tells the service-locator rule that a file matching its root pattern is a root', () => {
+    const rules = {
+      'nitpicker/no-service-locator': ['error', { compositionRootPattern: '/jobs/run\\.ts$' }],
+    };
+
+    expect(settingsOf(rules, `${root}/src/jobs/run.ts`)).toEqual([
+      'no-service-locator.root-file=true',
     ]);
   });
 
@@ -203,7 +272,37 @@ describe('facts the engine rules get from the project', () => {
   });
 });
 
+type ProjectFiles = Readonly<Record<string, string>>;
+
+function answerIn(files: ProjectFiles, ask: (text: string, file: string) => boolean): boolean {
+  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-project-')));
+  mkdirSync(path.join(directory, 'src'));
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(path.join(directory, name), text);
+  }
+  try {
+    return ask('', path.join(directory, 'src/panel.tsx'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 describe('conditions the engine asks about', () => {
+  it('asks whether a test runs an inverse pair on its own output', () => {
+    const untested = condition('untested-round-trip', 'untested-pair');
+    const directory = temporaryRoot('nitpicker-engine-round-trips-');
+    mkdirSync(path.join(directory, 'test'));
+    writeFileSync(
+      path.join(directory, 'test/codec.test.ts'),
+      "it('round-trips', () => { expect(decodeToken(encodeToken('a'))).toBe('a'); });",
+    );
+
+    expect([
+      untested(JSON.stringify([directory, 'encodeToken', 'decodeToken']), 'src/codec.ts'),
+      untested(JSON.stringify([directory, 'encodeName', 'decodeName']), 'src/codec.ts'),
+    ]).toEqual([false, true]);
+  });
+
   it('tells production sources from tests, fixtures and dependencies', () => {
     const production = condition('no-copied-constant', 'production-source');
     const other = condition('no-copied-constant', 'non-production-source');
@@ -265,5 +364,43 @@ describe('conditions the engine asks about', () => {
       answerFor(undefined),
       answerFor('export const cache = new MutationCache({ onError: report });'),
     ]).toEqual([true, false]);
+  });
+
+  it('tells the use-promise rule whether the project renders on the client', () => {
+    const rendersOnClient = condition('react-no-uncached-use-promise', 'renders-on-client');
+    const answerFor = (files: ProjectFiles): boolean => answerIn(files, rendersOnClient);
+
+    expect([
+      answerFor({ 'package.json': '{}' }),
+      answerFor({ 'package.json': '{"dependencies":{"next":"1.0.0"}}' }),
+      answerFor({ 'package.json': '{}', 'src/client.tsx': "'use client';\nexport const a = 1;\n" }),
+    ]).toEqual([true, false, false]);
+  });
+
+  it('tells the i18next rule whether the project turns value escaping off', () => {
+    const escapes = condition('react-i18next-escape-value', 'i18next-escapes');
+    const answerFor = (files: ProjectFiles): boolean => answerIn(files, escapes);
+    const withI18next = '{"dependencies":{"react-i18next":"1.0.0"}}';
+
+    expect([
+      answerFor({ 'package.json': '{}' }),
+      answerFor({ 'package.json': withI18next }),
+      answerFor({
+        'package.json': withI18next,
+        'src/i18n.ts': 'export const options = { interpolation: { escapeValue: false } };\n',
+      }),
+    ]).toEqual([false, true, false]);
+  });
+
+  it('keeps the boolean flag rule on the engine unless the jsdoc option is set', () => {
+    const supports = ENGINE_PLUGIN_RULES.get('no-boolean-flag-parameter')?.supports;
+
+    expect([
+      supports?.([]),
+      supports?.([null]),
+      supports?.([{}]),
+      supports?.([{ jsdoc: false }]),
+      supports?.([{ jsdoc: true }]),
+    ]).toEqual([true, true, true, true, false]);
   });
 });

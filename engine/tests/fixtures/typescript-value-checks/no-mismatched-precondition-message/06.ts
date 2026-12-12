@@ -1,0 +1,1 @@
+function f(name, count) { if (!name) throw new Error('Something went wrong'); }

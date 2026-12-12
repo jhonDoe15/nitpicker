@@ -1,0 +1,1 @@
+import { open } from 'node:fs/promises'; export async function run(file) { await open(file, 'w'); }

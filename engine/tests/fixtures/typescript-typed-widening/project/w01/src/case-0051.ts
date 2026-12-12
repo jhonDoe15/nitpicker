@@ -1,0 +1,1 @@
+export function a(port: number) { const config: unknown = { port }; return config; }

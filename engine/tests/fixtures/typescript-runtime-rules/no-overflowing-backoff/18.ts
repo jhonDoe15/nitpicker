@@ -1,0 +1,1 @@
+class A { delay() { return 100 * 2 ** this.attempt; } }

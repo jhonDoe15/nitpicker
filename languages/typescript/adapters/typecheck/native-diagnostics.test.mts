@@ -7,8 +7,8 @@ import { resolveTool } from '../../../../core/tooling/tool-resolution.mts';
 import { apiEntry, nativeDiagnostics, ownNativeDiagnostics } from './native-diagnostics.mts';
 import { formatDiagnostic, loadTypeScript } from './typescript-program.mts';
 
-const SYNC = 'typescript/unstable/sync';
-const ASYNC = 'typescript/unstable/async';
+const SYNC = 'typescript/sync';
+const ASYNC = 'typescript/async';
 const STRICT = { strict: true, noEmit: true, skipLibCheck: true, lib: ['ES2022'] };
 
 let root: string;
@@ -102,6 +102,16 @@ const FAKE_APIS: Readonly<Record<string, string>> = {
     '  close() {}',
     '}',
   ].join('\n'),
+  'cannot-open.mjs': ['export class API {', '  ensureInitialized() {}', '  close() {}', '}'].join(
+    '\n',
+  ),
+  'reports-options.mjs': [
+    'export class API {',
+    '  constructor(options) { this.options = options; }',
+    '  ensureInitialized() { throw new Error(JSON.stringify(this.options)); }',
+    '  close() {}',
+    '}',
+  ].join('\n'),
   'opens-nothing.mjs': [
     'export class API {',
     '  ensureInitialized() {}',
@@ -179,5 +189,73 @@ describe('TypeScript 7 APIs that do not answer', () => {
     });
 
     expect(outcome).toEqual({ diagnostics: [], files: undefined });
+  });
+
+  it('has no way to open a project without either snapshot call', async () => {
+    await expect(
+      nativeDiagnostics({ ...request('cannot-open.mjs'), engineHint: false }),
+    ).rejects.toThrow(
+      'TypeScript 7 type check failed: The TypeScript 7 API has no way to open a project',
+    );
+  });
+
+  it('hands the API the server path only when one is given', async () => {
+    const bare = await nativeDiagnostics({ ...request('reports-options.mjs'), engineHint: false });
+    const served = await nativeDiagnostics({
+      ...request('reports-options.mjs'),
+      engineHint: false,
+      tsserverPath: '/tools/tsrs',
+    });
+
+    expect([bare, served]).toEqual([
+      { unsupported: true, cause: new Error(JSON.stringify({ cwd: root })) },
+      {
+        unsupported: true,
+        cause: new Error(JSON.stringify({ cwd: root, tsserverPath: '/tools/tsrs' })),
+      },
+    ]);
+  });
+});
+
+describe('the entry of a project own TypeScript 7 API', () => {
+  const UNSTABLE = 'unstable entry';
+  let projectApi: string;
+
+  beforeAll(() => {
+    projectApi = path.join(root, 'project-api');
+    const installed = path.join(projectApi, 'node_modules', 'typescript');
+    mkdirSync(installed, { recursive: true });
+    writeFileSync(path.join(projectApi, 'package.json'), '{}');
+    writeFileSync(
+      path.join(installed, 'package.json'),
+      JSON.stringify({ name: 'typescript', exports: { './unstable/sync': './sync.cjs' } }),
+    );
+    writeFileSync(
+      path.join(installed, 'sync.cjs'),
+      `exports.API = class { ensureInitialized() { throw new Error('${UNSTABLE}'); } close() {} };`,
+    );
+  });
+
+  function ownRequest(entry: string) {
+    return {
+      ts,
+      configPath: writeConfig('tsconfig.own-entry.json', STRICT),
+      projectRoot: root,
+      entry,
+      apiRoot: projectApi,
+    };
+  }
+
+  it('falls back to the unstable name of an older package', async () => {
+    await expect(ownNativeDiagnostics(ownRequest(SYNC))).rejects.toThrow(
+      `The project's TypeScript 7 compiler did not start: ${UNSTABLE}.`,
+    );
+  });
+
+  it('stops when no name of the entry resolves', async () => {
+    await expect(ownNativeDiagnostics(ownRequest('missing-package'))).rejects.toHaveProperty(
+      'code',
+      'MODULE_NOT_FOUND',
+    );
   });
 });

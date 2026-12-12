@@ -6,4 +6,6 @@ import java.lang.annotation.*;
 @Target(ElementType.TYPE)
 public @interface Metadata {
   int k() default 1;
+
+  String[] d2() default {};
 }

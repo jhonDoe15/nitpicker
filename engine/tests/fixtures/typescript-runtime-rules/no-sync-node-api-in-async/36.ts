@@ -1,0 +1,1 @@
+import cp from "node:child_process"; export async function build() { return cp.spawnSync("make"); }

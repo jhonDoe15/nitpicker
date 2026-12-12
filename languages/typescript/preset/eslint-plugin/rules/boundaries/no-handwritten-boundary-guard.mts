@@ -10,7 +10,7 @@ import {
   type JsdocOptions,
 } from '../typed/jsdoc-views.mts';
 import { ancestorsOf, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
-import { readHeadPolicy, type LibraryChoices } from '../typed/policy-views.mts';
+import { perPolicyRule, type LibraryChoices } from '../typed/policy-views.mts';
 
 type MessageId = 'typePredicate' | 'inlineNarrowing' | 'overloadCast' | 'unparsedJson' | 'jsonCopy';
 type Context = Readonly<TSESLint.RuleContext<MessageId, JsdocOptions>>;
@@ -258,4 +258,6 @@ export function boundaryGuardRule(
   };
 }
 
-export const rule = boundaryGuardRule(readHeadPolicy().libraries);
+export const rule = perPolicyRule(boundaryGuardRule(undefined), (policy) =>
+  boundaryGuardRule(policy.libraries),
+);

@@ -1,0 +1,407 @@
+[
+ [
+  "d01/src/case-0020.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  22,
+  "This `find` over `Shape` does not skip the items that `isDeleted` marks, which 99% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  62
+ ],
+ [
+  "d01/src/case-0021.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  20,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  48
+ ],
+ [
+  "d01/src/case-0022.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  22,
+  "This `find` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  62
+ ],
+ [
+  "d01/src/case-0023.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  19,
+  "This `findIndex` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  61
+ ],
+ [
+  "d01/src/case-0024.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  26,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  80
+ ],
+ [
+  "d01/src/case-0025.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  3,
+  3,
+  "This `for` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  10,
+  4
+ ],
+ [
+  "d01/src/case-0026.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  54,
+  "This `for` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  122
+ ],
+ [
+  "d01/src/case-0027.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  47
+ ],
+ [
+  "d01/src/case-0028.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `forEach` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  76
+ ],
+ [
+  "d01/src/case-0029.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `flatMap` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  52
+ ],
+ [
+  "d01/src/case-0031.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  43
+ ],
+ [
+  "d01/src/case-0033.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  52
+ ],
+ [
+  "d01/src/case-0034.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  51
+ ],
+ [
+  "d01/src/case-0035.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  55
+ ],
+ [
+  "d01/src/case-0036.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  62
+ ],
+ [
+  "d01/src/case-0038.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  46
+ ],
+ [
+  "d01/src/case-0039.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  58
+ ],
+ [
+  "d01/src/case-0042.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  61
+ ],
+ [
+  "d01/src/case-0044.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  56
+ ],
+ [
+  "d01/src/case-0046.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  3,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  3,
+  46
+ ],
+ [
+  "d01/src/case-0049.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  60,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  88
+ ],
+ [
+  "d01/src/case-0050.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  83
+ ],
+ [
+  "d01/src/case-0053.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  29,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  86
+ ],
+ [
+  "d01/src/case-0054.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `for` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  99
+ ],
+ [
+  "d01/src/case-0056.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `for` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  135
+ ],
+ [
+  "d01/src/case-0057.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `for` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  86
+ ],
+ [
+  "d01/src/case-0058.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  43,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  99
+ ],
+ [
+  "d01/src/case-0059.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  107
+ ],
+ [
+  "d01/src/case-0059.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  49,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  107
+ ],
+ [
+  "d01/src/case-0060.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  33,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  61
+ ],
+ [
+  "d01/src/case-0061.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  46
+ ],
+ [
+  "d01/src/case-0061.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  52,
+  "This `map` over `Shape` does not skip the items that `isDeleted` marks, which 99% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  75
+ ],
+ [
+  "d01/src/case-0062.tsx",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  29,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  78
+ ],
+ [
+  "d01/src/case-0063.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`, the helper `getNonDeletedItems`, the type `NonDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  46
+ ],
+ [
+  "d03/src/case-0002.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  3,
+  3,
+  "This `for` over `Element` does not skip the items that `isDeleted` marks, which 88% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  8,
+  4
+ ],
+ [
+  "d04/src/case-0002.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  51,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  115
+ ],
+ [
+  "d04/src/case-0003.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  58,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  99
+ ],
+ [
+  "d04/src/case-0004.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  25,
+  "This `for...of` over `Item` does not skip the items that `isDeleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  76
+ ],
+ [
+  "d04/src/case-0005.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  23,
+  "This `map` over `Item` does not skip the items that `isDeleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  54
+ ],
+ [
+  "d05/src/case-0001.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Doc` does not skip the items that `deletedAt` marks, which 94% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `deletedAt`, the helper `liveDocs`, the type `Live`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  39
+ ],
+ [
+  "d05/src/case-0002.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Post` does not skip the items that `deletedAt` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `deletedAt`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  40
+ ],
+ [
+  "d05/src/case-0003.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Page` does not skip the items that `isVisible` marks, which 91% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isVisible`, the helper `visiblePages`, the type `VisiblePage`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  40
+ ],
+ [
+  "d05/src/case-0004.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Card` does not skip the items that `archived` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `archived`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  40
+ ],
+ [
+  "d05/src/case-0005.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Row` does not skip the items that `deleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `deleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  39
+ ],
+ [
+  "d05/src/case-0006.ts",
+  "nitpicker/no-unguarded-deleted-items",
+  2,
+  18,
+  "This `map` over `Note` does not skip the items that `isDeleted` marks, which 89% of the iterations over that type in this project do, so deleted items can reach the result. Skip them with a guard on `isDeleted`. An exception fits undo, trash, restore and sync code that reads flagged items on purpose.",
+  2,
+  40
+ ]
+]

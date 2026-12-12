@@ -7,6 +7,7 @@ import { spawnText } from '../typed/spawn-text.mts';
 import { environmentError, OVERRIDE_HINT } from './environment-error.mts';
 import type { ManagerContext } from './typed/environment-types.mts';
 import { condaLauncher } from './launchers.mts';
+import { condaEnvironmentName, condaFile } from '../../../catalog/conda-file.mts';
 
 const PIPENV = 'pipenv';
 const HATCH = 'hatch';
@@ -14,7 +15,6 @@ const CONDA = 'conda';
 export const MANAGED_ENVIRONMENTS = [PIPENV, HATCH, CONDA];
 const MANAGER_TIMEOUT_MS = 60 * 1000;
 const HATCH_ENVIRONMENTS_TABLE = /^\s*\[tool\.hatch\.envs[.\]]/m;
-const CONDA_NAME = /^name:\s*['"]?([^\s'"#]+)/m;
 const CONDA_PREFIX_LINE = /^prefix:[ \t]*(\S.*)$/m;
 const QUOTES = /^['"]|['"]$/g;
 const CONDA_BASE = 'base';
@@ -25,16 +25,6 @@ function declaresHatchEnvironments(projectRoot: string): boolean {
     existsSync(path.join(projectRoot, 'hatch.toml')) ||
     (existsSync(pyproject) && HATCH_ENVIRONMENTS_TABLE.test(readFileSync(pyproject, 'utf8')))
   );
-}
-
-export function condaFile(projectRoot: string): string | undefined {
-  const yml = path.join(projectRoot, 'environment.yml');
-  const yaml = path.join(projectRoot, 'environment.yaml');
-  return [yml, yaml].find((candidate) => existsSync(candidate));
-}
-
-export function condaEnvironmentName(file: string): string | undefined {
-  return CONDA_NAME.exec(readFileSync(file, 'utf8'))?.[1];
 }
 
 function hasPipfile(projectRoot: string): boolean {
@@ -129,7 +119,7 @@ function declaredCondaPrefix(file: string, context: ManagerContext): string | un
   if (declared !== undefined) {
     return path.resolve(context.projectRoot, declared);
   }
-  const name = CONDA_NAME.exec(text)?.[1];
+  const name = condaEnvironmentName(file);
   if (name === undefined || name === CONDA_BASE) {
     return undefined;
   }

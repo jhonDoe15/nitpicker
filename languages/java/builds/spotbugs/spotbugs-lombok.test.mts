@@ -9,6 +9,7 @@ import {
   withoutLombokWrites,
 } from './spotbugs-lombok.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
+import { HASHCODE_PATTERNS } from './equality/spotbugs-equality-placed.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-lombok-');
 const SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
@@ -203,5 +204,10 @@ describe('withoutLombokWrites', () => {
 
     expect(withoutLombokWrites(patterns, 'compiled')).toStrictEqual(['SING_X', 'UG_X', 'NP_X']);
     expect(withoutLombokWrites(patterns, 'uncompiled')).toStrictEqual(['NP_X']);
+  });
+
+  it('keeps the hashCode patterns on the engine only when the compiled classes are read', () => {
+    expect(withoutLombokWrites(HASHCODE_PATTERNS, 'compiled')).toStrictEqual(HASHCODE_PATTERNS);
+    expect(withoutLombokWrites(HASHCODE_PATTERNS, 'uncompiled')).toStrictEqual([]);
   });
 });

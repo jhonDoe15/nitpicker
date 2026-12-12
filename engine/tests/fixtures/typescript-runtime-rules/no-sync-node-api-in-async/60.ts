@@ -1,0 +1,1 @@
+import { closeSync } from "node:fs"; export async function close(fd) { closeSync(fd); }

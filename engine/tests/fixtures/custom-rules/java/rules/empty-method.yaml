@@ -1,0 +1,5 @@
+id: empty-method
+language: java
+message: "$NAME has an empty body"
+match:
+  pattern: void $NAME() {}

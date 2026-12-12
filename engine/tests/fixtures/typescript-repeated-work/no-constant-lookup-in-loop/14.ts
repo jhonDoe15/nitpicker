@@ -1,0 +1,1 @@
+export function f(rows: HTMLElement[]) { for (const row of rows) { row.remove(); console.log(document.querySelector("#total")); } }

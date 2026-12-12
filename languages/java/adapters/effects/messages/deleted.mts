@@ -1,3 +1,8 @@
+import {
+  SOFT_DELETE_FILTER_MISSING,
+  DELETED_ITEM_IN_MEMORY,
+  HANDLER_WITHOUT_AUTH,
+} from '../../../catalog/rules/effects-rule-names.mts';
 import { code } from './text.mts';
 import type { HandlerAuthFact, InMemoryFact, SoftDeleteFact } from './message-facts.mts';
 
@@ -31,7 +36,7 @@ function handlerAuth({ shape, declared, total }: HandlerAuthFact): string {
 }
 
 export const DELETED_MESSAGES = {
-  SoftDeleteFilterMissing: softDelete,
-  DeletedItemInMemory: inMemory,
-  HandlerWithoutAuth: handlerAuth,
+  [SOFT_DELETE_FILTER_MISSING]: softDelete,
+  [DELETED_ITEM_IN_MEMORY]: inMemory,
+  [HANDLER_WITHOUT_AUTH]: handlerAuth,
 };

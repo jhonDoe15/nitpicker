@@ -1,0 +1,9 @@
+{
+	"id": "no-eval-call",
+	"language": "javascript",
+	"message": "eval runs $CODE as code",
+	"severity": "warning",
+	"match": { "pattern": "eval($CODE)", "inside": { "kind": "FunctionDeclaration", "stopBy": "end" } },
+	"where": { "$CODE": { "not": { "kind": "Literal" } } },
+	"report": "$CODE"
+}

@@ -1,0 +1,1 @@
+export class Prices { static money: Intl.NumberFormat; static { Prices.money = new Intl.NumberFormat("en-US"); } }

@@ -28,11 +28,11 @@ describe('processorWholeReason', () => {
   });
 
   it('names a Lombok version outside the compared range', () => {
-    expect(processorWholeReason({ ...RUNNING, lombokVersions: ['1.18.36'] })).toBe(
-      'it runs Lombok 1.18.36, outside the versions compared with Error Prone (1.18.38 to 1.18.48)',
+    expect(processorWholeReason({ ...RUNNING, lombokVersions: ['1.18.28'] })).toBe(
+      'it runs Lombok 1.18.28, outside the versions compared with Error Prone (1.18.30 to 1.18.48)',
     );
-    expect(['1.18.38', '1.18.48', '1.18.40'].map(lombokTested)).toStrictEqual([true, true, true]);
-    expect(['1.18.36', '1.18.50', '1.20.0', '1.18', '1.18.48.1'].map(lombokTested)).toStrictEqual([
+    expect(['1.18.30', '1.18.36', '1.18.48'].map(lombokTested)).toStrictEqual([true, true, true]);
+    expect(['1.18.28', '1.18.50', '1.20.0', '1.18', '1.18.48.1'].map(lombokTested)).toStrictEqual([
       false,
       false,
       false,

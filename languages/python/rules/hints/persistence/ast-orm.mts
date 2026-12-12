@@ -1,10 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import { ORM_SCHEMA_SYNC, ORM_QUERY_LOGGING } from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const ORM_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['orm-schema-sync'],
+    rules: [ORM_SCHEMA_SYNC],
     describe: (subject) =>
       `\`${subject}\` lets the ORM create, alter or drop tables when the application runs, so a deploy can drop columns and their data and the schema drifts from the migrations`,
     allowed:
@@ -12,7 +13,7 @@ export const ORM_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['orm-query-logging'],
+    rules: [ORM_QUERY_LOGGING],
     describe: (subject) =>
       `\`${subject}\` logs every SQL query: the logs fill with personal data and bound values, and every query pays for the log line`,
     allowed:

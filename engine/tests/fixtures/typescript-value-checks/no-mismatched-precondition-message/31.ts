@@ -1,0 +1,1 @@
+function f(user, token) { if (!user.id) { throw new Error('token must be set'); } }

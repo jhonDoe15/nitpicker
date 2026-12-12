@@ -1,0 +1,1 @@
+import { execaCommand } from 'execa'; await execaCommand('npm run build', { timeout: 1000 });

@@ -8,7 +8,7 @@ import {
   INTERNAL_ERROR_RULE as internalErrorRule,
   analyzeJavaSnapshot as analyzeSnapshot,
 } from '../../../languages/java/adapters/java-runner.mts';
-import { JAVA_TOOLS } from '../../../languages/java/adapters/gradle-presets.mts';
+import { JAVA_TOOLS } from '../../../languages/java/catalog/gradle-presets.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import { useGradleFixtures } from './test-support/java-cli-harness.mts';
 import { fakeGradleRun as fakeGradleTools } from '../../../languages/java/adapters/test-support/in-process-gradle.mts';
@@ -19,6 +19,9 @@ import { callUntyped } from '../../../languages/java/adapters/typed/java-values.
 import { reportFromAnalyzerOutput } from '../../diff/execution/report/analyzer-report.mts';
 import { failedModuleFindings } from '../../../languages/java/maven/reactor/failed-modules.mts';
 import { skippedModuleFindings } from '../../../languages/java/adapters/gradle-wrapper/partial/failed-tool-tasks.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 type SnapshotOptions = {
   readonly gradle?: string;
@@ -85,6 +88,7 @@ describe('Kotlin analyzer', () => {
       'facts',
       'build',
       'tests',
+      'custom-rules',
       'maven',
       'gradle',
       'detekt',

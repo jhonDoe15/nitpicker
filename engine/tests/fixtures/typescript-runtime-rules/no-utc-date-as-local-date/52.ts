@@ -1,0 +1,1 @@
+const invoice = { issueDate: opts.issueDate || new Date().toISOString().split("T")[0] };

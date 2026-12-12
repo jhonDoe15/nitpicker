@@ -1,0 +1,1 @@
+import spawn from 'cross-spawn'; process.exit(spawn.sync('tool', []).status);

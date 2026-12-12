@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const node = document.querySelector('.a'); node?.setAttribute('class', 'x'); return <div />; }

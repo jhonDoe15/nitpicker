@@ -19,6 +19,9 @@ import {
 } from './usage-text.mts';
 import { fieldOf, textOf } from '../../shared/values/readers.mts';
 import { docsUrl as untypedDocsUrl } from '../../shared/messages/docs-url.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const docsUrl: (page: string, anchor: undefined) => string | undefined = untypedDocsUrl;
 const { temporaryRoot, createGitRepository } = useGitFixtures();

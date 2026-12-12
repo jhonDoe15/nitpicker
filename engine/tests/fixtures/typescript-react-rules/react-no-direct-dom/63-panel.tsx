@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { el.style.setProperty('background', color); return <div />; }

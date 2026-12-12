@@ -1,0 +1,1 @@
+xs.map((acc, x) => [...acc, x])

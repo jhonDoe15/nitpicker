@@ -1,0 +1,1 @@
+items.sort((a, b) => b.priority - a.priority);

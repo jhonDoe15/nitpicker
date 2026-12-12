@@ -1,22 +1,37 @@
 //! Lint rules on the shared parse. Ids, messages and positions are those of the ESLint-plugin rule of the same name.
+mod api_shape;
+mod atomic_updates;
 mod arguments;
+mod boolean_logic;
+mod shorter_logic;
+mod boundaries;
 mod btoa_text;
+mod halves;
 mod chunks;
 mod collections;
+mod comments;
+mod config_lookups;
 mod complexity;
-mod logic_terms;
+pub mod logic_terms;
 mod contracts;
 mod defaults;
+mod deleted_items;
+mod dependencies;
 mod deserialization;
 mod delegation;
 mod domain;
 mod database;
+pub mod decided;
 mod dual_writes;
+mod effect_code;
 mod effects;
 mod empty_lists;
 mod entity_versions;
 mod errors;
+mod falsy_errors;
 mod escaping;
+mod eslint_core;
+mod esquery;
 mod events;
 mod existence;
 mod fan_out;
@@ -27,25 +42,41 @@ mod hashes;
 mod header_values;
 mod io_loops;
 mod jobs;
+mod json_values;
 mod lazy_relations;
+mod layout;
+mod literals;
+mod log_calls;
+mod managed_resources;
 mod held_scopes;
 mod html_text;
 mod lifecycles;
 mod listeners;
 mod listings;
+mod dataloaders;
+mod foreign_keys;
 mod loop_repeats;
 mod lookups;
+mod collection_joins;
+mod lookup_keys;
+mod program_index;
 mod lossy_decoding;
+mod module_state;
 mod module_values;
 mod modules;
+mod naming;
+mod wrapped;
 mod orm_sites;
 mod number_input;
 mod parsing;
+mod path_joins;
 mod patterns;
 mod persistence;
 mod presence;
+mod presence_truthiness;
 mod promises;
 mod queries;
+mod record_scope;
 mod query_rows;
 mod query_text;
 mod react;
@@ -53,39 +84,71 @@ mod react_tests;
 mod recursion;
 mod operands;
 mod redirects;
+mod regexp;
+mod rendering;
+mod subscriptions;
 mod request_inputs;
 mod request_text;
 mod response_json;
+mod runtime;
 mod route_auth;
 mod saved_rows;
 mod secrets;
 mod security_values;
 mod selectors;
+mod shell_commands;
+mod syntax_bans;
+mod placeholders;
+mod manifests;
+mod generated_code;
+mod ui_frameworks;
+mod source_text;
+mod positional_elements;
+mod tree_sitter;
+mod compiler_api;
+mod temp_staging;
 mod signatures;
 mod spreads;
+mod spacing;
 mod sql;
 mod stale_retries;
 mod streams;
 pub mod support;
 mod test_assertions;
 mod test_checks;
+mod test_dom;
 mod test_environment;
+mod test_fixes;
 mod test_isolation;
 mod test_quality;
+mod test_restore;
 mod test_runtime;
+mod test_timeouts;
 mod test_values;
 mod terminal;
+mod text_splits;
+mod whole_lists;
+mod repeated_runs;
+mod collection_merges;
+mod repeated_work;
+mod resolvers;
+mod service_locator;
+mod value_caches;
+mod value_checks;
+mod value_collections;
 pub mod testing_library;
 mod time;
 mod timeouts;
 mod time_zones;
 mod tls;
 mod transactions;
+mod truthiness;
 pub mod typed;
 mod union_members;
 mod unknown_types;
 mod urls;
 mod whole_rows;
+mod widening;
 mod wildcards;
 mod writes;
 
@@ -108,7 +171,9 @@ pub struct Context<'a, 's> {
     pub types: Option<&'s std::cell::RefCell<typed::types::Types>>,
     display: &'s str,
     scope: std::cell::OnceCell<testing_library::scope::Scope>,
-    findings: Vec<Reported>,
+    pub(crate) findings: Vec<Reported>,
+    /// Why a rule left the whole file to ESLint, which then lints it with every rule.
+    refused: Option<String>,
 }
 
 /// A finding, where its range ends when the rule reports a range and not a point, and the policy questions the
@@ -118,11 +183,15 @@ pub struct Reported {
     pub finding: Finding,
     pub end: Option<(usize, usize)>,
     pub conditions: Vec<(String, String)>,
+    /// The fix and suggestions, in ESLint's units.
+    pub offered: support::fixes::Offered,
+    /// The file's lone surrogate halves, when a text of the finding quotes one.
+    pub halves: Option<crate::typescript::strings::Halves>,
 }
 
 impl From<Finding> for Reported {
     fn from(finding: Finding) -> Reported {
-        Reported { finding, end: None, conditions: Vec::new() }
+        Reported { finding, end: None, conditions: Vec::new(), offered: Default::default(), halves: None }
     }
 }
 
@@ -133,6 +202,11 @@ impl<'a> Context<'a, '_> {
 
     pub fn display(&self) -> &str {
         self.display
+    }
+
+    /// Leaves the file to ESLint, as a file the engine does not parse is, when a rule cannot answer for it.
+    pub fn leave_to_javascript(&mut self, reason: &str) {
+        self.refused.get_or_insert_with(|| reason.to_string());
     }
 
     /// Whether the preset counts this file as a React test, and the module it takes its testing utilities from.
@@ -166,19 +240,57 @@ impl<'a> Context<'a, '_> {
         self.report_when(rule, start, end, message, Vec::new());
     }
 
+    /// Reports at line 0, column 0, the place typescript-eslint gives a problem of the whole project.
+    pub fn report_before_first_line(&mut self, rule: &str, message: String) {
+        let rule = reported_name(rule);
+        let finding = Finding { file: self.display.to_string(), line: 0, column: 1, rule, message, symbol: None, priority: None, arguments: None, end: None };
+        self.findings.push(Reported { finding, end: Some((0, 1)), conditions: Vec::new(), offered: Default::default(), halves: None });
+    }
+
     /// Reports only if the caller answers yes to every condition, a question of policy the engine leaves to it.
     pub fn report_when(&mut self, rule: &str, start: u32, end: Option<u32>, message: String, conditions: Vec<(String, String)>) {
+        self.report_offering(rule, (start, end), message, conditions, &support::fixes::Fixes::default());
+    }
+
+    /// Reports from `start`, up to `end` when given, with the fix and suggestions the ESLint rule offers.
+    pub fn report_fixing(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, fixes: &support::fixes::Fixes) {
+        self.report_offering(rule, (start, end), message, Vec::new(), fixes);
+    }
+
+    /// Like `report_fixing`, kept only if the caller answers yes to every condition.
+    pub fn report_fixing_when(
+        &mut self,
+        rule: &str,
+        (start, end): (u32, Option<u32>),
+        message: String,
+        conditions: Vec<(String, String)>,
+        fixes: &support::fixes::Fixes,
+    ) {
+        self.report_offering(rule, (start, end), message, conditions, fixes);
+    }
+
+    fn report_offering(&mut self, rule: &str, (start, end): (u32, Option<u32>), message: String, conditions: Vec<(String, String)>, fixes: &support::fixes::Fixes) {
         let (line, column) = self.place(start);
-        let rule = if rule.contains('/') { rule.to_string() } else { format!("nitpicker/{rule}") };
-        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None };
-        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions });
+        let rule = reported_name(rule);
+        let finding = Finding { file: self.display.to_string(), line, column, rule, message, symbol: None, priority: None, arguments: None, end: None };
+        let offered = support::fixes::offer(self.file.text, &self.file.lines, fixes);
+        self.findings.push(Reported { finding, end: end.map(|end| self.place(end)), conditions, offered, halves: None });
+    }
+}
+
+/// The rule name a finding carries: ESLint's own rules by their ESLint names, plugin rules with their prefix.
+fn reported_name(rule: &str) -> String {
+    match rule.strip_prefix("eslint/") {
+        Some(core) => core.to_string(),
+        None if rule.contains('/') => rule.to_string(),
+        None => format!("nitpicker/{rule}"),
     }
 }
 
 pub type Rule = fn(&mut Context);
 
 /// Rules written against the ESTree-shaped view.
-const ON_VIEW: &[&str] = &["container-pause-requires-finally-unpause", "no-pipe-dropping-errors", "bounded-container-teardown", "no-cache-after-guard-fallback", "no-unguarded-recursion-entry", "no-case-mismatched-lookup", "no-unguarded-json-parse", "no-malformed-query-text", "no-branch-in-composition-root", "no-process-access-outside-composition-root", "react-mutation-drops-failure", "react-controlled-input", "react-field-has-label", "react-no-effect-data-fetching", "react-effect-needs-dependencies", "react-no-effect-event-handling", "react-no-effect-derived-state", "react-no-leaked-effect-resource", "no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-process-globals-outside-main-guard", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unmapped-exception", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch"];
+const ON_VIEW: &[&str] = &["require-atomic-updates", "naming-convention", "no-magic-numbers", "no-lossy-json-stringify", "no-query-per-parent", "no-service-locator", "no-presence-truthiness", "no-decided-condition", "require-readable-spacing", "no-known-value-widening", "no-ambiguous-lookup-key", "no-multiple-collection-joins", "no-unindexed-foreign-key", "no-dataloader-batch-mismatch", "no-keyword-regex-over-source", "no-unchecked-positional-element", "no-unknown-tree-sitter-field", "require-tree-sitter-error-check", "require-compiler-file-name", "require-moved-tsconfig-type-roots", "require-staged-parent-node-modules", "no-ui-framework-in-domain", "no-hand-quoted-generated-code", "no-single-shape-manifest-field", "no-aggregate-package-for-one-member", "no-placeholder-implementation", "no-promise-chain", "no-default-export", "no-null", "no-falsy-error-check", "no-dropped-log-arguments", "no-interpolated-log-message", "no-unsafe-path-join", "no-shell-string-command", "no-module-level-mutable-state", "no-repeated-string-literal", "no-undefined-only-env-check", "no-single-folder-config-lookup", "no-unvalidated-schema-field", "no-handwritten-boundary-guard", "no-singular-and-plural-prop", "no-tri-state-boolean", "no-compatibility-shim", "no-comments", "no-generic-name", "no-dev-dependency-in-production", "container-pause-requires-finally-unpause", "no-pipe-dropping-errors", "bounded-container-teardown", "no-cache-after-guard-fallback", "no-unguarded-recursion-entry", "no-case-mismatched-lookup", "no-unguarded-json-parse", "no-host-port-colon-split", "no-newline-only-line-split", "no-string-length-as-byte-count", "no-surrogate-splitting-cut", "no-truncating-pair-split", "no-truncating-split-limit", "no-whole-list-json-text", "no-mapped-copy-for-single-pass", "no-loop-invariant-copy", "no-accumulating-group-spread", "no-replacing-collection-merge", "no-repeated-call", "no-constant-lookup-in-loop", "no-pair-generator-per-cell", "no-package-lookup-per-item", "no-pattern-compiled-in-loop", "no-repeated-keyed-scan", "no-filtered-positional-pairing", "no-stat-per-listed-entry", "no-read-all-before-pass", "no-work-before-early-exit", "no-repeated-parse-per-item", "no-subtree-search-per-ancestor", "no-recursive-walk-per-visited-node", "no-malformed-query-text", "no-branch-in-composition-root", "no-process-access-outside-composition-root", "no-managed-resource-construction-outside-composition-roots", "react-mutation-drops-failure", "react-controlled-input", "react-field-has-label", "react-no-effect-data-fetching", "react-effect-needs-dependencies", "react-no-effect-event-handling", "react-no-effect-derived-state", "react-no-leaked-effect-resource", "no-operand-slip", "no-operand-depth-recursion", "cognitive-complexity", "no-real-time-random-or-network", "no-wall-clock-bound-in-tests", "no-mocking-subject-under-test", "no-production-imports-in-setup-files", "no-uncollected-tests", "no-fixed-port-in-tests", "no-uncleared-shared-mock", "no-worker-state-in-concurrent-tests", "no-weak-assertion", "no-float-equality-in-tests", "no-unpinned-assertion", "no-uninjectable-delay", "no-listing-order-in-assertions", "no-shared-temp-path-in-tests", "integration-test-uses-approved-harness", "no-first-test-charged-setup", "no-fixed-sleep-synchronization", "no-partial-output-assertion", "contract-infrastructure-type", "no-self-recursion", "exhaustive-union-predicate", "handler-entity-type", "hover-test-needs-keyboard", "no-accumulator-concat", "no-add-only-collection", "no-array-spread-arguments", "no-assertion-in-loop", "no-blank-number-coercion", "no-btoa-on-runtime-text", "no-cache-write-in-transaction", "no-case-mixed-header-merge", "no-case-sensitive-path-compare", "no-check-then-write", "no-chunkwise-stream-text", "no-copied-constant", "no-copy-pasted-tests", "no-disabled-tls-verification", "no-directory-passing-existence-check", "no-double-decode", "no-dropped-delegate-result", "no-dual-write", "no-dynamic-import-of-path", "no-eager-relation", "no-empty-every-signal", "no-error-response-without-status", "no-expanding-replacement-string", "no-external-executables-in-unit-tests", "no-falsy-default", "no-forwarding-method-alias", "no-forwarding-wrapper", "no-git-repository-per-test", "no-hardcoded-secret", "no-in-presence-check", "no-in-memory-query", "no-incomplete-escaping", "no-internal-module-mocks", "no-interval-polling-in-tests", "no-io-in-loop", "no-lazy-relation-in-loop", "no-local-time-zone", "no-loaded-rows-saved-back", "no-lookup-as-presence", "no-lookup-per-element", "no-lossy-utf8-decode", "no-many-to-many-cascade-remove", "no-mutating-method-in-domain", "no-non-latin1-header-value", "no-node-process-per-test", "no-orm-query-logging", "no-orm-schema-sync", "no-process-globals-outside-main-guard", "no-parameter-mutation", "no-raw-http-value", "no-remote-call-in-transaction", "no-remote-call-under-lock", "no-retry-without-idempotency", "no-route-without-auth", "no-secret-in-log", "no-send-without-return", "no-server-or-worker-per-test", "no-shadowed-spread-key", "no-shared-test-state", "no-slash-only-redirect-guard", "no-sql-string-building", "no-stale-retry-after-conflict", "no-string-as-regex", "no-swapped-arguments", "no-switched-off-tests", "no-unatomic-writes", "no-unbounded-query-array", "no-unchecked-response-json", "no-unchecked-url-sink", "no-uncoerced-request-input", "no-unencoded-url-part", "no-unescaped-css-selector", "no-unescaped-filter-value", "no-unescaped-html-interpolation", "no-unescaped-pattern-translation", "no-unfiltered-soft-delete-read", "no-unhandled-void-promise", "no-union-order-dependence", "no-unisolated-job-loop", "no-unknown-in-domain", "no-unmapped-exception", "no-unordered-query", "no-unowned-async-assertion", "no-unpaged-listing", "no-unresolved-relative-url", "no-unsafe-deserialization", "no-unstripped-remote-text", "no-untrimmed-request-text", "no-unversioned-orm-entity", "no-wait-for-with-fake-timers", "no-weak-hash", "no-whole-rows-for-one-value", "preserve-error-cause", "react-no-dropped-effect-handle", "react-x/no-leaked-conditional-rendering", "react-test-no-implementation-details", "report-module-load-effects", "require-client-timeout", "require-error-listener", "require-http-timeout", "settle-pending-on-close", "strict-boolean-expressions", "simpler-boolean-logic", "shorter-boolean-logic", "structured-catch-logging", "test-must-use-production-runtime", "time-unit-mismatch", "no-test-retry", "hermetic-git-in-tests", "test-tsconfig-pins-lib-and-types", "no-raised-test-timeout", "require-test-process-timeout", "fake-timers-require-restore", "no-unused-dom-environment", "no-dropped-test-callback", "no-cached-rejection", "no-dropped-subscription-handle", "no-early-wait-on-started-work", "no-silent-catch", "no-log-and-rethrow"];
 
 pub const ALL: &[(&str, Rule)] = &[
     ("no-mocking-subject-under-test", test_environment::mocked_subject::check),
@@ -186,6 +298,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-real-time-random-or-network", test_environment::real_world::check),
     ("no-uncollected-tests", test_environment::uncollected::check),
     ("no-wall-clock-bound-in-tests", test_environment::wall_clock::check),
+    ("no-unused-dom-environment", test_dom::check),
     ("integration-test-uses-approved-harness", test_checks::approved_harness::check),
     ("no-first-test-charged-setup", test_checks::charged_setup::check),
     ("no-fixed-sleep-synchronization", test_checks::fixed_sleep::check),
@@ -200,9 +313,34 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-unpinned-assertion", test_values::unpinned::check),
     ("no-weak-assertion", test_values::weak::check),
     ("cognitive-complexity", complexity::cognitive_complexity::check),
+    ("hermetic-git-in-tests", test_fixes::hermetic_git_in_tests),
     ("hover-test-needs-keyboard", react_tests::hover_test_needs_keyboard::check),
     ("no-case-mismatched-lookup", lookups::case_mismatched::check),
     ("no-unguarded-json-parse", parsing::unguarded_json::check),
+    ("no-host-port-colon-split", text_splits::host_split::check),
+    ("no-newline-only-line-split", text_splits::line_split::check),
+    ("no-string-length-as-byte-count", text_splits::byte_count::check),
+    ("no-surrogate-splitting-cut", text_splits::surrogate_cut::check),
+    ("no-truncating-pair-split", text_splits::pair_split::check),
+    ("no-truncating-split-limit", text_splits::split_limit::check),
+    ("no-whole-list-json-text", whole_lists::json_text::check),
+    ("no-mapped-copy-for-single-pass", whole_lists::single_pass::check),
+    ("no-loop-invariant-copy", repeated_runs::loop_copy::check),
+    ("no-accumulating-group-spread", repeated_runs::group_spread::check),
+    ("no-replacing-collection-merge", collection_merges::replacing_merge::check),
+    ("no-repeated-call", repeated_work::calls::repeated_call::check),
+    ("no-constant-lookup-in-loop", repeated_work::lookups::constant_lookup::check),
+    ("no-package-lookup-per-item", repeated_work::lookups::package_lookup_per_item::check),
+    ("no-pattern-compiled-in-loop", repeated_work::globs::compiled::check),
+    ("no-repeated-keyed-scan", repeated_work::scans::keyed_scan::check),
+    ("no-filtered-positional-pairing", repeated_work::scans::pairing::check),
+    ("no-pair-generator-per-cell", repeated_work::pairs::pair_generator::check),
+    ("no-stat-per-listed-entry", repeated_work::files::stat_per_entry::check),
+    ("no-read-all-before-pass", repeated_work::files::read_all::check),
+    ("no-work-before-early-exit", repeated_work::exits::early_exit::check),
+    ("no-repeated-parse-per-item", repeated_work::per_item::parse_per_item::check),
+    ("no-subtree-search-per-ancestor", repeated_work::per_item::subtree_search::check),
+    ("no-recursive-walk-per-visited-node", repeated_work::visited_walks::check),
     ("no-add-only-collection", lifecycles::no_add_only_collection::check),
     ("no-assertion-in-loop", test_assertions::loop_assertions::check),
     ("no-btoa-on-runtime-text", btoa_text::check),
@@ -216,6 +354,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-route-without-auth", route_auth::check),
     ("require-client-timeout", timeouts::clients::check),
     ("require-http-timeout", timeouts::http::check),
+    ("require-test-process-timeout", test_timeouts::process::check),
     ("no-directory-passing-existence-check", existence::check),
     ("no-double-decode", urls::decoding::check),
     ("no-dynamic-import-of-path", urls::paths::imports::check),
@@ -223,6 +362,7 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-error-response-without-status", handlers::error_response_without_status),
     ("bounded-container-teardown", test_runtime::containers::bounded_container_teardown),
     ("container-pause-requires-finally-unpause", test_runtime::containers::container_pause_requires_finally_unpause),
+    ("fake-timers-require-restore", test_restore::check),
     ("no-external-executables-in-unit-tests", test_runtime::no_external_executables_in_unit_tests::check),
     ("no-git-repository-per-test", test_runtime::per_test::rules::no_git_repository_per_test),
     ("no-hardcoded-secret", secrets::hardcoded::check),
@@ -237,10 +377,49 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-orm-schema-sync", database::no_orm_schema_sync::check),
     ("no-production-console", modules::no_production_console::check),
     ("no-throw", errors::no_throw::check),
+    ("no-comments", comments::no_comments::check),
+    ("no-tri-state-boolean", api_shape::tri_state_boolean::check),
+    ("no-compatibility-shim", api_shape::compatibility_shim::check),
+    ("no-singular-and-plural-prop", api_shape::singular_and_plural::check),
+    ("no-handwritten-boundary-guard", boundaries::handwritten_guard::check),
+    ("no-unvalidated-schema-field", boundaries::unvalidated_schema_field::check),
+    ("file-name-casing", naming::file_name_casing::check),
+    ("no-generic-name", naming::no_generic_name::check),
+    ("require-atomic-updates", atomic_updates::check),
+    ("no-magic-numbers", wrapped::magic_numbers::check),
+    ("naming-convention", wrapped::naming_convention::check),
+    ("no-dev-dependency-in-production", dependencies::no_dev_dependency_in_production::check),
+    ("no-module-level-mutable-state", module_state::mutable_state::check),
+    ("no-repeated-string-literal", literals::repeated_string::check),
+    ("no-undefined-only-env-check", config_lookups::undefined_only_env::check),
+    ("no-unknown-main-folder", layout::unknown_main_folder::check),
+    ("no-single-folder-config-lookup", config_lookups::single_folder::check),
+    ("no-falsy-error-check", falsy_errors::check),
+    ("no-dropped-log-arguments", log_calls::dropped::check),
+    ("no-interpolated-log-message", log_calls::interpolated::check),
+    ("no-unsafe-path-join", path_joins::check),
+    ("no-shell-string-command", shell_commands::check),
+    ("no-promise-chain", syntax_bans::no_promise_chain),
+    ("no-default-export", syntax_bans::no_default_export),
+    ("no-null", syntax_bans::no_null),
+    ("no-placeholder-implementation", placeholders::check),
+    ("no-aggregate-package-for-one-member", dependencies::aggregate_package::check),
+    ("no-single-shape-manifest-field", manifests::check),
+    ("no-hand-quoted-generated-code", generated_code::check),
+    ("no-ui-framework-in-domain", ui_frameworks::check),
+    ("no-keyword-regex-over-source", source_text::check),
+    ("no-unchecked-positional-element", positional_elements::check),
+    ("no-unknown-tree-sitter-field", tree_sitter::no_unknown_tree_sitter_field),
+    ("require-tree-sitter-error-check", tree_sitter::require_tree_sitter_error_check),
+    ("require-compiler-file-name", compiler_api::check),
+    ("require-moved-tsconfig-type-roots", temp_staging::require_moved_tsconfig_type_roots),
+    ("require-staged-parent-node-modules", temp_staging::require_staged_parent_node_modules),
     ("no-module-level-let", modules::no_module_level_let::check),
     ("no-process-globals-outside-main-guard", modules::process_globals::check),
     ("no-branch-in-composition-root", modules::branch_in_composition_root::check),
     ("no-process-access-outside-composition-root", modules::process_access_outside_root::check),
+    ("no-managed-resource-construction-outside-composition-roots", managed_resources::check),
+    ("no-raised-test-timeout", test_timeouts::raised::check),
     ("no-raw-http-value", http_values::check),
     ("no-secret-in-log", secrets::in_log::check),
     ("no-self-recursion", recursion::no_self_recursion::check),
@@ -253,9 +432,11 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-server-or-worker-per-test", test_runtime::per_test::rules::no_server_or_worker_per_test),
     ("no-shared-test-state", test_quality::no_shared_test_state::check),
     ("no-silent-catch", errors::no_silent_catch::check),
+    ("no-log-and-rethrow", errors::catches::no_log_and_rethrow::check),
     ("no-slash-only-redirect-guard", redirects::check),
     ("no-switched-off-tests", test_assertions::switched_off::check),
     ("no-test-helpers-in-source", test_quality::helpers_in_source::check),
+    ("no-test-retry", test_fixes::no_test_retry),
     ("no-unbounded-query-array", queries::arrays::no_unbounded_query_array::check),
     ("no-in-memory-query", queries::in_memory::no_in_memory_query::check),
     ("no-cache-write-in-transaction", transactions::cache_writes::no_cache_write_in_transaction::check),
@@ -273,6 +454,8 @@ pub const ALL: &[(&str, Rule)] = &[
     ("no-malformed-query-text", query_text::check),
     ("no-unowned-async-assertion", test_assertions::unowned_async::check),
     ("no-unpaged-listing", listings::no_unpaged_listing::check),
+    ("no-dataloader-batch-mismatch", dataloaders::check),
+    ("no-unindexed-foreign-key", foreign_keys::check),
     ("no-unresolved-relative-url", urls::relative::check),
     ("no-unsafe-deserialization", deserialization::check),
     ("no-unstripped-remote-text", terminal::check),
@@ -295,13 +478,14 @@ pub const ALL: &[(&str, Rule)] = &[
     ("settle-pending-on-close", lifecycles::settle_pending_on_close::check),
     ("structured-catch-logging", errors::logging::structured_catch_logging::check),
     ("test-must-use-production-runtime", test_runtime::production_runtime::check),
+    ("test-tsconfig-pins-lib-and-types", test_fixes::test_tsconfig_pins_lib_and_types),
     ("time-unit-mismatch", time::units::check),
+    ("require-readable-spacing", spacing::check),
 ];
 
-fn known() -> impl Iterator<Item = (&'static str, Rule)> {
-    ALL.iter().copied().chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(typed::TYPED.iter().copied())
+pub(crate) fn known() -> impl Iterator<Item = (&'static str, Rule)> {
+    ALL.iter().copied().chain(runtime::RULES.iter().copied()).chain(value_caches::RULES.iter().copied()).chain(value_checks::RULES.iter().copied()).chain(value_collections::RULES.iter().copied()).chain(react::RULES.iter().copied()).chain(effect_code::RULES.iter().copied()).chain(testing_library::RULES.iter().map(|name| (*name, testing_library::check as Rule))).chain(regexp::RULES.iter().map(|name| (*name, regexp::check as Rule))).chain(typed::TYPED.iter().copied()).chain(eslint_core::RULES.iter().copied())
 }
-
 
 pub struct Selection {
     names: Vec<&'static str>,
@@ -312,7 +496,7 @@ pub struct Selection {
 
 /// The names of `only` that are no rule of the engine.
 pub fn unknown(only: &[String]) -> Vec<&str> {
-    only.iter().map(String::as_str).filter(|wanted| !known().any(|(name, _)| name == *wanted)).collect()
+    only.iter().map(String::as_str).filter(|wanted| !wanted.starts_with("custom/") && !known().any(|(name, _)| name == *wanted)).collect()
 }
 
 pub fn selected(only: Option<&[String]>) -> Selection {
@@ -324,7 +508,7 @@ pub fn selected(only: Option<&[String]>) -> Selection {
         }
     }
     let typed = chosen.iter().filter(|(name, _)| typed::is_typed(name)).map(|(_, rule)| *rule).collect();
-    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || name.starts_with("testing-library/"));
+    let view = chosen.iter().any(|(name, _)| ON_VIEW.contains(name) || runtime::RULES.iter().chain(value_caches::RULES).chain(value_checks::RULES).chain(value_collections::RULES).chain(react::RULES).chain(effect_code::RULES).any(|(rule, _)| rule == name) || name.starts_with("testing-library/") || name.starts_with("regexp/") || name.starts_with("eslint/"));
     Selection { names: chosen.iter().map(|(name, _)| *name).collect(), rules, typed, view }
 }
 
@@ -333,14 +517,25 @@ impl Selection {
         self.names.len()
     }
 
+    /// Whether the typed pass has a rule to run: a typed rule of the engine, or a custom rule that asks for types.
     pub fn has_typed(&self) -> bool {
-        !self.typed.is_empty()
+        !self.typed.is_empty() || crate::custom::typescript::needs_types()
+    }
+
+    /// Whether the pass runs on the file: always with a rule of the engine in it, else only when a custom rule of
+    /// the pass would, so that a file no rule targets gives no row.
+    fn runs_on(&self, file: &Listed, typed: bool) -> bool {
+        let engine = if typed { !self.typed.is_empty() } else { !self.rules.is_empty() };
+        engine || crate::custom::typescript::targets(&file.path, &file.display, typed)
+    }
+    pub fn names(&self) -> &[&'static str] {
+        &self.names
     }
 }
 
 /// The marker row that leaves a file to ESLint; its message says why, for counting fallbacks per project.
 fn unparsed(display: &str, rule: &str, reason: &str) -> Vec<Reported> {
-    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: reason.to_string(), symbol: None, priority: None, arguments: None }.into()]
+    vec![Finding { file: display.to_string(), line: 1, column: 1, rule: rule.into(), message: reason.to_string(), symbol: None, priority: None, arguments: None, end: None }.into()]
 }
 
 const MODULE_REFUSED: &str = "await read as a name at the top level of a module";
@@ -374,18 +569,34 @@ fn lint_parsed(file: &super::ParsedFile, display: &str, settings: &[String], (se
         return Some(unparsed(display, "!parse", &reason));
     }
     let semantic = built.semantic;
-    let view = view.then(|| support::view::View::of(file.program.to_estree_json(true, true), file.halves));
+    crate::typescript::resolve::take_unread();
+    let custom = crate::custom::typescript::targets(file.path, display, types.is_some());
+    let view = (view || custom).then(|| support::view::View::of(file.program, file.halves));
     let scopes = view.as_ref().map(|view| support::scope::Scopes::of(&semantic, view));
     let estree = view.as_ref().zip(scopes.as_ref());
-    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new() };
+    let mut context = Context { file, semantic: &semantic, estree, selected, settings, types, display, scope: Default::default(), findings: Vec::new(), refused: None };
     for rule in rules {
         rule(&mut context);
+    }
+    if custom {
+        crate::custom::typescript::run(&mut context);
+    }
+    if let Some(reason) = context.refused.take() {
+        return Some(unparsed(display, "!parse", &reason));
+    }
+    if let Some(unread) = crate::typescript::resolve::take_unread() {
+        return Some(unparsed(display, "!parse", &format!("an imported file does not parse: {unread}")));
     }
     if let Some(reason) = types.and_then(|types| types.borrow().refused.clone()) {
         return Some(unparsed(display, "!types", reason.lines().next().unwrap_or_default()));
     }
+    for reported in &mut context.findings {
+        reported.halves = halves::held(reported, file.halves);
+    }
     Some(context.findings)
 }
+
+pub use halves::written;
 
 /// A file to lint: the path to read, the path to report, and settings for this file alone.
 pub struct Listed {
@@ -394,28 +605,41 @@ pub struct Listed {
     pub settings: Vec<String>,
 }
 
-/// The stack of the threads that lint. `typescript-lint` runs on a thread of this size too, for the typed rules.
-pub const STACK: usize = 512 << 20;
+/// `lint_file` with the untyped rules, with a panic leaving the file to ESLint. A panic in the typed rules leaves
+/// those rules to ESLint for that file and the files after it, whose compiler session may be half way through a request.
+fn guarded(file: &Listed, rules: (&[&'static str], &[Rule], bool)) -> Vec<Reported> {
+    let linted = || lint_file(&file.path, &file.display, &file.settings, rules, None);
+    crate::engine::guard::file("typescript-lint", &file.display, linted).unwrap_or_else(|reason| unparsed(&file.display, "!parse", &reason))
+}
 
 /// Lints every file with the untyped rules, in parallel, then with the typed ones against `types`, one file after
 /// another. Without `types` the typed rules are left to the caller.
 pub fn lint_files(files: &[Listed], rules: &Selection, types: Option<typed::types::Types>) -> Vec<Reported> {
-    // Deeply nested files make the parser, the ESTree view and the rule walks recurse once per level, so the workers
-    // get a large stack. Only the part that is used takes memory.
-    let pool = rayon::ThreadPoolBuilder::new().stack_size(STACK).build().expect("threads");
     let untyped = (&rules.names[..], &rules.rules[..], rules.view);
-    let mut findings: Vec<Reported> = pool.install(|| files.par_iter().flat_map_iter(|file| lint_file(&file.path, &file.display, &file.settings, untyped, None)).collect());
+    let mut findings: Vec<Reported> = files.par_iter().flat_map_iter(|file| guarded(file, untyped)).collect();
     match types {
         Some(types) if rules.has_typed() => {
             let types = std::cell::RefCell::new(types);
-            for file in files {
-                findings.extend(lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types)));
+            let mut failed: Option<String> = None;
+            for file in files.iter().filter(|file| rules.runs_on(file, true)) {
+                if let Some(reason) = &failed {
+                    findings.extend(unparsed(&file.display, "!types", reason));
+                    continue;
+                }
+                let typed = || lint_file(&file.path, &file.display, &file.settings, (&rules.names, &rules.typed, true), Some(&types));
+                match crate::engine::guard::file("typescript-lint types", &file.display, typed) {
+                    Ok(found) => findings.extend(found),
+                    Err(reason) => {
+                        findings.extend(unparsed(&file.display, "!types", &reason));
+                        failed = Some(format!("the compiler session was left unusable on {}", file.display));
+                    }
+                }
             }
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("compiler round trips: {}", types.borrow().session.server.channel.round_trips);
             }
         }
-        _ if rules.has_typed() => findings.extend(files.iter().flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
+        _ if rules.has_typed() => findings.extend(files.iter().filter(|file| rules.runs_on(file, true)).flat_map(|file| unparsed(&file.display, "!types", "the TypeScript 7 compiler did not open the project"))),
         _ => {}
     }
     findings.sort_by(|left, right| {

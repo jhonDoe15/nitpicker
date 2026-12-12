@@ -1,0 +1,1 @@
+const ext = '.ts'; const base = file.replace(ext, '');

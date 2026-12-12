@@ -40,6 +40,10 @@ const PARTIAL = new Set([
 ]);
 const KOTLIN_TOOL = 'kotlin-source/';
 const E2E_EVIDENCE = {
+  'catch: pmd/CatchOnlyLogsOrReturnsDefault over pmd/CatchLogWithoutException': path.resolve(
+    import.meta.dirname,
+    '../spring/__tests__/spring-project.mts',
+  ),
   'line: kotlin-source/ChildCoroutineOutlivesResource over pmd/CoroutineEscapesTest': path.resolve(
     import.meta.dirname,
     '../kotlin-e2e/review-rules/kotlin-preset-review-rules-coroutines.e2e.test.mts',
@@ -155,6 +159,10 @@ describe('overlaps on the probe project', () => {
       [
         'C4Switches.java:6',
         ['errorprone/StatementSwitchToExpressionSwitch', 'pmd/NonExhaustiveSwitch'],
+      ],
+      [
+        'C7Names.java:11',
+        ['errorprone/InterruptedExceptionSwallowed', 'pmd/CatchOnlyLogsOrReturnsDefault'],
       ],
       ['Encodings.java:9', ['errorprone/DefaultCharset', 'pmd/AvoidFileStream']],
       ['G12Worker.java:8', ['forbiddenapis/new-thread', 'pmd/ClassLoadEffect']],

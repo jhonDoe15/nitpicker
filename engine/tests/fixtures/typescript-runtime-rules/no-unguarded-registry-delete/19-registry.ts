@@ -1,0 +1,1 @@
+const buckets = new Map<string, B>(); export function drain(key: string, bucket: B) { buckets.set(key, bucket); run(bucket).finally(() => { buckets.delete(key); }); }

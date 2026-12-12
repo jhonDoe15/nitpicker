@@ -1,0 +1,1 @@
+export const both = (text: string) => load().then(() => decodeURI(text), () => text);

@@ -6,6 +6,9 @@ import type { Finding } from '../../../../../shared/values/findings.mts';
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import { assigned } from '../test-support/views/assigned.mts';
 import { gradle, kotlinE2eEnabled, kotlinPolicy } from '../__tests__/kotlin-e2e-project.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/test-frameworks/kotest');
 

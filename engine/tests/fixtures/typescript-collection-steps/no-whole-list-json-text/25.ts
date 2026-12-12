@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; const lines = []; for (const f of all) lines.push(f.path); writeFileSync(out, lines.join("\n"));

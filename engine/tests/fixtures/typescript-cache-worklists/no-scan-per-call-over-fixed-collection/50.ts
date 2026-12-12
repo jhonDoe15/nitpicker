@@ -1,0 +1,1 @@
+export class Routes { private readonly routes; constructor(r) { this.routes = r; } grab() { return this.routes.push; } find(path) { return this.routes.find((route) => route.path === path); } all(paths) { return paths.map((p) => this.find(p)); } }

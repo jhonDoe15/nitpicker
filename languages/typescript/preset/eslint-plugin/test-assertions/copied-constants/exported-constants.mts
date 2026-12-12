@@ -41,7 +41,6 @@ export const MAX_REEXPORT_DEPTH = 4;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
 const EMPTY: ParsedModule = { constants: new Map(), reexports: [], defined: new Set() };
 const JAVASCRIPT_FILE = /\.[cm]?jsx?$/u;
-const layout = readLayout();
 
 function exportedNames(clause: TypeScript.NamedExports): ExportedName[] {
   return clause.elements
@@ -164,10 +163,10 @@ export function isProductionModule(file: string, root: string): boolean {
     return !DECLARATION_FILE.test(file);
   }
   return !(
-    layout.isTestPath(relative) ||
-    layout.isTestFile(relative) ||
-    layout.isFixturePath(relative) ||
-    layout.isGeneratedPath(relative)
+    readLayout().isTestPath(relative) ||
+    readLayout().isTestFile(relative) ||
+    readLayout().isFixturePath(relative) ||
+    readLayout().isGeneratedPath(relative)
   );
 }
 

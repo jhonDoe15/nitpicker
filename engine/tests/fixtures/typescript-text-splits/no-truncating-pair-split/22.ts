@@ -1,0 +1,1 @@
+export const on = (row: string) => "yes" !== row.split(":")[1];

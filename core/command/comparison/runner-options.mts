@@ -1,4 +1,4 @@
-import { FIX_RECIPES } from '../fix-request.mts';
+import { allRecipes } from '../../fix/engine/all-recipes.mts';
 import type { ComparisonCli } from './run-context.mts';
 
 export function runnerOptions(cli: ComparisonCli): Record<string, unknown> {
@@ -9,7 +9,7 @@ export function runnerOptions(cli: ComparisonCli): Record<string, unknown> {
     runTasks: cli.runTasks,
     sharedBaseWorktree: cli.sharedBaseWorktree,
     sharedHeadWorktree: cli.sharedHeadWorktree,
-    fixRecipes: FIX_RECIPES,
+    fixRecipes: allRecipes(),
     warn: (message: string) => cli.stderr.write(`nitpicker: ${message}\n`),
   };
 }

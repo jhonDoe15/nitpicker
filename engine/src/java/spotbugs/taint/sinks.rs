@@ -1,11 +1,13 @@
 //! Sinks on the taint layer, and sinks that the parameters of their method reach: those wait for the whole run,
 //! since a call anywhere that hands such a parameter a tainted value raises the finding to priority 1.
-//! The sinks are those of FindSecBugs' path, SQL, command, LDAP, redirect and outgoing-request patterns (`injection.rs`).
+//! The sinks are those of FindSecBugs' path, SQL, command, LDAP, redirect, outgoing-request, XSS and response splitting
+//! patterns (`injection.rs`).
 use super::calls::{Key, constructor, declared, key};
 use super::derived::{Body, Derived, Waiting};
 use super::flow::{Flow, Mode, Shared};
 use super::injection::{self, Sink};
 use super::lines;
+use super::servlet;
 use super::{Level, THIS, Value};
 use crate::engine::finding::Finding;
 use crate::engine::source::{children, named_children};
@@ -66,11 +68,8 @@ fn sinks<'a>(context: &Context<'a>, own: &str, body: Node<'a>) -> Vec<(Node<'a>,
         if matches!(node.kind(), "class_body" | "lambda_expression") && node != body {
             continue;
         }
-        if matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation")
-            && let Some(sink) = injection::sink(context, node, own)
-            && context.wants(&[sink.pattern])
-        {
-            found.push((node, sink));
+        if matches!(node.kind(), "method_invocation" | "object_creation_expression" | "explicit_constructor_invocation") {
+            found.extend(injection::sinks(context, node, own).into_iter().filter(|sink| context.wants(&[sink.pattern])).map(|sink| (node, sink)));
         }
         pending.extend(children(node));
     }
@@ -107,7 +106,7 @@ fn resolved(context: &Context, node: Node) -> Option<Call> {
 fn receiver(flow: &Flow, node: Node) -> Value {
     match node.child_by_field_name("object") {
         Some(object) => flow.value(object),
-        None => Value { level: Level::Unknown, params: THIS },
+        None => Value { level: Level::Unknown, params: THIS, tags: 0 },
     }
 }
 
@@ -155,9 +154,10 @@ pub(super) fn places(context: &Context, node: Node) -> Vec<String> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn check<'a>(shared: &Shared<'_, 'a>, file: &str, own: &str, body: Node<'a>, parameters: Option<Node<'a>>, method: Option<Key>, anonymous: bool, derived: &Derived) {
+fn check<'a>(shared: &Shared<'_, 'a>, file: &str, own: &str, body: Node<'a>, parameters: Option<Node<'a>>, method: Option<Key>, anonymous: bool, derived: &Derived, answers: &dyn Fn() -> bool) {
     let context = shared.context;
-    let found = sinks(context, own, body);
+    let mut found = sinks(context, own, body);
+    found.retain(|(_, sink)| sink.pattern != "XSS_SERVLET" || answers());
     if found.is_empty() {
         if !anonymous && context.text(body).contains('(') {
             note(context, file, own, body, parameters, method, derived);
@@ -165,8 +165,9 @@ fn check<'a>(shared: &Shared<'_, 'a>, file: &str, own: &str, body: Node<'a>, par
         return;
     }
     let mut flow = Flow::new(shared, own, body, parameters, Mode::Report).run();
+    let answers = !anonymous && context.wants(&["XSS_SERVLET"]) && answers();
     if !anonymous && let Ok(mut sites) = derived.sites.lock() {
-        sites.extend(std::mem::take(&mut flow.sites).into_iter().map(|site| (method.clone(), site)));
+        sites.extend(std::mem::take(&mut flow.sites).into_iter().map(|site| (method.clone(), site, answers)));
     }
     let mut seen = HashSet::new();
     for (node, sink) in found {
@@ -174,9 +175,11 @@ fn check<'a>(shared: &Shared<'_, 'a>, file: &str, own: &str, body: Node<'a>, par
             continue;
         }
         let values = handed(&flow, node, resolved(context, node));
-        let mut deciding = sink.positions.iter().rev().filter_map(|position| values.get(*position)).find(|value| **value != Value::SAFE).copied();
+        let guard = injection::guard(sink.pattern);
+        let open = |value: &Value| *value != Value::SAFE && value.tags & guard == 0;
+        let mut deciding = sink.positions.iter().rev().filter_map(|position| values.get(*position)).find(|value| open(value)).copied();
         if deciding.is_none() && sink.receiver {
-            deciding = Some(receiver(&flow, node)).filter(|value| *value != Value::SAFE);
+            deciding = Some(receiver(&flow, node)).filter(open);
         }
         let Some(value) = deciding else { continue };
         // A tainted value handed straight to a header makes no finding; one that reaches the method through a parameter does.
@@ -198,10 +201,14 @@ fn check<'a>(shared: &Shared<'_, 'a>, file: &str, own: &str, body: Node<'a>, par
             match method.as_ref().filter(|_| params != 0 && level != Level::Tainted) {
                 Some(method) => {
                     if let Ok(mut waiting) = derived.waiting.lock() {
-                        waiting.push(Waiting { method: method.clone(), params, level, finding });
+                        waiting.push(Waiting { method: method.clone(), pattern: sink.pattern, params, level, finding });
                     }
                 }
-                None => context.out.borrow_mut().push(Finding { priority: Some(if level == Level::Tainted { 1 } else { 2 }), ..finding }),
+                None => {
+                    if let Some(priority) = injection::priority(sink.pattern, level) {
+                        context.out.borrow_mut().push(Finding { priority: Some(priority), ..finding });
+                    }
+                }
             }
         }
     }
@@ -218,13 +225,15 @@ pub fn injections<'a>(context: &Context<'a>, declared: &[Node<'a>], derived: &De
     for declaration in declared {
         let Some(own) = context.resolver.scope.names.get(&declaration.id()) else { continue };
         let anonymous = matches!(declaration.kind(), "object_creation_expression" | "enum_constant");
+        let gate = std::cell::OnceCell::new();
+        let answers = || *gate.get_or_init(|| servlet::answers(context, *declaration));
         for (body, parameters, method) in bodies(context, own, *declaration) {
             if body.kind() != "lambda_expression" {
-                check(&shared, &file, own, body, parameters, method, anonymous, derived);
+                check(&shared, &file, own, body, parameters, method, anonymous, derived, &answers);
             }
             for lambda in lambdas(body) {
                 let (Some(inner), parameters) = (lambda.child_by_field_name("body"), lambda.child_by_field_name("parameters")) else { continue };
-                check(&shared, &file, own, inner, parameters, None, anonymous, derived);
+                check(&shared, &file, own, inner, parameters, None, anonymous, derived, &answers);
             }
         }
     }

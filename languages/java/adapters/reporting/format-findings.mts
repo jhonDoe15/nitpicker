@@ -5,6 +5,7 @@ import { ingestFormatCheck as untypedIngestFormatCheck } from '../../../../share
 import { projectRelative as untypedProjectRelative } from '../../../../shared/ingest/sarif.mts';
 import { containedPath as untypedContainedPath } from '../../../../shared/paths/contained-path.mts';
 import { formatAdvice } from '../../../../shared/messages/format/format-advice.mts';
+import { textOf } from '../../../../shared/values/readers.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../style/java-style.mts';
 
 const containedPath: (
@@ -37,6 +38,69 @@ const ingestFormatCheck: (
 const projectRelative: (uri: string, roots: readonly string[]) => string | undefined =
   untypedProjectRelative;
 
+export const FORMAT_ERRORS = 'format-errors.txt';
+const FORMATTER_ERROR = /^(?<file>.+):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/u;
+const JVM_NOTE = /^(?:NOTE: )?Picked up /u;
+const CARET = /^\s*\^\s*$/u;
+const PROCESSING_ERROR = 'processing-error';
+
+function excerptLength(lines: readonly string[], at: number): number {
+  if (CARET.test(lines[at + 1] ?? '')) {
+    return 1;
+  }
+  return CARET.test(lines[at + 2] ?? '') ? 2 : 0;
+}
+
+export function unreadFormatLines(
+  stderr: string,
+  files: readonly string[],
+): readonly string[] | undefined {
+  const passed = new Set(files);
+  const lines = stderr.split(/\r?\n/u).filter((line) => line.trim() !== '' && !JVM_NOTE.test(line));
+  const unread: string[] = [];
+  let excerpt = 0;
+  for (const [at, line] of lines.entries()) {
+    if (excerpt > 0) {
+      excerpt -= 1;
+      continue;
+    }
+    if (!passed.has(FORMATTER_ERROR.exec(line)?.groups?.['file'] ?? '')) {
+      return undefined;
+    }
+    unread.push(line);
+    excerpt = excerptLength(lines, at);
+  }
+  return unread.length > 0 ? unread : undefined;
+}
+
+function unreadFindings(
+  reportRoot: string,
+  roots: readonly string[],
+  tool: string,
+): FormatFinding[] {
+  const file = path.join(reportRoot, FORMAT_ERRORS);
+  const lines = existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/u) : [];
+  return lines.flatMap((line) => {
+    const found = FORMATTER_ERROR.exec(line)?.groups;
+    if (found === undefined) {
+      return [];
+    }
+    const file = textOf(found['file']);
+    const relative = projectRelative(file, roots) ?? file;
+    return [
+      {
+        tool,
+        rule: PROCESSING_ERROR,
+        path: relative,
+        identity: `${PROCESSING_ERROR}:${relative}`,
+        message: `${tool} could not read this file, so its format was not checked: ${textOf(found['message'])}`,
+        classification: 'descriptive',
+        location: { line: Number(found['line']), column: Number(found['column']) },
+      },
+    ];
+  });
+}
+
 export function formatFindings({
   reportRoot,
   roots,
@@ -46,10 +110,13 @@ export function formatFindings({
     .split(/\r?\n/)
     .map((line) => projectRelative(line.trim(), roots) ?? line);
   const { tool } = JAVA_FORMATTER_TOOLS[javaStyle] ?? JAVA_FORMATTER_TOOLS.google;
-  return ingestFormatCheck(formatLines.join('\n'), {
-    tool,
-    message: javaFormatMessage(javaStyle),
-  }).findings;
+  return [
+    ...ingestFormatCheck(formatLines.join('\n'), {
+      tool,
+      message: javaFormatMessage(javaStyle),
+    }).findings,
+    ...unreadFindings(reportRoot, roots, tool),
+  ];
 }
 
 export function javaFormatMessage(javaStyle: string): string {

@@ -39,8 +39,6 @@ export const VALUE_CHECKS: Reported[] = [
   reported(WALL_CLOCK_CHECK),
 ];
 
-export const VALUE_CHECK_EXCEPTION_RULES = VALUE_CHECKS.map(({ rule }) => `pmd/${rule}`);
-
 function valueCheckFindings(
   source: SourceFile,
   { finding, file }: { finding: FindingFactory; file: string },

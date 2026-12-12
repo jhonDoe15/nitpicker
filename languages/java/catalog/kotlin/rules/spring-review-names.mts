@@ -1,0 +1,137 @@
+export const SPRING_CONSTRUCTOR_INJECTION = 'SpringConstructorInjection';
+export const SPRING_IMMUTABLE_BEANS = 'SpringImmutableBeans';
+export const SPRING_NO_SERVICE_LOCATOR = 'SpringNoServiceLocator';
+export const SPRING_NO_LAZY_INJECTION = 'SpringNoLazyInjection';
+export const SPRING_STATIC_POST_PROCESSOR_BEAN = 'SpringStaticPostProcessorBean';
+export const SPRING_ORDERED_PROVIDER = 'SpringOrderedProvider';
+export const SPRING_UNRELEASED_RESOURCE = 'SpringUnreleasedResource';
+export const SPRING_STARTUP_CLEANUP = 'SpringStartupCleanup';
+export const SPRING_LITE_CONFIGURATION = 'SpringLiteConfiguration';
+export const SPRING_NO_COMPONENT_SCAN = 'SpringNoComponentScan';
+export const SPRING_BEAN_COLLECTION_STATE = 'SpringBeanCollectionState';
+export const SPRING_HTTP_CLIENT_PER_CALL = 'SpringHttpClientPerCall';
+export const SPRING_HTTP_CLIENT_TIMEOUTS = 'SpringHttpClientTimeouts';
+export const SPRING_NO_POST_CONSTRUCT_IO = 'SpringNoPostConstructIo';
+export const SPRING_TYPED_CONFIGURATION = 'SpringTypedConfiguration';
+export const SPRING_VALUE_SECRET_DEFAULT = 'SpringValueSecretDefault';
+export const SPRING_NULL_ONLY_CONFIG_CHECK = 'SpringNullOnlyConfigCheck';
+export const SPRING_PROFILE_ON_CONFIGURATION = 'SpringProfileOnConfiguration';
+export const SPRING_PROXY_METHOD_VISIBILITY = 'SpringProxyMethodVisibility';
+export const SPRING_PROXY_SELF_CALL = 'SpringProxySelfCall';
+export const SPRING_TRANSACTIONAL_ANNOTATION = 'SpringTransactionalAnnotation';
+export const SPRING_NO_TRANSACTIONAL_CONTROLLER = 'SpringNoTransactionalController';
+export const SPRING_NO_REQUIRES_NEW = 'SpringNoRequiresNew';
+export const SPRING_NO_SWALLOWED_TRANSACTION_EXCEPTION = 'SpringNoSwallowedTransactionException';
+export const SPRING_TRANSACTIONAL_CHECKED_ROLLBACK = 'SpringTransactionalCheckedRollback';
+export const SPRING_TRANSACTIONAL_READ_ONLY_WRITE = 'SpringTransactionalReadOnlyWrite';
+export const SPRING_MULTI_WRITE_WITHOUT_TRANSACTION = 'SpringMultiWriteWithoutTransaction';
+export const SPRING_CACHE_WRITE_IN_TRANSACTION = 'SpringCacheWriteInTransaction';
+export const SPRING_LOCAL_CACHE_WRITE_IN_TRANSACTION = 'SpringLocalCacheWriteInTransaction';
+export const SPRING_ASYNC_EXECUTOR = 'SpringAsyncExecutor';
+export const SPRING_SCHEDULED_FIXED_DELAY = 'SpringScheduledFixedDelay';
+export const SPRING_COMPOSED_MAPPING = 'SpringComposedMapping';
+export const SPRING_REST_CONTROLLER = 'SpringRestController';
+export const SPRING_VALID_REQUEST_BODY = 'SpringValidRequestBody';
+export const SPRING_TYPED_RESPONSE = 'SpringTypedResponse';
+export const SPRING_TYPED_REQUEST_BODY = 'SpringTypedRequestBody';
+export const SPRING_NO_ERROR_LEAK = 'SpringNoErrorLeak';
+export const SPRING_NO_CROSS_ORIGIN = 'SpringNoCrossOrigin';
+export const SPRING_CORS_WILDCARD = 'SpringCorsWildcard';
+export const SPRING_PASSWORD_ENCODER = 'SpringPasswordEncoder';
+export const SPRING_PERMIT_ALL_ANY_REQUEST = 'SpringPermitAllAnyRequest';
+export const SPRING_CSRF_DISABLED = 'SpringCsrfDisabled';
+export const SPRING_OUTBOUND_URL = 'SpringOutboundUrl';
+export const SPRING_OPEN_REDIRECT = 'SpringOpenRedirect';
+export const SPRING_HARDCODED_USER = 'SpringHardcodedUser';
+export const JPA_LAZY_FETCHING = 'JpaLazyFetching';
+export const JPA_ENTITY_CLASS = 'JpaEntityClass';
+export const JPA_MANY_TO_MANY_CASCADE = 'JpaManyToManyCascade';
+export const JPA_MULTIPLE_COLLECTION_FETCH = 'JpaMultipleCollectionFetch';
+export const JPA_MANY_TO_MANY_SET = 'JpaManyToManySet';
+export const JPA_VERSION = 'JpaVersion';
+export const JPA_SEQUENCE_IDS = 'JpaSequenceIds';
+export const JPA_ENUM_STRING = 'JpaEnumString';
+export const JPA_UNINDEXED_FOREIGN_KEY = 'JpaUnindexedForeignKey';
+export const JPA_IDENTITY_HASH_CODE = 'JpaIdentityHashCode';
+export const SPRING_DATA_DERIVED_QUERY = 'SpringDataDerivedQuery';
+export const SPRING_DATA_NATIVE_QUERY = 'SpringDataNativeQuery';
+export const SPRING_DATA_WRITE_WITHOUT_TRANSACTION = 'SpringDataWriteWithoutTransaction';
+export const SPRING_DATA_MODIFYING_QUERY = 'SpringDataModifyingQuery';
+export const SPRING_DATA_NO_SAVE_IN_LOOP = 'SpringDataNoSaveInLoop';
+export const SPRING_DATA_NO_FLUSH = 'SpringDataNoFlush';
+export const SPRING_DATA_NAMED_PARAMETERS = 'SpringDataNamedParameters';
+export const SPRING_DATA_QUERY_TEXT_BLOCK = 'SpringDataQueryTextBlock';
+export const SPRING_DATA_BATCH_OF_ONE = 'SpringDataBatchOfOne';
+export const SPRING_DATA_ROW_WRITE_IN_LOOP = 'SpringDataRowWriteInLoop';
+export const SPRING_DATA_SAVE_IN_LOOP_HELPER = 'SpringDataSaveInLoopHelper';
+export const SPRING_DATA_FILTER_IN_QUERY = 'SpringDataFilterInQuery';
+
+export const SPRING_RULES: readonly string[] = [
+  SPRING_CONSTRUCTOR_INJECTION,
+  SPRING_IMMUTABLE_BEANS,
+  SPRING_NO_SERVICE_LOCATOR,
+  SPRING_NO_LAZY_INJECTION,
+  SPRING_STATIC_POST_PROCESSOR_BEAN,
+  SPRING_ORDERED_PROVIDER,
+  SPRING_UNRELEASED_RESOURCE,
+  SPRING_STARTUP_CLEANUP,
+  SPRING_LITE_CONFIGURATION,
+  SPRING_NO_COMPONENT_SCAN,
+  SPRING_BEAN_COLLECTION_STATE,
+  SPRING_HTTP_CLIENT_PER_CALL,
+  SPRING_HTTP_CLIENT_TIMEOUTS,
+  SPRING_NO_POST_CONSTRUCT_IO,
+  SPRING_TYPED_CONFIGURATION,
+  SPRING_VALUE_SECRET_DEFAULT,
+  SPRING_NULL_ONLY_CONFIG_CHECK,
+  SPRING_PROFILE_ON_CONFIGURATION,
+  SPRING_PROXY_METHOD_VISIBILITY,
+  SPRING_PROXY_SELF_CALL,
+  SPRING_TRANSACTIONAL_ANNOTATION,
+  SPRING_NO_TRANSACTIONAL_CONTROLLER,
+  SPRING_NO_REQUIRES_NEW,
+  SPRING_NO_SWALLOWED_TRANSACTION_EXCEPTION,
+  SPRING_TRANSACTIONAL_CHECKED_ROLLBACK,
+  SPRING_TRANSACTIONAL_READ_ONLY_WRITE,
+  SPRING_MULTI_WRITE_WITHOUT_TRANSACTION,
+  SPRING_CACHE_WRITE_IN_TRANSACTION,
+  SPRING_LOCAL_CACHE_WRITE_IN_TRANSACTION,
+  SPRING_ASYNC_EXECUTOR,
+  SPRING_SCHEDULED_FIXED_DELAY,
+  SPRING_COMPOSED_MAPPING,
+  SPRING_REST_CONTROLLER,
+  SPRING_VALID_REQUEST_BODY,
+  SPRING_TYPED_RESPONSE,
+  SPRING_TYPED_REQUEST_BODY,
+  SPRING_NO_ERROR_LEAK,
+  SPRING_NO_CROSS_ORIGIN,
+  SPRING_CORS_WILDCARD,
+  SPRING_PASSWORD_ENCODER,
+  SPRING_PERMIT_ALL_ANY_REQUEST,
+  SPRING_CSRF_DISABLED,
+  SPRING_OUTBOUND_URL,
+  SPRING_OPEN_REDIRECT,
+  SPRING_HARDCODED_USER,
+  JPA_LAZY_FETCHING,
+  JPA_ENTITY_CLASS,
+  JPA_MANY_TO_MANY_CASCADE,
+  JPA_MULTIPLE_COLLECTION_FETCH,
+  JPA_MANY_TO_MANY_SET,
+  JPA_VERSION,
+  JPA_SEQUENCE_IDS,
+  JPA_ENUM_STRING,
+  JPA_UNINDEXED_FOREIGN_KEY,
+  JPA_IDENTITY_HASH_CODE,
+  SPRING_DATA_DERIVED_QUERY,
+  SPRING_DATA_NATIVE_QUERY,
+  SPRING_DATA_WRITE_WITHOUT_TRANSACTION,
+  SPRING_DATA_MODIFYING_QUERY,
+  SPRING_DATA_NO_SAVE_IN_LOOP,
+  SPRING_DATA_NO_FLUSH,
+  SPRING_DATA_NAMED_PARAMETERS,
+  SPRING_DATA_QUERY_TEXT_BLOCK,
+  SPRING_DATA_BATCH_OF_ONE,
+  SPRING_DATA_ROW_WRITE_IN_LOOP,
+  SPRING_DATA_SAVE_IN_LOOP_HELPER,
+  SPRING_DATA_FILTER_IN_QUERY,
+];

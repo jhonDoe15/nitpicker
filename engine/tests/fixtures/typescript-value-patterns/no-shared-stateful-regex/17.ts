@@ -1,0 +1,1 @@
+export function pick(text: string, strict: boolean) { const word = /\w+/g; if (strict) { return word.test(text); } else { return word.test(`${text}!`); } }

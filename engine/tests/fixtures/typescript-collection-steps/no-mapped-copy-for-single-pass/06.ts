@@ -1,0 +1,1 @@
+function keep(items) { return items; } export const f = (findings) => keep(findings.map(g));

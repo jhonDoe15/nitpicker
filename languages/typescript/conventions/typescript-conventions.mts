@@ -9,6 +9,7 @@ import { TRANSACTIONS_CONVENTION as UNTYPED_TRANSACTIONS_CONVENTION } from './me
 import { ROUTE_AUTH_CONVENTION as UNTYPED_ROUTE_AUTH_CONVENTION } from './measures/routes/route-auth.mts';
 import { PRETTIER_CONVENTIONS } from './typed/convention-views.mts';
 import { TYPE_IMPORT_CONVENTION } from './type-import-style.mts';
+import { BLANK_LINES_CONVENTION } from './measures/spacing/blank-lines.mts';
 
 const FILE_NAME_CONVENTION: ConventionDefinition = UNTYPED_FILE_NAME_CONVENTION;
 const JSX_CONVENTIONS: readonly ConventionDefinition[] = UNTYPED_JSX_CONVENTIONS;
@@ -25,6 +26,7 @@ const SHARED_CONVENTIONS = [
   TRANSACTIONS_CONVENTION,
   SOFT_DELETE_FILTERS_CONVENTION,
   ROUTE_AUTH_CONVENTION,
+  BLANK_LINES_CONVENTION,
 ];
 
 export const JAVASCRIPT_CONVENTIONS = SHARED_CONVENTIONS;

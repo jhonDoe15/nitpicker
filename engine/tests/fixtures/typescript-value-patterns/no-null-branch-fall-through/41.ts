@@ -1,0 +1,1 @@
+function f(x) { if (x === undefined) { log("none"); } return x[0]; }

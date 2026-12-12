@@ -18,6 +18,19 @@ pub struct Bindings {
     pub named: HashMap<String, String>,
     pub namespaces: HashSet<String>,
     pub modules: &'static [&'static str],
+    /// Whether the file names the modules at all: a binding, or a `require` or `import()` anywhere that loads one.
+    reachable: bool,
+}
+
+/// The modules a `require` or `import()` anywhere in the file loads.
+struct Loaded(HashSet<String>);
+
+fn loads_anywhere(program: Node, modules: &[&str]) -> bool {
+    let loaded = program.view.memo(|view| {
+        let calls = view.nodes().filter(|node| node.is("ImportExpression") || node.is("CallExpression"));
+        Loaded(calls.filter_map(|node| loaded_module_call(Some(node))).collect())
+    });
+    modules.iter().any(|module| loaded.0.contains(*module))
 }
 
 fn includes(modules: &[&str], name: Option<String>) -> bool {
@@ -77,7 +90,7 @@ fn add_declarator(declarator: Node, bindings: &mut Bindings) {
 /// `bindingsOf`.
 pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings {
     let base = module_bindings(program, modules);
-    let mut bindings = Bindings { named: HashMap::new(), namespaces: base.namespaces, modules };
+    let mut bindings = Bindings { named: HashMap::new(), namespaces: base.namespaces, modules, reachable: true };
     for (local, imported) in base.named {
         if imported == DEFAULT {
             bindings.namespaces.insert(local);
@@ -95,6 +108,8 @@ pub fn bindings_of(program: Node, modules: &'static [&'static str]) -> Bindings 
             }
         }
     }
+    let bound = !bindings.named.is_empty() || !bindings.namespaces.is_empty();
+    bindings.reachable = bound || loads_anywhere(program, modules);
     bindings
 }
 
@@ -119,6 +134,9 @@ fn alias_target<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> Node<'s> {
 
 /// `isModuleValue`: a name bound to one of the modules, or an expression that loads one.
 pub fn is_module_value<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>, bindings: &Bindings) -> bool {
+    if !bindings.reachable {
+        return false;
+    }
     let target = node.map(|node| unaliased(scopes, node));
     if let Some(target) = target.filter(|target| target.is("Identifier")) {
         return target.name().is_some_and(|name| bindings.namespaces.contains(name.as_ref()));
@@ -159,6 +177,9 @@ fn module_member_name<'s>(scopes: &Scopes<'_, 's>, target: Node<'s>, bindings: &
 
 /// `importedFunction`: the function of the modules a callee calls.
 pub fn imported_function<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>, bindings: &Bindings) -> Option<String> {
+    if !bindings.reachable {
+        return None;
+    }
     let target = unwrapped(alias_target(scopes, callee));
     imported_callee_name(target, bindings)
         .or_else(|| destructured_name(scopes, target, bindings))

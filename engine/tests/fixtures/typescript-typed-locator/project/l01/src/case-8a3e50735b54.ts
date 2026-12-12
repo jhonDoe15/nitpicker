@@ -1,0 +1,2 @@
+import { container, instanceCachingFactory, predicateAwareClassFactory } from 'tsyringe';
+export const wire = () => container.register('a', { useFactory: instanceCachingFactory((c) => c.resolve('b')) });

@@ -1,0 +1,1 @@
+const classes = 'bg-[#336699] p-2';

@@ -140,7 +140,8 @@ fn report(context: &Context, matched: Node, at: Node, kind: &Type, mode: Mode, e
     }
     let Type::Class(name, _) = kind else { return };
     let simple = name.rsplit('.').next().unwrap_or(name);
-    let shown = pretty(context, matched, kind);
+    let written = context.resolver.symbolic().type_of(at).filter(|written| written.name() == kind.name());
+    let shown = pretty(context, matched, written.as_ref().unwrap_or(kind));
     let message = format!(
         "{shown} is final and does not override Object.toString, so converting it to a string will print its identity (e.g. `{simple}@4488aabb`) instead of useful information."
     );

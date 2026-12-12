@@ -1,0 +1,1 @@
+async function f() { const db = open(); try { void run(db); } finally { await db.close(); } }

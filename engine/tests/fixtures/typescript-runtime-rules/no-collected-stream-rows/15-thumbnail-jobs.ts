@@ -1,0 +1,1 @@
+async function f(repo) { for await (const a of repo.streamAssets()) { const local = []; local.push(a); use(local); } }

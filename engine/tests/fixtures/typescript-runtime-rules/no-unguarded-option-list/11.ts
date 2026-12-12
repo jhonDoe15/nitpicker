@@ -1,0 +1,1 @@
+export function config(globs) { const files = globs.filter(Boolean); if (files.length > 0) blocks.push({ files, rules: {} }); }

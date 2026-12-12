@@ -1,0 +1,1 @@
+function merge(target: Rec, source: Rec) { for (const key in source) { target[key] = merge(target[key], source[key]); } }

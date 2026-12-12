@@ -124,3 +124,14 @@ pub fn named<'t>(context: &Context, usage: Node<'t>) -> Option<Named<'t>> {
     }
     None
 }
+
+/// The name node of a declaration; a varargs parameter keeps it in its declarator.
+pub fn declared_name(declaration: Node<'_>) -> Option<Node<'_>> {
+    match declaration.kind() {
+        "spread_parameter" => {
+            let declarator = named_children(declaration).into_iter().find(|part| part.kind() == "variable_declarator")?;
+            declarator.child_by_field_name("name")
+        }
+        _ => declaration.child_by_field_name("name"),
+    }
+}

@@ -6,7 +6,7 @@ import {
   DOCUMENTATION_DIRECTORIES,
   INSTALLED_DIRECTORIES,
   NON_SOURCE_FILES,
-} from '../execution/python-project.mts';
+} from '../../catalog/python-project.mts';
 
 export type OutsideProject = {
   readonly projectRoot: string;

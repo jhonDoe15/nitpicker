@@ -1,0 +1,1 @@
+import { 'make-user-repo' as makeRepo } from './users/repo';

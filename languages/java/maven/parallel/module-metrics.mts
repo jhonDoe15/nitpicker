@@ -6,7 +6,7 @@ import { compiledProgram } from '../programs/helper-programs.mts';
 import { skipWithoutJdk, sourceLevel, structureJava } from '../errorprone/maven-jdk.mts';
 import { STRUCTURE_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
 import { relativeTo } from '../module/module-paths.mts';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { writeJdepsReports } from '../../builds/classes/jdeps-reports.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';

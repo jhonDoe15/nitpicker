@@ -6,13 +6,10 @@ import { useGitFixtures } from '../../../core/diff/git/test-support/git-reposito
 import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mts';
 import { readConfigFile } from '../../../core/configuration/config.mts';
 import { createJavaAnalyzer } from './java-analyzer.mts';
-import { JAVA_TOOLS } from './gradle-presets.mts';
+import { JAVA_TOOLS } from '../catalog/gradle-presets.mts';
 import { lintBaselineProperties } from './collect/build-findings.mts';
-import {
-  configureJavaAnalyzer,
-  parseJavaRunnerArguments,
-  validateJavaConfig,
-} from './java-policy.mts';
+import { configureJavaAnalyzer, parseJavaRunnerArguments } from './java-policy.mts';
+import { validateJavaConfig } from '../catalog/java-config.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -145,7 +142,7 @@ describe('configureJavaAnalyzer', () => {
   });
 
   it('declares every tool the Java reports produce', () => {
-    const expected = [...JAVA_TOOLS, 'facts', 'build', 'tests', 'maven', 'gradle'];
+    const expected = [...JAVA_TOOLS, 'facts', 'build', 'tests', 'custom-rules', 'maven', 'gradle'];
     expect(createJavaAnalyzer().reportedTools).toEqual(expected);
     expect([...new Set(JAVA_TOOLS)].sort()).toEqual([
       'archunit',

@@ -1,0 +1,1 @@
+const copy = Array.from([...items], (item) => item.id);

@@ -1,9 +1,9 @@
+import { FIELD_LOCKING_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { ClassScope, FieldWrite } from './locking-types.mts';
 import type { ClassIndex, LockSite } from './locking-sites.mts';
 import { classView, enclosingClass, heldLocks, unitOf } from './lock-scopes.mts';
-import { FIELD_LOCKING_RULE } from '../../../../../messages/locking/lock-evidence.mts';
 
 const CONCURRENT_TYPE = String.raw`Atomic\w*|Concurrent\w*|CopyOnWrite\w*|(?:Long|Double)(?:Adder|Accumulator)`;
 const CONCURRENT = new RegExp(

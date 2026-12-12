@@ -1,0 +1,1 @@
+export function collect(body) { return new Promise((resolve) => body.pipe(concat(resolve))); }

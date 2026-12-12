@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function stat(path) { return fs.statSync(path); }

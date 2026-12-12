@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function run(source, fileName) { const ts = makeTs(); return ts.transpileModule(source, {}); }

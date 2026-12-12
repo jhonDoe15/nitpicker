@@ -1,0 +1,1 @@
+import { readFileSync } from "other-lib"; export async function load(path) { return readFileSync(path); }

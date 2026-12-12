@@ -7,7 +7,7 @@ import { textsOf } from '../../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
 import type { JavaFinding } from '../../../typed/java-values.mts';
 import { declaredToolChoices as declaredToolChoicesUntyped } from '../../../tool-config/declared/declared-choices.mts';
-import { readPinnedTools as readPinnedToolsUntyped } from '../../../../builds/java-build.mts';
+import { readPinnedTools as readPinnedToolsUntyped } from '../../../../catalog/java-build.mts';
 import { javaCommand as javaCommandUntyped } from '../../../../maven/maven-command.mts';
 import { resolveTools as resolveToolsUntyped } from '../../../../maven/maven-tools.mts';
 

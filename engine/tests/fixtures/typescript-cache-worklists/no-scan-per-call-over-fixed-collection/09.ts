@@ -1,0 +1,1 @@
+export const codes = load(); function indexOf(code) { return codes.findIndex((known) => known === code); } export function all(list) { return list.map((c) => indexOf(c)); }

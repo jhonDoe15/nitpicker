@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { writer.write(html); stream.writeln(line); return <div />; }

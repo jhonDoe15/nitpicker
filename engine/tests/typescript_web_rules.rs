@@ -66,7 +66,7 @@ fn web_rules_report_what_the_eslint_rules_report() {
     let fixtures = root.join("fixtures").join("typescript-web-rules");
     let list = std::env::temp_dir().join(format!("nitpicker-engine-web-rules-{}.tsv", std::process::id()));
     std::fs::write(&list, listed(&fixtures).join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", &RULES.join(","), "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
@@ -79,7 +79,7 @@ fn web_rules_report_what_the_eslint_rules_report() {
 fn engine_rows(list_lines: &[String], rules: &str) -> Vec<Row> {
     let list = std::env::temp_dir().join(format!("nitpicker-engine-web-options-{rules}-{}.tsv", std::process::id()));
     std::fs::write(&list, list_lines.join("\n")).expect("list");
-    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
+    let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["typescript-lint", "--format", "legacy", "--rules", rules, "--files"]).arg(&list).output().expect("engine runs");
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     serde_json::from_slice(&output.stdout).expect("json")

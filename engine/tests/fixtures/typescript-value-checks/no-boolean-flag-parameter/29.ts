@@ -1,0 +1,1 @@
+export const send = (order: Order, options: Options) => { if (options.urgent) { run(); } };

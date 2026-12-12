@@ -1,0 +1,1 @@
+throw new Error(stderr.slice(0, Math.min(stderr.length, LIMIT)));

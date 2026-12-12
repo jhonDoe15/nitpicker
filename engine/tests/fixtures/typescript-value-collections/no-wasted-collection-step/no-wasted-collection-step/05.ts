@@ -1,0 +1,1 @@
+const found = items.find((item) => item.paid); use(found);

@@ -43,7 +43,7 @@ fn rows_of(roots: &[&str], context: Option<&str>, classes: Option<&str>) -> BTre
         command.args(["--lombok", "--classes"]).arg(fixtures().join(classes));
     }
     if let Some(context) = context {
-        command.env("NP_SB_CONTEXT_ROOTS", fixtures().join(context));
+        command.arg("--spotbugs-context-roots").arg(fixtures().join(context));
     }
     assert!(command.status().expect("engine runs").success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
@@ -80,7 +80,7 @@ fn implemented(rows: BTreeSet<Row>, wanted: &BTreeSet<Row>) -> BTreeSet<Row> {
 #[test]
 fn generated_sources_are_context_and_the_hand_written_rows_match() {
     let wanted = expected_in("spotbugs-generated.json", "spotbugs-generated");
-    assert_eq!(wanted.len(), 4);
+    assert_eq!(wanted.len(), 5);
     let found = rows_of(&["spotbugs-generated/src", "spotbugs-generated/gen"], Some("spotbugs-generated/gen"), None);
     assert_eq!(found, wanted);
 }

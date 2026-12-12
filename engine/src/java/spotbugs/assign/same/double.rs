@@ -258,7 +258,7 @@ fn pairs<'a>(context: &Context<'a>, method: &Compiled<'a>, initializers: &[Node<
 pub fn check<'a>(context: &Context<'a>, own: &str, class: Node<'a>, method: &Compiled<'a>, walk: &Walk<'_, 'a>) -> Vec<(Node<'a>, Found)> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    let mut found = pairs(context, method, &super::super::initializers(class, false), walk);
+    let mut found = pairs(context, method, &super::super::initializers(context, class, false), walk);
     found.sort_by_key(|(node, ..)| node.start_byte());
     for (node, same, field, qualifying) in found {
         let named = candidate(context, own, &field);

@@ -16,7 +16,27 @@ export type HeadPolicy = Required<
   Pick<NitpickerConfig, KeptKey>;
 
 type Environment = Readonly<Record<string, string | undefined>>;
-type PolicySource = { readonly policyFile: string | undefined; readonly text: string | undefined };
+type PolicySource =
+  | { readonly policyFile: string; readonly text: string }
+  | { readonly policyFile: undefined; readonly text: undefined };
+
+const KEPT_SETTINGS = [
+  'react',
+  'i18n',
+  'tools',
+  'duplicates',
+  'testConsole',
+  'protocols',
+  'history',
+] as const;
+
+function keptSettings(config: NitpickerConfig): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(config).filter(
+      ([key, value]) => KEPT_SETTINGS.some((kept) => kept === key) && value !== undefined,
+    ),
+  );
+}
 
 export function resolveHeadPolicy(config: NitpickerConfig = {}): HeadPolicy {
   return {
@@ -24,14 +44,8 @@ export function resolveHeadPolicy(config: NitpickerConfig = {}): HeadPolicy {
     layout: config.layout ?? {},
     exceptions: config.exceptions ?? [],
     thresholds: config.thresholds ?? {},
-    ...(config.react === undefined ? {} : { react: config.react }),
-    ...(config.i18n === undefined ? {} : { i18n: config.i18n }),
-    ...(POLICY_PRESETS.includes(config.preset ?? '') ? { preset: config.preset } : {}),
-    ...(config.tools === undefined ? {} : { tools: config.tools }),
-    ...(config.duplicates === undefined ? {} : { duplicates: config.duplicates }),
-    ...(config.testConsole === undefined ? {} : { testConsole: config.testConsole }),
-    ...(config.protocols === undefined ? {} : { protocols: config.protocols }),
-    ...(config.history === undefined ? {} : { history: config.history }),
+    ...(POLICY_PRESETS.includes(String(config.preset)) ? { preset: config.preset } : {}),
+    ...keptSettings(config),
   };
 }
 
@@ -54,8 +68,8 @@ export function headPolicyEnvironment(policyFile: string): Record<string, string
 }
 
 export function readHeadPolicyFile(environment: Environment): Readonly<Record<string, unknown>> {
-  const { policyFile, text } = readHeadPolicySource(environment);
-  return text === undefined ? {} : parsePolicy(policyFile, text);
+  const source = readHeadPolicySource(environment);
+  return source.policyFile === undefined ? {} : parsePolicy(source.policyFile, source.text);
 }
 
 export function readHeadPolicySource(environment: Environment): PolicySource {
@@ -65,21 +79,18 @@ export function readHeadPolicySource(environment: Environment): PolicySource {
     : { policyFile, text: readFileSync(policyFile, 'utf8') };
 }
 
-function parsePolicy(
-  policyFile: string | undefined,
-  text: string,
-): Readonly<Record<string, unknown>> {
+function parsePolicy(policyFile: string, text: string): Readonly<Record<string, unknown>> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `${HEAD_POLICY_ENV} file ${policyFile ?? ''} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      `${HEAD_POLICY_ENV} file ${policyFile} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
   if (!isPolicyObject(parsed)) {
-    throw new TypeError(`${HEAD_POLICY_ENV} file ${policyFile ?? ''} must contain a JSON object`);
+    throw new TypeError(`${HEAD_POLICY_ENV} file ${policyFile} must contain a JSON object`);
   }
   return parsed;
 }

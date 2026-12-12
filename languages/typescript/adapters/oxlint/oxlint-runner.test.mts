@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
 import { oxlintBinary } from './oxlint-process.mts';
 import type { LintResult } from './plan/oxlint-shapes.mts';
-import { rejectedRuleIds } from './oxlint-translation.mts';
+import { OXLINT_REJECTED_DEFAULT_RULES, rejectedRuleIds } from './oxlint-translation.mts';
 import { createProject, lintProject, TYPED_POLICY } from './test-support/oxlint-project.mts';
 
 const PLUGIN = checkoutModuleUrl(
@@ -20,7 +20,7 @@ vi.mock('node:os', async (importOriginal) => ({
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
-  return { ...actual, spawn: vi.fn(actual.spawn) };
+  return { ...actual, spawn: vi.fn(actual.spawn), spawnSync: vi.fn(actual.spawnSync) };
 });
 
 const POLICY = `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};
@@ -242,6 +242,7 @@ describe('lintWithOxlint with rule options oxlint rejects', () => {
   let rejectedResults: readonly LintResult[];
   let policyLoads: number;
   let oxlintRejected: readonly string[];
+  let nativeChecks: number;
 
   beforeAll(async () => {
     rejectedRoot = createProject('nitpicker-oxlint-rejected-', {
@@ -292,7 +293,13 @@ export default [
         },
       }),
     });
+    vi.mocked(spawnSync).mockClear();
     rejectedResults = await lintProject({ root: rejectedRoot, patterns: ['src/**/*.ts'] });
+    nativeChecks = vi
+      .mocked(spawnSync)
+      .mock.calls.filter(([, args]) =>
+        (args ?? []).some((arg) => arg.endsWith('-native.json')),
+      ).length;
     policyLoads = readFileSync(path.join(rejectedRoot, 'policy-loads.txt'), 'utf8')
       .split('\n')
       .filter(Boolean).length;
@@ -313,6 +320,11 @@ export default [
 
   it('uses a rule whose ESLint default options oxlint rejects', () => {
     expect(oxlintRejected).toEqual(['preserve-caught-error']);
+  });
+
+  it('bridges the known rejected rules before the first configuration check', () => {
+    expect([...OXLINT_REJECTED_DEFAULT_RULES]).toEqual(oxlintRejected);
+    expect(nativeChecks).toBe(1);
   });
 
   it('runs the rule through ESLint and loads the ESLint policy only to plan and lint once', () => {

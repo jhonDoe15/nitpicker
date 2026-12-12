@@ -1,0 +1,1 @@
+import * as v from 'valibot'; const s = v.object({ a: v.record(v.string(), v.any()), b: v.tuple([v.string(), v.unknown()]) });

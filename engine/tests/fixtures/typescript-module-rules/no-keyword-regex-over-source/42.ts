@@ -1,0 +1,1 @@
+function f(source) { return flexible(source), source.match(/\bcase\b/g); }

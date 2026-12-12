@@ -22,7 +22,7 @@ const SELECTED: Selection = {
   mode: 'selected',
   reason: '2 of 9 test files can be affected by 1 changed files',
   unit: [UNIT_TEST, JAVA_TEST],
-  e2e: { java: [JAVA_TEST], kotlin: [], python: [], go: [] },
+  e2e: { java: [JAVA_TEST], kotlin: [], python: [], go: [], rust: [] },
   why: { [UNIT_TEST]: `${CHANGED} <- ${UNIT_TEST}` },
 };
 
@@ -30,7 +30,7 @@ const EVERYTHING: Selection = {
   mode: 'all',
   reason: 'package.json configures how every test runs',
   unit: [],
-  e2e: { java: [], kotlin: [], python: [], go: [] },
+  e2e: { java: [], kotlin: [], python: [], go: [], rust: [] },
   why: {},
 };
 
@@ -77,7 +77,7 @@ describe('runSelector', () => {
       [
         'mode: selected',
         'reason: 2 of 9 test files can be affected by 1 changed files',
-        'files: unit 2, java 1, kotlin 0, python 0, go 0',
+        'files: unit 2, java 1, kotlin 0, python 0, go 0, rust 0',
         `  ${CHANGED} <- ${UNIT_TEST}`,
         `  ${JAVA_TEST}`,
         '',
@@ -96,7 +96,7 @@ describe('runSelector', () => {
       [
         'mode: selected',
         'reason: 2 of 9 test files can be affected by 1 changed files',
-        'files: unit 2, java 1, kotlin 0, python 0, go 0',
+        'files: unit 2, java 1, kotlin 0, python 0, go 0, rust 0',
         `  ${JAVA_TEST}`,
         '',
       ].join('\n'),
@@ -118,8 +118,8 @@ describe('runSelector', () => {
     await expect(runSelector(['--json'], run.effects)).rejects.toThrow(
       new Error('pass --base <ref> or --changed <file,...>'),
     );
-    await expect(runSelector(['--suite', 'rust'], run.effects)).rejects.toThrow(
-      new Error('--suite is unit, java, kotlin, python, go'),
+    await expect(runSelector(['--suite', 'swift'], run.effects)).rejects.toThrow(
+      new Error('--suite is unit, java, kotlin, python, go, rust'),
     );
     expect(run.selections).toEqual([]);
   });

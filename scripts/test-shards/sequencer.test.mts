@@ -28,6 +28,7 @@ describe('enabled end-to-end timing profiles', () => {
     [{ NITPICKER_PYTHON_E2E: '1' }, 'python-e2e.json'],
     [{ NITPICKER_PYTHON_E2E: '0' }, 'durations.json'],
     [{ NITPICKER_GO_E2E: '1' }, 'go-e2e.json'],
+    [{ NITPICKER_RUST_E2E: '1' }, 'rust-e2e.json'],
   ])('selects the timing file for %j', (environment, expected) => {
     expect(path.basename(durationFile(environment))).toBe(expected);
   });
@@ -37,6 +38,7 @@ describe('enabled end-to-end timing profiles', () => {
     ['JAVA', 'PYTHON'],
     ['KOTLIN', 'PYTHON'],
     ['PYTHON', 'GO'],
+    ['GO', 'RUST'],
   ])(
     'rejects simultaneous %s and %s profiles instead of using the wrong weights',
     (first, second) => {

@@ -1,0 +1,1 @@
+const codes = ["a", "b"]; function indexOf(code) { return codes.findIndex((known) => known === code); } export const first = () => indexOf("a");

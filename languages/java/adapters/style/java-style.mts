@@ -5,7 +5,7 @@ import {
   JAVA_FORMATTER_VERSION,
   JAVA_INDENTATION_ID,
   JAVA_LINE_LENGTH_ID,
-} from '../../conventions/java-conventions.mts';
+} from '../../catalog/conventions/java-conventions.mts';
 import { formatterOptionFlags, JAVA_FORMATTERS } from './jvm-formatters.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 

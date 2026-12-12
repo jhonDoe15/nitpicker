@@ -10,7 +10,7 @@ import { packageDependsOn, projectSourceMatches } from '../support/package-facts
 import { freshPromise, type Lookup } from './fresh-promises.mts';
 
 const { DefinitionType } = TSESLint.Scope;
-const SERVER_COMPONENT_PACKAGES = [
+export const SERVER_COMPONENT_PACKAGES = [
   'next',
   'waku',
   'rwsdk',
@@ -27,7 +27,7 @@ const SERVER_COMPONENT_PACKAGES = [
   'react-server-dom-parcel',
   'react-server-dom-esm',
 ];
-const CLIENT_DIRECTIVE = /^\s*(?:'use client'|"use client")/mu;
+export const CLIENT_DIRECTIVE = /^\s*(?:'use client'|"use client")/mu;
 const CLIENT_HOOKS = new Set<string | undefined>([
   'useState',
   'useReducer',

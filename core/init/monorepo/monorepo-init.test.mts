@@ -6,6 +6,9 @@ import { packageVersion } from '../../help/package-version.mts';
 import { inspectRepository } from '../../projects/plan/inspect.mts';
 import * as expected from '../test-support/monorepo-expected.mts';
 import { init, readText, useProjects } from '../test-support/projects.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 const createProject = useProjects();
 const WORKFLOW = '.github/workflows/nitpicker.yml';

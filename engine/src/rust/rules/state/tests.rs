@@ -1,0 +1,122 @@
+use super::merge::ReplacingCollectionMerge;
+use super::worklist::ShrinkingWorklistJoin;
+use crate::rust::rules::{lines, messages};
+
+const MERGES: &str = r#"
+use std::collections::{BTreeMap, HashMap, HashSet};
+struct Index { callers: HashMap<String, Vec<String>> }
+fn merge(mut into: HashMap<String, Vec<u32>>, from: HashMap<String, Vec<u32>>, flat: HashMap<String, u32>, mut more: HashMap<String, u32>) {
+    into.extend(from.clone());
+    more.extend(flat);
+    for (key, values) in from {
+        into.insert(key, values);
+    }
+    for (key, values) in from {
+        if into.contains_key(&key) { continue; }
+        into.insert(key, values);
+    }
+    for (key, values) in from {
+        into.entry(key).or_default().extend(values);
+    }
+    let mut sets: BTreeMap<u32, HashSet<u32>> = BTreeMap::new();
+    other.iter().for_each(|(key, values)| { sets.insert(*key, values); });
+}
+impl Index {
+    fn add(&mut self, other: Index) {
+        self.callers.extend(other.callers);
+    }
+}
+"#;
+
+#[test]
+fn merges_that_replace_collections_are_reported() {
+    assert_eq!(lines(&ReplacingCollectionMerge, "src/a.rs", MERGES), [5, 8, 18, 22]);
+    assert!(messages(&ReplacingCollectionMerge, MERGES)[1].contains("into.entry(key).or_default().extend(values)"));
+}
+
+const WORKLISTS: &str = r#"
+fn flow(graph: &Graph, start: usize) {
+    let mut work = vec![start];
+    let mut state: Vec<Facts> = vec![Facts::default(); graph.len()];
+    while let Some(node) = work.pop() {
+        let out = transfer(node, &state[node]);
+        for next in graph.successors(node) {
+            if state[next] != out {
+                state[next] = out.clone();
+                work.push(next);
+            }
+        }
+    }
+    while let Some(node) = work.pop() {
+        let mut out = state[node].clone();
+        out.retain(|fact| !conflicts(fact, &out));
+        for next in graph.successors(node) {
+            if state[next].join(&out) {
+                work.push(next);
+            }
+        }
+    }
+    while let Some(node) = work.pop() {
+        let mut out = state[node].clone();
+        out.remove(&graph.killed(node));
+        for next in graph.successors(node) {
+            if state[next].join(&out) {
+                work.push(next);
+            }
+        }
+    }
+    let mut dist = vec![u64::MAX; graph.len()];
+    while let Some((node, d)) = queue.pop_front() {
+        for (next, w) in graph.edges(node) {
+            if d + w < dist[next] {
+                dist[next] = d + w;
+                queue.push_back((next, d + w));
+            }
+        }
+    }
+    while let Some(node) = work.pop() {
+        let input = graph.preds(node).fold(Facts::default(), |all, pred| all.join(&state[pred]));
+        if state[node] != input {
+            state[node] = input;
+            work.extend(graph.successors(node));
+        }
+    }
+}
+"#;
+
+#[test]
+fn worklist_joins_that_can_shrink_are_reported() {
+    assert_eq!(lines(&ShrinkingWorklistJoin, "src/a.rs", WORKLISTS), [9, 18]);
+    let found = messages(&ShrinkingWorklistJoin, WORKLISTS);
+    assert!(found[0].contains("replaces the stored state of a successor"), "{}", found[0]);
+    assert!(found[1].contains("removes facts from a copy"), "{}", found[1]);
+}
+
+const VISITS: &str = r#"
+fn visits(g: &Graph) {
+    while let Some(n) = stack.pop() {
+        for &s in &g.succ[n] {
+            if !visited[s] { visited[s] = true; stack.push(s); }
+        }
+    }
+    while let Some(n) = queue.pop_front() {
+        let d = dist[n] + 1;
+        for &s in &g.succ[n] {
+            if dist[s] == usize::MAX { dist[s] = d; queue.push_back(s); }
+            if !depth.contains_key(&s) { depth.insert(s, d); queue.push_back(s); }
+            if parent.insert(s, n).is_none() { queue.push_back(s); }
+        }
+    }
+}
+fn fresh(other: HashMap<String, Vec<u32>>) -> HashMap<String, Vec<u32>> {
+    let mut map: HashMap<String, Vec<u32>> = HashMap::new();
+    map.extend(other);
+    map
+}
+"#;
+
+#[test]
+fn first_visits_and_first_fills_are_left_alone() {
+    assert!(lines(&ShrinkingWorklistJoin, "src/a.rs", VISITS).is_empty());
+    assert!(lines(&ReplacingCollectionMerge, "src/a.rs", VISITS).is_empty());
+}

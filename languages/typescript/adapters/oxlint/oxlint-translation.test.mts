@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { firstOf } from '../eslint/test-support/finding-comparison.mts';
-import { eslintShapedResults } from './oxlint-diagnostics.mts';
+import { eslintShapedResults, UnmappedDiagnosticError } from './oxlint-diagnostics.mts';
 import type { OxlintPlan } from './plan/oxlint-shapes.mts';
 import {
   escapeGlob,
@@ -133,6 +133,23 @@ describe('translatePlan', () => {
     expect([...translated.typeAwareRules]).toEqual([]);
   });
 
+  it('takes a bare severity as well as a list and refuses an unknown one', () => {
+    const planWith = (setting: unknown): OxlintPlan => ({
+      ...plan,
+      groups: [{ files: ['a.ts'], rules: { 'no-debugger': setting } }],
+    });
+    const bridgedRules = new Set<string>();
+
+    expect(
+      translatePlan(planWith(2), { nativeRules, bridgedRules }).partitions.map(
+        ({ overrides }) => overrides,
+      ),
+    ).toEqual([[{ files: ['a.ts'], globals: {}, rules: { 'eslint/no-debugger': 'error' } }]]);
+    expect(() => translatePlan(planWith('bogus'), { nativeRules, bridgedRules })).toThrow(
+      'Unsupported ESLint rule severity: bogus',
+    );
+  });
+
   it('splits groups with different settings into separate configs', () => {
     const settings = { 'testing-library/utils-module': 'test-utils' };
     const translated = translatePlan(
@@ -213,6 +230,12 @@ describe('messageIdResolver', () => {
     expect(messageIdOf('no-restricted-syntax', 'Use a for...of loop.')).toBe('restrictedSyntax');
     expect(messageIdOf('nitpicker/size', "Function 'a.b' has 40 lines.")).toBe('tooLong');
     expect(messageIdOf('nitpicker/size', 'Function has 40 lines.')).toBe('tooLongAnonymous');
+  });
+
+  it('skips a rule that has no messages', () => {
+    const resolver = messageIdResolver({ 'nitpicker/silent': undefined });
+
+    expect(resolver('nitpicker/silent', 'Anything.')).toBeUndefined();
   });
 
   it('leaves the id out when no template of the rule matches', () => {
@@ -306,5 +329,62 @@ describe('eslintShapedResults', () => {
         help: 'Use a local variable or function parameter instead of the restricted global.',
       }),
     ).toBe("Unexpected use of 'name'. Write window.name.");
+  });
+
+  it.each([
+    ['without help', undefined, 'bad config'],
+    ['with help', 'Fix it.', 'bad config Fix it.'],
+  ])('rejects a tsconfig error %s', (_name, help, text) => {
+    const diagnostic = {
+      filename: 'a.ts',
+      code: 'typescript(tsconfig-error)',
+      message: 'bad config',
+    };
+    const rejected = () =>
+      eslintShapedResults(stage, [{ ...diagnostic, ...(help === undefined ? {} : { help }) }], {
+        naming: {
+          ruleNames: new Map(),
+          messageIdOf: () => undefined,
+          ruleMessages: {},
+          neutralized: new Map(),
+        },
+        listed: ['a.ts'],
+      });
+
+    expect(rejected).toThrow(
+      'oxlint rejected the tsconfig nitpicker derives from the project tsconfig, ' +
+        `so it ran no type-aware lint rule: ${text.replace(/\.$/u, '')}.`,
+    );
+  });
+
+  it.each([
+    ['without help', undefined, 'oxlint reported eslint(mystery): Odd.'],
+    ['with help', 'Try this.', 'oxlint reported eslint(mystery): Odd. Try this.'],
+  ])('refuses a diagnostic of an unknown rule %s', (_name, help, text) => {
+    const run = () =>
+      shaped({ code: 'eslint(mystery)', message: 'Odd.', ...(help === undefined ? {} : { help }) });
+
+    expect(run).toThrow(new UnmappedDiagnosticError(text));
+  });
+
+  it('locates a diagnostic after every kind of line break', () => {
+    const source = "a = '\u2013';\u2029b;\u2028\r\nc;\rdebugger;\n";
+    const lined = mkdtempSync(path.join(tmpdir(), 'nitpicker-oxlint-lines-'));
+    writeFileSync(path.join(lined, 'c.ts'), source);
+    const naming = {
+      ruleNames: new Map([['eslint/no-debugger', 'no-debugger']]),
+      messageIdOf: () => undefined,
+      ruleMessages: {},
+      neutralized: new Map(),
+    };
+    const offset = Buffer.from(source).indexOf('debugger');
+    const labels = [{ span: { offset, length: 8 } }];
+    const diagnostic = { filename: 'c.ts', code: 'eslint(no-debugger)', message: 'x', labels };
+    const results = eslintShapedResults(lined, [diagnostic], { naming, listed: ['c.ts'] });
+    rmSync(lined, { recursive: true, force: true });
+
+    expect(
+      results.flatMap(({ messages }) => messages.map(({ line, column }) => [line, column])),
+    ).toEqual([[5, 1]]);
   });
 });

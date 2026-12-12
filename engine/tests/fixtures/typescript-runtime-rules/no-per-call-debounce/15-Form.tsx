@@ -1,0 +1,2 @@
+import debounce from 'lodash/debounce';
+function ForgotPassword() { useEffect(() => { const d = debounce(send, 250); d(); return () => d.cancel(); }, []); const submit = 1; return <form onSubmit={submit} />; }

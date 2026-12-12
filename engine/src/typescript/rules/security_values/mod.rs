@@ -5,7 +5,7 @@ pub mod leaves;
 
 use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
-use crate::typescript::rules::support::view::{Node, Value};
+use crate::typescript::rules::support::view::{Node, Value, View};
 pub use crate::typescript::rules::writes::syntax::{member_name, static_key, string_value, unwrapped};
 
 const MAX_RESOLVE_DEPTH: usize = 8;
@@ -14,8 +14,32 @@ const FREEZE_STEPS: usize = 64;
 const ASSERTIONS: &[&str] = &["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
 const FUNCTIONS: [&str; 3] = ["ArrowFunctionExpression", "FunctionExpression", "FunctionDeclaration"];
 
-/// The `catch` parameter pattern a node is in, and the clause's body.
-fn catch_pattern(node: Node) -> Option<(Node, Node)> {
+/// For each node of a file, the `catch` parameter pattern it is in: the one of its nearest `catch` clause, when the
+/// node is in the clause's parameter and not its body.
+struct CatchPatterns(Vec<u32>);
+
+const NO_PATTERN: u32 = u32::MAX;
+
+impl CatchPatterns {
+    fn of(view: &View) -> CatchPatterns {
+        let mut patterns = Vec::new();
+        for node in view.nodes() {
+            let index = node.index as usize;
+            if patterns.len() <= index {
+                patterns.resize(index + 1, NO_PATTERN);
+            }
+            patterns[index] = match node.parent() {
+                Some(clause) if clause.is("CatchClause") => if clause.node("param") == Some(node) { node.index } else { NO_PATTERN },
+                Some(parent) if (parent.index as usize) < index => patterns[parent.index as usize],
+                Some(_) => walked_catch_pattern(node).map_or(NO_PATTERN, |(param, _)| param.index),
+                None => NO_PATTERN,
+            };
+        }
+        CatchPatterns(patterns)
+    }
+}
+
+fn walked_catch_pattern(node: Node) -> Option<(Node, Node)> {
     let mut child = node;
     for ancestor in node.ancestors() {
         if ancestor.is("CatchClause") {
@@ -25,6 +49,14 @@ fn catch_pattern(node: Node) -> Option<(Node, Node)> {
         child = ancestor;
     }
     None
+}
+
+/// The `catch` parameter pattern a node is in, and the clause's body.
+fn catch_pattern(node: Node) -> Option<(Node, Node)> {
+    let patterns = node.view.memo(CatchPatterns::of);
+    let param = patterns.0.get(node.index as usize).copied().filter(|param| *param != NO_PATTERN)?;
+    let param = node.view.at(param);
+    Some((param, param.parent()?.node("body")?))
 }
 
 /// `findVariable(...)`: the variable a name has where the node is. ESLint scopes a `catch` parameter pattern, and

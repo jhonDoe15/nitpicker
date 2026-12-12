@@ -1,0 +1,1 @@
+export function f(qs) { for (const q of qs) { const s = new Solver(); s.check(); } }

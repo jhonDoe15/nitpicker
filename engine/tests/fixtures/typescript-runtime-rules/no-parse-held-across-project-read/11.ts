@@ -1,0 +1,1 @@
+const g = (files) => { const trees = files.flatMap((file) => parseFile(file)); const total = trees.length; const units = parseAll(files); return { total, units }; };

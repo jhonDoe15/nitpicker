@@ -37,6 +37,12 @@ describe('exceptionEntryText', () => {
     );
   });
 
+  it('prints an empty path for an entry with neither a path nor a glob', () => {
+    expect(exceptionEntryText({ rule: 'no-throw' })).toBe(
+      '{"rule":"no-throw","paths":[""],"reason":"..."}',
+    );
+  });
+
   it('adds the function, the name and the packages that narrow it', () => {
     expect(
       exceptionEntryText({

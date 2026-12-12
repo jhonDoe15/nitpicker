@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } export function f(apps: App[]) { const seen: string[] = []; for (const a of apps) { if (!seen.includes(a.c)) seen.push(a.c); } return seen.length; }

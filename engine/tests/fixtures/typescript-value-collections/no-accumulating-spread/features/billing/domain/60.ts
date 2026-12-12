@@ -1,0 +1,1 @@
+xs.reduce((acc, x) => new Set([...acc, x]))

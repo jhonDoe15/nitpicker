@@ -1,0 +1,1 @@
+const unknownClient = makeClient(); await Promise.all(urls.map((url) => unknownClient.get(url)));

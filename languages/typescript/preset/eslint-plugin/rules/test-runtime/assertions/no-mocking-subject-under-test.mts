@@ -4,8 +4,6 @@ import { moduleMocks } from '../../runner-apis/module-mocks.mts';
 import { createRunnerApis, runnerApiVisitors } from '../../runner-apis/runner-apis.mts';
 import { readLayout } from '../../typed/policy-views.mts';
 
-const layout = readLayout();
-
 const EXPLICIT_INFRASTRUCTURE_SEAM = /(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)/;
 
 function isRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
@@ -21,11 +19,11 @@ function isRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
 
 export function isProductionModule(filename: string, source: string): boolean {
   if (!source.startsWith('.')) {
-    return layout.sourceRootOf(source) !== undefined;
+    return readLayout().sourceRootOf(source) !== undefined;
   }
   const resolved = path.resolve(path.dirname(filename), source).replaceAll('\\', '/');
-  const projectRelative = layout.sourcePathOf(resolved);
-  return projectRelative !== undefined && !layout.isTestFile(projectRelative);
+  const projectRelative = readLayout().sourcePathOf(resolved);
+  return projectRelative !== undefined && !readLayout().isTestFile(projectRelative);
 }
 
 export const rule: TSESLint.RuleModule<'mockedSubject'> = {

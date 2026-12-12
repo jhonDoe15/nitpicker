@@ -1,0 +1,1 @@
+async function pick(directory) { return (await pathExists(path.join(directory, '.editorconfig'))) ? 'a' : DEFAULT_STYLE; }

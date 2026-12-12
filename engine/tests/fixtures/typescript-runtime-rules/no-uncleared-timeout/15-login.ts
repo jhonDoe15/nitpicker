@@ -1,0 +1,1 @@
+class A { onTick() { setTimeout(() => this.tick(), 1); } }

@@ -1,0 +1,1 @@
+import { any, object, optional, type, unknown } from 'superstruct'; const s = object({ a: any(), b: optional(unknown()) }); const u = type({ c: any() });

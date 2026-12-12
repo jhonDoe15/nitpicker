@@ -1,0 +1,1 @@
+class Client { async close() { await this.producer.disconnect(); await this.consumer.disconnect(); this.client = undefined; this.x = null; this.y = null; } }

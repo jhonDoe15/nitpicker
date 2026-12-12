@@ -89,4 +89,8 @@ describe('failureDetail', () => {
   it('falls back to standard output', () => {
     expect(failureDetail({ stderr: WARNING, stdout: 'out\n' })).toBe('out');
   });
+
+  it('reads a missing standard error as empty', () => {
+    expect(failureDetail({ stdout: 'out\n' })).toBe('out');
+  });
 });

@@ -1,0 +1,19 @@
+CompilationUnit 1:1
+  PackageDeclaration 1:1 Name="app"
+    ModifierList 1:1 ""
+  ClassDeclaration 3:1 SimpleName="Sample"
+    ModifierList 3:1 ""
+    ClassBody 3:14
+      MethodDeclaration 4:5 Name="twice" Varargs=false
+        ModifierList 4:5 ""
+        PrimitiveType 4:5 Kind="int" "int"
+        FormalParameters 4:14
+          FormalParameter 4:15 Varargs=false
+            ModifierList 4:15 ""
+            PrimitiveType 4:15 Kind="int" "int"
+            VariableId 4:19 Name="value" "value"
+        Block 4:26
+          ReturnStatement 5:9
+            InfixExpression 5:16 Operator="*"
+              VariableAccess 5:16 Name="value" Image="value" "value"
+              NumericLiteral 5:24 Image="2" "2"

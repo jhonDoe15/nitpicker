@@ -1,0 +1,1 @@
+import fs from "node:fs"; export async function pick(root, names) { return names.find((name) => fs.existsSync(root + name)); }

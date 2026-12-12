@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ancestorDirectories } from '../filesystem.mts';
 import type { ListingOptions, Repository, SkipDirectory } from './project-files-types.mts';
 import { cachedTree } from './listing-cache.mts';
-import { listFolder, loadTree } from './repository-listing.mts';
+import { ignoredFolders, listFolder, loadTree } from './repository-listing.mts';
 import { writeTreeSeed } from './seeded/seeded-trees.mts';
 import { hasRepositoryMarker, inheritedRule, posixRelative, walkedPaths } from './tree-walk.mts';
 
@@ -13,17 +13,40 @@ function repositoryTop(directory: string): string | undefined {
   return ancestorDirectories(directory).find(hasRepositoryMarker);
 }
 
+type RepositoryLookup = (directory: string) => Repository | undefined;
+
+function repositoryAt(top: string): Repository | undefined {
+  const tree = cachedTree(top, { load: loadTree, relist: listFolder, ignored: ignoredFolders });
+  return tree === undefined ? undefined : { top, tree };
+}
+
 function repositoryOf(directory: string): Repository | undefined {
   const top = repositoryTop(directory);
-  const tree =
-    top === undefined ? undefined : cachedTree(top, { load: loadTree, relist: listFolder });
-  return tree === undefined || top === undefined ? undefined : { top, tree };
+  return top === undefined ? undefined : repositoryAt(top);
+}
+
+function batchRepositoryLookup(): RepositoryLookup {
+  const found = new Map<string, Repository | undefined>();
+  return (directory) => {
+    const top = repositoryTop(directory);
+    if (top === undefined) {
+      return undefined;
+    }
+    if (!found.has(top)) {
+      found.set(top, repositoryAt(top));
+    }
+    return found.get(top);
+  };
 }
 
 function listedPaths(
   { top, tree }: Repository,
   directory: string,
-  { skipDirectory, includeLinks }: { skipDirectory: SkipDirectory; includeLinks: boolean },
+  {
+    skipDirectory,
+    keepFile,
+    includeLinks,
+  }: { skipDirectory: SkipDirectory; keepFile: (file: string) => boolean; includeLinks: boolean },
 ): string[] {
   const prefix = posixRelative(top, directory);
   const kept = tree.files.filter((file) => includeLinks || !tree.links.has(file));
@@ -39,7 +62,7 @@ function listedPaths(
       isDirectory: () => true,
     }),
   );
-  return inside.filter((file) => !isSkipped(path.posix.dirname(file)));
+  return inside.filter((file) => keepFile(file) && !isSkipped(path.posix.dirname(file)));
 }
 
 export function seedRepositoryTree(directory: string, file: string): Record<string, string> {
@@ -47,26 +70,54 @@ export function seedRepositoryTree(directory: string, file: string): Record<stri
   return repository === undefined ? {} : writeTreeSeed(repository.top, repository.tree, file);
 }
 
-export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
-  const { skipDirectory = () => false, includeIgnored = false, includeLinks = false } = options;
-  const directory = path.resolve(root);
+function filePathsIn(
+  directory: string,
+  options: ListingOptions,
+  lookup: RepositoryLookup,
+): string[] {
+  const {
+    skipDirectory = () => false,
+    keepFile = () => true,
+    includeIgnored = false,
+    includeLinks = false,
+  } = options;
   if (statSync(directory, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return [];
   }
-  const repository = repositoryOf(directory);
+  const repository = lookup(directory);
   if (includeIgnored || repository === undefined) {
     return walkedPaths(directory, {
       skipDirectory,
       includeLinks,
       registered: repository?.tree.submodules,
-    }).toSorted();
+    })
+      .filter((file) => keepFile(file))
+      .toSorted();
   }
-  return listedPaths(repository, directory, { skipDirectory, includeLinks });
+  return listedPaths(repository, directory, { skipDirectory, keepFile, includeLinks });
+}
+
+export function projectFilePaths(root: string, options: ListingOptions = {}): string[] {
+  return filePathsIn(path.resolve(root), options, repositoryOf);
+}
+
+function absoluteFilesIn(directory: string, files: readonly string[]): string[] {
+  return files.map((file) => path.join(directory, ...file.split('/')));
 }
 
 export function projectFilesUnder(root: string, options?: ListingOptions): string[] {
   const directory = path.resolve(root);
-  return projectFilePaths(directory, options).map((file) =>
-    path.join(directory, ...file.split('/')),
-  );
+  return absoluteFilesIn(directory, projectFilePaths(directory, options));
+}
+
+/** `projectFilesUnder` of each root in turn, checking each repository's cached listing once for the batch. */
+export function projectFilesUnderEach(
+  roots: readonly string[],
+  options: ListingOptions = {},
+): string[] {
+  const lookup = batchRepositoryLookup();
+  return roots.flatMap((root) => {
+    const directory = path.resolve(root);
+    return absoluteFilesIn(directory, filePathsIn(directory, options, lookup));
+  });
 }

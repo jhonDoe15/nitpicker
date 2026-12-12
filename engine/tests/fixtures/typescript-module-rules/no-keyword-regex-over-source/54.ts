@@ -1,0 +1,1 @@
+readFileSync(`${dir}/Main.java`, 'utf8').toString().search(/\bclass\s+\w+/);

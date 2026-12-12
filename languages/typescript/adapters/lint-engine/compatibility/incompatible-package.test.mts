@@ -70,6 +70,18 @@ describe('a project package that cannot run on the running ESLint', () => {
     expect(incompatiblePackageMessage(stackAt(utils), { cwd: root, major: 10 })).toBe(MESSAGE);
   });
 
+  it('names a package without a version and omits the failure when the stack has no error line', () => {
+    const unversioned = installPackage('unversioned', { peerDependencies: { eslint: '^8.0.0' } });
+    const stack = `    at Object.<anonymous> (${unversioned}:1:1)`;
+    const detail =
+      'unversioned unknown cannot run with ESLint 10 (it supports eslint ^8.0.0). ' +
+      'Update it, or the package that depends on it, to a version that supports ESLint 10.';
+
+    expect(incompatiblePackageMessage(stack, { cwd: root, major: 10 })).toBe(
+      `${detail} ${textOf(linkSentence('incompatibleEslintPackage'))}`,
+    );
+  });
+
   it('is found from a file URL and from a path relative to the working directory', () => {
     expect(
       incompatiblePackageMessage(stackAt(pathToFileURL(utils).href), { cwd: root, major: 10 }),

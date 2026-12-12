@@ -1,0 +1,1 @@
+const f = (tree) => { const types = tree.children.map(({ children: [type] }) => type).filter(Boolean); return types.map((type) => keyOf(type)); };

@@ -1,0 +1,1 @@
+class R { async page(where) { const total = await this.repository.count({ where }); const rows = await this.repository.find({ where }); return { total, rows }; } }

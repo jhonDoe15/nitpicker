@@ -1,3 +1,4 @@
+import { REPEATED_STRING_LITERAL } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import {
   DISCRIMINANT_KEYS,
   MAXIMUM_USES,
@@ -172,7 +173,7 @@ export function repeatedStringLiterals(scanned: Scanned): (Subjected & Messaged)
   }
   return [...uses.entries()].flatMap(([text, literals]) =>
     literals.slice(MAXIMUM_USES).map((literal): Subjected & Messaged => ({
-      rule: 'RepeatedStringLiteral',
+      rule: REPEATED_STRING_LITERAL,
       offset: literal.start,
       subject: text,
       message: repeatedMessage(`The string "${shown(text)}"`),
@@ -181,6 +182,6 @@ export function repeatedStringLiterals(scanned: Scanned): (Subjected & Messaged)
 }
 
 export const kotlinSourceRules = {
-  messages: { RepeatedStringLiteral: REPEATED_STRING_MESSAGE },
+  messages: { [REPEATED_STRING_LITERAL]: REPEATED_STRING_MESSAGE },
   main: [repeatedStringLiterals],
 };

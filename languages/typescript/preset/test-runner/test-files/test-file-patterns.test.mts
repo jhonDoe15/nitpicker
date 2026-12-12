@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { resolveLayout } from '../../layout.mts';
@@ -186,6 +187,46 @@ describe('the runner-aware layout', () => {
     expect(layout.testGlobs.slice(-layout.runnerSourceTestGlobs.length)).toEqual(
       layout.runnerSourceTestGlobs,
     );
+  });
+});
+
+describe('regular expressions that are not valid with the unicode flag', () => {
+  it('are compiled without it', () => {
+    const patterns = testFilePatterns({ includeRegexes: [String.raw`/a\-b\.js$`] });
+
+    expect(matching(patterns, ['src/a-b.js', 'src/ab.js'])).toEqual(['src/a-b.js']);
+  });
+
+  it('are rejected when they are not valid at all', () => {
+    const patterns = testFilePatterns({ includeRegexes: ['('] });
+
+    expect(() => testFileMatcher(patterns)).toThrow(SyntaxError);
+  });
+});
+
+function loadedModule(require: NodeJS.Require): NodeJS.Module {
+  const cached = require.cache[require.resolve('picomatch')];
+  if (cached === undefined) {
+    throw new Error('picomatch is not loaded');
+  }
+  return cached;
+}
+
+describe('the glob library behind the test file matcher', () => {
+  it('must load as a function', () => {
+    const require = createRequire(import.meta.url);
+    const original: unknown = require('picomatch');
+    const entry = loadedModule(require);
+    entry.exports = {};
+    try {
+      const matches = testFileMatcher(defaultTestFiles('jest'));
+
+      expect(() => matches('src/a.test.ts')).toThrow(
+        new TypeError('picomatch did not load as a function'),
+      );
+    } finally {
+      entry.exports = original;
+    }
   });
 });
 

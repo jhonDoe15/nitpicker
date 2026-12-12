@@ -1,0 +1,1 @@
+function drain(list) { let i = 0; while (i <= list.length) { i += 1; } return i; }

@@ -1,0 +1,1 @@
+import { promisify } from 'node:util'; import { execFile } from 'node:child_process'; const run = promisify(execFile); export async function f() { const { stdout } = await run('git', ['ls-files']); return stdout; }

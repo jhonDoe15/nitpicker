@@ -1,0 +1,1 @@
+const fs = require("fs"); exports.load = async function (path) { return fs.readFileSync("a.txt"); };

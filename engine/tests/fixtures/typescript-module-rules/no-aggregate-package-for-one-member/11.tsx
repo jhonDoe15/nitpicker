@@ -1,0 +1,1 @@
+import { createRequire } from 'node:module'; export function f(root) { return createRequire(root)('typescript-eslint').parser; }

@@ -1,0 +1,1 @@
+function f(pkg) { pkg[key] = 1; return pkg.workspaces.map(String); }

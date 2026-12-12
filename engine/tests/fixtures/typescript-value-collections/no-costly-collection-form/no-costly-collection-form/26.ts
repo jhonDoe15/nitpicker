@@ -1,0 +1,1 @@
+const rows = load(); for (const e of events) { rows.find((r) => r.id === e.id); } const copy = { rows };

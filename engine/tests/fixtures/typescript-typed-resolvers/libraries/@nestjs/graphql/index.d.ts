@@ -1,0 +1,9 @@
+export declare function Parent(...args: any[]): any;
+export declare function ResolveField(...args: any[]): any;
+export declare function ResolveProperty(...args: any[]): any;
+export declare function Resolver(...args: any[]): any;
+export declare function Query(...args: any[]): any;
+export declare function Mutation(...args: any[]): any;
+export declare function Field(...args: any[]): any;
+export declare function Args(...args: any[]): any;
+export declare function Root(...args: any[]): any;

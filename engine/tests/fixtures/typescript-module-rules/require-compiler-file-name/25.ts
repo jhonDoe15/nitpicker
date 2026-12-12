@@ -1,0 +1,1 @@
+const note = 'typescript'; import ts = require('other'); export function run(source, fileName) { return ts.transpileModule(source, {}); }

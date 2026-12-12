@@ -6,18 +6,29 @@ use crate::typescript::rules::effects::packages::package_from_path;
 use crate::typescript::rules::effects::views::At;
 use crate::typescript::rules::typed::types::{Types, is_declaration_file};
 use crate::typescript::types::tables::kind as k;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 const RELATIONS: [&str; 4] = ["ManyToOne", "OneToMany", "OneToOne", "ManyToMany"];
+const TO_MANY: [&str; 2] = ["OneToMany", "ManyToMany"];
 const TYPEORM: &str = "typeorm";
 const ENTITY_SCHEMA: &str = "EntitySchema";
 const OPEN_TYPES: [&str; 2] = ["ObjectLiteral", "__type"];
 const CODE: [&str; 8] = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
 
+/// The decorated relation's place among the other relations of its class, which tells whether loading it with
+/// the query adds rows to a join that loads another collection.
+#[derive(Clone)]
+pub struct RelationShape {
+    pub many: bool,
+    pub eager_many: bool,
+    pub siblings: HashMap<String, bool>,
+}
+
 #[derive(Clone)]
 pub struct Relation {
     pub entity: String,
     pub relation: String,
+    pub shape: Option<RelationShape>,
 }
 
 #[derive(Clone)]
@@ -144,7 +155,27 @@ fn schema_relation(types: &mut Types, schemas: &mut Schemas, access: &Access) ->
     let wanted = type_name.as_deref();
     let matched = candidates.iter().find(|each| each.type_name.as_deref() == wanted || each.entity.as_deref() == wanted);
     let matched = matched.or(if open { candidates.first() } else { None })?;
-    Some(Relation { entity: matched.entity.clone().unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string() })
+    Some(Relation { entity: matched.entity.clone().unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string(), shape: None })
+}
+
+fn is_to_many(decorator: &At) -> bool {
+    decorator.child("expression").and_then(|callee| callee.identifier()).is_some_and(|name| TO_MANY.contains(&name.as_str()))
+}
+
+/// `relationShape`: whether the relation is to-many, and the other relations of its class.
+fn relation_shape(types: &mut Types, declaration: &At, decorator: &At) -> RelationShape {
+    let mut siblings = HashMap::new();
+    let mut eager_many = false;
+    let members = declaration.parent().map(|owner| owner.listed("members")).unwrap_or_default();
+    for member in members.into_iter().filter(|member| member.is(k::PROPERTY_DECLARATION)) {
+        let Some(found) = relation_decorator(types, &member) else { continue };
+        let many = is_to_many(&found);
+        if let Some(name) = member.child("name") {
+            siblings.insert(source_of(&name), many);
+        }
+        eager_many = eager_many || (many && found.listed("arguments").iter().any(|argument| is_true_option(argument, "eager")));
+    }
+    RelationShape { many: is_to_many(decorator), eager_many, siblings }
 }
 
 /// `decoratedRelation`.
@@ -152,9 +183,10 @@ pub fn decorated_relation(types: &mut Types, schemas: &mut Schemas, access: &Acc
     if let Some(declaration) = access.declarations.iter().find(|declaration| declaration.is(k::PROPERTY_DECLARATION)) {
         let decorator = relation_decorator(types, declaration);
         let lazy = decorator.as_ref().is_some_and(|decorator| decorator.listed("arguments").iter().any(|argument| is_true_option(argument, "lazy")));
-        if lazy || (decorator.is_some() && is_promise_typed(declaration)) {
+        if let Some(decorator) = decorator.filter(|_| lazy || is_promise_typed(declaration)) {
             let entity = declaration.parent().and_then(|owner| owner.child("name")).and_then(|name| name.identifier());
-            return Some(Relation { entity: entity.unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string() });
+            let shape = relation_shape(types, declaration, &decorator);
+            return Some(Relation { entity: entity.unwrap_or_else(|| "entity".to_string()), relation: access.name.to_string(), shape: Some(shape) });
         }
     }
     schema_relation(types, schemas, access)

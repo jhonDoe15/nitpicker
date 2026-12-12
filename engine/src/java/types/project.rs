@@ -1,4 +1,5 @@
 //! Builds the type index for one run: JDK and class path first, then every source class in passes.
+use crate::engine::source::Up;
 use super::index::TypeIndex;
 use super::model::ClassInfo;
 use super::scope::{FileScope, Resolver, declared_name};
@@ -25,6 +26,8 @@ pub struct JavaProject {
     pub rewritten: std::sync::OnceLock<HashSet<(String, String)>>,
     /// The source files that store into each field (`?` for a class the store does not tell), read when first asked.
     pub writers: std::sync::OnceLock<HashMap<(String, String), HashSet<String>>>,
+    /// The one string value every store of each field gives, as SpotBugs sums them up, read when first asked.
+    pub string_fields: std::sync::OnceLock<HashMap<(String, String), Option<String>>>,
     /// The classes some class of the sources extends.
     pub extended: HashSet<String>,
     /// With Lombok: the class files of the source classes, by binary name (see `compiled`).
@@ -38,7 +41,7 @@ pub struct JavaProject {
 }
 
 fn jdk_home() -> PathBuf {
-    PathBuf::from(std::env::var("NITPICKER_JDK").or_else(|_| std::env::var("JAVA_HOME")).unwrap_or_default())
+    PathBuf::from(crate::engine::settings::text("--jdk").map(String::from).or_else(|| std::env::var("JAVA_HOME").ok()).unwrap_or_default())
 }
 
 /// The major version of the JDK, from its `release` file; zero when it is unknown.
@@ -55,14 +58,23 @@ fn read_jdk_major() -> u32 {
     major.parse().unwrap_or(0)
 }
 
-fn jdk_modules() -> Vec<PathBuf> {
+pub(crate) fn jdk_modules() -> Vec<PathBuf> {
     let home = jdk_home();
     let mut modules: Vec<PathBuf> = std::fs::read_dir(home.join("jmods"))
         .map(|entries| entries.filter_map(Result::ok).map(|entry| entry.path()).collect())
         .unwrap_or_default();
     modules.sort();
+    let image = home.join("lib").join("modules");
+    if modules.is_empty() && image.is_file() {
+        if super::jimage::classes(&image).is_none() {
+            // A run that cannot see the JDK's classes would report wrongly: the caller runs the tools instead.
+            eprintln!("nitpicker-engine: cannot read the class files of {} (compressed, or an unknown version)", image.display());
+            std::process::exit(2);
+        }
+        return vec![image];
+    }
     if modules.is_empty() {
-        eprintln!("nitpicker-engine: no jmods folder under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
+        eprintln!("nitpicker-engine: no jmods folder or lib/modules under NITPICKER_JDK or JAVA_HOME; JDK types are unknown");
     }
     modules
 }
@@ -72,11 +84,11 @@ fn jdk_modules() -> Vec<PathBuf> {
 fn compiled_members(
     index: &mut TypeIndex,
     sources: &HashMap<String, String>,
-    classes: &[PathBuf],
+    compiled: HashMap<String, super::compiled::CompiledClass>,
+    written: HashMap<String, String>,
 ) -> (HashMap<String, super::compiled::CompiledClass>, HashMap<String, String>) {
     use super::compiled::{ACC_FINAL, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC};
     use super::model::flag;
-    let compiled = super::compiled::read(classes);
     let mut binaries = HashMap::new();
     for name in sources.keys() {
         let binary = crate::java::javac::binary(index, name);
@@ -92,6 +104,9 @@ fn compiled_members(
         super::compiled_members::add_written(&mut info, class);
         index.put(info);
         binaries.insert(binary, name.clone());
+    }
+    for (binary, name) in written.into_iter().filter(|(_, name)| !sources.contains_key(name)) {
+        binaries.entry(binary).or_insert(name);
     }
     super::compiled_members::add_written_classes(index, &compiled, &mut binaries);
     (compiled, binaries)
@@ -123,6 +138,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let started = std::time::Instant::now();
     let mut index = TypeIndex::default();
     index.lombok = options.lombok;
+    index.lombok_shares_annotations = options.lombok && options.lombok_version.as_deref().is_some_and(super::lombok::shares_annotations);
     index.android_compatible = options.android_compatible;
     index.test_only = options.test_only;
     index.source_level = release.or(options.source).unwrap_or_else(jdk_major);
@@ -161,6 +177,20 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             sources.insert(name.clone(), file.path.clone());
         }
     }
+    // The member classes Lombok wrote whole go into the index before the source classes resolve their supertypes and
+    // members: a written class can extend a builder Lombok wrote (a customized `@SuperBuilder`).
+    let compiled = (options.lombok && !options.classes.is_empty()).then(|| super::compiled::read(&options.classes));
+    let mut written: HashMap<String, String> = HashMap::new();
+    if let Some(compiled) = &compiled {
+        for ((_, scope), found) in files.iter().zip(&scopes).zip(&declared) {
+            for (_, name) in found {
+                let rest = if scope.package.is_empty() { name.as_str() } else { name.strip_prefix(&format!("{}.", scope.package)).unwrap_or(name) };
+                let binary = if scope.package.is_empty() { rest.replace('.', "$") } else { format!("{}.{}", scope.package, rest.replace('.', "$")) };
+                written.insert(binary, name.clone());
+            }
+        }
+        super::compiled_members::add_written_classes(&mut index, compiled, &mut written);
+    }
     let each = |index: &TypeIndex, with_members: bool| -> Vec<ClassInfo> {
         files
             .par_iter()
@@ -175,6 +205,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
                         if with_members {
                             resolver.members(*node, &mut info);
                             resolver.lombok_members(*node, &mut info);
+                            resolver.lombok_lock_fields(*node, &mut info);
                             resolver.slf4j_field(*node, &mut info);
                         }
                         info
@@ -214,12 +245,19 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
             index.put(info);
         }
     }
-    let (compiled, binaries) = if options.lombok && !options.classes.is_empty() { compiled_members(&mut index, &sources, &options.classes) } else { Default::default() };
+    let (compiled, binaries) = match compiled {
+        Some(compiled) => compiled_members(&mut index, &sources, compiled, written),
+        None => Default::default(),
+    };
     for (file, scope) in files.iter().zip(&scopes) {
         let declaration = crate::engine::source::children(file.tree.root_node()).into_iter().find(|part| part.kind() == "package_declaration");
         if let Some(declaration) = declaration.filter(|_| file.path.ends_with("package-info.java")) {
-            let flags = Resolver::new(&index, file, scope).marks(declaration);
-            index.put(ClassInfo { flags, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
+            let resolver = Resolver::new(&index, file, scope);
+            let flags = resolver.marks(declaration);
+            let written = crate::engine::source::children(declaration).into_iter().filter(|part| matches!(part.kind(), "marker_annotation" | "annotation"));
+            let names = written.filter_map(|annotation| annotation.child_by_field_name("name")).map(|name| file.text_of(name));
+            let class_annotations = names.map(|name| resolver.class_name(declaration, name).unwrap_or_else(|| name.to_string())).collect();
+            index.put(ClassInfo { flags, class_annotations, package: scope.package.clone(), ..stub(format!("{}.package-info", scope.package)) });
         }
     }
     // A `module-info.java` marks its module the way a `package-info.java` marks its package.
@@ -232,8 +270,9 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     let mut packages: Vec<&String> = scopes.iter().map(|scope| &scope.package).filter(|package| !package.is_empty()).collect();
     packages.sort();
     packages.dedup();
-    index.checked_packages =
-        packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect();
+    index.checked_packages = crate::engine::settings::names("--checkreturnvalue-packages").unwrap_or_else(|| {
+        packages.iter().filter(|name| !packages.iter().any(|other| name.starts_with(&format!("{other}.")))).map(|name| (*name).clone()).collect()
+    });
     eprintln!(
         "type index: {} binary classes from {} entries in {binaries_ms:.0} ms, {} source classes in {:.0} ms",
         index.binary_classes,
@@ -243,6 +282,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
     );
     index.settle();
     index.source_super_wildcards = super::super_wildcards::sources_unsafe(files, &scopes, &index);
+    index.source_wildcard_names = super::wildcard_names::collect(files, &scopes, &index);
     let literals = class_literals(files, &scopes, &index);
     let volatiles = fields_where(files, &scopes, |_, field, _| field.kind() == "field_declaration" && crate::java::helpers::has_modifier(field, "volatile"));
     let null_finals = fields_where(files, &scopes, |_, field, declarator| {
@@ -268,6 +308,7 @@ pub fn build(files: &[SourceFile], options: &crate::engine::Options) -> JavaProj
         audit_classes: options.audit_calls.clone(),
         rewritten: Default::default(),
         writers: Default::default(),
+        string_fields: Default::default(),
     }
 }
 
@@ -447,7 +488,7 @@ pub fn outline(file: &SourceFile) -> String {
     let mut pending = vec![file.tree.root_node()];
     while let Some(node) = pending.pop() {
         let body = matches!(node.kind(), "block" | "constructor_body")
-            && node.parent().is_some_and(|parent| {
+            && node.up().is_some_and(|parent| {
                 matches!(
                     parent.kind(),
                     "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "static_initializer" | "class_body"

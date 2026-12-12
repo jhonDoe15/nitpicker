@@ -1,0 +1,1 @@
+const fs = require('node:fs'); module.exports = function run(file) { fs.openSync(file, 'w'); };

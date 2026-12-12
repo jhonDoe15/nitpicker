@@ -63,7 +63,7 @@ pub fn report(ctx: &Ctx, quiet: &Suppressions, rule: &str, out: &mut Vec<crate::
             message,
             symbol: None,
             priority: None,
-            arguments: None,
+            arguments: None, end: None,
         });
     }
     count

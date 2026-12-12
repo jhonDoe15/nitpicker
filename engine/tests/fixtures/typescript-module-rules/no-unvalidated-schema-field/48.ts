@@ -1,0 +1,1 @@
+export class Check { override isOn(): boolean | undefined { return undefined; } }

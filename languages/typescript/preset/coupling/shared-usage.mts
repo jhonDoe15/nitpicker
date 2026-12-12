@@ -1,4 +1,5 @@
 import { featureLayout } from '../architecture/strict-layout.mts';
+import { perLayout } from '../head-policy.mts';
 import { normalizePath } from '../dependency-graph/cruise.mts';
 import { isInsideRoot } from '../layout/source-root/root-paths.mts';
 import type { DependencyGraph } from '../dependency-graph/graph-types.mts';
@@ -9,7 +10,7 @@ import {
 } from '../../../../shared/rules/features/shared-usage.mts';
 import type { SharedImport } from './typed/coupling-types.mts';
 
-const roleOf = featureRoles(featureLayout);
+const roleOf = perLayout(() => featureRoles(featureLayout()));
 
 export function sharedUsedByOneFeature(
   graph: DependencyGraph,
@@ -27,5 +28,5 @@ export function sharedUsedByOneFeature(
     }));
   });
   const modules = sources.filter((source) => isInsideRoot(source, root) && isProduction(source));
-  return sharedUsage({ modules, imports }, { roleOf });
+  return sharedUsage({ modules, imports }, { roleOf: roleOf() });
 }

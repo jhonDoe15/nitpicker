@@ -1,0 +1,1 @@
+process.on("message", async () => { await a.close(); await b.close(); });

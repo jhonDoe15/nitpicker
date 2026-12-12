@@ -1,0 +1,1 @@
+const config = {}; export function load(x) { Object.assign(config, x); }

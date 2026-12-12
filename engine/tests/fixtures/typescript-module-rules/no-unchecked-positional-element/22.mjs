@@ -1,0 +1,1 @@
+const f = ({ paths: [b] } = {}) => keyOf(b);

@@ -1,0 +1,1 @@
+export function load(x: Promise<number>) { return x.then((m) => m + 1); }

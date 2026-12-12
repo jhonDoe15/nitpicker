@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; export const f = (ms) => ms.map(start); function start(m) { return spawn('java', ['-Xmx1g', m]); }

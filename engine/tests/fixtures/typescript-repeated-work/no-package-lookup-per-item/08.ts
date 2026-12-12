@@ -1,0 +1,1 @@
+export function one() { return require.resolve('typescript/package.json'); }

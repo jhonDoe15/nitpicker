@@ -88,6 +88,31 @@ describe('explicit TypeScript project config', () => {
       ),
     ).toThrow('missing.json');
   });
+  it('rejects a config path that leaves the project', () => {
+    const root = temporaryProject({});
+    const layout = resolveLayoutFor({ tools: { typescript: { project: '../types.json' } } });
+    expect(() =>
+      layoutTransformFor('tsconfig.quality.json', layout)(
+        '{}',
+        path.join(root, '.nitpicker-config.json'),
+      ),
+    ).toThrow('inside the project');
+  });
+  it('excludes only dependency folders when the config has no output folder', () => {
+    const root = temporaryProject({ 'types.json': '{ "compilerOptions": { "types": [] } }' });
+    const layout = resolveLayoutFor({ tools: { typescript: { project: 'types.json' } } });
+    const config = parseJson(
+      layoutTransformFor('tsconfig.quality.json', layout)(
+        '{}',
+        path.join(root, '.nitpicker-config.json'),
+      ),
+    );
+    expect(fieldOf(config, 'exclude')).toEqual([
+      'node_modules',
+      'bower_components',
+      'jspm_packages',
+    ]);
+  });
   it('rejects a config symlink outside the project', () => {
     const outside = temporaryProject({ 'types.json': '{}' });
     const root = temporaryProject({});

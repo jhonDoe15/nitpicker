@@ -1,0 +1,1 @@
+class Client { handleTask() { process.addListener("SIGINT", function () { stop(); }); } }

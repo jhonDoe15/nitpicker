@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; spawn('java', ['-Xmx2g', '-cp', cp, main]);

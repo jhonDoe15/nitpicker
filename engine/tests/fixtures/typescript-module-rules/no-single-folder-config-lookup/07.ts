@@ -1,0 +1,1 @@
+const hint = existsSync(join(dir, 'tsconfig.json')) ? 'ok' : 'Run tsc --init';

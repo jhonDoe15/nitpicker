@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; export const run = (cmd) => spawnSync(cmd, [], { shell: true, timeout: 1000 });

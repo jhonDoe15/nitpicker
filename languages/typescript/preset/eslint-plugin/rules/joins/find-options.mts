@@ -125,8 +125,8 @@ function majorVersion(directory: string): number | undefined {
   return typeof version === 'string' ? Number.parseInt(version, 10) : undefined;
 }
 
-function projectJoinsByDefault(context: Context): boolean {
-  const manifest = nearestManifest(path.dirname(context.filename));
+export function joinsByDefault(fileDirectory: string): boolean {
+  const manifest = nearestManifest(fileDirectory);
   if (manifest?.kind !== 'manifest') {
     return true;
   }
@@ -148,7 +148,9 @@ function strategyOf(context: Context, options: MaybeNode): string | undefined {
 
 function isJoinedStrategy(context: Context, options: MaybeNode): boolean {
   const strategy = strategyOf(context, options);
-  return strategy === undefined ? projectJoinsByDefault(context) : strategy === JOINED;
+  return strategy === undefined
+    ? joinsByDefault(path.dirname(context.filename))
+    : strategy === JOINED;
 }
 
 function typeormJoins(

@@ -1,0 +1,1 @@
+const f = (tree) => tree.nodes.children.forEach(([, second]) => second.visit());

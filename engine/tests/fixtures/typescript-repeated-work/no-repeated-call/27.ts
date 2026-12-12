@@ -1,0 +1,1 @@
+export function f(text: string, i: number) { return text.slice(0, i).trim() || text.slice(0, i); }

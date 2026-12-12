@@ -1,0 +1,1 @@
+async function leaf(url) { return fetch(url); } async function mid(url) { return leaf(url); } await Promise.all(urls.map(mid));

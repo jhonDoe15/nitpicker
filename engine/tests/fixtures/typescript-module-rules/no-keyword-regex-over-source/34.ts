@@ -1,0 +1,1 @@
+readFileSync(`${dir}/notes.txt`, 'utf8').match(/\bcase\b/g);

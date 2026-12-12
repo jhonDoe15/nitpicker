@@ -1,0 +1,18 @@
+type Query {
+  customers: [Customer!]!
+  account: Account
+}
+
+type Customer {
+  id: ID!
+  purchases: [Purchase]
+}
+
+type Purchase {
+  id: ID!
+  status: String
+}
+
+type Account {
+  id: ID!
+}

@@ -1,0 +1,1 @@
+function pick(directory) { try { return JSON.parse(readFileSync(path.join(directory, 'tsconfig.json'), 'utf8')); } catch { return DEFAULT_TSCONFIG; } }

@@ -1,0 +1,1 @@
+export function isApi(path: string) { const route = /^\/api\//g; return route.test(path); }

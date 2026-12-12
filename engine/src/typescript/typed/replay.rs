@@ -65,7 +65,7 @@ pub fn run(compiler: &Path, tsconfig: &str, questions: &str, kinds: &str, differ
             let found = kinds.get(&question.kind).and_then(|kind| table.find(*kind, question.start, question.end)).or_else(|| table.find_outer(question.start, question.end));
             match found {
                 Some(index) => {
-                    handles.push(format!("{index}.{}.{}", table.kind(index), question.file));
+                    handles.push(table.handle(index, &question.file));
                     asked.push(question);
                 }
                 None => tally.no_node += 1,

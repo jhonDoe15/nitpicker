@@ -22,9 +22,11 @@ import { useTemporaryProjects } from './test-support/temporary-projects.mts';
 type Section = Readonly<Record<string, unknown>>;
 type PolicySections = {
   readonly react?: Section | undefined;
-  readonly tools?: { readonly prettier?: Section | undefined } | undefined;
+  readonly tools?:
+    { readonly prettier?: Section | undefined; readonly jscpd?: Section | undefined } | undefined;
   readonly duplicates?: Section | undefined;
   readonly frameworks?: Section | undefined;
+  readonly customRules?: Section | undefined;
 };
 type Environment = NodeJS.ProcessEnv;
 
@@ -124,6 +126,35 @@ describe('head policy reader', () => {
         'nitpicker',
       ]);
     });
+  });
+
+  it('keeps the duplicate detection settings of a project that resolves its own policy', () => {
+    const root = temporaryDirectory();
+    const jscpd = { precedence: ['nitpicker'], threshold: 5 };
+
+    expect(resolveHeadPolicy({ tools: { jscpd } }, root).tools?.jscpd).toEqual(jscpd);
+    expect(resolveHeadPolicy({}, root).tools?.jscpd).toBe(undefined);
+  });
+
+  it('adds the scope facts only for the presets that detect them', () => {
+    const root = temporaryDirectory();
+
+    expect(Object.hasOwn(resolveHeadPolicy({ preset: 'typescript' }, root), 'libraries')).toBe(
+      true,
+    );
+    expect(Object.hasOwn(resolveHeadPolicy({ preset: 'rust' }, root), 'libraries')).toBe(false);
+  });
+
+  it('marks the Java rule analyzer unless the project disables it', () => {
+    const root = projectWith({ '.nitpicker/rules/team.txt': 'rule\n' });
+    const analyzer = (config: Readonly<Record<string, unknown>>): unknown =>
+      resolveHeadPolicy({ preset: 'java', ...config }, root).customRules?.['javaAnalyzer'];
+
+    expect([analyzer({}), analyzer({ disable: ['java'] }), analyzer({ disable: 'java' })]).toEqual([
+      true,
+      undefined,
+      true,
+    ]);
   });
 
   it('reads the type check engine, defaulting to TypeScript 7', () => {
@@ -244,7 +275,9 @@ describe('head policy delivery', () => {
   });
 });
 
-const { emptyProject: temporaryDirectory } = useTemporaryProjects('nitpicker-head-policy-test-');
+const { emptyProject: temporaryDirectory, projectWith } = useTemporaryProjects(
+  'nitpicker-head-policy-test-',
+);
 
 const gitFixtureEnvironment = {
   ...process.env,

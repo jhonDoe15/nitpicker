@@ -196,6 +196,7 @@ function typeAndArchitectureChecksFor(layout: ResolvedLayout): QualityCheck[] {
         'languages/typescript/preset/architecture/strict-boundary-rules.mjs',
         'languages/typescript/preset/architecture/domain-packages.mjs',
         'languages/typescript/preset/architecture/strict-layout.mjs',
+        'languages/typescript/preset/architecture/cruiser/strict-cruiser-config.mjs',
         'languages/typescript/preset/coupling/feature-layout.mjs',
         TSCONFIG_QUALITY_FILE,
         'languages/typescript/adapters/dependency-graph/project-config/dependency-cruiser-layers.mjs',

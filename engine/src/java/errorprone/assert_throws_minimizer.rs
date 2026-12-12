@@ -4,7 +4,7 @@ use super::Context;
 use super::already_pure::Constants;
 use super::assert_throws::block_statements;
 use super::assert_throws_fix::Namer;
-use super::assert_throws_types::{add_throws, hoisted_type, written};
+use super::assert_throws_types::{add_throws, generic_scope, hoisted_type, kept_type, written};
 use super::call_match::static_on_class;
 use super::fixes::Fix;
 use super::positions::arguments;
@@ -126,14 +126,15 @@ impl<'t> Scan<'_, '_, 't> {
         needs && self.constants.expression(tree).is_none()
     }
 
-    /// `isSubtype` of the value's type and the cast's; the engine hands back where a type variable or an unknown class
-    /// decides it.
+    /// `isSubtype` of the value's type and the cast's, both erased: a type variable reads as its bound, an intersection as
+    /// its first type. The engine hands back where an unknown class decides it.
     fn cast_widens(&mut self, cast: Node, value: Node) -> bool {
         let resolver = &self.context.resolver;
         let (Some(from), Some(to)) = (resolver.type_of(value), cast.child_by_field_name("type").and_then(|kind| resolver.type_node(kind))) else {
             self.unknown = true;
             return true;
         };
+        let (from, to) = (erased(from), erased(to));
         let open = |kind: &Type| matches!(kind, Type::Variable(_) | Type::Wildcard | Type::Bounded(..)) || matches!(kind, Type::Class(name, _) if !resolver.index.complete(name));
         if open(&from) || open(&to) {
             self.unknown = true;
@@ -148,6 +149,17 @@ impl<'t> Scan<'_, '_, 't> {
             return true;
         }
         !named_children(body).into_iter().filter(|member| !member.kind().ends_with("comment")).all(|member| member.kind() == "method_declaration")
+    }
+}
+
+/// The erasure of a bound read as an intersection `A&B`: its first type.
+fn erased(kind: Type) -> Type {
+    match kind {
+        Type::Class(name, arguments) => match name.split_once('&') {
+            Some((first, _)) => Type::class(first),
+            None => Type::Class(name, arguments),
+        },
+        other => other,
     }
 }
 
@@ -181,7 +193,10 @@ fn receiver_name(context: &Context, receiver: Node) -> Option<String> {
         Receiver::Static(class) => class,
         Receiver::Value(Type::Array(_)) => "Array".to_string(),
         Receiver::Value(Type::Variable(name)) => name,
-        Receiver::Value(kind) => kind.erased().name(),
+        Receiver::Value(kind) => match kept_type(context, receiver) {
+            Some(Type::Variable(name)) if generic_scope(receiver) => name,
+            _ => kind.erased().name(),
+        },
     };
     let simple = name.rsplit(['.', '$']).next()?.to_string();
     let mut chars = simple.chars();
@@ -278,14 +293,14 @@ pub fn assert_throws_minimizer(context: &Context, method: Node) {
         let mut hoisted = String::new();
         for (site, name) in &current.hoist {
             let identifier = namer.avoid_shadowing(name);
-            let Some(kind) = hoisted_type(context, *site) else {
+            let Some((kind, bounded)) = hoisted_type(context, *site) else {
                 context.hand_back(CHECK, method);
                 return;
             };
             let shown = written(context, method, &kind, &mut fix);
             let mut value = *site;
             if site.kind() == "cast_expression" {
-                let inner = site.child_by_field_name("value").filter(|inner| context.resolver.type_of(*inner).is_some_and(|from| context.resolver.assignable(&from, &kind, true)));
+                let inner = site.child_by_field_name("value").filter(|inner| context.resolver.type_of(*inner).is_some_and(|from| context.resolver.assignable(&erased(from), &erased(bounded.clone()), true)));
                 value = inner.unwrap_or(value);
             }
             hoisted.push_str(&format!("{shown} {identifier} = {};\n", context.text(value)));

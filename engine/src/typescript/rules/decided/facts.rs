@@ -1,0 +1,179 @@
+//! `facts.mts` and `solve-facts.mts`: a condition as a term, what it tells when it held or failed, which earlier
+//! facts bear on a query, and the fact that decides it.
+use super::built::{any, has_models, model_reason, not, rebuilt, to_built, Built};
+use super::scan::{inside, Scan};
+use crate::solver::facts::solve_facts;
+use crate::solver::Verdict;
+use crate::typescript::rules::logic_terms::{Term, ValueModel};
+use crate::typescript::rules::support::view::Node;
+use crate::typescript::types::tables::type_flags;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+pub struct Known {
+    pub built: Built,
+    pub term: Term,
+    pub names: HashSet<String>,
+    pub reads_members: bool,
+    pub reason: Option<String>,
+}
+
+pub type Fact = Rc<Known>;
+
+const MAX_FACTS: usize = 24;
+const REASON_TRIES: usize = 6;
+const DEFAULT_REASON: &str = "the conditions before it decide it together";
+
+fn names_of(root: &Built, names: &mut HashSet<String>) {
+    if root.kind() == "name" && let Some(value) = root.value() {
+        names.insert(value.to_string());
+    }
+    for child in &root.children {
+        names_of(child, names);
+    }
+}
+
+fn reads_members(root: &Built) -> bool {
+    any(root, &|node| matches!(node.kind(), "member" | "index" | "call"))
+}
+
+/// `factOfTerm`: the fact that the already built `raw` term holds or fails.
+pub fn fact_of_term(raw: Built, holds: bool, reason: Option<String>) -> Fact {
+    let mut names = HashSet::new();
+    names_of(&raw, &mut names);
+    let reads = reads_members(&raw);
+    let built = if holds { raw } else { not(raw) };
+    Rc::new(Known { term: built.term(), built, names, reads_members: reads, reason })
+}
+
+fn is_relation(node: Node) -> bool {
+    node.is("BinaryExpression") && matches!(node.text("operator").as_deref(), Some("<" | "<=" | ">" | ">="))
+}
+
+/// `verdictOf` and `solveFacts` answers the rule acts on.
+pub fn decided(verdict: Verdict) -> Option<bool> {
+    match verdict {
+        Verdict::True => Some(true),
+        Verdict::False => Some(false),
+        _ => None,
+    }
+}
+
+fn solved(conditions: &[&Term], query: &Term) -> Verdict {
+    let owned: Vec<Term> = conditions.iter().map(|term| (*term).clone()).collect();
+    solve_facts(&owned, query)
+}
+
+/// `relevantFacts`: the facts that share a name with the query, through any chain of shared names; the last 24.
+pub fn relevant_facts(facts: &[Fact], names: &HashSet<String>) -> Vec<Fact> {
+    let mut reached = names.clone();
+    let mut kept = vec![false; facts.len()];
+    loop {
+        let joined: Vec<usize> = (0..facts.len()).filter(|index| !kept[*index] && facts[*index].names.iter().any(|name| reached.contains(name))).collect();
+        for index in &joined {
+            kept[*index] = true;
+        }
+        for index in &joined {
+            reached.extend(facts[*index].names.iter().cloned());
+        }
+        if joined.is_empty() {
+            break;
+        }
+    }
+    let chosen: Vec<Fact> = facts.iter().enumerate().filter(|(index, _)| kept[*index]).map(|(_, known)| Rc::clone(known)).collect();
+    let skip = chosen.len().saturating_sub(MAX_FACTS);
+    chosen.into_iter().skip(skip).collect()
+}
+
+/// `verdictOf`: true or false when the facts decide the condition.
+pub fn verdict_of(facts: &[Fact], query: &Built) -> Option<bool> {
+    if facts.is_empty() && !has_models(query) {
+        return None;
+    }
+    let terms: Vec<&Term> = facts.iter().map(|known| &known.term).collect();
+    decided(solved(&terms, &query.term()))
+}
+
+/// `decidingFact`: the reason a value model gives, or the latest of the last 6 facts that decides alone.
+pub fn deciding_fact(facts: &[Fact], query: &Built, verdict: bool) -> (Option<String>, Option<Fact>) {
+    let wanted = if verdict { Verdict::True } else { Verdict::False };
+    let term = query.term();
+    if let Some(reason) = model_reason(query) && solved(&[], &term) == wanted {
+        return (Some(reason.to_string()), None);
+    }
+    let found = facts.iter().rev().take(REASON_TRIES).find(|known| solved(&[&known.term], &term) == wanted);
+    match found {
+        Some(known) => (known.reason.clone(), Some(Rc::clone(known))),
+        None => (None, None),
+    }
+}
+
+pub fn reason_or_default(reason: Option<String>) -> String {
+    reason.unwrap_or_else(|| DEFAULT_REASON.to_string())
+}
+
+impl<'s> Scan<'s, '_> {
+    /// Order comparisons whose operands are not both numbers, by range.
+    fn untyped_comparisons(&self, node: Node) -> HashSet<(u32, u32)> {
+        let number = |side: Option<Node>| side.is_some_and(|side| self.is_typed(side, type_flags::NUMBER_LIKE));
+        inside(node).into_iter().filter(|child| is_relation(*child) && !(number(child.node("left")) && number(child.node("right")))).map(|child| (child.start(), child.end())).collect()
+    }
+
+    /// `baseTerm`: order comparisons that are not over numbers become named atoms, then the value models and the
+    /// reads of properties that may change go on the terms.
+    pub fn base_term(&self, node: Node<'s>) -> Built {
+        let untyped = self.untyped_comparisons(node);
+        let built = rebuilt(&to_built(node, self.file.text), &mut |current, children| {
+            let rebuilt = current.with_children(children);
+            if !(current.is_comparison() && untyped.contains(&current.range.unwrap_or((0, 0)))) {
+                return rebuilt;
+            }
+            Built::new("name", Some(&format!("#compare {}", rebuilt.key())), Vec::new()).with_range(current.range)
+        });
+        let models = self.model_tags(node);
+        let modelled = if models.is_empty() {
+            built
+        } else {
+            rebuilt(&built, &mut |current, children| {
+                let mut rebuilt = current.with_children(children);
+                if let Some(model) = current.range.and_then(|range| models.get(&range)) {
+                    rebuilt.head.model = Some(*model);
+                }
+                rebuilt
+            })
+        };
+        let unsteady: HashSet<(u32, u32)> = self.unsteady_reads(node).iter().map(|read| (read.start(), read.end())).collect();
+        rebuilt(&modelled, &mut |current, children| {
+            let rebuilt = current.with_children(children);
+            let is_unsteady = current.kind() == "member" && unsteady.contains(&current.range.unwrap_or((0, 0)));
+            if is_unsteady { Built::new("call", None, vec![rebuilt]).with_range(current.range) } else { rebuilt }
+        })
+    }
+
+    /// `conditionTerm`: the base term with calls of same-file predicates read as what they return.
+    pub fn condition_term(&self, node: Node<'s>) -> Built {
+        self.with_predicate_calls(self.base_term(node), node, true)
+    }
+
+    /// `fact`: what the condition tells when it held (`holds`) or failed.
+    pub fn fact(&self, node: Node<'s>, holds: bool, reason: Option<String>) -> Fact {
+        let raw = self.with_predicate_calls(to_built(node, self.file.text), node, false);
+        let condition = self.condition_term(node);
+        let mut names = HashSet::new();
+        names_of(&raw, &mut names);
+        let built = if holds { condition } else { not(condition) };
+        Rc::new(Known { term: built.term(), built, names, reads_members: reads_members(&raw), reason })
+    }
+
+    /// The names a condition's fact is about: `fact(node, ...).names`.
+    pub fn fact_names(&self, node: Node<'s>) -> HashSet<String> {
+        let raw = self.with_predicate_calls(to_built(node, self.file.text), node, false);
+        let mut names = HashSet::new();
+        names_of(&raw, &mut names);
+        names
+    }
+
+    pub fn model_tags(&self, root: Node<'s>) -> std::collections::HashMap<(u32, u32), ValueModel> {
+        inside(root).into_iter().filter_map(|node| self.model_of(node).map(|model| ((node.start(), node.end()), model))).collect()
+    }
+}

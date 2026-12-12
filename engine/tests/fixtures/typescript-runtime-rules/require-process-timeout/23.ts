@@ -1,0 +1,1 @@
+const { execFileSync } = require('node:child_process'); module.exports = (args) => execFileSync('git', args, { timeout: 30000 });

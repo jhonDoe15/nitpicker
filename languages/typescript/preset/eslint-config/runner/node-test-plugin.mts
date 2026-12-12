@@ -2,6 +2,11 @@ import type { Rule, Scope, SourceCode } from 'eslint';
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 
 type Definition = Scope.Definition;
+type VariableDefinition = Extract<Definition, { type: 'Variable' }>;
+type CallExpression = Extract<
+  NonNullable<VariableDefinition['node']['init']>,
+  { type: 'CallExpression' }
+>;
 type RuleSource = { readonly rules: Readonly<Record<string, Rule.RuleModule>> };
 
 const MODULE = 'node:test';
@@ -51,18 +56,26 @@ function isDefaultImport(definition: Definition): boolean {
   );
 }
 
-function isWholeRequire(definition: Definition): boolean {
-  const init = definition.type === 'Variable' ? definition.node.init : undefined;
-  const first = init?.type === 'CallExpression' ? init.arguments[0] : undefined;
+function requireCallOf(definition: Definition): CallExpression | undefined {
+  if (definition.type !== 'Variable' || definition.node.id.type !== 'Identifier') {
+    return undefined;
+  }
+  const { init } = definition.node;
+  return init?.type === 'CallExpression' ? init : undefined;
+}
+
+function isNodeTestRequire({ callee, arguments: [first] }: CallExpression): boolean {
   return (
-    init?.type === 'CallExpression' &&
-    init.callee.type === 'Identifier' &&
-    init.callee.name === 'require' &&
+    callee.type === 'Identifier' &&
+    callee.name === 'require' &&
     first?.type === 'Literal' &&
-    first.value === MODULE &&
-    definition.type === 'Variable' &&
-    definition.node.id.type === 'Identifier'
+    first.value === MODULE
   );
+}
+
+function isWholeRequire(definition: Definition): boolean {
+  const call = requireCallOf(definition);
+  return call !== undefined && isNodeTestRequire(call);
 }
 
 function asNamedImport(definition: Definition): Definition {

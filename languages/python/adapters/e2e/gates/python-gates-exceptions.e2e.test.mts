@@ -8,6 +8,9 @@ import {
   reportedGroups,
   withoutMutants,
 } from '../test-support/python-gate-support.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { fixtureRepository, removeRepositories } = useRepositories();
 

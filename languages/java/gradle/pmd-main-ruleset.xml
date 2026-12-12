@@ -504,6 +504,44 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
       </property>
     </properties>
   </rule>
+  <rule name="CatchOnlyLogsOrReturnsDefault" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This catch only logs the failure or returns a default, and carries on, so the caller never learns that the work failed. Rethrow it with the cause (throw new OrderException(message, e)), return a failure result that carries the exception, or answer with an error response. A catch that has to swallow the failure is the exception: say why in a suppression.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause
+  [Block/*]
+  [not(CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')])]
+  [not(parent::TryStatement
+         [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
+                                  or self::ForeachStatement]]
+         [Block//*[self::ReturnStatement or self::BreakStatement]])]
+  [let $catch := .,
+       $caught := string(CatchParameter/VariableId/@Name),
+       $reports := function($call) as xs:boolean {
+         $call/@MethodName = 'printStackTrace'
+         or exists($call[@MethodName = ('print', 'println', 'printf', 'format')]
+              /*[1][self::FieldAccess][@Name = ('out', 'err')]/*[1][pmd-java:typeIs('java.lang.System')])
+         or exists($call/*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+              or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
+              or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')])
+       }
+   return empty(Block//ThrowStatement[not(ancestor::*[self::LambdaExpression or self::AnonymousClassDeclaration
+                                                    or self::LocalClassStatement][ancestor::CatchClause[1] is $catch])])
+     and empty(Block//MethodCall[@MethodName = ('status', 'internalServerError', 'badRequest', 'notFound',
+                                                'unprocessableEntity', 'sendError', 'serverError', 'setStatus',
+                                                'setStatusCode', 'forStatus', 'forStatusAndDetail', 'fail')
+                                 or starts-with(@MethodName, 'assert')])
+     and empty(Block//MethodCall[pmd-java:matchesSig('java.lang.System#exit(int)')])
+     and empty(Block//ClassType[@SimpleName = 'ResponseEntity'])
+     and empty(Block//AmbiguousName[@Name = 'ResponseEntity'])
+     and empty(Block//VariableAccess[@Name = $caught]
+       [not(ancestor::MethodCall[$reports(.)][ancestor::CatchClause[1] is $catch])])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="ChangeNamedEquality" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="A name that says something changed is computed as plain equality: isModified() or a hasChanged variable holds a.equals(b), so it is true exactly when nothing differs. A settings page then never offers Apply, or listeners fire on every refresh except real changes, and the code still compiles. Negate the comparison (return !current.equals(initial);, boolean hasChanged = !Objects.equals(saved, edited);), or rename the method or variable to say what it tests (isUnchanged). An exception fits a name that says the values match.">
     <priority>3</priority>
@@ -3112,6 +3150,31 @@ return //MethodCall[@MethodName = 'contains'][ArgumentList/@Size = 1][*[1][self:
       </property>
     </properties>
   </rule>
+  <rule name="LogAndRethrow" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This catch logs the failure and then throws it, so one failure is reported twice: here and again where it is finally handled, and the log shows an error even when a caller handles it on purpose. Log it once: throw with the cause and let the handler that deals with it log it, or log it here and handle it (a fallback or an error response) without throwing. A debug or trace log is fine.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+//CatchClause/Block/ExpressionStatement/MethodCall
+  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+    or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')
+    or pmd-java:typeIs('org.jboss.logging.BasicLogger') or pmd-java:typeIs('io.quarkus.logging.Log')]]
+  [@MethodName = ('warn', 'error', 'fatal', 'warnf', 'errorf', 'fatalf', 'warnv', 'errorv', 'fatalv',
+                  'warning', 'severe')
+    or (@MethodName = ('log', 'logf', 'logv')
+        and ArgumentList/*[1][self::FieldAccess][@Name = ('WARN', 'WARNING', 'ERROR', 'FATAL', 'SEVERE')])]
+  [let $caught := string(ancestor::CatchClause[1]/CatchParameter/VariableId/@Name),
+       $statement := parent::ExpressionStatement
+   return exists(ArgumentList//VariableAccess[@Name = $caught])
+     and exists($statement/following-sibling::ThrowStatement
+       [*[1][(self::VariableAccess and @Name = $caught)
+         or (self::CastExpression and *[last()][self::VariableAccess and @Name = $caught])
+         or (self::ConstructorCall and ArgumentList/*[self::VariableAccess and @Name = $caught])]])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule name="LogPlaceholderSlip" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
         message="This SLF4J or Log4j 2 message loses an argument. With one curly-brace placeholder for every argument and the exception last, the exception is printed with toString() and its stack trace is never logged; and %s, %d or a numbered placeholder in a logger that reads curly braces is printed as it stands while its argument is dropped. Write one curly-brace pair for each value except the exception, which goes last with no pair of its own (log.warn(&quot;Failed for&quot;, id, e) plus the pair after for), and use the pair instead of %s or %d. An exception fits when only the exception text is wanted in the message: pass e.getMessage().">
     <priority>3</priority>
@@ -3707,6 +3770,81 @@ return //ArrayAccess[*[2][self::NumericLiteral][@Image = '1']][
       [.//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][$split(*[2])]]
       [not(.//FieldAccess[@Name = 'length'][*[1][self::VariableAccess[@Name = $name]]])]]
 ]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="ParallelStreamBlockingIo" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This lambda runs in a parallel stream and waits on the network: an HTTP request, a JDBC statement, a repository, an EntityManager or a JDBC template. A parallel stream runs on the common fork-join pool, which has one thread per core less one and is shared by every parallel stream and every CompletableFuture without an executor in the JVM, so while these calls wait, all of that other work waits too, and the calls themselves run only a few at a time. Run the calls on an executor sized for waiting (CompletableFuture.supplyAsync(() -&gt; client.fetch(id), ioExecutor) for each item, then join them all), use one batched call (findAllById, a single query with in (...)), or run the stream sequentially. An exception fits code that owns the whole process, such as a command line tool.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $spine := function($stage) {
+      $stage/*[1]/descendant-or-self::MethodCall
+        [empty(ancestor::ArgumentList intersect $stage/*[1]/descendant::ArgumentList)]
+    },
+    $parallelChain := function($stage) {
+      let $all := $spine($stage),
+          $par := ($all[@MethodName = ('parallelStream', 'parallel')][ArgumentList/@Size = 0])[1],
+          $chain := $all[. is $par or exists(descendant::MethodCall intersect $par)]
+      return exists($par)
+         and exists($par/*[1][pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.stream.BaseStream')])
+         and empty($chain[not(. is $par)][not(@MethodName = ('map', 'filter', 'peek', 'sorted', 'distinct', 'limit',
+                    'skip', 'mapToInt', 'mapToLong', 'mapToDouble', 'mapToObj', 'boxed', 'flatMap', 'unordered',
+                    'takeWhile', 'dropWhile', 'parallel', 'asLongStream', 'asDoubleStream'))])
+         and empty($chain[@MethodName = 'sequential'][exists(descendant::MethodCall intersect $par)])
+    },
+    $transactional := function($call) {
+      exists($call/ancestor::MethodDeclaration[ModifierList/Annotation
+               [pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]
+             or ancestor::ClassDeclaration[1]/ModifierList/Annotation
+               [pmd-java:typeIs('org.springframework.transaction.annotation.Transactional')]])
+    },
+    $receiver := function($call, $type) {
+      exists($call/*[1][not(self::TypeExpression)][pmd-java:typeIs($type)])
+    },
+    $waits := function($call) {
+      exists($call[pmd-java:matchesSig('java.net.http.HttpClient#send(_,_)')])
+      or ($call/@MethodName = ('getInputStream', 'getResponseCode', 'connect')
+          and $receiver($call, 'java.net.HttpURLConnection'))
+      or exists($call[pmd-java:matchesSig('okhttp3.Call#execute()')])
+      or exists($call[pmd-java:matchesSig('javax.sql.DataSource#getConnection()')])
+      or ($call/@MethodName = ('execute', 'executeQuery', 'executeUpdate', 'executeLargeUpdate', 'executeBatch')
+          and $receiver($call, 'java.sql.Statement'))
+      or ($call/@MethodName = ('execute', 'executeOpen')
+          and ($receiver($call, 'org.apache.http.client.HttpClient')
+               or $receiver($call, 'org.apache.hc.client5.http.classic.HttpClient')))
+      or ($call/@MethodName = ('getForObject', 'getForEntity', 'headForHeaders', 'postForLocation', 'postForObject',
+                               'postForEntity', 'put', 'patchForObject', 'delete', 'optionsForAllow', 'exchange',
+                               'execute')
+          and $receiver($call, 'org.springframework.web.client.RestOperations'))
+      or ($call/@MethodName = ('body', 'toEntity', 'toBodilessEntity')
+          and $receiver($call, 'org.springframework.web.client.RestClient.ResponseSpec'))
+      or ($call/@MethodName = ('exchange')
+          and $receiver($call, 'org.springframework.web.client.RestClient.RequestHeadersSpec'))
+      or (not($transactional($call))
+          and (($receiver($call, 'org.springframework.data.repository.Repository')
+                and not($call/@MethodName = ('toString', 'hashCode', 'equals', 'getClass', 'getReferenceById',
+                                             'getById', 'getOne')))
+               or ($call/@MethodName = ('find', 'persist', 'merge', 'remove', 'refresh', 'flush', 'lock')
+                   and ($receiver($call, 'jakarta.persistence.EntityManager')
+                        or $receiver($call, 'javax.persistence.EntityManager')))
+               or ((starts-with($call/@MethodName, 'query') or $call/@MethodName = ('update', 'batchUpdate', 'execute', 'call'))
+                   and ($receiver($call, 'org.springframework.jdbc.core.JdbcOperations')
+                        or $receiver($call, 'org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations')))))
+    }
+return
+//MethodCall[$waits(.)]
+  [let $lambda := ancestor::LambdaExpression[1],
+       $stage := $lambda/parent::ArgumentList/parent::MethodCall
+         [@MethodName = ('forEach', 'forEachOrdered', 'map', 'filter', 'peek', 'flatMap', 'mapToInt', 'mapToLong',
+                         'mapToDouble', 'mapToObj', 'anyMatch', 'allMatch', 'noneMatch')]
+   return exists($stage[$parallelChain(.)])
+     and empty(ancestor::ClassBody intersect $lambda/descendant::ClassBody)
+     and empty($stage/ancestor::MethodCall
+                 [*[1][pmd-java:typeIs('java.util.concurrent.ForkJoinPool')]
+                  or ArgumentList/*[pmd-java:typeIs('java.util.concurrent.ForkJoinPool')]])]
 ]]></value>
       </property>
     </properties>
@@ -7094,6 +7232,79 @@ return
        or ($init[self::MethodCall][@MethodName = ('toList', 'collect')]
            [*[1][self::MethodCall][@MethodName = 'map'][$reader(ArgumentList)]]
            and count($uses) = 1))]
+]]></value>
+      </property>
+    </properties>
+  </rule>
+  <rule name="RecursiveWalkPerVisitedNode" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
+        message="This visitor method runs for every node of the tree and walks the whole subtree under the node (a recursive method) or climbs every ancestor up to the root, so every level repeats the work of the levels below or above it. The cost grows with the square of the depth of the tree: it stays small on ordinary code and can take minutes on one deep chain, such as a long a + b + c + ... expression. Do the cheap check first and act only at the outermost node (is the parent part of the same chain?), keep the answer per node in a map, or pass what the walk already knows down to the children.">
+    <priority>3</priority>
+    <properties>
+      <property name="xpath">
+        <value><![CDATA[
+let $up := ('getParent', 'getParentNode', 'parent', 'getParentElement', 'getEnclosingElement', 'getParentPath'),
+    $memo := ('computeIfAbsent', 'containsKey', 'putIfAbsent', 'getOrDefault'),
+    $strip := function($e) { if ($e[self::CastExpression]) then $e/*[last()] else $e },
+    $part := function($e, $first) {
+      let $x := $strip($e)
+      return exists($x[self::MethodCall or self::FieldAccess or self::ArrayAccess])
+        and exists(($x/descendant-or-self::*[empty(*)])[1][self::VariableAccess][@Name = $first])
+    },
+    $partOrWhole := function($e, $first) {
+      exists($strip($e)[self::VariableAccess][@Name = $first]) or $part($e, $first)
+    },
+    $memoized := function($code) {
+      exists($code//MethodCall[@MethodName = $memo])
+      or exists($code//MethodCall[@MethodName = 'get'][*[1][not(self::ArgumentList)][pmd-java:typeIs('java.util.Map')]])
+    },
+    $visitors := //MethodDeclaration[Block][FormalParameters/FormalParameter]
+      [matches(@Name, '^(visit|enter|exit|preVisit|postVisit|endVisit|leave)([A-Z_$]|$)')]
+      [let $type := parent::ClassBody/parent::*
+       return exists(($type[self::ClassDeclaration]/(ExtendsList | ImplementsList)/ClassType
+                      | $type[self::AnonymousClassDeclaration]/parent::ConstructorCall/ClassType)
+                     [matches(@SimpleName, '(Visitor|Scanner|Walker|BaseListener|TreeListener)')])]
+      [empty(Block//ReturnStatement[ancestor::*[self::LambdaExpression or self::MethodDeclaration][1][self::MethodDeclaration]]
+         /BooleanLiteral[@True = false()])]
+      [empty(Block//MethodCall[@MethodName = 'getCurrentPath'])],
+    $walks := function($method) {
+      let $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+          $body := $method/parent::ClassBody
+      return
+      if (exists($method/Block//MethodCall[@MethodName = $up][*[1][self::VariableAccess][@Name = $params]]) or $memoized($method/Block))
+      then ()
+      else
+        let $helpers := $body/MethodDeclaration[not(. is $method)][Block][not($memoized(Block))]
+          [let $name := @Name, $own := FormalParameters/FormalParameter/VariableId/@Name, $first := $own[1], $class := $body,
+               $children := (.//ForeachStatement[$partOrWhole(*[2], $first)]/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name,
+                             .//VariableDeclarator[*[2][$part(., $first)]]/VariableId/@Name,
+                             .//LambdaExpression[parent::ArgumentList/parent::MethodCall[$part(., $first)]]
+                               /LambdaParameterList//VariableId/@Name)
+           return exists($first) and exists(Block//MethodCall[@MethodName = $name]
+                           [empty(*[1][not(self::ArgumentList)]) or *[1][self::ThisExpression]]
+                           [ArgumentList/@Size = count($own)]
+                           [ancestor::ClassBody[1] is $class]
+                           [let $head := $strip(ArgumentList/*[1])
+                            return $part($head, $first) or exists($head[self::VariableAccess][@Name = $children])])]
+        return $method/Block//MethodCall[@MethodName = $helpers/@Name]
+          [empty(*[1][not(self::ArgumentList)]) or *[1][self::ThisExpression]]
+          [ancestor::ClassBody[1] is $body]
+          [ArgumentList/*[self::VariableAccess or self::CastExpression/VariableAccess]
+             /descendant-or-self::VariableAccess[@Name = $params]]
+    },
+    $climbs := function($method) {
+      let $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+          $starts := ($params, $method/Block//VariableDeclarator[*[2]/descendant-or-self::VariableAccess[@Name = $params]]/VariableId/@Name)
+      return $method/Block//(WhileStatement | ForStatement)
+        [let $test := (self::WhileStatement/*[1] | self::ForStatement/*[not(self::ForInit or self::ForUpdate)][1]),
+             $name := $test[self::InfixExpression][@Operator = '!='][NullLiteral]/VariableAccess/@Name
+         return exists($name) and $name = $starts
+           and exists(.//AssignmentExpression[@Operator = '=']
+                [*[1][self::VariableAccess][@Name = $name]]
+                [*[2][self::MethodCall][@MethodName = $up][ArgumentList/@Size = 0]
+                   /*[1][self::VariableAccess][@Name = $name]])
+           and empty(.//BreakStatement | .//ReturnStatement | .//ThrowStatement | .//YieldStatement)]
+    }
+return for $method in $visitors return ($walks($method) | $climbs($method))
 ]]></value>
       </property>
     </properties>

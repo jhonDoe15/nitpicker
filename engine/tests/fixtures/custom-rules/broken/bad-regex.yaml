@@ -1,0 +1,5 @@
+id: bad-regex
+language: javascript
+message: m
+match:
+  regex: "(unclosed"

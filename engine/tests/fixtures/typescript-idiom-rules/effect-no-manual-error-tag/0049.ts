@@ -1,0 +1,1 @@
+const isMissing = (error) => error._tag === "NotFound";

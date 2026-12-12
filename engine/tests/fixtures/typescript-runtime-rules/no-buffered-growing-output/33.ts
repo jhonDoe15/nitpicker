@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const files = () => execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0');

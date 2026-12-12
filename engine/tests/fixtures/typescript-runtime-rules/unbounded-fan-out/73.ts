@@ -1,0 +1,1 @@
+import { Redis as Client } from "ioredis"; export function all(redis: Client, events: string[]) { return Promise.all(events.map((event) => redis.publish("events", event))); }

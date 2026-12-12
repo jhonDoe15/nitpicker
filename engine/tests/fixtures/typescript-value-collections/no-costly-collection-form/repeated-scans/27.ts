@@ -1,0 +1,2 @@
+export function f(orders: Order[], rows: Row[]) { const ids = rows.map((row) => row.id); for (const order of orders) { if (ids.indexOf(order.id) >= 0) return order; } return undefined; }
+type Order = { id: string }; type Row = { id: string };

@@ -1,0 +1,1 @@
+throw new Error(`bad title: ${title.slice(0, 80)}`);

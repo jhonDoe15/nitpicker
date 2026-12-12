@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from 'node:child_process'; import { once } from 'node:events'; export async function run() { const child = fork('worker.js', [], { timeout: 1000 }); await once(child, 'exit'); }

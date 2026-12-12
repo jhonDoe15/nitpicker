@@ -1,0 +1,1 @@
+export function show(date: Date) { return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(date); }

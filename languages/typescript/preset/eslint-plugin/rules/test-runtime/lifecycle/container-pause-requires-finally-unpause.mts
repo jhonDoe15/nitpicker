@@ -4,8 +4,6 @@ import { ancestorsOf } from '../../typed/node-views.mts';
 import { pauseFix } from '../../../fixes/processes/container-pause-fix.mts';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 
-const { isTestFixture } = readLayout();
-
 function isInsideGuardedTry(node: TSESTree.Node): boolean {
   const ancestors = ancestorsOf(node);
   return ancestors.some(
@@ -27,7 +25,7 @@ export const rule: TSESLint.RuleModule<'unguardedPause'> = {
     },
   },
   create(context) {
-    if (isTestFixture(context.filename, 'container-teardown.ts')) {
+    if (readLayout().isTestFixture(context.filename, 'container-teardown.ts')) {
       return {};
     }
     return {

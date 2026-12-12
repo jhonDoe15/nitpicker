@@ -1,11 +1,9 @@
+import { SELF_RECURSION_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingsFromSources } from './parsed-sources.mts';
 import { callsOf } from './calls.mts';
 import { recursionsOf } from './cycles.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-
-export const SELF_RECURSION_RULE = 'SelfRecursion';
-export const SELF_RECURSION_EXCEPTION_RULE = `pmd/${SELF_RECURSION_RULE}`;
 
 function selfMessage(name: string, kotlin: boolean): string {
   const worklist = kotlin

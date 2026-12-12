@@ -1,0 +1,1 @@
+const f = (tree) => { const [first] = tree[key]; return first.length; };

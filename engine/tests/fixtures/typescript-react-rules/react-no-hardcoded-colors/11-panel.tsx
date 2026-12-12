@@ -1,0 +1,1 @@
+const style = { content: 'white', label: 'black' };

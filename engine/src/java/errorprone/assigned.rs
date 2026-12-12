@@ -3,6 +3,7 @@ use super::Context;
 use super::fixes::Fix;
 use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{declarators, has_modifier};
+use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -143,6 +144,16 @@ fn local<'t>(context: &Context, usage: Node<'t>, name: &str) -> Option<(Node<'t>
     None
 }
 
+/// A `final` instance field of a primitive or string type set from a constant, named by its simple name: a constant
+/// variable for javac, though not a `static` one.
+fn instance_constant(context: &Context, expression: Node) -> bool {
+    use crate::java::types::expr::Binding;
+    use crate::java::types::model::flag;
+    let Some(Binding::Field(_, _, field)) = context.resolver.binding(expression, context.text(expression)) else { return false };
+    let wanted = flag::FINAL | flag::STATIC;
+    field.flags & wanted == flag::FINAL && (field.number.is_some() || field.constant.is_some())
+}
+
 fn constant(context: &Context, expression: Node) -> bool {
     match expression.kind() {
         "decimal_integer_literal"
@@ -176,7 +187,7 @@ fn constant(context: &Context, expression: Node) -> bool {
                     .is_some_and(|value| constant(context, value))
         }
         "identifier" => {
-            if context.resolver.constant_field(expression) {
+            if context.resolver.constant_field(expression) || instance_constant(context, expression) {
                 return true;
             }
             local(context, expression, context.text(expression)).is_some_and(
@@ -188,7 +199,11 @@ fn constant(context: &Context, expression: Node) -> bool {
                 },
             )
         }
-        "field_access" | "scoped_identifier" => context.resolver.constant_field(expression),
+        "scoped_identifier" => context.resolver.constant_field(expression),
+        "field_access" => {
+            expression.child_by_field_name("object").is_some_and(|object| matches!(context.resolver.receiver(object), Some(Receiver::Static(_))))
+                && context.resolver.constant_field(expression)
+        }
         _ => false,
     }
 }

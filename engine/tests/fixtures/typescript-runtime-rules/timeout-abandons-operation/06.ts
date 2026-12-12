@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+export const run = (abortSignal) => Promise.race([readFile("a", { abortSignal }), rejectAfter(10)]);

@@ -1,5 +1,6 @@
+import { NETWORK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { NETWORK_RULE, dropNetworkInIntegrationTests } from './unit-tests.mts';
+import { dropNetworkInIntegrationTests } from './unit-tests.mts';
 import { temporaryProjectMaker } from '../../__tests__/temporary-roots.mts';
 
 const TEST_ROOTS = ['src/test/java', 'src/integrationTest/java'];

@@ -1,0 +1,1 @@
+import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; import path from 'node:path'; import { readdirSync } from 'node:fs'; import fg from 'fast-glob'; export const f = (opts, root) => spawnSync('node', ['--x', [...opts.extraDirs, root].join(path.delimiter)]);

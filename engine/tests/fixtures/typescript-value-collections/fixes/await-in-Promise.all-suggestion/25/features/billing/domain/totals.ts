@@ -1,0 +1,1 @@
+async function f() { return withTransaction(() => Promise.all([await a(), b()])); }

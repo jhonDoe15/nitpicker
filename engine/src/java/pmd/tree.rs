@@ -1,5 +1,6 @@
 //! A tree shaped like PMD's Java tree, built from the tree-sitter tree, so XPath rules written for PMD run as they are.
 //! The shape and the attribute names follow PMD's documented node reference and its tree dump.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use crate::engine::source::{SourceFile, children};
 use crate::java::types::expr::{Receiver, literal_text};
@@ -101,6 +102,24 @@ fn kids<'t>(node: Node<'t>) -> Vec<Node<'t>> {
 fn fields<'t>(node: Node<'t>, name: &str) -> Vec<Node<'t>> {
     let mut cursor = node.walk();
     node.children_by_field_name(name, &mut cursor).collect()
+}
+
+/// Whether a field of a class around a name is declared with that name, whatever its type: the type index keeps only
+/// fields whose type it can write, while PMD binds the name to the field even when the field's type does not resolve.
+fn untyped_field(usage: Node, name: &str, file: &SourceFile) -> bool {
+    let named = |declarator: Node| declarator.child_by_field_name("name").is_some_and(|written| file.text_of(written) == name);
+    std::iter::successors(crate::engine::source::parent(usage), |node| crate::engine::source::parent(*node)).any(|node| match node.kind() {
+        "class_body" | "interface_body" | "enum_body" | "annotation_type_body" => {
+            let mut members = children(node);
+            members.extend(children(node).into_iter().filter(|member| member.kind() == "enum_body_declarations").flat_map(children));
+            members
+                .into_iter()
+                .filter(|member| matches!(member.kind(), "field_declaration" | "constant_declaration"))
+                .any(|member| crate::java::helpers::declarators(member).into_iter().any(named))
+        }
+        "record_declaration" => node.child_by_field_name("parameters").is_some_and(|list| children(list).into_iter().any(named)),
+        _ => false,
+    })
 }
 
 fn find<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
@@ -1086,7 +1105,11 @@ impl<'a, 't> Builder<'a, 't> {
                 self.nodes[id as usize].report = name.map(|name| (name.start_byte(), name.end_byte()));
                 let void = result.is_some_and(|result| result.kind() == "void_type");
                 let annotated = find(node, "modifiers").is_some_and(|list| {
-                    kids(list).iter().any(|part| part.kind() == "marker_annotation" && self.text(*part).trim_start_matches('@').trim() == "Override")
+                    kids(list).iter().any(|part| {
+                        let written: String = self.text(*part).chars().filter(|c| !c.is_whitespace()).collect();
+                        let bare = written.trim_start_matches('@').trim_end_matches("()");
+                        matches!(part.kind(), "marker_annotation" | "annotation") && matches!(bare, "Override" | "java.lang.Override")
+                    })
                 });
                 let strings = || node.field("parameters").is_some_and(|parameters| self.takes_string_array(parameters));
                 let entry = named == "main"
@@ -1151,18 +1174,19 @@ impl<'a, 't> Builder<'a, 't> {
         }
     }
 
-    /// A method with that name and parameter count exists in a supertype of the class around the declaration.
-    fn overrides(&self, method: Node, name: &str, arity: usize) -> bool {
-        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else { return false };
-        let index = self.resolver.index;
-        let variables = index.get(&own).map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
-        let receiver = Type::Class(own.clone(), variables);
-        let written: Vec<(Option<Type>, Option<Type>)> = method
-            .field("parameters")
-            .map(kids)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter"))
+    /// The parameter types, type variables and their bounds a method declaration writes.
+    fn written_signature(&self, method: Node) -> super::overridden::Written {
+        let formals: Vec<Node> = method.field("parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| matches!(kid.kind(), "formal_parameter" | "spread_parameter")).collect();
+        let shapes = formals
+            .iter()
+            .map(|kid| {
+                let written = kid.field("type").or_else(|| kids(*kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator")));
+                written.map(|written| super::overridden::shape(self.text(written))).unwrap_or_default()
+            })
+            .collect();
+        let parameters = formals
+            .iter()
+            .copied()
             .map(|kid| {
                 if kid.kind() == "spread_parameter" {
                     let written = kids(kid).into_iter().find(|part| !matches!(part.kind(), "modifiers" | "variable_declarator"));
@@ -1176,17 +1200,40 @@ impl<'a, 't> Builder<'a, 't> {
                 }
             })
             .collect();
-        let own_variables: Vec<String> = method
-            .field("type_parameters")
+        let declared: Vec<Node> = method.field("type_parameters").map(kids).unwrap_or_default().into_iter().filter(|kid| kid.kind() == "type_parameter").collect();
+        let variables = declared
+            .iter()
+            .filter_map(|kid| kids(*kid).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
+            .map(|name| self.text(name).to_string())
+            .collect();
+        let bounds = declared.iter().map(|kid| self.resolver.bound(*kid)).collect();
+        super::overridden::Written { parameters, variables, bounds, shapes }
+    }
+
+    /// A method of a supertype of the class around the declaration has a signature this one is a subsignature of.
+    /// A method that fits only through erasure does not count when another method of the class has the same
+    /// signature as the inherited one, as PMD reads that name clash.
+    fn overrides(&self, method: Node, name: &str, arity: usize) -> bool {
+        use super::overridden::{Fit, fit};
+        let Some(own) = crate::java::types::scope::enclosing_type(self.file, self.resolver.scope, method) else { return false };
+        let index = self.resolver.index;
+        let info = index.get(&own);
+        let variables = info.map(|info| info.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()).unwrap_or_default();
+        let class_bounds: HashMap<String, Type> = info.map(|info| info.type_parameters.iter().cloned().collect()).unwrap_or_default();
+        let receiver = Type::Class(own.clone(), variables);
+        let written = self.written_signature(method);
+        let siblings: Vec<super::overridden::Written> = method
+            .up()
             .map(kids)
             .unwrap_or_default()
             .into_iter()
-            .filter(|kid| kid.kind() == "type_parameter")
-            .filter_map(|kid| kids(kid).into_iter().find(|part| matches!(part.kind(), "type_identifier" | "identifier")))
-            .map(|name| self.text(name).to_string())
+            .filter(|kid| kid.id() != method.id() && kid.kind() == "method_declaration")
+            .filter(|kid| kid.field("name").is_some_and(|named| self.text(named) == name))
+            .map(|kid| self.written_signature(kid))
+            .filter(|sibling| sibling.parameters.len() == arity)
             .collect();
-        let interface = index.get(&own).is_some_and(|info| info.is_interface);
-        let package = index.get(&own).map(|info| info.package.clone()).unwrap_or_default();
+        let interface = info.is_some_and(|info| info.is_interface);
+        let package = info.map(|info| info.package.clone()).unwrap_or_default();
         index
             .lineage(&own)
             .iter()
@@ -1196,20 +1243,18 @@ impl<'a, 't> Builder<'a, 't> {
                 let object = info.name == "java.lang.Object";
                 let map = index.member_map(&receiver, &info.name);
                 info.methods.iter().any(|known| {
-                    let renamed: HashMap<&str, &str> = if known.type_parameters.len() == own_variables.len() {
-                        known.type_parameters.iter().map(String::as_str).zip(own_variables.iter().map(String::as_str)).collect()
-                    } else {
-                        HashMap::new()
-                    };
-                    known.name == name
+                    let visible = known.name == name
                         && known.parameters.len() == arity
                         && !(known.package_private && info.package != package)
                         && !(interface && object && known.flags & crate::java::types::model::flag::PUBLIC == 0)
                         && !known.is_static
-                        && !known.is_private
-                        && known.generic_parameters.iter().zip(&known.parameters).zip(&written).all(|((theirs, erased), (ours, generic))| {
-                            super::overridden::same_parameter(&theirs.substitute(&map), erased, ours.as_ref(), generic.as_ref(), &renamed)
-                        })
+                        && !known.is_private;
+                    visible
+                        && match fit(&written, known, &map, &class_bounds) {
+                            Some(Fit::Same) => true,
+                            Some(Fit::Erased) => !siblings.iter().any(|sibling| fit(sibling, known, &map, &class_bounds) == Some(Fit::Same)),
+                            None => false,
+                        }
                 })
             })
     }
@@ -1679,11 +1724,15 @@ impl<'a, 't> Builder<'a, 't> {
                 let plain = written.split('.').all(|part| !part.is_empty() && !matches!(part, "this" | "super") && part.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$'));
                 let denied = self.denied.contains(&node.start_byte());
                 let receiver = if denied { None } else { self.resolver.receiver(node) };
-                let variable = !denied && self.resolver.is_variable(node, first);
-                if variable && self.resolver.binding(node, first).is_none() {
+                let bound = !denied && self.resolver.is_variable(node, first);
+                if bound && self.resolver.binding(node, first).is_none() {
                     self.tentative.push(node.start_byte());
                 }
+                let untyped = !bound && !denied && untyped_field(node, first, self.file);
+                let variable = bound || untyped;
+                let class_prefix = || (2..=written.split('.').count()).rev().find(|end| self.resolver.index.has(&written.split('.').take(*end).collect::<Vec<_>>().join(".")));
                 match receiver {
+                    _ if untyped => self.expr(parent, node),
                     Some(Receiver::Static(_)) => self.type_expression(parent, node),
                     Some(Receiver::Value(_)) => self.expr(parent, node),
                     None if variable => self.expr(parent, node),
@@ -1692,6 +1741,9 @@ impl<'a, 't> Builder<'a, 't> {
                         && (written.contains('.') || self.resolver.class_name(node, first).is_some()) =>
                     {
                         self.type_expression(parent, node)
+                    }
+                    None if plain && written.contains('.') && self.resolver.class_name(node, first).is_none() && class_prefix().is_some() => {
+                        if class_prefix() == Some(written.split('.').count()) { self.type_expression(parent, node) } else { self.expr(parent, node) }
                     }
                     None if plain && self.resolver.class_name(node, first).is_none() => self.ambiguous(parent, node, &written),
                     None => self.expr(parent, node),

@@ -5,6 +5,7 @@
 mod decoder;
 mod factories;
 mod parsers;
+pub mod saml;
 
 use super::Context;
 use super::idioms::compiled;

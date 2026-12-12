@@ -1,0 +1,1 @@
+async function run(lock) { const handle = await lock.lock(); handle.unlock(); }

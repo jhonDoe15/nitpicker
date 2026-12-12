@@ -1,0 +1,1 @@
+function f(source) { const re = /\b(?:case|default)\b/g; return re.exec(source); }

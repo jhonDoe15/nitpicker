@@ -1,0 +1,1 @@
+const { default: pLimit } = await import("p-limit"); const limit = pLimit(5); await Promise.all(urls.map((url) => limit(() => fetch(url))));

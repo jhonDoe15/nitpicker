@@ -1,0 +1,1 @@
+throw new Error(`unsupported version ${stdout.slice(0, 3)}`);

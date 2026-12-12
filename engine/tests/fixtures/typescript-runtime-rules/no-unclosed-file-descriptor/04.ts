@@ -1,0 +1,1 @@
+import fs from 'node:fs'; import { spawn } from 'node:child_process'; export function run(file) { const out = fs.openSync(file, 'a'); try { spawn('tool', [], { stdio: ['ignore', out, out] }); } finally { fs.closeSync(out); } }

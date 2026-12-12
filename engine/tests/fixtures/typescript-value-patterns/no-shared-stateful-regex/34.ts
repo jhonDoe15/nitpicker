@@ -1,0 +1,1 @@
+export class Router { readonly #route: RegExp; constructor() { this.#route = /^\/api\//g; } matches(path: string) { return this.#route.test(path); } }

@@ -1,4 +1,4 @@
-import { messageOf, parseJson, fieldOf } from '../../../../shared/values/readers.mts';
+import { messageOf, parseJson, fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import { firstProjectFile, readInside } from './typed/shared-views.mts';
 
 type SourceOption = { readonly option: string; readonly defaults: readonly string[] };
@@ -20,7 +20,7 @@ function optionValue(tokens: readonly string[], name: string): string | undefine
   if (index === -1) {
     return undefined;
   }
-  const token = tokens[index] ?? '';
+  const token = textOf(tokens[index]);
   return token.includes('=') ? token.slice(name.length + 1) : tokens[index + 1];
 }
 

@@ -1,0 +1,1 @@
+import { isMainThread } from "node:worker_threads"; import { readFileSync, writeFileSync } from "node:fs"; export async function run() { if (isMainThread) { readFileSync("a"); } }

@@ -21,6 +21,29 @@ pub fn tokens<'f>(context: &'f Context, node: Node) -> Vec<&'f str> {
     found
 }
 
+/// How many tokens `tokens` finds in a node, counted once for each node of the file, without recursion.
+fn token_count(context: &Context, node: Node) -> usize {
+    let counts = &context.token_counts;
+    let mut stack = vec![(node, false)];
+    while let Some((at, open)) = stack.pop() {
+        if counts.borrow().contains_key(&at.id()) {
+            continue;
+        }
+        let parts = crate::engine::source::children(at);
+        if parts.is_empty() {
+            let token = !at.kind().ends_with("comment") && at.start_byte() != at.end_byte();
+            counts.borrow_mut().insert(at.id(), usize::from(token));
+        } else if open {
+            let total = parts.iter().map(|part| counts.borrow()[&part.id()]).sum();
+            counts.borrow_mut().insert(at.id(), total);
+        } else {
+            stack.push((at, true));
+            stack.extend(parts.into_iter().map(|part| (part, false)));
+        }
+    }
+    counts.borrow()[&node.id()]
+}
+
 fn utf16_length(text: &str) -> usize {
     text.encode_utf16().count()
 }
@@ -88,6 +111,15 @@ pub fn duplicate_branches(context: &Context, node: Node) {
 }
 
 fn is_constant(context: &Context, node: Node) -> bool {
+    if let Some(&known) = context.constant_nodes.borrow().get(&node.id()) {
+        return known;
+    }
+    let constant = constant_now(context, node);
+    context.constant_nodes.borrow_mut().insert(node.id(), constant);
+    constant
+}
+
+fn constant_now(context: &Context, node: Node) -> bool {
     match node.kind() {
         "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal" | "decimal_floating_point_literal"
         | "hex_floating_point_literal" | "character_literal" | "string_literal" | "true" | "false" => true,
@@ -145,7 +177,7 @@ pub fn identity_binary_expression(context: &Context, node: Node) {
         "<<" | ">>" | ">>>" => None,
         _ => return,
     };
-    if tokens(context, left) != tokens(context, right) {
+    if token_count(context, left) != token_count(context, right) || tokens(context, left) != tokens(context, right) {
         return;
     }
     match operator {

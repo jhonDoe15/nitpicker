@@ -1,3 +1,4 @@
+import { CASE_LOOKUP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
 import { methodCalls, shortText, textOf } from '../token-calls/calls.mts';
 import type { TokenCall } from '../token-calls/calls.mts';
@@ -12,7 +13,6 @@ type Scope = {
   readonly key: Span;
 };
 
-export const CASE_LOOKUP_RULE = 'CaseMismatchedLookup';
 export const CASE_LOOKUP_EXCEPTION_RULE = `pmd/${CASE_LOOKUP_RULE}`;
 
 const LOWER = 'lower';

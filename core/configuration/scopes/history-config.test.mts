@@ -10,6 +10,9 @@ import { invocationArgs } from '../test-support/analyzer-access.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import { checkoutModuleUrl } from '../../../shared/paths/checkout-module.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const ENTRY = fileURLToPath(checkoutModuleUrl(new URL('../../bin.mjs', import.meta.url)));
 const PRESETS = ['typescript', 'javascript', 'java', 'kotlin', 'python'];

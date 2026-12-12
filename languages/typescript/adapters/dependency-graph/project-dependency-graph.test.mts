@@ -1,7 +1,8 @@
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Worker } from 'node:worker_threads';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SHARED_BUILD_DIRECTORY_ENVIRONMENT } from '../../../../core/tooling/build-once/build-once.mts';
 import { PACKAGE_ROOT } from '../../../../core/tooling/tool-resolution.mts';
 import { analyzeCoupling } from '../../preset/coupling/analyze.mts';
@@ -78,6 +79,43 @@ function requestFor(
   };
 }
 
+const CRUISE_IN_WORKER = `
+const { parentPort, workerData } = require('node:worker_threads');
+const gate = new Int32Array(workerData.gate);
+const arrive = () => {
+  Atomics.add(gate, 0, 1);
+  Atomics.notify(gate, 0);
+};
+import(workerData.module).catch((error) => {
+  arrive();
+  throw error;
+}).then(({ loadDependencyGraph }) => {
+  arrive();
+  while (Atomics.load(gate, 0) < workerData.count) Atomics.wait(gate, 0, Atomics.load(gate, 0));
+  const graph = loadDependencyGraph(workerData.request);
+  parentPort.postMessage(graph.modules.map((module) => module.source).sort());
+});
+`;
+
+function cruiseTogether(requests: readonly ReturnType<typeof requestFor>[]): Promise<unknown[]> {
+  const gate = new SharedArrayBuffer(4);
+  const module = new URL('project-dependency-graph.mts', import.meta.url).href;
+  return Promise.all(
+    requests.map(
+      (request) =>
+        new Promise<unknown>((resolve, reject) => {
+          const workerData = { module, gate, count: requests.length, request };
+          const worker = new Worker(CRUISE_IN_WORKER, { eval: true, workerData });
+          worker.once('message', resolve);
+          worker.once('error', reject);
+          worker.once('exit', (code) => {
+            reject(new Error(`cruise worker exited with ${String(code)}`));
+          });
+        }),
+    ),
+  );
+}
+
 function sources(graph: CruiseReport): string[] {
   return listOf(graph.modules)
     .map((module) => textOf(fieldOf(module, 'source')))
@@ -97,6 +135,24 @@ describe('loadDependencyGraph', () => {
       ),
     ).toEqual(['no-production-to-test']);
     expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
+  });
+
+  describe('with two cruises of one root in the same process', () => {
+    let root: string;
+    let graphs: unknown[];
+
+    beforeAll(async () => {
+      root = project();
+      graphs = await cruiseTogether([requestFor(root), requestFor(root, { patterns: ['src'] })]);
+    });
+
+    it('runs them at once', () => {
+      expect(graphs).toEqual([
+        ALL_SOURCES,
+        ['src/a.ts', 'src/b.ts', 'src/leaky.ts', 'test/fixture.ts'],
+      ]);
+      expect(readdirSync(root).filter((name) => name.startsWith('.nitpicker-'))).toEqual([]);
+    });
   });
 
   it('cruises once per side and serves every later request from the shared directory', () => {

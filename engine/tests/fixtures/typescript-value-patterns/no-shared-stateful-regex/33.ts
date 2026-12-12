@@ -1,0 +1,1 @@
+export class Router { static readonly ROUTE = /^\/api\//g; matches(path: string) { return Router.ROUTE.test(path); } }

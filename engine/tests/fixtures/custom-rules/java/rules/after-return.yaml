@@ -1,0 +1,6 @@
+id: after-return
+language: java
+message: unreachable
+match:
+  kind: ReturnStatement
+  follows: { kind: TryStatement, stopBy: neighbor }

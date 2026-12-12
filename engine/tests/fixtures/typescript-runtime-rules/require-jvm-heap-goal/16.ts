@@ -1,0 +1,1 @@
+import { spawn, spawnSync } from 'node:child_process'; for (const m of modules) spawn('java', [`-XX:MaxRAMPercentage=${share}`, '-cp', cp, main, m]);

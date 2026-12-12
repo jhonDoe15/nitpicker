@@ -5,6 +5,8 @@ on:
     branches: [main, integration]
     paths:
       - 'engine/**'
+      - 'docs/custom-rules/**'
+      - 'scripts/rule-plugins/**'
       - 'languages/typescript/adapters/typed-engine/**'
       - 'languages/typescript/preset/architecture/**'
       - 'languages/typescript/preset/coding-standards/**'
@@ -59,7 +61,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.1.0
@@ -73,8 +75,13 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts
+      # Shipped binaries use fat LTO with one codegen unit (engine-binaries.yml). Building every test binary that way
+      # runs several whole-crate compiles at once near the runner's memory limit, so tests skip cross-crate LTO.
       - run: cargo test --release --locked
         working-directory: engine
+        env:
+          CARGO_PROFILE_RELEASE_LTO: 'false'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       # The same tests the Node checks pass, with the checks answered by the engine built above.
       - name: Typed checks through the engine
         run: >-
@@ -95,3 +102,26 @@ jobs:
         run: npx vitest run --config vitest.config.mts shared/near-duplicates shared/rules/near-duplicates
         env:
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
+
+  # Rebuilds the committed WebAssembly rule plugins (the examples in docs/custom-rules/plugins and the
+  # engine's test fixtures) from their source, and fails when a rebuild differs from what is committed.
+  rule-plugins:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install TinyGo
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/tinygo.tar.gz" \
+            https://github.com/tinygo-org/tinygo/releases/download/v0.45.0/tinygo0.45.0.linux-amd64.tar.gz
+          echo "a8557e525b8b125b02ca52b6ece5ec3bd9bda8e6d9a04321a3b3a9c5c82bc8a8  $RUNNER_TEMP/tinygo.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/tinygo.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/tinygo/bin" >> "$GITHUB_PATH"
+      - run: rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+      - run: scripts/rule-plugins/rebuild.sh --check

@@ -16,6 +16,7 @@ import { toolErrorHelpLine } from '../../shared/messages/troubleshooting.mts';
 import { partialRunLines as partialLinesOf } from '../diff/reporting/partial-run/partial-run.mts';
 import { ruleReferenceLines as referenceLinesOf } from '../diff/reporting/text.mts';
 import { helpLinkedEntries } from '../diff/reporting/report-model.mts';
+import { noteSectionLines } from '../diff/reporting/format/notes.mts';
 import {
   CODE_QUALITY_REPORT_FILE_NAME as codeQualityFile,
   eachCodeQualityIssue,
@@ -78,6 +79,7 @@ export type SnapshotReport = {
   readonly summary: SnapshotSummary;
   readonly findings: readonly ReportFinding[];
   readonly toolErrors: readonly ReportFinding[];
+  readonly notes?: readonly ReportFinding[];
 };
 
 type SnapshotFile = ReportFile<SnapshotReport>;
@@ -168,6 +170,7 @@ function textReportLines(report: SnapshotReport, reference: ReferenceLinks): str
   if (help !== undefined) {
     lines.push(help);
   }
+  appendAll(lines, noteSectionLines(report.notes));
   return lines;
 }
 

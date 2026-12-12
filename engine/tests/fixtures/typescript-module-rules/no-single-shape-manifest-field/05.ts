@@ -1,0 +1,1 @@
+function f() { const pkg2 = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')); return pkg2.bundleDependencies.includes('a'); }

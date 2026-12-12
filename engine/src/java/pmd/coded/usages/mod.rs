@@ -5,7 +5,7 @@ mod patterns;
 mod reach;
 
 use super::ctx::Ctx;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Nodes a search for the `break`s of a loop does not enter, as PMD's find boundaries.
 const BOUNDARIES: &[&str] = &[
@@ -22,6 +22,7 @@ const BOUNDARIES: &[&str] = &[
 pub struct Usages {
     of: HashMap<u32, Vec<u32>>,
     declared: HashMap<u32, u32>,
+    lost: HashSet<u32>,
 }
 
 impl Usages {
@@ -53,6 +54,11 @@ impl Usages {
     /// The `VariableId` an access stands for, when it is declared in this file.
     pub fn declaration(&self, access: u32) -> Option<u32> {
         self.declared.get(&access).copied()
+    }
+
+    /// Whether a `FieldAccess` reads through a receiver PMD gives no type, so that it names no field at all.
+    pub fn untyped_receiver(&self, access: u32) -> bool {
+        self.lost.contains(&access)
     }
 }
 

@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); } assert.ok(x); return x.name; }

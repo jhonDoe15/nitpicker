@@ -119,7 +119,8 @@ pub fn exception_testing(context: &Context, node: Node) -> bool {
     if last && rule_call.is_some_and(|(call, _)| !call.method.is_static && call.receiver.name() == "org.junit.rules.ExpectedException") {
         return true;
     }
-    let tried = ancestors.iter().any(|at| matches!(at.kind(), "try_statement" | "try_with_resources_statement"));
+    let tried = ancestors.iter().any(|at| matches!(at.kind(), "try_statement" | "try_with_resources_statement"))
+        || super::lombok_wrapping::inside_sneaky(context, node);
     if tried && place.is_some_and(|place| fail_call(context, block.get(place + 1))) {
         return true;
     }

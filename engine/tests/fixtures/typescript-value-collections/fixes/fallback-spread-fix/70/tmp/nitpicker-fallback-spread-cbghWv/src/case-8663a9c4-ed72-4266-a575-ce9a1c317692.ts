@@ -1,0 +1,1 @@
+export {}; enum Mode { A, B } interface Opts { a?: number } class Box { v = 1; } declare const w: Window; export const r = { ...((w as any).Clerk || {}) };

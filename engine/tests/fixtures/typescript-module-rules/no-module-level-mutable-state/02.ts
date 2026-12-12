@@ -1,0 +1,1 @@
+export function f() { const cache = new Map(); cache.set(1, 2); return cache; }

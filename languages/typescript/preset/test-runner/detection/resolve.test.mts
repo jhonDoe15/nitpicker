@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectTestRunner, testRunnerFor } from '../detect-runner.mts';
+import { hasProjectFile } from './project-files.mts';
+import { testScriptCommands } from './test-scripts.mts';
 import { tempProjects } from '../../eslint-config/test-support/temp-projects.mts';
 
 const projectWith = tempProjects('nitpicker-runner-detection-');
@@ -242,5 +244,43 @@ describe('a detected test runner', () => {
     };
 
     expect(detect(files)).toEqual({ runner: 'node', evidence: '1 test file imports node:test' });
+  });
+});
+
+describe('project files and script references that lead nowhere', () => {
+  it('finds a file inside the project and nothing outside it', () => {
+    const root = projectWith({ 'a.txt': 'x' });
+
+    expect(hasProjectFile(root, 'a.txt')).toBe(true);
+    expect(hasProjectFile(root, 'b.txt')).toBe(false);
+    expect(hasProjectFile(root, '../a.txt')).toBe(false);
+  });
+
+  it.each<[string, string]>([
+    ['a bare npm', 'npm'],
+    ['an npm command that is not a script reference', 'npm install'],
+    ['an npm run without a script name', 'npm run'],
+    ['a bare pnpm', 'pnpm'],
+    ['a bun command that is not a run', 'bun lint'],
+  ])('follows no script from %s', (_name, command) => {
+    expect(testScriptCommands({ test: command, lint: 'vitest', install: 'jest' })).toEqual([
+      command,
+    ]);
+  });
+
+  it('follows the scripts that npm, pnpm and bun run name', () => {
+    expect(testScriptCommands({ test: 'npm test', unit: 'vitest' })).toEqual(['npm test']);
+    expect(testScriptCommands({ test: 'npm run unit', unit: 'vitest' })).toEqual([
+      'npm run unit',
+      'vitest',
+    ]);
+    expect(testScriptCommands({ test: 'pnpm unit', unit: 'vitest' })).toEqual([
+      'pnpm unit',
+      'vitest',
+    ]);
+    expect(testScriptCommands({ test: 'bun run unit', unit: 'vitest' })).toEqual([
+      'bun run unit',
+      'vitest',
+    ]);
   });
 });

@@ -1,22 +1,9 @@
-import { fixGo } from '../../languages/go/fix/go-fix.mts';
-import { fixJvm } from '../../languages/java/fix/jvm-fix.mts';
-import { fixPython } from '../../languages/python/fix/python-fix.mts';
-import type { NitpickerConfig } from '../../shared/values/config-types.mts';
-import { isPlainObject } from '../../shared/values/readers.mts';
 import type { FixOutcome, FixSettings } from './typed/fix-types.mts';
+import { languageEntry } from '../languages/language-table.mts';
 
-function pythonFixer(settings: FixSettings): FixOutcome {
-  const config: NitpickerConfig = isPlainObject(settings.config) ? settings.config : {};
-  return fixPython({
-    ...settings,
-    config,
-    headPolicy: isPlainObject(settings.headPolicy) ? settings.headPolicy : {},
-  });
+/** The fixer of a preset whose language core loads on demand; undefined for the others. */
+export function languageFixer(
+  preset: string | undefined,
+): ((settings: FixSettings) => FixOutcome) | undefined {
+  return languageEntry(preset)?.fix;
 }
-
-export const languageFixers = {
-  python: pythonFixer,
-  java: fixJvm,
-  kotlin: fixJvm,
-  go: fixGo,
-};

@@ -1,3 +1,7 @@
+import {
+  REVIEW_TOOL,
+  SPRING_UNUSED_CONTEXT_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { routeOf, summary } from '../test-support/facts.mts';
 import {
@@ -10,7 +14,7 @@ import {
   testMethod,
   type Loose,
 } from '../spring/spring-test-facts.mts';
-import { SPRING_UNUSED_CONTEXT_RULE, springContextFindings } from './spring-context.mts';
+import { springContextFindings } from './spring-context.mts';
 
 const IMPORT = {
   path: 'org.springframework.boot.test.context.SpringBootTest',
@@ -52,7 +56,7 @@ describe('unused Spring test context in Kotlin', () => {
     const findings = findingsOf(contextTest());
 
     expect(summary(findings)).toEqual([`${SPRING_UNUSED_CONTEXT_RULE} SampleTest 1`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(findings[0]?.allowedForm).toBe(
       'Make this @SpringBootTest a unit test that creates the class with its constructor, or use a slice such as @WebMvcTest for one layer; @SpringBootTest is for integration and component tests.',
     );

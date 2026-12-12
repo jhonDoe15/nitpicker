@@ -1,5 +1,6 @@
+import { MOCKED_SUBJECT_RULE, STATIC_MOCK_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
-import { MOCKED_SUBJECT_RULE, STATIC_MOCK_RULE, withProjectTypeMocks } from './project-mocks.mts';
+import { withProjectTypeMocks } from './project-mocks.mts';
 import { temporaryProjectMaker } from '../../__tests__/temporary-roots.mts';
 
 type MockAt = {

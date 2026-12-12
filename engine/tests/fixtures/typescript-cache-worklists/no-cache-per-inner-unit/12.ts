@@ -1,0 +1,1 @@
+export function f(it) { while (it.hasNext()) { const c = new ItemCache(it.next()); c.run(); } }

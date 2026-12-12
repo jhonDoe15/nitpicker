@@ -1,0 +1,1 @@
+const a = ["pending order"].includes(n.name); const b = ["pending order"].includes(m.name); const c = ["pending order"].includes(k.name);

@@ -42,6 +42,7 @@ export const DESIGN_RULE_LANGUAGES: Readonly<Record<string, LanguageColumns>> = 
       python: true,
       kotlin: true,
       go: GO_DESIGN_RULES.has(rule),
+      rust: false,
     },
   ]),
 );
@@ -80,21 +81,14 @@ const LIMITS: RuleKeys<typeof DESIGN_RULE_IDS> = {
     'report-only: 2 or more functions outside a class with behaviour that branch on the same 2 or more of its fields',
 };
 
-function isDesignKey(key: string): key is keyof typeof DESIGN_RULE_IDS {
-  return Object.hasOwn(DESIGN_RULE_IDS, key);
-}
-
 export function designRules(ids: RuleKeys<typeof DESIGN_RULE_IDS>): RuleEntry[] {
-  return Object.entries(LIMITS).flatMap(([key, limit]) =>
-    isDesignKey(key)
-      ? [
-          {
-            id: ids[key],
-            check: 'structure',
-            limit,
-            ...(FAILING_DESIGN_RULES.has(ids[key]) ? {} : { reportOnly: true as const }),
-          },
-        ]
-      : [],
-  );
+  return Object.entries(LIMITS).map(([key, limit]) => {
+    const id = String(Reflect.get(ids, key));
+    return {
+      id,
+      check: 'structure',
+      limit,
+      ...(FAILING_DESIGN_RULES.has(id) ? {} : { reportOnly: true as const }),
+    };
+  });
 }

@@ -3,6 +3,9 @@ import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { createBaseSetupResolver } from './base-setup.mts';
 import type { Analyzer } from '../../../shared/values/analyzers.mts';
 import { fieldOf, listOf } from '../../../shared/values/readers.mts';
+import { loadLanguages } from '../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 

@@ -1,0 +1,1 @@
+export const counters: Record<string, number> = {}; export function bump(k) { counters[k] = 1; }

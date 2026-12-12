@@ -1,0 +1,1 @@
+const part = line.split(" ", 2)[1];

@@ -1,4 +1,4 @@
-import { GO_LINT_TOOLS } from '../../../languages/go/adapters/configuration/go-config.mts';
+import { GO_LINT_TOOLS } from '../../../languages/go/catalog/go-config.mts';
 
 type Exemption = { readonly presets: readonly string[]; readonly reason: string };
 
@@ -6,6 +6,7 @@ const KOTLIN = 'kotlin';
 const PYTHON = 'python';
 const TYPESCRIPT = 'typescript';
 const JAVASCRIPT = 'javascript';
+const RUST = 'rust';
 
 const OWN_ANALYZER =
   "nitpicker's own analyzer: it has no tool config file of the project to read, so there is nothing to layer";
@@ -116,7 +117,7 @@ const PRECEDENCE_EXEMPT_TOOLS = new Map<string, Exemption>([
   [
     'structure',
     {
-      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go'],
+      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go', RUST],
       reason: OWN_ANALYZER,
     },
   ],
@@ -132,14 +133,14 @@ const PRECEDENCE_EXEMPT_TOOLS = new Map<string, Exemption>([
   [
     'repository-hygiene',
     {
-      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go'],
+      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go', RUST],
       reason: OWN_ANALYZER,
     },
   ],
   [
     'change-history',
     {
-      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go'],
+      presets: ['java', KOTLIN, PYTHON, TYPESCRIPT, JAVASCRIPT, 'go', RUST],
       reason: OWN_ANALYZER,
     },
   ],
@@ -215,6 +216,37 @@ const PRECEDENCE_EXEMPT_TOOLS = new Map<string, Exemption>([
       presets: [PYTHON],
       reason:
         'reads the console output of the test run, which has no config of its own; the run follows "tools.tests.precedence"',
+    },
+  ],
+  [
+    'rustfmt',
+    {
+      presets: [RUST],
+      reason:
+        "runs as the project's toolchain ships it and reads the project's own rustfmt.toml, so the project's settings always apply",
+    },
+  ],
+  [
+    'clippy',
+    {
+      presets: [RUST],
+      reason:
+        'runs with the preset\'s lint set on the command line; the project\'s clippy.toml settings (such as disallowed-methods) still apply, and an exception with a reason (the "clippy/<lint>" finding) is the route for code that is right',
+    },
+  ],
+  [
+    'rustc',
+    {
+      presets: [RUST],
+      reason:
+        'the compiler\'s own warnings from the same build as clippy; an exception with a reason (the "rustc/<lint>" finding) is the route for code that is right',
+    },
+  ],
+  [
+    'build',
+    {
+      presets: [RUST],
+      reason: 'the compile errors of the clippy build; code that does not compile has no setting',
     },
   ],
   ...GO_LINT_TOOLS.filter(

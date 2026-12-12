@@ -1,0 +1,1 @@
+async function f() { await using db = open(); items.forEach((item) => db.insert(item)); }

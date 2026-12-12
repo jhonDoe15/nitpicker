@@ -36,7 +36,7 @@ function strictCase([
   allowed = '',
   filename = 'src/fixture.ts',
 ]: string[]): FailureMessageCase {
-  return { name, config: strictSyntaxConfig, filename, banned, allowed };
+  return { name, config: strictSyntaxConfig(), filename, banned, allowed };
 }
 
 export const TYPED_CASE_ROOT = path.join(tmpdir(), 'nitpicker-typed-cases');

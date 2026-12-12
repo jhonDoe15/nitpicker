@@ -1,0 +1,7 @@
+id: missing-ref
+language: typescript
+message: m
+define:
+  call: { kind: CallExpression }
+match:
+  ref: cal

@@ -8,7 +8,7 @@ export const exceptionHintCases = [
   ['null type', 'export type Maybe = string | null;'],
 ].map(([name = '', banned = '']) => ({
   name: `${name} says when an exception fits`,
-  config: strictSyntaxConfig,
+  config: strictSyntaxConfig(),
   filename: 'src/main/ui/fixture.tsx',
   banned,
   allowed: 'An exception fits only when a framework or library requires it',

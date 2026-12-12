@@ -1,0 +1,164 @@
+[
+ [
+  "01.ts",
+  "nitpicker/untested-round-trip",
+  2,
+  14,
+  "encodeToken and decodeToken turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(decodeToken(encodeToken(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  25
+ ],
+ [
+  "01.ts",
+  "nitpicker/untested-round-trip",
+  6,
+  10,
+  "Order.toJson and Order.fromJson turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(Order.fromJson(value.toJson())).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  6,
+  18
+ ],
+ [
+  "03.ts",
+  "nitpicker/untested-round-trip",
+  2,
+  10,
+  "pack and unpack turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(unpack(pack(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  16
+ ],
+ [
+  "04.ts",
+  "nitpicker/untested-round-trip",
+  2,
+  14,
+  "encodeName and decodeName turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(decodeName(encodeName(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  24
+ ],
+ [
+  "05.ts",
+  "nitpicker/untested-round-trip",
+  1,
+  17,
+  "parseDate and formatDate turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(parseDate(formatDate(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  1,
+  27
+ ],
+ [
+  "05.ts",
+  "nitpicker/untested-round-trip",
+  2,
+  73,
+  "dumps and loads turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(loads(dumps(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  78
+ ],
+ [
+  "05.ts",
+  "nitpicker/untested-round-trip",
+  7,
+  3,
+  "Codec.format_URL_part and Codec.parse_url_part turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(value.format_URL_part().parse_url_part()).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  7,
+  17
+ ],
+ [
+  "05.ts",
+  "nitpicker/untested-round-trip",
+  14,
+  3,
+  "Codec.compress and Codec.decompress turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(value.compress().decompress()).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  14,
+  13
+ ],
+ [
+  "06.ts",
+  "nitpicker/untested-round-trip",
+  1,
+  47,
+  "Hidden.toJSON2 and Hidden.fromJSON2 turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(Hidden.fromJSON2(value.toJSON2())).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  1,
+  56
+ ],
+ [
+  "06.ts",
+  "nitpicker/untested-round-trip",
+  6,
+  17,
+  "escapeHtml2 and unescapeHtml2 turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(unescapeHtml2(escapeHtml2(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  6,
+  30
+ ],
+ [
+  "06.ts",
+  "nitpicker/untested-round-trip",
+  10,
+  12,
+  "marshalB and unmarshalB turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(unmarshalB(marshalB(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  10,
+  22
+ ],
+ [
+  "06.ts",
+  "nitpicker/untested-round-trip",
+  12,
+  17,
+  "toÜber and fromÜber turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(fromÜber(toÜber(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  12,
+  25
+ ],
+ [
+  "06.ts",
+  "nitpicker/untested-round-trip",
+  14,
+  17,
+  "to_string2 and from_string2 turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(from_string2(to_string2(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  14,
+  29
+ ],
+ [
+  "07.ts",
+  "nitpicker/untested-round-trip",
+  2,
+  17,
+  "decodeA and encodeA turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(decodeA(encodeA(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  24
+ ],
+ [
+  "07.ts",
+  "nitpicker/untested-round-trip",
+  6,
+  17,
+  "encode_d and decodeD turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(decodeD(encode_d(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  6,
+  24
+ ],
+ [
+  "07.ts",
+  "nitpicker/untested-round-trip",
+  8,
+  17,
+  "packABCValue and unpackABCValue turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(unpackABCValue(packABCValue(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  8,
+  31
+ ],
+ [
+  "08.js",
+  "nitpicker/untested-round-trip",
+  2,
+  17,
+  "encodeToken and decodeToken turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(decodeToken(encodeToken(value))).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  2,
+  28
+ ],
+ [
+  "08.js",
+  "nitpicker/untested-round-trip",
+  3,
+  53,
+  "Store.toWire and Store.fromWire turn values into each other, and no test runs one on the output of the other, so a field that one of them drops or garbles goes unnoticed. Add a test that calls both on the same value: expect(Store.toWire(value).fromWire()).toEqual(value), with values that need escaping or mapping (quotes, newlines, non-ASCII, empty and absent fields).",
+  3,
+  61
+ ]
+]

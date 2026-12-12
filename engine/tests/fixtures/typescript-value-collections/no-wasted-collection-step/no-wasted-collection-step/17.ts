@@ -1,0 +1,1 @@
+const merged = [...first, ...second];

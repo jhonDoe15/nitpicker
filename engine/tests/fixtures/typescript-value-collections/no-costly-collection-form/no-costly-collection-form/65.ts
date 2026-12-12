@@ -1,0 +1,1 @@
+const rows = load(); for (const e of events) { use(rows.findLast((r) => r.id == e.id)); }

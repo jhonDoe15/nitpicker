@@ -1,7 +1,11 @@
 //! Language-neutral core: a language plugs in a grammar, file rules and project passes.
 pub mod encoding;
 pub mod finding;
+pub mod guard;
+pub mod report;
+pub mod run_file;
 pub mod runner;
+pub mod settings;
 pub mod source;
 
 use finding::Finding;
@@ -17,6 +21,10 @@ pub trait FileRule: Sync + Send {
     }
     fn check_in(&self, file: &SourceFile, _project: &Project, out: &mut Vec<Finding>) {
         self.check(file, out);
+    }
+    /// Whether the rule runs, given the ids `--rules` names (none: every rule whose id does not start with `_`).
+    fn selected(&self, only: Option<&[String]>) -> bool {
+        only.map_or(!self.id().starts_with('_'), |ids| ids.iter().any(|id| id == self.id()))
     }
     /// Called once after every file was checked, for findings that hang on what other files hold.
     fn finish(&self, _project: &Project, _out: &mut Vec<Finding>) {}
@@ -39,6 +47,8 @@ pub struct Options {
     pub source: Option<u32>,
     /// javac ran Lombok over the sources: source classes have the members Lombok writes, and `val` infers a local's type.
     pub lombok: bool,
+    /// The Lombok version of the processor path (`--lombok-version`, the `Lombok-Version` line of the jar's manifest).
+    pub lombok_version: Option<String>,
     /// The build's class directories for the sources: with `lombok`, the members Lombok wrote are read from them.
     pub classes: Vec<std::path::PathBuf>,
     /// `--audit-calls`: class directories whose invoke instructions the `_CallAudit` rule compares with the methods the

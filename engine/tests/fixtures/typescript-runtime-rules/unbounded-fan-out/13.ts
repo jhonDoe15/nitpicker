@@ -1,0 +1,1 @@
+declare function load(url: string): Promise<string>; await Promise.all(urls.map((url) => load(url)));

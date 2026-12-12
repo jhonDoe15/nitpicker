@@ -1,3 +1,4 @@
+import { OBJECT_LISTING_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { frameAt } from '../max-value-sums/source/source-file.mts';
 import { enclosingOpeners } from '../nullable-returns/declarations.mts';
 import { methodCalls } from '../token-calls/calls.mts';
@@ -7,7 +8,6 @@ import type { MinedItem, MinedRule } from '../review-types.mts';
 
 type Table = { readonly markers: ReadonlySet<string> };
 
-export const OBJECT_LISTING_RULE = 'UnpagedListing';
 export const OBJECT_LISTING_EXCEPTION_RULE = `pmd/${OBJECT_LISTING_RULE}`;
 
 const STORES = {

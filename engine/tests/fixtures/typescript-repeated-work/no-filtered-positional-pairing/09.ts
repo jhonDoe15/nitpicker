@@ -1,0 +1,1 @@
+export function f(a: number[], b: number[]) { const kept = a.filter((x) => x > 0); return kept.map((x) => x * 2); }

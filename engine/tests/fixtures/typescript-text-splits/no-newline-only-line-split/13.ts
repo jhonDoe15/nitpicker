@@ -1,0 +1,1 @@
+export const lines = ["a", "b"].join("\n").split("\n");

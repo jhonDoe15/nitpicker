@@ -1,0 +1,1 @@
+function run(task) { const t0 = +new Date(); task(); const dt = Date.now() - t0; metrics.timing("task", dt); }

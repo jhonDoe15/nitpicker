@@ -1,0 +1,1 @@
+const handlers = load(); for (const event of events) { handlers.find((h) => h.message === event.type)?.run(event); }

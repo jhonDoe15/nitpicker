@@ -1,8 +1,8 @@
+import { KOTLIN_LISTED_RULES } from '../../../catalog/kotlin/rules/kotlin-rule-list.mts';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validateKotlinOptions } from '../kotlin-options.mts';
-import { KOTLIN_LISTED_RULES } from './kotlin-messages.mts';
+import { validateKotlinOptions } from '../../../catalog/kotlin/kotlin-exceptions.mts';
 import { applyKotlinRuleMessages, exceptionHint } from './test-support/kotlin-finding-views.mts';
 import type { RuleFinding } from './test-support/kotlin-finding-views.mts';
 

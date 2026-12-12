@@ -1,0 +1,1 @@
+function f() { using db = open(); void run(db); }

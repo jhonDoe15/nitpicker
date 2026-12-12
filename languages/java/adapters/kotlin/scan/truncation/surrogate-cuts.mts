@@ -1,9 +1,8 @@
+import { SURROGATE_SPLITTING_CUT } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { Ruled, Scanned } from '../typed/scan-shapes.mts';
 
-const CUT_RULE = 'SurrogateSplittingCut';
-
 const CUT_MESSAGES = {
-  [CUT_RULE]:
+  [SURROGATE_SPLITTING_CUT]:
     'Cut on code points or grapheme clusters, or step back over a high surrogate: `if ' +
     '(Character.isHighSurrogate(text[end - 1])) end--` before `substring(0, end)`, or ' +
     '`text.offsetByCodePoints(0, count)`. `take(n)` and `substring(0, n)` count UTF-16 chars, so a cut ' +
@@ -42,7 +41,7 @@ export function surrogateSplittingCuts(scanned: Scanned): Ruled[] {
     const window = code.slice(start, start + WINDOW).split(/\n\s*\n/)[0] ?? '';
     const cut = ASCII_NAME.test(name) ? undefined : cutAfter(window, name);
     return cut !== undefined && !FIRST_CHARACTERS.has(cut.end) && cut.end.includes(bound)
-      ? [{ rule: CUT_RULE, offset: start + cut.index }]
+      ? [{ rule: SURROGATE_SPLITTING_CUT, offset: start + cut.index }]
       : [];
   });
 }

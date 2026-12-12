@@ -1,0 +1,2 @@
+const outer = new Map();
+function build(model, variant, table) { const key = `${model}:${variant}`; let inner = outer.get(model); if (!inner) { inner = new Map(); outer.set(model, inner); } let m = inner.get(key); if (!m) { m = merge(model, variant, table); inner.set(key, m); } return m; }

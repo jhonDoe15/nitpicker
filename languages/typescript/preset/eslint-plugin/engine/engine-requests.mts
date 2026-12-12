@@ -1,6 +1,12 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 
+export {
+  ENGINE_REGEXP_RULES,
+  isRegexpRuleOnEngine,
+  regexpSettings,
+} from '../../eslint-config/regexp/regexp-engine.mts';
+
 type Asked = readonly (readonly [string, string])[] | undefined;
 
 export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
@@ -18,6 +24,52 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/prefer-user-event-setup',
 ]);
 
+export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
+  'react-x/no-leaked-conditional-rendering',
+]);
+
+export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
+  'nitpicker/bounded-container-teardown',
+  'nitpicker/container-pause-requires-finally-unpause',
+  'nitpicker/fake-timers-require-restore',
+  'nitpicker/hermetic-git-in-tests',
+  'nitpicker/no-accumulator-concat',
+  'nitpicker/no-comments',
+  'nitpicker/no-disabled-tls-verification',
+  'nitpicker/no-falsy-default',
+  'nitpicker/no-io-in-loop',
+  'nitpicker/no-lazy-relation-in-loop',
+  'nitpicker/no-orm-query-logging',
+  'nitpicker/no-raised-test-timeout',
+  'nitpicker/no-test-retry',
+  'nitpicker/no-unused-dom-environment',
+  'nitpicker/no-whole-rows-for-one-value',
+  'nitpicker/preserve-error-cause',
+  'nitpicker/require-readable-spacing',
+  'nitpicker/require-test-process-timeout',
+  'nitpicker/shorter-boolean-logic',
+  'nitpicker/simpler-boolean-logic',
+  'nitpicker/strict-boolean-expressions',
+  'nitpicker/structured-catch-logging',
+  'nitpicker/test-tsconfig-pins-lib-and-types',
+]);
+
+export const ENGINE_CORE_RULES: ReadonlySet<string> = new Set([
+  'no-octal',
+  'no-restricted-syntax',
+  'preserve-caught-error',
+]);
+
+const CORE_RULE_PREFIX = 'eslint/';
+
+export function fixesOnEngine(ruleId: string): boolean {
+  return ENGINE_FIX_RULES.has(ruleId);
+}
+
+export function isReactXRuleOnEngine(ruleId: string): boolean {
+  return ENGINE_REACT_X_RULES.has(ruleId);
+}
+
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
 }
@@ -30,11 +82,16 @@ function pluginRuleName(ruleId: string): string | undefined {
 }
 
 export function engineRuleName(ruleId: string): string {
-  return pluginRuleName(ruleId) ?? ruleId;
+  return (
+    pluginRuleName(ruleId) ?? (ENGINE_CORE_RULES.has(ruleId) ? CORE_RULE_PREFIX + ruleId : ruleId)
+  );
 }
 
 export function isTypedOnEngine(ruleId: string): boolean {
-  return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types';
+  return (
+    isReactXRuleOnEngine(ruleId) ||
+    ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
+  );
 }
 
 function optionsOf(setting: unknown): readonly unknown[] {
@@ -46,9 +103,13 @@ function factsOf(ruleId: string): FileFacts | undefined {
 }
 
 export function runsOnEngine([ruleId, setting]: readonly [string, unknown]): boolean {
+  const options = optionsOf(setting);
+  const supports = ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.supports;
   return (
-    pluginRuleName(ruleId) !== undefined &&
-    (optionsOf(setting).length === 0 || factsOf(ruleId) !== undefined)
+    ENGINE_CORE_RULES.has(ruleId) ||
+    (pluginRuleName(ruleId) !== undefined &&
+      (options.length === 0 || factsOf(ruleId) !== undefined) &&
+      (supports === undefined || supports(options)))
   );
 }
 
@@ -59,8 +120,31 @@ type SettingsRequest = {
   readonly project: FactProject;
 };
 
+function sharesFacts(ruleId: string): boolean {
+  return ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.sharedFacts === true;
+}
+
+function coreSettings(
+  rules: Readonly<Record<string, unknown>>,
+  chosen: ReadonlySet<string>,
+): string[] {
+  return Object.entries(rules)
+    .filter(([ruleId]) => ENGINE_CORE_RULES.has(ruleId) && chosen.has(ruleId))
+    .map(
+      ([ruleId, setting]) =>
+        `${engineRuleName(ruleId)}.options=${JSON.stringify(optionsOf(setting))}`,
+    );
+}
+
 export function engineSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
-  return Object.entries(rules).flatMap(([ruleId, setting]) => {
+  return [...coreSettings(rules, chosen), ...pluginSettings({ rules, filename, chosen, project })];
+}
+
+function pluginSettings({ rules, filename, chosen, project }: SettingsRequest): string[] {
+  const shared = [...chosen]
+    .filter((ruleId) => !Object.hasOwn(rules, ruleId) && sharesFacts(ruleId))
+    .map((ruleId): [string, unknown] => [ruleId, 'error']);
+  return [...Object.entries(rules), ...shared].flatMap(([ruleId, setting]) => {
     const facts = chosen.has(ruleId) ? factsOf(ruleId) : undefined;
     const name = pluginRuleName(ruleId);
     return facts === undefined || name === undefined

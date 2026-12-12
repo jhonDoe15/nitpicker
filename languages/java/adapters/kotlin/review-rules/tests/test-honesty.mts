@@ -1,48 +1,21 @@
+import { PER_TEST_START_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { integrationTestFiles } from '../../../../messages/isolation/unit-tests.mts';
 import { compareText as untypedCompareText } from '../../../../../../shared/paths/path-order.mts';
 import { lineOf } from '../../scan/kotlin-source.mts';
 import { kotlinFiles } from '../../rules/kotlin-suppressions.mts';
 import type { FindingFactory, ReviewFinding } from '../typed/review-finding-types.mts';
 import { coroutineReports } from './coroutines/coroutine-reports.mts';
-import { ESCAPING_RULE } from './coroutines/escapes/escaping-launches.mts';
 import { discoverSuites, scanTestFile } from './discovery/test-units.mts';
-import { GLOBAL_STATE_RULE, globalStateReports } from './global-state/global-state.mts';
-import { CONTROL_FLOW_RULE } from './honesty/flow/assertion-flow.mts';
-import { DROPPED_RULE } from './honesty/dropped/dropped-callbacks.mts';
-import { MESSAGE_RULE } from './honesty/dropped/message-after-assertion.mts';
-import { FOCUSED_RULE } from './honesty/focused-tests.mts';
+import { globalStateReports } from './global-state/global-state.mts';
 import { honestyReports } from './honesty/honesty-reports.mts';
-import { RETRY_RULE } from './honesty/retries/retry-tests.mts';
-import { DISABLED_RULE } from './honesty/skipped-tests.mts';
-import { ISOLATION_RULES, isolationReports } from './isolation/isolation.mts';
-import { FLOAT_EQUALITY_RULE, floatEqualityReports } from './floats/float-equality.mts';
-import { WEAK_RULE } from './honesty/weak/weak-reports.mts';
+import { isolationReports } from './isolation/isolation.mts';
+import { floatEqualityReports } from './floats/float-equality.mts';
 import { projectFlags } from './project-flags.mts';
-import {
-  PER_TEST_START_MESSAGE,
-  PER_TEST_START_RULE,
-  perTestStarts,
-} from './setup/per-test-starts.mts';
-import { SHARED_STATE_RULE, sharedStateReports } from './shared-state/shared-state.mts';
+import { PER_TEST_START_MESSAGE, perTestStarts } from './setup/per-test-starts.mts';
+import { sharedStateReports } from './shared-state/shared-state.mts';
 import type { TestScanned } from './typed/discovery-types.mts';
 import type { ProjectFlags, Report, ScannedFile } from './typed/report-types.mts';
 import { readText } from './typed/read-text.mts';
-
-export const HONESTY_RULES = [
-  DISABLED_RULE,
-  FOCUSED_RULE,
-  RETRY_RULE,
-  PER_TEST_START_RULE,
-  CONTROL_FLOW_RULE,
-  ESCAPING_RULE,
-  FLOAT_EQUALITY_RULE,
-  WEAK_RULE,
-  DROPPED_RULE,
-  MESSAGE_RULE,
-  GLOBAL_STATE_RULE,
-  ...ISOLATION_RULES,
-  SHARED_STATE_RULE,
-];
 
 const CONTEXT_MARKERS = new RegExp(
   [

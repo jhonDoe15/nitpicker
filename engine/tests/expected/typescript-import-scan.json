@@ -1,0 +1,258 @@
+{
+ "imports": {
+  "imports": [
+   "a",
+   "b",
+   "e",
+   "side",
+   "./f",
+   "./g"
+  ],
+  "reexports": true
+ },
+ "type-imports": {
+  "imports": [
+   "ta",
+   "tb",
+   "tc",
+   "td",
+   "te",
+   "tf",
+   "tg"
+  ],
+  "reexports": false
+ },
+ "require-forms": {
+  "imports": [
+   "ra",
+   "rb",
+   "rc",
+   "rd",
+   "re",
+   "re"
+  ],
+  "reexports": false
+ },
+ "dynamic": {
+  "imports": [
+   "da",
+   "db",
+   "dc",
+   "maybe",
+   "db"
+  ],
+  "reexports": false
+ },
+ "templates": {
+  "imports": [
+   "ta",
+   "after",
+   "x",
+   "prefix/",
+   "pre"
+  ],
+  "reexports": false
+ },
+ "ambient-script": {
+  "imports": [
+   "inside",
+   "nested"
+  ],
+  "reexports": false
+ },
+ "ambient-module": {
+  "imports": [
+   "x",
+   "inner",
+   "am2"
+  ],
+  "reexports": true
+ },
+ "amd": {
+  "imports": [
+   "da",
+   "db",
+   "dc",
+   "dd"
+  ],
+  "reexports": false
+ },
+ "regex-quotes": {
+  "imports": [
+   "after-regex"
+  ],
+  "reexports": false
+ },
+ "jsx-text": {
+  "imports": [
+   "after-jsx"
+  ],
+  "reexports": false
+ },
+ "escapes": {
+  "imports": [
+   "abc\n\u0000A8",
+   "ab",
+   "escaped-keyword",
+   "😀"
+  ],
+  "reexports": false
+ },
+ "numbers": {
+  "imports": [
+   "n1",
+   "n2",
+   "n3"
+  ],
+  "reexports": false
+ },
+ "shebang": {
+  "imports": [
+   "after-shebang"
+  ],
+  "reexports": false
+ },
+ "conflict": {
+  "imports": [
+   "ours",
+   "after"
+  ],
+  "reexports": false
+ },
+ "private-and-decorators": {
+  "imports": [
+   "pa"
+  ],
+  "reexports": false
+ },
+ "replacement-character": {
+  "imports": [
+   "before"
+  ],
+  "reexports": false
+ },
+ "bom": {
+  "imports": [
+   "bom"
+  ],
+  "reexports": true
+ },
+ "comments": {
+  "imports": [
+   "real"
+  ],
+  "reexports": false
+ },
+ "unterminated": {
+  "imports": [
+   "open",
+   "next"
+  ],
+  "reexports": false
+ },
+ "keywords-as-names": {
+  "imports": [
+   "k1",
+   "k2",
+   "k3",
+   "k4"
+  ],
+  "reexports": false
+ },
+ "export-default": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-default-newline": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-default-eof": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-default-call": {
+  "imports": [],
+  "reexports": false
+ },
+ "export-default-function": {
+  "imports": [],
+  "reexports": false
+ },
+ "export-equals": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-equals-space": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-brace": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-star": {
+  "imports": [
+   "x"
+  ],
+  "reexports": true
+ },
+ "exports-object": {
+  "imports": [],
+  "reexports": false
+ },
+ "export-default-crlf": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-default-semicolon-later": {
+  "imports": [],
+  "reexports": true
+ },
+ "export-default-unicode-space": {
+  "imports": [],
+  "reexports": true
+ },
+ "template-load-in-comment": {
+  "imports": [
+   "commented/",
+   "string-"
+  ],
+  "reexports": false
+ },
+ "template-load-dollar": {
+  "imports": [
+   "a$b",
+   "\n  multi\nline",
+   "a",
+   "\n  multi\nline"
+  ],
+  "reexports": false
+ },
+ "nested-braces": {
+  "imports": [
+   "inner",
+   "not-top"
+  ],
+  "reexports": true
+ },
+ "unicode-identifiers": {
+  "imports": [
+   "u1",
+   "u2"
+  ],
+  "reexports": false
+ },
+ "type-lookahead": {
+  "imports": [
+   "tl1",
+   "tl2",
+   "tl3"
+  ],
+  "reexports": false
+ },
+ "empty": {
+  "imports": [],
+  "reexports": false
+ }
+}

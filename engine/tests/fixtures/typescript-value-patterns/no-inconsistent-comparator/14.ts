@@ -1,0 +1,1 @@
+rows.sort((a, b) => (a.v == null ? 1 : b.v == null ? -1 : a.v - b.v) * direction);

@@ -1,0 +1,1 @@
+import { Router } from "express"; import { readFileSync } from "node:fs"; const router = Router(); router.use((req, res) => res.send(readFileSync("a")));

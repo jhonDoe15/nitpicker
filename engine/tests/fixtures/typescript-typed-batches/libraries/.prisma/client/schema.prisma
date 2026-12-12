@@ -1,0 +1,25 @@
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id Int @id @default(autoincrement())
+  email String @unique // the login
+  name String
+  teamId Int
+  team Team @relation(fields: [teamId], references: [id])
+}
+model Team {
+  id String @id
+  name String
+  users User[]
+}
+model Doc {
+  id String @id @db.Uuid
+  title String
+}
+model Tag {
+  id Int @id
+  name String
+  userId Int
+}

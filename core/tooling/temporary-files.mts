@@ -4,9 +4,7 @@ import { constants as nodeConstants, tmpdir } from 'node:os';
 type Tracked = string | (() => void);
 
 const trackedPaths = new Set();
-const handledSignals: readonly string[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-const osConstants: { readonly signals: Readonly<Record<string, number | undefined>> } =
-  nodeConstants;
+const handledSignals: readonly NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const handlerState = { installed: false };
 
 export function realTemporaryDirectory(): string {
@@ -55,7 +53,7 @@ function installHandlers(): void {
     process.on(signal, () => {
       removeTrackedTemporaryPaths();
       if (process.listenerCount(signal) === 1) {
-        process.exit(128 + (osConstants.signals[signal] ?? 0));
+        process.exit(128 + nodeConstants.signals[signal]);
       }
     });
   }

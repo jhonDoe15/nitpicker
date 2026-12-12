@@ -1,38 +1,31 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { eslintChecks } from '../preset/quality-checks.mts';
-import {
-  PROJECT_LAYER_VARIABLE,
-  projectLayerValue,
-} from '../adapters/lint-engine/project-layer.mts';
 import { layoutTransformFor } from '../preset/tool-configs.mts';
-import type { ToolSettings } from '../preset/typed/head-policy-types.mts';
 import { PACKAGE_ROOT } from '../../../core/tooling/tool-resolution.mts';
-import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
-import type { FixFile, FixSettings, FixStep } from '../../../core/fix/typed/fix-types.mts';
-import { linkPolicyFile, resolveTool, type LinkedPolicyFile } from '../adapters/typed/tooling.mts';
+import type { FixFile, FixStep } from '../../../core/fix/typed/fix-types.mts';
+import {
+  linkPolicyFile,
+  type LinkedPolicyFile,
+  trackTemporaryPath,
+  untrackTemporaryPath,
+} from '../adapters/typed/tooling.mts';
 import { selectedEslintRules } from './selection/selected-fixes.mts';
 import { newPassBudget, TOOL, writeOutputs, type Reported } from './selection/write-planned.mts';
-import { reportedFilesOf, type ReportedFile } from './typed/eslint-report.mts';
+import { type FixLoop, LOOP_PASSES, loopedFile, type LoopStep } from './eslint-loop/fix-loop.mts';
 import {
-  containedPath,
+  eslintPolicy,
+  type EslintSettings,
+  lintPass,
+  type LintPass,
+} from './eslint-loop/eslint-run.mts';
+import {
   fixerError,
   formatNotes,
   readBytes,
-  runFixCommand,
+  type Bytes,
 } from '../../../core/fix/typed/views/fix-views.mts';
-import type { Layout } from './typed/fix-views.mts';
 
-const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;
-
-type EslintSettings = Pick<
-  FixSettings,
-  'projectRoot' | 'executeFixCommand' | 'selectedRules' | 'writer'
-> & {
-  readonly policyEnvironment: NodeJS.ProcessEnv;
-  readonly eslintSettings: ToolSettings | undefined;
-  readonly layout: Layout;
-};
 type Attempt = {
   readonly linked: LinkedPolicyFile | undefined;
   readonly failure?: unknown;
@@ -53,108 +46,7 @@ type Totals = {
 };
 type PassOutcome = Record<Exclude<keyof Totals, 'capped'>, readonly string[]>;
 
-function eslintCheck(name: string) {
-  const found = eslintChecks.find((check) => check.name === name);
-  if (found === undefined) {
-    throw new Error(`The ${name} check is not defined`);
-  }
-  return found;
-}
-
-const eslintPolicy = eslintCheck('eslint-lint');
-const loggingPolicy = eslintCheck('eslint-logging');
-
 const MAX_PASSES = 10;
-
-const EXTRA_POLICY_VARIABLE = 'NITPICKER_DIFF_ESLINT_EXTRA_POLICY_CONFIG';
-
-const REPORT_EXCERPT_LENGTH = 200;
-
-function runEslint(settings: EslintSettings, files: readonly FixFile[], linked: LinkedPolicyFile) {
-  const { projectRoot, policyEnvironment, executeFixCommand } = settings;
-  const { binPath } = resolveTool('eslint', { bin: 'bin/eslint.js' });
-  if (binPath === undefined) {
-    throw new Error('eslint is not installed');
-  }
-  return runFixCommand({
-    operation: 'eslint-fix',
-    command: process.execPath,
-    args: [
-      binPath,
-      '--config',
-      checkoutModulePath(
-        path.join(PACKAGE_ROOT, 'languages/typescript/adapters/eslint-wrapper.config.mjs'),
-      ),
-      ...(settings.selectedRules.length === 0 ? ['--fix-dry-run'] : []),
-      '--format',
-      'json',
-      '--no-warn-ignored',
-      '--',
-      ...files.map(({ path: name }) => `./${name}`),
-    ],
-    cwd: projectRoot,
-    acceptedStatuses: [0, 1],
-    environment: {
-      ...policyEnvironment,
-      NITPICKER_DIFF_ESLINT_POLICY_CONFIG: checkoutModulePath(
-        path.join(PACKAGE_ROOT, eslintPolicy.configRelativePath),
-      ),
-      NITPICKER_DIFF_ESLINT_PROJECT_ROOT: projectRoot,
-      NITPICKER_DIFF_ESLINT_PROJECT_CONFIG: linked.targetPath,
-      [EXTRA_POLICY_VARIABLE]: checkoutModulePath(
-        path.join(PACKAGE_ROOT, loggingPolicy.configRelativePath),
-      ),
-      [PROJECT_LAYER_VARIABLE]: projectLayerValue(settings.eslintSettings, {
-        liveProjectRoot: projectRoot,
-        addsRules: true,
-      }),
-    },
-    input: undefined,
-    executeFixCommand,
-  });
-}
-
-function namesByPath(projectRoot: string, files: readonly FixFile[]): Map<string, string> {
-  return new Map(
-    files.flatMap(({ path: name }) => {
-      const full = containedPath(projectRoot, name);
-      return existsSync(full)
-        ? [
-            [full, name],
-            [realpathSync(full), name],
-          ]
-        : [[full, name]];
-    }),
-  );
-}
-
-function parseReport(stdout: string): readonly unknown[] {
-  let results: unknown;
-  try {
-    results = JSON.parse(stdout);
-  } catch (error) {
-    throw new Error('ESLint returned invalid JSON', { cause: error });
-  }
-  if (!Array.isArray(results)) {
-    throw new Error(
-      `ESLint returned an unexpected report: ${stdout.slice(0, REPORT_EXCERPT_LENGTH)}`,
-    );
-  }
-  return results;
-}
-
-function reportedFiles(projectRoot: string, files: readonly FixFile[], stdout: string): Reported[] {
-  const names = namesByPath(projectRoot, files);
-  return reportedFilesOf(parseReport(stdout)).map(
-    ({ filePath, output, messages }: ReportedFile) => {
-      const name = names.get(filePath);
-      if (name === undefined) {
-        throw new Error(`ESLint reported a file it was not given: ${filePath}`);
-      }
-      return { name, output, messages, fatal: messages.some(({ fatal }) => fatal === true) };
-    },
-  );
-}
 
 function newTotals(): Totals {
   return {
@@ -181,32 +73,74 @@ function addPass(totals: Totals, pass: PassOutcome) {
   }
 }
 
-type PassRun = {
+type PassFiles = {
   readonly files: readonly FixFile[];
-  readonly linked: LinkedPolicyFile;
-  readonly totals: Totals;
+  readonly before: Bytes;
+  readonly outcome: { readonly rewritten: readonly string[] };
+  readonly steps: ReadonlyMap<string, LoopStep>;
 };
 
-function runPasses(settings: EslintSettings, { files: firstFiles, linked, totals }: PassRun) {
-  const { projectRoot } = settings;
-  const passes = settings.selectedRules.length === 0 ? 1 : MAX_PASSES;
-  const budget = newPassBudget();
-  let files = firstFiles;
-  const numbers = Array.from({ length: passes }, (_, index) => index + 1);
-  for (const pass of numbers) {
+type PassRun = LintPass & { readonly totals: Totals };
+
+function nextFiles(settings: EslintSettings, run: PassFiles): readonly FixFile[] {
+  const written = new Set(run.outcome.rewritten);
+  if (settings.selectedRules.length > 0) {
+    return run.files.filter(({ path: name }) => written.has(name));
+  }
+  return run.files.filter(({ path: name }) => {
+    const step = run.steps.get(name);
+    const kept = step?.output === run.before.get(name)?.toString('utf8') || written.has(name);
+    return step?.again === true && kept;
+  });
+}
+
+function looped(loops: Map<string, FixLoop>, before: Bytes, file: Reported) {
+  const result = loopedFile(loops.get(file.name), before.get(file.name), file);
+  loops.set(file.name, result.step.loop);
+  return result;
+}
+
+type PassState = {
+  readonly run: PassRun;
+  readonly selected: boolean;
+  readonly budget: ReturnType<typeof newPassBudget>;
+  readonly loops: Map<string, FixLoop>;
+};
+
+function lintedPass(
+  settings: EslintSettings,
+  state: PassState,
+  files: readonly FixFile[],
+): readonly FixFile[] {
+  const before = readBytes(settings.projectRoot, files);
+  const linted = lintPass(settings, { ...state.run, files });
+  const results = linted.map((file) =>
+    state.selected ? { reported: file } : looped(state.loops, before, file),
+  );
+  const reported = results.map((result) => result.reported);
+  const outcome = writeOutputs(settings, { before, reported, budget: state.budget });
+  addPass(state.run.totals, {
+    ...outcome,
+    unformattable: reported.filter(({ fatal }) => fatal).map(({ name }) => name),
+  });
+  const steps = new Map(
+    results.flatMap((result) => ('step' in result ? [[result.reported.name, result.step]] : [])),
+  );
+  return nextFiles(settings, { files, before, outcome, steps });
+}
+
+function runPasses(settings: EslintSettings, run: PassRun) {
+  const { totals } = run;
+  const selected = settings.selectedRules.length > 0;
+  const passes = selected ? MAX_PASSES : LOOP_PASSES;
+  const state = { run, selected, budget: newPassBudget(), loops: new Map<string, FixLoop>() };
+  let files = run.files;
+  for (const pass of Array.from({ length: passes }, (_, index) => index + 1)) {
     if (files.length === 0) {
       return;
     }
-    const before = readBytes(projectRoot, files);
-    const reported = reportedFiles(projectRoot, files, runEslint(settings, files, linked).stdout);
-    const outcome = writeOutputs(settings, { before, reported, budget });
-    addPass(totals, {
-      ...outcome,
-      unformattable: reported.filter(({ fatal }) => fatal).map(({ name }) => name),
-    });
-    const written = new Set(outcome.rewritten);
-    files = files.filter(({ path: name }) => written.has(name));
-    totals.capped = passes > 1 && pass === passes && files.length > 0;
+    files = lintedPass(settings, state, files);
+    totals.capped = selected && pass === passes && files.length > 0;
   }
 }
 
@@ -215,6 +149,7 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
   const totals = newTotals();
   let linked: LinkedPolicyFile | undefined;
   let failure: unknown;
+  const worker = trackTemporaryPath(mkdtempSync(path.join(tmpdir(), 'nitpicker-eslint-fix-')));
   try {
     const [policyFile] = eslintPolicy.policyFiles;
     if (policyFile === undefined) {
@@ -225,9 +160,12 @@ function attemptEslintFix(settings: EslintSettings, files: readonly FixFile[]): 
       path.join(projectRoot, '.nitpicker-fix-tsconfig.json'),
       layoutTransformFor(policyFile, layout),
     );
-    runPasses(settings, { files, linked, totals });
+    runPasses(settings, { files, linked, totals, workerDirectory: worker });
   } catch (error) {
     failure = error;
+  } finally {
+    rmSync(worker, { recursive: true, force: true });
+    untrackTemporaryPath(worker);
   }
   return {
     linked,

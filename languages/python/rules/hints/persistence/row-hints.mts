@@ -1,4 +1,9 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  IN_MEMORY_UPDATE,
+  ROW_FOR_ONE_COLUMN,
+  ROW_FOR_EXISTENCE,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const DJANGO = 'django';
@@ -31,7 +36,7 @@ function quoted(fields: string): string {
 export const ROW_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['in-memory-update'],
+    rules: [IN_MEMORY_UPDATE],
     describe: (subject) => {
       const [model = MODEL, fields = ''] = subject.split('|');
       return `\`${model}\` rows are loaded only to set ${quoted(fields)} to the same value on each and save them back, which one update statement does without loading the rows`;
@@ -65,7 +70,7 @@ const SMALL_TABLE =
 export const NARROW_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['row-for-one-column'],
+    rules: [ROW_FOR_ONE_COLUMN],
     describe: (subject) => {
       const [model = MODEL, field = '<column>'] = subject.split('|');
       return `\`${model}\` rows are loaded whole only to read \`${field}\` from each, when the query can return just that column`;
@@ -75,7 +80,7 @@ export const NARROW_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['row-for-existence'],
+    rules: [ROW_FOR_EXISTENCE],
     describe: (subject) => {
       const [model = MODEL, shape] = subject.split('|');
       return `\`${model}\` rows are ${entry(EXISTENCE_WORK, shape, 'first')}, when an existence query answers it`;

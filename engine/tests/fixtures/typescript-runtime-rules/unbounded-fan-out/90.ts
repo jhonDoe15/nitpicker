@@ -1,0 +1,1 @@
+async function load(url) { const response = await fetch(url); return response.json(); } await Promise.all(urls.map((url) => load(url)));

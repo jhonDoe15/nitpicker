@@ -1,0 +1,1 @@
+const dir = join(base, `pwa-${Date.now()}`);

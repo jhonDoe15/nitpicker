@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { OxlintPlan, PlanGroup } from './oxlint-shapes.mts';
+import {
+  diagnosticsOf,
+  lintResultsOf,
+  planOf,
+  type OxlintPlan,
+  type PlanGroup,
+} from './oxlint-shapes.mts';
 import { residualRules, typedGroups } from './typed-groups.mts';
 
 const group = (rules: readonly string[], programRules?: readonly string[]): PlanGroup => ({
@@ -65,5 +71,29 @@ describe('plan groups whose typed rules go to the engine', () => {
   it('takes every group with a ported rule when always, and none when off', () => {
     expect(typedGroups(typedPlan, 'always', ported)).toEqual([retired, partial]);
     expect(typedGroups(typedPlan, 'off', ported)).toEqual([]);
+  });
+});
+
+describe('the shapes of what the engines report', () => {
+  it('refuses a report that is not a lint plan', () => {
+    expect(() => planOf({ groups: [] })).toThrow('oxlint planning did not report a lint plan');
+  });
+
+  it('refuses a report without diagnostics', () => {
+    expect(() => diagnosticsOf({ diagnostics: [{ filename: 'a.ts' }] })).toThrow(
+      'oxlint did not report its diagnostics',
+    );
+    expect(diagnosticsOf({ diagnostics: [{ filename: 'a.ts', message: 'm' }] })).toEqual([
+      { filename: 'a.ts', message: 'm' },
+    ]);
+  });
+
+  it('refuses lint results that lack a file path or messages', () => {
+    expect(() => lintResultsOf([{ filePath: 'a.ts' }])).toThrow(
+      'ESLint did not report lint results',
+    );
+    expect(lintResultsOf([{ filePath: 'a.ts', messages: [] }])).toEqual([
+      { filePath: 'a.ts', messages: [] },
+    ]);
   });
 });

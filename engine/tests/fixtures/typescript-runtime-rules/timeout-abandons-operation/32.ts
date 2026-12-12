@@ -1,0 +1,1 @@
+import { setTimeout as delay } from "node:timers/promises"; export const run = (signal) => Promise.race([sendPayment({ signal }), delay(10)]);

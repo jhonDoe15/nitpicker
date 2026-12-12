@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTemporaryProjects } from '../../test-support/temporary-projects.mts';
 import { typescriptIgnoredNotices as typescriptNotices } from '../ignored-notices.mts';
@@ -12,6 +13,7 @@ import {
   diagnostics,
   json,
 } from '../test-support/solution-fixtures.mts';
+import { coveringAncestorTsconfig } from './ancestor-tsconfig.mts';
 import { extendedProjectTsconfig } from './typescript-project-options.mts';
 
 const { projectWith } = useTemporaryProjects('nitpicker-ts-solution-', { resolveSymlinks: true });
@@ -260,6 +262,19 @@ describe('the note about a resolved solution tsconfig', () => {
     ]);
   });
 
+  it('merges no types when a covering config leaves them unset', () => {
+    const root = withSources({
+      'tsconfig.json': refs('tsconfig.build.json', 'tsconfig.spec.json', 'tsconfig.other.json'),
+      'tsconfig.build.json': BUILD,
+      'tsconfig.spec.json': SPEC,
+      'tsconfig.other.json': json({ files: ['src/value.ts'] }),
+    });
+
+    expect(notes(root)).toEqual([
+      'TypeScript: solution tsconfig.json resolved to tsconfig.spec.json (it includes the test files)',
+    ]);
+  });
+
   it('says source files when no referenced config includes a test file', () => {
     const root = withSources({
       'tsconfig.json': refs('tsconfig.build.json', 'tsconfig.other.json'),
@@ -310,5 +325,67 @@ describe('a solution jsconfig in the JavaScript preset', () => {
     expect(extendedProjectTsconfig(root, { javascript: true, sourceRoots: ['src'] })).toBe(
       './jsconfig.spec.json',
     );
+  });
+});
+
+describe('an ancestor tsconfig that covers a project folder', () => {
+  const PACKAGE = 'packages/pkg';
+  const covering = (config: Record<string, unknown> | undefined, extra = {}) => {
+    const root = projectWith({
+      '.git/HEAD': 'ref: refs/heads/main\n',
+      ...(config === undefined ? {} : { 'tsconfig.json': json(config) }),
+      [`${PACKAGE}/a.ts`]: 'export {};\n',
+      ...extra,
+    });
+    return coveringAncestorTsconfig(path.join(root, PACKAGE));
+  };
+  const OPTIONS = { compilerOptions: { strict: true } };
+
+  it('is found through include, or through no file selection at all', () => {
+    const found = { extended: '../../tsconfig.json', hasFiles: false };
+
+    expect(covering({ include: ['packages'] })).toEqual(found);
+    expect(covering({ include: ['./packages/*'] })).toEqual(found);
+    expect(covering({ include: ['**/pkg'] })).toEqual(found);
+    expect(covering(OPTIONS)).toEqual(found);
+  });
+
+  it('records that the ancestor lists files', () => {
+    expect(covering({ ...OPTIONS, files: ['packages/pkg/a.ts'], include: ['packages'] })).toEqual({
+      extended: '../../tsconfig.json',
+      hasFiles: true,
+    });
+  });
+
+  it.each([
+    ['a missing config', undefined],
+    ['a solution config', { files: [], references: [{ path: './packages/pkg' }] }],
+    ['a files list without include', { ...OPTIONS, files: ['packages/pkg/a.ts'] }],
+    ['an include that misses the folder', { include: ['other'] }],
+    ['an include that stops at a sibling', { include: ['packages/other/**'] }],
+    ['a pattern that does not match', { include: ['pack*s/x?'] }],
+    ['an exclude of the folder', { ...OPTIONS, exclude: ['packages/pkg'] }],
+    ['an exclude of a parent', { ...OPTIONS, exclude: ['packages'] }],
+    ['a recursive exclude', { ...OPTIONS, exclude: ['**'] }],
+    ['a recursive exclude of the name', { ...OPTIONS, exclude: ['**/pkg'] }],
+  ])('is not found for %s', (_name, config) => {
+    expect(covering(config)).toBeUndefined();
+  });
+
+  it('is not looked up inside a repository root or without a repository', () => {
+    const root = projectWith({ '.git/HEAD': 'x\n', 'tsconfig.json': json(OPTIONS) });
+    const loose = projectWith({ 'pkg/a.ts': 'export {};\n' });
+
+    expect(coveringAncestorTsconfig(root)).toBeUndefined();
+    expect(coveringAncestorTsconfig(path.join(loose, 'pkg'))).toBeUndefined();
+  });
+
+  it('is not excluded by an exclude that names other folders', () => {
+    expect(
+      covering({ ...OPTIONS, exclude: ['other', 'packages/other/x', 'pk*/y', 'packages/**/x'] }),
+    ).toEqual({
+      extended: '../../tsconfig.json',
+      hasFiles: false,
+    });
   });
 });

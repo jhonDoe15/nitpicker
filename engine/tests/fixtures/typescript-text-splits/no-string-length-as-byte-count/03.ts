@@ -1,0 +1,1 @@
+export function f(buf: Buffer) { return buf.length > MAX_KEY_BYTES; }

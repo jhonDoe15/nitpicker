@@ -1,0 +1,1 @@
+export const run = () => Promise.race([(async () => 1)(), new Promise((_, reject) => setTimeout(reject, 10))]);

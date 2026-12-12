@@ -1,0 +1,1 @@
+export const a = `Failed to resolve import "${name}" from "${id}"`;

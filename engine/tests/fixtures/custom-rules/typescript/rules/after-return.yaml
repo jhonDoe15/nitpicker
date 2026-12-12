@@ -1,0 +1,6 @@
+id: after-return
+language: typescript
+message: "unreachable"
+match:
+  kind: ExpressionStatement
+  follows: { kind: ReturnStatement }

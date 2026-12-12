@@ -1,0 +1,1 @@
+const table = { a: 1 }; const name = "a"; const ok = name in table;

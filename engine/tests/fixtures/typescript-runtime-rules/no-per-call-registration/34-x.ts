@@ -1,0 +1,1 @@
+class Client { constructor() { bus.onEvent(() => this.add()); } add() { this._register(new Row()); } }

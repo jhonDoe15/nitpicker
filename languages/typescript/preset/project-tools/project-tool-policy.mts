@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../../shared/paths/checkout-module.mts';
-import { fieldOf, isPlainObject, textOf } from '../../../../shared/values/readers.mts';
+import { fieldOf, isPlainObject, messageOf, textOf } from '../../../../shared/values/readers.mts';
 import {
   missingProjectConfig,
   parsedJsonc,
@@ -24,6 +24,7 @@ import {
   withoutKnipCompilers,
 } from './config-values.mts';
 import {
+  KNIP_TOOL,
   isProjectConfigTool,
   isProjectToolNeeded,
   jsonReading,
@@ -42,13 +43,11 @@ const LOADER_SCRIPT = loaderScript(
   'report({ value: await loadToolConfig(process.argv[1], process.argv[2]) });',
 );
 const CAPTURED_FACTS = ['projectConfig', 'projectConfigDigest', 'projectConfigError'];
-const NORMALIZED = new Map<string, (config: unknown, root: string) => unknown>([
-  ['knip', withoutKnipCompilers],
-  ['dependency-cruiser', withDependencyCruiserFiles],
-]);
 
 function normalized(tool: string, config: unknown, projectRoot: string): unknown {
-  return (NORMALIZED.get(tool) ?? ((value: unknown) => value))(config, projectRoot);
+  return tool === KNIP_TOOL
+    ? withoutKnipCompilers(config)
+    : withDependencyCruiserFiles(config, projectRoot);
 }
 
 function spawnedConfig(
@@ -158,7 +157,7 @@ function evaluatedProjectConfig(
     ];
     return { kind: 'config', config, files };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = messageOf(error);
     return {
       kind: 'error',
       message: `Could not read the project's ${tool} config (${sources.label}): ${reason}`,

@@ -1,0 +1,1 @@
+export const money = (() => { const format = new Intl.NumberFormat("en-US"); return format; })();

@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; const { stderr } = spawnSync('fmt', [], { encoding: 'utf8' }); if (stderr) throw new Error(stderr);

@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } export function f(rows: App[]) { const seen: (string | undefined)[] = []; for (const row of rows) { if (seen.indexOf(row.c) === -1) { seen.push(row.c); } } return seen; }

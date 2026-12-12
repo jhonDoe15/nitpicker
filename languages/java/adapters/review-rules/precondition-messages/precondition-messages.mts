@@ -1,3 +1,4 @@
+import { PRECONDITION_MESSAGE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { methodCalls, shortText, textOf } from '../token-calls/calls.mts';
 import type { TokenCall } from '../token-calls/calls.mts';
 import { literalText } from '../affix-boundaries/boundaries.mts';
@@ -6,7 +7,6 @@ import type { BareSource, SourceFile, Span } from '../max-value-sums/sum-types.m
 import { headWord, normalized, WORD_BREAK } from '../../../../../shared/naming/name-matching.mts';
 import type { MinedItem, MinedRule } from '../review-types.mts';
 
-export const PRECONDITION_MESSAGE_RULE = 'PreconditionMessageNamesOtherValue';
 export const PRECONDITION_MESSAGE_EXCEPTION_RULE = `pmd/${PRECONDITION_MESSAGE_RULE}`;
 
 const SUBJECT = new RegExp(

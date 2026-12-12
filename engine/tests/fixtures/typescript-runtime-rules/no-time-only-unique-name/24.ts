@@ -1,0 +1,1 @@
+const msg = { key: `day-${new Date().toDateString()}` };

@@ -1,0 +1,1 @@
+function f({ node: { children: [, second] } }) { return second.text; }

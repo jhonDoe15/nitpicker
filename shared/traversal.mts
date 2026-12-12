@@ -99,22 +99,20 @@ export function foldTree<Node, Context, Result>(
   for (const item of drawnItems(() => pending.pop())) {
     if (item.entries === undefined) {
       expandItem(item, expand, pending);
-    } else {
-      const childResults = results.splice(results.length - item.entries.length);
-      results.push({
-        value: combine(
-          item.node,
-          item.context,
-          childResults.map(({ value }) => value),
-        ),
-      });
+      continue;
     }
+    const childResults = results.splice(results.length - item.entries.length);
+    const value = combine(
+      item.node,
+      item.context,
+      childResults.map((child) => child.value),
+    );
+    if (pending.length === 0) {
+      return value;
+    }
+    results.push({ value });
   }
-  const [first] = results;
-  if (first === undefined) {
-    throw new Error('foldTree produced no result');
-  }
-  return first.value;
+  throw new Error('foldTree produced no result');
 }
 
 function truthy<Value>(value: Value | undefined): value is Value {

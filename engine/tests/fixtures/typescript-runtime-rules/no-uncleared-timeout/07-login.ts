@@ -1,0 +1,1 @@
+class A { dispose() {} onTick() { setTimeout(() => { if (!this._disposed) { this.tick(); } }, 1); } }

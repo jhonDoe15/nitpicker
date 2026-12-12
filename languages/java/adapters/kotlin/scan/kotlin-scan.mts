@@ -40,10 +40,6 @@ export const KOTLIN_SOURCE_MESSAGES: Record<string, string> = Object.fromEntries
   directoryRules.flatMap(({ messages = {} }) => Object.entries(messages)),
 );
 
-export const KOTLIN_SOURCE_RULES = Object.keys(KOTLIN_SOURCE_MESSAGES).map(
-  (rule) => `${KOTLIN_SOURCE_TOOL}/${rule}`,
-);
-
 const MAIN_RULES: SourceRule[] = directoryRules.flatMap(({ main = [] }) => main);
 const TEST_RULES: SourceRule[] = directoryRules.flatMap(({ test = [] }) => test);
 

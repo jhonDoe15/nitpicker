@@ -1,0 +1,1 @@
+const rule = css`a { border-color: navy }`;

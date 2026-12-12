@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const f = () => execFileSync('grep', ['-rn', 'TODO', '.'], { maxBuffer: 10 * 1024 * 1024 });

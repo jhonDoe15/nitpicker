@@ -1,0 +1,2 @@
+import { messageRepository, noteRepository, prisma, doesUserHaveAccess, checkPermission, load, Command, Repo, taskRepository, fileRepository, ticketRepository, UpdateTicketDto, Payload, Param, Body, Query, Cron, Controller, Internal } from './store';
+export class Notes { constructor(private messageRepository: Repo) {} find(c: Command) { return this.messageRepository.findOne({ _environmentId: c.environmentId, _subscriberId: c.subscriberId, _id: c.notificationId }); } }

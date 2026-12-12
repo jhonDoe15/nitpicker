@@ -1,0 +1,1 @@
+const SPEC = "x=1"; export const [a, b] = SPEC.split("=");

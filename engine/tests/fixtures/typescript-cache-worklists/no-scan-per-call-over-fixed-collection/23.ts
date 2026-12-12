@@ -1,0 +1,1 @@
+const codes = load(); function f(c) { return codes.findIndex((k) => k === c); } export const g = (list) => list.map(f);

@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync } from "node:fs"; async function main() { await load(); } async function load() { readFileSync("a"); } void main();

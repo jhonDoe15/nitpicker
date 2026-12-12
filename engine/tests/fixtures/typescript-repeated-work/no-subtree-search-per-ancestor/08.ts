@@ -1,0 +1,1 @@
+export function f(items: Element[]) { for (let i = 0; i < items.length; i += 1) { items[i]?.querySelector("a"); } }

@@ -1,0 +1,1 @@
+(async () => { const solver = new z3.Solver(); solver.check(); })();

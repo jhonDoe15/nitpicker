@@ -1,0 +1,1 @@
+const missing = !items.find((item) => item.paid);

@@ -1,0 +1,1 @@
+function merge(target: Rec, source: Rec) { for (const key of Object.keys(source)) { if (key === "__proto__" || key === "constructor") { continue; } target[key] = merge(target[key], source[key]); } }

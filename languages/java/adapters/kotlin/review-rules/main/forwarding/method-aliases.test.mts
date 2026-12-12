@@ -1,3 +1,7 @@
+import {
+  METHOD_ALIAS_RULE,
+  REVIEW_TOOL,
+} from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +14,7 @@ import { routed, routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, klass, parameter } from '../../test-support/loose-facts.mts';
 import { forward, params } from './forwarding-support.mts';
-import { METHOD_ALIAS_RULE, methodAliasFindings } from './method-aliases.mts';
+import { methodAliasFindings } from './method-aliases.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -40,7 +44,7 @@ describe('method alias in Kotlin', () => {
     const findings = findingsFor([sum(), total()]);
 
     expect(summary(findings)).toEqual([`${METHOD_ALIAS_RULE} Cart.total 5`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(findings[0]?.message).toBe(
       routed(
         'This method only passes its parameters, in order, to another method of the same class. Call that method directly and delete the alias.',

@@ -1,0 +1,1 @@
+const product = { name: 'Tee', color: 'black' };

@@ -1,0 +1,1 @@
+export function first(task) { return new Promise((resolve) => { task.then(resolve); }); }

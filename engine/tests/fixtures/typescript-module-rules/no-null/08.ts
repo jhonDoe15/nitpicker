@@ -1,0 +1,1 @@
+function f(x) { if (x == null) { log("none"); } const later = () => x.name; return later; }

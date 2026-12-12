@@ -10,7 +10,7 @@ import type { CatalogEntry } from '../messages/rule-messages.mts';
 import type { CheckstyleText, PmdText, SpotbugsText, ToolText } from './typed/tool-text-types.mts';
 import { JAVA_FORMATTER_TOOLS, NOT_YOUR_JAVA_FORMATTER } from '../adapters/style/java-style.mts';
 import { CATALOG_TOOLS, readCatalog } from '../messages/rule-messages.mts';
-import { GRADLE_PRESETS, MAVEN_PRESETS } from '../adapters/gradle-presets.mts';
+import { GRADLE_PRESETS, MAVEN_PRESETS } from '../catalog/gradle-presets.mts';
 import { readToolText } from './tool-text/tool-text.mts';
 
 export const JVM_ANALYZERS: Record<string, string[]> = { java: ['java'], kotlin: ['kotlin'] };

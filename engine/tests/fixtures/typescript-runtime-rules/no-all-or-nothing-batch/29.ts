@@ -1,0 +1,1 @@
+import { parse as parseToml } from "smol-toml"; export async function load(files: string[]) { return Promise.all(files.map(async (file) => parseToml(file))); }

@@ -10,6 +10,14 @@ use tree_sitter::Node;
 /// The annotations whose element values are kept on the methods and constructors that carry them.
 pub const KEPT: &[&str] = &["com.google.errorprone.annotations.RestrictedApi", "com.google.errorprone.annotations.CompatibleWith"];
 
+/// The annotations kept whatever their package: Error Prone's InlineMe checks match them by simple name.
+pub const KEPT_SIMPLE: &[&str] = &["InlineMe", "InlineMeValidationDisabled"];
+
+/// Whether an annotation of that full name, with `.` or `$` before a member class, is kept.
+pub fn is_kept(full: &str) -> bool {
+    KEPT.contains(&full) || KEPT_SIMPLE.contains(&full.rsplit(['.', '$']).next().unwrap_or(full))
+}
+
 /// One element value, as JVMS 4.7.16.1 lists them.
 #[derive(Clone, Debug)]
 pub enum Element {
@@ -97,7 +105,7 @@ impl Resolver<'_> {
         for annotation in written {
             let Some(name) = annotation.child_by_field_name("name") else { continue };
             let Some(full) = self.class_name(declaration, self.file.text_of(name)) else { continue };
-            if KEPT.contains(&full.as_str()) {
+            if is_kept(&full) {
                 found.push(self.kept(declaration, annotation, full));
             }
         }

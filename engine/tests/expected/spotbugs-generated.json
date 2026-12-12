@@ -34,5 +34,11 @@
   "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT",
   18,
   "Return value of PersonMapperImpl.maybe() ignored, but method has no side effect"
+ ],
+ [
+  "p/Holder.java",
+  "ES_COMPARING_PARAMETER_STRING_WITH_EQ",
+  26,
+  "Comparison of String parameter using == or != in p.Holder.same(String)"
  ]
 ]

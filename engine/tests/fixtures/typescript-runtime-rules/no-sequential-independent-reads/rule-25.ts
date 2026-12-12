@@ -1,0 +1,1 @@
+async function f(db) { const a = await db.select().from(users); const b = await db.select().from(orders); }

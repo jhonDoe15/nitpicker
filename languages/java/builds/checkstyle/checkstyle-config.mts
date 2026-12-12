@@ -14,6 +14,8 @@ const INLINE_CHECKSTYLE_FILTERS = [
 ];
 const FORMATTER_CONFLICTS = ['TextBlockGoogleStyleFormatting'];
 const TREE_WALKER = '<module name="TreeWalker">';
+const CHECKER = /<module name="Checker">/u;
+const GOES_ON = '<property name="haltOnException" value="false"/>';
 const RELAXED_NAME = '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$';
 const METHOD_NAME = /(<module name="MethodName">\s*<property name="format"\s+value=")[^"]*(")/u;
 const TODO_FORMAT =
@@ -134,7 +136,9 @@ export function withGuardChecks(config: string, files: readonly string[]): strin
     throw new Error('nitpicker could not find TreeWalker in google_checks.xml');
   }
   const modules = files.map((file) => checkstyleRuleModules(file)).join('\n');
-  return config.replace(TREE_WALKER, () => `${TREE_WALKER}\n${modules}`);
+  return config
+    .replace(CHECKER, (checker) => `${checker}\n  ${GOES_ON}`)
+    .replace(TREE_WALKER, () => `${TREE_WALKER}\n${modules}`);
 }
 
 export function suppressionsFile(formatting: Formatting): string {

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readPinnedTools } from '../../../java-build.mts';
+import { readPinnedTools } from '../../../../catalog/java-build.mts';
 import { javaCommand } from '../../../../maven/programs/java-command.mts';
 import { effectsTool, resolveTools } from '../../../../maven/maven-tools.mts';
 import { PLAIN_TOOL, type HostedTool } from '../../config/host-config.mts';

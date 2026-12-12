@@ -1,0 +1,1 @@
+export function f(id: string) { return Buffer.byteLength(id, "utf8") > MAX_IDENTIFIER_BYTES; }

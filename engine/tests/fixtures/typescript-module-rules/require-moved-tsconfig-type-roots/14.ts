@@ -1,0 +1,1 @@
+writeFileSync(path.join(path.join(path.join(path.join(path.join(path.join(path.join(path.join(path.join(path.join(tmpdir(), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), 'tsconfig.json'), JSON.stringify({ extends: configPath }));

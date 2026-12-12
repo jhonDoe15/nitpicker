@@ -1,0 +1,1 @@
+function f(source) { return stripStringLiterals(source).length + source.match(/\bcase\b/g).length; }

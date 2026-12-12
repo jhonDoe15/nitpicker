@@ -2,21 +2,28 @@
 //! and the member classes Lombok wrote whole, such as builders.
 use super::compiled::{ACC_PRIVATE, CompiledClass};
 use super::index::TypeIndex;
-use super::model::ClassInfo;
+use super::model::{ClassInfo, flag};
 use std::collections::HashMap;
 
 const ACC_SYNTHETIC: u16 = 0x1000;
 
-/// Adds to a source class the methods Lombok wrote that the source does not declare. The type index reads the
+/// Adds to a source class the methods Lombok wrote that the source does not declare, and gives the accessors read
+/// from the source the nullness annotations Lombok copied onto them. The type index reads the
 /// methods of a class file that are neither private nor synthetic, in class-file order. The default constructor
 /// the source implies goes when the class file has no constructor without arguments: Lombok wrote another.
 pub fn add_written(info: &mut ClassInfo, class: &CompiledClass) {
     let Some(read) = &class.info else { return };
     let listed = class.methods.iter().filter(|method| method.access & (ACC_PRIVATE | ACC_SYNTHETIC) == 0 && method.name != "<clinit>");
     for (compiled, method) in listed.zip(&read.methods) {
-        let known = info.methods.iter().any(|other| other.name == method.name && other.parameters == method.parameters);
-        if compiled.generated && !known {
-            info.methods.push(method.clone());
+        if !compiled.generated {
+            continue;
+        }
+        match info.methods.iter_mut().find(|other| other.name == method.name && other.parameters == method.parameters) {
+            Some(known) => {
+                known.flags |= method.flags & (flag::NULLABLE | flag::NULLABLE_VARARGS);
+                known.nullable_parameters |= method.nullable_parameters;
+            }
+            None => info.methods.push(method.clone()),
         }
     }
     let inner = class.nested.is_some_and(|access| access & super::compiled::ACC_STATIC == 0);

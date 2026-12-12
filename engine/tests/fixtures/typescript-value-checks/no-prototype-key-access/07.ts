@@ -1,0 +1,1 @@
+function merge(source: Rec) { const target = Object.create(null); for (const key of Object.keys(source)) { target[key] = merge(target[key], source[key]); } }

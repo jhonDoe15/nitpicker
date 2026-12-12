@@ -1,0 +1,1 @@
+export function parse(path: string) { return new URL(`https://shop.example/${path}`); }

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readFileEntries } from './python-project.mts';
+import { readFileEntries } from '../../catalog/python-project.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { parseToml } from '../configuration/project-files.mts';
 import type { DjangoScript, FileEntry } from './typed/project-types.mts';

@@ -1,0 +1,1 @@
+function fill(a, b) { return Array(a - b); }

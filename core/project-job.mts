@@ -1,10 +1,11 @@
 import { writeSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { text } from 'node:stream/consumers';
+import { createInterface } from 'node:readline';
 import { runProjectOf } from './cli.mts';
 import { withCliDefaults } from './cli-defaults.mts';
 import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
 import { PROGRESS_DESCRIPTOR, type ProjectJob } from './projects/run/execution/launch.mts';
+import { JOB_END_MARKER, JOB_START_MARKER } from './projects/run/execution/workers/job-streams.mts';
 import type { CliInput } from './cli-context.mts';
 import type { Scope } from './scope/scope-findings.mts';
 import { fieldOf, textsOf } from '../shared/values/readers.mts';
@@ -16,15 +17,25 @@ function scopeOf(value: unknown): Scope | undefined {
 
 type JobResult = { readonly exitCode: number } | { readonly error: string };
 
+const RETIRE_ABOVE_RSS_BYTES = 1536 * 1024 * 1024;
+
 const jobOf: (input: string) => ProjectJob = JSON.parse;
 
-const progress = {
-  fd: PROGRESS_DESCRIPTOR,
-  write: (line: string): number => writeSync(PROGRESS_DESCRIPTOR, line),
-};
+function progressOf(descriptor: number): CliInput['progress'] {
+  const progress = {
+    fd: descriptor,
+    write: (line: string): number => writeSync(descriptor, line),
+  };
+  return progress;
+}
 
-async function settle(job: ProjectJob, injected: CliInput): Promise<JobResult> {
+async function settle(
+  job: ProjectJob,
+  streams: JobStreams,
+  injected: CliInput,
+): Promise<JobResult> {
   try {
+    const progress = progressOf(streams.progressDescriptor);
     const defaults = withCliDefaults({ ...job.input, ...injected, progress }, process);
     const cli = {
       ...defaults,
@@ -42,7 +53,59 @@ async function settle(job: ProjectJob, injected: CliInput): Promise<JobResult> {
   }
 }
 
-export async function workOnJob(injected: CliInput = {}): Promise<void> {
-  const job = jobOf(await text(process.stdin));
-  await writeFile(job.resultFile, JSON.stringify(await settle(job, injected)));
+export type JobStreams = {
+  readonly input: NodeJS.ReadableStream;
+  readonly stdout: NodeJS.WritableStream;
+  readonly stderr: NodeJS.WritableStream;
+  readonly progressDescriptor: number;
+};
+
+export function workerStreamsOf(worker: {
+  readonly stdin: NodeJS.ReadableStream;
+  readonly stdout: NodeJS.WritableStream;
+  readonly stderr: NodeJS.WritableStream;
+}): JobStreams {
+  return {
+    input: worker.stdin,
+    stdout: worker.stdout,
+    stderr: worker.stderr,
+    progressDescriptor: PROGRESS_DESCRIPTOR,
+  };
+}
+
+function written(stream: NodeJS.WritableStream, text: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    stream.write(text, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
+function markProgress(descriptor: number, marker: string): void {
+  writeSync(descriptor, marker);
+}
+
+async function markJob(streams: JobStreams, marker: string): Promise<void> {
+  await written(streams.stdout, marker);
+  await written(streams.stderr, marker);
+  markProgress(streams.progressDescriptor, marker);
+}
+
+export async function workOnJobs(streams: JobStreams, injected: CliInput): Promise<void> {
+  for await (const line of createInterface({ input: streams.input, crlfDelay: Infinity })) {
+    if (line.trim() === '') {
+      continue;
+    }
+    const job = jobOf(line);
+    await markJob(streams, JOB_START_MARKER);
+    const result = await settle(job, streams, injected);
+    const retire = process.memoryUsage.rss() > RETIRE_ABOVE_RSS_BYTES;
+    await writeFile(job.resultFile, JSON.stringify({ ...result, retire }));
+    process.exitCode = undefined;
+    await markJob(streams, JOB_END_MARKER);
+  }
 }

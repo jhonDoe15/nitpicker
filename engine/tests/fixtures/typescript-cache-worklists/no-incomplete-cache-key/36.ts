@@ -1,0 +1,1 @@
+function build(base, table) { const cache = new Map(); const key = `${base}`; const hit = cache.get(key); if (hit) return hit; const m = merge(base, table); cache.set(key, m); return m; }

@@ -1,0 +1,1 @@
+const icon = <Icon fill={fill} stroke='var(--stroke)' color={theme.accent} />;

@@ -1,0 +1,1 @@
+const [a, b] = text.split(/:/, 2);

@@ -1,0 +1,1 @@
+class Client { private readonly monitor = this._register(new Monitor()); }

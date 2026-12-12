@@ -1,0 +1,7 @@
+id: temp-names
+language: typescript
+message: "temporary name"
+match:
+  kind: Identifier
+  regex: ^tmp
+  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }

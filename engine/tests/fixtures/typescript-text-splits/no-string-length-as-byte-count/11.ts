@@ -1,0 +1,1 @@
+export function f(value: unknown) { return value.length > MAX_BYTES; }

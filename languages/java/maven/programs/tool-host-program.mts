@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { startToolHosts } from '../../builds/host/session/host-session.mts';
 import { compiledProgram, programSources } from './helper-programs.mts';
 import type { HostRequest, ToolHosts } from '../../builds/host/session/host-session.mts';

@@ -1,0 +1,1 @@
+const id = nanoid(); export const Row = () => <li key={id} />;

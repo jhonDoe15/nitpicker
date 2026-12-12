@@ -1,4 +1,5 @@
 //! `shared/naming/time-units`: which unit a name carries, and the words the messages are made of.
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unit {
@@ -73,37 +74,51 @@ fn is_flag(name: &str) -> bool {
     })
 }
 
-fn snake_unit(name: &str, word: &str, unit: Unit) -> Option<Unit> {
-    let lower = word.to_ascii_lowercase();
-    let snake = match lower.strip_prefix("epoch") {
-        Some(rest) if !rest.is_empty() => format!("epoch_{rest}"),
-        _ => lower,
-    };
-    let forms = [format!("_{snake}"), format!("_{}", snake.to_ascii_uppercase())];
-    forms.iter().any(|form| name.ends_with(form.as_str())).then_some(unit)
+/// The forms of a unit word a name can carry, worked out once: the word in lower and upper case, with its first
+/// letter lowered, and as the end of a snake-case name.
+struct Forms {
+    word: &'static str,
+    unit: Unit,
+    lower: String,
+    upper: String,
+    lower_first: String,
+    snake_ends: [String; 2],
 }
 
-fn word_unit(name: &str, word: &str, unit: Unit) -> Option<Unit> {
-    let bare = name.trim_start_matches('_');
+static FORMS: LazyLock<Vec<Forms>> =
+    LazyLock::new(|| UNIT_WORDS.iter().map(|(word, unit)| forms(word, *unit)).collect());
+
+fn forms(word: &'static str, unit: Unit) -> Forms {
+    let lower = word.to_ascii_lowercase();
     let mut letters = word.chars();
     let first = letters.next().map(|c| c.to_ascii_lowercase()).unwrap_or_default();
     let lower_first = format!("{first}{}", letters.as_str());
-    if bare == word.to_ascii_lowercase() || bare == word.to_ascii_uppercase() || bare == lower_first {
-        return Some(unit);
+    let snake = match lower.strip_prefix("epoch") {
+        Some(rest) if !rest.is_empty() => format!("epoch_{rest}"),
+        _ => lower.clone(),
+    };
+    let snake_ends = [format!("_{snake}"), format!("_{}", snake.to_ascii_uppercase())];
+    Forms { word, unit, upper: word.to_ascii_uppercase(), lower, lower_first, snake_ends }
+}
+
+fn word_unit(name: &str, forms: &Forms) -> Option<Unit> {
+    let bare = name.trim_start_matches('_');
+    if bare == forms.lower || bare == forms.upper || bare == forms.lower_first {
+        return Some(forms.unit);
     }
-    if let Some(head) = name.strip_suffix(word)
+    if let Some(head) = name.strip_suffix(forms.word)
         && head.chars().last().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
     {
-        return Some(unit);
+        return Some(forms.unit);
     }
-    snake_unit(name, word, unit)
+    forms.snake_ends.iter().any(|end| name.ends_with(end.as_str())).then_some(forms.unit)
 }
 
 pub fn unit_of_name(name: &str) -> Option<Unit> {
     if name.is_empty() || is_ratio(name) || is_flag(name) {
         return None;
     }
-    UNIT_WORDS.iter().find_map(|(word, unit)| word_unit(name, word, *unit))
+    FORMS.iter().find_map(|forms| word_unit(name, forms))
 }
 
 pub fn is_epoch_name(name: &str) -> bool {

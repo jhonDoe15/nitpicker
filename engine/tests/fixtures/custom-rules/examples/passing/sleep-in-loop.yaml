@@ -1,0 +1,13 @@
+id: sleep-in-loop
+language: java
+message: "sleeps in a loop"
+match:
+  pattern: Thread.sleep($MS)
+  inside: { kind: WhileStatement }
+examples:
+  invalid:
+    - "while (true) { /*^*/Thread.sleep(10); }"
+    - "void poll() throws Exception { while (true) { Thread.sleep(10); } }"
+    - "package app; class Poller { void poll() throws Exception { while (true) { Thread.sleep(10); } } }"
+  valid:
+    - "Thread.sleep(10);"

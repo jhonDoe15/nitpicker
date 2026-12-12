@@ -1,0 +1,1 @@
+import { execa } from 'execa'; export async function f() { const r = await execa('tool', [], { reject: false }); return r.stderr ? Promise.reject(new Error(r.stderr)) : r.stdout; }

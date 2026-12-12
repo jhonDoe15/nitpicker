@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,60 @@ function wrapperReport(reportedTools: readonly string[], finding: object): Analy
   );
 }
 
+const PROBE_FINDING =
+  "{tool:'probe',rule:'r',path:'a',identity:'i',message:String(process.pid),classification:'enforceable'}";
+
+function launchedPid(report: AnalyzerReport): number {
+  return Number(report.findings.map((finding) => fieldOf(finding, 'message'))[0]);
+}
+
 describe('analyzer process execution', () => {
+  it('runs a light hosted analyzer in the analyzer host', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'analyzer-hosted-'));
+    const runner = path.join(root, 'runner.mjs');
+    writeFileSync(
+      runner,
+      `export async function hostedRun(args, output) { output.stdout.write(JSON.stringify({findings:[${PROBE_FINDING}]})); return 0; }`,
+    );
+    const base = task('probe');
+    try {
+      const report = await executeAnalyzerTask({
+        ...base,
+        timeoutMs: 30_000,
+        invocation: { command: process.execPath, args: [runner], cwd: root, launch: 'hosted' },
+      });
+
+      expect(launchedPid(report)).not.toBe(process.pid);
+      expect(report.findings).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it('spawns a hosted analyzer that needs more memory than the host offers', async () => {
+    const base = task('probe');
+    const report = await executeAnalyzerTask({
+      ...base,
+      timeoutMs: 30_000,
+      memoryMegabytes: 700,
+      invocation: {
+        ...base.invocation,
+        args: ['-e', `process.stdout.write(JSON.stringify({findings:[${PROBE_FINDING}]}))`],
+        launch: 'hosted',
+      },
+    });
+
+    expect(report.findings).toHaveLength(1);
+  });
+  it('names an unknown signal for an analyzer that ended without a status', () => {
+    expect(() =>
+      reportFromAnalyzerOutput(task('gone'), {
+        status: null,
+        signal: null,
+        stdoutText: '',
+        stderrText: '',
+      }),
+    ).toThrow('gone crashed with signal unknown: no diagnostic output');
+  });
   it('accepts findings of declared wrapped tools and rejects any other tool', () => {
     const finding = {
       tool: 'inner',

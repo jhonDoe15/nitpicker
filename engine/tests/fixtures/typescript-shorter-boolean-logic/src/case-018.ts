@@ -1,0 +1,1 @@
+export function f(n: number, x: number, a: boolean, b: boolean, c: boolean) { return (b && c) || (a && b) || (!a && c); }

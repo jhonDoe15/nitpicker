@@ -1,0 +1,1 @@
+import { assertEquals } from 'typia'; type Event = { payload: unknown | null }; const event = assertEquals<Event>(input);

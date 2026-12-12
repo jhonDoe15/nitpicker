@@ -1,0 +1,1 @@
+const optional = items?.length > 0 && items.some(isPaid);

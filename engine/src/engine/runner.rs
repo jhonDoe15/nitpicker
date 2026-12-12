@@ -31,7 +31,7 @@ thread_local! {
 pub fn collect_files(roots: &[PathBuf], language: &dyn Language) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
-        .flat_map(|root| walkdir::WalkDir::new(root).into_iter().filter_map(Result::ok))
+        .flat_map(|root| walkdir::WalkDir::new(root).follow_links(true).into_iter().filter_map(Result::ok))
         .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.into_path())
         .filter(|path| {
@@ -81,7 +81,7 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let rules: Vec<_> = language
         .rules()
         .into_iter()
-        .filter(|rule| only.map_or(!rule.id().starts_with('_'), |ids| ids.iter().any(|id| id == rule.id())))
+        .filter(|rule| rule.selected(only))
         .collect();
     let started = std::time::Instant::now();
     let needed = rules.iter().any(|rule| rule.needs_project());
@@ -89,7 +89,10 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let outlines: Vec<SourceFile> = if needed {
         files
             .par_iter()
-            .filter_map(|path| project_outline(parse_in(path, language, options.encoding)?, language))
+            .filter_map(|path| {
+                let outlined = || project_outline(parse_in(path, language, options.encoding).filter(|file| super::guard::within_limit(&file.tree))?, language);
+                super::guard::file("outline", &path.to_string_lossy(), outlined).ok().flatten()
+            })
             .collect()
     } else {
         Vec::new()
@@ -101,18 +104,28 @@ pub fn run(files: &[PathBuf], language: &dyn Language, only: Option<&[String]>, 
     let per_file: Vec<(Vec<Finding>, FileFacts, usize, bool, String)> = files
         .par_iter()
         .filter_map(|path| {
-            let file = parse_in(path, language, options.encoding)?;
-            let mut findings = Vec::new();
-            for rule in &rules {
-                rule.check_in(&file, project.as_ref(), &mut findings);
-            }
-            let mut facts = language.facts(&file);
-            if min_tokens == 0 {
-                facts.tokens = Vec::new();
-            }
-            let lines = file.text.lines().count();
-            let broken = language.broken(&file);
-            Some((findings, facts, lines, broken, file.path))
+            let checked = || {
+                let file = parse_in(path, language, options.encoding)?;
+                let lines = file.text.lines().count();
+                if !super::guard::within_limit(&file.tree) {
+                    eprintln!("nitpicker-engine: {} is {}; left to the caller", file.path, super::guard::TOO_DEEP);
+                    return Some((Vec::new(), FileFacts::default(), lines, true, file.path));
+                }
+                let mut findings = Vec::new();
+                let parents = super::source::ParentTable::of(file.tree.root_node());
+                for rule in &rules {
+                    rule.check_in(&file, project.as_ref(), &mut findings);
+                }
+                let mut facts = language.facts(&file);
+                if min_tokens == 0 {
+                    facts.tokens = Vec::new();
+                }
+                let broken = language.broken(&file);
+                drop(parents);
+                Some((findings, facts, lines, broken, file.path))
+            };
+            let shown = path.to_string_lossy();
+            super::guard::file("rules", &shown, checked).unwrap_or_else(|_| Some((Vec::new(), FileFacts::default(), 0, true, shown.into_owned())))
         })
         .collect();
     eprintln!(

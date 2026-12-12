@@ -1,0 +1,1 @@
+import { type } from 'arktype'; const s = type({ inner: { id: 'unknown' } });

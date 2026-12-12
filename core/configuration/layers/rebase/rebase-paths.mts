@@ -162,6 +162,7 @@ const REBASE: Readonly<Record<string, Rebaser>> = {
   exclude: (value, segments) => rebasedKey(value, segments, false),
   exceptions: rebasedEntries,
   legacyInventory: rebasedPath,
+  customRules: (value, segments) => rebasedKey(value, segments, false),
   layout: (value, segments) => (isPlainObject(value) ? rebasedLayout(value, segments) : value),
   testConsole: (value, segments) =>
     isPlainObject(value)

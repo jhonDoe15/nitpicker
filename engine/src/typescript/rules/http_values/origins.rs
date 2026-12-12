@@ -1,7 +1,6 @@
 //! `http-origins.mts`, `header-tables.mts` and `receivers.mts` of the ESLint plugin: where a value comes from, a
 //! request header by its lowercase name or a file extension, followed back through `String`, trims, `??`, `||` and
 //! single-write names in the same function. Run without type information, receivers are known by name alone.
-use crate::typescript::rules::security_values::leaves::is_eslint_write;
 use crate::typescript::rules::security_values::{defs, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -153,10 +152,10 @@ fn variable_scope(node: Node) -> Option<Node> {
     None
 }
 
-/// Whether a reference writes the name as ESLint counts writes: a direct target only through one wrapper that is
-/// not `satisfies`, and not the `var` of a catch body that writes the clause's parameter of the same name.
+/// Whether a reference writes the name as ESLint counts writes: not the `var` of a catch body that writes the
+/// clause's parameter of the same name.
 pub fn counted_write(identifier: Node, write: bool, declared: bool) -> bool {
-    write && is_eslint_write(identifier) && !(declared && catching_clause(identifier))
+    write && !(declared && catching_clause(identifier))
 }
 
 fn catching_clause(name: Node) -> bool {

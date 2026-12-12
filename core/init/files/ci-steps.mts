@@ -2,10 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { hasProjectFile, insideProject } from '../support/inside-project.mts';
 import { installCommand } from '../peers/peer-plan.mts';
 import { requiredPythonPeers } from '../peers/python-peers.mts';
-import {
-  condaEnvironmentName,
-  condaFile,
-} from '../../../languages/python/adapters/execution/environments/managed.mts';
+import { condaEnvironmentName, condaFile } from '../../../languages/python/catalog/conda-file.mts';
 import type { InitProject, NodeManager, WorkflowContext } from '../init-types.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import { pythonVersion } from './workflow/python-version.mts';

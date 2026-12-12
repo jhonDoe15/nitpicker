@@ -1,0 +1,1 @@
+function f() { const a = Other.now(); return a; }

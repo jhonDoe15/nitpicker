@@ -1,22 +1,22 @@
+import {
+  DISABLED_RULE,
+  FOCUSED_RULE,
+  RETRY_RULE,
+  CONTROL_FLOW_RULE,
+  DROPPED_RULE,
+  MESSAGE_RULE,
+} from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { Suite, TestScanned } from '../typed/discovery-types.mts';
 import type { ProjectFlags, Report } from '../typed/report-types.mts';
 import type { Located } from '../typed/rule-types.mts';
 import { testBodies } from '../discovery/test-units.mts';
-import {
-  assertionsInControlFlow,
-  CONTROL_FLOW_MESSAGE,
-  CONTROL_FLOW_RULE,
-} from './flow/assertion-flow.mts';
-import { DROPPED_MESSAGE, DROPPED_RULE, droppedCallbacks } from './dropped/dropped-callbacks.mts';
-import {
-  MESSAGE_MESSAGE,
-  MESSAGE_RULE,
-  messagesAfterAssertions,
-} from './dropped/message-after-assertion.mts';
+import { assertionsInControlFlow, CONTROL_FLOW_MESSAGE } from './flow/assertion-flow.mts';
+import { DROPPED_MESSAGE, droppedCallbacks } from './dropped/dropped-callbacks.mts';
+import { MESSAGE_MESSAGE, messagesAfterAssertions } from './dropped/message-after-assertion.mts';
 import { loopScope } from './flow/loops/loop-scope.mts';
-import { focusedTests, FOCUSED_MESSAGE, FOCUSED_RULE } from './focused-tests.mts';
-import { RETRY_MESSAGE, RETRY_RULE, retriesInTests } from './retries/retry-tests.mts';
-import { DISABLED_MESSAGE, DISABLED_RULE, skippedTests } from './skipped-tests.mts';
+import { focusedTests, FOCUSED_MESSAGE } from './focused-tests.mts';
+import { RETRY_MESSAGE, retriesInTests } from './retries/retry-tests.mts';
+import { DISABLED_MESSAGE, skippedTests } from './skipped-tests.mts';
 import { weakReports } from './weak/weak-reports.mts';
 
 function flowReports(scanned: TestScanned, suites: Suite[]): Report[] {

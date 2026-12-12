@@ -122,7 +122,7 @@ export function validationBehavior(
     .filter((library) => library !== undefined);
   const accepted: readonly ValidationLibrary[] =
     detected.length === 0 ? [DEFAULT_VALIDATION] : detected;
-  const primary = accepted[0] ?? DEFAULT_VALIDATION;
+  const primary = accepted.reduce((first) => first);
   return {
     name: primary.id,
     phrase: primary.phrase,

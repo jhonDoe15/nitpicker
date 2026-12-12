@@ -1,0 +1,1 @@
+function Filter() { const [startDate, setStartDate] = useState<string>(new Date().toISOString().split("T")[0]); return null; }

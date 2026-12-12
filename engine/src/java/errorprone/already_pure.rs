@@ -1,7 +1,7 @@
 //! Error Prone's `ConstantExpressions`: the expressions that stand for the same value each time they are read.
 use super::Context;
 use super::immutable_known::IMMUTABLE;
-use super::vars::{Named, named};
+use super::vars::{Named, declared_name, named};
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::has_modifier;
 use crate::java::types::expr::{Binding, Receiver};
@@ -119,7 +119,7 @@ impl<'c, 'a, 't> Constants<'c, 'a, 't> {
 
     /// A method parameter, when it is final or effectively final.
     pub fn parameter(&self, parameter: Node<'t>) -> Option<Ce> {
-        let name = self.context.text(parameter.child_by_field_name("name")?).to_string();
+        let name = self.context.text(declared_name(parameter)?).to_string();
         let fixed = has_modifier(parameter, "final") || self.effectively_final(parameter, parameter, false);
         fixed.then(|| Ce { key: format!("v{}", parameter.start_byte()), shown: name, ident: true, ..Default::default() })
     }
@@ -149,7 +149,7 @@ impl<'c, 'a, 't> Constants<'c, 'a, 't> {
             });
             found
         });
-        let name = context.text(declaration.child_by_field_name("name").unwrap_or(declaration));
+        let name = context.text(declared_name(declaration).unwrap_or(declaration));
         let writes = sites
             .iter()
             .filter(|site| context.text(**site) == name && matches!(named(context, **site), Some(Named::Variable(found) | Named::Other(found)) if found.id() == declaration.id()))

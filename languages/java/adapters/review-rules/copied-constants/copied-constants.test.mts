@@ -1,7 +1,8 @@
+import { COPIED_CONSTANT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { COPIED_CONSTANT_RULE, readCopiedConstantFindings } from './copied-constants.mts';
+import { readCopiedConstantFindings } from './copied-constants.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const PROJECT = {

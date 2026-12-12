@@ -1,0 +1,1 @@
+function wait(n) { return new Promise((resolve) => setTimeout(resolve, 100 * 2 ** n)); }

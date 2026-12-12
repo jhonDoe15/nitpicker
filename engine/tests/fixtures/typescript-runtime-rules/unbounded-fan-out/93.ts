@@ -1,0 +1,1 @@
+import axios from "axios"; class Api { private readonly http = axios.create(); all(ids: string[]) { return Promise.all(ids.map((id) => this.http.get(id))); } }

@@ -1,0 +1,1 @@
+class Client { async close() { await this.producer.disconnect(); } }

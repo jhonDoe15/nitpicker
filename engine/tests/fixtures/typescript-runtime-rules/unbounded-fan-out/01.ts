@@ -1,0 +1,1 @@
+await Promise.race(urls.map((url) => globalThis.fetch(url)));

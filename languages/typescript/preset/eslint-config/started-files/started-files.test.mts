@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { tempProjects } from '../test-support/temp-projects.mts';
-import { frameworkConventions } from '../scope-support.mts';
+import {
+  frameworkConventions,
+  packageMajorOf,
+  testsCleanUpAutomatically,
+} from '../scope-support.mts';
 import { filesStartedByBuildTool } from './build-tool-commands.mts';
 import { filesStartedByCommand } from './command-files.mts';
 import { filesStartedBySource } from './source-starts.mts';
-import { startedFiles } from './started-files.mts';
+import { readText, startedFiles } from './started-files.mts';
 
 const projectWith = tempProjects('nitpicker-started-files-');
 
@@ -42,6 +46,9 @@ describe('filesStartedByCommand in shell forms', () => {
   it('skips option values, echo and comments', () => {
     expect(
       filesStartedByCommand('node --max-old-space-size 4096 scripts/a.mjs').entryPoints,
+    ).toEqual(['scripts/a.mjs']);
+    expect(
+      filesStartedByCommand('node --tsconfig tsconfig.json scripts/a.mjs').entryPoints,
     ).toEqual(['scripts/a.mjs']);
     expect(filesStartedByCommand('echo node scripts/a.mjs').entryPoints).toEqual([]);
     expect(filesStartedByCommand('# node scripts/a.mjs').entryPoints).toEqual([]);
@@ -93,6 +100,12 @@ describe('filesStartedBySource', () => {
     const text = "new Worker(new URL('./w.mjs', import.meta.url));";
 
     expect(filesStartedBySource('a/b.mjs', text)).toEqual(['a/w.mjs', 'a/w.mts']);
+  });
+
+  it('keeps a launched file whose extension has no compiled twin as it is', () => {
+    const text = "new Worker(new URL('./w.ts', import.meta.url));";
+
+    expect(filesStartedBySource('a/b.mjs', text)).toEqual(['a/w.ts']);
   });
 
   it('follows a variable that is passed to the call, and ignores unrelated literals', () => {
@@ -167,6 +180,24 @@ describe('startedFiles', () => {
     });
   });
 
+  it('skips a manifest that is not valid JSON', () => {
+    const root = projectWith({
+      'package.json': '{ "scripts": ',
+      'scripts/a.mjs': 'export {};',
+    });
+
+    expect(startedFiles(root)).toEqual({ entryPoints: [], defaultExports: [] });
+  });
+
+  it('does not read a source file above the size limit', () => {
+    const root = projectWith({
+      'big.mjs': `#!/usr/bin/env node\n// ${'x'.repeat(600 * 1024)}\n`,
+      'small.mjs': '#!/usr/bin/env node\n',
+    });
+
+    expect(startedFiles(root).entryPoints).toEqual(['small.mjs']);
+  });
+
   it('reaches the preset through the framework conventions', () => {
     const root = projectWith({
       'package.json': JSON.stringify({ scripts: { build: 'tsx scripts/build.ts' } }),
@@ -174,5 +205,45 @@ describe('startedFiles', () => {
     });
 
     expect(frameworkConventions(root).entryPoints).toEqual(['scripts/build.ts']);
+  });
+
+  it('reads the module scripts of index.html as vite entry points, without query strings', () => {
+    const root = projectWith({
+      'package.json': JSON.stringify({ devDependencies: { vite: '6.0.0' } }),
+      'index.html': [
+        '<script type="module" src="/src/app.ts?v=1"></script>',
+        '<script type="module" src="https://cdn.example.com/lib.js"></script>',
+        '<script src="/src/classic.js"></script>',
+        '<script type="module">run();</script>',
+      ].join('\n'),
+    });
+
+    expect(frameworkConventions(root).entryPoints).toEqual(['src/app.ts']);
+  });
+
+  it('takes the runner cleanup from the Vitest config for a runner it does not know', () => {
+    const root = projectWith({ 'package.json': JSON.stringify({ name: 'app' }) });
+
+    expect(testsCleanUpAutomatically(root, 'other')).toBe(true);
+    expect(testsCleanUpAutomatically(root, 'node')).toBe(false);
+  });
+
+  it('reads the major version of a package that is not installed from the manifest', () => {
+    const root = projectWith({
+      'package.json': JSON.stringify({ dependencies: { 'nitpicker-absent-package': '^5.1.0' } }),
+    });
+
+    expect(packageMajorOf(root, 'nitpicker-absent-package')).toBe(5);
+    expect(packageMajorOf(root, 'nitpicker-other-package')).toBeUndefined();
+  });
+});
+
+describe('readText', () => {
+  it('reads files inside the project and refuses paths that leave it', () => {
+    const root = projectWith({ 'a.txt': 'inside' });
+
+    expect(readText(root, 'a.txt')).toBe('inside');
+    expect(readText(root, '../a.txt')).toBe('');
+    expect(readText(root, '.')).toBe('');
   });
 });

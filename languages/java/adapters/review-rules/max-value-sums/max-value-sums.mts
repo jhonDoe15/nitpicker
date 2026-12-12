@@ -1,3 +1,4 @@
+import { MAX_VALUE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { findingFactory } from '../../kotlin/review-rules/finding/review-finding.mts';
 import { mainSourceTexts } from '../java-sources.mts';
 import { collectCarriers } from './carriers.mts';
@@ -7,8 +8,6 @@ import type { MainSourceOptions } from '../java-sources.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { NumberKind } from './sum-types.mts';
 
-export const MAX_VALUE_RULE = 'MaxValueOverflow';
-export const MAX_VALUE_EXCEPTION_RULE = `pmd/${MAX_VALUE_RULE}`;
 const LIMITS: Readonly<Record<NumberKind, string>> = {
   int: 'Integer.MAX_VALUE',
   long: 'Long.MAX_VALUE',

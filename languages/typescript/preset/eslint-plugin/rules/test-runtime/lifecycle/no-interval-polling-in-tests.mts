@@ -2,8 +2,6 @@ import { AST_NODE_TYPES, type TSESLint } from '@typescript-eslint/utils';
 import { readLayout } from '../../typed/policy-views.mts';
 import { RUNNER_OPTION_SCHEMA, vocabularyOf } from '../../runner-apis/runner-option.mts';
 
-const { isTestFixture } = readLayout();
-
 export const rule: TSESLint.RuleModule<'intervalPolling'> = {
   meta: {
     type: 'problem',
@@ -13,7 +11,7 @@ export const rule: TSESLint.RuleModule<'intervalPolling'> = {
     },
   },
   create(context) {
-    if (isTestFixture(context.filename)) {
+    if (readLayout().isTestFixture(context.filename)) {
       return {};
     }
     const { pollInstead } = vocabularyOf(context);

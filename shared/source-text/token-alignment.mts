@@ -8,7 +8,7 @@ type LineSpan = { line: number; start: number; end: number };
 type Bounds = { readonly start: number; readonly end: number };
 
 function reached(frontier: ReadonlyMap<number, number>, diagonal: number): number {
-  return frontier.get(diagonal) ?? Number.NaN;
+  return Number(frontier.get(diagonal));
 }
 
 function startOfStep(

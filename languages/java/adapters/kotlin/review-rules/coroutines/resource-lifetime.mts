@@ -1,3 +1,4 @@
+import { CHILD_OUTLIVES_RESOURCE_RULE } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import type { KotlinFile } from '../typed/kotlin-fact-types.mts';
 import type { ImportResolver, UseLaunch } from '../typed/kotlin-flow-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
@@ -9,8 +10,6 @@ import {
   isScopeExtension,
   launchBuilder,
 } from './coroutine-names.mts';
-
-export const CHILD_OUTLIVES_RESOURCE_RULE = 'ChildCoroutineOutlivesResource';
 
 function message({
   builder,

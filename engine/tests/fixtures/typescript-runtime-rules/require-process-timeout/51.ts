@@ -1,0 +1,1 @@
+import { execa } from 'execa'; export async function run() { const pending = execa('tool'); return await pending; }

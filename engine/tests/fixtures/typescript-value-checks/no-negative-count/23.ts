@@ -1,0 +1,1 @@
+function line(width, used, extra) { return "-".repeat(width - used + extra); }

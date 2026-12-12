@@ -1,0 +1,1 @@
+function f(description) { return /\bimport\b/.test(description); }

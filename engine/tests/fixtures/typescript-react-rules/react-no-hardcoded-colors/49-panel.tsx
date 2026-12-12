@@ -1,0 +1,1 @@
+const style = <div style={{ background: 'url(#fade)' }} />;

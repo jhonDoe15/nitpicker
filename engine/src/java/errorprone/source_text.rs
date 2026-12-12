@@ -1,5 +1,4 @@
 //! Checks on the characters of a source file: MisleadingEscapedSpace and UnicodeInCode.
-use super::shape::folded_strings;
 use super::Context;
 use crate::engine::source::{parent, walk};
 use tree_sitter::Node;
@@ -14,6 +13,28 @@ fn string_pieces<'t>(node: Node<'t>, pieces: &mut Vec<Node<'t>>) {
             }
         }
     }
+}
+
+fn plus(node: Node) -> bool {
+    node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "+")
+}
+
+/// Whether the `+` chain under a node is folded into one string; the largest folded parts of a chain that is not
+/// go into `tops`, so a chain is looked at once from its outermost node.
+fn folded_tops<'t>(node: Node<'t>, tops: &mut Vec<Node<'t>>) -> bool {
+    if node.kind() == "string_literal" {
+        return true;
+    }
+    if !plus(node) {
+        return false;
+    }
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    let sides = [(left, folded_tops(left, tops)), (right, folded_tops(right, tops))];
+    if sides.iter().all(|(_, folded)| *folded) {
+        return true;
+    }
+    tops.extend(sides.iter().filter(|(_, folded)| *folded).map(|(side, _)| *side));
+    false
 }
 
 /// Whether the source of one string literal has `\s` followed by something other than the end of a line.
@@ -53,15 +74,22 @@ pub fn misleading_escaped_space(context: &Context, node: Node) {
             context.report_fixed("MisleadingEscapedSpace", node, node.start_byte(), message, &[]);
         }
         "string_literal" | "binary_expression" => {
-            if !folded_strings(node) || parent(node).is_some_and(|up| up.kind() == "binary_expression" && folded_strings(up)) {
+            if parent(node).is_some_and(plus) {
                 return;
             }
-            let mut pieces = Vec::new();
-            string_pieces(node, &mut pieces);
-            let values: Option<Vec<String>> = pieces.iter().map(|piece| crate::java::types::expr::literal_text(context.file, *piece)).collect();
-            let spaced = values.is_some_and(|parts| parts.concat().contains(' '));
-            if spaced && pieces.iter().any(|piece| misleading(context.text(*piece))) {
-                context.report_fixed("MisleadingEscapedSpace", node, node.start_byte(), message, &[]);
+            let mut tops = Vec::new();
+            if folded_tops(node, &mut tops) {
+                tops.push(node);
+            }
+            tops.sort_by_key(|top| top.start_byte());
+            for top in tops {
+                let mut pieces = Vec::new();
+                string_pieces(top, &mut pieces);
+                let values: Option<Vec<String>> = pieces.iter().map(|piece| crate::java::types::expr::literal_text(context.file, *piece)).collect();
+                let spaced = values.is_some_and(|parts| parts.concat().contains(' '));
+                if spaced && pieces.iter().any(|piece| misleading(context.text(*piece))) {
+                    context.report_fixed("MisleadingEscapedSpace", top, top.start_byte(), message, &[]);
+                }
             }
         }
         _ => {}

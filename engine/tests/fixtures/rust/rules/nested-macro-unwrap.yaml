@@ -1,0 +1,13 @@
+id: unwrap-in-macro-arguments
+language: rust
+message: 'unwrap inside $M! arguments'
+match:
+  pattern: $X.unwrap()
+  inside:
+    kind: macro_invocation
+    has: { field: macro, pattern: $M }
+examples:
+  invalid:
+    - "fn f() {\n    println!(\"{}\", format!(\"{}\", /*^*/x.unwrap()));\n    let é = \"日本\"; assert_eq!(/*^*/a.unwrap(), vec![/*^*/b.unwrap()]);\n}"
+  valid:
+    - "fn f() {\n    let v = x.unwrap();\n    matches!(v, Some(1) | None);\n}"

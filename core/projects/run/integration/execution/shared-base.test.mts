@@ -9,6 +9,9 @@ import {
   violation,
 } from '../../test-support/monorepo-harness.mts';
 import { tracedWorktrees } from '../../test-support/git-trace.mts';
+import { loadLanguages } from '../../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { repository, run, runAsync, temporaryRoot } = useMonorepoFixtures();
 const checkoutModulePath: (file: string) => string = untypedCheckoutModulePath;

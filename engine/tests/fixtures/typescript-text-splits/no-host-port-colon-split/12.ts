@@ -1,0 +1,1 @@
+export function split(host: string) { if (host.startsWith("[")) { return host; } return host.split(":"); }

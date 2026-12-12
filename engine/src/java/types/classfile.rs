@@ -1,6 +1,6 @@
 //! A minimal class-file reader: name, supertypes, fields and method descriptors. Nothing else is read.
-use super::annotation_values::{Element, KEPT, Kept, modified_utf8};
-use super::model::{ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
+use super::annotation_values::{Element, KEPT, KEPT_SIMPLE, Kept, modified_utf8};
+use super::model::{BoundedMember, ClassInfo, Detail, Field, Hidden, Method, OBJECT, Type, flag};
 use super::typemarks::{self, Mark};
 
 struct Reader<'a> {
@@ -39,10 +39,10 @@ enum Constant<'a> {
     Other,
 }
 
-const ACC_STATIC: u16 = 0x0008;
-const ACC_PRIVATE: u16 = 0x0002;
+pub(super) const ACC_STATIC: u16 = 0x0008;
+pub(super) const ACC_PRIVATE: u16 = 0x0002;
 const ACC_INTERFACE: u16 = 0x0200;
-const ACC_ABSTRACT: u16 = 0x0400;
+pub(super) const ACC_ABSTRACT: u16 = 0x0400;
 const ACC_VARARGS: u16 = 0x0080;
 const ACC_SYNTHETIC: u16 = 0x1000;
 
@@ -243,7 +243,8 @@ fn starter(descriptor: &[u8]) -> bool {
 /// Whether an annotation descriptor names one of `annotation_values::KEPT`.
 fn kept_kind(descriptor: &[u8]) -> bool {
     let named = descriptor.strip_prefix(b"L").and_then(|rest| rest.strip_suffix(b";"));
-    named.is_some_and(|named| KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
+    let simple = |named: &[u8]| named.rsplit(|byte| *byte == b'/' || *byte == b'$').next().is_some_and(|last| KEPT_SIMPLE.iter().any(|known| known.as_bytes() == last));
+    named.is_some_and(|named| simple(named) || KEPT.iter().any(|known| known.len() == named.len() && known.bytes().zip(named).all(|(a, b)| a == *b || a == b'.' && *b == b'/')))
 }
 
 fn skip_element(reader: &mut Reader) -> Option<()> {
@@ -345,6 +346,15 @@ fn annotation<'a>(reader: &mut Reader, utf8: &impl Fn(u16) -> Option<&'a [u8]>, 
     }
     Some(kind)
 }
+
+/// Stands in the annotations of a class file for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)`: read back as
+/// `model::NONNULL_MAYBE`.
+const NONNULL_MAYBE_DESCRIPTOR: &[u8] = b"Ljavax/annotation/Nonnull#maybe;";
+
+/// Stand in for the element types a JSR-305 `@TypeQualifierDefault` lists, read back as `model::DEFAULT_PARAMETERS`
+/// and `model::DEFAULT_RESULTS`.
+const DEFAULT_PARAMETERS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#PARAMETER;";
+const DEFAULT_RESULTS_DESCRIPTOR: &[u8] = b"Ljavax/annotation/meta/TypeQualifierDefault#METHOD;";
 
 fn annotation_name(descriptor: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(descriptor).ok()?.strip_prefix('L')?.strip_suffix(';')?;
@@ -504,6 +514,42 @@ fn attributes<'a>(reader: &mut Reader<'a>, utf8: &impl Fn(u16) -> Option<&'a [u8
                         if key == Some(b"optional") && reader.data.get(reader.at) == Some(&b'Z') {
                             reader.skip(1)?;
                             found.optional = Some(reader.u2()?);
+                        } else {
+                            skip_element(reader)?;
+                        }
+                    }
+                }
+                if kind == b"Ljavax/annotation/Nonnull;" {
+                    reader.at = begin + 2;
+                    let mut maybe = false;
+                    for _ in 0..reader.u2()? {
+                        if utf8(reader.u2()?) == Some(b"when") && reader.data.get(reader.at) == Some(&b'e') {
+                            reader.skip(3)?;
+                            maybe = !matches!(utf8(reader.u2()?), Some(b"ALWAYS"));
+                        } else {
+                            skip_element(reader)?;
+                        }
+                    }
+                    if maybe {
+                        found.annotations.push(NONNULL_MAYBE_DESCRIPTOR);
+                    }
+                }
+                if kind == b"Ljavax/annotation/meta/TypeQualifierDefault;" {
+                    reader.at = begin + 2;
+                    for _ in 0..reader.u2()? {
+                        if utf8(reader.u2()?) == Some(b"value") && reader.data.get(reader.at) == Some(&b'[') {
+                            reader.skip(1)?;
+                            for _ in 0..reader.u2()? {
+                                if reader.u1()? != b'e' {
+                                    return None;
+                                }
+                                reader.skip(2)?;
+                                match utf8(reader.u2()?) {
+                                    Some(b"PARAMETER") => found.annotations.push(DEFAULT_PARAMETERS_DESCRIPTOR),
+                                    Some(b"METHOD") => found.annotations.push(DEFAULT_RESULTS_DESCRIPTOR),
+                                    _ => {}
+                                }
+                            }
                         } else {
                             skip_element(reader)?;
                         }
@@ -785,6 +831,7 @@ fn mark_method(method: &mut Method, marks: &[Mark], (descriptor, written): (&[u8
         }
     }
     method.detail.nullable_types = marks.iter().filter(|mark| typemarks::shown_nullable(mark)).map(|mark| (mark.index, mark.path.clone())).collect();
+    method.detail.nullness_marks = typemarks::marked_parameters(marks, 0x01, 0x12) || typemarks::marked_parameters(marks, typemarks::RESULT, typemarks::PARAMETER);
     if method.name != "<init>" && marks.iter().any(|mark| mark.target == typemarks::PARAMETER) {
         method.detail.marked = typemarks::shown_parameters(written, method.varargs, marks, inner).unwrap_or_default();
     }
@@ -872,6 +919,11 @@ pub(super) enum Member {
 pub(super) struct Signatures {
     pub name: String,
     pub signatures: Vec<(Member, String)>,
+    /// The name of the member each signature belongs to, in the same order; the class's own name for its signature.
+    pub members: Vec<String>,
+    /// The access flags of the member each signature belongs to, in the same order; the class's own for its signature.
+    pub access: Vec<u16>,
+    pub interface: bool,
 }
 
 /// The `Signature` attribute among the attributes at the reader, if any; the reader ends after all of them.
@@ -902,7 +954,7 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
         Constant::Utf8(bytes) => Some(*bytes),
         _ => None,
     };
-    reader.skip(2)?;
+    let access = reader.u2()?;
     let name = match pool.get(reader.u2()? as usize)? {
         Constant::Class(index) => modified_utf8(utf8(*index)?)?,
         _ => return None,
@@ -911,17 +963,30 @@ pub(super) fn signatures(data: &[u8]) -> Option<Signatures> {
     let interfaces = usize::from(reader.u2()?);
     reader.skip(interfaces * 2)?;
     let mut signatures = Vec::new();
+    let mut members = Vec::new();
+    let mut flags = Vec::new();
     for member in [Member::Field, Member::Method] {
         for _ in 0..reader.u2()? {
-            reader.skip(6)?;
-            signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (member, text)));
+            let held = reader.u2()?;
+            let named = reader.u2()?;
+            reader.skip(2)?;
+            if let Some(text) = signature_attribute(&mut reader, &utf8)? {
+                signatures.push((member, text));
+                members.push(modified_utf8(utf8(named)?)?);
+                flags.push(held);
+            }
         }
     }
-    signatures.extend(signature_attribute(&mut reader, &utf8)?.map(|text| (Member::Class, text)));
-    Some(Signatures { name, signatures })
+    if let Some(text) = signature_attribute(&mut reader, &utf8)? {
+        signatures.push((Member::Class, text));
+        members.push(name.clone());
+        flags.push(access);
+    }
+    Some(Signatures { name, signatures, members, access: flags, interface: access & ACC_INTERFACE != 0 })
 }
 
 pub fn parse(data: &[u8]) -> Option<ClassInfo> {
+    let synthetic_names = crate::engine::settings::on("--synthetic-parameter-names");
     let mut reader = Reader { data, at: 0 };
     if reader.u4()? != 0xCAFE_BABE {
         return None;
@@ -953,6 +1018,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     };
     let mut hidden: Vec<Hidden> = Vec::new();
     let mut fields = Vec::new();
+    let mut bounded_members = Vec::new();
     let mut field_marks = Vec::new();
     let mut method_marks = Vec::new();
     let mut enum_constants = 0;
@@ -980,6 +1046,10 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             });
             let kind = Signature { text: descriptor, at: 0, written_bounds: Vec::new(), bounded: false }.kind()?;
             let generic = signature.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: false }.kind()).unwrap_or_else(|| kind.clone());
+            let field_bounded = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-')));
+            if let Some(kept) = field_bounded.and_then(|text| Signature { text, at: 0, written_bounds: Vec::new(), bounded: true }.kind()).filter(kind_has_bounded) {
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(field_name).into_owned(), parameters: None, kind: kept });
+            }
             field_marks.push((fields.len(), marks, descriptor));
             let mut annotations: Vec<String> = found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect();
             if found.optional.is_some_and(|index| matches!(pool.get(index as usize), Some(Constant::Int(value)) if *value != 0)) {
@@ -1022,6 +1092,13 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     Some(read)
                 })
                 .filter(|(_, generic, _)| generic.len() == parameters.len());
+            let kept = signature.filter(|text| text.iter().any(|byte| matches!(byte, b'+' | b'-'))).and_then(|text| {
+                let mut reader = Signature { text, at: 0, written_bounds: Vec::new(), bounded: true };
+                reader.method().filter(|(_, listed, _)| listed.len() == parameters.len()).map(|(_, _, kept)| kept)
+            });
+            if let Some(kind) = kept.filter(|kind| kind_has_bounded(kind)) {
+                bounded_members.push(BoundedMember { name: String::from_utf8_lossy(method_name).into_owned(), parameters: Some(parameters.clone()), kind });
+            }
             let (type_parameters, generic_parameters, generic_returns) =
                 generic.unwrap_or_else(|| (Vec::new(), parameters.clone(), returns.clone()));
             let parameters_count = parameters.len();
@@ -1029,6 +1106,8 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
             if method_name == b"<init>" {
                 constructors.push((methods.len(), descriptor, signature));
             }
+            let mut immutable_type_parameters: Vec<u8> = marks.iter().filter(|mark| mark.target == 0x01 && mark.name == flag::IMMUTABLE_PARAMETER_NAME).map(|mark| mark.index).collect();
+            immutable_type_parameters.dedup();
             method_marks.push((methods.len(), marks, descriptor, written.unwrap_or(descriptor)));
             methods.push(Method {
                 name: String::from_utf8_lossy(method_name).into_owned(),
@@ -1045,7 +1124,11 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                 varargs: flags & ACC_VARARGS != 0,
                 flags: member_flags(flags, &found),
                 throws,
-                names: if found.names.is_empty() { local_names(&found.locals, descriptor, flags & ACC_STATIC != 0, &utf8) } else { found.names.iter().filter_map(|name| utf8(*name)).map(|name| String::from_utf8_lossy(name).into_owned()).collect() },
+                names: if synthetic_names {
+                    (0..parameters_count).map(|at| format!("arg{at}")).collect()
+                } else if found.names.is_empty() {
+                    local_names(&found.locals, descriptor, flags & ACC_STATIC != 0, &utf8)
+                } else { found.names.iter().filter_map(|name| utf8(*name)).map(|name| String::from_utf8_lossy(name).into_owned()).collect() },
                 detail: Detail {
                     access: flags & 0x0d3f,
                     annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
@@ -1060,6 +1143,8 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     kept: std::mem::take(&mut found.kept),
                     parameter_kept: std::mem::take(&mut found.parameter_kept),
                     result_marks: Vec::new(),
+                    immutable_type_parameters,
+                    nullness_marks: false,
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
@@ -1138,6 +1223,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
     } else {
         generic_supers.extend(superclass.iter().chain(&interfaces).map(|name| Type::class(name)));
     }
+    let nullness_bounds = typemarks::marked_parameters(&found.type_marks, 0x00, 0x11);
     let immutable_parameters = found.strict.iter().filter_map(|at| type_parameters.get(*at as usize)).map(|(name, _)| name.clone()).collect();
     Some(ClassInfo {
         name,
@@ -1165,8 +1251,19 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
         class_annotations: found.annotations.iter().filter_map(|kind| annotation_name(kind)).collect(),
         outer_instance: Some(own_inner),
         hidden,
+        bounded_members,
+        nullness_bounds,
         do_not_mock: found.do_not_mock.map(|text| text.and_then(utf8).map_or_else(|| "Create a real instance instead".to_string(), |text| String::from_utf8_lossy(text).into_owned())),
     })
+}
+
+fn kind_has_bounded(kind: &Type) -> bool {
+    match kind {
+        Type::Bounded(..) => true,
+        Type::Class(_, given) => given.iter().any(kind_has_bounded),
+        Type::Array(element) => kind_has_bounded(element),
+        _ => false,
+    }
 }
 
 /// The erased type a field descriptor stands for.

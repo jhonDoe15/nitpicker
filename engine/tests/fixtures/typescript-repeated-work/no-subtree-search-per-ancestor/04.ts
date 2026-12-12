@@ -1,0 +1,1 @@
+export function f(start: Element | null) { for (let el = start; el; el = el.parentElement) { if (el.hasAttribute("data-scope")) return el; } return null; }

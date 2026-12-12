@@ -1,0 +1,1 @@
+export function name(req: Req) { return decodeURIComponent(req.params.name); }

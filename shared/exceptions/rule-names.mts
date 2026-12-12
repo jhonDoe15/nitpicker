@@ -43,19 +43,22 @@ export function exceptionRoute({
   );
 }
 
-function splitPrinted(rule: string): { tool: string; rest: string } | undefined {
+const CUSTOM_PREFIX = 'custom';
+
+function splitPrinted(
+  rule: string,
+): { tool: string; rest: string; tools: readonly string[] } | undefined {
   const separator = rule.indexOf('/');
   const rest = separator === -1 ? undefined : rule.slice(separator + 1);
-  return rest !== undefined && toolsOf(rest) !== undefined
-    ? { tool: rule.slice(0, separator), rest }
+  const tools = rest === undefined ? undefined : toolsOf(rest);
+  return rest !== undefined && tools !== undefined && rule.slice(0, separator) !== CUSTOM_PREFIX
+    ? { tool: rule.slice(0, separator), rest, tools }
     : undefined;
 }
 
 export function canonicalRule(rule: string): string {
   const printed = splitPrinted(rule);
-  return printed !== undefined && toolsOf(printed.rest)?.includes(printed.tool) === true
-    ? printed.rest
-    : rule;
+  return printed?.tools.includes(printed.tool) === true ? printed.rest : rule;
 }
 
 export function isAddedRule(rule: string): boolean {
@@ -68,7 +71,7 @@ export function toolPrefixError(rule: string, preset: string | undefined): strin
     return undefined;
   }
   const presetTools = preset === undefined ? undefined : PRESET_TOOLS[preset];
-  const valid = (toolsOf(printed.rest) ?? []).filter((tool) =>
+  const valid = printed.tools.filter((tool) =>
     (presetTools ?? Object.values(PRESET_TOOLS).flat()).includes(tool),
   );
   if (valid.includes(printed.tool)) {

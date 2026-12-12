@@ -1,0 +1,1 @@
+export async function load() { return (await Bun.file("a.txt").text()).split("\n"); }

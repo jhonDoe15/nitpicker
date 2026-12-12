@@ -1,0 +1,1 @@
+class Client { constructor() { a.on("x", this.add); } add() { this._register(new Row()); } }

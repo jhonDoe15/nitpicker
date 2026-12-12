@@ -4,7 +4,7 @@ import { callUntyped } from '../../../../../shared/values/boundaries/untyped-cal
 import { fieldOf, optionalText } from '../../../../../shared/values/readers.mts';
 import type { ConventionSource } from '../../../../../core/conventions/typed/convention-types.mts';
 import type { Conventions } from './kotlin-style-files.mts';
-import { KOTLIN_INDENTATION } from '../../../conventions/kotlin-conventions.mts';
+import { KOTLIN_INDENTATION } from '../../../catalog/conventions/kotlin-conventions.mts';
 import { type Formatter, mavenFormatters } from './kotlin-maven-text.mts';
 
 type KotlinFiles = { build: string; formatters: Formatter[]; editorconfig: string };

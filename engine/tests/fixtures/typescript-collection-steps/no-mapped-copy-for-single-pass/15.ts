@@ -1,0 +1,1 @@
+function* pieces(items) { yield "["; yield* items; yield "]"; } export const f = (rows) => pieces([...rows]);

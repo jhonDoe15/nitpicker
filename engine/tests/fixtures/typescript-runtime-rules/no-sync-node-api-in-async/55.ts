@@ -1,0 +1,1 @@
+import type { Express } from "express"; import { readFileSync } from "node:fs"; export function mount(app: Express) { app.get("/", (req, res) => res.send(readFileSync("a"))); }

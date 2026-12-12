@@ -1,0 +1,650 @@
+[
+ [
+  "no-cache-per-inner-unit/14.ts",
+  "nitpicker/no-cache-per-inner-unit",
+  1,
+  109,
+  "This cache is created again on every pass of the loop although nothing it is built from depends on the element of the pass, so each pass starts empty and works out the same answers again. Create it once before the loop (or once per enclosing unit, such as the file or the run) and share it across the passes.",
+  1,
+  131
+ ],
+ [
+  "no-cache-per-inner-unit/15.ts",
+  "nitpicker/no-cache-per-inner-unit",
+  1,
+  80,
+  "This cache is created again on every pass of the loop although nothing it is built from depends on the element of the pass, so each pass starts empty and works out the same answers again. Create it once before the loop (or once per enclosing unit, such as the file or the run) and share it across the passes.",
+  1,
+  101
+ ],
+ [
+  "no-cache-per-inner-unit/16.ts",
+  "nitpicker/no-cache-per-inner-unit",
+  1,
+  80,
+  "This cache is created again on every pass of the loop although nothing it is built from depends on the element of the pass, so each pass starts empty and works out the same answers again. Create it once before the loop (or once per enclosing unit, such as the file or the run) and share it across the passes.",
+  1,
+  102
+ ],
+ [
+  "no-cache-per-inner-unit/17.ts",
+  "nitpicker/no-cache-per-inner-unit",
+  1,
+  84,
+  "This cache is created again on every pass of the loop although nothing it is built from depends on the element of the pass, so each pass starts empty and works out the same answers again. Create it once before the loop (or once per enclosing unit, such as the file or the run) and share it across the passes.",
+  1,
+  117
+ ],
+ [
+  "no-depth-only-worklist/10.ts",
+  "nitpicker/no-depth-only-worklist",
+  1,
+  49,
+  "This worklist is bounded only by a depth limit and remembers nothing it has expanded. A depth limit bounds how long one path is, not how many paths there are: when items share children (a graph, not a tree), each item is expanded once per path that reaches it, so the work grows as the fan-out to the power of the depth and can run out of memory. Keep a Set of the items already expanded and skip an item that is in it.",
+  1,
+  214
+ ],
+ [
+  "no-depth-only-worklist/11.ts",
+  "nitpicker/no-depth-only-worklist",
+  1,
+  69,
+  "This worklist is bounded only by a depth limit and remembers nothing it has expanded. A depth limit bounds how long one path is, not how many paths there are: when items share children (a graph, not a tree), each item is expanded once per path that reaches it, so the work grows as the fan-out to the power of the depth and can run out of memory. Keep a Set of the items already expanded and skip an item that is in it.",
+  1,
+  227
+ ],
+ [
+  "no-depth-only-worklist/12.ts",
+  "nitpicker/no-depth-only-worklist",
+  1,
+  58,
+  "This worklist is bounded only by a depth limit and remembers nothing it has expanded. A depth limit bounds how long one path is, not how many paths there are: when items share children (a graph, not a tree), each item is expanded once per path that reaches it, so the work grows as the fan-out to the power of the depth and can run out of memory. Keep a Set of the items already expanded and skip an item that is in it.",
+  1,
+  224
+ ],
+ [
+  "no-depth-only-worklist/13.ts",
+  "nitpicker/no-depth-only-worklist",
+  1,
+  75,
+  "This worklist is bounded only by a depth limit and remembers nothing it has expanded. A depth limit bounds how long one path is, not how many paths there are: when items share children (a graph, not a tree), each item is expanded once per path that reaches it, so the work grows as the fan-out to the power of the depth and can run out of memory. Keep a Set of the items already expanded and skip an item that is in it.",
+  1,
+  243
+ ],
+ [
+  "no-incomplete-cache-key/19.ts",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  52,
+  "The queryKey does not name `slug`, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add `slug` to the key array, or move it out of the function if it never changes.",
+  2,
+  57
+ ],
+ [
+  "no-incomplete-cache-key/20.ts",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  70,
+  "The queryKey does not name `env`, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add `env` to the key array, or move it out of the function if it never changes.",
+  2,
+  81
+ ],
+ [
+  "no-incomplete-cache-key/21.ts",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  72,
+  "The queryKey does not name `id`, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add `id` to the key array, or move it out of the function if it never changes.",
+  2,
+  77
+ ],
+ [
+  "no-incomplete-cache-key/22.ts",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  48,
+  "The queryKey does not name `a`, `b`, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add `a`, `b` to the key array, or move it out of the function if it never changes.",
+  2,
+  53
+ ],
+ [
+  "no-incomplete-cache-key/42.ts",
+  "nitpicker/no-incomplete-cache-key",
+  3,
+  102,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  3,
+  119
+ ],
+ [
+  "no-incomplete-cache-key/43.ts",
+  "nitpicker/no-incomplete-cache-key",
+  3,
+  117,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  3,
+  134
+ ],
+ [
+  "no-incomplete-cache-key/44.ts",
+  "nitpicker/no-incomplete-cache-key",
+  3,
+  128,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  3,
+  145
+ ],
+ [
+  "no-incomplete-cache-key/45.ts",
+  "nitpicker/no-incomplete-cache-key",
+  3,
+  141,
+  "The cache key does not use `variant`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `variant` to the key, or leave it out of the computation.",
+  3,
+  158
+ ],
+ [
+  "no-incomplete-cache-key/46.ts",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  234,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  2,
+  251
+ ],
+ [
+  "no-incomplete-cache-key/47.ts",
+  "nitpicker/no-incomplete-cache-key",
+  1,
+  154,
+  "The cache key does not use `org`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `org` to the key, or leave it out of the computation.",
+  1,
+  176
+ ],
+ [
+  "no-incomplete-cache-key/48.ts",
+  "nitpicker/no-incomplete-cache-key",
+  3,
+  124,
+  "The cache key does not use `variant`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `variant` to the key, or leave it out of the computation.",
+  3,
+  141
+ ],
+ [
+  "no-incomplete-cache-key/r-global-this-cache.ts",
+  "nitpicker/no-incomplete-cache-key",
+  8,
+  3,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  8,
+  31
+ ],
+ [
+  "no-incomplete-cache-key/r-object-rest-memo.ts",
+  "nitpicker/no-incomplete-cache-key",
+  6,
+  23,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  6,
+  40
+ ],
+ [
+  "no-incomplete-cache-key/r-satisfies-array-pattern.ts",
+  "nitpicker/no-incomplete-cache-key",
+  6,
+  23,
+  "The cache key does not use `table`, but the value stored under it depends on it, so calls that differ in it get each other's result. Add `table` to the key, or leave it out of the computation.",
+  6,
+  40
+ ],
+ [
+  "no-incomplete-cache-key/r-satisfies-assignment.tsx",
+  "nitpicker/no-incomplete-cache-key",
+  2,
+  68,
+  "The queryKey does not name `p`, which the queryFn reads, so queries that differ in it share one cache entry and show each other's data. Add `p` to the key array, or move it out of the function if it never changes.",
+  2,
+  76
+ ],
+ [
+  "no-overlapping-typescript-programs/12.ts",
+  "nitpicker/no-overlapping-typescript-programs",
+  1,
+  83,
+  "This builds a second TypeScript program while the first one (or its type checker) is still read after this point. The first program, its syntax trees, binder symbols and checker caches cannot be collected, so the process needs room for both at once. Read what you need from the first program before building the second, or build each in its own function that returns plain data.",
+  1,
+  105
+ ],
+ [
+  "no-overlapping-typescript-programs/13.ts",
+  "nitpicker/no-overlapping-typescript-programs",
+  1,
+  179,
+  "This builds a second TypeScript program while the first one (or its type checker) is still read after this point. The first program, its syntax trees, binder symbols and checker caches cannot be collected, so the process needs room for both at once. Read what you need from the first program before building the second, or build each in its own function that returns plain data.",
+  1,
+  216
+ ],
+ [
+  "no-overlapping-typescript-programs/14.ts",
+  "nitpicker/no-overlapping-typescript-programs",
+  1,
+  169,
+  "This builds a second TypeScript program while the first one (or its type checker) is still read after this point. The first program, its syntax trees, binder symbols and checker caches cannot be collected, so the process needs room for both at once. Read what you need from the first program before building the second, or build each in its own function that returns plain data.",
+  1,
+  188
+ ],
+ [
+  "no-overlapping-typescript-programs/15.ts",
+  "nitpicker/no-overlapping-typescript-programs",
+  1,
+  131,
+  "This builds a second TypeScript program while the first one (or its type checker) is still read after this point. The first program, its syntax trees, binder symbols and checker caches cannot be collected, so the process needs room for both at once. Read what you need from the first program before building the second, or build each in its own function that returns plain data.",
+  1,
+  153
+ ],
+ [
+  "no-per-item-cache-growth/20.ts",
+  "nitpicker/no-per-item-cache-growth",
+  1,
+  81,
+  "This adds one entry per loop item to a map that outlives the loop, reads it back only for the same item and never removes it, so memory grows with the number of items instead of staying at the size of one. It matters when the loop is long and the cached value is large. Keep the value in a local of the loop body, or delete the entry once the item is done.",
+  1,
+  114
+ ],
+ [
+  "no-per-item-cache-growth/21.ts",
+  "nitpicker/no-per-item-cache-growth",
+  1,
+  94,
+  "This adds one entry per loop item to a map that outlives the loop, reads it back only for the same item and never removes it, so memory grows with the number of items instead of staying at the size of one. It matters when the loop is long and the cached value is large. Keep the value in a local of the loop body, or delete the entry once the item is done.",
+  1,
+  142
+ ],
+ [
+  "no-per-item-cache-growth/22.ts",
+  "nitpicker/no-per-item-cache-growth",
+  1,
+  104,
+  "This adds one entry per loop item to a map that outlives the loop, reads it back only for the same item and never removes it, so memory grows with the number of items instead of staying at the size of one. It matters when the loop is long and the cached value is large. Keep the value in a local of the loop body, or delete the entry once the item is done.",
+  1,
+  137
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/45.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  89
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/46.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  90
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/47.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  85
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/48.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  78
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/49.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  163,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  211
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/50.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  140,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  188
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/51.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  142,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  190
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/52.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  72
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/53.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  46,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  72
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/54.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  40,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  66
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/55.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  55,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  81
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/56.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  104,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  152
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/57.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  73,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  161
+ ],
+ [
+  "no-scan-per-call-over-fixed-collection/58.ts",
+  "nitpicker/no-scan-per-call-over-fixed-collection",
+  1,
+  55,
+  "This function scans every element of a collection that does not change after it is set up, looking for one that matches its parameter, and it runs from a loop or from many call sites, so each call repeats the whole scan. Build an index once (a Map from the compared value to the element, filled where the collection is filled) and look the parameter up in it.",
+  1,
+  97
+ ],
+ [
+  "no-shrinking-worklist-join/11.ts",
+  "nitpicker/no-shrinking-worklist-join",
+  2,
+  199,
+  "This worklist pass joins each block's output into the stored input of its successor, but the transfer removes facts depending on the facts it was given. A join never takes back what an earlier pass sent along the same edge, so the successor keeps an old, stronger fact after the loop comes round with a weaker one, and the pass reports results that are not true. Store the last output per edge and recompute a block's input from all of them whenever one changes, or make the transfer only add facts.",
+  2,
+  225
+ ],
+ [
+  "no-shrinking-worklist-join/12.ts",
+  "nitpicker/no-shrinking-worklist-join",
+  2,
+  199,
+  "This worklist pass joins each block's output into the stored input of its successor, but the transfer removes facts depending on the facts it was given. A join never takes back what an earlier pass sent along the same edge, so the successor keeps an old, stronger fact after the loop comes round with a weaker one, and the pass reports results that are not true. Store the last output per edge and recompute a block's input from all of them whenever one changes, or make the transfer only add facts.",
+  2,
+  225
+ ],
+ [
+  "no-shrinking-worklist-join/13.ts",
+  "nitpicker/no-shrinking-worklist-join",
+  1,
+  196,
+  "This worklist pass joins each block's output into the stored input of its successor, but the transfer removes facts depending on the facts it was given. A join never takes back what an earlier pass sent along the same edge, so the successor keeps an old, stronger fact after the loop comes round with a weaker one, and the pass reports results that are not true. Store the last output per edge and recompute a block's input from all of them whenever one changes, or make the transfer only add facts.",
+  1,
+  223
+ ],
+ [
+  "no-shrinking-worklist-join/14.ts",
+  "nitpicker/no-shrinking-worklist-join",
+  1,
+  180,
+  "This worklist pass joins each block's output into the stored input of its successor, but the transfer removes facts depending on the facts it was given. A join never takes back what an earlier pass sent along the same edge, so the successor keeps an old, stronger fact after the loop comes round with a weaker one, and the pass reports results that are not true. Store the last output per edge and recompute a block's input from all of them whenever one changes, or make the transfer only add facts.",
+  1,
+  216
+ ],
+ [
+  "no-type-lookup-per-node/19.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  37,
+  "`getSymbolAtLocation` runs in this tree visitor before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.",
+  4,
+  70
+ ],
+ [
+  "no-type-lookup-per-node/20.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  39,
+  "`getSymbolAtLocation` runs for every node this tree visitor reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name.",
+  4,
+  77
+ ],
+ [
+  "no-type-lookup-per-node/21.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  88,
+  "`getTypeAtLocation` runs in this lint listener before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.",
+  4,
+  127
+ ],
+ [
+  "no-type-lookup-per-node/22.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  39,
+  "`getSymbolAtLocation` runs in this tree visitor before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.",
+  4,
+  72
+ ],
+ [
+  "no-type-lookup-per-node/23.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  44,
+  "`getSymbolAtLocation` runs in this loop before a syntax-only test that can skip the node without using the answer, so every node the test skips is type-checked for nothing. Type lookups are lazy, so asking about every node type-checks most of the program. Move the test before the lookup. An exception fits only when nearly every visited node passes the test.",
+  4,
+  77
+ ],
+ [
+  "no-type-lookup-per-node/24.ts",
+  "nitpicker/no-type-lookup-per-node",
+  6,
+  26,
+  "`getSymbolAtLocation` runs for every node this loop reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name.",
+  6,
+  64
+ ],
+ [
+  "no-type-lookup-per-node/25.ts",
+  "nitpicker/no-type-lookup-per-node",
+  4,
+  84,
+  "`getSymbolAtLocation` runs for every node this lint listener reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name.",
+  4,
+  118
+ ],
+ [
+  "no-type-lookup-per-node/26.ts",
+  "nitpicker/no-type-lookup-per-node",
+  6,
+  26,
+  "`getSymbolAtLocation` runs for every node this tree visitor reaches, and its answer is only looked up in a collection built before the walk, so the wanted names are known up front. Type lookups are lazy, so asking about every node type-checks most of the program. Keep a set of the wanted names and test the node's name against it before the lookup. An exception fits only when nearly every visited node has a wanted name.",
+  6,
+  64
+ ],
+ [
+  "reusable-object-per-call/33.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  46,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  116
+ ],
+ [
+  "reusable-object-per-call/34.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  48,
+  "Build `Intl.DateTimeFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  104
+ ],
+ [
+  "reusable-object-per-call/35.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  63,
+  "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  86
+ ],
+ [
+  "reusable-object-per-call/36.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  70,
+  "Build `Intl.RelativeTimeFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  114
+ ],
+ [
+  "reusable-object-per-call/37.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  66,
+  "Build `Intl.DateTimeFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  91
+ ],
+ [
+  "reusable-object-per-call/38.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  65,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  92
+ ],
+ [
+  "reusable-object-per-call/39.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  129,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  159
+ ],
+ [
+  "reusable-object-per-call/40.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  54,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  84
+ ],
+ [
+  "reusable-object-per-call/41.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  53,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  83
+ ],
+ [
+  "reusable-object-per-call/42.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  56,
+  "Build `Intl.NumberFormat` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  86
+ ],
+ [
+  "reusable-object-per-call/43.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  63,
+  "Do not share one `Ajv` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `Ajv` once next to that cache.",
+  2,
+  72
+ ],
+ [
+  "reusable-object-per-call/44.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  68,
+  "Do not share one `Ajv` here: the schema changes per call, so a shared instance would keep every schema it compiles forever and reject a repeated `$id`. Cache the compiled validator by the schema or its key, and build `Ajv` once next to that cache.",
+  2,
+  77
+ ],
+ [
+  "reusable-object-per-call/45.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  47,
+  "Build `Ajv` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  2,
+  56
+ ],
+ [
+  "reusable-object-per-call/46.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  47,
+  "Build `Ajv` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  2,
+  75
+ ],
+ [
+  "reusable-object-per-call/47.ts",
+  "nitpicker/reusable-object-per-call",
+  2,
+  33,
+  "Build `Ajv` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  2,
+  42
+ ],
+ [
+  "reusable-object-per-call/48.ts",
+  "nitpicker/reusable-object-per-call",
+  1,
+  79,
+  "Build `Intl.Collator` once and reuse it: with fixed options it is safe to share, and building it loads locale data or compiles schemas on every call. Keep it in a module-level constant or a class field, or cache it by the value that varies.",
+  1,
+  102
+ ]
+]

@@ -1,0 +1,1 @@
+if (!_.find(items, isPaid)) { run(); }

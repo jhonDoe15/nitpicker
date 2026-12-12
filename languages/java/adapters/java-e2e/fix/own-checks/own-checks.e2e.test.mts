@@ -7,6 +7,9 @@ import {
   outcomeOf,
   ownCheckRepository,
 } from '../../test-support/own-checks/own-check-projects.mts';
+import { loadLanguages } from '../../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const { fix } = useFixProject();

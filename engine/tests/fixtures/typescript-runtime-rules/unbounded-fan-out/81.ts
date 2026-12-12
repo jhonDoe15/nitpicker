@@ -1,0 +1,1 @@
+import got from "got"; await Promise.all(urls.map((url) => got(url).json()));

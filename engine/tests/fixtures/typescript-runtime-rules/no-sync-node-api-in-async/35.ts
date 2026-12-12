@@ -1,0 +1,1 @@
+import { execSync } from "child_process"; export async function build() { return execSync("make"); }

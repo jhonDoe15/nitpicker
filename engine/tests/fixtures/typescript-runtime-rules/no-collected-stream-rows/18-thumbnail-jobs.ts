@@ -1,0 +1,1 @@
+async function f(repo) { const jobs = []; for await (const asset of repo.streamAssets()) { jobs.push({ id: asset.id }); } await queue(jobs); }

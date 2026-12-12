@@ -1,0 +1,1 @@
+const vars = { '--progress': 1 }; export function Panel() { return <div style={vars} />; }

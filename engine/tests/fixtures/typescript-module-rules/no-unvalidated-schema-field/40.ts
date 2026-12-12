@@ -1,0 +1,1 @@
+import * as S from 'effect/Schema'; const s = S.Struct({ a: S.Array(S.Unknown) });

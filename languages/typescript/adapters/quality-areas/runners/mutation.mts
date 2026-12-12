@@ -42,6 +42,7 @@ import { projectTestRunner } from '../../test-runners/typed/runner-tools.mts';
 import type { RunnerCommand, TestRunner } from '../../test-runners/typed/runner-types.mts';
 import {
   mutationCheckerConfig,
+  strykerNativePreviewLoads,
   mutationCheckerEngine,
 } from '../../mutation-checker/native-checker.mts';
 import {
@@ -149,7 +150,11 @@ async function runnerConfig({
     engine: mutationCheckerEngine(targets),
   });
   function withChecker(config: StrykerConfig): StrykerConfig {
-    return mutationCheckerConfig(config, { baselineErrors, native });
+    return mutationCheckerConfig(config, {
+      baselineErrors,
+      native,
+      previewLoads: strykerNativePreviewLoads(),
+    });
   }
   const tsconfigFile = relativeProjectPath(options.projectRoot, tsconfigPath);
   if (testRunner.command.launcher === 'craco') {

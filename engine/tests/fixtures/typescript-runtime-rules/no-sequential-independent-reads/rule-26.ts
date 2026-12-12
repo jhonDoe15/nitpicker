@@ -1,0 +1,1 @@
+async function f(id) { const user = await prisma.user.findUnique({ where: { id } }); const orders = await prisma.order.findMany({ where: { userId: id } }); }

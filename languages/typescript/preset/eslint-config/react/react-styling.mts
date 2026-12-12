@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { textOf as stringOf } from '../../../../../shared/values/readers.mts';
 import type { ResolvedLayout } from '../../typed/layout-types.mts';
 import { cssInJsSource, defaultResolvedLayout, stylesheetSpecifier } from '../../layout.mts';
 import { isReactNativePackage, readDependencyNames } from '../scope-support.mts';
@@ -21,7 +22,7 @@ const approachOrder: readonly Approach[] = [
 ];
 
 function sourcesOf(text: string): string[] {
-  return [...text.matchAll(importSource)].map(([, source]) => source ?? '');
+  return [...text.matchAll(importSource)].map(([, source]) => stringOf(source));
 }
 
 function approachesUsedIn(text: string): Approach[] {
@@ -45,11 +46,16 @@ function textOf(projectRoot: string, file: string): string {
   return readFileSync(full, 'utf8');
 }
 
-function fileCounts(projectRoot: string, files: readonly string[]): Map<Approach, number> {
-  const counts = new Map<Approach, number>(approachOrder.map((approach) => [approach, 0]));
+function fileCounts(projectRoot: string, files: readonly string[]): Record<Approach, number> {
+  const counts: Record<Approach, number> = {
+    'class-names': 0,
+    'css-in-js': 0,
+    'style-sheet': 0,
+    'inline-style': 0,
+  };
   for (const file of files.slice(0, MAX_SCANNED_FILES)) {
     for (const approach of approachesUsedIn(textOf(projectRoot, file))) {
-      counts.set(approach, (counts.get(approach) ?? 0) + 1);
+      counts[approach] += 1;
     }
   }
   return counts;
@@ -63,8 +69,8 @@ function usedStylingApproach(
     .projectCodeFiles(projectRoot, layout.sourceRoots)
     .filter((file) => layout.isSourceFile(file));
   const counts = fileCounts(projectRoot, files);
-  const most = Math.max(...counts.values());
-  return most === 0 ? undefined : approachOrder.find((approach) => counts.get(approach) === most);
+  const most = Object.values(counts).reduce((largest, count) => Math.max(largest, count), 0);
+  return most === 0 ? undefined : approachOrder.find((approach) => counts[approach] === most);
 }
 
 function dependencyStylingApproach(projectRoot: string): string {

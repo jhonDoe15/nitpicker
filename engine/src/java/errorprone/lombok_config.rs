@@ -121,6 +121,19 @@ pub fn null_check(source: &str) -> Option<NullCheck> {
     }
 }
 
+/// The class the configured null check calls by its full name: `Objects` for `JDK`, `Preconditions` for `Guava`.
+pub fn null_check_class(source: &str) -> Option<&'static str> {
+    let value = value(source, "lombok.nonNull.exceptionType").ok()??;
+    let named = |name: &str| value == name || enum_value(&value) == name;
+    if named("JDK") {
+        Some("java.util.Objects")
+    } else if named("GUAVA") {
+        Some("com.google.common.base.Preconditions")
+    } else {
+        None
+    }
+}
+
 /// Whether Lombok puts `@SuppressWarnings("all")` on the members it writes (`lombok.addSuppressWarnings`, default
 /// true); none when unknown.
 pub fn suppresses_warnings(source: &str) -> Option<bool> {

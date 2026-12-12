@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseJsonc } from './jsonc.mts';
+import { parseJsonc, parsedJsonc } from './jsonc.mts';
 
 describe('parsing JSON with comments', () => {
   it('drops line and block comments and trailing commas', () => {
@@ -24,5 +24,18 @@ describe('parsing JSON with comments', () => {
 
   it('still rejects broken JSON', () => {
     expect(() => parseJsonc('{"a": }')).toThrow(SyntaxError);
+  });
+});
+
+describe('parsing JSON with comments without throwing', () => {
+  it('returns the value of valid text', () => {
+    expect(parsedJsonc('{"a": 1, // note\n}')).toEqual({ kind: 'json', value: { a: 1 } });
+  });
+
+  it('returns the reason of broken text', () => {
+    const parsed = parsedJsonc('{"a": }');
+
+    expect(parsed.kind).toBe('malformed');
+    expect('reason' in parsed && parsed.reason.startsWith('Unexpected token')).toBe(true);
   });
 });

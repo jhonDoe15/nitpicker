@@ -1,0 +1,1 @@
+const icon = <Text color={active ? 'red' : 'blue'} />;

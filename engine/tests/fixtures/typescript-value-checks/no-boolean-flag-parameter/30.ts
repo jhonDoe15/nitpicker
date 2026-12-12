@@ -1,0 +1,1 @@
+export function send(order: Order, count: number) { if (count) { run(); } }

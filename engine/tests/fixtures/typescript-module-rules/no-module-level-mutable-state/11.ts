@@ -1,0 +1,1 @@
+const cache = new Map(); export function put(k, v) { cache.set(k, v); }

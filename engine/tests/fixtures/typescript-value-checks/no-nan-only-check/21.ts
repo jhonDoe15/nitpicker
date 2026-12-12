@@ -1,0 +1,1 @@
+function f(text, fallback) { const result = Number(text); return Number.isNaN(result) ? fallback : result; }

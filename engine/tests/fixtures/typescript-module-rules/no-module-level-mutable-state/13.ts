@@ -1,0 +1,1 @@
+const state = { items: [] }; export function add(x) { state.items.push(x); }

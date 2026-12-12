@@ -38,14 +38,22 @@ function rootWithRulePagesAtLatestRelease(relativePath: string, root: string): s
     : root;
 }
 
-export function docsUrl(
+export function docsUrlAt(
+  root: string | undefined,
   relativePath: string,
   anchor?: string,
-  root: string | undefined = docsRootUrl(),
 ): string | undefined {
   if (root === undefined) {
     return undefined;
   }
   const url = `${rootWithRulePagesAtLatestRelease(relativePath, root)}/${relativePath}`;
   return anchor === undefined || anchor === '' ? url : `${url}#${anchor}`;
+}
+
+export function docsUrl(
+  relativePath: string,
+  anchor?: string,
+  root: string | undefined = docsRootUrl(),
+): string | undefined {
+  return docsUrlAt(root, relativePath, anchor);
 }

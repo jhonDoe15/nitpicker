@@ -4,6 +4,8 @@ Part of the [nitpicker-python](../SKILL.md) skill. Write these forms from the st
 
 - Errors: catch the specific exception and handle it, or re-raise it with its cause:
   `raise ParseError(text) from err`. No bare `except:` or `except Exception:`, and no `raise Exception(...)`.
+  Log a failure once: raise it with the cause and let the handler that deals with it log it, or log it
+  and handle it in the `except`, never `logger.exception(...)` and then `raise` (`log-and-rethrow`).
 - An `except` around `json.loads` or `request.json()` catches the base `ValueError`, not `JSONDecodeError`
   alone; one around `timedelta(**value)` built from input lists `OverflowError` too
   (`except-misses-raised-exception`).

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fixReport, useFixProject } from '../test-support/git-fixtures.mts';
+import { loadLanguages } from '../../../../core/languages/language-table.mts';
+
+await loadLanguages(['go']);
 
 const enabled = process.env['NITPICKER_GO_E2E'] === '1';
 const { fix } = useFixProject();

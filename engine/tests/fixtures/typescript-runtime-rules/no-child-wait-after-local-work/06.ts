@@ -1,0 +1,1 @@
+import { execa } from 'execa'; import { spawnSync } from 'node:child_process'; async function runTypeChecker(options) { return execa('tsgo', ['--api', options.root]); } export function f(root, live) { const scratch = path.dirname(root); const repo = runTypeChecker(live); return { scratch, repo }; }

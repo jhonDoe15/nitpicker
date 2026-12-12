@@ -1,0 +1,1 @@
+const styles = { box: { width: 1 }, other: 1 }; export function Panel() { return <div style={styles.box} />; }

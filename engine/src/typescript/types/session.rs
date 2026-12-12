@@ -42,37 +42,82 @@ pub struct Session {
     exports: HashMap<u64, Rc<Vec<Rc<Symbol>>>>,
     answers: HashMap<(String, String), serde_json::Value>,
     pub counts: SessionCounts,
+    baseline: Baseline,
+}
+
+/// The server's totals when the session started: a server that served earlier projects counts them too.
+#[derive(Clone, Copy)]
+struct Baseline {
+    requests: u64,
+    sent: u64,
+    received: u64,
+    waited: std::time::Duration,
+}
+
+impl Baseline {
+    fn of(server: &Server) -> Baseline {
+        let channel = &server.channel;
+        Baseline { requests: channel.requests, sent: channel.sent, received: channel.received, waited: channel.waited }
+    }
+}
+
+fn tsconfig_folder(tsconfig: &str) -> Result<String, String> {
+    let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
+    let path = absolute.to_str().ok_or("the tsconfig path is not UTF-8")?.replace('\\', "/");
+    Path::new(&path).parent().and_then(Path::to_str).map(String::from).ok_or_else(|| "the tsconfig has no folder".to_string())
+}
+
+/// Opens the project and checks its options: the project, the tsconfig's folder and the program's files.
+fn load(server: &mut Server, tsconfig: &str) -> Result<(Project, String, Vec<String>), String> {
+    let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
+    let tsconfig = absolute.to_str().ok_or("the tsconfig path is not UTF-8")?.replace('\\', "/");
+    let directory = tsconfig_folder(&tsconfig)?;
+    if !Path::new(&tsconfig).is_file() {
+        return Err(format!("{tsconfig} does not exist"));
+    }
+    let project = server.open(&tsconfig)?;
+    let problems = server.raw(&project, "getConfigFileParsingDiagnostics", serde_json::json!({}))?;
+    if let Some(first) = problems.as_array().and_then(|problems| problems.first()) {
+        return Err(format!("{tsconfig} has configuration errors: {}", first["text"].as_str().unwrap_or("unknown")));
+    }
+    // A compiler option this compiler no longer has (a `baseUrl`, an old module resolution) is reported here
+    // and otherwise ignored, so the program would differ from the one the option's author gets.
+    let rejected = server.raw(&project, "getProgramDiagnostics", serde_json::json!({}))?;
+    let is_option_error = |problem: &&serde_json::Value| problem["code"].as_u64().is_some_and(|code| (5000..6000).contains(&code));
+    if let Some(first) = rejected.as_array().and_then(|problems| problems.iter().find(is_option_error)) {
+        return Err(format!("{tsconfig} uses compiler options this compiler rejects: {}", first["text"].as_str().unwrap_or("unknown")));
+    }
+    let files = server.source_file_names(&project, &tsconfig)?;
+    Ok((project, directory, files))
 }
 
 impl Session {
     /// Starts the server and loads the project. Any error here means "no types from this compiler": the
     /// caller reports it and the check runs elsewhere.
     pub fn open(executable: &Path, tsconfig: &str) -> Result<Session, String> {
-        let started = Instant::now();
         let version = compiler::supported_version(executable)?;
-        let absolute = std::path::absolute(tsconfig).map_err(|error| format!("{tsconfig}: {error}"))?;
-        let tsconfig = absolute.to_str().ok_or("the tsconfig path is not UTF-8")?.replace('\\', "/");
-        let directory = Path::new(&tsconfig).parent().and_then(Path::to_str).ok_or("the tsconfig has no folder")?.to_string();
-        if !Path::new(&tsconfig).is_file() {
-            return Err(format!("{tsconfig} does not exist"));
+        let server = Server::start(executable, Path::new(&tsconfig_folder(tsconfig)?))?;
+        Session::open_on(server, version, tsconfig).map_err(|(error, _)| error)
+    }
+
+    /// Loads the project on a server that is already running, which keeps the files earlier projects parsed.
+    /// On an error the server comes back, still usable when `Channel::is_usable` says so.
+    pub fn open_on(mut server: Server, version: String, tsconfig: &str) -> Result<Session, (String, Server)> {
+        let started = Instant::now();
+        let baseline = Baseline::of(&server);
+        match load(&mut server, tsconfig) {
+            Ok((project, directory, files)) => {
+                let root = project.root_dir.clone().unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
+                let counts = SessionCounts { program_files: files.len(), open_ms: started.elapsed().as_millis(), ..SessionCounts::default() };
+                Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts, baseline })
+            }
+            Err(error) => Err((error, server)),
         }
-        let mut server = Server::start(executable, Path::new(&directory))?;
-        let project = server.open(&tsconfig)?;
-        let problems = server.raw(&project, "getConfigFileParsingDiagnostics", serde_json::json!({}))?;
-        if let Some(first) = problems.as_array().and_then(|problems| problems.first()) {
-            return Err(format!("{tsconfig} has configuration errors: {}", first["text"].as_str().unwrap_or("unknown")));
-        }
-        // A compiler option this compiler no longer has (a `baseUrl`, an old module resolution) is reported here
-        // and otherwise ignored, so the program would differ from the one the option's author gets.
-        let rejected = server.raw(&project, "getProgramDiagnostics", serde_json::json!({}))?;
-        let is_option_error = |problem: &&serde_json::Value| problem["code"].as_u64().is_some_and(|code| (5000..6000).contains(&code));
-        if let Some(first) = rejected.as_array().and_then(|problems| problems.iter().find(is_option_error)) {
-            return Err(format!("{tsconfig} uses compiler options this compiler rejects: {}", first["text"].as_str().unwrap_or("unknown")));
-        }
-        let files = server.source_file_names(&project)?;
-        let root = project.root_dir.clone().unwrap_or_else(|| directory.clone()).trim_end_matches('/').to_string();
-        let counts = SessionCounts { program_files: files.len(), open_ms: started.elapsed().as_millis(), ..SessionCounts::default() };
-        Ok(Session { server, project, version, directory, root, files, tables: HashMap::new(), type_symbols: HashMap::new(), properties: HashMap::new(), located: HashMap::new(), aliased: HashMap::new(), exports: HashMap::new(), answers: HashMap::new(), counts })
+    }
+
+    /// The server, for the next project.
+    pub fn into_server(self) -> Server {
+        self.server
     }
 
     /// A path of the program relative to the source root, when it is inside it.
@@ -117,12 +162,12 @@ impl Session {
             None => table.find_outer(start, end),
         };
         if found.is_none() {
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("no compiler node for {path} {kind:?} {start}-{end}");
             }
             self.counts.places_not_found += 1;
         }
-        Ok(found.map(|index| format!("{index}.{}.{path}", table.kind(index))))
+        Ok(found.map(|index| table.handle(index, path)))
     }
 
     pub fn symbols_at(&mut self, handles: &[String]) -> Result<Vec<Option<Symbol>>, String> {
@@ -252,10 +297,11 @@ impl Session {
 
     pub fn counts(&self) -> SessionCounts {
         let mut counts = self.counts.clone();
-        counts.requests = self.server.channel.requests;
-        counts.bytes_sent = self.server.channel.sent;
-        counts.bytes_received = self.server.channel.received;
-        counts.waiting_on_compiler_ms = self.server.channel.waited.as_millis();
+        let channel = &self.server.channel;
+        counts.requests = channel.requests - self.baseline.requests;
+        counts.bytes_sent = channel.sent - self.baseline.sent;
+        counts.bytes_received = channel.received - self.baseline.received;
+        counts.waiting_on_compiler_ms = (channel.waited - self.baseline.waited).as_millis();
         counts
     }
 }

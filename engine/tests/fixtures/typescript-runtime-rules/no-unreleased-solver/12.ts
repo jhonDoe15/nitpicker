@@ -1,0 +1,1 @@
+export function f(z3, qs) { for (const q of qs) { const solver = new z3.Solver(); solver[q.method](q); solver.release(); } }

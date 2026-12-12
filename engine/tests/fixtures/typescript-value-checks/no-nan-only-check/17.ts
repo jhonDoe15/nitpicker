@@ -1,0 +1,1 @@
+function f(text) { const n = Number(text); if (isNaN(n)) { return 0; } return Math.max(0, Math.min(100, n)); }

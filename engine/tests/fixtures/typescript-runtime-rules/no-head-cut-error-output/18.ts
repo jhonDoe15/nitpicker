@@ -1,0 +1,1 @@
+throw new Error('tool failed: ' + errorOutput.substring(0, 2000));

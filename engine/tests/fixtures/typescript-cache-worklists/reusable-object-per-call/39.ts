@@ -1,0 +1,1 @@
+import { useState } from "react"; export function Price({ value }: { value: number }) { const [shown] = useState(value); return new Intl.NumberFormat("en-US").format(shown); }

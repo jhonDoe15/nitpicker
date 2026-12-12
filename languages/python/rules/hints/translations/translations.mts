@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { GETTEXT_FORMAT_MISMATCH } from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const BEFORE = 'before';
@@ -32,7 +33,7 @@ function gettextDescribe(subject: string): string {
 export const TRANSLATION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['gettext-format-mismatch'],
+    rules: [GETTEXT_FORMAT_MISMATCH],
     describe: gettextDescribe,
     allowed:
       'Format after the translation lookup and give each placeholder its name: `_("Visit {location}").format(location=place)`, `_("Failed: {messages}").format(messages=text)`.',

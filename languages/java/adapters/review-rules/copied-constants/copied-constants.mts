@@ -1,3 +1,4 @@
+import { COPIED_CONSTANT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../../shared/paths/glob.mts';
@@ -32,8 +33,6 @@ const matcherOf: (glob: string) => Matcher = globMatcher;
 
 type Matcher = { test: (file: string) => boolean };
 
-export const COPIED_CONSTANT_RULE = 'CopiedConstantInTest';
-export const COPIED_CONSTANT_EXCEPTION_RULE = `pmd/${COPIED_CONSTANT_RULE}`;
 export const COPIED_CONSTANT_PIN = 'assertEquals({value}, {name})';
 function parsedSources(
   projectRoot: string,

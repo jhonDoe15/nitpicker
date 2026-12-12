@@ -1,0 +1,1 @@
+const config: object = { port: 80 };

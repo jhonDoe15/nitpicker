@@ -1,0 +1,1 @@
+export {}; enum Mode { A, B } interface Opts { a?: number } class Box { v = 1; } declare const x: Record<string, string> | undefined; export const r = { ...(x ?? {}) };

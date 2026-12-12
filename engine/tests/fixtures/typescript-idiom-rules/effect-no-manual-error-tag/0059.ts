@@ -1,0 +1,1 @@
+Effect.catch(program, (error) => { switch (error._tag) { case "A": return a; default: return b; } });

@@ -1,0 +1,1 @@
+import { execa } from 'execa'; export async function f() { const { stdout } = await execa('git', ['ls-files']); return stdout; }

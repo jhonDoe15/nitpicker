@@ -1,0 +1,1 @@
+export function f(rows: number[], enabled: boolean) { const total = rows.length; if (!enabled) return 0; return total; }

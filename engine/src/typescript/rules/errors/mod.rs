@@ -1,3 +1,4 @@
+pub mod catches;
 pub mod no_silent_catch;
 pub mod logging;
 pub mod caught_variables;

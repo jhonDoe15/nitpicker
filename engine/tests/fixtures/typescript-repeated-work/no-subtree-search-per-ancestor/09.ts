@@ -1,0 +1,1 @@
+export function f(start: Element | null) { for (let el = start; el; el = el.nextElementSibling) { if (el.querySelector("a")) return el; } return null; }

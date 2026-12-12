@@ -1,0 +1,1 @@
+function put(list, index, item, replace) { if (index > list.length || (replace && index === list.length)) { throw new Error("x"); } return list[index]; }

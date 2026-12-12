@@ -110,6 +110,19 @@ fn scan_use(context: &Context, node: Node, names: &HashSet<&str>, used: &mut Has
     }
 }
 
+/// Code Lombok wrote outside the class uses it, as a `@SuperBuilder`'s `builder()` creates a written `...BuilderImpl`:
+/// a generated method of its top-level class, or of a class nested there, calls it. Needs the class files.
+fn lombok_use(context: &Context, name: &str) -> bool {
+    if context.project.compiled.is_empty() {
+        return false;
+    }
+    let binary = crate::java::javac::binary(context.resolver.index, name);
+    let top = binary.split('$').next().unwrap_or_default();
+    let (nested, inside) = (format!("{top}$"), format!("{binary}$"));
+    let around = context.project.compiled.iter().filter(|(owner, _)| (owner.as_str() == top || owner.starts_with(&nested)) && **owner != binary && !owner.starts_with(&inside));
+    around.into_iter().any(|(_, class)| class.methods.iter().filter(|method| method.generated || class.generated).any(|method| method.calls.iter().any(|call| call.owner == binary)))
+}
+
 fn keyword(class: Node) -> usize {
     children(class).into_iter().find(|part| !part.is_named() && matches!(part.kind(), "class" | "interface" | "enum" | "record" | "@interface")).map_or(class.start_byte(), |word| word.start_byte())
 }
@@ -125,7 +138,7 @@ pub fn unused_nested_class(context: &Context, root: Node) {
     walk(root, |node| scan_use(context, node, &names, &mut used));
     for class in found {
         let Some(name) = context.resolver.scope.names.get(&class.id()) else { continue };
-        if used.contains(name) {
+        if used.contains(name) || lombok_use(context, name) {
             continue;
         }
         let fix = replace_including_comments(context, class, "");

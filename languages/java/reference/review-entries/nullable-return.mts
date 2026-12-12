@@ -1,11 +1,11 @@
+import {
+  NULLABLE_RETURN_RULE,
+  NULLABLE_RETURN_EXCEPTION_RULE,
+} from '../../catalog/rules/review-rule-names.mts';
 import { ruleEntry } from '../typed/entry-views.mts';
 import type { RuleEntry } from '../typed/entry-views.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from '../catalog-rules.mts';
-import {
-  NULLABLE_RETURN_ALLOWED,
-  NULLABLE_RETURN_EXCEPTION_RULE,
-  NULLABLE_RETURN_RULE,
-} from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
+import { NULLABLE_RETURN_ALLOWED } from '../../adapters/review-rules/nullable-returns/nullable-returns.mts';
 
 export function nullableReturnEntry(): RuleEntry {
   return ruleEntry({

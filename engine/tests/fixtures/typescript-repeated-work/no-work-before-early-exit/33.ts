@@ -1,0 +1,1 @@
+export function f(source: Record<string, number>, options: { enabled: boolean }) { const index = new Map(Object.entries(source)); if (!options.enabled) return undefined; return index; }

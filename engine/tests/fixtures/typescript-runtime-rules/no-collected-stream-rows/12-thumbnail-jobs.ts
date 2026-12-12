@@ -1,0 +1,1 @@
+async function f() { const out = []; for await (const row of [a(), b()]) { out.push(row); } return out; }

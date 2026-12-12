@@ -1,0 +1,1 @@
+async function run(max) { for (let attempt = 0; attempt < max; attempt++) { await sleep(100 * 2 ** attempt); } }

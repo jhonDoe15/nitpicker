@@ -1,0 +1,1 @@
+for (let out = []; out.length < 3; ) { out = [...out, 1]; }

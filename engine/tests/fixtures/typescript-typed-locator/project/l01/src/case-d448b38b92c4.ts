@@ -1,0 +1,2 @@
+import { Container } from 'inversify';
+export const wire = (c: Container) => [c.bind('a').toFactory((context) => () => context.container.get('b')), c.bind('p').toProvider((context) => () => context.container.getAsync('b')), c.bind('x').onActivation((context, value) => { context.container.get('audit'); return value; })];

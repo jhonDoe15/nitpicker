@@ -1,0 +1,1 @@
+export function f(els: HTMLElement[]) { for (const el of els) { el.classList.add("sel"); console.log(document.querySelectorAll(".sel").length); } }

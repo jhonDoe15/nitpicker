@@ -1,0 +1,1 @@
+import * as cp from "node:child_process"; import util from "node:util"; const run = util.promisify(cp.execSync); run(command);

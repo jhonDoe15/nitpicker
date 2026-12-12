@@ -1,7 +1,8 @@
+import { totalmem } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import type { Naming } from '../../plan/oxlint-shapes.mts';
 import type { StageConfig } from '../../stage/oxlint-stage.mts';
-import { lintConfigs } from '../stage-lint.mts';
+import { lintConfigs, settledBeside } from '../stage-lint.mts';
 
 const GIB = 1024 ** 3;
 const naming: Naming = {
@@ -89,5 +90,97 @@ describe('the passes of one stage', () => {
 
     expect(await outcome).toBe('typed failed');
     expect(events).toEqual(['start plain', 'start typed', 'end plain', 'settled']);
+  });
+});
+
+describe('the argument chunks of a plain pass', () => {
+  async function commandsFor(files: readonly string[]): Promise<string[][]> {
+    const commands: string[][] = [];
+    const config = {
+      configPath: 'plain.json',
+      nativeConfigPath: 'n.json',
+      files,
+      typeAware: false,
+    };
+    await lintConfigs({
+      stage: '.',
+      naming,
+      environment: {},
+      timeoutMs: undefined,
+      configs: [config],
+      spawnReport: (command) => {
+        commands.push(command.filter((argument) => argument.endsWith('.ts')));
+        return Promise.resolve({ diagnostics: [] });
+      },
+    });
+    return commands;
+  }
+
+  const long = (letter: string) => `${letter.repeat(600_000)}.ts`;
+
+  it('start a new command when the files no longer fit in one', async () => {
+    expect(await commandsFor([long('a'), long('b'), 'c.ts'])).toEqual([
+      [long('a')],
+      [long('b'), 'c.ts'],
+    ]);
+  });
+
+  it('keep a file longer than the limit in a command of its own', async () => {
+    const huge = `${'h'.repeat(1_100_000)}.ts`;
+
+    expect(await commandsFor([huge, 'a.ts'])).toEqual([[huge], ['a.ts']]);
+  });
+
+  it('run nothing when there is no file', async () => {
+    expect(await commandsFor([])).toEqual([]);
+  });
+});
+
+describe('the lint beside the residual pass', () => {
+  const crowd = [
+    {
+      configPath: 'plain.json',
+      nativeConfigPath: 'n.json',
+      files: Array.from(
+        { length: Math.ceil(totalmem() / 1024 ** 2) },
+        (_file, index) => `${String(index)}.ts`,
+      ),
+      typeAware: true,
+    },
+  ];
+  const lint = () => Promise.resolve([{ filePath: 'a.ts', messages: [] }]);
+  const residual = () => Promise.resolve([{ filePath: 'b.ts', messages: [] }]);
+
+  it('runs the residual pass after the lint pass when the files do not fit beside it', async () => {
+    const order: string[] = [];
+    const settled = await settledBeside(
+      () => {
+        order.push('lint');
+        return lint();
+      },
+      () => {
+        order.push('residual');
+        return residual();
+      },
+      { configs: crowd },
+    );
+
+    expect(order).toEqual(['lint', 'residual']);
+    expect(settled.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+  });
+
+  it('skips the residual pass when the lint pass fails', async () => {
+    const order: string[] = [];
+    const settled = await settledBeside(
+      () => Promise.reject(new Error('lint failed')),
+      () => {
+        order.push('residual');
+        return residual();
+      },
+      { configs: crowd },
+    );
+
+    expect(order).toEqual([]);
+    expect(settled.map(({ status }) => status)).toEqual(['rejected', 'fulfilled']);
   });
 });

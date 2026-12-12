@@ -1,0 +1,1 @@
+export const [key, value] = text.slice(1).split(":", 2).concat();

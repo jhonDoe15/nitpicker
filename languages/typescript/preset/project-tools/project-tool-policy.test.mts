@@ -7,6 +7,13 @@ import {
   projectToolLayer as untypedProjectToolLayer,
   withProjectToolConfigs as untypedWithProjectToolConfigs,
 } from './project-tool-policy.mts';
+import {
+  DEPENDENCY_CRUISER_TOOL,
+  isProjectToolNeeded,
+  KNIP_TOOL,
+  lookedFor,
+  projectConfigSources,
+} from './project-config-files.mts';
 import { linkSentence } from '../../../../shared/messages/test-support/link-sentence.mts';
 import { useTemporaryProjects } from '../test-support/temporary-projects.mts';
 
@@ -16,7 +23,7 @@ type Settings = {
   projectConfigDigest?: string;
   projectConfig?: { options?: unknown };
 };
-type ToolMap = { knip?: Settings; prettier?: Settings; 'dependency-cruiser'?: Settings };
+type ToolMap = { knip?: Settings; prettier?: Settings; [DEPENDENCY_CRUISER_TOOL]?: Settings };
 const withProjectToolConfigs: (
   tools: ToolMap | undefined,
   projectRoot: string,
@@ -47,7 +54,7 @@ function failure(root: string, options?: { timeout?: number }) {
     projectConfigError: settings?.projectConfigError,
     projectConfigDigest: ANY_TEXT,
   });
-  expect(() => projectToolLayer('knip', settings)).toThrow(settings?.projectConfigError);
+  expect(() => projectToolLayer(KNIP_TOOL, settings)).toThrow(settings?.projectConfigError);
   return settings?.projectConfigError;
 }
 
@@ -57,7 +64,7 @@ describe('project tool configs in the head policy', () => {
     const tools = { knip: { precedence: ['nitpicker'] }, prettier: { precedence: ['project'] } };
     expect(withProjectToolConfigs(tools, root)).toEqual(tools);
     expect(withProjectToolConfigs(undefined, root)).toBeUndefined();
-    expect(projectToolLayer('knip', tools.knip)).toBeUndefined();
+    expect(projectToolLayer(KNIP_TOOL, tools.knip)).toBeUndefined();
     expect(withProjectToolConfigs(OPTED_IN, root, { disabled: ['dead-code'] })).toEqual(OPTED_IN);
   });
 
@@ -75,7 +82,7 @@ describe('project tool configs in the head policy', () => {
     writeFileSync(path.join(root, 'knip.jsonc'), '{ "ignore": ["c/**"] }');
     const second = withProjectToolConfigs(OPTED_IN, root)?.knip;
     expect(second?.projectConfigDigest).not.toBe(first?.projectConfigDigest);
-    expect(projectToolLayer('knip', second)).toEqual({
+    expect(projectToolLayer(KNIP_TOOL, second)).toEqual({
       precedence: ['project', 'nitpicker'],
       config: { ignore: ['c/**'], entry: ['x.ts'] },
     });
@@ -130,9 +137,20 @@ describe('project tool configs in the head policy', () => {
     expect(failure(project({ 'knip.js': 'process.exit(0);' }))).toBe(
       unread('knip.js', 'knip.js could not be loaded: it ended the process with exit code 0'),
     );
-    expect(() => projectToolLayer('knip', { precedence: ['project'] })).toThrow(
+    expect(() => projectToolLayer(KNIP_TOOL, { precedence: ['project'] })).toThrow(
       'The head policy holds no project knip config',
     );
+  });
+
+  it('reports a package.json that is not valid JSON, or whose root is not an object', () => {
+    expect(failure(project({ 'knip.json': '{}', 'package.json': '{ broken' }))).toMatch(
+      /^Could not read the project's knip config \(knip\.json\): package\.json is not valid JSON: .+$/u,
+    );
+    const listed = withProjectToolConfigs(
+      OPTED_IN,
+      project({ 'knip.json': '{"entry":["a"]}', 'package.json': '[1]' }),
+    );
+    expect(listed?.knip?.projectConfig).toEqual({ entry: ['a'] });
   });
 
   it('stops a config that never finishes loading', () => {
@@ -156,8 +174,8 @@ describe('project tool configs in the head policy', () => {
     const head = resolveHeadPolicy({ tools: OPTED_IN }, root);
     const firstOnly = { knip: { precedence: ['nitpicker', 'project'] } };
     expect(
-      withHeadCheckoutFacts(resolveHeadPolicy({ tools: firstOnly }), head).tools?.['knip'],
-    ).toEqual({ ...head.tools?.['knip'], precedence: ['nitpicker', 'project'] });
+      withHeadCheckoutFacts(resolveHeadPolicy({ tools: firstOnly }), head).tools?.[KNIP_TOOL],
+    ).toEqual({ ...head.tools?.[KNIP_TOOL], precedence: ['nitpicker', 'project'] });
     const plain = { knip: { precedence: ['nitpicker'] } };
     expect(withHeadCheckoutFacts(resolveHeadPolicy({ tools: plain }), head).tools).toEqual(plain);
     expect(withHeadCheckoutFacts(resolveHeadPolicy({}), head).tools).toBeUndefined();
@@ -194,8 +212,9 @@ describe('project tool configs in the head policy', () => {
 });
 
 describe('dependency-cruiser configs in the head policy', () => {
-  const tools = { 'dependency-cruiser': { precedence: ['project', 'nitpicker'] } };
-  const settingsOf = (root: string) => withProjectToolConfigs(tools, root)?.['dependency-cruiser'];
+  const tools = { [DEPENDENCY_CRUISER_TOOL]: { precedence: ['project', 'nitpicker'] } };
+  const settingsOf = (root: string) =>
+    withProjectToolConfigs(tools, root)?.[DEPENDENCY_CRUISER_TOOL];
   const unreadCruiser = (file: string, reason: string) =>
     `Could not read the project's dependency-cruiser config (${file}): ${reason}`;
 
@@ -262,5 +281,15 @@ describe('dependency-cruiser configs in the head policy', () => {
         `.dependency-cruiser.cjs could not be loaded: ${shared} in .dependency-cruiser.cjs is outside the project`,
       ),
     );
+  });
+});
+
+describe('the project config files of a tool', () => {
+  it('treats a tool it does not know as needing no analyzer and having no config', () => {
+    expect(isProjectToolNeeded('eslint')).toBe(false);
+    expect(isProjectToolNeeded(KNIP_TOOL, ['dead-code'])).toBe(false);
+    expect(isProjectToolNeeded(KNIP_TOOL)).toBe(true);
+    expect(projectConfigSources('eslint', project({ 'package.json': '{}' }))).toBeUndefined();
+    expect(lookedFor('eslint')).toBe('a eslint config ()');
   });
 });

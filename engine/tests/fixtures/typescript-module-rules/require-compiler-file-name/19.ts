@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export async function run(source) { const path = await import('node:path'); return ts.transpileModule(source, {}); }

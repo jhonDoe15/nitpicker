@@ -1,0 +1,2 @@
+export function f(start: N | undefined, name: string) { for (let at = start; at; at = at.parent) { if (at.kind === "block") { for (const child of at.children) { if (child.name === name) return child; } } } return undefined; }
+type N = { kind: string; name: string; parent?: N; children: N[] };

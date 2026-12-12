@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.body.innerHTML = ''; return <div />; }

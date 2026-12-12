@@ -1,0 +1,1 @@
+if (cookieDomain.startsWith('.') && host.endsWith(cookieDomain)) {}

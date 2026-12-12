@@ -12,7 +12,7 @@ import {
 } from '../../../shared/values/readers.mts';
 import { appendAll } from '../../../shared/lists/items.mjs';
 import { callUntyped } from '../adapters/typed/java-values.mts';
-import { PROJECT_TOOL_CONFIGS } from '../adapters/gradle-presets.mts';
+import { PROJECT_TOOL_CONFIGS } from '../catalog/gradle-presets.mts';
 import { checkstyleLineLength } from './build-style/checkstyle-width.mts';
 import { declaredJavaFormatter } from './build-style/java-formatter-detection.mts';
 import type { Declared } from './build-style/java-formatter-detection.mts';
@@ -22,7 +22,7 @@ import {
   JAVA_FORMATTER_VERSION,
   JAVA_INDENTATION_ID,
   JAVA_LINE_LENGTH_ID,
-} from './java-conventions.mts';
+} from '../catalog/conventions/java-conventions.mts';
 import { SKIP_JAVADOC, SKIP_REFLOW } from './build-style/java-formatter-options.mts';
 import { declaredToolNotices } from '../adapters/tool-config/declared/declared-choices.mts';
 

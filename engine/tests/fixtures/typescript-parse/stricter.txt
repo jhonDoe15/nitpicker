@@ -184,3 +184,7 @@ arr;
 @dec(name) export class C<name> {}
 === enum-member-named-by-string.ts
 enum E { 'name' = 1, B = name }
+=== coalesce-or-after.ts
+declare const a: string | undefined, x: string; export const b = a ?? "x" || x;
+=== coalesce-or-after-chain.ts
+declare const a: string | undefined, b: string, c: string; export const d = a ?? b ?? c || 'x';

@@ -1,0 +1,16 @@
+import com.google.errorprone.annotations.Immutable;
+import java.util.ArrayList;
+import java.util.List;
+
+class Test {
+  @Immutable
+  interface ImmutableFunction<A, B> {
+    A apply(B b);
+  }
+
+  void test(ImmutableFunction<Integer, Integer> f) {
+    List<Integer> xs = new ArrayList<>();
+    // BUG: Diagnostic contains:
+    test(x -> xs.get(x));
+  }
+}

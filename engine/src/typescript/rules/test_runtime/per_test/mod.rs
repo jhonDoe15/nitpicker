@@ -1,8 +1,8 @@
 //! `perTestVisitors` of `test-code-analysis.mts`: the calls a test or `beforeEach` callback makes, and the calls of
 //! the local functions it reaches, each reported once. The rules that use it are in `rules.rs`.
 pub mod rules;
-mod subprocess;
-mod wrapper;
+pub mod subprocess;
+pub mod wrapper;
 
 use crate::typescript::rules::security_values::is_function_node;
 use crate::typescript::rules::support::scope::Scopes;

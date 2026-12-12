@@ -6,6 +6,9 @@ import { wrappedCall } from '../../../languages/java/conventions/measures/test-s
 import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
 import { comparedConventions, followedConventions } from '../test-support/compare-policy.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 type Files = Readonly<Record<string, string>>;
 

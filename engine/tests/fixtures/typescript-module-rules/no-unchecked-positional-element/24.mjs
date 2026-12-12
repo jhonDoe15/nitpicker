@@ -1,0 +1,1 @@
+const f = (opts) => { const [start, end] = opts.range; return text.slice(start, end); };

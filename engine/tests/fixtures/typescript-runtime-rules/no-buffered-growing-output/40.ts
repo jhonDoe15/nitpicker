@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; execFile('npm', ['ls', '--all'], (error, out) => use(out));

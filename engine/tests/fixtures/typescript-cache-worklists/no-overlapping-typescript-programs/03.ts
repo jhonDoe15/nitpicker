@@ -1,0 +1,1 @@
+import ts from 'typescript'; function one(a, o) { const p = ts.createProgram(a, o); return count(p); } function two(b, o) { const p = ts.createProgram(b, o); return count(p); } export const f = (a, b, o) => [one(a, o), two(b, o)];

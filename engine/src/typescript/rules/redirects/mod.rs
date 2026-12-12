@@ -5,7 +5,7 @@ mod guards;
 use self::guards::{is_sink, slash_guard_target};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::handlers::walk::enclosing_function;
-use crate::typescript::rules::patterns::syntax::operands_of;
+use crate::typescript::rules::patterns::syntax::PickedOperands;
 use crate::typescript::rules::security_values::resolve_constant;
 use crate::typescript::rules::signatures::unwrap;
 use crate::typescript::rules::support::scope::Scopes;
@@ -93,9 +93,9 @@ impl<'s> Check<'_, '_, 's> {
     }
 }
 
-fn guards_in(test: Option<Node>) -> Vec<(Node, Node)> {
+fn guards_in<'s>(guards: &mut PickedOperands<'s, Node<'s>>, test: Option<Node<'s>>) -> Vec<(Node<'s>, Node<'s>)> {
     let Some(test) = test else { return Vec::new() };
-    operands_of(test, "&&").into_iter().filter_map(|part| slash_guard_target(part).map(|target| (target, part))).collect()
+    guards.of(test).into_iter().map(|(part, target)| (target, part)).collect()
 }
 
 fn statements_after(node: Node) -> Vec<Node> {
@@ -109,15 +109,16 @@ pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let state = Check { scopes, text: context.file.text };
     let mut found = Vec::new();
+    let mut guards = PickedOperands::new("&&", slash_guard_target);
     for node in view.nodes() {
         match node.kind() {
             "IfStatement" => {
                 if let Some(consequent) = node.node("consequent") {
-                    state.guarded(&guards_in(node.node("test")), consequent, &mut found);
+                    state.guarded(&guards_in(&mut guards, node.node("test")), consequent, &mut found);
                 }
                 let test = node.node("test").filter(|test| test.is("UnaryExpression") && test.text("operator").as_deref() == Some("!"));
                 if let Some(test) = test {
-                    let inner = guards_in(test.node("argument"));
+                    let inner = guards_in(&mut guards, test.node("argument"));
                     for statement in statements_after(node) {
                         state.guarded(&inner, statement, &mut found);
                     }
@@ -125,12 +126,12 @@ pub fn check(context: &mut Context) {
             }
             "ConditionalExpression" => {
                 if let Some(consequent) = node.node("consequent") {
-                    state.guarded(&guards_in(node.node("test")), consequent, &mut found);
+                    state.guarded(&guards_in(&mut guards, node.node("test")), consequent, &mut found);
                 }
             }
             "LogicalExpression" if node.text("operator").as_deref() == Some("&&") => {
                 if let Some(right) = node.node("right") {
-                    state.guarded(&guards_in(node.node("left")), right, &mut found);
+                    state.guarded(&guards_in(&mut guards, node.node("left")), right, &mut found);
                 }
             }
             "CallExpression" => {

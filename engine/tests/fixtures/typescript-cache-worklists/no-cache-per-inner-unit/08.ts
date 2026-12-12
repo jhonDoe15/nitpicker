@@ -1,0 +1,1 @@
+export function f(file) { return file.classes.map((decl) => { const summaries = new SummaryCache(file); return summaries; }); }

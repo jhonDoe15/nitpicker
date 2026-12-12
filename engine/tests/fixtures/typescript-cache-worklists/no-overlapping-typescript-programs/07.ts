@@ -1,0 +1,1 @@
+import ts from 'typescript'; export function f(a, b, o) { let p = ts.createProgram(a, o); use(p); p = ts.createProgram(b, o); return p; }

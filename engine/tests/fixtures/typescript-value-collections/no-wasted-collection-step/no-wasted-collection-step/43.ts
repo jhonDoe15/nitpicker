@@ -1,0 +1,1 @@
+const first = items.filter((item) => item.paid).at(0);

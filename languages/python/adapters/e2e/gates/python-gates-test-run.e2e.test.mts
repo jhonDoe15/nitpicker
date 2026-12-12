@@ -8,6 +8,9 @@ import {
 } from '../test-support/python-preset-data.mts';
 import { commitBranch, gate, useRepositories } from '../test-support/python-e2e-support.mts';
 import { GATE_PACKAGES, enforceable } from '../test-support/python-gate-support.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['python']);
 
 const { fixtureRepository, removeRepositories } = useRepositories();
 

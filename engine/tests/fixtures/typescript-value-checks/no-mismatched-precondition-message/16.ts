@@ -1,0 +1,1 @@
+function f(name, value) { if (!name) throw new Error('name must be set'); else use(value); }

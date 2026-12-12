@@ -1,0 +1,1 @@
+function Panel({ a, b }) { useEffect(() => { if (a && b) { throw new Error("x"); } }, []); return <div />; }

@@ -10,6 +10,9 @@ import { resolveComparison } from '../diff/git/repository/git.mts';
 import { resolveHeadPolicy as untypedHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
 import { comparisonPolicy, publishHeadPolicy, snapshotPolicy } from './resolve.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createGitRepository } = useGitFixtures();
 

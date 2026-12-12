@@ -1,0 +1,2 @@
+const readUser = async (id: string) => prisma.user.findUnique({ where: { id } });
+export async function page(id: string) { const user = await readUser(id); const orders = await prisma.order.findMany({ where: { id } }); }

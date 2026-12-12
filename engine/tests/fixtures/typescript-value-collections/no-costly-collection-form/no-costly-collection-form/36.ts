@@ -1,0 +1,1 @@
+const rows = load(); const firsts = rows.filter((row, i) => rows.findLastIndex((other) => other.id === row.id) === i);

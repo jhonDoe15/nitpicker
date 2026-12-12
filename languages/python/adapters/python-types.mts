@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { mypyExcludeArguments, writeMypyConfig } from './configuration/mypy/mypy-config.mts';
 import { probe, run } from './execution/python-process.mts';
-import { importRoots } from './execution/python-project.mts';
+import { importRoots } from '../catalog/python-project.mts';
 import { mypyLayers } from './project-tools/mypy-layers.mts';
 import { pyrightConfig } from './project-tools/pyright/pyright-config.mts';
 import type { SpawnResult } from './execution/typed/process-types.mts';

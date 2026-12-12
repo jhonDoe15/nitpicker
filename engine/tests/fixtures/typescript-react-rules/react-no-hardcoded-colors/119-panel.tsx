@@ -1,0 +1,1 @@
+const style = { color: 'red' } satisfies CSSProperties;

@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import * as astRules from '../../../catalog/rules/ids/ast-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { fanOutAllowed, fanOutDescription, uncollectedAllowed } from './ast-smell-advice.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -45,7 +46,7 @@ function skipAllowed(subject = '') {
 export const SMELL_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unclosed-inline-resource'],
+    rules: [astRules.UNCLOSED_INLINE_RESOURCE],
     describe: (subject) =>
       `\`${subject}\` opens a file, socket or connection and uses it in the same expression, so nothing closes it`,
     allowed: (subject) =>
@@ -55,7 +56,7 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['regex-unescaped-value'],
+    rules: [astRules.REGEX_UNESCAPED_VALUE],
     describe: (subject) =>
       `\`${subject}\` is built into a regex pattern unescaped, so a \`.\`, \`|\`, \`$\` or other metacharacter in it changes what matches`,
     allowed:
@@ -63,56 +64,56 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['shell-command'],
+    rules: [astRules.SHELL_COMMAND],
     describe: (subject) => `\`${subject}\` runs a command through a shell`,
     allowed:
       'Run the program directly with the arguments as a list and leave the shell out: `subprocess.run(["git", "status"], check=True)`; `shell=False` is the default.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['repeated-string-literal'],
+    rules: [astRules.REPEATED_STRING_LITERAL],
     describe: (subject) => `The string "${subject}" is repeated three times or more`,
     allowed:
       'Name it once as a constant (`PENDING = "pending"`), or as a member of an enum when the strings form a set of states.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['generic-name'],
+    rules: [astRules.GENERIC_NAME],
     describe: (subject) => `\`${subject}\` has a generic name`,
     allowed:
       'Name it for its job (`price_rounding.py`, `OrderRepository`); shared logic that belongs to no feature lives in `shared/` under a name that says what it does.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['boolean-flag-parameter'],
+    rules: [astRules.BOOLEAN_FLAG_PARAMETER],
     describe: (subject) => `\`${subject}\` switches a public function between two behaviors`,
     allowed:
       'Make the flag keyword-only, `def send(message, *, urgent=False)`, split the function into two named for each behavior, or pass an enum. click, typer and FastAPI pass options by keyword, so `def command(*, verbose: bool)` works there. A method that overrides a base class takes `@typing.override` (`typing_extensions.override` before Python 3.12), which lifts the rule.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['hardcoded-secret'],
+    rules: [astRules.HARDCODED_SECRET],
     describe: (subject) => `The value of \`${subject}\` is a hardcoded secret`,
     allowed:
       'Read the secret from the environment in the composition root (`os.environ["API_TOKEN"]`) and pass it in; keep placeholders such as `"changeme"` out of production code.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['credential-shape'],
+    rules: [astRules.CREDENTIAL_SHAPE],
     describe: () => 'A string has the shape of a credential',
     allowed:
       'Read the credential from the environment in the composition root and pass it in; never commit a key, token, private key or URL with a password.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['secret-in-log'],
+    rules: [astRules.SECRET_IN_LOG],
     describe: (subject) => `\`${subject}\` is a secret and is passed to a log call`,
     allowed:
       'Log that it is set (`logger.info("token set: %s", token is not None)`) or a masked tail, never the value.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['reusable-object-per-call'],
+    rules: [astRules.REUSABLE_OBJECT_PER_CALL],
     describe: (subject) =>
       `\`${subject}\` is built on every call, though it is safe to share once built and costly to build`,
     allowed:
@@ -120,33 +121,33 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['unbounded-fan-out'],
+    rules: [astRules.UNBOUNDED_FAN_OUT],
     describe: fanOutDescription,
     allowed: fanOutAllowed,
   },
   {
     tool: RULES_TOOL,
-    rules: ['skipped-test-without-reason'],
+    rules: [astRules.SKIPPED_TEST_WITHOUT_REASON],
     describe: (subject) => skipDescription(subject),
     allowed: (subject) => skipAllowed(subject),
   },
   {
     tool: RULES_TOOL,
-    rules: ['sleep-in-test'],
+    rules: [astRules.SLEEP_IN_TEST],
     describe: (subject) => `\`${subject}\` waits for real time in a test`,
     allowed:
       "Control the clock instead of waiting: inject a fake clock or patch `time.sleep` with `monkeypatch`. To wait for a condition, poll it in a loop until a deadline (`while not ready():` with a `time.monotonic()` check and a short sleep) or use the library's wait helper, such as Playwright's `expect(locator).to_be_visible()`.",
   },
   {
     tool: RULES_TOOL,
-    rules: ['retry-in-test'],
+    rules: [astRules.RETRY_IN_TEST],
     describe: (subject) => `\`${subject}\` runs a failing test again`,
     allowed:
       'Remove the retry: a test that passes on a later attempt hides a flaky or racy test. Fix the cause, such as waiting on the condition instead of a fixed delay or isolating shared state.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['mocked-subject-in-test'],
+    rules: [astRules.MOCKED_SUBJECT_IN_TEST],
     describe: (subject) =>
       `\`${subject}\` is part of the module this test is named after, so the test replaces the code it should check`,
     allowed:
@@ -154,7 +155,7 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['negative-wait-in-test'],
+    rules: [astRules.NEGATIVE_WAIT_IN_TEST],
     describe: (subject) =>
       `\`${subject}\` proves that nothing happens by waiting out its timeout, so the test is slow and depends on the delay`,
     allowed:
@@ -162,14 +163,14 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['tautological-assert'],
+    rules: [astRules.TAUTOLOGICAL_ASSERT],
     describe: (subject) => `\`${subject}\` can never fail`,
     allowed:
       'Assert on the result of the code under test: `assert total(order) == Decimal("12.50")`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['float-equality-in-test'],
+    rules: [astRules.FLOAT_EQUALITY_IN_TEST],
     describe: (subject) =>
       `\`${subject}\` is compared exactly in a test, so rounding makes it fail`,
     allowed:
@@ -177,42 +178,42 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['weak-assertion'],
+    rules: [astRules.WEAK_ASSERTION],
     describe: (subject) => `\`${subject}\` passes for almost any value`,
     allowed:
       'Assert the exact value, contents or length, or the call arguments: `assert rows == expected`, `m.assert_called_once_with(order_id)`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['test-without-assertion'],
+    rules: [astRules.TEST_WITHOUT_ASSERTION],
     describe: (subject) => `Test \`${subject}\` has no assertion`,
     allowed:
       'Assert the outcome: `assert result == expected`, `with pytest.raises(SomeError):`, or call one of the assertion helpers the project tests use.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['copied-constant-in-test'],
+    rules: [astRules.COPIED_CONSTANT_IN_TEST],
     describe: (subject) =>
       `This literal copies ${subject}: when the constant changes, the test keeps checking the old value or stops testing the case it was written for`,
     allowed: (subject) => copiedConstantAllowed(subject),
   },
   {
     tool: RULES_TOOL,
-    rules: ['real-clock-in-test'],
+    rules: [astRules.REAL_CLOCK_IN_TEST],
     describe: (subject) => `\`${subject}()\` reads the real clock in a test`,
     allowed:
       'Freeze or inject the time: pass a fixed aware `datetime` in (`datetime(2026, 1, 1, tzinfo=timezone.utc)`), use `freezegun` or `time_machine`, or patch the clock with `monkeypatch`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['random-in-test'],
+    rules: [astRules.RANDOM_IN_TEST],
     describe: (subject) => `\`${subject}()\` draws random values in a test`,
     allowed:
       'Use fixed values, or seed the generator (`random.Random(42)`) and pass it in, so a failure reproduces.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['global-state-leak-in-test'],
+    rules: [astRules.GLOBAL_STATE_LEAK_IN_TEST],
     describe: (subject) =>
       `\`${subject}\` changes process-wide state in a test and nothing puts it back, so the tests after it depend on the order they run in`,
     allowed:
@@ -220,7 +221,7 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['shared-test-state'],
+    rules: [astRules.SHARED_TEST_STATE],
     describe: (subject) =>
       `a test changes \`${subject}\`, which every test of the module or class shares, so the tests depend on the order they run in`,
     allowed:
@@ -228,14 +229,14 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['network-in-test'],
+    rules: [astRules.NETWORK_IN_TEST],
     describe: (subject) => `\`${subject}\` reaches the network in a unit test`,
     allowed:
       'Replace the network with a fake: patch the client with `monkeypatch`, use `responses` or `respx`, or move the test to an `integration/` folder.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['server-or-container-per-test'],
+    rules: [astRules.SERVER_OR_CONTAINER_PER_TEST],
     describe: (subject) =>
       `\`${subject}()\` starts a container, server, process or git repository for each test`,
     allowed:
@@ -243,20 +244,20 @@ export const SMELL_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['uncollected-tests'],
+    rules: [astRules.UNCOLLECTED_TESTS],
     describe: (subject) => `\`${subject}\` defines tests that the test run does not collect`,
     allowed: (subject) => uncollectedAllowed(subject),
   },
   {
     tool: RULES_TOOL,
-    rules: ['test-helper-in-source'],
+    rules: [astRules.TEST_HELPER_IN_SOURCE],
     describe: (subject) => `\`${subject}\` is test support inside the production source`,
     allowed:
       "Move test helpers and fixtures into the tests folder (`tests/support/`, `conftest.py`) so they do not ship with the package. A library's public `testing` module is allowed when the package `__init__.py` imports it or lists it in `__all__`.",
   },
   {
     tool: RULES_TOOL,
-    rules: ['forwarding-method-alias'],
+    rules: [astRules.FORWARDING_METHOD_ALIAS],
     describe: (subject: string): string => {
       const [name = '', target = ''] = aliasParts(subject);
       return `\`${name}\` only forwards its parameters to \`${target}\` and has the same signature`;

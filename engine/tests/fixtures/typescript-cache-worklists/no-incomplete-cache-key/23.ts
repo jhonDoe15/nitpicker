@@ -1,0 +1,1 @@
+function C({ slug }) { return useQuery({ queryKey: ["a"], queryFn: () => load(slug) }); }

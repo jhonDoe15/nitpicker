@@ -1,0 +1,1 @@
+const f = (opts) => { const [first] = load(opts); return first.length; };

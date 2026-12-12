@@ -1,0 +1,1 @@
+import tseslint from 'typescript-eslint'; export const parser = tseslint.parser;

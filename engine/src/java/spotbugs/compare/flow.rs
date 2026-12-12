@@ -1,48 +1,11 @@
 //! Statements: values that meet after branches and loops, and the members of classes declared inside a method.
 use super::values::Walk;
 use crate::engine::source::{children, named_children};
-use std::collections::HashSet;
 use tree_sitter::Node;
 
 const CLASSES: &[&str] = &["class_declaration", "record_declaration", "enum_declaration", "interface_declaration", "local_class_declaration"];
 
-/// Names of the locals and fields a loop stores to, and whether it enters a monitor.
-fn stored(context: &super::super::Context, node: Node, names: &mut HashSet<String>, monitor: &mut bool) {
-    match node.kind() {
-        "lambda_expression" | "class_body" => return,
-        "synchronized_statement" => *monitor = true,
-        "assignment_expression" => {
-            let target = node.child_by_field_name("left");
-            let named = target.and_then(|target| if target.kind() == "field_access" { target.child_by_field_name("field") } else { Some(target) });
-            names.extend(named.filter(|named| named.kind() == "identifier").map(|named| context.text(named).to_string()));
-        }
-        "update_expression" => {
-            names.extend(named_children(node).into_iter().filter(|part| part.kind() == "identifier").map(|part| context.text(part).to_string()));
-        }
-        _ => {}
-    }
-    for part in named_children(node) {
-        stored(context, part, names, monitor);
-    }
-}
-
 impl<'c, 'a> Walk<'c, 'a> {
-    /// At the head of a loop everything the loop stores holds a value merged from each pass.
-    fn loop_head(&mut self, node: Node) {
-        let (mut names, mut monitor) = (HashSet::new(), false);
-        stored(self.context, node, &mut names, &mut monitor);
-        let mut locals = std::mem::take(&mut self.env.locals);
-        for local in locals.iter_mut().filter(|local| names.contains(&*local.name)) {
-            local.value = self.fresh(super::values::Origin::Plain);
-            local.kind = local.declared.clone().or(local.kind.take());
-        }
-        self.env.locals = locals;
-        if monitor {
-            self.env.loads.clear();
-        }
-        self.env.loads.retain(|load| !names.contains(&load.2));
-    }
-
     fn branch(&mut self, node: Option<Node<'a>>) -> (bool, super::values::Env) {
         let before = self.env.clone();
         let completes = node.is_none_or(|node| self.statement(node));
@@ -102,16 +65,31 @@ impl<'c, 'a> Walk<'c, 'a> {
                 completes
             }
             "while_statement" | "do_statement" => {
-                self.loop_head(node);
-                let after = self.env.clone();
-                if node.kind() == "while_statement" {
+                let kinded = self.loop_head(node);
+                let first = node.kind() == "while_statement";
+                self.settle(&kinded, |walk| {
+                    if first {
+                        walk.eval(part("condition").unwrap_or(node));
+                    }
+                    if let Some(body) = part("body") {
+                        walk.statement(body);
+                    }
+                    if !first {
+                        walk.eval(part("condition").unwrap_or(node));
+                    }
+                });
+                if first {
                     self.eval(part("condition").unwrap_or(node));
+                    let after = self.env.clone();
+                    self.branch(part("body"));
+                    self.env = after;
+                } else {
+                    let (completes, end) = self.branch(part("body"));
+                    if completes {
+                        self.env = end;
+                        self.eval(part("condition").unwrap_or(node));
+                    }
                 }
-                self.branch(part("body"));
-                if node.kind() == "do_statement" {
-                    self.eval(part("condition").unwrap_or(node));
-                }
-                self.env = after;
                 true
             }
             "for_statement" | "enhanced_for_statement" => {
@@ -122,13 +100,28 @@ impl<'c, 'a> Walk<'c, 'a> {
                 if let Some(value) = part("value") {
                     self.eval(value);
                 }
-                self.loop_head(node);
-                if node.kind() == "enhanced_for_statement" {
-                    if let Some(name) = part("name") {
-                        let declared = part("type").and_then(|kind| context.resolver.type_node(kind));
-                        let value = self.plain(declared.clone());
-                        self.declare(context.text(name), value, declared);
+                let kinded = self.loop_head(node);
+                let updates: Vec<Node> = children(node).into_iter().filter(|child| node.field_name_for_child(child_index(node, *child)) == Some("update")).collect();
+                let each = || (node.kind() == "enhanced_for_statement").then(|| part("name")).flatten();
+                let declared = part("type").and_then(|kind| context.resolver.type_node(kind));
+                self.settle(&kinded, |walk| {
+                    if let Some(condition) = part("condition") {
+                        walk.eval(condition);
                     }
+                    if let Some(name) = each() {
+                        let value = walk.plain(declared.clone());
+                        walk.declare(context.text(name), value, declared.clone());
+                    }
+                    if let Some(body) = part("body") {
+                        walk.statement(body);
+                    }
+                    for update in &updates {
+                        walk.eval(*update);
+                    }
+                });
+                if let Some(name) = each() {
+                    let value = self.plain(declared.clone());
+                    self.declare(context.text(name), value, declared);
                 }
                 let after = self.env.clone();
                 if let Some(condition) = part("condition") {

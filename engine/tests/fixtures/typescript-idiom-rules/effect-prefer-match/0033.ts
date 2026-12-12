@@ -1,0 +1,1 @@
+const label = 1 === user.level ? "A" : user.level === 2 ? "B" : user.level === 3 ? "C" : "D";

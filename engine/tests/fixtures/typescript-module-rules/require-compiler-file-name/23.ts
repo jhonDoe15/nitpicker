@@ -1,0 +1,1 @@
+import { 'transpileModule' as t } from 'typescript'; export function run(source, fileName) { return t(source, {}); }

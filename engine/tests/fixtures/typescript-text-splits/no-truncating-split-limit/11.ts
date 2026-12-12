@@ -1,0 +1,1 @@
+const i = text.indexOf(":"); const user = text.slice(0, i); const pass = text.slice(i + 1);

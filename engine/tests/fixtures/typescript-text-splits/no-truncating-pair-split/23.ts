@@ -1,0 +1,1 @@
+export function scope(arg: string) { return arg.startsWith("--scope=") ? arg.split("=")[1] : ""; }

@@ -1,0 +1,1 @@
+export async function f(source: object, enabled: boolean) { const keys = await Object.keys(source); if (!enabled) return []; return keys; }

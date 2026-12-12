@@ -4,6 +4,8 @@
 use super::Context;
 mod fields;
 mod functional;
+pub(super) mod locations;
+mod locations_fix;
 pub(super) mod marking;
 mod models;
 mod sites;
@@ -84,7 +86,7 @@ fn join(target: &mut Option<Store>, from: &Store) -> bool {
 
 fn annotated_packages() -> &'static [String] {
     static PACKAGES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    PACKAGES.get_or_init(|| std::env::var("NP_NULLAWAY_PACKAGES").map(|list| list.split(',').map(str::trim).filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default())
+    PACKAGES.get_or_init(|| crate::engine::settings::names("--nullaway-packages").unwrap_or_default())
 }
 
 /// Whether a debug switch (`NP_DBG` for call resolution, `NP_TRACE` for step values) names the line of a node,
@@ -92,8 +94,8 @@ fn annotated_packages() -> &'static [String] {
 fn traced(context: &Context, node: Node, switch: &'static str) -> bool {
     static WANTED: std::sync::OnceLock<HashMap<&'static str, Vec<String>>> = std::sync::OnceLock::new();
     let wanted = WANTED.get_or_init(|| {
-        let listed = |name: &'static str| (name, std::env::var(name).map(|list| list.split(',').map(String::from).collect()).unwrap_or_default());
-        HashMap::from([listed("NP_DBG"), listed("NP_TRACE")])
+        let listed = |name: &'static str, switch: &'static str| (name, crate::engine::settings::debug_value(switch).map(|list| list.split(',').filter(|one| !one.is_empty()).map(String::from).collect()).unwrap_or_default());
+        HashMap::from([listed("NP_DBG", "resolver"), listed("NP_TRACE", "steps")])
     });
     let lines = &wanted[switch];
     !lines.is_empty() && {
@@ -153,7 +155,7 @@ impl<'a, 't> Flow<'a, 't> {
         if let Some(switch) = self.owners.get(&node.id()) {
             return Some(*switch);
         }
-        let parent = node.parent().filter(|parent| parent.kind() == "ternary_expression")?;
+        let parent = parent(node).filter(|parent| parent.kind() == "ternary_expression")?;
         let arm = ["consequence", "alternative"].into_iter().any(|field| parent.child_by_field_name(field) == Some(node));
         arm.then(|| parent.id())
     }
@@ -442,7 +444,7 @@ impl<'a, 't> Flow<'a, 't> {
             }
             "switch_label" => {
                 let holds_null = |label: Node| named_children(label).into_iter().any(|part| part.kind() == "null_literal" || named_children(part).into_iter().any(|inner| inner.kind() == "null_literal"));
-                let switch = std::iter::successors(node.parent(), |parent| parent.parent()).find(|parent| matches!(parent.kind(), "switch_expression" | "switch_statement"));
+                let switch = std::iter::successors(parent(node), |above| parent(*above)).find(|parent| matches!(parent.kind(), "switch_expression" | "switch_statement"));
                 let Some(switch) = switch else { return NONNULL };
                 let labels = switch.child_by_field_name("body").map(named_children).unwrap_or_default().into_iter().flat_map(|case| children(case).into_iter().filter(|part| part.kind() == "switch_label").collect::<Vec<_>>());
                 let mut labels = labels;

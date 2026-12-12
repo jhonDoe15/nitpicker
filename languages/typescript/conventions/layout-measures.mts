@@ -1,3 +1,4 @@
+import { textOf } from '../../../shared/values/readers.mts';
 const MODULE_SPECIFIER =
   /^\s*(?:import|export)\b[^'"`]*(['"])|^[^'"`]*\b(?:require|import)\(\s*(['"])/;
 const OPENS_BLOCK = /\{\s*(?:\/\/.*)?$/;
@@ -39,7 +40,7 @@ export function indentationStyle(text: string): string | undefined {
   const lines = codeLines(text);
   const steps: string[] = [];
   for (const [index, line] of lines.slice(1).entries()) {
-    const previous = lines[index] ?? '';
+    const previous = textOf(lines[index]);
     if (OPENS_BLOCK.test(previous) && !/^\s*[?:]/.test(previous)) {
       steps.push(line.startsWith('\t') ? 'tab' : String(indentOf(line) - indentOf(previous)));
     }

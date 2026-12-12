@@ -1,0 +1,1 @@
+export function list(names: string[]) { return Intl.ListFormat ? Intl.DateTimeFormat("en").format() + names.join() : ""; }

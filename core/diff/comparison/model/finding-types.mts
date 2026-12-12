@@ -1,3 +1,4 @@
+import type { RunNote } from '../run-notes/run-notes.mts';
 import type { Finding } from '../../../../shared/values/findings.mts';
 import type { Cause } from '../../../../shared/rules/stability/stability-types.mts';
 import type { LineSource } from '../../git/line-types.mts';
@@ -91,6 +92,7 @@ export type Advice = {
 export type ParsedReport = {
   readonly findings: TrackedFinding[];
   readonly moduleImports?: { readonly from: string; readonly to: string }[];
+  readonly runNotes?: RunNote[];
 };
 
 export type RatchetedFinding = TrackedFinding & { readonly ratchet: Ratchet };

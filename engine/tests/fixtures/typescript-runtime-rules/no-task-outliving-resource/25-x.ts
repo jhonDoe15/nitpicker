@@ -1,0 +1,1 @@
+async function f() { using db = open(); const inner = async () => { await run(db); }; await inner(); }

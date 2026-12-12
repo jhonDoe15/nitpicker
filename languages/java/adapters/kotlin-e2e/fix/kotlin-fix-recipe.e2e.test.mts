@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fixReport, useFixProject } from './test-support/kotlin-fix-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
 const { fix } = useFixProject();

@@ -321,7 +321,20 @@
   10,
   "`limit` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   4,
-  15
+  15,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     152,
+     154,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -330,7 +343,20 @@
   10,
   "`name` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   8,
-  14
+  14,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     229,
+     249,
+     "name ?? 'none'"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -339,7 +365,20 @@
   5,
   "`options.limit` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   13,
-  18
+  18,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     364,
+     366,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -348,7 +387,20 @@
   5,
   "`options.enabled` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   14,
-  20
+  20,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     391,
+     393,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -357,7 +409,20 @@
   5,
   "`options.ratio` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   16,
-  18
+  18,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     456,
+     458,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/defaults/fallbacks.ts",
@@ -366,7 +431,20 @@
   35,
   "`count` is replaced by the default whenever it is falsy, so `0`, `''` and `false` count as not given. Default only `undefined` with `??` (`limit ?? DEFAULT_LIMIT`), or test `limit === undefined`.",
   30,
-  40
+  40,
+  null,
+  null,
+  [
+   [
+    "useNullishCoalescing",
+    [
+     808,
+     810,
+     "??"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/arguments/calls.ts",
@@ -1417,7 +1495,20 @@
   5,
   "This loop copies `all` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   14,
-  28
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     518,
+     602,
+     "const all: number[] = [];\n  for (const group of groups) {\n    for (const item of group) all.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",
@@ -1489,7 +1580,20 @@
   5,
   "This loop copies `b` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   74,
-  30
+  30,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2021,
+     2103,
+     "const b: number[] = [];\n  for (const key in groups) {\n    for (const item of groups[key]) b.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",
@@ -1498,7 +1602,20 @@
   5,
   "This loop copies `c` with `concat` on every pass, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   78,
-  28
+  28,
+  null,
+  null,
+  [
+   [
+    "pushOntoArray",
+    [
+     2110,
+     2167,
+     "const c: number[] = [];\n  do {\n    for (const item of groups[0]) c.push(item);"
+    ],
+    null
+   ]
+  ]
  ],
  [
   "src/collections/accumulators.ts",
@@ -1553,6 +1670,60 @@
   "Concatenating onto the accumulator copies it on every step, so the work grows with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or push into an array created before the loop. An exception fits only when the list is always tiny.",
   93,
   61
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  102,
+  44,
+  "Copying the accumulator with `Object.assign({}, ...)` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  102,
+  87
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  105,
+  18,
+  "Copying the accumulator with `Array.from` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  105,
+  33
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  111,
+  16,
+  "Copying the accumulator with `slice` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  111,
+  27
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  113,
+  52,
+  "Copying the accumulator with `toSpliced` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  113,
+  80
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  114,
+  46,
+  "Copying the accumulator with `toSorted` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  114,
+  60
+ ],
+ [
+  "src/collections/accumulators.ts",
+  "nitpicker/no-accumulator-concat",
+  115,
+  54,
+  "Copying the accumulator with `toReversed` on every step of `reduce` makes the work grow with the square of the list. Build the result in one pass (`flatMap`, `Object.fromEntries(items.map(...))`, `Object.groupBy`), or change a fresh accumulator created for this `reduce` in place and return it. An exception fits only when the list is always tiny.",
+  115,
+  70
  ],
  [
   "src/unions/members.ts",
@@ -2246,5 +2417,977 @@
   "`o.__count` writes to the object the caller passed in, so a frozen or shared object breaks. Build a new object (`{ ...options, timeout: 5000 }`), or copy the parameter first (`const next = { ...options }`).",
   47,
   16
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  38,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  38,
+  18,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/library.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  39,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  39,
+  16,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/library.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  40,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  40,
+  15,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/library.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  42,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  42,
+  11,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  48,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  48,
+  15,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  49,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  49,
+  15,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  50,
+  2,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  50,
+  16,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  51,
+  2,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  51,
+  16,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  52,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  52,
+  15,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  53,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  53,
+  14,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  54,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  54,
+  16,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  56,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  56,
+  9,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  58,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  58,
+  16,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/test-support/checks.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  59,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  59,
+  15,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/test-support/checks.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  60,
+  1,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  60,
+  18,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/test-support/checks.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  61,
+  18,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  61,
+  32,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  62,
+  20,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  62,
+  34,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  63,
+  15,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  63,
+  29,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  64,
+  15,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  64,
+  30,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/library.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  65,
+  15,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  65,
+  30,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/test-support/checks.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  66,
+  15,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  66,
+  29,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  69,
+  33,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  69,
+  47,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  72,
+  3,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  72,
+  17,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-test-callback",
+  73,
+  3,
+  "This call returns a function that is dropped, so it never runs and the check inside it never happens. Call it (`check(ctx)()`), pass it on (`run(check(ctx))`) or assign it. An exception fits only a function that returns a callback on purpose.",
+  73,
+  17,
+  [
+   [
+    "declared-in-tests",
+    "src/dropped_callbacks/dropped.test.ts"
+   ]
+  ]
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  36,
+  5,
+  "The handle returned by store.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => store.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  36,
+  30
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  37,
+  5,
+  "The handle returned by events.onChange(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => events.onChange(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  37,
+  30
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  40,
+  5,
+  "The handle returned by stream.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => stream.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  40,
+  31
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  41,
+  5,
+  "The handle returned by store?.subscribe(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => store?.subscribe(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  41,
+  31
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  42,
+  17,
+  "`off` keeps the handle returned by history.listen(...) but the effect returns no cleanup and never calls or closes it, so the listener stays registered after the component unmounts and every run of the effect adds another one. Return a cleanup that releases `off`. An exception fits only when the source dies with the component.",
+  42,
+  41
+ ],
+ [
+  "src/handles/effects.ts",
+  "nitpicker/react-no-dropped-effect-handle",
+  46,
+  7,
+  "The handle returned by history.listen(...) is dropped, so the listener stays registered after the component unmounts and every run of the effect adds another one. The effect returns no cleanup: return the handle as the cleanup (`useEffect(() => history.listen(...), [...])`) or call it in a cleanup the effect returns. An exception fits only when the source dies with the component.",
+  46,
+  31
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  10,
+  5,
+  "this.conn caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); this.conn = attempt; try { return await attempt; } catch (error) { if (this.conn === attempt) { this.conn = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  10,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  25,
+  7,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  25,
+  28
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  61,
+  5,
+  "this.conn is cleared after a rejection without checking that it still holds the failed attempt, so a late failure of an old attempt wipes the newer attempt. Keep the attempt in a variable and clear only if it matches: `if (this.conn === attempt) { this.conn = undefined; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  61,
+  26
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  66,
+  3,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  66,
+  23
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  70,
+  34,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  70,
+  54
+ ],
+ [
+  "src/memo/cache.ts",
+  "nitpicker/no-cached-rejection",
+  74,
+  5,
+  "shared caches a promise and returns it on later calls, but nothing clears it when the attempt rejects, so every later call replays the first failure instead of trying again. Clear it in a catch, only while it still holds this attempt: `const attempt = start(); shared = attempt; try { return await attempt; } catch (error) { if (shared === attempt) { shared = undefined; } throw error; }`. An exception fits only when keeping the first failure is intended (a startup-only cache).",
+  74,
+  23
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  32,
+  1,
+  "The handle returned by subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  32,
+  20
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  38,
+  1,
+  "The handle returned by store.watchers(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  38,
+  18
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  41,
+  1,
+  "The handle returned by onReady(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  41,
+  10
+ ],
+ [
+  "src/dropped_callbacks/dropped.test.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  42,
+  1,
+  "The handle returned by watchAll(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  42,
+  11
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  16,
+  1,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  16,
+  27
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  17,
+  1,
+  "The handle returned by emitter.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  17,
+  25
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  27,
+  5,
+  "The handle returned by emitter.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  27,
+  31
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  28,
+  5,
+  "The handle returned by emitter.subscribe(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  28,
+  32
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  30,
+  5,
+  "The handle returned by this.other.onChange(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  30,
+  34
+ ],
+ [
+  "src/subscriptions/handles.ts",
+  "nitpicker/no-dropped-subscription-handle",
+  45,
+  5,
+  "The handle returned by emitter?.onTick(...) is dropped, so this listener is never removed and keeps the object alive and firing after its owner is gone. Keep the handle and release it on dispose: register it with the disposable store (`this._register(...)`, `store.add(...)`), assign it to a field that dispose() releases, or use `once`. An exception fits only when the emitter is owned by and dies with this object.",
+  45,
+  30
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  14,
+  3,
+  "`await reportJob` waits here for work started earlier, but its result is first used after independent work that starts at `const names = await listNames();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  14,
+  34
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  22,
+  3,
+  "`await job` waits here for work started earlier, but its result is first used after independent work that starts at `cleanup();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  22,
+  28
+ ],
+ [
+  "src/waterfalls/waits.ts",
+  "nitpicker/no-early-wait-on-started-work",
+  32,
+  5,
+  "`await this.job` waits here for work started earlier, but its result is first used after independent work that starts at `const names = await listNames();`. While this waits, nothing else runs. Move the wait to where the result is first used, so that the independent work overlaps with the task. An exception fits only when the later work relies on the task having finished (shared state, a file or row the task writes, a required order).",
+  32,
+  35
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  101,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  101,
+  19
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  102,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  102,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  103,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  103,
+  31
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  104,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  104,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  105,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  105,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  106,
+  1,
+  "JSON.stringify gets a value whose type holds a WeakMap: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  106,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  107,
+  1,
+  "JSON.stringify gets a value whose type holds a WeakSet: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  107,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  108,
+  1,
+  "JSON.stringify gets a value whose type holds a ReadonlyMap: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  108,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  109,
+  1,
+  "JSON.stringify gets a value whose type holds a ReadonlySet: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  109,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  110,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  110,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  111,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  111,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  112,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  112,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  113,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  113,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  114,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  114,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  115,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  115,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  116,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  116,
+  29
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  117,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  117,
+  34
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  120,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  120,
+  39
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  121,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  121,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  122,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  122,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  123,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  123,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  124,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  124,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  125,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  125,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  127,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  127,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  129,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  129,
+  29
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  130,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  130,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  132,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  132,
+  23
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  134,
+  1,
+  "JSON.stringify gets a value whose type holds a Set: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  134,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  136,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  136,
+  28
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  139,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  139,
+  24
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  141,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  141,
+  26
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  142,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  142,
+  22
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  146,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  146,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  147,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  147,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  148,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  148,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  150,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  150,
+  20
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  151,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  151,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  152,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  152,
+  40
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  154,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  154,
+  25
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  155,
+  1,
+  "JSON.stringify gets a value whose type holds a Map: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  155,
+  26
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  156,
+  1,
+  "JSON.stringify gets a value whose type holds a RegExp: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  156,
+  21
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  157,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  157,
+  19
+ ],
+ [
+  "src/json/stringify.ts",
+  "nitpicker/no-lossy-json-stringify",
+  158,
+  1,
+  "JSON.stringify gets a value whose type holds a bigint: a bigint throws, and a Map, Set or RegExp becomes `{}`. Convert before the call (`String(id)`, `[...map]`, `Object.fromEntries(map)`), add `toJSON`, or pass a replacer.",
+  158,
+  33
  ]
 ]

@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, fork, spawn, spawnSync } from 'node:child_process'; export function run() { return new Promise((resolve) => { fork('worker.js', [], { signal: AbortSignal.timeout(1000) }).on('exit', resolve); }); }

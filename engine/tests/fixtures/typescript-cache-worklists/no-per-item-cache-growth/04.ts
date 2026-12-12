@@ -1,0 +1,1 @@
+const seen = new Map(); export function f() { for (const k of ["a", "b"]) { seen.set(k, compute(k)); use(seen.get(k)); } }

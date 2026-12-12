@@ -1,0 +1,1 @@
+export const set = import.meta.env.VITE_API !== undefined;

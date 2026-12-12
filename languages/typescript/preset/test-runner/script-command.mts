@@ -1,3 +1,4 @@
+import { optionalText, textOf, textsOf } from '../../../../shared/values/readers.mts';
 import { NODE_TEST_OPTIONS_NITPICKER_SETS, TEST_RUNNERS } from './runners.mts';
 import type {
   CommandEnvironment,
@@ -32,7 +33,7 @@ const QUOTED = /'(?<single>[^']*)'|"(?<double>[^"]*)"/gu;
 function unquote(word: string): string {
   return word.replaceAll(
     QUOTED,
-    (_match, single: string | undefined, double: string | undefined) => single ?? double ?? '',
+    (_match, single: string | undefined, double: string | undefined) => single ?? textOf(double),
   );
 }
 
@@ -42,8 +43,8 @@ function newSegment(): CommandSegment {
 
 export function tokenize(command: string): (string | { readonly separator: string })[] {
   return [...command.matchAll(TOKEN)].map(({ groups }) => {
-    const { separator, word } = groups ?? {};
-    return separator === undefined ? unquote(word ?? '') : { separator };
+    const separator = optionalText(groups?.['separator']);
+    return separator === undefined ? unquote(textOf(groups?.['word'])) : { separator };
   });
 }
 
@@ -51,8 +52,9 @@ export function commandSegments(command: string): CommandSegment[] {
   let current = newSegment();
   const result = [current];
   for (const { groups, index } of command.matchAll(TOKEN)) {
-    const { separator, word = '' } = groups ?? {};
+    const separator = optionalText(groups?.['separator']);
     if (separator === undefined) {
+      const word = textOf(groups?.['word']);
       current.tokens.push(unquote(word));
       current.words.push(word);
       current.starts.push(index);
@@ -104,11 +106,11 @@ export function withoutOptions(
 }
 
 export function binaryName(token: string): string {
-  return (token.split('/').at(-1) ?? '').replace(BINARY_EXTENSION, '');
+  return token.slice(token.lastIndexOf('/') + 1).replace(BINARY_EXTENSION, '');
 }
 
 function isLauncher(tokens: readonly string[], index: number): boolean {
-  return JEST_LAUNCHERS.has(binaryName(tokens[index] ?? '')) && tokens[index + 1] === 'test';
+  return JEST_LAUNCHERS.has(binaryName(textOf(tokens[index]))) && tokens[index + 1] === 'test';
 }
 
 function nodeRunnerIndex(tokens: readonly string[]): number {
@@ -138,8 +140,7 @@ function leadingEnvironment(tokens: readonly string[]): CommandEnvironment {
     if (match === null) {
       break;
     }
-    const { name = '', value = '' } = match.groups ?? {};
-    environment[name] = value;
+    environment[textOf(match.groups?.['name'])] = textOf(match.groups?.['value']);
   }
   return environment;
 }
@@ -152,14 +153,14 @@ function nodeArgumentsBefore(tokens: readonly string[], runnerIndex: number): st
 }
 
 function nodeTestCommand(tokens: readonly string[], index: number): CommandParts {
-  const wrapper = binaryName(tokens[index] ?? '');
+  const wrapper = binaryName(textOf(tokens[index]));
   if (wrapper === 'borp') {
     return { nodeArguments: [], arguments_: [] };
   }
   const testIndex = tokens.indexOf('--test', index + 1);
   return {
     nodeArguments: [
-      ...(NODE_WRAPPER_ARGUMENTS[wrapper] ?? []),
+      ...textsOf(NODE_WRAPPER_ARGUMENTS[wrapper]),
       ...withoutOptions(tokens.slice(index + 1, testIndex), NODE_TEST_OPTIONS_NITPICKER_SETS),
     ],
     arguments_: withoutOptions(tokens.slice(testIndex + 1), NODE_TEST_OPTIONS_NITPICKER_SETS),
@@ -173,7 +174,7 @@ function tsMochaCommand(tokens: readonly string[]): Omit<CommandParts, 'nodeArgu
   return {
     environment: {
       ...(project === undefined ? {} : { TS_NODE_PROJECT: project }),
-      ...Object.fromEntries(flags.map((flag) => [TS_MOCHA_FLAGS[flag] ?? '', 'true'])),
+      ...Object.fromEntries(flags.map((flag) => [textOf(TS_MOCHA_FLAGS[flag]), 'true'])),
     },
     arguments_: [
       '--require',
@@ -194,11 +195,11 @@ function runnerParts(tokens: readonly string[], { runner, index }: FoundRunner):
     return {
       nodeArguments: [],
       arguments_: tokens.slice(index + 2),
-      launcher: binaryName(tokens[index] ?? ''),
+      launcher: binaryName(textOf(tokens[index])),
     };
   }
   const nodeArguments = nodeArgumentsBefore(tokens, index);
-  return binaryName(tokens[index] ?? '') === TS_MOCHA
+  return binaryName(textOf(tokens[index])) === TS_MOCHA
     ? { nodeArguments, ...tsMochaCommand(tokens.slice(index + 1)) }
     : { nodeArguments, arguments_: tokens.slice(index + 1) };
 }

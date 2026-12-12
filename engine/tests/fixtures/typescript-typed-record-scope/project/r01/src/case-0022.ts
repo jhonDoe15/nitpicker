@@ -1,0 +1,2 @@
+import { messageRepository, noteRepository, prisma, doesUserHaveAccess, checkPermission, load, Command, Repo, taskRepository, fileRepository, ticketRepository, UpdateTicketDto, Payload, Param, Body, Query, Cron, Controller, Internal } from './store';
+export class Snooze { constructor(private messageRepository: Repo) {} find(command: Command) { return this.messageRepository.findOne({ _environmentId: command.environmentId, channel: "in_app", _id: command.notificationId }); } }

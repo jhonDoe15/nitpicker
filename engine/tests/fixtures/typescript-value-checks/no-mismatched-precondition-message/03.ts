@@ -1,0 +1,1 @@
+function f(name, value) { assert(name, 'name must be set'); }

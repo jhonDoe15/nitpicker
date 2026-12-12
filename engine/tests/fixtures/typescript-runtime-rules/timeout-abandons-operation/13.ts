@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+export async function run(conn) { const result = await Promise.race([query(conn), rejectAfter(10)]); conn.destroy(); return result; }

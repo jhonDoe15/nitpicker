@@ -12,7 +12,7 @@ fn rows(folder: &str, checks: &str) -> Vec<Row> {
         .arg(&sources)
         .args(["--rules", "_ErrorProne", "--out"])
         .arg(&out)
-        .env("NP_EP_ONLY", checks)
+        .arg("--errorprone-only").arg(checks)
         .status()
         .expect("engine runs");
     assert!(status.success());

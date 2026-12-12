@@ -1,0 +1,15 @@
+[
+["old/Copied.java", "NullAway", 9, 34],
+["old/Copied.java", "NullAway", 10, 18],
+["old/Holder.java", "ClassCanBeStatic", 5, 3],
+["old/Holder.java", "PrivateConstructorForUtilityClass", 3, 1],
+["old/Holder.java", "UnnecessarilyFullyQualified", 4, 23],
+["old/Own.java", "NullAway", 4, 33],
+["old/Own.java", "UnnecessarilyFullyQualified", 4, 10],
+["old/Own.java", "UnnecessarilyFullyQualified", 5, 10],
+["old/Own.java", "UnnecessarilyFullyQualified", 5, 24],
+["old/Plain.java", "SystemOut", 5, 11],
+["old/Plain.java", "UnnecessarilyFullyQualified", 4, 19],
+["old/Wild.java", "NullAway", 8, 53],
+["old/Wild.java", "WildcardImport", 3, 1]
+]

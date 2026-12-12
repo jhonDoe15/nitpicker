@@ -1,0 +1,1 @@
+function f() { const a = +new Foo(); return a; }

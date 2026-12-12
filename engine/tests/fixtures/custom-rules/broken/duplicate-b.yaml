@@ -1,0 +1,4 @@
+id: same-id
+language: typescript
+message: m
+match: { kind: Identifier }

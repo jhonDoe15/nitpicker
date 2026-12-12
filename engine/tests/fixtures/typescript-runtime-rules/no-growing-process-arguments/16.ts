@@ -1,0 +1,1 @@
+import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; import path from 'node:path'; import { readdirSync } from 'node:fs'; import fg from 'fast-glob'; const cp = jars.map((jar) => jar.path).join(path.delimiter); execFileSync('javac', ['-cp', cp, 'A.java']);

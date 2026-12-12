@@ -1,6 +1,6 @@
+import { RANDOM_RULE } from '../../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { rulesOf } from '../../../test-support/sources.mts';
-import { RANDOM_RULE } from '../isolation.mts';
 
 const draws = (text: string) => rulesOf(text, RANDOM_RULE);
 

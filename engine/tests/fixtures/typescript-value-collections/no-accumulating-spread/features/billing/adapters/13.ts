@@ -1,0 +1,1 @@
+xs.reduce((acc, x) => x.map(() => [...acc]), [])

@@ -1,0 +1,1 @@
+const order = []; for (const x of xs) { const at = order.indexOf(x); order.push(at); }

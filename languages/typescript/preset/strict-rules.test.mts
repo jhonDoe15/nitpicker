@@ -24,7 +24,7 @@ describe('strict rule ids', () => {
   it('recognises every ESLint and boundary rule of the preset', () => {
     const rules = [
       ...strictEslintRuleIds,
-      ...listOf(strictBoundaryRules).map((rule) => textOf(fieldOf(rule, 'name'))),
+      ...listOf(strictBoundaryRules()).map((rule) => textOf(fieldOf(rule, 'name'))),
     ];
     expect(rules).not.toHaveLength(0);
     expect(rules.filter((rule) => !isStrictRule(rule))).toEqual([]);

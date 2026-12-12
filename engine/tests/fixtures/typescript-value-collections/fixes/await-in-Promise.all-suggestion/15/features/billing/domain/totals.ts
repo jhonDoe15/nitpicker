@@ -1,0 +1,1 @@
+export const f = async () => Promise.all([await a(), b()]);

@@ -1,0 +1,1 @@
+xs.reduce((a, b) => { const step = (acc, y) => [...acc, y]; return step(a, b); }, [])

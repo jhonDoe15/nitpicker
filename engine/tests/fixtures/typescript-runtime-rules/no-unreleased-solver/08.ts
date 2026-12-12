@@ -1,0 +1,1 @@
+class Pool { fill(z3, qs) { for (const q of qs) { this.solver = new z3.Solver(); } } }

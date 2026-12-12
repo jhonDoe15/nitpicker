@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
-import { KOTLIN_LINE_LENGTH } from '../../conventions/kotlin-conventions.mts';
+import { KOTLIN_LINE_LENGTH } from '../../catalog/conventions/kotlin-conventions.mts';
 import {
   BUILD_FILES,
   declaredKtfmtStyle,
@@ -11,7 +11,7 @@ import {
   ktfmtStyle,
   mavenBuildFacts,
 } from './style/kotlin-build-text.mts';
-import { POM } from '../../maven/programs/tools-project.mts';
+import { POM } from '../../builds/pom-file.mts';
 import { ktlintWorkspace } from './style/ktlint-workspace.mts';
 import {
   isolatedWorkspace,

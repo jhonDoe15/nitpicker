@@ -1,0 +1,1 @@
+throw new Error(`failed: ${stderr.slice(0, 4000)}`);

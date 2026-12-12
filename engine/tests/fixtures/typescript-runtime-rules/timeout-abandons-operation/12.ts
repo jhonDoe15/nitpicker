@@ -1,0 +1,1 @@
+export const run = (controller, ms) => Promise.race([sendPayment(), new Promise((_, reject) => setTimeout(() => { controller.abort(); reject(new Error("t")); }, ms))]);

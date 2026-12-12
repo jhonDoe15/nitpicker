@@ -1,0 +1,1 @@
+export function config(globs) { const files = globs.filter(Boolean); return [{ files, languageOptions: {} }]; }

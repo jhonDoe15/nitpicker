@@ -1,0 +1,1 @@
+class Loader { async one(url) { return fetch(url); } async all(urls) { return Promise.all(urls.map((url) => this.one(url))); } }

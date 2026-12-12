@@ -1,0 +1,1 @@
+export class Prices { private readonly money = new Intl.NumberFormat("en-US"); show(value: number) { return this.money.format(value); } }

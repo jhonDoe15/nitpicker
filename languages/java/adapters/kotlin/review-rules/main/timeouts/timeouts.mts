@@ -1,3 +1,4 @@
+import { TIMEOUT_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type {
@@ -8,8 +9,6 @@ import type {
   TimeoutSource,
   TimeoutStop,
 } from './timeout-types.mts';
-
-export const TIMEOUT_RULE = 'timeout-abandons-operation';
 
 const COROUTINES = 'kotlinx.coroutines';
 const TIME_UNIT = 'java.util.concurrent.TimeUnit';

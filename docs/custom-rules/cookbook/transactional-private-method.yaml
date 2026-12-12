@@ -1,0 +1,14 @@
+id: transactional-private-method
+language: java
+message: "@Transactional on a private method does nothing: Spring's proxy only sees public methods called from outside."
+labels: [reliability]
+match:
+  kind: MethodDeclaration
+  annotated: org.springframework.transaction.annotation.Transactional
+  regex: ^[^(]*\bprivate\b
+examples:
+  invalid:
+    - "import org.springframework.transaction.annotation.Transactional;\nclass Orders {\n  @Transactional\n  private void /*^*/save() {}\n}"
+  valid:
+    - "import org.springframework.transaction.annotation.Transactional;\nclass Orders {\n  @Transactional\n  public void save() {}\n}"
+    - "class Orders {\n  @Transactional\n  private void save() {}\n  @interface Transactional {}\n}"

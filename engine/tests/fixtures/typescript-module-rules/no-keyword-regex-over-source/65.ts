@@ -1,0 +1,1 @@
+const source = norm(raw); source.match(/\bcase\b/g);

@@ -1,0 +1,1 @@
+function delay(attempt) { const capped = Math.min(attempt, 10); return 100 * 2 ** capped; }

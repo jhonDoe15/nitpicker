@@ -1,0 +1,218 @@
+//! `shared/logic/decide.mts`: every node of a term gets a number, a not-a-number flag and a truth value.
+use super::numbers::{bounds_of, is_arithmetic_operator, is_exact_number, is_integral};
+use super::{Arith, Bool, Compare, Refusal};
+use crate::solver::numbers::Rational;
+use crate::solver::Options;
+use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
+use crate::typescript::rules::logic_terms::{key, Term};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+#[derive(Clone)]
+struct Encoded {
+    integral: bool,
+    is_number: bool,
+    value: Rc<Arith>,
+    not_a_number: Rc<Bool>,
+    truth: Rc<Bool>,
+}
+
+pub struct Encoding {
+    options: Options,
+    atoms: HashMap<String, usize>,
+    literals: Vec<(String, Rc<Arith>)>,
+    pub whole: Vec<bool>,
+    pub flags: usize,
+    pub facts: Vec<Rc<Bool>>,
+}
+
+fn constant(value: bool) -> Rc<Bool> {
+    Rc::new(Bool::Constant(value))
+}
+
+fn not(operand: &Rc<Bool>) -> Rc<Bool> {
+    Rc::new(Bool::Not(operand.clone()))
+}
+
+fn whole_number(value: i64) -> Rc<Arith> {
+    Rc::new(Arith::Constant(Rational::whole(value)))
+}
+
+fn compared(compare: Compare, left: &Rc<Arith>, right: &Rc<Arith>) -> Rc<Bool> {
+    Rc::new(Bool::Compared(compare, left.clone(), right.clone()))
+}
+
+impl Encoding {
+    pub fn new(options: Options) -> Encoding {
+        Encoding { options, atoms: HashMap::new(), literals: Vec::new(), whole: Vec::new(), flags: 0, facts: Vec::new() }
+    }
+
+    fn atom_id(&self, sort: &str, node: &Term) -> String {
+        let stable = node.kind != "opaque" && (self.options.same_calls || is_side_effect_free(node, false));
+        if stable { format!("{sort}:{}", key(node)) } else { format!("{sort}:occurrence {}", self.atoms.len()) }
+    }
+
+    fn number(&mut self) -> usize {
+        self.whole.push(self.options.integers);
+        self.whole.len() - 1
+    }
+
+    fn flag_atom(&mut self, sort: &str, node: &Term) -> Rc<Bool> {
+        let id = self.atom_id(sort, node);
+        let next = self.flags;
+        let flag = *self.atoms.entry(id).or_insert(next);
+        self.flags = self.flags.max(flag + 1);
+        Rc::new(Bool::Flag(flag))
+    }
+
+    fn number_atom(&mut self, node: &Term) -> usize {
+        let id = self.atom_id("value", node);
+        if let Some(found) = self.atoms.get(&id) {
+            return *found;
+        }
+        let made = self.number();
+        self.atoms.insert(id, made);
+        made
+    }
+
+    fn literal_value(&mut self, node: &Term) -> Result<Rc<Arith>, Refusal> {
+        let text = node.value().unwrap_or("undefined");
+        if let Some((_, found)) = self.literals.iter().find(|(known, _)| known == text) {
+            return Ok(found.clone());
+        }
+        let made = match Rational::of_decimal(text).filter(|_| is_exact_number(node)) {
+            Some(exact) if self.options.integers && !exact.is_integer() => return Err(Refusal::FractionAmongWholeNumbers),
+            Some(exact) => Rc::new(Arith::Constant(exact)),
+            None => Rc::new(Arith::Unknown(self.number())),
+        };
+        self.literals.push((text.to_string(), made.clone()));
+        Ok(made)
+    }
+
+    fn value_of(&mut self, node: &Term, children: &[Encoded], integral: bool) -> Result<Rc<Arith>, Refusal> {
+        if node.kind == "literal" {
+            return self.literal_value(node);
+        }
+        let child = |index: usize| children.get(index).ok_or(Refusal::MissingOperand);
+        if integral && is_arithmetic_operator(node) {
+            let left = child(0)?.value.clone();
+            if node.kind == "unary" {
+                return Ok(Rc::new(Arith::Negated(left)));
+            }
+            let right = child(1)?.value.clone();
+            return Ok(Rc::new(match node.value() {
+                Some("+") => Arith::Sum(left, right),
+                Some("-") => Arith::Difference(left, right),
+                _ => Arith::Product(left, right),
+            }));
+        }
+        if integral && node.kind == "conditional" {
+            return Ok(Rc::new(Arith::Choice(child(0)?.truth.clone(), child(1)?.value.clone(), child(2)?.value.clone())));
+        }
+        let atom = self.number_atom(node);
+        if integral {
+            self.whole[atom] = true;
+        }
+        Ok(Rc::new(Arith::Unknown(atom)))
+    }
+
+    fn not_a_number(&mut self, node: &Term, integral: bool) -> Rc<Bool> {
+        let never = node.kind == "literal" || integral || self.options.integers || bounds_of(node).is_some_and(|bounds| bounds.number);
+        if never { constant(false) } else { self.flag_atom("not-a-number", node) }
+    }
+
+    fn numeric(children: &[Encoded], relation: Rc<Bool>) -> Rc<Bool> {
+        Rc::new(Bool::All(vec![not(&children[0].not_a_number), not(&children[1].not_a_number), relation]))
+    }
+
+    fn relation(&mut self, node: &Term, children: &[Encoded]) -> Result<Option<Rc<Bool>>, Refusal> {
+        let strict_equality = node.kind == "binary" && matches!(node.value(), Some("===" | "!=="));
+        if !node.is_comparison() && !strict_equality {
+            return Ok(None);
+        }
+        let [left, right, ..] = children else { return Err(Refusal::MissingOperand) };
+        if strict_equality {
+            let equal = Encoding::numeric(children, compared(Compare::Equal, &left.value, &right.value));
+            return Ok(Some(if node.value() == Some("===") { equal } else { not(&equal) }));
+        }
+        if !(left.is_number && right.is_number) {
+            return Ok(Some(self.flag_atom("truth", node)));
+        }
+        let related = match node.value() {
+            Some("<") => compared(Compare::Below, &left.value, &right.value),
+            Some("<=") => compared(Compare::AtMost, &left.value, &right.value),
+            Some(">") => compared(Compare::Below, &right.value, &left.value),
+            _ => compared(Compare::AtMost, &right.value, &left.value),
+        };
+        Ok(Some(Encoding::numeric(children, related)))
+    }
+
+    fn connective(node: &Term, children: &[Encoded]) -> Result<Option<Rc<Bool>>, Refusal> {
+        let child = |index: usize| children.get(index).map(|child| child.truth.clone()).ok_or(Refusal::MissingOperand);
+        if node.is_not() {
+            return Ok(Some(Rc::new(Bool::Not(child(0)?))));
+        }
+        if node.is_logical("&&") {
+            return Ok(Some(Rc::new(Bool::All(vec![child(0)?, child(1)?]))));
+        }
+        if node.is_logical("||") {
+            return Ok(Some(Rc::new(Bool::Any(vec![child(0)?, child(1)?]))));
+        }
+        if node.kind == "conditional" {
+            return Ok(Some(Rc::new(Bool::Choice(child(0)?, child(1)?, child(2)?))));
+        }
+        Ok(None)
+    }
+
+    fn truth_of(&mut self, node: &Term, children: &[Encoded]) -> Result<Rc<Bool>, Refusal> {
+        if node.is_boolean_literal() {
+            return Ok(constant(node.value() == Some("true")));
+        }
+        if let Some(joined) = Encoding::connective(node, children)? {
+            return Ok(joined);
+        }
+        if let Some(related) = self.relation(node, children)? {
+            return Ok(related);
+        }
+        Ok(self.flag_atom("truth", node))
+    }
+
+    fn assume_model(&mut self, node: &Term, value: &Rc<Arith>, not_a_number: &Rc<Bool>) {
+        let Some(bounds) = bounds_of(node) else { return };
+        if let Some(least) = bounds.least {
+            self.facts.push(compared(Compare::AtMost, &whole_number(least), value));
+        }
+        if let Some(below) = bounds.below {
+            self.facts.push(compared(Compare::Below, value, &whole_number(below)));
+        }
+        if bounds.never_negative {
+            self.facts.push(Rc::new(Bool::Any(vec![not_a_number.clone(), compared(Compare::AtMost, &whole_number(0), value)])));
+        }
+    }
+
+    fn encoded(&mut self, node: &Term) -> Result<Encoded, Refusal> {
+        let children = node.children.iter().map(|child| self.encoded(child)).collect::<Result<Vec<Encoded>, Refusal>>()?;
+        let wholes: Vec<bool> = children.iter().map(|child| child.integral).collect();
+        let integral = is_integral(node, &wholes);
+        let value = self.value_of(node, &children, integral)?;
+        let not_a_number = self.not_a_number(node, integral);
+        self.assume_model(node, &value, &not_a_number);
+        let truth = self.truth_of(node, &children)?;
+        Ok(Encoded { integral, is_number: node.kind != "literal" || is_exact_number(node), value, not_a_number, truth })
+    }
+
+    pub fn truth(&mut self, root: &Term) -> Result<Rc<Bool>, Refusal> {
+        Ok(self.encoded(root)?.truth)
+    }
+
+    /// `Distinct` over every literal: two literals with different text never have the same value.
+    pub fn distinct_literals(&self) -> Vec<Rc<Bool>> {
+        let mut facts = Vec::new();
+        for (index, (_, first)) in self.literals.iter().enumerate() {
+            for (_, second) in &self.literals[index + 1..] {
+                facts.push(not(&compared(Compare::Equal, first, second)));
+            }
+        }
+        facts
+    }
+}

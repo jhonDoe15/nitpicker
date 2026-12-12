@@ -1,0 +1,1 @@
+const codes = load(); const f = (c) => codes.find((k) => k === c); export const a = [f(1), f(2), f(3)];

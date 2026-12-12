@@ -1,10 +1,9 @@
+import { INDEX_BOUND_RULE } from '../../../../catalog/rules/review-rule-names.mts';
 import { escapeRegExp as untypedEscape } from '../../../../../../shared/paths/glob.mts';
 import { forward } from '../../max-value-sums/source/source-file.mts';
 import { blockBranch, eachFrame, statementEnd } from '../scan.mts';
 import type { Branch, ValueCheck, ValueFound } from '../scan.mts';
 import type { BareSource, Frame, SourceFile, Span } from '../../max-value-sums/sum-types.mts';
-
-const INDEX_BOUND_RULE = 'IndexBoundOffByOne';
 
 const LENGTHS = '(?:size\\(\\)|length\\(\\)|length|size|count)';
 const REJECTING = new RegExp(

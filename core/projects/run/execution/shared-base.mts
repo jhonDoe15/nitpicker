@@ -3,7 +3,7 @@ import path from 'node:path';
 import {
   hasGradleSettings,
   includedBuilds,
-} from '../../../../languages/java/builds/gradle-scripts/included-builds.mts';
+} from '../../../../languages/java/catalog/discovery/included-builds.mts';
 import { DEPENDENCY_MANIFESTS } from '../../../../languages/typescript/adapters/dependency-graph/package-managers/detect.mts';
 import { containedPath } from '../../../../shared/paths/contained-path.mts';
 import { isInside } from '../../discovery/repository-files.mts';

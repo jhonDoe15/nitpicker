@@ -1,0 +1,1 @@
+import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process'; import path from 'node:path'; import { readdirSync } from 'node:fs'; import fg from 'fast-glob'; for (const chunk of chunks(readdirSync(dir), 200)) spawnSync('tool', [...chunk]);

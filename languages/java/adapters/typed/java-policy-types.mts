@@ -1,5 +1,4 @@
 import { parseRunnerArguments } from '../../../../core/tooling/runner-arguments.mts';
-import { canonicalRule } from '../../../../shared/exceptions/rule-names.mts';
 import { withLegacyInventory } from '../../../../shared/legacy-inventory.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { declaredToolDigest } from '../tool-config/declared/declared-choices.mts';
@@ -81,7 +80,6 @@ export function parseArguments(
 }
 export const withInventory: (analyzer: JavaAnalyzer, legacyInventory: string) => JavaAnalyzer =
   withLegacyInventory;
-export const canonical: (rule: string) => string = canonicalRule;
 export const toolDigest: (
   declared: Record<string, readonly string[] | undefined>,
   policyRoot: string,

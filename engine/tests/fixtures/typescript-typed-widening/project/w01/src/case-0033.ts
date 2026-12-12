@@ -1,0 +1,1 @@
+export function b(input: unknown) { const value: unknown = input; return value; }

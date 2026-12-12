@@ -79,10 +79,10 @@ pub fn has_insecure_text(node: Node) -> bool {
         return true;
     }
     let whole = whole_text(node, &parts);
-    let (owner, holder) = consumer(node);
     if whole.as_deref().is_some_and(|whole| FLAG_TEXT.is_match(whole)) {
+        let (owner, holder) = consumer(node);
         return !is_lookup(owner, holder);
     }
     let env = parts.iter().any(|text| ENV_TEXT.is_match(text));
-    env && (whole.as_deref().is_some_and(|whole| ENV_ASSIGNMENT.is_match(whole)) || reaches_launcher(owner))
+    env && (whole.as_deref().is_some_and(|whole| ENV_ASSIGNMENT.is_match(whole)) || reaches_launcher(consumer(node).0))
 }

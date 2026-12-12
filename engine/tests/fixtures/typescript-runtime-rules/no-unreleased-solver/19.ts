@@ -1,0 +1,1 @@
+parentPort.on('message', async (q) => { const solver = new z3.Optimize(); solver.add(q); parentPort.postMessage(await solver.check()); });

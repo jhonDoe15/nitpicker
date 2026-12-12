@@ -1,0 +1,1 @@
+if (text.includes('node_modules')) {}

@@ -1,6 +1,6 @@
 //! `sql-arrays.mts`: what an array must hold for its `join` to be inert text, as obligations on its elements, the
 //! callbacks that map it and the writes to a local array.
-use crate::typescript::rules::security_values::leaves::{assigned_writes, is_eslint_write};
+use crate::typescript::rules::security_values::leaves::assigned_writes;
 use crate::typescript::rules::security_values::{defs, is_function_node, member_name, resolved_value, unwrapped, variable_of};
 use crate::typescript::rules::support::scope::{DefKind, Reference, Scopes};
 use crate::typescript::rules::support::view::Node;
@@ -96,7 +96,7 @@ fn element_obligations<'s>(elements: &[Option<Node<'s>>]) -> Obligations<'s> {
 
 fn reference_obligations<'s>(reference: &Reference<'s>, init: bool) -> Obligations<'s> {
     let identifier = reference.identifier;
-    if reference.write && is_eslint_write(identifier) {
+    if reference.write {
         if init {
             return Some(Vec::new());
         }

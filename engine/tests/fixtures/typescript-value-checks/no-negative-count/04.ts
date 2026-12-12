@@ -1,0 +1,1 @@
+function pad(text, width) { const gap = width - text.length; if (gap > 0) { return " ".repeat(gap) + text; } return text; }

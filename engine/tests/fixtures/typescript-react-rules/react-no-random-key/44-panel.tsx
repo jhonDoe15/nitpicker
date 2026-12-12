@@ -1,0 +1,1 @@
+export function Row({ name }) { const key = `${name}-${String(Math.random())}`; return <li key={key} />; }

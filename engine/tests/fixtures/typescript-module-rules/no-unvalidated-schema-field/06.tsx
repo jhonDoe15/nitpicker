@@ -1,0 +1,1 @@
+import typia from 'typia'; interface User { inner: { extra: Record<string, unknown> } } const check = typia.createIs<User>();

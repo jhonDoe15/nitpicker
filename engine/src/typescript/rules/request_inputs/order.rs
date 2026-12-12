@@ -4,6 +4,7 @@
 use super::bindings::is_method_value;
 use super::tree::Tree;
 use crate::typescript::rules::support::view::Node;
+use std::collections::HashMap;
 
 /// Whether an object or array pattern is the target of an assignment or a `for` head, not a declaration.
 pub fn is_assignment_pattern(pattern: Node) -> bool {
@@ -94,13 +95,22 @@ fn qualified_segments(id: Option<Node>) -> usize {
     count
 }
 
-/// The number of the compiler's nodes above this one.
-pub fn depth(tree: &Tree, node: Node) -> usize {
-    let mut total = 0;
+/// The number of the compiler's nodes above this one. `known` keeps the depth of every view node already measured,
+/// so the sites of one file cost the tree's size once instead of their depth each.
+pub fn depth(tree: &Tree, node: Node, known: &mut HashMap<u32, usize>) -> usize {
+    let mut steps = Vec::new();
     let mut child = node;
-    while let Some(parent) = child.parent() {
-        total += tree.slot(Some(child)).map_or(0, |slot| if slot.node == child { slot.level } else { 0 }) + weight(parent, child);
+    let mut total = loop {
+        if let Some(&measured) = known.get(&child.index) {
+            break measured;
+        }
+        let Some(parent) = child.parent() else { break 0 };
+        steps.push((child, parent));
         child = parent;
+    };
+    for (child, parent) in steps.into_iter().rev() {
+        total += tree.slot(Some(child)).map_or(0, |slot| if slot.node == child { slot.level } else { 0 }) + weight(parent, child);
+        known.insert(child.index, total);
     }
     total
 }

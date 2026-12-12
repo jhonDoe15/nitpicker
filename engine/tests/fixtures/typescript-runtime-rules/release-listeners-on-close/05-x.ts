@@ -1,0 +1,1 @@
+class Client { start() { this.ee.on("x", this.h); } close() { const ee = this.ee; ee.removeAllListeners(); } }

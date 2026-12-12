@@ -1,0 +1,1 @@
+import { existsSync } from "node:fs"; export async function pick(files) { return files.filter((file) => existsSync(file)); }

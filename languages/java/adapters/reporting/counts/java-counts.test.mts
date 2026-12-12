@@ -15,7 +15,7 @@ import {
   rootReports,
 } from '../__tests__/kotlin-report-project.mts';
 import { withJavaCountRatchets } from './java-counts.mts';
-import { isJavaTouchedRule } from '../../touched-rules.mts';
+import { isJavaTouchedRule } from '../../../catalog/touched-rules.mts';
 
 afterEach(removeTemporaryProjects);
 

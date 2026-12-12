@@ -1,0 +1,1 @@
+const link = <a href='/docs#abcdef'>Top</a>;

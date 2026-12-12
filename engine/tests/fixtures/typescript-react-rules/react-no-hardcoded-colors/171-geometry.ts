@@ -1,0 +1,1 @@
+export const fill = { fill: '#336699' };

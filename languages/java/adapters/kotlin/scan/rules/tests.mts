@@ -1,3 +1,8 @@
+import {
+  TEST_CLASS_WITHOUT_TEST_CASES,
+  DETACHED_TEST_CASE,
+  TEST_HELPER_IN_SOURCE,
+} from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { closingIndex } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
 
@@ -39,11 +44,11 @@ const TEST_FRAMEWORK = new RegExp(
 );
 
 const TEST_MESSAGES = {
-  TestClassWithoutTestCases:
+  [TEST_CLASS_WITHOUT_TEST_CASES]:
     'Add @Test functions to the class, or rename it if it is a helper (for example `TestInputGenerator` becomes `InputGenerator`): a test class without tests never runs.',
-  DetachedTestCase:
+  [DETACHED_TEST_CASE]:
     'Annotate the function with @Test so JUnit runs it, or make it private if it is a helper: this test never runs.',
-  TestHelperInSource:
+  [TEST_HELPER_IN_SOURCE]:
     'Move the test helper to the test sources (`src/test/kotlin`): production code must not import a test framework.',
 };
 
@@ -73,7 +78,7 @@ function detached(scanned: Scanned, open: number, close: number): Flagged[] {
     }
     return annotatedBefore(body, index)
       ? []
-      : [{ rule: 'DetachedTestCase', offset: open + index, subject: name }];
+      : [{ rule: DETACHED_TEST_CASE, offset: open + index, subject: name }];
   });
 }
 
@@ -92,7 +97,7 @@ export function testClassesWithoutTests(scanned: Scanned): Flagged[] {
       return [];
     }
     if (!TEST_ANNOTATION.test(body)) {
-      return [{ rule: 'TestClassWithoutTestCases', offset: match.index, subject: name }];
+      return [{ rule: TEST_CLASS_WITHOUT_TEST_CASES, offset: match.index, subject: name }];
     }
     return detached(scanned, open, close);
   });
@@ -104,7 +109,7 @@ export function testHelpersInSource(scanned: Scanned): Flagged[] {
     ? []
     : [
         {
-          rule: 'TestHelperInSource',
+          rule: TEST_HELPER_IN_SOURCE,
           offset: imported.index + imported[0].search(/\S/),
           subject: imported[0].trim(),
         },

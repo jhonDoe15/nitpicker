@@ -1,0 +1,1 @@
+class Client { start() { this.socket.on("data", this.onData); } close() { this.socket.off("data", this.onData); } }

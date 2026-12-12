@@ -1,0 +1,1 @@
+import express from "express"; import { readFileSync } from "node:fs"; const cache = new Map(); cache.get("k", () => readFileSync("a"));

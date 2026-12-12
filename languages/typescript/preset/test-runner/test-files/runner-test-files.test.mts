@@ -2,8 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
 import type { LayoutTestFiles } from '../../layout/layout-types.mts';
 import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
+import {
+  loadedMochaOptions,
+  mochaModulePath,
+  mochaMutationOptions,
+  projectMocha,
+} from './mocha-options.mts';
 import { nodeScriptPatterns, runnerTestFileFacts, runnerTestFiles } from './runner-test-files.mts';
 import { VITEST_TEST_FILES, defaultTestFiles } from './test-file-patterns.mts';
 
@@ -272,5 +279,145 @@ describe('a project config the test files cannot be read from', () => {
 
     expect(testFilesOf(files)).toEqual(patterns({ include: ['checks/*.js'] }));
     expect(Object.hasOwn(globalThis, 'loadedMocharc')).toBe(false);
+  });
+});
+
+const FAKE_OPTIONS = { _: ['a.js'], 'async-only': false };
+
+function fakeMochaProject(files: ProjectFiles): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-fake-mocha-'));
+  roots.push(root);
+  const all = {
+    'node_modules/mocha/package.json': { name: 'mocha', version: '12.0.0' },
+    'node_modules/mocha/lib/cli/options.cjs': `exports.loadOptions = () => (${JSON.stringify(FAKE_OPTIONS)});`,
+    'node_modules/mocha/lib/cli/node-flags.cjs':
+      'exports.isNodeFlag = () => false; exports.unparseNodeFlags = () => [];',
+    ...files,
+  };
+  for (const [name, text] of Object.entries(all)) {
+    const file = path.join(root, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, typeof text === 'string' ? text : JSON.stringify(text));
+  }
+  return root;
+}
+
+describe('the Mocha options read for mutation testing', () => {
+  const MOCHARC = {
+    recursive: true,
+    extension: ['ts'],
+    ui: 'tdd',
+    'async-only': true,
+    'v8-stack-trace-limit': 5,
+    require: ['setup.js'],
+  };
+
+  it('turns the options of the .mocharc file into Stryker options and node flags', () => {
+    const root = projectWith({ 'package.json': {}, '.mocharc.json': MOCHARC, 'test/a.ts': '' });
+
+    expect(mochaMutationOptions({ projectRoot: root, tokens: [], testFiles: [] })).toEqual({
+      mochaOptions: {
+        'no-config': true,
+        'no-package': true,
+        require: ['setup.js'],
+        extension: ['ts'],
+        ui: 'tdd',
+        'async-only': true,
+        spec: ['test/**/*.ts'],
+      },
+      nodeArguments: ['--stack-trace-limit=5'],
+    });
+  });
+
+  it('expands the folders among the test files by every extension and keeps the rest', () => {
+    const root = projectWith({
+      'package.json': {},
+      '.mocharc.json': { recursive: true, extension: ['ts', 'js'] },
+      'test/a.ts': '',
+    });
+
+    const { mochaOptions } = mochaMutationOptions({
+      projectRoot: root,
+      tokens: [],
+      testFiles: ['../outside', 'missing', 'test/'],
+    });
+
+    expect(mochaOptions['spec']).toEqual(['../outside', 'missing', 'test/**/*.{ts,js}']);
+  });
+
+  it('reads the options with the Mocha of the live project when the base has none', () => {
+    const base = projectWith({ 'package.json': {}, '.mocharc.json': { ui: 'tdd' } });
+    const live = projectWith({ 'package.json': {} });
+    const noMocha = mkdtempSync(path.join(tmpdir(), 'nitpicker-no-mocha-'));
+    roots.push(noMocha);
+    const request = { projectRoot: noMocha, tokens: [] };
+
+    expect(
+      fieldOf(loadedMochaOptions({ ...request, projectRoot: base, liveProjectRoot: live }), 'ui'),
+    ).toBe('tdd');
+    expect(fieldOf(loadedMochaOptions({ ...request, projectRoot: live }), 'ui')).toBe('bdd');
+    expect(loadedMochaOptions({ ...request, liveProjectRoot: fakeMochaProject({}) })).toEqual(
+      FAKE_OPTIONS,
+    );
+    expect(loadedMochaOptions(request)).toBe(undefined);
+  });
+
+  it('leaves out the options a Mocha does not report', () => {
+    const root = fakeMochaProject({ 'package.json': {} });
+
+    expect(mochaMutationOptions({ projectRoot: root, tokens: [], testFiles: ['b.js'] })).toEqual({
+      mochaOptions: { 'no-config': true, 'no-package': true, spec: ['a.js', 'b.js'] },
+      nodeArguments: [],
+    });
+  });
+
+  it('refuses to mutate the tests of a project without Mocha', () => {
+    const root = projectWith({ 'package.json': {} });
+    rmSync(path.join(root, 'node_modules'));
+
+    expect(() => mochaMutationOptions({ projectRoot: root, tokens: [], testFiles: [] })).toThrow(
+      `Mocha is not installed in ${root}, so its tests cannot be mutated.`,
+    );
+  });
+
+  it('finds the installed Mocha also from a project root that ends with a separator', () => {
+    const root = projectWith({ 'package.json': {} });
+
+    expect(projectMocha(`${root}${path.sep}`)?.major).toBe(projectMocha(root)?.major);
+    expect(projectMocha(root)?.root).toBe(path.join(PACKAGE_ROOT, 'node_modules', 'mocha'));
+  });
+
+  it('fails on a Mocha whose package.json cannot be read', () => {
+    const root = fakeMochaProject({ 'package.json': {} });
+    writeFileSync(path.join(root, 'node_modules/mocha/package.json'), '{ broken');
+
+    expect(() => projectMocha(root)).toThrow(`Could not read the Mocha installed for ${root}`);
+  });
+
+  it('names the .cjs Mocha module, or the .js one of an older Mocha, inside the package only', () => {
+    const modern = projectWith({ 'package.json': {} });
+    const old = mkdtempSync(path.join(tmpdir(), 'nitpicker-old-mocha-'));
+    roots.push(old);
+    const mocha = projectMocha(modern);
+    const root = old;
+
+    expect(path.basename(mochaModulePath({ root: mocha?.root ?? '' }, 'options'))).toBe(
+      'options.cjs',
+    );
+    expect(mochaModulePath({ root }, 'options')).toBe(path.join(root, 'lib', 'cli', 'options.js'));
+    expect(() => mochaModulePath({ root }, '../../../outside')).toThrow(
+      'Mocha module ../../../outside is outside the Mocha package',
+    );
+  });
+
+  it('fails on a Mocha module that lacks the function it needs', () => {
+    const root = fakeMochaProject({
+      'package.json': {},
+      'node_modules/mocha/lib/cli/options.cjs': 'module.exports = {};\n',
+    });
+
+    expect(() => mochaMutationOptions({ projectRoot: root, tokens: [], testFiles: [] })).toThrow(
+      new TypeError('The Mocha module has no loadOptions function'),
+    );
   });
 });

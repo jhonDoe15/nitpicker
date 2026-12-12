@@ -1,0 +1,1 @@
+export function send(order: Order, urgent: "yes" | "no") { if (urgent === "yes") { run(); } }

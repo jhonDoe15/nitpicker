@@ -1,4 +1,5 @@
-import { RULES_TOOL } from '../tool.mts';
+import { ACCUMULATOR_COPY } from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import { parseEffect } from './subject.mts';
 import type { RuleHint } from '../hint-types.mts';
 
@@ -14,5 +15,5 @@ function describe(subject: string): string {
 }
 
 export const ACCUMULATOR_HINTS: readonly RuleHint[] = [
-  { tool: RULES_TOOL, rules: ['accumulator-copy'], describe, allowed: ADVICE },
+  { tool: RULES_TOOL, rules: [ACCUMULATOR_COPY], describe, allowed: ADVICE },
 ];

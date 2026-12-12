@@ -1,0 +1,1 @@
+class Client { onTask() { if (this.started) { return; } this.started = true; process.on("exit", () => this.kill()); } }

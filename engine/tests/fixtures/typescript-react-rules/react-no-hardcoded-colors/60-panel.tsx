@@ -1,0 +1,1 @@
+throw new Error('invalid color: expected #rrggbb or #fff');

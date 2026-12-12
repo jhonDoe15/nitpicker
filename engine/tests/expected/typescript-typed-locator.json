@@ -1,0 +1,1379 @@
+[
+ [
+  "l01/src/case-07782e774d2e.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  27
+ ],
+ [
+  "l01/src/case-0ddf6bb9ed45.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `typedi ContainerInstance.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  44
+ ],
+ [
+  "l01/src/case-0ee79a251c12.ts",
+  "nitpicker/no-service-locator",
+  2,
+  32,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  49
+ ],
+ [
+  "l01/src/case-16b67313207a.ts",
+  "nitpicker/no-service-locator",
+  2,
+  45,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/common INestApplicationContext.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  52
+ ],
+ [
+  "l01/src/case-28737dfebd62.ts",
+  "nitpicker/no-service-locator",
+  2,
+  30,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  47
+ ],
+ [
+  "l01/src/case-2e22d764dc9a.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-2fee73a930ce.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`lookupService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  41
+ ],
+ [
+  "l01/src/case-315b65b10814.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`serviceOfTheDay()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  43
+ ],
+ [
+  "l01/src/case-335573a2fadb.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  36
+ ],
+ [
+  "l01/src/case-36fb7c19e836.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`checkedMailer()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  41
+ ],
+ [
+  "l01/src/case-384475f72284.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`lazy()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-3be3de92bb8d.ts",
+  "nitpicker/no-service-locator",
+  3,
+  21,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  43
+ ],
+ [
+  "l01/src/case-3be3de92bb8d.ts",
+  "nitpicker/no-service-locator",
+  4,
+  20,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.create` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  41
+ ],
+ [
+  "l01/src/case-3caeae4914fe.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  58
+ ],
+ [
+  "l01/src/case-3d2a00203518.ts",
+  "nitpicker/no-service-locator",
+  2,
+  37,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.getNamed` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  47
+ ],
+ [
+  "l01/src/case-3d2a00203518.ts",
+  "nitpicker/no-service-locator",
+  2,
+  59,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.getTagged` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  70
+ ],
+ [
+  "l01/src/case-3e98dfee2aac.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`plain()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  30
+ ],
+ [
+  "l01/src/case-468329c4947f.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolveAll` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-4bb75a217f80.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "`p()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  21
+ ],
+ [
+  "l01/src/case-524d924a0216.ts",
+  "nitpicker/no-service-locator",
+  2,
+  67,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  88
+ ],
+ [
+  "l01/src/case-526b669ad749.ts",
+  "nitpicker/no-service-locator",
+  4,
+  18,
+  "`cradled()` looks up the token it is given in a container (it calls `awilix AwilixContainer.cradle` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  38
+ ],
+ [
+  "l01/src/case-5392c359db1a.ts",
+  "nitpicker/no-service-locator",
+  3,
+  21,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  39
+ ],
+ [
+  "l01/src/case-5505f144d605.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  42
+ ],
+ [
+  "l01/src/case-57db496f3e83.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`plain()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  23
+ ],
+ [
+  "l01/src/case-58666a57538f.ts",
+  "nitpicker/no-service-locator",
+  2,
+  36,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.getAsync` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  46
+ ],
+ [
+  "l01/src/case-5bad1733342e.ts",
+  "nitpicker/no-service-locator",
+  2,
+  23,
+  "`rootService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/main.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  44
+ ],
+ [
+  "l01/src/case-5c1ab7b4fa03.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-5c1ab7b4fa03.ts",
+  "nitpicker/no-service-locator",
+  2,
+  40,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  59
+ ],
+ [
+  "l01/src/case-5c344bfb200b.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`lazyMailer()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-5cc6f564f05b.ts",
+  "nitpicker/no-service-locator",
+  2,
+  30,
+  "`plain()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-6041d1fdd508.ts",
+  "nitpicker/no-service-locator",
+  2,
+  30,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  54
+ ],
+ [
+  "l01/src/case-6065f81f04aa.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  27
+ ],
+ [
+  "l01/src/case-687bcb66d5a0.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  28
+ ],
+ [
+  "l01/src/case-6dce9c3e4671.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-7123eeeae699.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`f0()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/chain.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  26
+ ],
+ [
+  "l01/src/case-72c8d0572180.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`Constructed()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  43
+ ],
+ [
+  "l01/src/case-77082c638b27.ts",
+  "nitpicker/no-service-locator",
+  3,
+  58,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  75
+ ],
+ [
+  "l01/src/case-7717962db6eb.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  37
+ ],
+ [
+  "l01/src/case-77bd92ac352c.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`mail()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/default-helper.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  32
+ ],
+ [
+  "l01/src/case-80f741d02a51.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.getAll` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  30
+ ],
+ [
+  "l01/src/case-816392bf618e.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`shared()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  41
+ ],
+ [
+  "l01/src/case-82aef8fb17d5.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`withDefault()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  39
+ ],
+ [
+  "l01/src/case-835cfc79bec7.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  29
+ ],
+ [
+  "l01/src/case-85f0bd09a0ab.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-8906e5299635.ts",
+  "nitpicker/no-service-locator",
+  2,
+  36,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@inversifyjs/container Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  41
+ ],
+ [
+  "l01/src/case-913e7d6d884c.ts",
+  "nitpicker/no-service-locator",
+  3,
+  46,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `typedi Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  59
+ ],
+ [
+  "l01/src/case-913e7d6d884c.ts",
+  "nitpicker/no-service-locator",
+  4,
+  38,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `typedi Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  51
+ ],
+ [
+  "l01/src/case-9502744e36a7.ts",
+  "nitpicker/no-service-locator",
+  4,
+  34,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  52
+ ],
+ [
+  "l01/src/case-951b35a92e6d.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-9dcfca72c6f1.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`again()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  33
+ ],
+ [
+  "l01/src/case-a7ead4c0f83a.ts",
+  "nitpicker/no-service-locator",
+  2,
+  82,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/common INestApplicationContext.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  89
+ ],
+ [
+  "l01/src/case-a9edf09c054a.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  32
+ ],
+ [
+  "l01/src/case-ae4fb388ce02.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `typedi Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  31
+ ],
+ [
+  "l01/src/case-b75ec41de4f9.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-ba334db5f2d5.ts",
+  "nitpicker/no-service-locator",
+  2,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  23
+ ],
+ [
+  "l01/src/case-c1c2fb52ee26.ts",
+  "nitpicker/no-service-locator",
+  3,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  22
+ ],
+ [
+  "l01/src/case-c85643ff1301.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`mailer()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  47
+ ],
+ [
+  "l01/src/case-c8e31e6a1b38.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  23
+ ],
+ [
+  "l01/src/case-d24f9cb8da82.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`castMailer()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/shapes.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  38
+ ],
+ [
+  "l01/src/case-d2a90ecdd5ce.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  42
+ ],
+ [
+  "l01/src/case-dd6ce10aa3a5.ts",
+  "nitpicker/no-service-locator",
+  2,
+  23,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  40
+ ],
+ [
+  "l01/src/case-dd6ce10aa3a5.ts",
+  "nitpicker/no-service-locator",
+  2,
+  48,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  66
+ ],
+ [
+  "l01/src/case-dd6ce10aa3a5.ts",
+  "nitpicker/no-service-locator",
+  2,
+  74,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  91
+ ],
+ [
+  "l01/src/case-dd7c8dfb91ac.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "`resolveService()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  49
+ ],
+ [
+  "l01/src/case-f09877955f38.ts",
+  "nitpicker/no-service-locator",
+  3,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  26
+ ],
+ [
+  "l01/src/case-fa85eb137af4.ts",
+  "nitpicker/no-service-locator",
+  3,
+  4,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  11
+ ],
+ [
+  "l01/src/case-fe55473a031a.ts",
+  "nitpicker/no-service-locator",
+  2,
+  18,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `typedi Container.getMany` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-fedaf7f2b4ad.ts",
+  "nitpicker/no-service-locator",
+  3,
+  19,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  27
+ ],
+ [
+  "l01/src/case-x-00.ts",
+  "nitpicker/no-service-locator",
+  2,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  23
+ ],
+ [
+  "l01/src/case-x-00.ts",
+  "nitpicker/no-service-locator",
+  3,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  26
+ ],
+ [
+  "l01/src/case-x-00.ts",
+  "nitpicker/no-service-locator",
+  4,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  29
+ ],
+ [
+  "l01/src/case-x-01.ts",
+  "nitpicker/no-service-locator",
+  3,
+  4,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  11
+ ],
+ [
+  "l01/src/case-x-01.ts",
+  "nitpicker/no-service-locator",
+  4,
+  4,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  14
+ ],
+ [
+  "l01/src/case-x-01.ts",
+  "nitpicker/no-service-locator",
+  5,
+  4,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  5,
+  22
+ ],
+ [
+  "l01/src/case-x-02.ts",
+  "nitpicker/no-service-locator",
+  2,
+  23,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  30
+ ],
+ [
+  "l01/src/case-x-02.ts",
+  "nitpicker/no-service-locator",
+  3,
+  39,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolveAll` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  49
+ ],
+ [
+  "l01/src/case-x-03.ts",
+  "nitpicker/no-service-locator",
+  2,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  34
+ ],
+ [
+  "l01/src/case-x-03.ts",
+  "nitpicker/no-service-locator",
+  2,
+  36,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolveAll` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  62
+ ],
+ [
+  "l01/src/case-x-03.ts",
+  "nitpicker/no-service-locator",
+  3,
+  17,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  32
+ ],
+ [
+  "l01/src/case-x-04.ts",
+  "nitpicker/no-service-locator",
+  3,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  22
+ ],
+ [
+  "l01/src/case-x-04.ts",
+  "nitpicker/no-service-locator",
+  4,
+  16,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  34
+ ],
+ [
+  "l01/src/case-x-04.ts",
+  "nitpicker/no-service-locator",
+  5,
+  17,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `awilix AwilixContainer.cradle` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  5,
+  32
+ ],
+ [
+  "l01/src/case-x-05.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  39
+ ],
+ [
+  "l01/src/case-x-05.ts",
+  "nitpicker/no-service-locator",
+  2,
+  87,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  109
+ ],
+ [
+  "l01/src/case-x-05.ts",
+  "nitpicker/no-service-locator",
+  2,
+  119,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  136
+ ],
+ [
+  "l01/src/case-x-05.ts",
+  "nitpicker/no-service-locator",
+  2,
+  144,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  162
+ ],
+ [
+  "l01/src/case-x-05.ts",
+  "nitpicker/no-service-locator",
+  2,
+  169,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolveAll` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  211
+ ],
+ [
+  "l01/src/case-x-06.ts",
+  "nitpicker/no-service-locator",
+  3,
+  21,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  38
+ ],
+ [
+  "l01/src/case-x-06.ts",
+  "nitpicker/no-service-locator",
+  4,
+  26,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  43
+ ],
+ [
+  "l01/src/case-x-06.ts",
+  "nitpicker/no-service-locator",
+  5,
+  23,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  5,
+  40
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  40,
+  "`viaElement()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  61
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  87,
+  "`viaCall()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  105
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  107,
+  "`viaParens()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  127
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  129,
+  "`viaNonNull()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  150
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  152,
+  "`viaPattern()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  173
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  175,
+  "`viaNested()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  195
+ ],
+ [
+  "l01/src/case-x-07.ts",
+  "nitpicker/no-service-locator",
+  2,
+  218,
+  "`viaTemplate()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  240
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`overloaded()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  40
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  42,
+  "`find()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  65
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  67,
+  "`arrow()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  91
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  113,
+  "`deep()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  143
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  145,
+  "`find()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  167
+ ],
+ [
+  "l01/src/case-x-08.ts",
+  "nitpicker/no-service-locator",
+  2,
+  169,
+  "`héllo()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  185
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`Wrapper()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  41
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  43,
+  "`of()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  64
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  66,
+  "`method()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  100
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  66,
+  "`Wrapper()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  88
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  171,
+  "`value()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  204
+ ],
+ [
+  "l01/src/case-x-09.ts",
+  "nitpicker/no-service-locator",
+  2,
+  206,
+  "`Wrapper()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  223
+ ],
+ [
+  "l01/src/case-x-10.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`a1()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  32
+ ],
+ [
+  "l01/src/case-x-10.ts",
+  "nitpicker/no-service-locator",
+  2,
+  34,
+  "`a2()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  47
+ ],
+ [
+  "l01/src/case-x-10.ts",
+  "nitpicker/no-service-locator",
+  2,
+  49,
+  "`a3()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  62
+ ],
+ [
+  "l01/src/case-x-10.ts",
+  "nitpicker/no-service-locator",
+  2,
+  64,
+  "`a4()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  77
+ ],
+ [
+  "l01/src/case-x-10.ts",
+  "nitpicker/no-service-locator",
+  2,
+  79,
+  "`a5()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/mail.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  92
+ ],
+ [
+  "l01/src/case-x-12.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  36
+ ],
+ [
+  "l01/src/case-x-12.ts",
+  "nitpicker/no-service-locator",
+  2,
+  38,
+  "`first()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  54
+ ],
+ [
+  "l01/src/case-x-13.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`first()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  35
+ ],
+ [
+  "l01/src/case-x-13.ts",
+  "nitpicker/no-service-locator",
+  2,
+  37,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  54
+ ],
+ [
+  "l01/src/case-x-13.ts",
+  "nitpicker/no-service-locator",
+  2,
+  56,
+  "`third()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  72
+ ],
+ [
+  "l01/src/case-x-13.ts",
+  "nitpicker/no-service-locator",
+  2,
+  74,
+  "`direct()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolveAll` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  91
+ ],
+ [
+  "l01/src/case-x-14.ts",
+  "nitpicker/no-service-locator",
+  2,
+  42,
+  "`passesFunction()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  67
+ ],
+ [
+  "l01/src/case-x-14.ts",
+  "nitpicker/no-service-locator",
+  2,
+  69,
+  "`bound()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  85
+ ],
+ [
+  "l01/src/case-x-14.ts",
+  "nitpicker/no-service-locator",
+  2,
+  87,
+  "`applied()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  105
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  19,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  25
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  43,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  49
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  70,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  76
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  99,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  105
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  118,
+  "`find()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  130
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  143,
+  "`Wrapper()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  150
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  153,
+  "`find()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  165
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  186,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  199
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  201,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  214
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  216,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  232
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  234,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  246
+ ],
+ [
+  "l01/src/case-x-15.ts",
+  "nitpicker/no-service-locator",
+  2,
+  248,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  278
+ ],
+ [
+  "l01/src/case-x-17.ts",
+  "nitpicker/no-service-locator",
+  4,
+  25,
+  "`second()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  36
+ ],
+ [
+  "l01/src/case-x-17.ts",
+  "nitpicker/no-service-locator",
+  4,
+  39,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  56
+ ],
+ [
+  "l01/src/case-x-19.ts",
+  "nitpicker/no-service-locator",
+  3,
+  47,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  52
+ ],
+ [
+  "l01/src/case-x-19.ts",
+  "nitpicker/no-service-locator",
+  3,
+  59,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `inversify Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  64
+ ],
+ [
+  "l01/src/case-x-20.ts",
+  "nitpicker/no-service-locator",
+  3,
+  37,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@inversifyjs/container Container.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  42
+ ],
+ [
+  "l01/src/case-x-20.ts",
+  "nitpicker/no-service-locator",
+  3,
+  49,
+  "`third()` looks up the token it is given in a container (it calls `inversify Container.get` in l01/src/shared/extra.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  59
+ ],
+ [
+  "l01/src/case-x-21.ts",
+  "nitpicker/no-service-locator",
+  3,
+  84,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  87
+ ],
+ [
+  "l01/src/case-x-21.ts",
+  "nitpicker/no-service-locator",
+  3,
+  111,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.get` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  129
+ ],
+ [
+  "l01/src/case-x-21.ts",
+  "nitpicker/no-service-locator",
+  3,
+  136,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `@nestjs/core ModuleRef.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  153
+ ],
+ [
+  "l01/src/case-x-22.ts",
+  "nitpicker/no-service-locator",
+  2,
+  84,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  98
+ ],
+ [
+  "l01/src/case-x-22.ts",
+  "nitpicker/no-service-locator",
+  2,
+  145,
+  "`run()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-22.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  169
+ ],
+ [
+  "l01/src/case-x-22.ts",
+  "nitpicker/no-service-locator",
+  3,
+  19,
+  "`run()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-22.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  41
+ ],
+ [
+  "l01/src/case-x-22.ts",
+  "nitpicker/no-service-locator",
+  3,
+  43,
+  "`make()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-22.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  60
+ ],
+ [
+  "l01/src/case-x-23.ts",
+  "nitpicker/no-service-locator",
+  2,
+  40,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  2,
+  57
+ ],
+ [
+  "l01/src/case-x-23.ts",
+  "nitpicker/no-service-locator",
+  4,
+  19,
+  "`local()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-23.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  29
+ ],
+ [
+  "l01/src/case-x-23.ts",
+  "nitpicker/no-service-locator",
+  4,
+  31,
+  "`alias()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-23.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  41
+ ],
+ [
+  "l01/src/case-x-23.ts",
+  "nitpicker/no-service-locator",
+  4,
+  57,
+  "`local()` looks up the token it is given in a container (it calls `tsyringe DependencyContainer.resolve` in l01/src/case-x-23.ts), so this call is a service lookup. Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), instead of asking a helper for it. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  4,
+  67
+ ],
+ [
+  "l01/src/case-x-25.ts",
+  "nitpicker/no-service-locator",
+  3,
+  89,
+  "Take the dependency as a constructor parameter typed with the narrow interface the code needs, or build it in a factory provider (`useFactory`, `toDynamicValue`), and look it up only where the app is composed (the composition root: main, server, or a file listed in \"layout.entryPoints\"). `tsyringe DependencyContainer.resolve` is a service lookup. A lookup hides what this code needs from its signature and fails only when it runs, if the registration is missing.",
+  3,
+  106
+ ]
+]

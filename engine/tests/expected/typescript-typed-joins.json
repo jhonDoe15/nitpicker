@@ -1,0 +1,416 @@
+[
+ [
+  "j01/src/case-0019.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  56
+ ],
+ [
+  "j01/src/case-0020.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  23,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  69
+ ],
+ [
+  "j01/src/case-0021.ts",
+  "nitpicker/no-multiple-collection-joins",
+  8,
+  28,
+  "items and customer.addresses are both to-many relations joined into one query, so the database returns every items row once for each customer.addresses row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  8,
+  52
+ ],
+ [
+  "j01/src/case-0022.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  19,
+  "options.tags and options.notes are both to-many relations joined into one query, so the database returns every options.tags row once for each options.notes row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  67
+ ],
+ [
+  "j01/src/case-0023.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  19,
+  "options and labels are both to-many relations joined into one query, so the database returns every options row once for each labels row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  75
+ ],
+ [
+  "j01/src/case-0024.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  28,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  64
+ ],
+ [
+  "j01/src/case-0025.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  110
+ ],
+ [
+  "j01/src/case-0026.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "options.tags and options.notes are both to-many relations joined into one query, so the database returns every options.tags row once for each options.notes row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  151
+ ],
+ [
+  "j01/src/case-0027.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  136
+ ],
+ [
+  "j01/src/case-0028.ts",
+  "nitpicker/no-multiple-collection-joins",
+  8,
+  1,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  8,
+  43
+ ],
+ [
+  "j01/src/case-0029.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  61
+ ],
+ [
+  "j01/src/case-0030.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ],
+ [
+  "j01/src/case-0031.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  24,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  88
+ ],
+ [
+  "j01/src/case-0032.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  24,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  95
+ ],
+ [
+  "j01/src/case-0033.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  28,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  95
+ ],
+ [
+  "j01/src/case-0034.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  32,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  99
+ ],
+ [
+  "j01/src/case-0035.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items.options.tags and items.options.notes are both to-many relations joined into one query, so the database returns every items.options.tags row once for each items.options.notes row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  86
+ ],
+ [
+  "j01/src/case-0036.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  14,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  50
+ ],
+ [
+  "j01/src/case-0037.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  58
+ ],
+ [
+  "j01/src/case-0038.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  61
+ ],
+ [
+  "j01/src/case-0039.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "lazyItems and payments are both to-many relations joined into one query, so the database returns every lazyItems row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  60
+ ],
+ [
+  "j01/src/case-0040.ts",
+  "nitpicker/no-multiple-collection-joins",
+  9,
+  1,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  9,
+  40
+ ],
+ [
+  "j01/src/case-0043.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "customer.addresses and items are both to-many relations joined into one query, so the database returns every customer.addresses row once for each items row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  147
+ ],
+ [
+  "j01/src/case-0044.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  28,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  115
+ ],
+ [
+  "j01/src/case-0045.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  21,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  57
+ ],
+ [
+  "j01/src/case-0046.ts",
+  "nitpicker/no-multiple-collection-joins",
+  9,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  9,
+  36
+ ],
+ [
+  "j01/src/case-0047.ts",
+  "nitpicker/no-multiple-collection-joins",
+  8,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  8,
+  42
+ ],
+ [
+  "j01/src/case-0048.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items.options and items.labels are both to-many relations joined into one query, so the database returns every items.options row once for each items.labels row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  77
+ ],
+ [
+  "j01/src/case-0049.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "customer.addresses and payments are both to-many relations joined into one query, so the database returns every customer.addresses row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  81
+ ],
+ [
+  "j01/src/case-0051.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "payments and items are both to-many relations joined into one query, so the database returns every payments row once for each items row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  151
+ ],
+ [
+  "j01/src/case-0052.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  8,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  120
+ ],
+ [
+  "j01/src/case-0054.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  20,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  7,
+  72
+ ],
+ [
+  "j01/src/case-0055.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  31,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  73
+ ],
+ [
+  "j01/src/case-0056.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  25,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  60
+ ],
+ [
+  "j01/src/case-0057.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "mentor.books and prizes are both to-many relations joined into one query, so the database returns every mentor.books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  68
+ ],
+ [
+  "j01/src/case-0060.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "mentor.prizes and books are both to-many relations joined into one query, so the database returns every mentor.prizes row once for each books row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  78
+ ],
+ [
+  "j01/src/case-0061.ts",
+  "nitpicker/no-multiple-collection-joins",
+  7,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  7,
+  71
+ ],
+ [
+  "j01/src/case-0062.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  24,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  107
+ ],
+ [
+  "j01/src/case-0064.ts",
+  "nitpicker/no-multiple-collection-joins",
+  4,
+  24,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  4,
+  40
+ ],
+ [
+  "j01/src/case-0067.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  32,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  74
+ ],
+ [
+  "j01/src/case-0068.ts",
+  "nitpicker/no-multiple-collection-joins",
+  3,
+  28,
+  "lines and refunds are both to-many relations joined into one query, so the database returns every lines row once for each refunds row. Load the collections in separate queries: separate: true on the hasMany include, or one query per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  3,
+  84
+ ],
+ [
+  "j01/src/case-0069.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  13,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  6,
+  49
+ ],
+ [
+  "j01/src/case-0070.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  25,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  6,
+  61
+ ],
+ [
+  "j01/src/case-0071.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  22,
+  "items and payments are both to-many relations joined into one query, so the database returns every items row once for each payments row. Load the collections in separate queries: relationLoadStrategy: 'query' in the find options, or one find per collection in Promise.all. An exception fits only when both relations are known to stay small.",
+  6,
+  58
+ ],
+ [
+  "j02/src/case-0002.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ],
+ [
+  "j03/src/case-0002.ts",
+  "nitpicker/no-multiple-collection-joins",
+  6,
+  28,
+  "books and prizes are both to-many relations joined into one query, so the database returns every books row once for each prizes row. Load the collections in separate queries: strategy: 'select-in' (LoadStrategy.SELECT_IN) on this find, or one populate per collection. An exception fits only when both relations are known to stay small.",
+  6,
+  81
+ ]
+]

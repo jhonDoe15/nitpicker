@@ -1,0 +1,1 @@
+class Client { onTask = (e: E) => { this._register(new Row(e)); }; }

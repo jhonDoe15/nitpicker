@@ -1,0 +1,1 @@
+import axios from "axios"; await Promise.all(["a", "b"].map((url) => axios.get(url)));

@@ -5,6 +5,9 @@ import { writeFiles } from '../../../core/diff/git/test-support/fixture-files.mt
 import { fixWorkingTree } from '../../../core/fix/run-fix.mts';
 import { fakeJvmTools } from './test-support/fake-jvm-tools.mts';
 import { javaFixOptions } from './test-support/fix-options.mts';
+import { loadLanguages } from '../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const { createGitRepository, temporaryRoot } = useGitFixtures();
 const JAVA = 'src/main/java/demo';

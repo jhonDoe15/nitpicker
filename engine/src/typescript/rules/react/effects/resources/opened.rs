@@ -9,10 +9,6 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const CLOSING_METHODS: [&str; 3] = ["close", "terminate", "disconnect"];
-const OBJECT_FUNCTIONS: [&str; 11] = [
-    "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty", "__lookupGetter__", "__lookupSetter__", "isPrototypeOf",
-    "propertyIsEnumerable", "toString", "valueOf", "toLocaleString",
-];
 
 static WATCH_POSITION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:(?:window|globalThis|self)\.)?navigator\.geolocation\.watchPosition$").expect("pattern"));
@@ -23,19 +19,15 @@ pub struct Leak<'s> {
     pub close: String,
 }
 
-/// `closersByResource[resource]`, a plain object: the names of `Object.prototype` read through it as well.
-fn closer_of(resource: &str) -> Option<String> {
-    let closer = match resource {
-        "WebSocket" | "EventSource" | "BroadcastChannel" => "close",
-        "Worker" => "terminate",
-        "SharedWorker" => "port.close",
-        "MutationObserver" | "PerformanceObserver" | "ReportingObserver" => "disconnect",
-        "__proto__" => "[object Object]",
-        "constructor" => "function Object() { [native code] }",
-        other if OBJECT_FUNCTIONS.contains(&other) => return Some(format!("function {other}() {{ [native code] }}")),
-        _ => return None,
-    };
-    Some(closer.to_string())
+/// `closersByResource.get(resource)`: the method that closes a resource.
+fn closer_of(resource: &str) -> Option<&'static str> {
+    match resource {
+        "WebSocket" | "EventSource" | "BroadcastChannel" => Some("close"),
+        "Worker" => Some("terminate"),
+        "SharedWorker" => Some("port.close"),
+        "MutationObserver" | "PerformanceObserver" | "ReportingObserver" => Some("disconnect"),
+        _ => None,
+    }
 }
 
 /// `reference.init`: the write of a declaration's initializer.

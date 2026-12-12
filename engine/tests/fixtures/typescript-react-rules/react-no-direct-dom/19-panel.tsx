@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.body.style.overflow = "hidden"; return <div />; }

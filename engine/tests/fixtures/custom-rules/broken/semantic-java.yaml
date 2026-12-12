@@ -1,0 +1,9 @@
+id: semantic-java
+language: java
+message: "m"
+match:
+  any:
+    - imports: { module: java.util }
+    - type: "java.util.List<String>"
+    - subtypeOf: ""
+    - annotated: Transactional

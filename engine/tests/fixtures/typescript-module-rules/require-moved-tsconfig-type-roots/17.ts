@@ -1,0 +1,1 @@
+writeFileSync(`${tmpdir()}/tsconfig.build.json`, JSON.stringify({ extends: configPath }));

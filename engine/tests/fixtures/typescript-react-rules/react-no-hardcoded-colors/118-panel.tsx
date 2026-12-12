@@ -1,0 +1,1 @@
+const style: React.CSSProperties = { border: '1px solid #ccc' };

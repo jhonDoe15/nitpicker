@@ -1,0 +1,1 @@
+throw new Error('Invalid color: #fff is not allowed');

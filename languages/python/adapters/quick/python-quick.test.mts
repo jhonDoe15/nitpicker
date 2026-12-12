@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { parsePythonArguments } from '../python-runner.mts';
 import { MANIFEST_REPORT, runPythonTools } from '../python-tools.mts';
 import { createToolContext } from '../test-support/typed/tool-context.mts';
+import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { readPythonFindings } from '../python-reports.mts';
 import {
@@ -18,7 +19,13 @@ afterEach(restoreTemporaryState);
 
 function quickContext(root: string) {
   const reportRoot = temporaryRoot();
-  const context = createToolContext({ projectRoot: root, liveRoot: root, reportRoot, quick: true });
+  const context = createToolContext({
+    projectRoot: root,
+    liveRoot: root,
+    reportRoot,
+    quick: true,
+    spawn: spawnFakeToolsAsText,
+  });
   return { context, reportRoot };
 }
 
@@ -60,7 +67,12 @@ describe('python quick mode', () => {
     const root = project();
     const calls = callsLog();
     const reportRoot = temporaryRoot();
-    const context = createToolContext({ projectRoot: root, liveRoot: root, reportRoot });
+    const context = createToolContext({
+      projectRoot: root,
+      liveRoot: root,
+      reportRoot,
+      spawn: spawnFakeToolsAsText,
+    });
 
     runPythonTools(context);
 

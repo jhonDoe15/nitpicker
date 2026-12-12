@@ -1,4 +1,4 @@
-import { fieldOf, fieldsOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, fieldsOf, numberOr, textOf } from '../../../../../shared/values/readers.mts';
 import { escapeRegExp } from '../typed/shared-views.mts';
 import type { RunnerEvidence, ScriptReference, Scripts } from '../typed/command-types.mts';
 import {
@@ -61,13 +61,13 @@ function npmReference(tokens: readonly string[], words: readonly string[]): Scri
   if (first === undefined) {
     return [];
   }
-  if (NPM_TEST.has(tokens[first] ?? '')) {
+  if (NPM_TEST.has(textOf(tokens[first]))) {
     return [{ name: TEST_SCRIPT, rest: forwarded(words.slice(first + 1), true) }];
   }
-  if (!NPM_RUN.has(tokens[first] ?? '') || second === undefined) {
+  if (!NPM_RUN.has(textOf(tokens[first])) || second === undefined) {
     return [];
   }
-  return [{ name: tokens[second] ?? '', rest: forwarded(words.slice(second + 1), true) }];
+  return [{ name: textOf(tokens[second]), rest: forwarded(words.slice(second + 1), true) }];
 }
 
 function passingReference(
@@ -80,7 +80,7 @@ function passingReference(
   if (named === undefined || (requiresRun && named === first)) {
     return [];
   }
-  return [{ name: tokens[named] ?? '', rest: forwarded(words.slice(named + 1), false) }];
+  return [{ name: textOf(tokens[named]), rest: forwarded(words.slice(named + 1), false) }];
 }
 
 function namePattern(text: string): RegExp {
@@ -91,7 +91,7 @@ function namePattern(text: string): RegExp {
 
 function runAllReferences(tokens: readonly string[], scripts: Scripts): ScriptReference[] {
   return operands(tokens, RUN_ALL_VALUED_OPTIONS).flatMap((index) => {
-    const [pattern = '', ...rest] = (tokens[index] ?? '').trim().split(/\s+/u);
+    const [pattern = '', ...rest] = textOf(tokens[index]).trim().split(/\s+/u);
     const matcher = namePattern(pattern);
     const names = Object.keys(scripts).filter((name) => matcher.test(name));
     return names.map((name) => ({ name, rest: forwarded(rest, false) }));
@@ -126,11 +126,11 @@ function segmentReferences(
   if (index === -1) {
     return [];
   }
-  const name = binaryName(tokens[index] ?? '');
+  const name = binaryName(textOf(tokens[index]));
   const after = { tokens: tokens.slice(index + 1), words: words.slice(index + 1) };
   return managerReferences(name, after, scripts).map((found) => ({
     ...found,
-    start: starts[index] ?? 0,
+    start: numberOr(starts[index], 0),
   }));
 }
 

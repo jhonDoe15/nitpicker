@@ -41,6 +41,8 @@
     "gen:rules": "node scripts/reference/gen-rules.mjs",
     "rules:cost": "node --max-old-space-size=8192 scripts/rule-cost/rule-cost.mts",
     "errorprone:skip-compare": "node scripts/errorprone-skip/skip-compare.mts",
+    "gen:knip-plugins": "node scripts/knip-plugins/write-plugin-table.mts",
+    "gen:clippy-lints": "node languages/rust/catalog/clippy-lint-snapshot.mts",
     "typecheck": "tsc -p tsconfig.json",
     "prepack": "node scripts/typescript/emit.mjs && node scripts/reference/gen-rules.mjs --data",
     "postpack": "node scripts/typescript/emit.mjs --clean",
@@ -56,7 +58,8 @@
     "test:kotlin": "NITPICKER_KOTLIN_E2E=1 vitest run --config vitest.config.mts",
     "test:affected": "node scripts/ci/affected-tests.mts --run",
     "test:affected:verify": "node scripts/ci/verify-affected-tests.mts",
-    "test:go": "NITPICKER_GO_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000"
+    "test:go": "NITPICKER_GO_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000",
+    "test:rust": "NITPICKER_RUST_E2E=1 vitest run --config vitest.config.mts --testTimeout=600000 --hookTimeout=600000"
   },
   "prettier": "./languages/typescript/preset/defaults/.prettierrc.json",
   "files": [
@@ -86,14 +89,16 @@
     "CHANGELOG.md",
     "spec/config.schema.json",
     "spec/findings.schema.json",
-    "spec/json-output.schema.json"
+    "spec/json-output.schema.json",
+    "spec/custom-rule.schema.json"
   ],
   "exports": {
     "./package.json": "./package.json",
     "./config.schema.json": "./spec/config.schema.json",
     "./spec/config.schema.json": "./spec/config.schema.json",
     "./spec/findings.schema.json": "./spec/findings.schema.json",
-    "./spec/json-output.schema.json": "./spec/json-output.schema.json"
+    "./spec/json-output.schema.json": "./spec/json-output.schema.json",
+    "./spec/custom-rule.schema.json": "./spec/custom-rule.schema.json"
   },
   "peerDependencies": {
     "@types/node": ">=20",
@@ -134,7 +139,7 @@
     "@stryker-mutator/vitest-runner": "10.0.0",
     "@typescript-eslint/parser": "8.68.0",
     "@typescript-eslint/utils": "8.71.1",
-    "@typescript/native": "npm:typescript@7.0.2",
+    "@typescript/native": "npm:typescript@7.1.1-rc",
     "@vitest/eslint-plugin": "1.6.27",
     "acorn": "8.18.0",
     "ast-v8-to-istanbul": "1.0.7",
@@ -186,6 +191,7 @@
     "sinon": "22.1.0",
     "ts-jest": "29.4.15",
     "ts-node": "10.9.2",
+    "tsrs": "7.1.0-rc.3",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vitest": "4.1.11"

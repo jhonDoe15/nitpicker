@@ -4,10 +4,10 @@ import { failure, run } from '../adapters/execution/go-process.mts';
 import { formatterCommand } from '../adapters/formatting/go-format.mts';
 import { createGoContext } from '../adapters/go-steps.mts';
 import {
+  attemptFixStep,
   collectFixFiles,
   containedPath,
   excludedBy,
-  fixerError,
   formatNotes,
   linkNote,
   readBytes,
@@ -143,14 +143,6 @@ function formatChanged(
   return formatNotes(formatters.join(' and '), outcome);
 }
 
-function attempt(step: () => string[]) {
-  try {
-    return { toolErrors: [], notes: step() };
-  } catch (error) {
-    return { toolErrors: [{ ...fixerError(FIX_TOOL, error), rule: 'fix-failed' }], notes: [] };
-  }
-}
-
 export function fixGo(settings: GoFixSettings): FixOutcome {
   const { repositoryRoot, projectRoot, baseRef, scope, headPolicy = {} } = settings;
   const excluded = excludedBy(textsOf(fieldOf(headPolicy, 'exclude')));
@@ -167,7 +159,7 @@ export function fixGo(settings: GoFixSettings): FixOutcome {
     return { fixedFiles: [], toolErrors: [], notes: linkNote(links) };
   }
   const before = readBytes(projectRoot, handwritten);
-  const { toolErrors, notes } = attempt(() =>
+  const { toolErrors, notes } = attemptFixStep(FIX_TOOL, () =>
     formatChanged({ ...settings, headPolicy }, handwritten, comparison.mergeBaseSha),
   );
   return {

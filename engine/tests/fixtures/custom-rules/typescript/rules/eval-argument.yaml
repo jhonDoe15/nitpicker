@@ -1,0 +1,8 @@
+id: eval-argument
+language: javascript
+message: "eval runs $CODE"
+match:
+  pattern: eval($CODE)
+where:
+  $CODE: { not: { kind: Literal } }
+report: $CODE

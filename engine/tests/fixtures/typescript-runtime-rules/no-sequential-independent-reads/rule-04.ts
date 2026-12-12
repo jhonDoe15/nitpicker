@@ -1,0 +1,1 @@
+async function f(id) { await prisma.$transaction(async (tx) => { const a = await tx.user.findMany(); const b = await tx.order.findMany(); }); }

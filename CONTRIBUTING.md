@@ -103,8 +103,8 @@ uses 24) and Java 21 for the structure-metrics test. It checks your working tree
 untracked files included, while CI checks the pull request merged into its target branch, so commit
 everything and merge or rebase on the latest `main` before the final run. A change to a language's
 end-to-end behaviour also needs that language's suite (`npm run test:java`, `test:kotlin` or
-`test:python` or `test:go`), which needs the language's toolchain. CI runs all four, in the `java-e2e`,
-`kotlin-e2e`, `python-e2e` and `go-e2e` workflows, which follow the same triggers as the `typescript` workflow
+`test:python`, `test:go` or `test:rust`), which needs the language's toolchain. CI runs all five, in the `java-e2e`,
+`kotlin-e2e`, `python-e2e`, `go-e2e` and `rust-e2e` workflows, which follow the same triggers as the `typescript` workflow
 below (pushes to `main` and `integration` that touch the paths they list, a manual run, and the `run-ci` label). The
 `github-action` workflow, which runs the composite action in `action.yml` on the sample project in
 `.github/sample-project`, and the `platforms` workflow described below follow them too; neither is a
@@ -165,7 +165,7 @@ when `self-gate-tests` failed. Mutation testing stays off until it fits a CI bud
 ### Which tests a pull request runs
 
 The test shards of the `typescript` workflow and the shards of the `java-e2e`, `kotlin-e2e`,
-`python-e2e` and `go-e2e` workflows run only the test files that the pull request can affect. Each
+`python-e2e`, `go-e2e` and `rust-e2e` workflows run only the test files that the pull request can affect. Each
 workflow's `changes` job (`scripts/ci/affected-jobs.mts`) asks `scripts/ci/affected-tests.mts`, which
 reads the repository's own dependency graph: every code file's relative imports and the path
 literals it passes to the file system (`scripts/ci/graph/import-graph.mts`). A test is selected when a
@@ -292,6 +292,10 @@ Go end-to-end CI uses one shard and the final `go-e2e` check. The suite (`npm ru
 on the `PATH` (1.26 or newer, or an older one with the default `GOTOOLCHAIN=auto`, which downloads
 1.26 to build the pinned gofumpt and goimports) and network access to the Go module proxy the
 first time it builds them; timings are in `scripts/test-shards/go-e2e.json`.
+
+Rust end-to-end CI uses one shard and the final `rust-e2e` check. The suite (`npm run test:rust`)
+needs `cargo` on the `PATH` with the `clippy` and `rustfmt` components
+(`rustup component add clippy rustfmt`); timings are in `scripts/test-shards/rust-e2e.json`.
 
 `npm test` runs `languages/python/metrics/structure_metrics.py` on a real `python3`, so it needs
 `python3` 3.10 or newer on the `PATH` (that test file is skipped, with its reason in the name,

@@ -9,8 +9,8 @@ import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mt
 import type { JavaPolicy } from '../typed/java-values.mts';
 import type { PrecedenceLayers, ToolChoice } from './declared/declared-types.mts';
 import type { ProjectChoice, PropertyDirectories } from './pmd-types.mts';
-import { JAVA_ASSERTION_HELPERS } from '../../conventions/java-conventions.mts';
-import { PROJECT_TOOL_CONFIGS } from '../gradle-presets.mts';
+import { JAVA_ASSERTION_HELPERS } from '../../catalog/conventions/java-conventions.mts';
+import { PROJECT_TOOL_CONFIGS } from '../../catalog/gradle-presets.mts';
 import { mergeCheckstyleFiles } from './checkstyle/checkstyle-merge.mts';
 import { pmdLayerFiles } from './layer-files.mts';
 import { declaredToolChoices } from './declared/declared-choices.mts';

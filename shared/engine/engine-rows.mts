@@ -1,6 +1,8 @@
 import { closeSync, createReadStream, openSync, readFileSync, readSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
+import { textOf } from '../values/readers.mts';
+import { lintRows } from './report/engine-report.mts';
 
 const CHUNK_BYTES = 1024 * 1024;
 
@@ -17,12 +19,15 @@ export type EngineFinding = {
   readonly message: string;
   readonly end?: { readonly line: number; readonly column: number };
   readonly conditions?: readonly (readonly [string, string])[];
+  /** The fix and suggestion cells as the engine wrote them, for the replay to hand to ESLint. */
+  readonly offered?: readonly [unknown, unknown];
 };
 
 /** The row an engine writes, per file, for a rule it declines to answer; the rule's name is the message. */
 export const HAND_BACK_RULE = '_HandBack';
 const PARSE_FAILURE_RULE = '!parse';
 const NO_TYPES_RULE = '!types';
+export const OUTSIDE_PROJECT = 'the file is not in the TypeScript project';
 
 function endOf(line: unknown, column: unknown): Pick<EngineFinding, 'end'> {
   return typeof line === 'number' && typeof column === 'number' ? { end: { line, column } } : {};
@@ -39,8 +44,16 @@ function conditionsOf(cell: unknown): Pick<EngineFinding, 'conditions'> {
     : { conditions: conditions.map(([kind = '', value = '']) => [kind, value] as const) };
 }
 
+function offeredOf(fix: unknown, suggest: unknown): Pick<EngineFinding, 'offered'> {
+  return (fix ?? undefined) === undefined && (suggest ?? undefined) === undefined
+    ? {}
+    : { offered: [fix, suggest] };
+}
+
 function findingOf(row: unknown): EngineFinding {
-  const [file, rule, line, column, message, endLine, endColumn, conditions] = cellsOf(row);
+  const [file, rule, line, column, message, endLine, endColumn, conditions, fix, suggest] =
+    cellsOf(row);
+
   if (
     typeof file !== 'string' ||
     typeof rule !== 'string' ||
@@ -60,6 +73,7 @@ function findingOf(row: unknown): EngineFinding {
     message,
     ...endOf(endLine, endColumn),
     ...conditionsOf(conditions),
+    ...offeredOf(fix, suggest),
   };
 }
 
@@ -73,14 +87,16 @@ export function engineFindingOf(finding: unknown): EngineFinding {
     line: Number(fields.get('line')),
     column: Number(fields.get('column')),
     message: String(fields.get('message')),
+    ...endOf(fields.get('endLine'), fields.get('endColumn')),
   };
 }
 
 export function engineFindings(report: unknown): EngineFinding[] {
-  if (!Array.isArray(report)) {
+  const rows = lintRows(report);
+  if (!Array.isArray(rows)) {
     throw new TypeError('nitpicker-engine did not write a list of findings');
   }
-  return report.map(findingOf);
+  return rows.map(findingOf);
 }
 
 export function readEngineFindings(file: string): EngineFinding[] {
@@ -96,6 +112,13 @@ export function engineTrace(
   return environment['NITPICKER_ENGINE_TRACE'] ? write : undefined;
 }
 
+/** The engine flag that has it trace its passes, when the environment asks nitpicker to trace the engine. */
+export function traceArguments(
+  environment: Readonly<Record<string, string | undefined>>,
+): string[] {
+  return environment['NITPICKER_ENGINE_TRACE'] ? ['--debug', 'trace'] : [];
+}
+
 export function traceLines(trace: Trace | undefined, lines: readonly string[]): void {
   if (trace === undefined) {
     return;
@@ -105,13 +128,24 @@ export function traceLines(trace: Trace | undefined, lines: readonly string[]): 
   }
 }
 
-export function fallbackLines(findings: readonly EngineFinding[]): string[] {
+export function isOutsideProject({ rule, message }: EngineFinding): boolean {
+  return rule === NO_TYPES_RULE && message === OUTSIDE_PROJECT;
+}
+
+function fallbackLine(finding: EngineFinding, outsideAnswered: (file: string) => boolean): string {
+  const { file, rule, message } = finding;
+  return isOutsideProject(finding) && outsideAnswered(file)
+    ? `nitpicker: ${file} is not in the TypeScript project, so no rule that needs types runs on it\n`
+    : `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`;
+}
+
+export function fallbackLines(
+  findings: readonly EngineFinding[],
+  outsideAnswered: (file: string) => boolean = () => false,
+): string[] {
   return findings
     .filter(({ rule }) => rule === PARSE_FAILURE_RULE || rule === NO_TYPES_RULE)
-    .map(
-      ({ file, rule, message }) =>
-        `nitpicker: ${file} falls back to ESLint (${rule}): ${message}\n`,
-    );
+    .map((finding) => fallbackLine(finding, outsideAnswered));
 }
 
 function filesWithout(
@@ -135,8 +169,15 @@ export function parsedFiles(
   return filesWithout(files, findings, [PARSE_FAILURE_RULE]);
 }
 
-export function typedFiles(files: readonly string[], findings: readonly EngineFinding[]): string[] {
-  return filesWithout(files, findings, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
+export function typedFiles(
+  files: readonly string[],
+  findings: readonly EngineFinding[],
+  outsideAnswered: (file: string) => boolean,
+): string[] {
+  const handedBack = findings.filter(
+    (finding) => !(isOutsideProject(finding) && outsideAnswered(finding.file)),
+  );
+  return filesWithout(files, handedBack, [PARSE_FAILURE_RULE, NO_TYPES_RULE]);
 }
 
 export async function* readEngineLines(file: string): AsyncGenerator<unknown, void> {
@@ -181,7 +222,7 @@ export function* readEngineLinesSync<Line>(
     let pending: string[] = [];
     for (const chunk of textChunks(descriptor)) {
       const parts = chunk.split('\n');
-      const last = parts.pop() ?? '';
+      const last = textOf(parts.pop());
       if (parts.length > 0) {
         parts[0] = [...pending, parts[0]].join('');
         pending = [];

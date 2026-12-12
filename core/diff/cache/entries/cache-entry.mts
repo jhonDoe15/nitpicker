@@ -8,9 +8,19 @@ export function cacheEntryText(
   {
     findings: parsed,
     moduleImports,
-  }: { readonly findings: readonly unknown[]; readonly moduleImports?: unknown },
+    runNotes,
+  }: {
+    readonly findings: readonly unknown[];
+    readonly moduleImports?: unknown;
+    readonly runNotes?: unknown;
+  },
 ): string {
   const findings = compactMetricFindings(parsed);
-  const entry = moduleImports === undefined ? { key, findings } : { key, findings, moduleImports };
+  const entry = {
+    key,
+    findings,
+    ...(moduleImports === undefined ? {} : { moduleImports }),
+    ...(runNotes === undefined ? {} : { runNotes }),
+  };
   return `${JSON.stringify(entry)}\n`;
 }

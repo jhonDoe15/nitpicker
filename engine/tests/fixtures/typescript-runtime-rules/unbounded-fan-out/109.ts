@@ -1,0 +1,1 @@
+const CONCURRENCY = 8; await Promise.all(urls.map((url) => fetch(url)));

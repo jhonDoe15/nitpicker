@@ -1,0 +1,1 @@
+const f = (text, { range: [start, end] }) => text.slice(start, end);

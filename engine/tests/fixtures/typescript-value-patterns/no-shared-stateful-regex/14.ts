@@ -1,0 +1,1 @@
+export class Router { private readonly route = /^\/api\//i; matches(path: string) { return this.route.test(path); } }

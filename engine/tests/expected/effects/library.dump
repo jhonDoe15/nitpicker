@@ -1,0 +1,39 @@
+M lib/Lookup.<init>(Llib/OrderRepository;)V ext=0 name=Lookup.<init> file=Lookup.java analyzed=1
+ O 3 2
+M lib/Lookup.load(J)Llib/Order; ext=0 name=Lookup.load file=Lookup.java analyzed=1
+ S database OrderRepository.findById()
+ O 6 5
+ O 7 4|6
+ O 9 2|8
+M lib/Lookup.loadAll(Ljava/util/List;)Ljava/util/List; ext=0 name=Lookup.loadAll file=Lookup.java analyzed=1
+ L 11 32 0 
+ S database OrderRepository.findById()
+ O 4 3
+ O 9 8
+ O 14 13
+ O 17 16
+ O 26 24|25
+ O 28 22|27
+M lib/Lookup.check(Llib/Order;)Llib/Order; ext=0 name=Lookup.check file=Lookup.java analyzed=1
+ O 9 7|8
+M lib/Order.<init>()V ext=0 name=Order.<init> file=Order.java analyzed=1
+ O 3 2
+M lib/RemotePricing.<init>(Lorg/springframework/web/client/RestOperations;)V ext=0 name=RemotePricing.<init> file=RemotePricing.java analyzed=1
+ O 3 2
+M lib/RemotePricing.price(J)I ext=0 name=RemotePricing.price file=RemotePricing.java analyzed=1
+ S remote RestOperations.getForObject()
+ O 7 3|5|6
+ O 9 8
+M lib/RemotePricing.label(J)Ljava/lang/String; ext=0 name=RemotePricing.label file=RemotePricing.java analyzed=1
+ S remote RestOperations.getForObject()
+ O 7 3|5|6
+M lib/StoredPricing.<init>(Lorg/springframework/web/client/RestOperations;Llib/OrderRepository;)V ext=0 name=StoredPricing.<init> file=StoredPricing.java analyzed=1
+ O 3 2
+M lib/StoredPricing.price(J)I ext=0 name=StoredPricing.price file=StoredPricing.java analyzed=1
+ S database OrderRepository.findById()
+ S remote RestOperations.getForObject()
+ O 5 4
+ O 6 3|5
+ O 15 11|13|14
+ O 17 16
+M lib/StoredPricing.label(J)Ljava/lang/String; ext=0 name=StoredPricing.label file=StoredPricing.java analyzed=1

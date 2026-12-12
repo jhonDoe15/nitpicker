@@ -1,0 +1,1 @@
+const f = ({ opts: { paths: [b] } = {} }) => keyOf(b);

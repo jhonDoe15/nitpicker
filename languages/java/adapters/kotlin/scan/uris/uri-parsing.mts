@@ -1,3 +1,4 @@
+import { URI_CREATE_DYNAMIC } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import {
   closingIndex,
@@ -19,10 +20,8 @@ type UriFile = {
 };
 type UriHit = { rule: string; offset: number };
 
-const URI_RULE = 'UriCreateDynamic';
-
 const URI_MESSAGES = {
-  [URI_RULE]:
+  [URI_CREATE_DYNAMIC]:
     'Build the URI with an encoding builder ' +
     '(`UriComponentsBuilder.fromUriString(base).path(path).queryParam(name, ' +
     'value).encode().build().toUri()` with Spring, or `URI(scheme, host, path, fragment)`), or parse the ' +
@@ -226,7 +225,7 @@ function callsOf(file: UriFile, { pattern, caught, imported, maximum = 1 }: Call
       plusOperands(file, argument).every((operand) => isConstantOperand(file, operand)) ||
       isHandled(file, match.index, caught)
       ? []
-      : [{ rule: URI_RULE, offset: match.index }];
+      : [{ rule: URI_CREATE_DYNAMIC, offset: match.index }];
   });
 }
 
@@ -235,7 +234,7 @@ function referencesOf(file: UriFile): UriHit[] {
     isSkipped(file, match) ||
     isHandled(file, match.index, match[0].endsWith('create') ? CREATE_CAUGHT : CONSTRUCTOR_CAUGHT)
       ? []
-      : [{ rule: URI_RULE, offset: match.index }],
+      : [{ rule: URI_CREATE_DYNAMIC, offset: match.index }],
   );
 }
 

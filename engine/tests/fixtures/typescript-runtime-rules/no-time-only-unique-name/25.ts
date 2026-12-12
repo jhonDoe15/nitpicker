@@ -1,0 +1,1 @@
+const dir = os.tmpdir() + "/pwa-" + randomUUID();

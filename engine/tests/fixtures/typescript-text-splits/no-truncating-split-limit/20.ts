@@ -1,0 +1,1 @@
+const [username, password] = decoded.split(":", 2);

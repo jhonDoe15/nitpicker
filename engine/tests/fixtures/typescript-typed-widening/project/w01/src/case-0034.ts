@@ -1,0 +1,1 @@
+import { policy } from './none'; export const opaque: unknown = policy;

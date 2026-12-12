@@ -1,9 +1,27 @@
+import {
+  CLOCK_RULE,
+  CONTROL_FLOW_RULE,
+  DISABLED_RULE,
+  DROPPED_RULE,
+  ESCAPING_RULE,
+  FLOAT_EQUALITY_RULE,
+  FOCUSED_RULE,
+  GLOBAL_STATE_RULE,
+  HONESTY_RULES,
+  MESSAGE_RULE,
+  PER_TEST_START_RULE,
+  RANDOM_RULE,
+  RETRY_RULE,
+  REVIEW_TOOL,
+  SHARED_STATE_RULE,
+  WEAK_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../../core/diff/git/test-support/git-repository.mts';
 import { routeOf, run, type RuleFinding } from '../test-support/facts.mts';
 import { JUNIT_HEAD } from '../test-support/sources.mts';
-import { HONESTY_RULES, testHonestyFindings } from './test-honesty.mts';
+import { testHonestyFindings } from './test-honesty.mts';
 
 const { temporaryRoot } = useGitFixtures();
 
@@ -52,14 +70,14 @@ describe('testHonestyFindings', () => {
 
     expect(findings.map(({ rule, identity, location }) => [rule, identity, location.line])).toEqual(
       [
-        ['DisabledTest', 'DisabledTest:OrderTest.first', 11],
-        ['AssertionInControlFlow', 'AssertionInControlFlow:OrderTest.second:if', 16],
-        ['CoroutineEscapesTest', 'CoroutineEscapesTest:OrderTest.third:launch', 21],
+        [DISABLED_RULE, 'DisabledTest:OrderTest.first', 11],
+        [CONTROL_FLOW_RULE, 'AssertionInControlFlow:OrderTest.second:if', 16],
+        [ESCAPING_RULE, 'CoroutineEscapesTest:OrderTest.third:launch', 21],
       ],
     );
     expect(findings[0]).toEqual({
-      tool: 'pmd',
-      rule: 'DisabledTest',
+      tool: REVIEW_TOOL,
+      rule: DISABLED_RULE,
       path: 'src/test/kotlin/OrderTest.kt',
       identity: 'DisabledTest:OrderTest.first',
       symbol: 'OrderTest.first',
@@ -72,21 +90,21 @@ describe('testHonestyFindings', () => {
       'If this is intended, add {"rule":"pmd/DisabledTest","paths":["src/test/kotlin/OrderTest.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );
     expect(HONESTY_RULES).toEqual([
-      'DisabledTest',
-      'FocusedTest',
-      'RetryInTest',
-      'ServerOrContainerPerTest',
-      'AssertionInControlFlow',
-      'CoroutineEscapesTest',
-      'FloatEqualityInTest',
-      'WeakAssertionInTest',
-      'DroppedCallbackInTest',
-      'MessageAfterAssertion',
-      'GlobalStateLeakInTest',
-      'RealClockInTest',
-      'RandomInTest',
+      DISABLED_RULE,
+      FOCUSED_RULE,
+      RETRY_RULE,
+      PER_TEST_START_RULE,
+      CONTROL_FLOW_RULE,
+      ESCAPING_RULE,
+      FLOAT_EQUALITY_RULE,
+      WEAK_RULE,
+      DROPPED_RULE,
+      MESSAGE_RULE,
+      GLOBAL_STATE_RULE,
+      CLOCK_RULE,
+      RANDOM_RULE,
       'NetworkInTest',
-      'SharedTestState',
+      SHARED_STATE_RULE,
     ]);
   });
 
@@ -105,7 +123,7 @@ object ProjectConfig : AbstractProjectConfig() {
     const findings = findingsOf(root);
 
     expect(findings.map(({ rule, identity, location }) => [rule, identity, location.line])).toEqual(
-      [['RetryInTest', 'RetryInTest:ProjectConfig:retries', 6]],
+      [[RETRY_RULE, 'RetryInTest:ProjectConfig:retries', 6]],
     );
     expect(routeOf(findings[0]?.message ?? '')).toBe(
       'If this is intended, add {"rule":"pmd/RetryInTest","paths":["src/test/kotlin/ProjectConfig.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',

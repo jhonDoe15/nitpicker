@@ -11,6 +11,9 @@ import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts'
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { effectsSummary } from '../effects/test-support/kotlin-effects-views.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const maven = process.env['NITPICKER_MAVEN'];
 const POM = path.resolve(import.meta.dirname, '../../../maven/fixtures/effects-kotlin/pom.xml');

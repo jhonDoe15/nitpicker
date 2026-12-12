@@ -1,0 +1,1 @@
+export const name = ctx.getHeader(":authority").split(":")[0];

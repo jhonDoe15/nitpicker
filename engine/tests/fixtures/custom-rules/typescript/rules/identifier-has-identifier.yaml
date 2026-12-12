@@ -1,0 +1,6 @@
+id: identifier-has-identifier
+language: typescript
+message: "an identifier holds an identifier in its type"
+match:
+  kind: Identifier
+  has: { kind: Identifier }

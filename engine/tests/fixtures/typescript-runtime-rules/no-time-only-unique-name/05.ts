@@ -1,0 +1,1 @@
+const dir = join(tmpdir(), `pwa-${Date.now()}-${Math.random().toString(36)}`);

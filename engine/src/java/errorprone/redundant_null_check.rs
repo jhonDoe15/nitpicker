@@ -25,7 +25,7 @@ pub fn redundant_null_check(context: &Context, root: Node) {
     if !has_word(&file.text, "null") {
         return;
     }
-    let gate = Gate::new(file, context.resolver.index, context.resolver.scope);
+    let gate = Gate::new(file, context.resolver.index, context.resolver.scope).with_sources(Some(&context.project.sources));
     walk(root, |node| {
         let Some((offset, expression)) = null_check(file, node) else { return };
         match gate.verdict(expression) {

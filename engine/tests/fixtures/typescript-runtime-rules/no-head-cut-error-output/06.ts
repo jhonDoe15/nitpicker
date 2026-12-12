@@ -1,0 +1,1 @@
+const first = stderr.slice(0, 1); use(first);

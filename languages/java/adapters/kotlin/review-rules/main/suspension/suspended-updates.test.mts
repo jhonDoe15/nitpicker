@@ -1,9 +1,13 @@
+import {
+  REVIEW_TOOL,
+  SUSPENDED_UPDATE_RULE,
+} from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { FileFacts, PropertyFact } from '../../test-support/facts.mts';
 import { run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { file, fn, klass, parameter, property } from '../../test-support/loose-facts.mts';
-import { SUSPENDED_UPDATE_RULE, suspendedUpdateFindings } from './suspended-updates.mts';
+import { suspendedUpdateFindings } from './suspended-updates.mts';
 
 const suspendFun = (name: string, owner = 'Ledger', overrides: Loose = {}) =>
   fn(name, { owner, modifiers: ['suspend'], ...overrides });
@@ -47,7 +51,7 @@ describe('updates across a suspension in Kotlin', () => {
     const findings = findingsFor([ledger()]);
 
     expect(summary(findings)).toEqual([`${SUSPENDED_UPDATE_RULE} Ledger.total in add 9`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(findings[0]?.message).toBe(
       '`total` is updated from a value read before `load()` suspends: another coroutine can change it ' +
         'meanwhile, and this write then overwrites that change. Call `load()` into a local first ' +

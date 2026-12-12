@@ -9,6 +9,9 @@
 # counts, not a subclass or an implementation of it). The redirect and outgoing-request rows were measured by lab runs
 # that hand an unknown value at each position of every public method and constructor of java.net.URL, URI,
 # URLConnection and HttpURLConnection, and of stubs of the javax and jakarta HttpServletResponse and its wrapper.
+# The XSS and response splitting rows were measured the same way on PrintWriter, Writer, PrintStream, the javax and
+# jakarta ServletOutputStream, response, wrapper and Cookie, and JspWriter, with tainted values (response splitting
+# reports no unknown value); only javax classes have rows.
 -	org.springframework.ldap.core.DirContextAdapter	lookup	java.lang.String	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.lang.String[]	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.util.List	0
@@ -384,3 +387,30 @@ URLCONNECTION_SSRF_FD	java.net.URL	openConnection	java.net.Proxy	0,this
 URLCONNECTION_SSRF_FD	java.net.URL	openStream		this
 URLCONNECTION_SSRF_FD	java.net.URL	getContent		this
 URLCONNECTION_SSRF_FD	java.net.URL	getContent	java.lang.Class[]	this
+XSS_SERVLET	java.io.PrintWriter	write	char[],int,int	0
+XSS_SERVLET	java.io.PrintWriter	write	char[]	0
+XSS_SERVLET	java.io.PrintWriter	write	java.lang.String,int,int	0
+XSS_SERVLET	java.io.PrintWriter	write	java.lang.String	0
+XSS_SERVLET	java.io.PrintWriter	print	char	0
+XSS_SERVLET	java.io.PrintWriter	print	char[]	0
+XSS_SERVLET	java.io.PrintWriter	print	java.lang.String	0
+XSS_SERVLET	java.io.PrintWriter	print	java.lang.Object	0
+XSS_SERVLET	java.io.PrintWriter	println	char	0
+XSS_SERVLET	java.io.PrintWriter	println	char[]	0
+XSS_SERVLET	java.io.PrintWriter	println	java.lang.String	0
+XSS_SERVLET	java.io.PrintWriter	println	java.lang.Object	0
+XSS_SERVLET	java.io.PrintWriter	printf	java.lang.String,java.lang.Object[]	0,1
+XSS_SERVLET	java.io.PrintWriter	printf	java.util.Locale,java.lang.String,java.lang.Object[]	1,2
+XSS_SERVLET	java.io.PrintWriter	format	java.lang.String,java.lang.Object[]	0,1
+XSS_SERVLET	java.io.PrintWriter	format	java.util.Locale,java.lang.String,java.lang.Object[]	1,2
+XSS_SERVLET	java.io.PrintWriter	append	java.lang.CharSequence	0
+XSS_SERVLET	java.io.PrintWriter	append	java.lang.CharSequence,int,int	0
+XSS_SERVLET	java.io.PrintWriter	append	char	0
+XSS_SERVLET	javax.servlet.ServletOutputStream	print	java.lang.String	0
+XSS_SERVLET	javax.servlet.ServletOutputStream	println	java.lang.String	0
+XSS_SERVLET	javax.servlet.http.HttpServletResponse	sendError	int,java.lang.String	1
+XSS_SERVLET	javax.servlet.http.HttpServletResponse	setStatus	int,java.lang.String	1
+HTTP_RESPONSE_SPLITTING	javax.servlet.http.HttpServletResponse	setHeader	java.lang.String,java.lang.String	0,1
+HTTP_RESPONSE_SPLITTING	javax.servlet.http.HttpServletResponse	addHeader	java.lang.String,java.lang.String	0,1
+HTTP_RESPONSE_SPLITTING	javax.servlet.http.Cookie	<init>	java.lang.String,java.lang.String	0,1
+HTTP_RESPONSE_SPLITTING	javax.servlet.http.Cookie	setValue	java.lang.String	0

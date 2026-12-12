@@ -1,0 +1,1 @@
+import { run } from "./helpers"; await Promise.all(urls.map((url) => run(() => fetch(url))));

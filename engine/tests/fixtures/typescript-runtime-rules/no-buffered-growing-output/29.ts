@@ -1,0 +1,1 @@
+import { exec, execFile, execFileSync, execSync, spawnSync } from 'node:child_process'; export const f = () => JSON.parse(execFileSync('tool', ['--json'], { encoding: 'utf8' }));

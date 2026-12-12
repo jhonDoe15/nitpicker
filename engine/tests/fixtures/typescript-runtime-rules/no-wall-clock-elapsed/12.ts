@@ -1,0 +1,1 @@
+function f() { const a = Date.other(); return a; }

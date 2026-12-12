@@ -1,0 +1,1 @@
+export function f(rows: number[], enabled: boolean) { const sorted = rows.sort(); if (!enabled) return []; return sorted; }

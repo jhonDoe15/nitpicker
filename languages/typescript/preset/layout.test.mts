@@ -14,6 +14,7 @@ import {
   testGlobs as untypedTestGlobs,
   isSourceFile as untypedIsSourceFile,
   isTestFile as untypedIsTestFile,
+  resolveLayout,
   resolveLayoutFor,
   sourceRoot as untypedSourceRoot,
   testRoots as untypedTestRoots,
@@ -108,6 +109,15 @@ describe('common layout', () => {
     expect(isSourceFile('src/main/features/reports/domain/service.ts')).toBe(true);
     expect(isSourceFile('generated/service.ts')).toBe(false);
     expect(isSourceFile('src/service.d.ts')).toBe(false);
+  });
+});
+
+describe('a layout without source roots', () => {
+  it('falls back to the default source root', () => {
+    const layout = resolveLayout({ sourceRoots: [] });
+
+    expect(layout.sourceRoot).toBe('src');
+    expect(layout.isSourceUnderRoot('app/src/a.ts', 'app')).toBe(true);
   });
 });
 

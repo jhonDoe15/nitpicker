@@ -1,0 +1,1 @@
+function Panel({ a, b }) { const check = () => { if (a && b) { throw new Error("x"); } }; return <div />; }

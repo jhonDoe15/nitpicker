@@ -1,3 +1,11 @@
+import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../catalog/kotlin/rules/kotlin-rule-list.mts';
+import {
+  DISABLED_RULE,
+  FOCUSED_RULE,
+  CONTROL_FLOW_RULE,
+  ESCAPING_RULE,
+  REVIEW_TOOL,
+} from '../catalog/kotlin/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import {
   asSentence,
@@ -8,25 +16,11 @@ import {
 } from './typed/entry-views.mts';
 import type { RuleEntry } from './typed/entry-views.mts';
 import { springMessage } from '../adapters/kotlin/review-rules/spring/spring-messages.mts';
-import { KOTLIN_REVIEW_EXCEPTION_RULES } from '../adapters/kotlin/review-rules/review-rules.mts';
-import { REVIEW_TOOL } from '../adapters/kotlin/review-rules/finding/review-finding.mts';
 import { JVM_ANALYZERS, JVM_BUILDS } from './catalog-rules.mts';
-import {
-  ESCAPING_MESSAGE,
-  ESCAPING_RULE,
-} from '../adapters/kotlin/review-rules/tests/coroutines/escapes/escaping-launches.mts';
-import {
-  CONTROL_FLOW_MESSAGE,
-  CONTROL_FLOW_RULE,
-} from '../adapters/kotlin/review-rules/tests/honesty/flow/assertion-flow.mts';
-import {
-  DISABLED_MESSAGE,
-  DISABLED_RULE,
-} from '../adapters/kotlin/review-rules/tests/honesty/skipped-tests.mts';
-import {
-  FOCUSED_MESSAGE,
-  FOCUSED_RULE,
-} from '../adapters/kotlin/review-rules/tests/honesty/focused-tests.mts';
+import { ESCAPING_MESSAGE } from '../adapters/kotlin/review-rules/tests/coroutines/escapes/escaping-launches.mts';
+import { CONTROL_FLOW_MESSAGE } from '../adapters/kotlin/review-rules/tests/honesty/flow/assertion-flow.mts';
+import { DISABLED_MESSAGE } from '../adapters/kotlin/review-rules/tests/honesty/skipped-tests.mts';
+import { FOCUSED_MESSAGE } from '../adapters/kotlin/review-rules/tests/honesty/focused-tests.mts';
 
 const GRADLE_DIRECTORY = new URL('../gradle/', import.meta.url);
 const KOTLIN_GUIDE = 'docs/kotlin-preset.md';

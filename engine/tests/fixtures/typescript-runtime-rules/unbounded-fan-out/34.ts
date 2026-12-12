@@ -1,0 +1,1 @@
+import { Kafka } from "kafkajs"; await Promise.all([1, 2].map((n) => producer.send({ topic: "t", messages: [n] })));

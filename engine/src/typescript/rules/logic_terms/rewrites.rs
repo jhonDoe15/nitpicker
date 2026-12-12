@@ -7,13 +7,13 @@ fn truthiness_kept(operand: &Term, boolean_context: bool) -> bool {
     boolean_context || is_boolean_valued(operand)
 }
 
-fn literal(value: &str) -> Term {
-    Term::new("literal", Some(value), Vec::new())
+fn literal(value: &str, range: Option<(u32, u32)>) -> Term {
+    Term::new("literal", Some(value), Vec::new()).placed(range)
 }
 
-fn double_negation(node: &Term, boolean_context: bool) -> Option<Term> {
+pub fn double_negation(node: &Term, boolean_context: bool) -> Option<Term> {
     let inner = node.children.first().filter(|inner| node.is_not() && inner.is_not())?;
-    inner.children.first().filter(|operand| truthiness_kept(operand, boolean_context)).cloned()
+    inner.children.first().filter(|operand| truthiness_kept(operand, boolean_context)).map(|operand| operand.clone().placed(node.range))
 }
 
 fn de_morgan(node: &Term) -> Option<Term> {
@@ -23,17 +23,17 @@ fn de_morgan(node: &Term) -> Option<Term> {
     }
     let (left, right) = operand.pair()?;
     let flipped = if operand.value() == Some("&&") { "||" } else { "&&" };
-    Some(logical(Some(flipped), vec![not(left.clone()), not(right.clone())]))
+    Some(logical(Some(flipped), vec![not(left.clone()), not(right.clone())]).placed(node.range))
 }
 
-fn flipped(node: &Term) -> Option<Term> {
+pub fn flipped(node: &Term) -> Option<Term> {
     let operand = node.children.first().filter(|operand| node.is_not() && operand.is_equality())?;
-    Some(Term::new("binary", operand.value().and_then(flipped_equality), operand.children.clone()))
+    Some(Term::new("binary", operand.value().and_then(flipped_equality), operand.children.clone()).placed(node.range))
 }
 
-fn negated_boolean_literal(node: &Term) -> Option<Term> {
+pub fn negated_boolean_literal(node: &Term) -> Option<Term> {
     let operand = node.children.first().filter(|operand| node.is_not() && operand.is_boolean_literal())?;
-    Some(literal(if operand.value() == Some("true") { "false" } else { "true" }))
+    Some(literal(if operand.value() == Some("true") { "false" } else { "true" }, node.range))
 }
 
 fn constant_operands(node: &Term, boolean_context: bool) -> Option<Term> {
@@ -43,18 +43,22 @@ fn constant_operands(node: &Term, boolean_context: bool) -> Option<Term> {
     let (left, right) = node.pair()?;
     let absorbing = if node.value() == Some("&&") { "false" } else { "true" };
     if left.is_boolean_literal() {
-        return Some(if left.value() == Some(absorbing) { left.clone() } else { right.clone() });
+        return Some(if left.value() == Some(absorbing) { left.clone() } else { right.clone() }.placed(node.range));
     }
     if !(right.is_boolean_literal() && truthiness_kept(left, boolean_context)) {
         return None;
     }
     if right.value() != Some(absorbing) {
-        return Some(left.clone());
+        return Some(left.clone().placed(node.range));
     }
-    cannot_throw(left).then(|| right.clone())
+    cannot_throw(left).then(|| right.clone().placed(node.range))
 }
 
-fn boolean_ternary(node: &Term, boolean_context: bool) -> Option<Term> {
+pub fn boolean_ternary(node: &Term, boolean_context: bool) -> Option<Term> {
+    boolean_ternary_at(node, boolean_context).map(|result| result.placed(node.range))
+}
+
+fn boolean_ternary_at(node: &Term, boolean_context: bool) -> Option<Term> {
     let [test, consequent, alternate] = node.children.as_slice() else { return None };
     if node.kind != "conditional" {
         return None;
@@ -79,13 +83,13 @@ fn boolean_ternary(node: &Term, boolean_context: bool) -> Option<Term> {
     alternate.is_literal("false").then(|| logical(Some("&&"), vec![test, consequent]))
 }
 
-fn negated_ternary(node: &Term) -> Option<Term> {
+pub fn negated_ternary(node: &Term) -> Option<Term> {
     let [test, consequent, alternate] = node.children.as_slice() else { return None };
     if node.kind != "conditional" || !test.is_not() {
         return None;
     }
     let negated = test.children.first()?;
-    Some(Term::new("conditional", None, vec![negated.clone(), alternate.clone(), consequent.clone()]))
+    Some(Term::new("conditional", None, vec![negated.clone(), alternate.clone(), consequent.clone()]).placed(node.range))
 }
 
 fn comparison_orientation(node: &Term) -> Option<Term> {
@@ -95,7 +99,7 @@ fn comparison_orientation(node: &Term) -> Option<Term> {
         _ => return None,
     };
     let (left, right) = node.pair().filter(|_| node.kind == "binary")?;
-    (is_side_effect_free(left, false) && is_side_effect_free(right, false)).then(|| Term::new("binary", Some(oriented), vec![right.clone(), left.clone()]))
+    (is_side_effect_free(left, false) && is_side_effect_free(right, false)).then(|| Term::new("binary", Some(oriented), vec![right.clone(), left.clone()]).placed(node.range))
 }
 
 fn logical_grouping(node: &Term) -> Option<Term> {
@@ -104,8 +108,8 @@ fn logical_grouping(node: &Term) -> Option<Term> {
         return None;
     }
     let (middle, last) = right.pair()?;
-    let grouped = logical(node.value(), vec![left.clone(), middle.clone()]);
-    Some(logical(node.value(), vec![grouped, last.clone()]))
+    let grouped = logical(node.value(), vec![left.clone(), middle.clone()]).placed(node.range);
+    Some(logical(node.value(), vec![grouped, last.clone()]).placed(node.range))
 }
 
 fn chain_operands<'t>(node: &'t Term, operator: Option<&str>, found: &mut Vec<&'t Term>) {
@@ -132,7 +136,7 @@ fn chain_order(node: &Term) -> Option<Term> {
     }
     let mut terms = sorted.into_iter().map(|(_, operand)| operand.clone());
     let first = terms.next()?;
-    Some(terms.fold(first, |chain, operand| logical(node.value(), vec![chain, operand])))
+    Some(terms.fold(first, |chain, operand| logical(node.value(), vec![chain, operand]).placed(node.range)))
 }
 
 fn commutative_order(node: &Term, boolean_context: bool) -> Option<Term> {
@@ -142,7 +146,7 @@ fn commutative_order(node: &Term, boolean_context: bool) -> Option<Term> {
         }
         let (left, right) = node.pair()?;
         let swap = is_side_effect_free(left, false) && is_side_effect_free(right, false) && js_order(&key(left), &key(right)).is_gt();
-        return swap.then(|| Term::new("binary", node.value(), vec![right.clone(), left.clone()]));
+        return swap.then(|| Term::new("binary", node.value(), vec![right.clone(), left.clone()]).placed(node.range));
     }
     (node.kind == "logical" && node.value() != Some("??") && boolean_context).then(|| chain_order(node)).flatten()
 }

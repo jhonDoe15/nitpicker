@@ -1,0 +1,1 @@
+async function f(Promise) { return Promise.all([await a(), b()]); }

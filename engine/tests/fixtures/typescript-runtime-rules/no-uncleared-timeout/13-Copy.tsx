@@ -1,0 +1,1 @@
+function format() { const [a, setA] = [1, () => {}]; const f = () => { setTimeout(() => setA(1), 1); }; return f; }

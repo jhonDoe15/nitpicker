@@ -118,9 +118,16 @@ function enabledDetectors(environment: Environment): readonly string[] {
   return named === '' ? SPOTBUGS_PLAN : named.split(',').map((name) => name.trim());
 }
 
-export function spotbugsLeft(patterns: readonly string[], environment: Environment): boolean {
+export function detectorsLeft(
+  patterns: readonly string[],
+  environment: Environment,
+): readonly string[] {
   const omitted = new Set(omittedDetectorNames(patterns));
-  return enabledDetectors(environment).some((name) => !omitted.has(name));
+  return enabledDetectors(environment).filter((name) => !omitted.has(name));
+}
+
+export function spotbugsLeft(patterns: readonly string[], environment: Environment): boolean {
+  return detectorsLeft(patterns, environment).length > 0;
 }
 
 export function writtenEmptySpotbugsReport(reportDir: string): void {

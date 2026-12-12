@@ -1,0 +1,1 @@
+async function run(dataSource) { const runner = dataSource.createQueryRunner(); await runner.connect(); await runner.query(sql); await runner.release(); }

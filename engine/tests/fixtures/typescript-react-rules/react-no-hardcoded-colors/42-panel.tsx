@@ -1,0 +1,1 @@
+const style = { color: 'rgb(var(--brand-rgb) / 50%)' };

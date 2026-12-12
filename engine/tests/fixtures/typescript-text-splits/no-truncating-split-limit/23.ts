@@ -1,0 +1,1 @@
+const last = text.split(":", 2).pop();

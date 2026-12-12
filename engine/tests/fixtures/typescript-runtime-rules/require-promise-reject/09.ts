@@ -1,0 +1,1 @@
+export function stop(signal) { return new Promise((resolve) => signal.addEventListener("abort", () => resolve())); }

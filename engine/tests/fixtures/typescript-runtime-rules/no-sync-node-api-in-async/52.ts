@@ -1,0 +1,1 @@
+import express from "express"; import { readFileSync } from "node:fs"; const app = express(); function show(req, res) { res.send(readFileSync("a")); } app.post("/", show);

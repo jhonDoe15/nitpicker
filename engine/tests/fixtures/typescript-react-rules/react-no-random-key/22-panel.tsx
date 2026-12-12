@@ -1,0 +1,1 @@
+export function Row({ item }) { const key = items.map(() => Math.random()); return <li key={key} />; }

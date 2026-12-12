@@ -1,6 +1,6 @@
 import { configError } from '../../shared/config.mts';
 import { resolveProjectHeadPolicy } from './project-head-policy.mts';
-import { conventionDefinitions, conventionStyle } from './definitions.mts';
+import { conventionStyle, measuredConventions } from './definitions.mts';
 import { lazyConfigRoot } from './style-snapshot.mts';
 import {
   commitSource,
@@ -182,7 +182,7 @@ function conventionContext({
     ...(excludedGlobs === undefined ? builtInExcludedGlobs : textsOf(excludedGlobs)),
     ...textsOf(headPolicy['exclude']),
   ];
-  const all = conventionDefinitions(config.preset);
+  const all = measuredConventions(config.preset);
   const style = conventionStyle(config.preset, {
     config,
     projectRoot,
@@ -241,7 +241,7 @@ function followConventions({
   const configRoot = lazyConfigRoot({
     projectRoot,
     commit,
-    useBase: baseHoldsSources(sources.base, conventionDefinitions(config.preset)),
+    useBase: baseHoldsSources(sources.base, measuredConventions(config.preset)),
   });
   try {
     const context = conventionContext({ config, projectRoot, headPolicy, sources, configRoot });

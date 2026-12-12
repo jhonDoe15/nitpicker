@@ -1,20 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { CONFIG_FILE_NAME } from '../../../shared/config.mts';
-import { kotlinRuleAliasNotices } from '../../../languages/java/adapters/kotlin/kotlin-options.mts';
 import {
   availabilityNotices,
   coChangeNotices,
 } from '../../../shared/history/co-change/notices.mts';
 import { CHANGE_HISTORY_TOOL } from '../../../shared/project-rules/hygiene-rules.mts';
-import { jvmOutsideRootsNotices } from '../../../languages/java/adapters/notices/outside-roots-notice.mts';
-import { declaredSourceRoots } from '../../../languages/java/adapters/notices/declared-roots.mts';
-import {
-  type OutsideProject,
-  pythonOutsideRootsNotices,
-} from '../../../languages/python/adapters/notices/outside-roots-notice.mts';
-import { testFileMatcher } from '../../../languages/python/adapters/analysis/python-sources.mts';
-import { detectSourceRoots } from '../../../languages/python/adapters/execution/python-project.mts';
+import { languageEntry } from '../../languages/language-table.mts';
 import { outsideRootsNotices } from '../../../languages/typescript/preset/notices/outside-roots-notice.mts';
 import { projectFilePaths } from '../../../shared/project-files/project-files.mts';
 import {
@@ -24,7 +13,7 @@ import {
 
 import { uncheckedLanguageNotices } from './unchecked-languages.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
-import { fieldOf, objectOf, textOf, textsOf } from '../../../shared/values/readers.mts';
+import { fieldOf, objectOf, textsOf } from '../../../shared/values/readers.mts';
 
 const EXCLUDE_KEY = 'exclude';
 
@@ -32,39 +21,12 @@ type NoticeContext = { readonly mergeBaseSha?: string; readonly touchedPaths?: r
 type Describer = (changedFiles: readonly string[], context?: NoticeContext) => readonly string[];
 type Notices<Options> = (changedFiles: readonly string[], options: Options) => readonly string[];
 
-const jvmNotices: Notices<object> = jvmOutsideRootsNotices;
-const renamedRuleNotices: (config: unknown) => readonly string[] = kotlinRuleAliasNotices;
-const pythonNotices: Notices<OutsideProject> = pythonOutsideRootsNotices;
 const typescriptNotices: Notices<unknown> = outsideRootsNotices;
 const layoutNotices: (layout: unknown, files: unknown) => readonly string[] =
   unmatchedLayoutRootNotices;
-function sourceRootsOf(projectRoot: string, declared: unknown): readonly string[] {
-  return detectSourceRoots(projectRoot, Array.isArray(declared) ? declared.map(textOf) : undefined);
-}
 const layoutRootKeys: readonly string[] = LAYOUT_ROOT_KEYS;
 
 const TYPESCRIPT_PRESETS = new Set([undefined, 'typescript']);
-
-function rawConfig(projectRoot: string): unknown {
-  const file = path.join(projectRoot, CONFIG_FILE_NAME);
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-}
-
-function jvmDescriber(
-  config: NitpickerConfig,
-  headPolicy: unknown,
-  projectRoot: string,
-): Describer {
-  const renamed = renamedRuleNotices(rawConfig(projectRoot));
-  return (changedFiles) => [
-    ...renamed,
-    ...jvmNotices(changedFiles, {
-      preset: config.preset,
-      exclude: fieldOf(headPolicy, EXCLUDE_KEY),
-      declaredRoots: declaredSourceRoots(projectRoot),
-    }),
-  ];
-}
 
 function languageDescriber(
   config: NitpickerConfig,
@@ -74,18 +36,7 @@ function languageDescriber(
   if (TYPESCRIPT_PRESETS.has(config.preset)) {
     return (changedFiles) => typescriptNotices(changedFiles, headPolicy);
   }
-  if (config.preset === 'python') {
-    return (changedFiles) =>
-      pythonNotices(changedFiles, {
-        projectRoot,
-        sourceRoots: sourceRootsOf(projectRoot, fieldOf(config.python, 'sourceRoots')),
-        exclude: textsOf(fieldOf(headPolicy, EXCLUDE_KEY)),
-        isTestFile: testFileMatcher(projectRoot),
-      });
-  }
-  return config.preset === 'java' || config.preset === 'kotlin'
-    ? jvmDescriber(config, headPolicy, projectRoot)
-    : undefined;
+  return languageEntry(config.preset)?.notices?.(config, headPolicy, projectRoot);
 }
 
 function uncheckedDescriber(

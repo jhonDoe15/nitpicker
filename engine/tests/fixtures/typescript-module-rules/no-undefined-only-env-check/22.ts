@@ -1,0 +1,1 @@
+const { API_URL } = process.env; export const set = API_URL !== undefined;

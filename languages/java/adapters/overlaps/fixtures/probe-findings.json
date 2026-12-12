@@ -1888,6 +1888,12 @@
     },
     {
       "tool": "pmd",
+      "rule": "CatchOnlyLogsOrReturnsDefault",
+      "path": "src/main/java/probe/C7Names.java",
+      "line": 11
+    },
+    {
+      "tool": "pmd",
       "rule": "OverrideBothEqualsAndHashcode",
       "path": "src/main/java/probe/C8Equals.java",
       "line": 7

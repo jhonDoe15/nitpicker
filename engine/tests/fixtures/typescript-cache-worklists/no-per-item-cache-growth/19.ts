@@ -1,0 +1,1 @@
+const cache = new Map(); cache.set(first, 1); use(cache.get(first));

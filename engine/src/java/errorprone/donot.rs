@@ -292,8 +292,12 @@ fn through_declaration(context: &Context, declarator: Node) {
     });
 }
 
-/// The method a method reference names, when it is the same for every arity that fits.
+/// The method a method reference names: javac's choice for the function it implements, or without a known function,
+/// the method that is the same for every arity that fits.
 fn reference_call(context: &Context, node: Node) -> Option<Call> {
+    if let Some(taken) = super::reference_choice::taken(context, node) {
+        return super::reference_choice::chosen(context, node, &taken);
+    }
     let mut found: Option<Call> = None;
     for count in 0..4 {
         let taken = vec![Type::Variable("T".to_string()); count];

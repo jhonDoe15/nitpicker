@@ -1,0 +1,1 @@
+export function f(map: Map<string, number>, key: string) { return map.get(key) !== undefined && map.get(key)! > 1; }

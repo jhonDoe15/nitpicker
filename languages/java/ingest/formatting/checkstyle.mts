@@ -20,6 +20,12 @@ const CHECKSTYLE = 'checkstyle';
 const ERROR = 'error';
 const ENFORCEABLE_SEVERITIES = new Set([ERROR, 'warning']);
 const LINE_NUMBER = /\bline '?\d+'?/gu;
+const CHECKER = 'com.puppycrawl.tools.checkstyle.Checker';
+const PROCESSING_ERROR = 'processing-error';
+const TRACE_BREAK = /\r?\n|\t|(?:&|\b)#x9;/u;
+const CAUSE = /^Caused by: [\w.$]+(?:: (?<detail>.*))?$/u;
+const POSITION = /^(?<line>\d+):(?<column>\d+): /u;
+const MAX_CAUSE_LENGTH = 240;
 
 export function ingestCheckstyle(
   xml: string,
@@ -53,6 +59,9 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
   }
   const unique = identityCounter();
   return childrenNamed(file, ERROR).map((error): JavaFinding => {
+    if (error.attrs['source'] === CHECKER) {
+      return processingError(filePath, error.attrs['message'] ?? '', options);
+    }
     const rule = nonEmpty(error.attrs['source'], CHECKSTYLE);
     const message = nonEmpty(error.attrs['message'], rule);
     return {
@@ -67,4 +76,40 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
       ...errorLocation(error.attrs),
     };
   });
+}
+
+function exceptionCause(message: string): string {
+  const lines = message
+    .split(TRACE_BREAK)
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('at ') && !line.startsWith('...'));
+  const causes = lines.flatMap((line) => {
+    const detail = CAUSE.exec(line)?.groups?.['detail'];
+    return detail === undefined ? [] : [detail];
+  });
+  const cause = causes[0] ?? lines[0] ?? 'no message';
+  const points = Array.from(cause);
+  return points.length > MAX_CAUSE_LENGTH
+    ? `${points.slice(0, MAX_CAUSE_LENGTH).join('')}...`
+    : cause;
+}
+
+function processingError(
+  filePath: string,
+  message: string,
+  options: CheckstyleOptions,
+): JavaFinding {
+  const cause = exceptionCause(message);
+  const position = POSITION.exec(cause)?.groups;
+  return {
+    tool: options.tool ?? CHECKSTYLE,
+    rule: PROCESSING_ERROR,
+    path: filePath,
+    identity: hashIdentity(CHECKSTYLE, [PROCESSING_ERROR, filePath]),
+    message: `Checkstyle could not process this file, so it has no Checkstyle findings: ${cause}`,
+    classification: 'descriptive',
+    ...(position === undefined
+      ? {}
+      : { location: { line: Number(position['line']), column: Number(position['column']) + 1 } }),
+  };
 }

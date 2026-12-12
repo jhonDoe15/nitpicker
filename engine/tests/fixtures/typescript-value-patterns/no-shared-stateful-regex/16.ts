@@ -1,0 +1,1 @@
+export function has(pattern: RegExp, text: string) { return pattern.test(text); }

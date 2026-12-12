@@ -1,0 +1,1 @@
+import * as ts from 'other'; export function run(source, fileName) { return ts.transpileModule(source, {}); }

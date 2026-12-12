@@ -1,3 +1,4 @@
+import { FUTURE_WITHOUT_EXCEPTION } from '../../../../catalog/kotlin/rules/source-rule-names.mts';
 import { escapeRegExp } from '../typed/typed-scan.mts';
 import { closingIndex, enclosingOpen } from '../kotlin-source.mts';
 import type { Scanned } from '../typed/scan-shapes.mts';
@@ -5,7 +6,6 @@ import type { Scanned } from '../typed/scan-shapes.mts';
 type Region = { open: number; end: number };
 type RegionScope = { code: string; block: Region };
 
-const RULE = 'FutureWithoutException';
 const BUILDERS = /(?<![\w$])(?:suspendCancellableCoroutine|suspendCoroutine)(?![\w$])/g;
 const CREATED = /(?<![\w$])va[lr][ \t]+([A-Za-z_]\w*)(?![\w$])/g;
 const FUTURE_TYPE = /^(?:CompletableDeferred|CompletableFuture)(?![\w$])/;
@@ -15,7 +15,7 @@ const FAILING_CALLS = 'completeExceptionally|cancel|obtrudeException|orTimeout|c
 const FAILING_REFERENCES = 'completeExceptionally|cancel|obtrudeException';
 
 const MESSAGES = {
-  [RULE]:
+  [FUTURE_WITHOUT_EXCEPTION]:
     'Resume or complete it on the failure path too: call `continuation.resumeWithException(error)` or `deferred.completeExceptionally(error)` from the error callback, or use an API that throws by itself, such as a suspending client call or `future.await()` from kotlinx-coroutines. This continuation or future is resumed only with a value from a callback, so when the work behind the callback fails it never resumes and the caller waits forever.',
 };
 
@@ -136,7 +136,7 @@ export function futuresWithoutException(scanned: Scanned): { rule: string; offse
   const { code } = scanned;
   return [...builders(code), ...futures(code)]
     .toSorted((left, right) => left - right)
-    .map((offset) => ({ rule: RULE, offset }));
+    .map((offset) => ({ rule: FUTURE_WITHOUT_EXCEPTION, offset }));
 }
 
 export const kotlinSourceRules = { messages: MESSAGES, main: [futuresWithoutException] };

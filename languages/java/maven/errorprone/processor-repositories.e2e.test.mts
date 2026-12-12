@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseXml } from '../../../../shared/ingest/report-records.mts';
-import { readPinnedTools } from '../../builds/java-build.mts';
+import { readPinnedTools } from '../../catalog/java-build.mts';
 import { defined } from '../../builds/test-support/defined.mts';
 import { resolveToolSet, toolDependencies } from '../maven-tools.mts';
 import { compilerSettings } from './maven-compiler.mts';

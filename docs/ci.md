@@ -400,6 +400,11 @@ The runner needs Node.js 22.14 or newer for every preset, plus what the preset r
 - `python`: Python 3.10 or newer and the project's environment created before the run, with its
   development dependencies: `uv sync` with `astral-sh/setup-uv@v7.6.0`, or `poetry install`,
   `pipenv install --dev`, or `pip install -r requirements.txt` in a virtual environment.
+- `rust`: the project's Rust toolchain with the `clippy`, `rustfmt` and `llvm-tools-preview`
+  components, and cargo-llvm-cov, cargo-mutants, cargo-deny and cargo-machete (cargo-nextest too,
+  for test times) on the `PATH`: `taiki-e/install-action@v2.77.0` with
+  `tool: cargo-llvm-cov,cargo-nextest,cargo-mutants,cargo-deny,cargo-machete` installs prebuilt
+  binaries. See [Rust preset](rust-preset.md).
 
 A Java, Kotlin or Python project has no `package.json`, so run nitpicker with the action's
 `package` input (or `npx nitpicker@<version>`; a version that is not on npm takes the URL of the

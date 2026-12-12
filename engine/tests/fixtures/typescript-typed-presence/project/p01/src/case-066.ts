@@ -1,0 +1,3 @@
+import { Holder, Level, take, type Shape } from "./shapes";
+declare function use(...values: unknown[]): void;
+export function f<T>(a: T[], b: readonly (T | undefined)[], c: [T, string], d: ("" | undefined)[] | undefined, e: (string | undefined)[], g: Array<"" | "a" | null>, h: { filter(p: unknown): unknown }, i: string, j: ("" | undefined)[] | (false | "x" | undefined)[]) { return [a.filter(Boolean), b.filter(Boolean), c.filter(Boolean), d?.filter(Boolean), e.filter(Boolean), g.filter(Boolean), h.filter(Boolean), a["filter"](Boolean), a.filter(Boolean, 1), j.filter(Boolean), (i as any).filter(Boolean)]; }

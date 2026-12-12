@@ -1,11 +1,10 @@
 //! `ASTHelpers.sameVariable`: two names or field accesses stand for the same symbol.
 use super::lookup::field_of;
 use super::Context;
-use crate::java::javac::locals::{declaration, Found, Scopes};
+use crate::java::javac::locals::{declaration, Found};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use crate::java::types::scope::enclosing_type;
-use std::cell::OnceCell;
 use tree_sitter::Node;
 
 #[derive(PartialEq)]
@@ -36,14 +35,13 @@ fn class_key(context: &Context, node: Node) -> Option<Key> {
     }
 }
 
-fn key<'t>(context: &Context<'t>, scopes: &OnceCell<Scopes<'t>>, node: Node<'t>) -> Option<Key> {
+fn key<'t>(context: &Context<'t>, node: Node<'t>) -> Option<Key> {
     match node.kind() {
         "this" => Some(Key::This(enclosing_type(context.file, context.resolver.scope, node)?)),
         "super" => Some(Key::Super(enclosing_type(context.file, context.resolver.scope, node)?)),
         "identifier" => {
             let name = context.text(node);
-            let scopes = scopes.get_or_init(|| Scopes::of(context.file, context.file.tree.root_node()));
-            match declaration(context.resolver, scopes, node, name) {
+            match declaration(context.resolver, context.scopes(), node, name) {
                 Some(Found::Local(declared)) => return Some(Key::Local(declared.start_byte())),
                 Some(Found::Field) => {}
                 None => return field_of(context, node).map(|(declaring, field)| Key::Field(declaring.name.clone(), field.name.clone())).or_else(|| class_key(context, node)),
@@ -72,26 +70,26 @@ fn key<'t>(context: &Context<'t>, scopes: &OnceCell<Scopes<'t>>, node: Node<'t>)
     }
 }
 
-fn same<'t>(context: &Context<'t>, scopes: &OnceCell<Scopes<'t>>, first: Node<'t>, second: Node<'t>) -> bool {
+fn same<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>) -> bool {
     if !plain(first) || !plain(second) || last_name(context, first) != last_name(context, second) {
         return false;
     }
     let access = |node: Node| node.kind() == "field_access";
     match (access(first), access(second)) {
-        (false, false) => key(context, scopes, first).is_some_and(|a| key(context, scopes, second) == Some(a)),
+        (false, false) => key(context, first).is_some_and(|a| key(context, second) == Some(a)),
         (true, true) => {
             let objects = (first.child_by_field_name("object"), second.child_by_field_name("object"));
-            key(context, scopes, first).is_some_and(|a| key(context, scopes, second) == Some(a)) && matches!(objects, (Some(a), Some(b)) if same(context, scopes, a, b))
+            key(context, first).is_some_and(|a| key(context, second) == Some(a)) && matches!(objects, (Some(a), Some(b)) if same(context, a, b))
         }
         _ => {
             let selected = if access(first) { first } else { second }.child_by_field_name("object");
-            selected.is_some_and(|object| object.kind() == "this") && key(context, scopes, first).is_some_and(|a| key(context, scopes, second) == Some(a))
+            selected.is_some_and(|object| object.kind() == "this") && key(context, first).is_some_and(|a| key(context, second) == Some(a))
         }
     }
 }
 
 pub fn same_symbol<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>) -> bool {
-    same(context, &OnceCell::new(), first, second)
+    same(context, first, second)
 }
 
 /// `getSymbol(first).equals(getSymbol(second))` for two names or field accesses: the same variable, read from whatever object.
@@ -100,8 +98,7 @@ pub fn same_declared_symbol<'t>(context: &Context<'t>, first: Node<'t>, second: 
     if !named(first) || !named(second) {
         return false;
     }
-    let scopes = OnceCell::new();
-    key(context, &scopes, first).is_some_and(|found| key(context, &scopes, second) == Some(found))
+    key(context, first).is_some_and(|found| key(context, second) == Some(found))
 }
 
 /// What a name or field access stands for, to compare with `declared_key`.
@@ -117,7 +114,7 @@ pub fn reference_key<'t>(context: &Context<'t>, node: Node<'t>) -> Option<Symbol
     if !plain(node) {
         return None;
     }
-    key(context, &OnceCell::new(), node).map(SymbolKey)
+    key(context, node).map(SymbolKey)
 }
 
 /// The symbol a variable declaration declares: a declarator of a local or a field, or a parameter.
@@ -141,8 +138,7 @@ pub fn declared_key<'t>(context: &Context<'t>, declaration: Node<'t>) -> Option<
 
 /// `first.equals(second)` on the symbols of two names or field accesses: the same declaration, whatever object it is read from.
 pub fn same_declaration<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>) -> bool {
-    let scopes = OnceCell::new();
-    plain(first) && plain(second) && key(context, &scopes, first).is_some_and(|a| key(context, &scopes, second) == Some(a))
+    plain(first) && plain(second) && key(context, first).is_some_and(|a| key(context, second) == Some(a))
 }
 
 /// The symbol of a name or field access, for comparing with the symbol of a declaration.
@@ -150,7 +146,7 @@ pub(super) fn expression_key<'t>(context: &Context<'t>, node: Node<'t>) -> Optio
     if !plain(node) {
         return None;
     }
-    key(context, &OnceCell::new(), node)
+    key(context, node)
 }
 
 /// The symbol a variable declarator declares: a local variable, or a field of its class.

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { importRoots } from '../../execution/python-project.mts';
+import { importRoots } from '../../../catalog/python-project.mts';
 import {
   fieldOf,
   fieldsOf,

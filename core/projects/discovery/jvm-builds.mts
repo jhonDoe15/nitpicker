@@ -5,8 +5,8 @@ import {
   hasJvmSources,
   includedSourceBuilds,
   includesSubprojects,
-} from '../../../languages/java/builds/gradle-scripts/included-builds.mts';
-import { BUILD_LOGIC_FOLDERS } from '../../../languages/java/builds/gradle-scripts/kotlin-plugin.mts';
+} from '../../../languages/java/catalog/discovery/included-builds.mts';
+import { BUILD_LOGIC_FOLDERS } from '../../../languages/java/catalog/discovery/kotlin-plugin.mts';
 import {
   isInside,
   isSkippedLocation,

@@ -1,0 +1,1 @@
+async function sat(z3, a) { const solver = new z3.Solver(); try { solver.add(...a); return await solver.check(); } finally { solver.release(); } } export const f = async (qs) => { for (const q of qs) await sat(z3, q); };

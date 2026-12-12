@@ -1,0 +1,1 @@
+const winner = await Promise.any(hosts.map((host) => fetch(`https://${host}/health`)));

@@ -1,10 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import { UNCHECKED_REQUEST_CONVERSION } from '../../../catalog/rules/ids/code-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 export const REQUEST_CONVERSION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unchecked-request-conversion'],
+    rules: [UNCHECKED_REQUEST_CONVERSION],
     describe: (subject) =>
       `\`${subject}\` parses untrusted request, route or header text without catching malformed input, ` +
       `so a bad value raises an unhandled error and turns client input into a 500`,

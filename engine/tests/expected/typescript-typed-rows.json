@@ -528,7 +528,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  88
+  88,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     825,
+     "await orderRepo.exists({ where: { status: \"a\" } })"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0046.ts",
@@ -537,7 +550,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  79
+  79,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     817,
+     "await orderRepo.existsBy({ status: \"a\" })"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0047.ts",
@@ -546,7 +572,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  62
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     801,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0048.ts",
@@ -555,7 +594,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  62
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     801,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0049.ts",
@@ -564,7 +616,20 @@
   49,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  66
+  66,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     799,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0050.ts",
@@ -573,7 +638,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  62
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     799,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0051.ts",
@@ -582,7 +660,20 @@
   51,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  94
+  94,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     793,
+     844,
+     "exists({ where: { status: \"a\" } }); return total"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0052.ts",
@@ -591,7 +682,20 @@
   41,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  84
+  84,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     783,
+     788,
+     "exists"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0053.ts",
@@ -627,7 +731,20 @@
   47,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  83
+  83,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     789,
+     798,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0057.ts",
@@ -636,7 +753,20 @@
   47,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  88
+  88,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     794,
+     803,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0058.ts",
@@ -645,7 +775,22 @@
   47,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  102
+  102,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     831,
+     831,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
  ],
  [
   "w01/src/case-0059.ts",
@@ -654,7 +799,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  81
+  81,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     823,
+     "await orderRepo.existsBy({ status: \"a\" })"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0060.ts",
@@ -663,7 +821,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     770,
+     836,
+     "await orderRepo.exists({ where: { status: \"a\" } })"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0061.ts",
@@ -672,7 +843,20 @@
   41,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  77
+  77,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     783,
+     792,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0062.ts",
@@ -681,7 +865,20 @@
   54,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     796,
+     805,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0063.ts",
@@ -690,7 +887,20 @@
   54,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     796,
+     805,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w01/src/case-0064.ts",
@@ -699,7 +909,22 @@
   54,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  100
+  100,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     829,
+     829,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
  ],
  [
   "w01/src/case-0065.ts",
@@ -717,7 +942,20 @@
   54,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   18,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     796,
+     805,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0001.ts",
@@ -861,7 +1099,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  62
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     666,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0033.ts",
@@ -870,7 +1121,20 @@
   49,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  66
+  66,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     665,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0034.ts",
@@ -879,7 +1143,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  62
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     667,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0036.ts",
@@ -888,7 +1165,20 @@
   50,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  67
+  67,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     666,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0037.ts",
@@ -897,7 +1187,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  79
+  79,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     683,
+     "!(await orderRepo.existsBy({ status: \"a\" }))"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0038.ts",
@@ -906,7 +1209,20 @@
   52,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  88
+  88,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     660,
+     669,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0039.ts",
@@ -915,7 +1231,20 @@
   44,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  80
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     652,
+     661,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0040.ts",
@@ -924,7 +1253,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  81
+  81,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     653,
+     662,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0041.ts",
@@ -933,7 +1275,20 @@
   45,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  81
+  81,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     693,
+     "!(await orderRepo.existsBy({ status: \"a\" }))"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0042.ts",
@@ -942,7 +1297,20 @@
   54,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  90
+  90,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     636,
+     689,
+     "await orderRepo.existsBy({ status: \"a\" })"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0043.ts",
@@ -951,7 +1319,20 @@
   49,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  85
+  85,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     657,
+     666,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0049.ts",
@@ -960,7 +1341,22 @@
   46,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  93
+  93,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     688,
+     688,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
  ],
  [
   "w02/src/case-0050.ts",
@@ -969,7 +1365,20 @@
   46,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
-  83
+  83,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     655,
+     664,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
  ],
  [
   "w02/src/case-0051.ts",
@@ -978,6 +1387,1406 @@
   46,
   "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
   12,
+  83,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     655,
+     664,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0001.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  41,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  89,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     460,
+     460,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0002.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  51,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  97,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     468,
+     468,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0003.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  70,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     443,
+     443,
+     "{ select: { id: true } }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0004.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  52,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  123,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     494,
+     494,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0005.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  90,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     461,
+     461,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0006.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  91,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     462,
+     462,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0007.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  90,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     461,
+     461,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0008.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  72,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     443,
+     445,
+     "{ select: { id: true } }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0009.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  110,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     481,
+     481,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0010.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  97,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     468,
+     468,
+     ", select: { userId: true }"
+    ],
+    {
+     "field": "userId"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0011.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  46,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  96,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     467,
+     467,
+     ", select: { userId: true }"
+    ],
+    {
+     "field": "userId"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0012.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  90,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     461,
+     461,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0013.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  44,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  89,
+  null,
+  null,
+  [
+   [
+    "selectOneField",
+    [
+     460,
+     460,
+     ", select: { id: true }"
+    ],
+    {
+     "field": "id"
+    }
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0014.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  114
+ ],
+ [
+  "f01/src/case-0015.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  114
+ ],
+ [
+  "f01/src/case-0016.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  112
+ ],
+ [
+  "f01/src/case-0017.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  84,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  111
+ ],
+ [
+  "f01/src/case-0018.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  82
+ ],
+ [
+  "f01/src/case-0019.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  105
+ ],
+ [
+  "f01/src/case-0020.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
   83
+ ],
+ [
+  "f01/src/case-0021.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  93
+ ],
+ [
+  "f01/src/case-0022.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  86
+ ],
+ [
+  "f01/src/case-0023.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  99
+ ],
+ [
+  "f01/src/case-0024.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  90
+ ],
+ [
+  "f01/src/case-0025.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  83,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     431,
+     440,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0026.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  41,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  99,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     425,
+     432,
+     "exists"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0027.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  81,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     465,
+     "await orderRepo.existsBy({ status: \"a\" })"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0028.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     454,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0029.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     459,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0030.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     455,
+     "!(await orderRepo.existsBy(where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0031.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  73,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     456,
+     "!(await orderRepo.exists({ where }))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0032.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     455,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0033.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  52,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  78,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     419,
+     462,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0034.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  42,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  68,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     409,
+     452,
+     "!(await orderRepo.existsBy(where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0035.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     421,
+     464,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0036.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  46,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  72,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     413,
+     456,
+     "(await orderRepo.existsBy(where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0037.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  73,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     414,
+     457,
+     "!(await orderRepo.existsBy(where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0038.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     438,
+     447,
+     "existsBy"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0039.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     438,
+     480,
+     "existsBy(where); return existing"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0040.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     438,
+     480,
+     "existsBy(where); return !existing"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0041.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     438,
+     489,
+     "existsBy(where); return ready || !existing"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0042.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  54,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  82,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     438,
+     445,
+     "exists"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0043.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  76,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     460,
+     "await manager.existsBy(Order, where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0044.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  99,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     429,
+     436,
+     "exists"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0045.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     450,
+     "await orderRepo.exists({ where })"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0046.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  69,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     449,
+     "await orderRepo.existsBy(where)"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0047.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     443,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0048.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     442,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0049.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  49,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  66,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     441,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0050.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  50,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  67,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     442,
+     "await orderRepo.exists()"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0051.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     443,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0052.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     442,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0053.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     441,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0054.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  62,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     442,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0055.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  51,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  75,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     450,
+     "!(await orderRepo.existsBy(where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0056.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  49,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  66,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     441,
+     "!(await orderRepo.exists())"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0057.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  41,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  67,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     425,
+     430,
+     "exists"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0058.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  51,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  96,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     435,
+     488,
+     "exists({ where, withDeleted: true }); return total"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0059.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  51,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  75,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     435,
+     469,
+     "existsBy(where); return !total"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0060.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  76,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     455,
+     "await manager.exists(Order, { where })"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0061.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  74,
+  null,
+  null,
+  [
+   [
+    "useExists",
+    [
+     412,
+     455,
+     "!(await manager.existsBy(Order, where))"
+    ],
+    {}
+   ]
+  ]
+ ],
+ [
+  "f01/src/case-0062.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  93
+ ],
+ [
+  "f01/src/case-0063.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  97
+ ],
+ [
+  "f01/src/case-0064.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  106
+ ],
+ [
+  "f01/src/case-0065.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  88
+ ],
+ [
+  "f01/src/case-0066.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  95
+ ],
+ [
+  "f01/src/case-0067.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  68
+ ],
+ [
+  "f01/src/case-0068.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  74,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  100
+ ],
+ [
+  "f01/src/case-0069.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  85
+ ],
+ [
+  "f01/src/case-0070.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71
+ ],
+ [
+  "f01/src/case-0071.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71
+ ],
+ [
+  "f01/src/case-0072.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  78
+ ],
+ [
+  "f01/src/case-0073.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  65,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  91
+ ],
+ [
+  "f01/src/case-0074.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  71
+ ],
+ [
+  "f01/src/case-0075.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80
+ ],
+ [
+  "f01/src/case-0076.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  89
+ ],
+ [
+  "f01/src/case-0077.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  45,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  80
+ ],
+ [
+  "f01/src/case-0078.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  83
+ ],
+ [
+  "f01/src/case-0079.ts",
+  "nitpicker/no-whole-rows-for-one-value",
+  10,
+  47,
+  "This loads or counts rows only to test whether one exists. Ask the database for existence: exists or existsBy (TypeORM), findFirst({ where, select: { id: true } }) (Prisma), findOne with attributes: ['id'] (Sequelize), findOne with fields (MikroORM). An exception fits only when the rows are used elsewhere too or the model has no cheaper query.",
+  10,
+  98
  ]
 ]

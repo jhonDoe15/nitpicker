@@ -1,0 +1,227 @@
+[
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  18,
+  7,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `style` (object: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  18,
+  49
+ ],
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  19,
+  7,
+  "`NsRow` is wrapped in `memo`, but it is given a new value on every render for `onPick` (function: wrap it in `useCallback`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  19,
+  56
+ ],
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  20,
+  7,
+  "`DefaultRow` is wrapped in `memo`, but it is given a new value on every render for `tags` (array: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  20,
+  44
+ ],
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  21,
+  7,
+  "`LocalRow` is wrapped in `memo`, but it is given a new value on every render for `onPick` (function: wrap it in `useCallback`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  21,
+  33
+ ],
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  26,
+  7,
+  "`ReExported` is wrapped in `memo`, but it is given a new value on every render for `style` (object: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Pass values that stay the same between renders. When the component should render every time its parent does, remove `memo` from it.",
+  26,
+  42
+ ],
+ [
+  "app/src/ui/list.tsx",
+  "nitpicker/react-no-unstable-memo-props",
+  29,
+  9,
+  "`Row` is wrapped in `memo`, but it is given a new value on every render for `extra` (object: move it to module level or build it with `useMemo`), so the comparison never succeeds and `memo` only adds cost. Hooks cannot be called in a list callback: pass the item and a handler that stays the same between renders and let the row build the rest, or move the row into its own component that builds these values with the hooks named above. When the component should render every time its parent does, remove `memo` from it.",
+  29,
+  72
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  11,
+  25,
+  "This `useSelector` selector returns a new object on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  11,
+  58
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  13,
+  30,
+  "This store selector returns a new array on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  13,
+  61
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  14,
+  27,
+  "This store selector returns the new array from `Object.keys(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  14,
+  48
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  15,
+  28,
+  "This `useSelector` selector returns the new array from `.map(...)` on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  15,
+  73
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  16,
+  25,
+  "This store selector returns a new object on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  16,
+  56
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  17,
+  29,
+  "This store selector returns the new array from `Object.entries(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  17,
+  53
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  18,
+  27,
+  "This store selector returns the new array from `.toSorted(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  18,
+  52
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  19,
+  29,
+  "This store selector returns a new object on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  19,
+  56
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  20,
+  29,
+  "This store selector returns a new object on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  20,
+  56
+ ],
+ [
+  "app/src/ui/panel.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  21,
+  31,
+  "This store selector returns the new object from `Object.fromEntries(...)` on every call: Zustand 5 throws \"Maximum update depth exceeded\" and Zustand 4 renders the component on every store change. Select each stored value with its own call or wrap the selector in `useShallow(...)`. An exception fits only when the component must render on every store change.",
+  21,
+  65
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  17,
+  34,
+  "This `subscribe` function is created again on every render, so `useSyncExternalStore` unsubscribes and subscribes again each time. Declare it outside the component, or wrap it in `useCallback` when it depends on props or state. An exception fits only when resubscribing on every render is intended.",
+  17,
+  43
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  18,
+  40,
+  "This `subscribe` function is created again on every render, so `useSyncExternalStore` unsubscribes and subscribes again each time. Declare it outside the component, or wrap it in `useCallback` when it depends on props or state. An exception fits only when resubscribing on every render is intended.",
+  18,
+  75
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  19,
+  26,
+  "This `subscribe` function is created again on every render, so `useSyncExternalStore` unsubscribes and subscribes again each time. Declare it outside the component, or wrap it in `useCallback` when it depends on props or state. An exception fits only when resubscribing on every render is intended.",
+  19,
+  79
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  25,
+  49,
+  "This snapshot function returns a new object on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes.",
+  25,
+  57
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  26,
+  49,
+  "This snapshot function returns the new array from `.map(...)` on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes.",
+  26,
+  80
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  26,
+  82,
+  "This snapshot function returns a new array on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes.",
+  26,
+  90
+ ],
+ [
+  "app/src/ui/subscribe.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  27,
+  49,
+  "This snapshot function returns a new object from `new` on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes.",
+  27,
+  79
+ ],
+ [
+  "compiled-app/src/compiled.tsx",
+  "nitpicker/react-no-unstable-selector-result",
+  11,
+  30,
+  "This `useSelector` selector returns a new object on every call, so the component renders again after every dispatched action, whatever it changed. Select each stored value with its own `useSelector` call, move the work into a `createSelector` selector, or pass `shallowEqual` as the second argument. An exception fits only when the component must render on every action.",
+  11,
+  59
+ ],
+ [
+  "compiled-app/src/compiled.tsx",
+  "nitpicker/react-no-unstable-store-subscribe",
+  10,
+  49,
+  "This snapshot function returns a new object on every call. `useSyncExternalStore` compares snapshots with `Object.is`, so a value that is never the same twice renders in a loop (\"The result of getSnapshot should be cached\"). Return a value the store keeps and replaces only when it changes.",
+  10,
+  63
+ ]
+]

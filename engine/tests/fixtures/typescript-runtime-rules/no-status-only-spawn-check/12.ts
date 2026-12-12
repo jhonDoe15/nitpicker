@@ -1,0 +1,1 @@
+import { execa } from 'execa'; const r = await execa('tool', []); process.exit(r.exitCode);

@@ -47,7 +47,7 @@ public final class TemplateLocator {
   public File fallback(URL location) {
     try {
       return new File(location.toURI());
-    } catch (URISyntaxException ex) {
+    } catch (URISyntaxException ex) { // violation: CatchOnlyLogsOrReturnsDefault
       return new File(location.getFile());
     }
   }
@@ -55,7 +55,7 @@ public final class TemplateLocator {
   public File fallbackByIllegalArgument(URL location) {
     try {
       return Path.of(location.toURI()).toFile();
-    } catch (URISyntaxException | IllegalArgumentException ex) {
+    } catch (URISyntaxException | IllegalArgumentException ex) { // violation: CatchOnlyLogsOrReturnsDefault
       return new File(location.getPath());
     }
   }

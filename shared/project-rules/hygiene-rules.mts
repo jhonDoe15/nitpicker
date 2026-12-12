@@ -37,6 +37,7 @@ const EVERY_LANGUAGE: LanguageColumns = {
   python: true,
   kotlin: true,
   go: true,
+  rust: true,
 };
 const IMPORTS_COMPILE =
   'an import that resolves to no class is a compile error in the source sets the build compiles, which are the ones nitpicker reads, so the build fails and reports it before any analyzer runs';
@@ -151,8 +152,8 @@ export const HYGIENE_RULES: RuleEntry[] = [
     id: PACKAGE_RULE_IDS.unusedDependency,
     check: DEAD_CODE,
     limit:
-      "a dependency in package.json (Python: in the project's dependency files; Go: a `require` that `go mod tidy` removes; Java and Kotlin: a dependency declared for the main sources that no main class uses, reported as `dependencies/unused-declared-dependency`) that nothing imports or runs",
-    enforcedBy: { ...TYPESCRIPT_AND_PYTHON, java: true, kotlin: true, go: true },
+      "a dependency in package.json (Python: in the project's dependency files; Go: a `require` that `go mod tidy` removes; Rust: a Cargo.toml dependency that cargo-machete finds no use of; Java and Kotlin: a dependency declared for the main sources that no main class uses, reported as `dependencies/unused-declared-dependency`) that nothing imports or runs",
+    enforcedBy: { ...TYPESCRIPT_AND_PYTHON, java: true, kotlin: true, go: true, rust: true },
   },
   {
     id: PACKAGE_RULE_IDS.unlistedDependency,

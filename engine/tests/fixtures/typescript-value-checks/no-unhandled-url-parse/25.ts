@@ -1,0 +1,1 @@
+class URLish {} export function make(text: string) { return new URLish(text); }

@@ -1,0 +1,1 @@
+export const first = (mirrors: string[]) => Promise.race(mirrors.map((mirror) => fetch(mirror)));

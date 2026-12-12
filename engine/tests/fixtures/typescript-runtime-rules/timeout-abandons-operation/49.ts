@@ -1,0 +1,1 @@
+import * as timers from "timers/promises"; export const run = () => Promise.race([sendPayment(), timers.setTimeout(10).then(() => Promise.reject(new Error("t")))]);

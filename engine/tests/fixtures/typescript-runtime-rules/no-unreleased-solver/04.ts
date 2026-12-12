@@ -1,0 +1,1 @@
+export async function once(z3, a) { const solver = new z3.Solver(); solver.add(...a); return solver.check(); }

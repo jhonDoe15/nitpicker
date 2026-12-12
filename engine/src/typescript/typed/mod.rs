@@ -4,6 +4,7 @@ pub mod design;
 pub mod plan;
 pub mod public_contracts;
 pub mod replay;
+pub mod serve;
 pub mod sources;
 pub mod unused_api;
 
@@ -94,23 +95,29 @@ pub fn dump_trees(compiler: &Path, tsconfig: &str) -> Result<String, String> {
 /// Runs the named checks against one session. An error means the compiler's types are not available here.
 pub fn run(compiler: &Path, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
     let mut session = Session::open(compiler, tsconfig)?;
-    let sources = Sources::of(&session);
+    run_on(&mut session, tsconfig, checks, options)
+}
+
+/// Runs the named checks against a session that is open already.
+pub fn run_on(session: &mut Session, tsconfig: &str, checks: &[String], options: &Options) -> Result<Value, String> {
+    let sources = Sources::of(session);
     let mut results = serde_json::Map::new();
     for name in checks {
         let started = Instant::now();
         let before = session.counts();
-        let mut result = run_check(name, &mut session, &sources, options)?;
+        let mut result = run_check(name, session, &sources, options)?;
         let after = session.counts();
         result["ms"] = json!(started.elapsed().as_millis());
         result["waiting_on_compiler_ms"] = json!(after.waiting_on_compiler_ms - before.waiting_on_compiler_ms);
         result["requests"] = json!(after.requests - before.requests);
         results.insert(name.clone(), result);
     }
-    Ok(json!({
+    let body = json!({
         "compiler": session.version,
         "project": tsconfig,
         "sourceRoot": session.root,
         "session": session.counts(),
         "checks": results,
-    }))
+    });
+    Ok(crate::engine::report::facts("typescript-typed", Vec::new(), body))
 }

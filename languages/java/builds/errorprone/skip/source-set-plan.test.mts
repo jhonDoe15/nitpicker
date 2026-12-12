@@ -78,9 +78,14 @@ describe('sourceSetPlan', () => {
     expect(sourceSetPlan(set, ['FallThrough'], { mayReport: answered })).toStrictEqual({
       kind: 'none',
     });
-    expect(
-      plannedArguments(set, { kind: 'none' }, ['-Xep:A:OFF']).split('\n').slice(-3),
-    ).toStrictEqual(['--errorprone-flag=-Xep:A:OFF', '--sources', '']);
+    const lines = plannedArguments(set, { kind: 'none' }, ['-Xep:A:OFF']).split('\n');
+    expect(lines.slice(-3 - set.sources.length)).toStrictEqual([
+      '--errorprone-flag=-Xep:A:OFF',
+      ...set.sources.map((file) => `${WHOLE_SOURCE}${file}`),
+      '--sources',
+      '',
+    ]);
+    expect(lines).not.toContain(NARROWED);
     expect(planLine('main', set, { kind: 'none' })).toBe(
       'nitpicker: Error Prone does not compile main: the engine ran every check that can report there\n',
     );

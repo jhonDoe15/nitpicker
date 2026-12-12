@@ -1,0 +1,185 @@
+//! The visitor keys and node type groups of oxlint 1.88.0 JS plugins, which walk and match selectors with them.
+
+pub fn keys(kind: &str) -> Option<&'static [&'static str]> {
+    Some(match kind {
+        "DebuggerStatement" | "EmptyStatement" | "Literal" | "PrivateIdentifier" | "Super" | "TemplateElement"
+        | "ThisExpression" | "JSXClosingFragment" | "JSXEmptyExpression" | "JSXIdentifier"
+        | "JSXOpeningFragment" | "JSXText" | "TSAnyKeyword" | "TSBigIntKeyword" | "TSBooleanKeyword"
+        | "TSIntrinsicKeyword" | "TSJSDocUnknownType" | "TSNeverKeyword" | "TSNullKeyword" | "TSNumberKeyword"
+        | "TSObjectKeyword" | "TSStringKeyword" | "TSSymbolKeyword" | "TSThisType" | "TSUndefinedKeyword"
+        | "TSUnknownKeyword" | "TSVoidKeyword" => &[],
+        "AccessorProperty" | "PropertyDefinition" => &["decorators", "key", "typeAnnotation", "value"],
+        "ArrayExpression" => &["elements"],
+        "ArrayPattern" => &["decorators", "elements", "typeAnnotation"],
+        "ArrowFunctionExpression" => &["typeParameters", "params", "returnType", "body"],
+        "AssignmentExpression" | "BinaryExpression" | "LogicalExpression" | "TSQualifiedName" => &["left", "right"],
+        "AssignmentPattern" => &["decorators", "left", "right", "typeAnnotation"],
+        "AwaitExpression" | "ReturnStatement" | "SpreadElement" | "ThrowStatement" | "UnaryExpression"
+        | "UpdateExpression" | "YieldExpression" | "JSXSpreadAttribute" => &["argument"],
+        "BlockStatement" | "ClassBody" | "Program" | "StaticBlock" | "TSInterfaceBody" | "TSModuleBlock" => &["body"],
+        "BreakStatement" | "ContinueStatement" => &["label"],
+        "CallExpression" | "NewExpression" => &["callee", "typeArguments", "arguments"],
+        "CatchClause" => &["param", "body"],
+        "ChainExpression" | "Decorator" | "ExpressionStatement" | "ParenthesizedExpression"
+        | "JSXExpressionContainer" | "JSXSpreadChild" | "TSExportAssignment" | "TSExternalModuleReference"
+        | "TSNonNullExpression" => &["expression"],
+        "ClassDeclaration" | "ClassExpression"
+            => &["decorators", "id", "typeParameters", "superClass", "superTypeArguments", "implements", "body"],
+        "ConditionalExpression" | "IfStatement" => &["test", "consequent", "alternate"],
+        "DoWhileStatement" => &["body", "test"],
+        "ExportAllDeclaration" => &["exported", "source", "attributes"],
+        "ExportDefaultDeclaration" => &["declaration"],
+        "ExportNamedDeclaration" => &["declaration", "specifiers", "source", "attributes"],
+        "ExportSpecifier" => &["local", "exported"],
+        "ForInStatement" | "ForOfStatement" => &["left", "right", "body"],
+        "ForStatement" => &["init", "test", "update", "body"],
+        "FunctionDeclaration" | "FunctionExpression" | "TSDeclareFunction"
+            => &["id", "typeParameters", "params", "returnType", "body"],
+        "Identifier" => &["decorators", "typeAnnotation"],
+        "ImportAttribute" | "Property" | "TSAbstractMethodDefinition" => &["key", "value"],
+        "ImportDeclaration" => &["specifiers", "source", "attributes"],
+        "ImportDefaultSpecifier" | "ImportNamespaceSpecifier" => &["local"],
+        "ImportExpression" => &["source", "options"],
+        "ImportSpecifier" => &["imported", "local"],
+        "LabeledStatement" => &["label", "body"],
+        "MemberExpression" | "JSXMemberExpression" => &["object", "property"],
+        "MetaProperty" => &["meta", "property"],
+        "MethodDefinition" => &["decorators", "key", "value"],
+        "ObjectExpression" => &["properties"],
+        "ObjectPattern" => &["decorators", "properties", "typeAnnotation"],
+        "RestElement" => &["decorators", "argument", "typeAnnotation"],
+        "SequenceExpression" => &["expressions"],
+        "SwitchCase" => &["test", "consequent"],
+        "SwitchStatement" => &["discriminant", "cases"],
+        "TaggedTemplateExpression" => &["tag", "typeArguments", "quasi"],
+        "TemplateLiteral" => &["quasis", "expressions"],
+        "TryStatement" => &["block", "handler", "finalizer"],
+        "V8IntrinsicExpression" => &["name", "arguments"],
+        "VariableDeclaration" => &["declarations"],
+        "VariableDeclarator" => &["id", "init"],
+        "WhileStatement" => &["test", "body"],
+        "WithStatement" => &["object", "body"],
+        "JSXAttribute" => &["name", "value"],
+        "JSXClosingElement" => &["name"],
+        "JSXElement" => &["openingElement", "children", "closingElement"],
+        "JSXFragment" => &["openingFragment", "children", "closingFragment"],
+        "JSXNamespacedName" => &["namespace", "name"],
+        "JSXOpeningElement" => &["name", "typeArguments", "attributes"],
+        "TSAbstractAccessorProperty" | "TSAbstractPropertyDefinition" => &["decorators", "key", "typeAnnotation"],
+        "TSArrayType" => &["elementType"],
+        "TSAsExpression" | "TSSatisfiesExpression" => &["expression", "typeAnnotation"],
+        "TSCallSignatureDeclaration" | "TSConstructSignatureDeclaration" | "TSConstructorType"
+        | "TSFunctionType" => &["typeParameters", "params", "returnType"],
+        "TSClassImplements" | "TSInstantiationExpression" | "TSInterfaceHeritage" => &["expression", "typeArguments"],
+        "TSConditionalType" => &["checkType", "extendsType", "trueType", "falseType"],
+        "TSEmptyBodyFunctionExpression" => &["id", "typeParameters", "params", "returnType"],
+        "TSEnumBody" | "TSTypeLiteral" => &["members"],
+        "TSEnumDeclaration" | "TSModuleDeclaration" => &["id", "body"],
+        "TSEnumMember" => &["id", "initializer"],
+        "TSImportEqualsDeclaration" => &["id", "moduleReference"],
+        "TSImportType" => &["source", "options", "qualifier", "typeArguments"],
+        "TSIndexSignature" => &["parameters", "typeAnnotation"],
+        "TSIndexedAccessType" => &["objectType", "indexType"],
+        "TSInferType" => &["typeParameter"],
+        "TSInterfaceDeclaration" => &["id", "typeParameters", "extends", "body"],
+        "TSIntersectionType" | "TSUnionType" => &["types"],
+        "TSJSDocNonNullableType" | "TSJSDocNullableType" | "TSOptionalType" | "TSParenthesizedType"
+        | "TSRestType" | "TSTypeAnnotation" | "TSTypeOperator" => &["typeAnnotation"],
+        "TSLiteralType" => &["literal"],
+        "TSMappedType" => &["key", "constraint", "nameType", "typeAnnotation"],
+        "TSMethodSignature" => &["key", "typeParameters", "params", "returnType"],
+        "TSNamedTupleMember" => &["label", "elementType"],
+        "TSNamespaceExportDeclaration" => &["id"],
+        "TSParameterProperty" => &["decorators", "parameter"],
+        "TSPropertySignature" => &["key", "typeAnnotation"],
+        "TSTemplateLiteralType" => &["quasis", "types"],
+        "TSTupleType" => &["elementTypes"],
+        "TSTypeAliasDeclaration" => &["id", "typeParameters", "typeAnnotation"],
+        "TSTypeAssertion" => &["typeAnnotation", "expression"],
+        "TSTypeParameter" => &["name", "constraint", "default"],
+        "TSTypeParameterDeclaration" | "TSTypeParameterInstantiation" => &["params"],
+        "TSTypePredicate" => &["parameterName", "typeAnnotation"],
+        "TSTypeQuery" => &["exprName", "typeArguments"],
+        "TSTypeReference" => &["typeName", "typeArguments"],
+        _ => return None,
+    })
+}
+
+pub const STATEMENTS: &[&str] = &[
+    "DebuggerStatement", "EmptyStatement", "BlockStatement", "BreakStatement", "ClassDeclaration",
+    "ContinueStatement", "DoWhileStatement", "ExportAllDeclaration", "ExportDefaultDeclaration",
+    "ExportNamedDeclaration", "ExpressionStatement", "ForInStatement", "ForOfStatement", "ForStatement",
+    "FunctionDeclaration", "IfStatement", "ImportDeclaration", "LabeledStatement", "ReturnStatement",
+    "SwitchStatement", "ThrowStatement", "TryStatement", "VariableDeclaration", "WhileStatement", "WithStatement",
+    "TSCallSignatureDeclaration", "TSConstructSignatureDeclaration", "TSEnumDeclaration",
+    "TSImportEqualsDeclaration", "TSInterfaceDeclaration", "TSModuleDeclaration", "TSNamespaceExportDeclaration",
+    "TSTypeAliasDeclaration", "TSTypeParameterDeclaration",
+];
+
+pub const DECLARATIONS: &[&str] = &[
+    "ClassDeclaration", "ExportAllDeclaration", "ExportDefaultDeclaration", "ExportNamedDeclaration",
+    "FunctionDeclaration", "ImportDeclaration", "VariableDeclaration", "TSCallSignatureDeclaration",
+    "TSConstructSignatureDeclaration", "TSEnumDeclaration", "TSImportEqualsDeclaration", "TSInterfaceDeclaration",
+    "TSModuleDeclaration", "TSNamespaceExportDeclaration", "TSTypeAliasDeclaration", "TSTypeParameterDeclaration",
+];
+
+pub const PATTERNS: &[&str] = &[
+    "Literal", "ThisExpression", "JSXEmptyExpression", "ArrayExpression", "ArrayPattern", "ArrowFunctionExpression",
+    "AssignmentExpression", "AssignmentPattern", "AwaitExpression", "BinaryExpression", "CallExpression",
+    "ChainExpression", "ClassExpression", "ConditionalExpression", "FunctionExpression", "Identifier",
+    "ImportExpression", "LogicalExpression", "MemberExpression", "MetaProperty", "NewExpression", "ObjectExpression",
+    "ObjectPattern", "ParenthesizedExpression", "SequenceExpression", "TaggedTemplateExpression", "TemplateLiteral",
+    "UnaryExpression", "UpdateExpression", "V8IntrinsicExpression", "YieldExpression", "JSXMemberExpression",
+    "TSAsExpression", "TSEmptyBodyFunctionExpression", "TSInstantiationExpression", "TSNonNullExpression",
+    "TSSatisfiesExpression", "TSTypeLiteral",
+];
+
+pub const EXPRESSIONS: &[&str] = &[
+    "Literal", "ThisExpression", "JSXEmptyExpression", "ArrayExpression", "ArrowFunctionExpression",
+    "AssignmentExpression", "AwaitExpression", "BinaryExpression", "CallExpression", "ChainExpression",
+    "ClassExpression", "ConditionalExpression", "FunctionExpression", "Identifier", "ImportExpression",
+    "LogicalExpression", "MemberExpression", "MetaProperty", "NewExpression", "ObjectExpression",
+    "ParenthesizedExpression", "SequenceExpression", "TaggedTemplateExpression", "TemplateLiteral",
+    "UnaryExpression", "UpdateExpression", "V8IntrinsicExpression", "YieldExpression", "JSXMemberExpression",
+    "TSAsExpression", "TSEmptyBodyFunctionExpression", "TSInstantiationExpression", "TSNonNullExpression",
+    "TSSatisfiesExpression", "TSTypeLiteral",
+];
+
+pub const FUNCTIONS: &[&str] = &[
+    "ArrowFunctionExpression", "FunctionDeclaration", "FunctionExpression",
+];
+
+pub const SELECTABLE: &[&str] = &[
+    "DebuggerStatement", "EmptyStatement", "Literal", "PrivateIdentifier", "Super", "TemplateElement",
+    "ThisExpression", "JSXClosingFragment", "JSXEmptyExpression", "JSXIdentifier", "JSXOpeningFragment", "JSXText",
+    "TSAnyKeyword", "TSBigIntKeyword", "TSBooleanKeyword", "TSIntrinsicKeyword", "TSJSDocUnknownType",
+    "TSNeverKeyword", "TSNullKeyword", "TSNumberKeyword", "TSObjectKeyword", "TSStringKeyword", "TSSymbolKeyword",
+    "TSThisType", "TSUndefinedKeyword", "TSUnknownKeyword", "TSVoidKeyword", "AccessorProperty", "ArrayExpression",
+    "ArrayPattern", "ArrowFunctionExpression", "AssignmentExpression", "AssignmentPattern", "AwaitExpression",
+    "BinaryExpression", "BlockStatement", "BreakStatement", "CallExpression", "CatchClause", "ChainExpression",
+    "ClassBody", "ClassDeclaration", "ClassExpression", "ConditionalExpression", "ContinueStatement", "Decorator",
+    "DoWhileStatement", "ExportAllDeclaration", "ExportDefaultDeclaration", "ExportNamedDeclaration",
+    "ExportSpecifier", "ExpressionStatement", "ForInStatement", "ForOfStatement", "ForStatement",
+    "FunctionDeclaration", "FunctionExpression", "Identifier", "IfStatement", "ImportAttribute", "ImportDeclaration",
+    "ImportDefaultSpecifier", "ImportExpression", "ImportNamespaceSpecifier", "ImportSpecifier", "LabeledStatement",
+    "LogicalExpression", "MemberExpression", "MetaProperty", "MethodDefinition", "NewExpression", "ObjectExpression",
+    "ObjectPattern", "ParenthesizedExpression", "Program", "Property", "PropertyDefinition", "RestElement",
+    "ReturnStatement", "SequenceExpression", "SpreadElement", "StaticBlock", "SwitchCase", "SwitchStatement",
+    "TaggedTemplateExpression", "TemplateLiteral", "ThrowStatement", "TryStatement", "UnaryExpression",
+    "UpdateExpression", "V8IntrinsicExpression", "VariableDeclaration", "VariableDeclarator", "WhileStatement",
+    "WithStatement", "YieldExpression", "JSXAttribute", "JSXClosingElement", "JSXElement", "JSXExpressionContainer",
+    "JSXFragment", "JSXMemberExpression", "JSXNamespacedName", "JSXOpeningElement", "JSXSpreadAttribute",
+    "JSXSpreadChild", "TSAbstractAccessorProperty", "TSAbstractMethodDefinition", "TSAbstractPropertyDefinition",
+    "TSArrayType", "TSAsExpression", "TSCallSignatureDeclaration", "TSClassImplements", "TSConditionalType",
+    "TSConstructSignatureDeclaration", "TSConstructorType", "TSDeclareFunction", "TSEmptyBodyFunctionExpression",
+    "TSEnumBody", "TSEnumDeclaration", "TSEnumMember", "TSExportAssignment", "TSExternalModuleReference",
+    "TSFunctionType", "TSImportEqualsDeclaration", "TSImportType", "TSIndexSignature", "TSIndexedAccessType",
+    "TSInferType", "TSInstantiationExpression", "TSInterfaceBody", "TSInterfaceDeclaration", "TSInterfaceHeritage",
+    "TSIntersectionType", "TSJSDocNonNullableType", "TSJSDocNullableType", "TSLiteralType", "TSMappedType",
+    "TSMethodSignature", "TSModuleBlock", "TSModuleDeclaration", "TSNamedTupleMember",
+    "TSNamespaceExportDeclaration", "TSNonNullExpression", "TSOptionalType", "TSParameterProperty",
+    "TSParenthesizedType", "TSPropertySignature", "TSQualifiedName", "TSRestType", "TSSatisfiesExpression",
+    "TSTemplateLiteralType", "TSTupleType", "TSTypeAliasDeclaration", "TSTypeAnnotation", "TSTypeAssertion",
+    "TSTypeLiteral", "TSTypeOperator", "TSTypeParameter", "TSTypeParameterDeclaration",
+    "TSTypeParameterInstantiation", "TSTypePredicate", "TSTypeQuery", "TSTypeReference", "TSUnionType",
+];

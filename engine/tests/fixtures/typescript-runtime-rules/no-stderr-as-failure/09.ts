@@ -1,0 +1,1 @@
+import { exec, execFile, spawn, spawnSync } from 'node:child_process'; exec('make', (error, stdout, stderr) => { if (error) reject(error); else resolve(stderr); });

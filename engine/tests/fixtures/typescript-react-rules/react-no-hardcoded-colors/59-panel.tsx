@@ -1,0 +1,1 @@
+const Title = styled.h1`--accent-name: red; margin: 0;`;

@@ -1,0 +1,1 @@
+const run = () => { return Promise.all([load()]); };

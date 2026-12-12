@@ -52,7 +52,7 @@ public class Splits {
   public BigDecimal guarded(BigDecimal total, BigDecimal parts) {
     try {
       return total.divide(parts);
-    } catch (ArithmeticException e) {
+    } catch (ArithmeticException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return BigDecimal.ZERO;
     }
   }
@@ -60,7 +60,7 @@ public class Splits {
   public BigDecimal fallback(BigDecimal total, BigDecimal parts) {
     try {
       return total.divide(parts);
-    } catch (Exception e) {
+    } catch (Exception e) { // violation: CatchOnlyLogsOrReturnsDefault
       return total.divide(parts, 2, RoundingMode.HALF_UP);
     }
   }
@@ -68,7 +68,7 @@ public class Splits {
   public BigDecimal handlerOnly(BigDecimal total, BigDecimal parts) {
     try {
       return total.add(parts);
-    } catch (ArithmeticException e) {
+    } catch (ArithmeticException e) { // violation: CatchOnlyLogsOrReturnsDefault
       return total.divide(parts); // violation: BigDecimalExactDivide
     }
   }

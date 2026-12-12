@@ -1,4 +1,5 @@
 //! Static types of expressions, as far as declarations, the index and erased signatures give them.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use std::rc::Rc;
 use super::constant::{Constant, cast, char_value, infix, literal, unary};
@@ -7,17 +8,14 @@ use std::collections::HashMap;
 use super::scope::{Resolver, class_at, enclosing_type, enclosing_types};
 use crate::engine::source::children;
 use tree_sitter::Node;
+mod rejected;
+mod refusals;
+pub use refusals::{Guard, Kept};
 
 const STRING: &str = "java.lang.String";
 
-pub fn unwrap(mut node: Node) -> Node {
-    while node.kind() == "parenthesized_expression" {
-        match crate::engine::source::named_children(node).into_iter().find(|inner| !inner.kind().ends_with("comment")) {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+pub fn unwrap(node: Node) -> Node {
+    crate::engine::source::unparenthesized(node)
 }
 
 fn boxed(name: &str) -> Option<&'static str> {
@@ -163,6 +161,14 @@ fn widens(from: &str, to: &str) -> bool {
 pub enum Binding<'a> {
     Local(Option<Type>),
     Field(Type, &'a ClassInfo, &'a Field),
+}
+
+fn origin(scope: &str) -> &'static str {
+    match scope {
+        "catch_clause" => "catch",
+        "try_with_resources_statement" => "resource",
+        _ => "local",
+    }
 }
 
 pub enum Receiver {
@@ -322,6 +328,12 @@ impl<'a> Resolver<'a> {
     }
 
     pub fn binding(&self, usage: Node, name: &str) -> Option<Binding<'a>> {
+        self.binding_from(usage, name).map(|(binding, _)| binding)
+    }
+
+    /// The binding of a name with where it is declared: `catch`, `resource`, `field`, or `local` for other local
+    /// variables and parameters.
+    pub fn binding_from(&self, usage: Node, name: &str) -> Option<(Binding<'a>, &'static str)> {
         let mut inner = usage;
         let mut scope = crate::engine::source::parent(usage);
         while let Some(node) = scope {
@@ -345,7 +357,7 @@ impl<'a> Resolver<'a> {
                         if let Some((_, _, statement, declarator)) = found {
                             let statement = holder.child(*statement)?;
                             let declarator = statement.child(*declarator)?;
-                            return Some(Binding::Local(typed(statement, Some(declarator))));
+                            return Some((Binding::Local(typed(statement, Some(declarator))), origin(node.kind())));
                         }
                     }
                 }
@@ -353,7 +365,7 @@ impl<'a> Resolver<'a> {
                     for part in children(node).into_iter().filter(|part| part.kind() == "local_variable_declaration") {
                         for declarator in super::super::helpers::declarators(part) {
                             if named(declarator) {
-                                return Some(Binding::Local(typed(part, Some(declarator))));
+                                return Some((Binding::Local(typed(part, Some(declarator))), origin(node.kind())));
                             }
                         }
                     }
@@ -366,14 +378,14 @@ impl<'a> Resolver<'a> {
                         } else {
                             self.declared_type(node, None)
                         };
-                        return Some(Binding::Local(kind));
+                        return Some((Binding::Local(kind), origin(node.kind())));
                     }
                 }
                 "try_with_resources_statement" => {
                     let resources = node.field("resources")?;
                     for resource in children(resources).into_iter().filter(|r| r.kind() == "resource") {
                         if named(resource) && resource.start_byte() < usage.start_byte() {
-                            return Some(Binding::Local(typed(resource, None)));
+                            return Some((Binding::Local(typed(resource, None)), origin(node.kind())));
                         }
                     }
                 }
@@ -394,32 +406,32 @@ impl<'a> Resolver<'a> {
                             }
                             _ => Some(Type::class("java.lang.Throwable")),
                         };
-                        return Some(Binding::Local(caught));
+                        return Some((Binding::Local(caught), origin(node.kind())));
                     }
                 }
                 "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" | "lambda_expression"
                 | "record_declaration" => {
                     if let Some(parameters) = node.field("parameters") {
                         if parameters.kind() == "identifier" && self.file.text_of(parameters) == name {
-                            return Some(Binding::Local(self.lambda_parameter(node, 0)));
+                            return Some((Binding::Local(self.lambda_parameter(node, 0)), origin(node.kind())));
                         }
                         let mut position = 0;
                         for parameter in children(parameters) {
                             match parameter.kind() {
                                 "identifier" if self.file.text_of(parameter) == name => {
-                                    return Some(Binding::Local(self.lambda_parameter(node, position)));
+                                    return Some((Binding::Local(self.lambda_parameter(node, position)), origin(node.kind())));
                                 }
                                 "formal_parameter" if named(parameter) => {
                                     let inferred = parameter.field("type").is_some_and(|k| self.file.text_of(k) == "var");
                                     let kind = if inferred { self.lambda_parameter(node, position) } else { self.declared_type(parameter, None) };
-                                    return Some(Binding::Local(kind));
+                                    return Some((Binding::Local(kind), origin(node.kind())));
                                 }
                                 "spread_parameter" => {
                                     let declarator = children(parameter).into_iter().find(|c| c.kind() == "variable_declarator");
                                     if declarator.is_some_and(named) {
                                         let mut cursor = parameter.walk();
                                         let element = parameter.named_children(&mut cursor).find_map(|c| self.type_node(c));
-                                        return Some(Binding::Local(element.map(|element| Type::Array(Box::new(element)))));
+                                        return Some((Binding::Local(element.map(|element| Type::Array(Box::new(element)))), origin(node.kind())));
                                     }
                                 }
                                 _ => {}
@@ -432,7 +444,7 @@ impl<'a> Resolver<'a> {
             }
             if let Some(owner) = class_at(self.scope, node, inner) {
                 if let Some((declaring, field)) = self.index.field(&owner, name) {
-                    return Some(Binding::Field(self.own_type(&owner), declaring, field));
+                    return Some((Binding::Field(self.own_type(&owner), declaring, field), "field"));
                 }
             }
             inner = node;
@@ -441,7 +453,7 @@ impl<'a> Resolver<'a> {
         let single = self.scope.static_single.get(name).into_iter().flatten();
         single.chain(&self.scope.static_on_demand).find_map(|owner| {
             let owner = if self.index.has(owner) { owner.clone() } else { self.class_name(usage, owner)? };
-            self.index.field(&owner, name).map(|(declaring, field)| Binding::Field(Type::class(&owner), declaring, field))
+            self.index.field(&owner, name).map(|(declaring, field)| (Binding::Field(Type::class(&owner), declaring, field), "field"))
         })
     }
 
@@ -539,10 +551,7 @@ impl<'a> Resolver<'a> {
         let expression = unwrap(expression);
         match expression.kind() {
             "string_literal" => literal_text(self.file, expression),
-            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => {
-                let left = self.constant_string(expression.field("left")?)?;
-                Some(left + &self.constant_string(expression.field("right")?)?)
-            }
+            "binary_expression" if self.file.text_of(expression.field("operator")?) == "+" => self.folded_string(expression),
             "identifier" => match self.binding(expression, self.file.text_of(expression))? {
                 Binding::Field(_, _, field) => field.constant.clone(),
                 Binding::Local(_) => None,
@@ -574,26 +583,7 @@ impl<'a> Resolver<'a> {
             "unary_expression" if self.file.text_of(expression.field("operator")?) == "!" => {
                 self.constant_boolean(expression.field("operand")?).map(|value| !value)
             }
-            "binary_expression" => {
-                let operator = self.file.text_of(expression.field("operator")?);
-                let (left, right) = (expression.field("left")?, expression.field("right")?);
-                if let (Some(left), Some(right)) = (self.constant_boolean(left), self.constant_boolean(right)) {
-                    return match operator {
-                        "&&" | "&" => Some(left && right),
-                        "||" | "|" => Some(left || right),
-                        "^" | "!=" => Some(left != right),
-                        "==" => Some(left == right),
-                        _ => None,
-                    };
-                }
-                if !matches!(operator, "<" | "<=" | ">" | ">=" | "==" | "!=") {
-                    return None;
-                }
-                match infix(operator, self.constant_number(left)?, self.constant_number(right)?) {
-                    Ok(Some(Constant::Bool(value))) => Some(value),
-                    _ => None,
-                }
-            }
+            "binary_expression" => self.folded_boolean(expression),
             "identifier" | "field_access" => read(self.constant_field_of(expression)?),
             _ => None,
         }
@@ -632,10 +622,7 @@ impl<'a> Resolver<'a> {
                 (!image.contains("\\u")).then(|| char_value(image)).flatten().map(|code| Constant::Char(code as u16))
             }
             "unary_expression" => unary(self.file.text_of(expression.field("operator")?), operand("operand")?).filter(|value| !matches!(value, Constant::Bool(_))),
-            "binary_expression" => match infix(self.file.text_of(expression.field("operator")?), operand("left")?, operand("right")?) {
-                Ok(Some(Constant::Bool(_))) | Ok(None) | Err(_) => None,
-                Ok(Some(value)) => Some(value),
-            },
+            "binary_expression" => self.folded_number(expression),
             "ternary_expression" => {
                 let (first, second) = (operand("consequence")?, operand("alternative")?);
                 let same = std::mem::discriminant(&first) == std::mem::discriminant(&second);
@@ -710,6 +697,57 @@ impl<'a> Resolver<'a> {
             }
         }
         found
+    }
+
+    /// Whether a pattern variable with this name is declared before the usage in a method or class body around it,
+    /// whatever its flow scope: the name may then mean that variable rather than a field.
+    pub fn pattern_named_before(&self, usage: Node, name: &str) -> bool {
+        self.pattern_scopes(usage).iter().any(|listed| listed.iter().any(|(start, known, _)| *start < usage.start_byte() && known == name))
+    }
+
+    /// Whether the name surely means a pattern variable: the usage is in the `then` branch of an `if`, or the right
+    /// of an `&&`, whose condition declares it with a plain `instanceof`, with no class body in between.
+    pub fn surely_pattern(&self, usage: Node, name: &str) -> bool {
+        let declares = |condition: Node| -> bool {
+            let mut pending = vec![condition];
+            while let Some(node) = pending.pop() {
+                match node.kind() {
+                    "parenthesized_expression" => pending.extend(node.named_child(0)),
+                    "binary_expression" if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") => {
+                        pending.extend(node.field("left"));
+                        pending.extend(node.field("right"));
+                    }
+                    "instanceof_expression" => {
+                        if node.field("name").is_some_and(|named| self.file.text_of(named) == name) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            false
+        };
+        let mut inner = usage;
+        let mut at = crate::engine::source::parent(usage);
+        while let Some(node) = at {
+            match node.kind() {
+                "class_body" | "enum_body" | "interface_body" | "record_declaration" => return false,
+                "if_statement" if node.field("consequence").is_some_and(|then| then.id() == inner.id()) => {
+                    if node.field("condition").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                "binary_expression" if node.field("right").is_some_and(|right| right.id() == inner.id()) => {
+                    if node.field("operator").is_some_and(|op| self.file.text_of(op) == "&&") && node.field("left").is_some_and(declares) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+            inner = node;
+            at = crate::engine::source::parent(node);
+        }
+        false
     }
 
     pub fn pattern_variable(&self, usage: Node, name: &str) -> Option<Type> {
@@ -879,7 +917,7 @@ impl<'a> Resolver<'a> {
     fn plain_body(&self, lambda: Node) -> Option<Type> {
         let empty = lambda.field("parameters").is_some_and(|list| list.kind() != "identifier" && list.named_child_count() == 0);
         let body = lambda.field("body").filter(|body| empty && body.kind() != "block")?;
-        if !self.busy.borrow_mut().insert(lambda.id()) {
+        if !self.claim(lambda) {
             return None;
         }
         let kind = if body.kind() == "method_invocation" {
@@ -899,9 +937,13 @@ impl<'a> Resolver<'a> {
                 let argument = unwrap(argument);
                 match argument.kind() {
                     "method_reference" => {
-                        let arities = self.reference_arities(argument);
+                        let forms = self.reference_forms(argument);
+                        let arities: Vec<usize> = forms.iter().map(|(count, _)| *count).collect();
                         let primitive = arities == [0] && matches!(self.reference_result(argument, &[]), Some(Type::Primitive(_)));
-                        Shape::Function(arities, true, true, primitive)
+                        // A reference to void methods only stands for a function without a result: javac picks
+                        // `submit(Runnable)` over `submit(Callable<T>)` for `submit(task::run)`.
+                        let valued = forms.is_empty() || forms.iter().any(|(_, void)| !void);
+                        Shape::Function(arities, true, valued, primitive)
                     }
                     "lambda_expression" => {
                         let (plain, valued) = lambda_results(argument);
@@ -928,7 +970,9 @@ impl<'a> Resolver<'a> {
                         argument.field(*branch).is_some_and(|part| FUNCTIONS.contains(&unwrap(part).kind()))
                     }) => Shape::Function(Vec::new(), true, true, false),
                     _ if self.is_busy(argument) => self.erased_result(argument).map_or(Shape::Unknown, Shape::Typed),
-                    _ if nested => self.settled(argument).map_or(Shape::Unknown, Shape::Typed),
+                    _ if nested => {
+                        self.settled(argument, Guard::Picked(call.id())).map_or(Shape::Unknown, Shape::Typed)
+                    }
                     _ => self.type_of(argument).map_or(Shape::Unknown, Shape::Typed),
                 }
             })
@@ -1138,7 +1182,17 @@ impl<'a> Resolver<'a> {
                 own.retain(|name, _| !method.type_parameters.contains(name));
                 let made = method.generic_returns.substitute(&own);
                 self.unify(&made, &wanted, &method.type_parameters, &mut wider);
+                // A returned bare type variable (or an array of one) only gets an upper bound from the context: javac
+                // keeps the type the arguments give it, as in `Object o = into(builder)`.
+                let mut element = &method.generic_returns;
+                while let Type::Array(inner) = element {
+                    element = inner;
+                }
+                let upper_only = matches!(element, Type::Variable(_));
                 for (name, kind) in wider {
+                    if upper_only && map.contains_key(&name) {
+                        continue;
+                    }
                     let narrower = map.get(&name).is_none_or(|known| self.assignable(known, &kind, true));
                     if narrower && !kind.mentions_variable() && !matches!(kind, Type::Wildcard) {
                         map.insert(name, kind);
@@ -1272,6 +1326,12 @@ impl<'a> Resolver<'a> {
             return self.assignable(&si, &ti, false);
         }
         true
+    }
+
+    /// javac's choice among `candidates` for arguments of the given types, as for a method reference.
+    pub fn select_typed(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], taken: &[Type]) -> Option<Call> {
+        let shapes: Vec<Shape> = taken.iter().cloned().map(Shape::Typed).collect();
+        self.select(owner, candidates, &shapes)
     }
 
     fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
@@ -1462,7 +1522,7 @@ impl<'a> Resolver<'a> {
         if !call_arguments(creation).into_iter().any(|argument| self.is_busy(unwrap(argument)) || self.type_of(argument).is_none()) {
             return None;
         }
-        if !self.busy.borrow_mut().insert(creation.id()) {
+        if !self.claim(creation) {
             return None;
         }
         let wanted = self.target(creation, true);
@@ -1637,8 +1697,13 @@ impl<'a> Resolver<'a> {
 
     /// The parameter counts a method reference can stand for: a method named through a type may also take its receiver.
     fn reference_arities(&self, reference: Node) -> Vec<usize> {
+        self.reference_forms(reference).into_iter().map(|(count, _)| count).collect()
+    }
+
+    /// The parameter counts of the methods a method reference can stand for, each with whether that method is void.
+    fn reference_forms(&self, reference: Node) -> Vec<(usize, bool)> {
         if self.file.text_of(reference).replace(' ', "").ends_with("[]::new") {
-            return vec![1];
+            return vec![(1, false)];
         }
         let parts = children(reference);
         let (Some(qualifier), Some(name)) = (parts.first(), parts.last().map(|name| self.file.text_of(*name))) else { return Vec::new() };
@@ -1664,7 +1729,7 @@ impl<'a> Resolver<'a> {
             if method.varargs {
                 return Vec::new();
             }
-            counts.push(method.parameters.len() + usize::from(!value && !method.is_static));
+            counts.push((method.parameters.len() + usize::from(!value && !method.is_static), method.returns == Type::Primitive("void")));
         }
         counts
     }
@@ -1691,7 +1756,7 @@ impl<'a> Resolver<'a> {
     fn is_busy(&self, node: Node) -> bool {
         let busy = self.busy.borrow().contains(&node.id());
         if busy {
-            self.skipped.set(self.skipped.get() + 1);
+            self.refuse(Guard::Busy(node.id()));
         }
         busy
     }
@@ -1710,8 +1775,8 @@ impl<'a> Resolver<'a> {
     }
 
     /// The type of an argument as first worked out while its call was already being looked at.
-    fn settled(&self, argument: Node) -> Option<Type> {
-        self.skipped.set(self.skipped.get() + 1);
+    fn settled(&self, argument: Node, guard: Guard) -> Option<Type> {
+        self.refuse(guard);
         if let Some(known) = self.loose.borrow().get(&argument.id()) {
             return known.clone();
         }
@@ -1751,6 +1816,7 @@ impl<'a> Resolver<'a> {
             }
         };
         let mut inferred = HashMap::new();
+        let mut open = HashMap::new();
         if let Some(list) = call.field("type_arguments") {
             let given = crate::engine::source::named_children(list);
             for (name, written) in method.type_parameters.iter().zip(given) {
@@ -1776,7 +1842,7 @@ impl<'a> Resolver<'a> {
                 // A compiler-made constructor can name the anonymous class of an argument.
                 Some(anonymous)
             } else if nested {
-                self.settled(argument)
+                self.settled(argument, Guard::Mapped(call.id()))
             } else {
                 self.type_of(argument)
             };
@@ -1788,7 +1854,14 @@ impl<'a> Resolver<'a> {
                 (Type::Array(element), kind) if method.varargs && position + 1 == arguments.len() && !matches!(kind, Type::Array(_)) => element,
                 (other, _) => other,
             };
-            self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut inferred);
+            if argument.kind() == "object_creation_expression" && crate::java::javac::classes::diamond(self.file, argument) {
+                self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut open);
+            } else {
+                self.unify(&pattern.substitute(&map), &actual, &method.type_parameters, &mut inferred);
+            }
+        }
+        for (name, kind) in open {
+            inferred.entry(name).or_insert(kind);
         }
         for (position, argument) in arguments.iter().enumerate() {
             let argument = unwrap(*argument);
@@ -1817,7 +1890,7 @@ impl<'a> Resolver<'a> {
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
                 inferred.extend(decided);
-                if !matches!(call.parent().map(|parent| parent.kind()), Some("argument_list")) {
+                if !matches!(call.up().map(|parent| parent.kind()), Some("argument_list")) {
                     for (name, kind) in bounded {
                         inferred.entry(name).or_insert(kind);
                     }
@@ -1844,7 +1917,7 @@ impl<'a> Resolver<'a> {
         }
         // An argument whose own type waits for its context can leave a variable at `Object`: the context then knows better.
         let loose = |kind: &Type| matches!(kind, Type::Class(name, _) if name == OBJECT);
-        if (inferred.len() < method.type_parameters.len() || inferred.values().any(loose)) && self.busy.borrow_mut().insert(call.id()) {
+        if (inferred.len() < method.type_parameters.len() || inferred.values().any(loose)) && self.claim(call) {
             if let Some(wanted) = self.target(call, true) {
                 let mut wider = HashMap::new();
                 let made = match self.index.get(&resolved.declaring) {
@@ -2051,7 +2124,7 @@ impl<'a> Resolver<'a> {
     fn in_turn(&self, call: Node, pick: impl FnOnce() -> Option<Call>) -> Option<Call> {
         let turns = *self.resolving.borrow().get(&call.id()).unwrap_or(&0u8);
         if turns >= 2 {
-            self.skipped.set(self.skipped.get() + 1);
+            self.refuse(Guard::Picked(call.id()));
             return None;
         }
         self.resolving.borrow_mut().insert(call.id(), turns + 1);
@@ -2206,7 +2279,7 @@ impl<'a> Resolver<'a> {
             (Some(a), Some(b)) => Some(self.shared(&a.boxed(), &b.boxed())),
             _ => None,
         };
-        if !in_lambda && self.busy.borrow_mut().insert(expression.id()) {
+        if !in_lambda && self.claim(expression) {
             let cast = holder.is_some_and(|node| node.kind() == "cast_expression");
             let wanted = if cast || self.fills_type_variable(expression) { None } else { self.target(expression, true) };
             self.busy.borrow_mut().remove(&expression.id());
@@ -2283,6 +2356,9 @@ impl<'a> Resolver<'a> {
         if let Some(known) = self.cache.borrow().get(&expression.id()) {
             return known.clone();
         }
+        if let Some(known) = self.exact.then(|| self.guarded_answer(expression.id())).flatten() {
+            return known;
+        }
         if self.depth.get() > 40 {
             return None;
         }
@@ -2295,12 +2371,13 @@ impl<'a> Resolver<'a> {
         self.work.set(self.work.get() + 1);
         self.depth.set(self.depth.get() + 1);
         let before = self.skipped.get();
+        let mark = self.mark_refusals();
         let kind = self.compute_type(expression);
         self.depth.set(self.depth.get() - 1);
         if self.work.get() > WORK_LIMIT {
             if self.depth.get() == 0 {
                 GIVEN_UP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                if std::env::var("NP_DBG").is_ok() {
+                if crate::engine::settings::debugging("resolver") {
                     eprintln!("gave up: {}:{}", self.file.path, expression.start_position().row + 1);
                 }
                 // The same question would use up the same work again: the answer stays unknown.
@@ -2310,6 +2387,8 @@ impl<'a> Resolver<'a> {
         }
         if self.skipped.get() == before || (!self.exact && self.busy.borrow().is_empty()) {
             self.cache.borrow_mut().insert(expression.id(), kind.clone());
+        } else if self.exact {
+            self.keep_guarded(expression.id(), mark, &kind);
         }
         kind
     }
@@ -2384,15 +2463,8 @@ impl<'a> Resolver<'a> {
             }
             "binary_expression" => {
                 let operator = self.file.text_of(expression.field("operator")?);
-                if operator == "+" {
-                    // A long chain of string pieces is one deep left spine: walk it without recursion.
-                    let mut spine = expression;
-                    while spine.kind() == "binary_expression" && spine.field("operator").is_some_and(|sign| self.file.text_of(sign) == "+") {
-                        if spine.field("right").is_some_and(|right| right.kind() == "string_literal") {
-                            return Some(Type::class(STRING));
-                        }
-                        spine = spine.field("left")?;
-                    }
+                if operator == "+" && self.string_spine(expression)? {
+                    return Some(Type::class(STRING));
                 }
                 match operator {
                     "==" | "!=" | "<" | ">" | "<=" | ">=" | "&&" | "||" => Some(Type::Primitive("boolean")),

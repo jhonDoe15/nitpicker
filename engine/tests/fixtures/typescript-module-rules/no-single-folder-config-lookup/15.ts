@@ -1,0 +1,1 @@
+const config = existsSync(join(directory, 'tsconfig.json')) ? 'tsconfig.json' : defaultConfig();

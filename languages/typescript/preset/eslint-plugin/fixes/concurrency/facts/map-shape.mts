@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { isFunctionNode, resolveFunction } from '../../../rules/analysis/constant-resolution.mts';
 import type { Context } from '../../../rules/security/security-values.mts';
 import { containsNode } from '../../support/nodes.mts';
+import { receiverOfChain } from '../../../rules/typed/node-views.mts';
 
 export type MapShape = {
   readonly receiver: TSESTree.Node;
@@ -43,16 +44,6 @@ function isArrayConstruction(node: TSESTree.Node): boolean {
     node.callee.type === AST_NODE_TYPES.Identifier &&
     node.callee.name === 'Array'
   );
-}
-
-function receiverOfChain(node: TSESTree.Node): TSESTree.Node | undefined {
-  if (node.type === AST_NODE_TYPES.MemberExpression) {
-    return node.object;
-  }
-  return node.type === AST_NODE_TYPES.CallExpression &&
-    node.callee.type === AST_NODE_TYPES.MemberExpression
-    ? node.callee.object
-    : undefined;
 }
 
 export function mayBeSparse(receiver: TSESTree.Node): boolean {

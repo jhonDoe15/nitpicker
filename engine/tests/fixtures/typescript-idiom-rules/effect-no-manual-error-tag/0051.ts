@@ -1,0 +1,1 @@
+run((error) => error._tag === "NotFound");

@@ -7,7 +7,7 @@ import {
   readDeclaredBuild,
   sourceOf,
 } from './test-support/declared-views.mts';
-import { readPitMutators } from '../../../builds/java-build.mts';
+import { readPitMutators } from '../../../catalog/java-build.mts';
 
 const declarationsOf = (files: Readonly<Record<string, string>>) =>
   pitDeclarations(readDeclaredBuild(sourceOf(files))).map(({ setting, value, file }) => ({

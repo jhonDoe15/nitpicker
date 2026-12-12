@@ -5,7 +5,7 @@ import {
   moduleSurfaceSelectors,
   typeDefinitionSelectors,
 } from './strict-declarations.mts';
-import { restrictedSyntaxByScope, strictSyntaxConfig } from '../strict.mts';
+import { restrictedSyntaxFor, strictSyntaxConfig } from '../strict.mts';
 
 const commonBans = [
   {
@@ -199,7 +199,7 @@ const adaptersOnlyBans = [
 
 describe('no-restricted-syntax lists per scope', () => {
   it('gives every scope the complete list of the scopes it is nested in', () => {
-    const { source, domain, adapters } = restrictedSyntaxByScope;
+    const { source, domain, adapters } = restrictedSyntaxFor();
 
     expect(domain).toEqual([...commonBans, ...promiseMisuseBans, ...domainOnlyBans]);
     expect(adapters).toEqual([
@@ -214,7 +214,7 @@ describe('no-restricted-syntax lists per scope', () => {
   });
 
   it('configures exactly one duplicate-free list per scope', () => {
-    const lists = strictSyntaxConfig
+    const lists = strictSyntaxConfig()
       .filter((entry) => entry.rules?.['no-restricted-syntax'] !== undefined)
       .map((entry) => listOf(entry.rules?.['no-restricted-syntax']).slice(1));
 

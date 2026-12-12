@@ -17,8 +17,8 @@ import type { Cost, SetResult } from './skip-compare-tables.mts';
 
 const projectWith = useTempProjects('nitpicker-skip-compare-');
 const USAGE =
-  'usage: skip-compare.mts --java <java> --work <dir> [--json <results.jsonl>] <project> ' +
-  '<args file or folder>...';
+  'usage: skip-compare.mts --java <java> --work <dir> [--json <results.jsonl>] ' +
+  '[--tools <Error Prone class path>] <project> <args file or folder>...';
 const WHOLE_COST: Cost = { wallMs: 10, cpuMs: 20, peakKb: 30 };
 const ENGINE_COST: Cost = { wallMs: 1, cpuMs: 2, peakKb: 40 };
 const REST_COST: Cost = { wallMs: 3, cpuMs: 4, peakKb: 5 };
@@ -33,13 +33,26 @@ describe('optionsOf', () => {
   it('reads every option and keeps the project and entries in order', () => {
     expect(
       optionsOf(
-        ['--work', '/w', 'demo', '--java', '/j/bin/java', 'a.args', '--json', '/o.jsonl', 'b'],
+        [
+          '--work',
+          '/w',
+          'demo',
+          '--java',
+          '/j/bin/java',
+          'a.args',
+          '--json',
+          '/o.jsonl',
+          'b',
+          '--tools',
+          '/ep',
+        ],
         '/home',
       ),
     ).toEqual({
       java: '/j/bin/java',
       work: '/w',
       results: '/o.jsonl',
+      tools: '/ep',
       project: 'demo',
       entries: ['a.args', 'b'],
     });
@@ -50,6 +63,7 @@ describe('optionsOf', () => {
       java: path.join('/home', 'bin', 'java'),
       work: '/w',
       results: path.join('/w', 'results.jsonl'),
+      tools: '',
       project: 'demo',
       entries: ['a.args'],
     });

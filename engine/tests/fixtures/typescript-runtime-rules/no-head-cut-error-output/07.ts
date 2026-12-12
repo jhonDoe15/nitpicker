@@ -1,0 +1,1 @@
+throw new Error(`failed: ${stderr.substring(4000)}`);

@@ -1,0 +1,1 @@
+async function f() { return Promise.all([await (ok ? a() : b()), c()]); }

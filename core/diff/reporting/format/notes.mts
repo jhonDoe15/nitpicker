@@ -2,6 +2,7 @@ import {
   TESTS_BASE_NOT_RUN_RULE,
   TESTS_TIMED_OUT_RULE,
 } from '../../../../shared/rules/finding-parts.mts';
+import { RUN_NOTE_RULE } from '../../comparison/run-notes/run-notes.mts';
 import type { ReportEntry } from '../../../../shared/values/findings.mts';
 import { textOf } from '../../../../shared/values/readers.mts';
 
@@ -39,7 +40,7 @@ function outcomeOf(failed: readonly ReportEntry[]): string {
 }
 
 export function noteSummaryLines(notes: readonly ReportEntry[] = []): string[] {
-  const failed = notes.filter(({ rule }) => rule !== 'tests-removed');
+  const failed = notes.filter(({ rule }) => rule !== 'tests-removed' && rule !== RUN_NOTE_RULE);
   if (failed.length === 0) {
     return [];
   }

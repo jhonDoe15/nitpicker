@@ -1,0 +1,1 @@
+export class Routes { private readonly routes = []; find(kind) { return this.routes.every((route) => route.kind === kind); } all(kinds) { return kinds.map((k) => this.find(k)); } }

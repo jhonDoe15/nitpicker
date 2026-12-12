@@ -15,7 +15,6 @@ import { memberClass, ownerOf, perTestInstances, resolveReceiver } from './recei
 import { startSites } from './start-sites.mts';
 import { declarationsOf, expressionEnd, imports } from './start-kinds.mts';
 
-export const PER_TEST_START_RULE = 'ServerOrContainerPerTest';
 export const PER_TEST_START_MESSAGE =
   'Do not start a container, server or process for each test: a @Container, @Rule or @RegisterExtension property outside a companion object, a Kotest container extension in a per-test mode, a start in @BeforeEach, @Before, beforeTest or beforeEach (or a function of the class it calls) on an object made for each test, or the same start in two or more tests of a class. Start it once (in a companion object, @BeforeAll, or a Kotest spec or project extension) and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh instance.';
 

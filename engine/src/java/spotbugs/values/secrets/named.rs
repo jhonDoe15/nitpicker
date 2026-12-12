@@ -11,6 +11,7 @@
 //! a constant, the JDK methods whose result the taint table derives from one constant argument or the receiver
 //! (`trim()`, `toUpperCase()`, `System.getenv(String)`...), `new String(constant)`, and methods of the file that
 //! return a constant or the argument they are handed.
+use crate::engine::source::Up;
 use super::PASSWORD;
 use crate::engine::source::{ancestor, named_children, walk};
 use crate::java::spotbugs::idioms::compiled;
@@ -122,7 +123,7 @@ fn static_initial(context: &Context, class: &str, name: &str, flags: u32, depth:
     let mut values = Vec::new();
     let mut other = false;
     walk(*declared, |node| match node.kind() {
-        "variable_declarator" if node.parent().is_some_and(|parent| parent.kind() == "field_declaration") => {
+        "variable_declarator" if node.up().is_some_and(|parent| parent.kind() == "field_declaration") => {
             if node.child_by_field_name("name").is_some_and(|declared| context.text(declared) == name) {
                 values.extend(node.child_by_field_name("value"));
             }

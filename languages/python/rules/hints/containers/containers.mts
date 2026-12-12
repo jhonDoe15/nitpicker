@@ -1,4 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  LIST_USED_AS_SET,
+  PER_ITEM_CACHE_GROWTH,
+  LINEAR_LOOKUP_IN_LOOP,
+  NULL_VALUED_INPUT_KEY,
+  MISSING_KEY_SUBSCRIPT,
+} from '../../../catalog/rules/ids/runtime-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const EXCEPTION =
@@ -40,14 +47,14 @@ function missingKeyDescribe(subject = ''): string {
 export const CONTAINER_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['list-used-as-set'],
+    rules: [LIST_USED_AS_SET],
     describe: (subject) =>
       `\`${subject}\` gets \`append\` and is searched with \`in\` inside a loop or a nested function, so every search scans the whole list`,
     allowed: `Keep it in a \`set()\` (\`add\`, \`in\`), or a \`dict\` used as an ordered set when the order matters (\`seen[item] = None\`, \`list(seen)\`). ${EXCEPTION}`,
   },
   {
     tool: RULES_TOOL,
-    rules: ['per-item-cache-growth'],
+    rules: [PER_ITEM_CACHE_GROWTH],
     describe: (subject) =>
       `\`${subject}\` gets one entry per item of a loop, is read back only for the same item and is never emptied, so it grows with the number of items instead of staying at the size of one (it matters when the loop is long and the cached value is large)`,
     allowed:
@@ -55,7 +62,7 @@ export const CONTAINER_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['linear-lookup-in-loop'],
+    rules: [LINEAR_LOOKUP_IN_LOOP],
     describe: (subject) =>
       `\`${lookupParts(subject).receiver}\` is scanned for one \`item${lookupParts(subject).key}\` on every pass of the loop, and it does not change in between`,
     allowed: (subject) =>
@@ -63,14 +70,14 @@ export const CONTAINER_HINTS: readonly RuleHint[] = [
   },
   {
     tool: RULES_TOOL,
-    rules: ['null-valued-input-key'],
+    rules: [NULL_VALUED_INPUT_KEY],
     describe: nullKeyDescribe,
     allowed:
       'Treat a null value like a missing key. Use `body.get("alt") or ""` only when the default is the empty value of the type (`""`, `[]`, `{}`); where `0` or `False` is a valid value, test `value if (value := body.get("n")) is not None else 0`. Replace `"k" in body` by `body.get("k") is not None`. A pydantic model or `TypedDict` that rejects null states it once.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['missing-key-subscript'],
+    rules: [MISSING_KEY_SUBSCRIPT],
     describe: missingKeyDescribe,
     allowed:
       'Read it with `.get(key)` and handle the missing case: `plan = request.session.get(KEY)`, then `if plan is None: return redirect(...)`; for a coordinator, `device = self.coordinator.data.get(self._device_id)` and `return device.temperature if device is not None else None`. A `key in mapping` test before the read or a `try` that catches `KeyError` also fits; a pydantic model or `TypedDict` states the keys once.',

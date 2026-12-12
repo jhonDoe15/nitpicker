@@ -1,0 +1,1 @@
+const rule = css`color: #fff;`;

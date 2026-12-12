@@ -1,0 +1,1 @@
+let money: Intl.NumberFormat | undefined; export function show(value: number) { if (!money) { money = new Intl.NumberFormat("en-US"); } return money.format(value); }

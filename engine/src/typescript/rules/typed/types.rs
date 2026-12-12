@@ -74,7 +74,7 @@ impl Types {
 
     pub(crate) fn answered<T: Default>(&mut self, answer: Result<T, String>) -> T {
         answer.unwrap_or_else(|error| {
-            if std::env::var_os("NITPICKER_ENGINE_TRACE").is_some() {
+            if crate::engine::settings::debugging("trace") {
                 eprintln!("{}: {}", self.file, error.lines().next().unwrap_or_default());
             }
             self.refused.get_or_insert(error);
@@ -107,7 +107,7 @@ impl Types {
         if let Some(known) = self.apparent.get(&kind.id) {
             return known.clone();
         }
-        let found: Result<Option<Type>, String> = self.session.ask("getApparentType", json!({ "type": kind.id }));
+        let found: Result<Option<Type>, String> = self.session.ask("getApparentType", json!({ "objectId": kind.id }));
         let found = self.answered(found).map(Rc::new);
         if self.refused.is_none() {
             self.apparent.insert(kind.id, found.clone());
@@ -151,7 +151,7 @@ impl Types {
     }
 
     pub fn non_nullable(&mut self, kind: &Type) -> Option<Type> {
-        self.about("getNonNullableType", kind.id, json!({ "type": kind.id }))
+        self.about("getNonNullableType", kind.id, json!({ "objectId": kind.id }))
     }
 
     pub fn base_constraint(&mut self, kind: &Type) -> Option<Type> {

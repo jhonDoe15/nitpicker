@@ -1,0 +1,1 @@
+function ok(table, c) { if (c > table.length || !table[c]) { return false; } return true; }

@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; export function run(source, mode) { return ts.createSourceFile('x.ts', source, mode); }

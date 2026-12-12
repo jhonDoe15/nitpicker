@@ -9,7 +9,7 @@ fn messages(source: &str) -> Vec<String> {
     std::fs::write(dir.join("H.java"), source).expect("write source");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
-        .env("NP_SB_LOW", "1")
+        .arg("--spotbugs-low-priority")
         .arg(&dir)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)

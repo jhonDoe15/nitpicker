@@ -1,0 +1,5 @@
+id: unknown-kind
+language: typescript
+message: m
+match:
+  kind: CallExpresion

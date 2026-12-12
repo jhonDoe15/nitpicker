@@ -1,0 +1,1 @@
+const classes = 'bg-primary text-white hover:bg-gray-100';

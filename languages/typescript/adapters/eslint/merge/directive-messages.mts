@@ -1,4 +1,5 @@
 import type { Finding } from '../../../../../shared/values/findings.mts';
+import { textOf } from '../../../../../shared/values/readers.mts';
 
 export function unusedRuleIds(message: string): string[] {
   const description =
@@ -7,7 +8,7 @@ export function unusedRuleIds(message: string): string[] {
     )?.[1];
   return description === undefined
     ? []
-    : [...description.matchAll(/'([^']+)'/gu)].flatMap(([, rule]) => rule ?? []);
+    : [...description.matchAll(/'([^']+)'/gu)].map(([, rule]) => textOf(rule));
 }
 
 export function unusedDirectiveMessage(rules: readonly string[]): string {
@@ -15,7 +16,7 @@ export function unusedDirectiveMessage(rules: readonly string[]): string {
   const description =
     quoted.length <= 2
       ? quoted.join(' or ')
-      : `${quoted.slice(0, -1).join(', ')}, or ${quoted.at(-1) ?? ''}`;
+      : `${quoted.slice(0, -1).join(', ')}, or ${textOf(quoted.at(-1))}`;
   return `Unused eslint-disable directive (no problems were reported from ${description}).`;
 }
 

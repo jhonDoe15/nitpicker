@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } interface Node { children: Node[] } const visited: Node[] = []; export function walk(node: Node) { if (visited.includes(node)) return; visited.push(node); node.children.forEach(walk); }

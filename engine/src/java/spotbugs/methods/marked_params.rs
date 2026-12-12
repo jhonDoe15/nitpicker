@@ -67,7 +67,7 @@ fn mark(context: &Context, own: &str, declaration: Node, parameter: Node, at: us
 
 /// The line SpotBugs gives a method as a whole: the first one of its code, which for a body that opens with `try`
 /// is the first statement inside it; a constructor without an explicit constructor call has the line of its name.
-fn first_line<'a>(declaration: Node<'a>, body: Node<'a>) -> Option<Node<'a>> {
+pub(super) fn first_line<'a>(declaration: Node<'a>, body: Node<'a>) -> Option<Node<'a>> {
     let first = first_statement(body)?;
     // A constructor that does not start with `this(...)` or `super(...)` begins with the implicit call to `super()`,
     // on the line of its name.

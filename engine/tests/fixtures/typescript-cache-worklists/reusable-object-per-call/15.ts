@@ -1,0 +1,1 @@
+import { useMemo } from "react"; export function Price({ value }: { value: number }) { const money = useMemo(() => new Intl.NumberFormat("en-US"), []); return money.format(value); }

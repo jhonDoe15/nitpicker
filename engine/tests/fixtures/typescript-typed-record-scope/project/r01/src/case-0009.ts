@@ -1,0 +1,2 @@
+import { messageRepository, noteRepository, prisma, doesUserHaveAccess, checkPermission, load, Command, Repo, taskRepository, fileRepository, ticketRepository, UpdateTicketDto, Payload, Param, Body, Query, Cron, Controller, Internal } from './store';
+export async function f(c: Command) { await doesUserHaveAccess(c.subscriberId, c.notificationId); return messageRepository.findOne({ _id: c.notificationId }); }

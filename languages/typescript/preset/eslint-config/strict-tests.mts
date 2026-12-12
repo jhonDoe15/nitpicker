@@ -26,11 +26,9 @@ export const strictTestRules: Linter.RulesRecord = {
   'nitpicker/test-tsconfig-pins-lib-and-types': 'error',
 };
 
-const testRestrictedSyntax = [
-  ...typeAssertionSelectors,
-  ...testControlFlowSelectors,
-  ...testHonestySelectors,
-];
+function testRestrictedSyntax(): { selector: string; message: string }[] {
+  return [...typeAssertionSelectors(), ...testControlFlowSelectors(), ...testHonestySelectors];
+}
 
 export const strictTestHelperRules: Linter.RulesRecord = {
   'nitpicker/no-process-globals-outside-main-guard': 'error',
@@ -56,7 +54,7 @@ export function strictTestConfigFor(
       plugins: { nitpicker: nitpickerRules },
       rules: {
         ...strictTestRules,
-        'no-restricted-syntax': ['error', ...testRestrictedSyntax],
+        'no-restricted-syntax': ['error', ...testRestrictedSyntax()],
         ...promiseChainRule,
       },
     },
@@ -75,7 +73,9 @@ export function strictTestConfigFor(
   ];
 }
 
-export const strictTestsConfig = [
-  { languageOptions: { parser: tseslint.parser } },
-  ...strictTestConfigFor(defaultResolvedLayout),
-];
+export function strictTestsConfig(): Linter.Config[] {
+  return [
+    { languageOptions: { parser: tseslint.parser } },
+    ...strictTestConfigFor(defaultResolvedLayout),
+  ];
+}

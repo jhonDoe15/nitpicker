@@ -29,13 +29,30 @@ const SAMPLE_FILES = [
   'test/orders.test.ts',
 ];
 
+const LINTERS = new Map<string, ESLint>();
+
+function linterOf(analyzer: string): ESLint {
+  const known = LINTERS.get(analyzer);
+  if (known !== undefined) {
+    return known;
+  }
+  const eslint = new ESLint({ cwd: packageRoot, overrideConfigFile: policyConfigFile(analyzer) });
+  LINTERS.set(analyzer, eslint);
+  return eslint;
+}
+
+beforeAll(async () => {
+  await Promise.all(
+    [...ANALYZER_CONFIGS.keys()].map((analyzer) =>
+      linterOf(analyzer).calculateConfigForFile(path.join(packageRoot, FIRST_SAMPLE)),
+    ),
+  );
+});
+
 async function errorRulesByAnalyzer(file: string) {
   const byRule = new Map<string, string[]>();
   for (const analyzer of ANALYZER_CONFIGS.keys()) {
-    const eslint = new ESLint({
-      cwd: packageRoot,
-      overrideConfigFile: policyConfigFile(analyzer),
-    });
+    const eslint = linterOf(analyzer);
     const calculated: unknown = await eslint.calculateConfigForFile(path.join(packageRoot, file));
     for (const [rule, setting] of Object.entries(fieldsOf(fieldOf(calculated, 'rules')))) {
       const severity = Array.isArray(setting) ? listOf(setting)[0] : setting;
@@ -79,9 +96,7 @@ async function lintSettings(carried: string): Promise<unknown[]> {
 }
 
 function standaloneLinters(): ESLint[] {
-  return CARRIED.map(
-    (name) => new ESLint({ cwd: packageRoot, overrideConfigFile: policyConfigFile(name) }),
-  );
+  return CARRIED.map((name) => linterOf(name));
 }
 
 async function standaloneSettings(linters: readonly ESLint[], file: string) {
@@ -93,15 +108,18 @@ async function standaloneSettings(linters: readonly ESLint[], file: string) {
   return carriedSettings(rules);
 }
 
-describe('eslint-lint carrying the production policy analyzers', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
+describe('eslint-lint carrying the production policy analyzers', () => {
   let carried: unknown[];
+  let errorsOnly: unknown[];
 
   beforeAll(async () => {
     carried = await lintSettings(CARRIED.join(','));
+    errorsOnly = await lintSettings('eslint-errors');
+    vi.unstubAllEnvs();
   });
 
   it('sets their rules as they set them, file by file', async () => {
@@ -112,11 +130,10 @@ describe('eslint-lint carrying the production policy analyzers', () => {
     );
   });
 
-  it('carries only the analyzers it is given', async () => {
-    const settings = await lintSettings('eslint-errors');
-
-    expect(settings[0]).toEqual([
+  it('carries only the analyzers it is given', () => {
+    expect(errorsOnly[0]).toEqual([
       ['nitpicker/no-silent-catch', [2]],
+      ['nitpicker/no-log-and-rethrow', [2]],
       ['nitpicker/no-production-console', [0]],
       ['nitpicker/structured-catch-logging', [0]],
       ['nitpicker/report-module-load-effects', [0]],
@@ -138,11 +155,7 @@ describe('ESLint analyzers do not report the same rule on the same file', () => 
   });
 
   it('pins property checking in the effective preset', async () => {
-    const eslint = new ESLint({
-      cwd: packageRoot,
-      overrideConfigFile: policyConfigFile('eslint-lint'),
-    });
-    const calculated: unknown = await eslint.calculateConfigForFile(
+    const calculated: unknown = await linterOf('eslint-lint').calculateConfigForFile(
       path.join(packageRoot, FIRST_SAMPLE),
     );
     expect(fieldOf(fieldOf(calculated, 'rules'), 'nitpicker/require-atomic-updates')).toEqual([

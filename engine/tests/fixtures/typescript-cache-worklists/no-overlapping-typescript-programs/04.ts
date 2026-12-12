@@ -1,0 +1,1 @@
+import { createProgram } from 'other'; export function f(a, b) { const p = createProgram(a); const q = createProgram(b); return [p, q]; }

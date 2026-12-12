@@ -1,0 +1,1 @@
+async function f() { const text = await readFile('a.ts', 'utf8'); return [...text.matchAll(/\brequire\(/g)]; }

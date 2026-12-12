@@ -86,6 +86,9 @@ fn check_properties<'a>(context: &Context<'a, '_>, source: &'a Expression<'a>, p
 }
 
 fn check_pattern<'a>(context: &Context<'a, '_>, id: NodeId, kind: AstKind<'a>, found: &mut Vec<Found>) {
+    if !matches!(kind, AstKind::ObjectPattern(_) | AstKind::ObjectAssignmentTarget(_)) {
+        return;
+    }
     let source = match parent(context, id).kind() {
         AstKind::VariableDeclarator(declarator) => declarator.init.as_ref(),
         AstKind::AssignmentPattern(pattern) => Some(&pattern.right),

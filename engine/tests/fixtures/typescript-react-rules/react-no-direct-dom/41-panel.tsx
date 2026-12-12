@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { document.getElementsByTagName('x'); return <div />; }

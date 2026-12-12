@@ -1,0 +1,1 @@
+service.effects.catchAll(program, (error) => error._tag === "NotFound");

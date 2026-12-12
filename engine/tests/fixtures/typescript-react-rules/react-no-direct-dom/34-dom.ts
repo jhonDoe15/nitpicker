@@ -1,0 +1,1 @@
+export function readRoot() { return document.querySelector('#root'); }

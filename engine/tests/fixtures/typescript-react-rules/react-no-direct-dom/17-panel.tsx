@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const canvas = canvasRef.current; canvas.style.height = "10px"; return <div />; }

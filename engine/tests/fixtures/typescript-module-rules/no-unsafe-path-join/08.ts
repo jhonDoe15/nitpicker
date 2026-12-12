@@ -1,0 +1,1 @@
+import fs from "node:fs"; import path from "node:path"; function outer(fs, dir) { return fs.readdirSync(dir).map(name => fs.readFileSync(path.join(dir, name))); }

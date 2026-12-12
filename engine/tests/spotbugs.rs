@@ -28,7 +28,7 @@ fn found_findings(case: &Path, name: &str, key: &str) -> Vec<(Row, Vec<String>)>
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("nitpicker-engine-spotbugs-{name}-{key}-{}-{run}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(case)
         .args(["--rules", "_SpotBugs", "--out"])
         .arg(&out)
@@ -69,7 +69,7 @@ fn patterns_report_what_spotbugs_reports() {
     let missed: Vec<&Row> = expected.difference(&found).collect();
     let extra: Vec<&Row> = found.difference(&expected).collect();
     assert!(missed.is_empty() && extra.is_empty(), "missed {missed:?}, extra {extra:?}");
-    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 249);
+    assert_eq!(expected.iter().map(|row| row.1.as_str()).collect::<BTreeSet<_>>().len(), 271);
 }
 
 /// SpotBugs names the variable a stored value came from; `tests/expected/spotbugs-variables.json` holds the names
@@ -116,10 +116,13 @@ fn findings_name_the_place_spotbugs_sarif_names() {
 }
 
 /// For a lock or a null dereference, SpotBugs' SARIF names a field under the class of the method that reads it;
-/// nitpicker writes it so from the method the finding lists last.
+/// nitpicker writes it so from the method the finding lists last (first for the non-virtual call, which lists the
+/// calling method first).
 fn under_method(rule: &str, place: &str, listed: &[String]) -> String {
-    let (Some(field), Some(method)) = (place.strip_prefix("member:"), listed.last()) else { return place.to_string() };
-    if !rule.starts_with("JLM_JSR166_") && rule != "NP_ALWAYS_NULL" && rule != "NP_NULL_ON_SOME_PATH" && rule != "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE" {
+    let reader = if rule == "NP_NULL_PARAM_DEREF_NONVIRTUAL" { listed.first() } else { listed.last() };
+    let (Some(field), Some(method)) = (place.strip_prefix("member:"), reader) else { return place.to_string() };
+    let null = ["NP_ALWAYS_NULL", "NP_NULL_ON_SOME_PATH", "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"].contains(&rule) || rule.starts_with("NP_NULL_PARAM_DEREF");
+    if !rule.starts_with("JLM_JSR166_") && !null {
         return place.to_string();
     }
     let signature = method.split('(').next().unwrap_or_default();
@@ -138,16 +141,35 @@ fn locks_list_the_arguments_spotbugs_sarif_lists() {
     let mut found = Vec::new();
     for name in &cases {
         let case = root.join("fixtures").join("spotbugs").join(name);
-        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| row.1.starts_with("JLM_JSR166_") || row.1 == "NP_LOAD_OF_KNOWN_NULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE" || row.1 == "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE" || row.1 == "NP_NULL_ON_SOME_PATH" || row.1 == "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE" || row.1 == "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE");
+        let listed = found_findings(&case, name, "symbol").into_iter().filter(|(row, _)| argued(&row.1));
         found.extend(listed.map(|((file, rule, line, _), listed)| (file, rule, line, listed)));
     }
     found.sort();
     assert_eq!(found, expected);
 }
 
+const ARGUED: &[&str] = &[
+    "NP_LOAD_OF_KNOWN_NULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE",
+    "RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE",
+    "NP_NULL_ON_SOME_PATH",
+    "NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE",
+    "NP_NULL_PARAM_DEREF",
+    "NP_NULL_PARAM_DEREF_NONVIRTUAL",
+    "NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS",
+    "NP_PARAMETER_MUST_BE_NONNULL_BUT_MARKED_AS_NULLABLE",
+    "NP_METHOD_PARAMETER_TIGHTENS_ANNOTATION",
+    "NP_METHOD_RETURN_RELAXING_ANNOTATION",
+];
+
+fn argued(rule: &str) -> bool {
+    rule.starts_with("JLM_JSR166_") || ARGUED.contains(&rule)
+}
+
 /// FindSecBugs reports a sink at priority 1 for a tainted value and 2 for an unknown one:
 /// `tests/expected/spotbugs-taint.json` holds file, line and priority of each path, SQL, command and LDAP injection,
-/// redirect and outgoing-request finding it made on the compiled `taint_*` fixtures.
+/// redirect, outgoing-request, servlet XSS and response-splitting finding it made on the compiled `taint_*` fixtures.
 const INJECTIONS: &[&str] = &[
     "PATH_TRAVERSAL_IN",
     "PATH_TRAVERSAL_OUT",
@@ -160,6 +182,8 @@ const INJECTIONS: &[&str] = &[
     "SCALA_COMMAND_INJECTION",
     "UNVALIDATED_REDIRECT",
     "URLCONNECTION_SSRF_FD",
+    "XSS_SERVLET",
+    "HTTP_RESPONSE_SPLITTING",
 ];
 
 #[test]

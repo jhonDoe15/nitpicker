@@ -1,0 +1,6 @@
+id: precedes-check
+language: java
+message: printed before the check
+match:
+  pattern: System.out.println();
+  precedes: { kind: IfStatement }

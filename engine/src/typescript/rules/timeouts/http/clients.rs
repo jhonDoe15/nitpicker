@@ -10,8 +10,8 @@ use std::sync::LazyLock;
 
 pub const AXIOS: &str = "axios";
 const FETCH: &str = "fetch";
-const GOT_METHODS: [&str; 7] = ["get", "post", "put", "patch", "delete", "head", "stream"];
-const HTTP_METHODS: [&str; 2] = ["request", "get"];
+pub const GOT_METHODS: [&str; 7] = ["get", "post", "put", "patch", "delete", "head", "stream"];
+pub const HTTP_METHODS: [&str; 2] = ["request", "get"];
 const CHAINED_LISTENERS: [&str; 5] = ["on", "once", "prependListener", "setHeader", "setNoDelay"];
 const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
 const TIMEOUT_KEYS: [&str; 2] = ["timeout", "signal"];
@@ -26,9 +26,9 @@ pub struct ClientScope<'c, 'a, 's> {
     fetch_modules: Bindings,
     node_fetch: Bindings,
     pub undici: Bindings,
-    axios: Bindings,
-    got: Bindings,
-    http: Bindings,
+    pub axios: Bindings,
+    pub got: Bindings,
+    pub http: Bindings,
 }
 
 /// `Found`: the client, the call as the message names it, and for axios the owner and the created instance.
@@ -92,7 +92,7 @@ fn is_global_fetch<'s>(scopes: &Scopes<'_, 's>, callee: Node<'s>) -> bool {
     target.is("Identifier") && target.name().as_deref() == Some(FETCH) && defs(scopes, target).is_empty()
 }
 
-fn is_namespace(target: Node, bindings: &Bindings) -> bool {
+pub fn is_namespace(target: Node, bindings: &Bindings) -> bool {
     target.is("Identifier") && target.name().is_some_and(|name| bindings.namespaces.contains(name.as_ref()))
 }
 
@@ -126,7 +126,7 @@ impl<'s> ClientScope<'_, '_, 's> {
         }
     }
 
-    fn fetch_client(&self, callee: Node<'s>) -> Option<&'static str> {
+    pub fn fetch_client(&self, callee: Node<'s>) -> Option<&'static str> {
         if is_global_fetch(self.scopes, callee) || is_fetch_from(self.scopes, callee, &self.undici) {
             return Some(FETCH);
         }

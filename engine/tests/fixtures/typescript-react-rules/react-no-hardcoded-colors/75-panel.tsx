@@ -1,0 +1,1 @@
+const style = { 'background-color': '#336699' };

@@ -1,0 +1,1 @@
+const a = [...xs.with(0, 1)];

@@ -1,0 +1,1 @@
+export function send(urgent: boolean) { run() && urgent; }

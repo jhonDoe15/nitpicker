@@ -1,0 +1,668 @@
+[
+ [
+  "sources.js",
+  "regexp/no-empty-group",
+  4,
+  4,
+  "Unexpected empty group.",
+  4,
+  8
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-character-class",
+  5,
+  14,
+  "Unexpected character class with one character class range. Can remove brackets and range.",
+  5,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  10,
+  46,
+  "Unexpected useless quantifier.",
+  10,
+  54
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  11,
+  12,
+  "Unexpected useless quantifier.",
+  11,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  12,
+  12,
+  "Unexpected useless quantifier.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  12,
+  12,
+  "Unexpected useless quantifier.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  13,
+  13,
+  "Unexpected useless quantifier.",
+  13,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  14,
+  15,
+  "Unexpected useless quantifier.",
+  15,
+  6
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  14,
+  4,
+  "Unexpected useless quantifier.",
+  14,
+  10
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  13,
+  "Unexpected useless quantifier.",
+  16,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  19,
+  "Unexpected useless quantifier.",
+  16,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  16,
+  28,
+  "Unexpected useless quantifier.",
+  16,
+  39
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  17,
+  13,
+  "Unexpected useless quantifier.",
+  17,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  17,
+  20,
+  "Unexpected useless quantifier.",
+  17,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  18,
+  3,
+  "Unexpected useless quantifier.",
+  18,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  18,
+  9,
+  "Unexpected useless quantifier.",
+  18,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  19,
+  2,
+  "Unexpected useless quantifier.",
+  19,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  19,
+  9,
+  "Unexpected useless quantifier.",
+  19,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  2,
+  8,
+  "Unexpected useless quantifier.",
+  2,
+  14
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  20,
+  13,
+  "Unexpected useless quantifier.",
+  20,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  20,
+  31,
+  "Unexpected useless quantifier.",
+  20,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  21,
+  13,
+  "Unexpected useless quantifier.",
+  21,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  22,
+  13,
+  "Unexpected useless quantifier.",
+  22,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  24,
+  13,
+  "Unexpected useless quantifier.",
+  24,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  27,
+  12,
+  "Unexpected useless quantifier.",
+  27,
+  31
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  28,
+  12,
+  "Unexpected useless quantifier.",
+  28,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  29,
+  12,
+  "Unexpected useless quantifier.",
+  29,
+  45
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  31,
+  12,
+  "Unexpected useless quantifier.",
+  31,
+  35
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  32,
+  12,
+  "Unexpected useless quantifier.",
+  32,
+  35
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  33,
+  12,
+  "Unexpected useless quantifier.",
+  33,
+  25
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  35,
+  20,
+  "Unexpected useless quantifier.",
+  35,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  36,
+  18,
+  "Unexpected useless quantifier.",
+  36,
+  24
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  37,
+  20,
+  "Unexpected useless quantifier.",
+  37,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  4,
+  4,
+  "Unexpected useless quantifier. The quantified element doesn't consume or assert characters.",
+  4,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  8,
+  36,
+  "Unexpected useless quantifier.",
+  8,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  9,
+  36,
+  "Unexpected useless quantifier.",
+  9,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-quantifier",
+  9,
+  55,
+  "Unexpected useless quantifier.",
+  9,
+  60
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-range",
+  5,
+  15,
+  "Unexpected unnecessary character ranges. The hyphen is unnecessary.",
+  5,
+  18
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-set-operand",
+  25,
+  33,
+  "'a' is a subset of 'a', so the result of the intersection is always going to be 'a'.",
+  25,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  10,
+  46,
+  "Unexpected quantifier '{1,1}'.",
+  10,
+  54
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  11,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  11,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  12,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  12,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  12,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  13,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  13,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  14,
+  5,
+  "Unexpected quantifier '{1,1}'.",
+  14,
+  10
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  15,
+  1,
+  "Unexpected quantifier '{1,1}'.",
+  15,
+  6
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  23,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  28
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  16,
+  34,
+  "Unexpected quantifier '{1,1}'.",
+  16,
+  39
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  17,
+  15,
+  "Unexpected quantifier '{1,1}'.",
+  17,
+  20
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  17,
+  21,
+  "Unexpected quantifier '{1,1}'.",
+  17,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  18,
+  10,
+  "Unexpected quantifier '{1,1}'.",
+  18,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  18,
+  4,
+  "Unexpected quantifier '{1,1}'.",
+  18,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  19,
+  10,
+  "Unexpected quantifier '{1,1}'.",
+  19,
+  15
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  19,
+  4,
+  "Unexpected quantifier '{1,1}'.",
+  19,
+  9
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  2,
+  9,
+  "Unexpected quantifier '{1,1}'.",
+  2,
+  14
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  20,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  20,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  20,
+  32,
+  "Unexpected quantifier '{1,1}'.",
+  20,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  21,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  21,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  22,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  22,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  24,
+  14,
+  "Unexpected quantifier '{1,1}'.",
+  24,
+  19
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  27,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  27,
+  31
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  28,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  28,
+  37
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  29,
+  39,
+  "Unexpected quantifier '{1,1}'.",
+  29,
+  44
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  31,
+  29,
+  "Unexpected quantifier '{1,1}'.",
+  31,
+  34
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  32,
+  29,
+  "Unexpected quantifier '{1,1}'.",
+  32,
+  34
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  33,
+  12,
+  "Unexpected quantifier '{1,1}'.",
+  33,
+  25
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  35,
+  21,
+  "Unexpected quantifier '{1,1}'.",
+  35,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  36,
+  19,
+  "Unexpected quantifier '{1,1}'.",
+  36,
+  24
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  37,
+  21,
+  "Unexpected quantifier '{1,1}'.",
+  37,
+  26
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  8,
+  36,
+  "Unexpected quantifier '{1,1}'.",
+  8,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  9,
+  36,
+  "Unexpected quantifier '{1,1}'.",
+  9,
+  41
+ ],
+ [
+  "sources.js",
+  "regexp/no-useless-two-nums-quantifier",
+  9,
+  55,
+  "Unexpected quantifier '{1,1}'.",
+  9,
+  60
+ ],
+ [
+  "sources.js",
+  "regexp/no-zero-quantifier",
+  7,
+  23,
+  "Unexpected zero quantifier. The quantifier and its quantified element can be removed without affecting the pattern.",
+  7,
+  27
+ ]
+]

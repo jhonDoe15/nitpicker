@@ -1,0 +1,1 @@
+function f(name, value) { if (name == null) throw new TypeError('Name is required'); }

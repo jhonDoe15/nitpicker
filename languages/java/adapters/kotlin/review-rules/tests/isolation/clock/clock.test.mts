@@ -1,6 +1,6 @@
+import { CLOCK_RULE } from '../../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { rulesOf } from '../../../test-support/sources.mts';
-import { CLOCK_RULE } from '../isolation.mts';
 
 const reads = (text: string) => rulesOf(text, CLOCK_RULE);
 

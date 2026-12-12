@@ -19,6 +19,7 @@ const STAGE_CONFIG = 'tsconfig.json';
 type ProgramRun = {
   readonly stage: string;
   readonly files: readonly string[];
+  readonly compiler: string | undefined;
   readonly environment: Environment;
   readonly timeoutMs: number | undefined;
 };

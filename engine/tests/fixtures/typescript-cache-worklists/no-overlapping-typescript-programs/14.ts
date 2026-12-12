@@ -1,0 +1,1 @@
+import { createProgram } from 'typescript'; export function f(a, b, o) { const program = createProgram(a, o); const checker = program.getTypeChecker(); const service = createProgram(b, o); return [checker.getTypeAtLocation(x), service]; }

@@ -1,0 +1,1 @@
+function copy(source: Rec) { const out: Rec = {}; for (const key of Object.keys(source)) { out[key] = source[key]; } return out; }

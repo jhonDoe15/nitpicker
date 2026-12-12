@@ -7,6 +7,7 @@ from errors.cancellation.handlers import (
     suppress_finding,
 )
 from errors.handling import is_handled
+from errors.log_and_rethrow import log_and_rethrow_findings
 from errors.logged_errors import logged_findings
 from syntax.walk import IterativeVisitor
 
@@ -69,6 +70,9 @@ class Errors(IterativeVisitor):
         optional_import = node.type is not None and is_optional_import(node)
         if is_handled(node, self.context, self.scopes[-1], optional_import):
             self.findings.extend(logged_findings(node, self.context, self.reported))
+            self.findings.extend(
+                log_and_rethrow_findings(node, self.context, self.reported)
+            )
         else:
             caught = type_text(node.type) if node.type else ""
             subject = f"except {caught}".strip()

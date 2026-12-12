@@ -1,0 +1,1 @@
+const READY = "ready"; export function start(worker) { return new Promise((resolve) => worker.once(READY, resolve)); }

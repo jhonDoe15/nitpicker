@@ -30,7 +30,7 @@ pub fn constant_of<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> Optio
 pub fn is_absent<'s>(scopes: &Scopes<'_, 's>, node: Option<Node<'s>>) -> bool {
     leaf_values(scopes, node).into_iter().all(|leaf| {
         let named = leaf.is("Identifier") && leaf.name().is_some_and(|name| name == "undefined" || name == "null");
-        let literal = leaf.is("Literal") && leaf.get("regex") == Value::Null && leaf.get("bigint") == Value::Null && matches!(leaf.get("value"), Value::Null | Value::Number(0.0) | Value::Bool(false));
+        let literal = leaf.is_null_value() || (leaf.is("Literal") && leaf.get("bigint") == Value::Null && matches!(leaf.get("value"), Value::Number(0.0) | Value::Bool(false)));
         named || literal
     })
 }

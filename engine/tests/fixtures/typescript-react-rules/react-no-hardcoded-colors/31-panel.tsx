@@ -1,0 +1,1 @@
+const text = 'order: #1234';

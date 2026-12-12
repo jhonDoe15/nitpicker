@@ -1,8 +1,7 @@
+import { VALIDATION_TARGET_RULE } from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { AnnotationEntry, KotlinFile, ParameterFact } from '../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../typed/review-finding-types.mts';
 import { CONSTRAINT_NAMES } from './constraint-names.mts';
-
-export const VALIDATION_TARGET_RULE = 'ValidationAnnotationTarget';
 
 const CONSTRAINT_PACKAGES = new Set(Object.keys(CONSTRAINT_NAMES));
 const CASCADE_PACKAGES = new Set(['jakarta.validation', 'javax.validation']);

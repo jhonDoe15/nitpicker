@@ -1,0 +1,1 @@
+const Icon = styled.svg`fill: ${size}; stroke: teal;`;

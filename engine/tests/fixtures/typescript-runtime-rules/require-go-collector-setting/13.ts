@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; export const f = (compilerPath, folder) => spawn(compilerPath, ['--api', '--cwd', folder], { stdio: 'pipe' });

@@ -1,0 +1,1 @@
+const [oldest] = Object.values(byId).sort(byDate);

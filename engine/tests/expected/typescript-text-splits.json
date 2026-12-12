@@ -1,0 +1,749 @@
+[
+ [
+  "no-host-port-colon-split/17.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  36,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  63
+ ],
+ [
+  "no-host-port-colon-split/17.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  36,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  63
+ ],
+ [
+  "no-host-port-colon-split/18.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  23,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  38
+ ],
+ [
+  "no-host-port-colon-split/19.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  40
+ ],
+ [
+  "no-host-port-colon-split/20.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  22,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  45
+ ],
+ [
+  "no-host-port-colon-split/21.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  41
+ ],
+ [
+  "no-host-port-colon-split/22.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  42
+ ],
+ [
+  "no-host-port-colon-split/23.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  49
+ ],
+ [
+  "no-host-port-colon-split/24.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  71
+ ],
+ [
+  "no-host-port-colon-split/25.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  52
+ ],
+ [
+  "no-host-port-colon-split/26.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  72
+ ],
+ [
+  "no-host-port-colon-split/27.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  59
+ ],
+ [
+  "no-host-port-colon-split/28.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  53
+ ],
+ [
+  "no-host-port-colon-split/29.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  71,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  87
+ ],
+ [
+  "no-host-port-colon-split/30.ts",
+  "nitpicker/no-host-port-colon-split",
+  1,
+  21,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  1,
+  81
+ ],
+ [
+  "no-host-port-colon-split/r-leading-comment.ts",
+  "nitpicker/no-host-port-colon-split",
+  3,
+  22,
+  "Do not cut a host and port at `:`. An IPv6 literal (`[::1]:3000`) has colons of its own, so the host becomes `[` and the port is lost or wrong. Parse it with `new URL(`http://${host}`)` and read `hostname` and `port`, or cut after the closing bracket. A value that is known not to be an IPv6 address takes an exception.",
+  3,
+  37
+ ],
+ [
+  "no-newline-only-line-split/16.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  22,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  63
+ ],
+ [
+  "no-newline-only-line-split/17.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  22,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  70
+ ],
+ [
+  "no-newline-only-line-split/18.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  22,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  66
+ ],
+ [
+  "no-newline-only-line-split/19.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  66,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  82
+ ],
+ [
+  "no-newline-only-line-split/20.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  88,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  104
+ ],
+ [
+  "no-newline-only-line-split/21.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  48,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  87
+ ],
+ [
+  "no-newline-only-line-split/22.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  71,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  89
+ ],
+ [
+  "no-newline-only-line-split/23.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  71,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  93
+ ],
+ [
+  "no-newline-only-line-split/24.ts",
+  "nitpicker/no-newline-only-line-split",
+  3,
+  22,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  3,
+  63
+ ],
+ [
+  "no-newline-only-line-split/25.ts",
+  "nitpicker/no-newline-only-line-split",
+  1,
+  39,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  1,
+  83
+ ],
+ [
+  "no-newline-only-line-split/26.ts",
+  "nitpicker/no-newline-only-line-split",
+  1,
+  60,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  1,
+  85
+ ],
+ [
+  "no-newline-only-line-split/27.ts",
+  "nitpicker/no-newline-only-line-split",
+  1,
+  70,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  1,
+  101
+ ],
+ [
+  "no-newline-only-line-split/r-leading-comment.ts",
+  "nitpicker/no-newline-only-line-split",
+  4,
+  22,
+  "Split on every line terminator: `text.split(/\\r\\n|\\r|\\n/)` (`/\\r?\\n/` when only CRLF and LF matter), or normalise the line endings once where the file is read. Splitting only on `\"\\n\"` leaves a `\\r` on every line of a CRLF file, so comparisons, regular expressions and code frames are off, and text that uses `\\r` is not split at all. Text the program generated itself is fine.",
+  4,
+  59
+ ],
+ [
+  "no-string-length-as-byte-count/13.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  48,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  88
+ ],
+ [
+  "no-string-length-as-byte-count/14.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  41,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  68
+ ],
+ [
+  "no-string-length-as-byte-count/15.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  39,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  62
+ ],
+ [
+  "no-string-length-as-byte-count/16.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  55,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  95
+ ],
+ [
+  "no-string-length-as-byte-count/17.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  19,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  46
+ ],
+ [
+  "no-string-length-as-byte-count/18.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  20,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  66
+ ],
+ [
+  "no-string-length-as-byte-count/19.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  115,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  146
+ ],
+ [
+  "no-string-length-as-byte-count/19.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  52,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  150
+ ],
+ [
+  "no-string-length-as-byte-count/20.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  1,
+  43,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  1,
+  76
+ ],
+ [
+  "no-string-length-as-byte-count/r-parenthesized-type.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  2,
+  44,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  2,
+  63
+ ],
+ [
+  "no-string-length-as-byte-count/r-parenthesized-type.ts",
+  "nitpicker/no-string-length-as-byte-count",
+  4,
+  21,
+  "`string.length` counts UTF-16 code units, not bytes, so non-ASCII text passes this byte limit or a chunk splits a multi-byte character. Measure with `Buffer.byteLength(text, \"utf8\")` and slice the encoded bytes instead of the string.",
+  4,
+  40
+ ],
+ [
+  "no-surrogate-splitting-cut/13.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  2,
+  25,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  2,
+  48
+ ],
+ [
+  "no-surrogate-splitting-cut/15.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  2,
+  27,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  2,
+  50
+ ],
+ [
+  "no-surrogate-splitting-cut/23.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  1,
+  35,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  1,
+  54
+ ],
+ [
+  "no-surrogate-splitting-cut/24.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  1,
+  38,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  1,
+  57
+ ],
+ [
+  "no-surrogate-splitting-cut/r-leading-comment.ts",
+  "nitpicker/no-surrogate-splitting-cut",
+  3,
+  40,
+  "This cuts text at a length counted in UTF-16 code units, so a cut between the two halves of a surrogate pair (an emoji, many CJK characters) leaves a lone surrogate that renders as a replacement character and fails strict UTF-8 encoding. Cut on code points (`Array.from(text).slice(0, max).join(\"\")`) or on grapheme clusters with `Intl.Segmenter`, or step back over a high surrogate before cutting. Text that is ASCII by construction (ids, hashes, base64) is fine.",
+  3,
+  58
+ ],
+ [
+  "no-truncating-pair-split/25.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  36,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  50
+ ],
+ [
+  "no-truncating-pair-split/26.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  71,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  83
+ ],
+ [
+  "no-truncating-pair-split/27.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  60,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  72
+ ],
+ [
+  "no-truncating-pair-split/28.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  32,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  50
+ ],
+ [
+  "no-truncating-pair-split/29.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  29,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  44
+ ],
+ [
+  "no-truncating-pair-split/30.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  29,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  47
+ ],
+ [
+  "no-truncating-pair-split/30.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  29,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  47
+ ],
+ [
+  "no-truncating-pair-split/31.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  29,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  56
+ ],
+ [
+  "no-truncating-pair-split/32.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  29,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  45
+ ],
+ [
+  "no-truncating-pair-split/33.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  34,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  49
+ ],
+ [
+  "no-truncating-pair-split/34.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  26,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  41
+ ],
+ [
+  "no-truncating-pair-split/35.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  32,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  47
+ ],
+ [
+  "no-truncating-pair-split/36.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  22,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  38
+ ],
+ [
+  "no-truncating-pair-split/37.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  22,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  39
+ ],
+ [
+  "no-truncating-pair-split/38.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  22,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  39
+ ],
+ [
+  "no-truncating-pair-split/39.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  46,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  61
+ ],
+ [
+  "no-truncating-pair-split/40.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  62,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  77
+ ],
+ [
+  "no-truncating-pair-split/41.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  29,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  58
+ ],
+ [
+  "no-truncating-split-limit/03.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  16,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  31
+ ],
+ [
+  "no-truncating-split-limit/04.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  16,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  34
+ ],
+ [
+  "no-truncating-split-limit/12.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  15,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  29
+ ],
+ [
+  "no-truncating-split-limit/20.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  30,
+  "This reads two parts of a split on `:`, so a value that contains `:` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\":\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\":\")` with `rest.join(\":\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  51
+ ],
+ [
+  "no-truncating-split-limit/20.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  30,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  51
+ ],
+ [
+  "no-truncating-split-limit/21.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  15,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  32
+ ],
+ [
+  "no-truncating-split-limit/21.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  15,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  32
+ ],
+ [
+  "no-truncating-split-limit/22.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  19,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  37
+ ],
+ [
+  "no-truncating-split-limit/23.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  14,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  32
+ ],
+ [
+  "no-truncating-split-limit/24.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  14,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  32
+ ],
+ [
+  "no-truncating-split-limit/25.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  15,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  33
+ ],
+ [
+  "no-truncating-split-limit/26.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  15,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  33
+ ],
+ [
+  "no-truncating-split-limit/27.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  15,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  33
+ ],
+ [
+  "no-truncating-split-limit/28.ts",
+  "nitpicker/no-truncating-pair-split",
+  1,
+  15,
+  "This reads two parts of a split on `=`, so a value that contains `=` (a URL, a message, a base64 `=`) loses everything after its second one. Cut at the first separator: `const i = text.indexOf(\"=\")` then `text.slice(0, i)` and `text.slice(i + 1)`, or `const [key, ...rest] = text.split(\"=\")` with `rest.join(\"=\")`. A limit does not help in JavaScript, `split(sep, 2)` also drops the rest. A format that cannot hold the separator twice takes an exception.",
+  1,
+  44
+ ],
+ [
+  "no-truncating-split-limit/28.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  15,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  44
+ ],
+ [
+  "no-truncating-split-limit/29.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  14,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  32
+ ],
+ [
+  "no-truncating-split-limit/30.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  17,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  35
+ ],
+ [
+  "no-truncating-split-limit/31.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  25,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  43
+ ],
+ [
+  "no-truncating-split-limit/32.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  16,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  34
+ ],
+ [
+  "no-truncating-split-limit/33.ts",
+  "nitpicker/no-truncating-split-limit",
+  1,
+  16,
+  "JavaScript `split(separator, limit)` drops the text after the last part, so a value that contains the separator is cut short. Split once at `indexOf(separator)` and `slice` both sides, or use `const [head, ...rest] = text.split(separator)` and `rest.join(separator)`.",
+  1,
+  34
+ ]
+]

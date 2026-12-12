@@ -53,7 +53,7 @@ pub fn report(out: &mut Vec<Finding>, file: &SourceFile, at: Node, rule: &str, m
         rule: rule.to_string(),
         message,
         symbol: None,
-        priority: None, arguments: None,
+        priority: None, arguments: None, end: None,
     });
 }
 
@@ -78,14 +78,9 @@ pub fn marked_nullable(file: &SourceFile, declaration: Node) -> bool {
     }
     let array = kind.is_some_and(|kind| kind.kind() == "array_type")
         || children(declaration).iter().any(|part| part.kind() == "variable_declarator" && part.child_by_field_name("dimensions").is_some());
-    let on_types = file.text.contains("import org.jspecify.annotations.Nullable;") || file.text.contains("import org.checkerframework.checker.nullness.qual.Nullable;");
+    let on_types = || file.text.contains("import org.jspecify.annotations.Nullable;") || file.text.contains("import org.checkerframework.checker.nullness.qual.Nullable;");
     let marked = annotation_names(file, declaration).iter().any(|name| nullable(name)) || children(declaration).into_iter().any(named);
-    marked && !(array && on_types)
-}
-
-/// The paths an environment variable lists, split like a class path.
-pub(crate) fn paths_of(variable: &str) -> Vec<std::path::PathBuf> {
-    std::env::var_os(variable).map(|value| std::env::split_paths(&value).filter(|path| !path.as_os_str().is_empty()).collect()).unwrap_or_default()
+    marked && !(array && on_types())
 }
 
 /// Whether `path` is one of `roots` or inside one.

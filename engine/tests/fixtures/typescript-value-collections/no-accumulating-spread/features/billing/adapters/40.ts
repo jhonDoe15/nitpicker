@@ -1,0 +1,1 @@
+xs.reduceRight(function (acc, x) { return [...acc, x]; }, [])

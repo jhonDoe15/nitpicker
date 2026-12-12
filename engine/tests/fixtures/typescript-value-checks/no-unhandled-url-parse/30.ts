@@ -1,0 +1,1 @@
+export function parse(text?: string) { if (!text || !URL.canParse(text)) { return undefined; } return new URL(text!); }

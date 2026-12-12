@@ -1,0 +1,1 @@
+export function send(a: boolean, b: boolean) { if (a && !b) { run(); } }

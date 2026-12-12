@@ -1,0 +1,1 @@
+function f(manifest, name) { const bundled = manifest.bundleDependencies; if (!Array.isArray(bundled)) { return false; } return bundled.includes(name); }

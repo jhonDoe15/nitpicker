@@ -1,0 +1,1 @@
+function f(xs, y) { const seen = []; for (const x of xs) { seen.push(x); } return seen.includes(y); }

@@ -1,11 +1,15 @@
 import { createRequire } from 'node:module';
 import { fieldOf } from './readers.mts';
 
-export function parseWithModule(name: string, text: string): unknown {
-  const parser: unknown = createRequire(import.meta.url)(name);
-  const parse = fieldOf(parser, 'parse');
-  if (typeof parse !== 'function') {
-    throw new TypeError(`${name} has no parse function`);
+export function callModule(name: string, key: string, args: readonly unknown[]): unknown {
+  const loaded: unknown = createRequire(import.meta.url)(name);
+  const exported = fieldOf(loaded, key);
+  if (typeof exported !== 'function') {
+    throw new TypeError(`${name} has no ${key} function`);
   }
-  return Reflect.apply(parse, parser, [text]);
+  return Reflect.apply(exported, loaded, args);
+}
+
+export function parseWithModule(name: string, text: string): unknown {
+  return callModule(name, 'parse', [text]);
 }

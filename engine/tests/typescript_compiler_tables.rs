@@ -20,7 +20,7 @@ const TABLES: &[(&str, &str, &str)] = &[
 fn package() -> Option<PathBuf> {
     let named = std::env::var_os("NITPICKER_TYPESCRIPT_PACKAGE").map(PathBuf::from);
     let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../node_modules/@typescript/native");
-    named.or(Some(installed)).filter(|folder| folder.join("dist/enums").is_dir())
+    named.or(Some(installed)).filter(|folder| folder.join("enums").is_dir())
 }
 
 fn constant(name: &str) -> String {
@@ -64,7 +64,7 @@ fn generate(package: &Path) -> String {
     writeln!(out, "\n/// The compiler version these numbers were read from.").unwrap();
     writeln!(out, "pub const GENERATED_FROM: &str = \"{version}\";").unwrap();
     for (file, name, module) in TABLES {
-        let text = std::fs::read_to_string(package.join("dist/enums").join(format!("{file}.enum.js"))).expect("enum file");
+        let text = std::fs::read_to_string(package.join("enums").join(format!("{file}.js"))).expect("enum file");
         let members = members(&text, name);
         assert!(!members.is_empty(), "{file} has no members");
         writeln!(out, "\npub mod {module} {{").unwrap();
@@ -94,7 +94,7 @@ fn generate(package: &Path) -> String {
 /// the order of the bits of a node's child mask.
 fn shapes(package: &Path) -> String {
     let text = std::fs::read_to_string(package.join("dist/api/node/protocol.generated.js")).expect("encoder table");
-    let kinds = std::fs::read_to_string(package.join("dist/enums/syntaxKind.enum.js")).expect("enum file");
+    let kinds = std::fs::read_to_string(package.join("enums/syntaxKind.js")).expect("enum file");
     let numbers: std::collections::HashMap<String, i64> = members(&kinds, "SyntaxKind").into_iter().collect();
     let table = text.split("export const childProperties = {").nth(1).and_then(|rest| rest.split("\n};").next()).expect("childProperties");
     let mut out = String::new();

@@ -1,0 +1,1 @@
+const last = items.filter((item) => item.paid).at(-1);

@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { GRADLE_DIRECTORY } from '../../builds/java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { runJava } from '../maven-command.mts';
 import { compiledProgram, programSources } from '../programs/helper-programs.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
+import { environmentOf } from '../../builds/cpd/cpd-engine.mts';
+import { springArchOnEngine } from '../../builds/spring-arch/spring-arch-engine.mts';
+import { jdkHome } from '../programs/jdk-home.mts';
 
 type ArchOptions = Readonly<Record<string, unknown>> & { readonly reportDir: string };
 type JavaRun = { readonly spawn: unknown; readonly timeoutMs: unknown };
@@ -21,6 +24,9 @@ const ARCHUNIT = 'archunit';
 const RULES_DIRECTORY = path.join(GRADLE_DIRECTORY, ARCHUNIT);
 const TOOL = 'Spring architecture rules';
 const ROLES_PROPERTY = 'nitpicker.spring.roles';
+const OUTPUT_DIRECTORY = 'outputDirectory';
+const TEST_OUTPUT_DIRECTORY = 'testOutputDirectory';
+const BASEDIR = 'basedir';
 
 function accepted(result: unknown): boolean {
   return fieldOf(result, 'status') === 0;
@@ -28,6 +34,32 @@ function accepted(result: unknown): boolean {
 
 function existing(entries: readonly string[]): string[] {
   return entries.filter((entry) => existsSync(entry));
+}
+
+function projectPathOf(module: unknown, classpaths: unknown): string[] {
+  return existing([
+    textOf(fieldOf(module, OUTPUT_DIRECTORY)),
+    textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY)),
+    ...textsOf(fieldOf(classpaths, 'mainCompile')),
+    ...textsOf(fieldOf(classpaths, 'testCompile')),
+  ]);
+}
+
+function ranOnEngine(options: ArchOptions, output: string): boolean {
+  const { module, classpaths, springRoles } = options;
+  const environment = environmentOf(options['environment']);
+  const basedir = textOf(fieldOf(module, BASEDIR));
+  const plan = {
+    output,
+    main: existing([textOf(fieldOf(module, OUTPUT_DIRECTORY))]),
+    unitTests: existing([textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY))]),
+    otherTests: [],
+    classpath: [...new Set(projectPathOf(module, classpaths))],
+    roles: springRoles === undefined ? undefined : path.resolve(basedir, textOf(springRoles)),
+    javaHome: jdkHome(environment),
+    timeoutMs: typeof options['timeoutMs'] === 'number' ? options['timeoutMs'] : undefined,
+  };
+  return springArchOnEngine(plan, environment);
 }
 
 function runRules({
@@ -38,21 +70,17 @@ function runRules({
   springRoles,
   ...run
 }: RuleRun): void {
-  const outputDirectory = textOf(fieldOf(module, 'outputDirectory'));
-  const testOutputDirectory = textOf(fieldOf(module, 'testOutputDirectory'));
-  const projectPath = [
-    outputDirectory,
-    testOutputDirectory,
-    ...textsOf(fieldOf(classpaths, 'mainCompile')),
-    ...textsOf(fieldOf(classpaths, 'testCompile')),
-  ];
+  const outputDirectory = textOf(fieldOf(module, OUTPUT_DIRECTORY));
+  const testOutputDirectory = textOf(fieldOf(module, TEST_OUTPUT_DIRECTORY));
   callUntyped(runJava, {
     tool: TOOL,
-    classpath: [...new Set([locations.classes, ...libraries, ...existing(projectPath)])],
+    classpath: [
+      ...new Set([locations.classes, ...libraries, ...projectPathOf(module, classpaths)]),
+    ],
     jvmArgs: springRoles === undefined ? [] : [`-D${ROLES_PROPERTY}=${textOf(springRoles)}`],
     mainClass: 'ArchRules',
     args: [locations.output, outputDirectory, testOutputDirectory],
-    cwd: fieldOf(module, 'basedir'),
+    cwd: fieldOf(module, BASEDIR),
     ...run,
     accept: accepted,
   });
@@ -66,6 +94,9 @@ export function runSpringArch(options: ArchOptions): void {
   const spawn = options['spawn'] ?? spawnSync;
   const output = path.join(options.reportDir, 'spring-arch.json');
   rmSync(output, { force: true });
+  if (ranOnEngine(options, output)) {
+    return;
+  }
   const rules = options['rules'];
   const libraries = existing(textsOf(fieldOf(tools, ARCHUNIT)));
   const classes = textOf(
@@ -77,7 +108,7 @@ export function runSpringArch(options: ArchOptions): void {
       }),
       version: `${textOf(fieldOf(pinned, ARCHUNIT))}|${textOf(fieldOf(pinned, 'asm'))}`,
       libraries,
-      cwd: fieldOf(module, 'basedir'),
+      cwd: fieldOf(module, BASEDIR),
       spawn,
       timeoutMs,
       environment: options['environment'],

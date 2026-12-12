@@ -160,18 +160,18 @@ fn folded_literals<'t>(node: Node<'t>, found: &mut Vec<Node<'t>>) -> bool {
 }
 
 pub fn orphaned_format_string(context: &Context, literal: Node) {
-    let mut parts = Vec::new();
-    if !matches!(literal.kind(), "string_literal" | "binary_expression") || !folded_literals(literal, &mut parts) {
+    if !matches!(literal.kind(), "string_literal" | "binary_expression") {
         return;
     }
-    if literal.kind() == "binary_expression" && parent(literal).is_some_and(|above| above.kind() == "binary_expression") {
+    let Some(call) = parent(literal).filter(|list| list.kind() == "argument_list").and_then(parent) else { return };
+    let mut parts = Vec::new();
+    if !folded_literals(literal, &mut parts) {
         return;
     }
     let Some(Const::Str(text)) = constant(context, literal) else { return };
     if !misses_arguments(&text) {
         return;
     }
-    let Some(call) = parent(literal).filter(|list| list.kind() == "argument_list").and_then(parent) else { return };
     if !likely_mistake(context, call) || (call.kind() != "object_creation_expression" && is_format_argument(context, literal, call)) {
         return;
     }

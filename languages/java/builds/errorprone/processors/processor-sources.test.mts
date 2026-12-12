@@ -6,12 +6,13 @@ import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers
 import { ENGINE_REPORT } from '../engine-diagnostics.mts';
 import { argumentFilesToCompile, errorProneOnEngine } from '../errorprone-engine.mts';
 import { engineFolders, engineWriting, type Started } from '../../test-support/engine-writing.mts';
+import { flagValue } from '../../test-support/engine-flags.mts';
 import {
-  auditEnvironment,
+  auditArguments,
   contextFiles,
   contextRoots,
   javaFilesIn,
-  processorEnvironment,
+  processorArguments,
   processorOutputs,
   rewrittenOf,
 } from './processor-sources.mts';
@@ -92,9 +93,9 @@ describe('source sets with annotation processors', () => {
     expect(readFileSync(`${argumentFile}.engine-sources.txt`, 'utf8')).toBe(
       `${source}\n${generated}\n`,
     );
-    const [{ environment } = { environment: {} }] = started;
-    expect(fieldOf(environment, 'NP_EP_AUDIT_CLASSES')).toBe(own);
-    expect(fieldOf(environment, 'NP_EP_CONTEXT_ROOTS')).toBe(output);
+    const [{ argumentList } = { argumentList: [] }] = started;
+    expect(flagValue(argumentList, '--errorprone-audit-classes')).toBe(own);
+    expect(flagValue(argumentList, '--errorprone-context-roots')).toBe(output);
     const report = listOf(parseJson(readFileSync(path.join(reportDir, ENGINE_REPORT), 'utf8')));
     expect(report.map((row) => fieldOf(row, 'file'))).toStrictEqual([source]);
     expect(argumentFilesToCompile([argumentFile])).toStrictEqual([]);
@@ -144,28 +145,26 @@ describe('source sets with annotation processors', () => {
       ...['-processorpath', processor, `--own-classes=${own}`, `--processor-output=${output}`],
     ];
 
-    expect(auditEnvironment(head, [source])).toStrictEqual({
-      NP_EP_AUDIT_CLASSES: own,
-      NP_EP_CONTEXT_ROOTS: output,
-    });
-    expect(auditEnvironment(['-processorpath', path.join(root, 'none')], [source])).toStrictEqual(
-      {},
-    );
+    expect(auditArguments(head, [source])).toStrictEqual([
+      ...['--errorprone-audit-classes', own],
+      ...['--errorprone-context-roots', output],
+    ]);
+    expect(auditArguments(['-processorpath', path.join(root, 'none')], [source])).toStrictEqual([]);
   });
 
   it('joins several folders with the path delimiter and leaves Lombok sets without a class audit', () => {
     const facts = { runs: true, ownClasses: ['/a', '/b'], contextRoots: ['/x', '/y'] };
 
-    expect(processorEnvironment('NP_SB', { ...facts, lombok: false })).toStrictEqual({
-      NP_SB_AUDIT_CLASSES: `/a${path.delimiter}/b`,
-      NP_SB_CONTEXT_ROOTS: `/x${path.delimiter}/y`,
-    });
-    expect(processorEnvironment('NP_SB', { ...facts, lombok: true })).toStrictEqual({
-      NP_SB_CONTEXT_ROOTS: `/x${path.delimiter}/y`,
-    });
-    expect(processorEnvironment('NP_EP', { ...facts, runs: false, lombok: false })).toStrictEqual(
-      {},
-    );
+    expect(processorArguments('spotbugs', { ...facts, lombok: false })).toStrictEqual([
+      ...['--spotbugs-audit-classes', `/a${path.delimiter}/b`],
+      ...['--spotbugs-context-roots', `/x${path.delimiter}/y`],
+    ]);
+    expect(processorArguments('spotbugs', { ...facts, lombok: true })).toStrictEqual([
+      ...['--spotbugs-context-roots', `/x${path.delimiter}/y`],
+    ]);
+    expect(
+      processorArguments('errorprone', { ...facts, runs: false, lombok: false }),
+    ).toStrictEqual([]);
   });
 
   it('lists only the Java files under a folder, sorted, and keeps the roots that hold none of the sources', () => {

@@ -1,0 +1,6 @@
+id: date-type
+language: java
+message: "new $TYPE"
+match:
+  pattern: new $TYPE()
+  type: java.util.Date

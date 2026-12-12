@@ -2,6 +2,7 @@ import { policyHash as hashOf, sortByToolAndPath as sorted } from '../reporting/
 import type { DeclaredMoves } from './moved-names/declared/move-types.mts';
 import type { TouchedCode } from './model/finding-types.mts';
 import { attachFixes } from './fixes/attach-fixes.mts';
+import { runNoteEntries } from './run-notes/run-notes.mts';
 import {
   type AnalyzerOutcome,
   type ComparisonRun,
@@ -119,7 +120,7 @@ export function combineAnalyzerReports(context: CombineRequest): DiffReport {
   const report = buildReport({
     ...context,
     outcomes: labeled.outcomes,
-    notes: notes.findings,
+    notes: [...notes.findings, ...runNoteEntries(headRun.reports, 'head')],
     toolErrors,
     metadata: mergeMetadata(baseRun.metadata, headRun.metadata),
     hidden: labeled.hidden,

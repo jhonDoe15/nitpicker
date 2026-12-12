@@ -1,0 +1,1 @@
+logger.info(`output: ${output.slice(0, 500)}`);

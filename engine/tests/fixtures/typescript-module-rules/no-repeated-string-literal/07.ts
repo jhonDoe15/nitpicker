@@ -1,0 +1,1 @@
+const a = { "nitpicker/first-rule": "always" }; const b = { "nitpicker/second-rule": "always" }; const c = { "no-third-rule": "always" };

@@ -17,7 +17,13 @@ export type EngineFileFacts = {
 
 type ImportedName = { readonly specifier: string; readonly name: string };
 
-const parseFacts: (text: string) => EngineFileFacts = JSON.parse;
+type EngineLine = EngineFileFacts | { readonly path?: undefined };
+
+const parseLine: (text: string) => EngineLine = JSON.parse;
+
+function isFileFacts(line: EngineLine): line is EngineFileFacts {
+  return typeof line.path === 'string';
+}
 
 function importedNames(imports: readonly ImportFact[]): Map<string, ImportedName> {
   const imported = new Map<string, ImportedName>();
@@ -85,7 +91,10 @@ export function engineReuseFacts(
   const listed = files.filter((file) => isListable(file));
   return engineOutput('typescript-reuse', { files: listed, environment }, (out) => {
     const facts = new Map<string, EngineFileFacts>();
-    for (const fact of readEngineLinesSync(out, parseFacts)) {
+    for (const fact of readEngineLinesSync(out, parseLine)) {
+      if (!isFileFacts(fact)) {
+        continue;
+      }
       if (fact.definitions.some(({ tokens }) => !Array.isArray(tokens))) {
         throw new TypeError('the engine is older than this nitpicker: definitions have no tokens');
       }

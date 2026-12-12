@@ -1,0 +1,1 @@
+const Promise = { race: () => 1 }; export const run = () => Promise.race([sendPayment(), setTimeout(() => 1, 10)]);

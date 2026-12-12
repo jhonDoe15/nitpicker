@@ -29,6 +29,7 @@ import { enclosingPlan, requestsProjects, singleMode } from './single-mode.mts';
 import { clearReports, extrasOf, type RunContext } from './execution/project-rows.mts';
 import { runRowsWithSharedBase } from './execution/shared-base.mts';
 import type { ExitCode } from '../../cli-context.mts';
+import { withLanguages } from '../../languages/language-table.mts';
 import type {
   Inspection,
   MonorepoCli,
@@ -111,6 +112,11 @@ function finisher(planned: Planned, prepared: Prepared, run: Finished): Finish {
 }
 
 function execute(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
+  const presets = planned.plan.projects.map(({ preset }) => preset);
+  return withLanguages(presets, () => executeLoaded(planned, cli, runProject));
+}
+
+function executeLoaded(planned: Planned, cli: MonorepoCli, runProject: RunProject): ExitCode {
   const { plan } = planned;
   const startedAt = Date.now();
   const prepared = prepare(plan, cli);

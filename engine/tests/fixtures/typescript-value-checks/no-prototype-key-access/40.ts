@@ -1,0 +1,1 @@
+const signatures = { a: 1 } as Record<string, number>; function find(name: unknown) { return (name as string) in signatures; }

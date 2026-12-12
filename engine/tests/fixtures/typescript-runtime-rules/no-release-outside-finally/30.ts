@@ -1,0 +1,1 @@
+const run = async (pool) => { const client = await pool.connect() as Client; await work(); client?.release(); }

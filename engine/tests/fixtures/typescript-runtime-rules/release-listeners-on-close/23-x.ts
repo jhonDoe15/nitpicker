@@ -1,0 +1,1 @@
+function createClient() { let timer; function start() { timer = setTimeout(() => {}, 10); } function stop() { clearTimeout(timer); } return { start, stop }; }

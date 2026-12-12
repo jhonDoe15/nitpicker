@@ -14,7 +14,7 @@ import {
   type JsdocOptions,
   type JsdocProblem,
 } from '../typed/jsdoc-views.mts';
-import { readHeadPolicy } from '../typed/policy-views.mts';
+import { perPolicy } from '../typed/policy-views.mts';
 import type { LibraryChoices } from '../typed/policy-views.mts';
 import type { SourceCode } from '../typed/node-views.mts';
 
@@ -67,7 +67,7 @@ const REMOVABLE = new Set([
   'eslintSuppression',
   'coverageSuppression',
 ]);
-const validationName = validationBehavior(readHeadPolicy().libraries).name;
+const validationName = perPolicy((policy) => validationBehavior(policy.libraries).name);
 const TOOL_DIRECTIVES = [
   'eslint\\b',
   'prettier-ignore',
@@ -178,9 +178,9 @@ export const rule: TSESLint.RuleModule<MessageIds, JsdocOptions> = {
         'JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.',
       jsdocUnsupportedTag: `Remove the JSDoc tag @{{tag}}: JSDoc holds types only (@param, @returns, @type, @typedef, @template, @import).`,
       jsdocMalformed: 'Write the JSDoc tag as `{{usage}}`.',
-      jsdocAnyType: `Do not use \`any\`, \`*\` or a bare \`?\` in a JSDoc type. Use \`unknown\` and parse it into a specific type at the boundary with ${validationName}, or write the specific type.`,
+      jsdocAnyType: `Do not use \`any\`, \`*\` or a bare \`?\` in a JSDoc type. Use \`unknown\` and parse it into a specific type at the boundary with {{validation}}, or write the specific type.`,
       jsdocNullType: `Use \`undefined\` for an absent value; \`null\` and the \`?T\` and \`T?\` forms are not allowed in a JSDoc type. Type it as optional with \`undefined\`.`,
-      jsdocCast: `Do not assert with a JSDoc cast (\`/** @type {T} */ (value)\`). Narrow the value (a discriminated union check or a ${validationName} parse) or give it the correct type at its source. \`/** @type {const} */\` is allowed.`,
+      jsdocCast: `Do not assert with a JSDoc cast (\`/** @type {T} */ (value)\`). Narrow the value (a discriminated union check or a {{validation}} parse) or give it the correct type at its source. \`/** @type {const} */\` is allowed.`,
       restatingDocComment:
         'This doc comment only restates {{name}}. Delete it, or say what the name cannot: a unit, a limit, an edge case or why.',
       longDocComment:
@@ -205,7 +205,16 @@ export const rule: TSESLint.RuleModule<MessageIds, JsdocOptions> = {
             const plan = REMOVABLE.has(report.messageId)
               ? commentRemoval(context.sourceCode, comment)
               : undefined;
-            context.report(fixable({ loc: comment.loc, ...report }, plan));
+            context.report(
+              fixable(
+                {
+                  loc: comment.loc,
+                  ...report,
+                  data: { validation: validationName(), ...report.data },
+                },
+                plan,
+              ),
+            );
           }
         }
       },

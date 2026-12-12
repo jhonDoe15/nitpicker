@@ -1,6 +1,6 @@
+import { SHARED_STATE_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import { flagsFor, rulesOf } from '../../test-support/sources.mts';
-import { SHARED_STATE_RULE } from './shared-state.mts';
 
 function shared(text: string, flags?: unknown): string[] {
   return rulesOf(text, SHARED_STATE_RULE, flags);

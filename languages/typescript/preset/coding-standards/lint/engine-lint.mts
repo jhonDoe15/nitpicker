@@ -10,6 +10,7 @@ import {
   fallbackLines,
   readEngineFindings,
   type Trace,
+  traceArguments,
   traceLines,
 } from '../../../../../shared/engine/engine-rows.mts';
 import { runEngine } from '../../../../../shared/engine/engine-run.mts';
@@ -145,7 +146,9 @@ async function runPlanned(
     const out = path.join(directory, 'findings.json');
     const rules = [...chosen].map(engineRuleName).sort().join(',');
     const run = await runEngine(
-      ['typescript-lint', '--files', list, '--rules', rules, '--out', out],
+      ['typescript-lint', '--files', list, '--rules', rules, '--out', out].concat(
+        traceArguments(request.environment),
+      ),
       { binary, cwd: request.root },
     );
     return run.status === 0 ? lintedFrom(out, plans, request.trace) : undefined;

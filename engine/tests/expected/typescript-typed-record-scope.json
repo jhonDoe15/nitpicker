@@ -1,0 +1,416 @@
+[
+ [
+  "r01/src/case-0017.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  125
+ ],
+ [
+  "r01/src/case-0018.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_environmentId`, `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  107
+ ],
+ [
+  "r01/src/case-0019.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  57,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  117
+ ],
+ [
+  "r01/src/case-0020.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  94,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  137
+ ],
+ [
+  "r01/src/case-0021.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  79,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  139
+ ],
+ [
+  "r01/src/case-0022.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  103,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  224
+ ],
+ [
+  "r01/src/case-0023.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  83,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  153
+ ],
+ [
+  "r01/src/case-0024.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  50,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  96
+ ],
+ [
+  "r01/src/case-0026.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  48,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  93
+ ],
+ [
+  "r01/src/case-0027.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  48,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  88
+ ],
+ [
+  "r01/src/case-0028.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  50,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  94
+ ],
+ [
+  "r01/src/case-0029.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  57,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  89
+ ],
+ [
+  "r01/src/case-0030.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  59,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  97
+ ],
+ [
+  "r01/src/case-0031.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  49,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  97
+ ],
+ [
+  "r01/src/case-0033.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  39,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  83
+ ],
+ [
+  "r01/src/case-0034.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  39,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  93
+ ],
+ [
+  "r01/src/case-0035.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  45,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  87
+ ],
+ [
+  "r01/src/case-0036.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  50,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  106
+ ],
+ [
+  "r01/src/case-0039.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `taskRepository` takes `uuid` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  85
+ ],
+ [
+  "r01/src/case-0041.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `taskRepository` takes `task_id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  86
+ ],
+ [
+  "r01/src/case-0042.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `taskRepository` takes `taskId` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  96
+ ],
+ [
+  "r01/src/case-0044.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  87,
+  "This query on `taskRepository` takes `taskId` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  124
+ ],
+ [
+  "r01/src/case-0045.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  64,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  91
+ ],
+ [
+  "r01/src/case-0047.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  45,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  83
+ ],
+ [
+  "r01/src/case-0048.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  48,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  81
+ ],
+ [
+  "r01/src/case-0050.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  45,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  84
+ ],
+ [
+  "r01/src/case-0052.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  54,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  93
+ ],
+ [
+  "r01/src/case-0058.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  51,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  90
+ ],
+ [
+  "r01/src/case-0059.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  36,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  75
+ ],
+ [
+  "r01/src/case-0060.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  39,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  78
+ ],
+ [
+  "r01/src/case-0064.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  101
+ ],
+ [
+  "r01/src/case-0069.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `taskRepository` takes `id` from the request but its filter has no `ORG_ID`, which 84% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  82
+ ],
+ [
+  "r01/src/case-0075.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  99
+ ],
+ [
+  "r01/src/case-0076.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  42,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  107
+ ],
+ [
+  "r01/src/case-0077.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  38,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  100
+ ],
+ [
+  "r01/src/case-0078.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  38,
+  "This query on `booking` takes `id` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  101
+ ],
+ [
+  "r01/src/case-0080.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  38,
+  "This query on `team` takes `id` from the request but its filter has no `teamId`, which 88% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  86
+ ],
+ [
+  "r01/src/case-0082.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `booking` takes `bookingId` from the request but its filter has no `userId`, which 79% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  108
+ ],
+ [
+  "r01/src/case-0088.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  84
+ ],
+ [
+  "r01/src/case-0089.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  59,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  103
+ ],
+ [
+  "r01/src/case-0090.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  54,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  98
+ ],
+ [
+  "r01/src/case-0093.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  68,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  112
+ ],
+ [
+  "r01/src/case-0094.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  122
+ ],
+ [
+  "r01/src/case-0097.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `ticketRepository` takes `id` from the request but its filter has no `tenantId`, which 81% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  84
+ ],
+ [
+  "r01/src/case-0903.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  50,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_environmentId`, `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  105
+ ],
+ [
+  "r01/src/tests/case-0904.ts",
+  "nitpicker/no-unscoped-record-access",
+  2,
+  40,
+  "This query on `messageRepository` takes `_id` from the request but its filter has no `_environmentId`, `_subscriberId`, which 75% of the project's queries on it carry, so a caller who knows or guesses an id reaches another owner's record. Add the field from the authenticated caller to the filter, or check the record's owner or the caller's access before using it. An exception fits admin and internal code that reads across owners on purpose.",
+  2,
+  95
+ ]
+]

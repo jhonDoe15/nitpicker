@@ -1,0 +1,1 @@
+export function read(socket) { return new Promise((resolve, reject) => { socket.on("timeout", () => socket.destroy()); socket.on("end", resolve); socket.on("error", reject); }); }

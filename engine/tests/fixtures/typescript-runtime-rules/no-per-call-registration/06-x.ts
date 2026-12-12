@@ -1,0 +1,1 @@
+class Client { activate() { this._register(this.input.onDidFocus(() => {})); } }

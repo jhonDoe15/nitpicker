@@ -1,0 +1,1 @@
+export function f(identifier: string) { return identifier.length > MAX_IDENTIFIER_BYTES; }

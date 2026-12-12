@@ -8,6 +8,9 @@ import {
 import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts';
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const maven = process.env['NITPICKER_MAVEN'];
 const CALC = 'src/main/kotlin/demo/Calc.kt';

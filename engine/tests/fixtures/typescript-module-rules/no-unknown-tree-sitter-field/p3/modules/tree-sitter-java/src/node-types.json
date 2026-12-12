@@ -1,0 +1,1 @@
+[{"type":"instanceof_expression","named":true,"fields":{"left":{},"name":{},"right":{}}},{"type":"type_pattern","named":true},{"type":"method_declaration","named":true,"fields":{"name":{},"parameters":{}}}]

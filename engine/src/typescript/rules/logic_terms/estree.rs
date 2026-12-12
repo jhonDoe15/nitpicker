@@ -39,7 +39,7 @@ fn is_composite(node: Node) -> bool {
     COMPOSITES.contains(&node.kind()) && is_modeled(node)
 }
 
-fn parts<'v>(node: Node<'v>) -> Vec<Node<'v>> {
+pub fn parts<'v>(node: Node<'v>) -> Vec<Node<'v>> {
     if is_transparent(node) {
         return node.node("expression").into_iter().collect();
     }
@@ -149,7 +149,16 @@ fn leaf(node: Node, source: &str) -> Term {
 }
 
 fn as_block(statement: Term) -> Term {
-    if statement.kind == "block" { statement } else { Term::new("block", None, vec![statement]) }
+    if statement.kind == "block" {
+        return statement;
+    }
+    let range = statement.range;
+    Term::new("block", None, vec![statement]).placed(range)
+}
+
+/// `isTermPart`: a node that `to_term` reads as an operator over its parts, or a type wrapper it looks through.
+pub fn is_term_part(node: Node) -> bool {
+    is_transparent(node) || is_composite(node)
 }
 
 fn composite(node: Node, children: Vec<Term>) -> Term {
@@ -182,10 +191,26 @@ pub fn text_of<'s>(source: &'s str, node: Node) -> &'s str {
     source.get(node.start() as usize..node.end() as usize).unwrap_or_default()
 }
 
+/// The term of one node without its parts: an operator, or a leaf. A transparent wrapper with no expression is opaque.
+pub fn shape(node: Node, source: &str) -> Term {
+    if is_transparent(node) {
+        return opaque(node, text_of(source, node));
+    }
+    if is_composite(node) { composite(node, Vec::new()) } else { leaf(node, source) }
+}
+
 pub fn to_term(node: Node, source: &str) -> Term {
-    let children: Vec<Term> = parts(node).into_iter().map(|part| to_term(part, source)).collect();
+    to_typed_term(node, source, &|_| false)
+}
+
+/// `toTerm` with `isBoolean`: a node the test accepts is marked as holding a boolean.
+pub fn to_typed_term(node: Node, source: &str, is_boolean: &dyn Fn(Node) -> bool) -> Term {
+    let children: Vec<Term> = parts(node).into_iter().map(|part| to_typed_term(part, source, is_boolean)).collect();
     if is_transparent(node) {
         return children.into_iter().next().unwrap_or_else(|| opaque(node, text_of(source, node)));
     }
-    if is_composite(node) { composite(node, children) } else { leaf(node, source) }
+    let shape = if is_composite(node) { composite(node, children) } else { leaf(node, source) };
+    let mut placed = shape.placed(Some((node.start(), node.end())));
+    placed.boolean = is_boolean(node);
+    placed
 }

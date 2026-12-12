@@ -1,0 +1,1 @@
+const cache = { a: { b: 1 } }; export function clear() { delete cache.a.b; }

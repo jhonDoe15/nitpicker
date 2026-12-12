@@ -38,7 +38,7 @@ pub fn immutable_annotation_checker(context: &Context, node: Node) {
     if info.flags & flag::ANNOTATION != 0 || !index.is_subtype(&name, ANNOTATION) || generated_by_ignored(context, node) {
         return;
     }
-    let reporter = Reporter { check: "ImmutableAnnotationChecker", names: &["ImmutableAnnotationChecker", "Immutable"], describe: &|why| format!("annotations should be immutable: {why}") };
+    let reporter = Reporter { check: "ImmutableAnnotationChecker", names: &["ImmutableAnnotationChecker", "Immutable"], describe: &|why| format!("annotations should be immutable: {why}"), unsure: false };
     if super::safety::annotated(context, &name) && !reporter.quiet(context, node) {
         report_annotated(context, &reporter, node, ANNOTATED);
     }

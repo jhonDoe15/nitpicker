@@ -1,0 +1,1 @@
+function f(x) { switch (k) { case 1: if (x == null) { log("none"); } use(x.name); } }

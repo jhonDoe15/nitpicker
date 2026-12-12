@@ -1,0 +1,1 @@
+const label = Match.value(status).pipe(Match.when("a", () => "A"), Match.orElse(() => "B"));

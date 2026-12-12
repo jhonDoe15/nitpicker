@@ -1,0 +1,1 @@
+const style = { color: 'hsl(var(--hue) 50% 50%)' };

@@ -138,6 +138,10 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
 ruleTester.run('integration-test-uses-approved-harness', integrationTestUsesApprovedHarness, {
   valid: [
     {
+      filename: '/repo/src/main/feature.test.ts',
+      code: "import { describe } from 'vitest'; describe('feature', () => {});",
+    },
+    {
       filename: '/repo/tests/integration/application.test.ts',
       code: "import { startApp as boot } from '../fixtures/app.js'; boot();",
     },

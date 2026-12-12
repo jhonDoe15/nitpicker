@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { detectConventions } from '../../../../shared/conventions/detect.mts';
-import { JAVA_ASSERTION_HELPERS, JAVA_CONVENTIONS } from '../java-conventions.mts';
-import { KOTLIN_CONVENTIONS } from '../kotlin-conventions.mts';
+import { JAVA_ASSERTION_HELPERS } from '../../catalog/conventions/java-conventions.mts';
+import {
+  MEASURED_JAVA_CONVENTIONS,
+  MEASURED_KOTLIN_CONVENTIONS,
+} from '../measured-conventions.mts';
 import type { ConventionDefinition } from '../../../../shared/values/config-types.mts';
 import { defined } from '../../builds/test-support/defined.mts';
-import { MIN_FILES, nitpickerAssertionNames } from './assertion-helpers.mts';
+import { MIN_FILES } from '../../catalog/conventions/convention-files.mts';
+import { nitpickerAssertionNames } from './assertion-helpers.mts';
 
 type Files = Record<string, string>;
 
@@ -22,11 +26,11 @@ function helpersIn(
 }
 
 function javaHelpers(files: Files): unknown {
-  return helpersIn(files, JAVA_CONVENTIONS, JAVA_ASSERTION_HELPERS);
+  return helpersIn(files, MEASURED_JAVA_CONVENTIONS, JAVA_ASSERTION_HELPERS);
 }
 
 function kotlinHelpers(files: Files): unknown {
-  return helpersIn(files, KOTLIN_CONVENTIONS, 'kotlin.assertionHelpers');
+  return helpersIn(files, MEASURED_KOTLIN_CONVENTIONS, 'kotlin.assertionHelpers');
 }
 
 function javaTest(call: string, annotation = '@Test'): string {

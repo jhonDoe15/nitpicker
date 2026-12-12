@@ -1,8 +1,12 @@
+import {
+  REVIEW_TOOL,
+  SINGULAR_PLURAL_RULE,
+} from '../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { ClassFact, ParameterFact, PropertyFact } from '../test-support/facts.mts';
 import { routeOf, run, summary } from '../test-support/facts.mts';
 import { file, fn, klass, parameter, property } from '../test-support/loose-facts.mts';
-import { SINGULAR_PLURAL_RULE, singularPluralFindings } from './member-names.mts';
+import { singularPluralFindings } from './member-names.mts';
 
 const member = (name: string, type: string, overrides = {}) =>
   parameter(name, type, { property: 'val', ...overrides });
@@ -18,7 +22,7 @@ describe('singular and plural members in Kotlin', () => {
     ]);
 
     expect(summary(findings)).toEqual([`${SINGULAR_PLURAL_RULE} Query.tags 7`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(routeOf(findings[0]?.message ?? '')).toBe(
       'If this is intended, add {"rule":"pmd/SingularAndPluralMember","paths":["src/main/kotlin/demo/Sample.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );

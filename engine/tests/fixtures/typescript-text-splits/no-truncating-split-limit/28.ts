@@ -1,0 +1,1 @@
+const value = (arg as string).split("=", 2)[1];

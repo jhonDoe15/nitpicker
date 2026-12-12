@@ -1,0 +1,1 @@
+export function f(z3, qs) { for (const q of qs) { switch (q.kind) { case 'sat': const solver = new z3.Solver(); solver.check(); solver.release(); break; } } }

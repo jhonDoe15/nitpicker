@@ -1,0 +1,1 @@
+const date = opts.date ?? new Date().toISOString().split("T")[0];

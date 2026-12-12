@@ -122,6 +122,10 @@ pub(super) fn closed_in_finally(context: &Context, declaration: Node, declarator
     if declaration.kind() != "local_variable_declaration" || !is_final(context, declaration, name) {
         return false;
     }
+    if let Some(method) = super::lombok_wrapping::cleanup_method(context, declaration) {
+        let kind = super::lombok_wrapping::cleanup_type(context, declaration, declarator);
+        return method == "close" && kind.is_some_and(|kind| context.resolver.index.is_subtype(&kind.erased().name(), "java.lang.AutoCloseable"));
+    }
     let Some(block) = parent(declaration).filter(|holder| holder.kind() == "block") else { return false };
     let statements = statements(block);
     let Some(index) = statements.iter().position(|statement| *statement == declaration) else { return false };

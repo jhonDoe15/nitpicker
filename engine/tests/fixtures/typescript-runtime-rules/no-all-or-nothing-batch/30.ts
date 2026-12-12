@@ -1,0 +1,1 @@
+import * as acorn from "acorn"; export async function load(files: string[]) { return Promise.all(files.map(async (file) => acorn.parse(file, { ecmaVersion: 2022 }))); }

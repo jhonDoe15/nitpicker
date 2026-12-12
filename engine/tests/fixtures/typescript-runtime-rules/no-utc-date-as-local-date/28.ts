@@ -1,0 +1,1 @@
+function Filter() { const [year, setYear] = useState(new Date().toISOString().slice(0, 4)); return null; }

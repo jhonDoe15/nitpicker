@@ -1,0 +1,24 @@
+src/app/Orders.java:12:9 custom/print-args prints "names: " + names
+src/app/Orders.java:13:9 custom/precedes-check printed before the check
+src/app/Orders.java:13:9 custom/print-args prints 
+src/app/Orders.java:14:13 custom/self-compare name is compared with itself
+src/app/Orders.java:17:25 custom/literal-right put "admin" first so a null name does not throw
+src/app/Orders.java:18:13 custom/regex-err writes to standard error
+src/app/Orders.java:27:13 custom/sleep-in-loop sleeps 100 ms in a loop
+src/app/Orders.java:32:9 custom/has-throw load throws
+src/app/Orders.java:35:38 custom/empty-catch an exception is swallowed
+src/app/Orders.java:36:11 custom/throw-in-finally A throw statement in a finally block makes the control flow hard to understand.
+src/app/Orders.java:41:9 custom/after-return unreachable
+src/app/Orders.java:49:16 custom/class-loader In J2EE, getClassLoader() might not work as expected.  Use Thread.currentThread().getContextClassLoader() instead.
+src/app/Orders.java:53:9 custom/kind-synchronized a synchronized block
+src/app/Orders.java:61:9 custom/field-from-same-name size is set from the parameter of the same name
+src/app/Orders.java:67:9 custom/log-after-finish logs size after finish()
+src/app/Orders.java:6:23 custom/mutable-static counter is a public static field that is not final
+src/app/Orders.java:9:10 custom/empty-method empty has an empty body
+src/app/semantic/Semantic.java:12:23 custom/date-type new java.util.Date
+src/app/semantic/Semantic.java:14:32 custom/list-subtype a list
+src/app/semantic/Semantic.java:14:58 custom/list-subtype a list
+src/app/semantic/Semantic.java:22:18 custom/empty-method saved has an empty body
+src/app/semantic/Semantic.java:22:18 custom/transactional-private transactional private method
+src/app/semantic/Semantic.java:25:18 custom/empty-method lookAlike has an empty body
+src/app/semantic/Semantic.java:28:17 custom/empty-method open has an empty body

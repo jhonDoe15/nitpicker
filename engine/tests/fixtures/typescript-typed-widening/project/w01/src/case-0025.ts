@@ -1,0 +1,1 @@
+const config: unknown = { port: 80 };

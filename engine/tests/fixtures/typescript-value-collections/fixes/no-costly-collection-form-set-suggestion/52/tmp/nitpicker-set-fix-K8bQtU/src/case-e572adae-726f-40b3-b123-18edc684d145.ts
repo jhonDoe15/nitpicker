@@ -1,0 +1,1 @@
+export {}; interface App { c: string; ok: boolean } enum Level { Low, High } export function f(rows: App[], n: Level) { const seen: Level[] = []; for (const row of rows) { if (seen.indexOf(n) < 0) { seen.push(n); } } return seen; }

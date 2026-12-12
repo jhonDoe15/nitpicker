@@ -1,0 +1,1 @@
+const field = <input type='color' value='#336699' />;

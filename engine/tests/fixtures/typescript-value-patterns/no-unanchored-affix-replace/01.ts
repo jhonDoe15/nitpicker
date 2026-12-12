@@ -1,0 +1,1 @@
+const repo = name.replace(/\.git$/i, '');

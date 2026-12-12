@@ -1,0 +1,2 @@
+export function typeOf(call: C): string { for (const argument of call.args) { const direct = typeOf(argument); const again = typeOf(argument); if (direct !== again) return direct; } return ""; }
+type C = { args: C[] };

@@ -1,0 +1,1 @@
+import Redis from "ioredis"; const redis = new Redis(); await Promise.all(["a", "b"].map((channel) => redis.publish(channel, "x")));

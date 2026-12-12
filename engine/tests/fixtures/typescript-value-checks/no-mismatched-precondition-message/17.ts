@@ -1,0 +1,1 @@
+function useVim() { const ctx = useContext(X); if (!ctx) throw new Error('useVim must be used in a provider'); }

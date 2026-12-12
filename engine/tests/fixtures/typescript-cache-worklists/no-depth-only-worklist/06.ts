@@ -1,0 +1,1 @@
+export function reach(root) { const pending = [{ node: root, depth: 0 }]; const out = []; for (const item of pending) { if (item.depth > 3) continue; out.push(...childrenOf(item.node)); } return out; }

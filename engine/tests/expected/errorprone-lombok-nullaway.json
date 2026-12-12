@@ -1,0 +1,17 @@
+[
+["shop/Account.java", "NullAway", 9, 1],
+["shop/Account.java", "NullAway", 26, 25],
+["shop/Account.java", "NullAway", 31, 29],
+["shop/Customer.java", "NullAway", 6, 1],
+["shop/Customer.java", "NullAway", 13, 29],
+["shop/Customer.java", "NullAway", 22, 17],
+["shop/Mailer.java", "AlreadyChecked", 22, 18],
+["shop/Mailer.java", "NullAway", 7, 1],
+["shop/Mailer.java", "NullAway", 14, 38],
+["shop/Mailer.java", "NullAway", 14, 75],
+["shop/Mailer.java", "NullAway", 18, 27],
+["shop/Mailer.java", "RedundantNullCheck", 22, 18],
+["shop/Parcel.java", "NullAway", 14, 39],
+["shop/Parcel.java", "NullAway", 18, 20],
+["shop/Parcel.java", "NullAway", 18, 41]
+]

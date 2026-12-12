@@ -177,15 +177,6 @@ fn direct_write_holds(target: &Target) -> bool {
     target.patterned || target.wrappers == 0 || (target.wrappers == 1 && !target.satisfies)
 }
 
-/// Whether ESLint makes a write reference where oxc writes the name.
-pub fn is_eslint_write(identifier: Node) -> bool {
-    let target = target_of(identifier);
-    let direct = target.top.parent().is_some_and(|parent| {
-        (parent.is("AssignmentExpression") && parent.node("left") == Some(target.top)) || parent.is("UpdateExpression")
-    });
-    !direct || direct_write_holds(&target)
-}
-
 /// The `AssignmentPattern` defaults on the way from a target identifier up to the whole pattern, and that pattern.
 fn pattern_defaults(identifier: Node) -> (Vec<Node>, Node) {
     let target = target_of(identifier);

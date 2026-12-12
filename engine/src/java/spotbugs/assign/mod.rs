@@ -25,6 +25,7 @@ use crate::engine::source::{children, named_children};
 use crate::java::helpers::has_modifier;
 use crate::java::types::scope::TYPE_DECLARATIONS;
 use std::collections::HashSet;
+use std::rc::Rc;
 use tree_sitter::Node;
 use flow::Walk;
 use flow::values::State;
@@ -86,10 +87,22 @@ fn fixed(context: &Context, method: &Compiled) -> bool {
 }
 
 /// The field initializers and initializer blocks javac copies into a constructor, or into the static initializer.
-fn initializers<'a>(class: Node<'a>, wanted_static: bool) -> Vec<Node<'a>> {
-    let Some(body) = class_body(class) else { return Vec::new() };
-    let members = place::members(body).into_iter().filter(|member| initializes(*member, interface(class), wanted_static));
-    members.map(|member| if member.kind() == "static_initializer" { named_children(member).into_iter().next().unwrap_or(member) } else { member }).collect()
+/// Worked out once per class and kind, since every method of the class asks.
+fn initializers<'a>(context: &Context<'a>, class: Node<'a>, wanted_static: bool) -> Rc<Vec<Node<'a>>> {
+    let key = (class.id(), wanted_static);
+    if let Some(known) = context.memo.initializers.borrow().get(&key) {
+        return known.clone();
+    }
+    let found = match class_body(class) {
+        Some(body) => {
+            let members = place::members(body).into_iter().filter(|member| initializes(*member, interface(class), wanted_static));
+            members.map(|member| if member.kind() == "static_initializer" { named_children(member).into_iter().next().unwrap_or(member) } else { member }).collect()
+        }
+        None => Vec::new(),
+    };
+    let found = Rc::new(found);
+    context.memo.initializers.borrow_mut().insert(key, found.clone());
+    found
 }
 
 pub(super) fn walk_method<'c, 'a>(walk: &mut Walk<'c, 'a>, class: Node<'a>, method: &Compiled<'a>) {
@@ -116,16 +129,16 @@ pub(super) fn walk_method<'c, 'a>(walk: &mut Walk<'c, 'a>, class: Node<'a>, meth
                 None => walk.called(),
             }
             let delegates = first.is_some_and(|call| walk.context.text(call).trim_start().starts_with("this"));
-            let state = if delegates { Some(state) } else { walk.statements(&initializers(class, false), Some(state)) };
+            let state = if delegates { Some(state) } else { walk.statements(&initializers(walk.context, class, false), Some(state)) };
             walk.outer = outer_of(walk.context, class);
             walk.statements(&parts, state);
             walk.outer = None;
         }
-        _ if fixed(walk.context, method) => drop(walk.statements(&initializers(class, true), state)),
+        _ if fixed(walk.context, method) => drop(walk.statements(&initializers(walk.context, class, true), state)),
         _ => {
             let state = State::default();
             walk.called();
-            walk.statements(&initializers(class, false), Some(state));
+            walk.statements(&initializers(walk.context, class, false), Some(state));
         }
     }
 }

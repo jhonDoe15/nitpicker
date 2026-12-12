@@ -1,0 +1,1 @@
+const user: { name: string } = { name: "a" };

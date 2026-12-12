@@ -1,0 +1,1 @@
+export function f(id: string) { return new TextEncoder().encode(id).byteLength > maxBytes; }

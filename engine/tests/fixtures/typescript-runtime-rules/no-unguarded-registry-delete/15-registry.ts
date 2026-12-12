@@ -1,0 +1,1 @@
+const inflight = new Map<string, Promise<R>>(); export function load(key: string, run: () => Promise<R>) { const known = inflight.get(key); if (known) { return known; } const p = run(); inflight.set(key, p); p.finally(() => { inflight.delete(key); }); return p; }

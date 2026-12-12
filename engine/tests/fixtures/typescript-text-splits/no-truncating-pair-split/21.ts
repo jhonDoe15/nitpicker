@@ -1,0 +1,1 @@
+export const on = (row: string) => row.split("=")[1] === "true";

@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; use(JSON.parse(readFileSync(file, 'utf8')));

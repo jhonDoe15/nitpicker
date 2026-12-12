@@ -1,0 +1,1 @@
+function f(value) { return Number.isNaN(+(value as Date)); }

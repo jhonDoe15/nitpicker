@@ -1,0 +1,1 @@
+import fs from 'node:fs'; export function run(file) { const fd = fs.openSync(file, 'r'); return fs.createReadStream(null, { fd }); }

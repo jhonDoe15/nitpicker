@@ -1,0 +1,2 @@
+const rejectAfter = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); export const run = () => Promise.race([sleep(5), rejectAfter(10)]);

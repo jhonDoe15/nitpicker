@@ -1,3 +1,4 @@
+import { FIXED_SLEEP_RULE } from '../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { fieldOf, textsOf } from '../../../shared/values/readers.mts';
 import {
@@ -14,8 +15,6 @@ type WaitFinding = {
   readonly location?: { readonly line?: number } | undefined;
 };
 type WaitContext = { manifest?: unknown; projectRoot?: string | undefined };
-
-export const FIXED_SLEEP_RULE = 'FixedSleepInTest';
 
 export const AWAITILITY_ADVICE =
   "A fixed wait makes the test slow and flaky. Wait on the condition with Awaitility, which the project's tests use: await().atMost(Duration.ofSeconds(5)).until(...) with the real condition, not pollDelay(...).until(() -> true); verify(mock, timeout(1000)) for a mock. A sleep in a mock answer or a thread body is allowed.";

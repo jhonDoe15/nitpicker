@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { DEFAULT_TEST_RUNNER, TEST_RUNNERS, runnerDisplayName } from '../runners.mts';
 import type { RunnerDetection, RunnerEvidence } from '../typed/command-types.mts';
 
@@ -12,9 +13,7 @@ function firstPerRunner(candidates: readonly RunnerEvidence[]): RunnerEvidence[]
 }
 
 function listed(items: readonly string[], conjunction: string): string {
-  return items.length === 1
-    ? (items[0] ?? '')
-    : `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1) ?? ''}`;
+  return `${items.slice(0, -1).join(', ')} ${conjunction} ${textOf(items.at(-1))}`;
 }
 
 export function ambiguityMessage(candidates: readonly RunnerEvidence[]): string {
@@ -40,7 +39,7 @@ function tieBreak(
       return only.runner;
     }
   }
-  return candidates[0]?.runner ?? DEFAULT_TEST_RUNNER;
+  return textOf(candidates[0]?.runner);
 }
 
 export function chooseRunner(tiers: readonly (() => readonly RunnerEvidence[])[]): RunnerDetection {

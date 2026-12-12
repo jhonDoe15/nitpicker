@@ -1,0 +1,1 @@
+const rule = css`a:hover #add { margin: 0 }`;

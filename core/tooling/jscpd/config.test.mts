@@ -18,9 +18,13 @@ import { objectOf } from '../../../shared/values/readers.mts';
 import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
 import {
   layeredJscpdConfig as untypedLayeredJscpdConfig,
+  renamedJscpdSettings,
   resolveJscpdPolicy as untypedResolveJscpdPolicy,
 } from './config.mts';
 import { DUPLICATES_REPORT, DUPLICATES_TOOL, runJscpd as untypedRunJscpd } from './run-jscpd.mts';
+import { loadAllLanguages } from '../../languages/language-table.mts';
+
+await loadAllLanguages();
 
 type JscpdRun = {
   cwd: string;
@@ -189,6 +193,22 @@ describe('jscpd project config', () => {
       expect(summary({ jscpd: { precedence: ['nitpicker', 'project'] } })).toEqual([]);
     },
   );
+
+  it('rejects a project layer when the policy carries no project config', () => {
+    expect(() => layeredJscpdConfig({}, { precedence: ['project'] })).toThrow(
+      'Missing head .jscpd.json configuration in the policy',
+    );
+  });
+
+  it('raises the renamed token and line limits to the settings, and takes them when unset', () => {
+    const renamed = { minTokens: 50, minLines: 5 };
+
+    expect(renamedJscpdSettings({ minTokens: 80, minLines: 2 }, renamed)).toEqual({
+      minTokens: 80,
+      minLines: 5,
+    });
+    expect(renamedJscpdSettings({}, renamed)).toEqual(renamed);
+  });
 
   it('applies skipComments as the weak mode jscpd 5 reads', () => {
     const root = temporaryRoot();

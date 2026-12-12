@@ -4,7 +4,7 @@ import {
   memberName,
   someNode,
 } from '../../collections/costly-forms/repeated-runs.mts';
-import { contains } from '../../typed/node-views.mts';
+import { contains, isIdentifierNamed } from '../../typed/node-views.mts';
 import { calleeNameOf, unwrapped } from '../../typed/syntax-views.mts';
 import { innermostRepeat, type Repeat } from '../support/loop-invariance.mts';
 import { collectionValuedTarget } from './collection-values.mts';
@@ -43,10 +43,6 @@ function entryPair(repeat: Repeat): readonly [string, string] | undefined {
     : callbackPair(repeat.node);
 }
 
-function isName(node: TSESTree.Node | undefined, name: string): boolean {
-  return node?.type === AST_NODE_TYPES.Identifier && node.name === name;
-}
-
 const PROBES = new Set(['get', 'has']);
 
 function readsTarget(area: TSESTree.Node, target: TSESTree.Node): boolean {
@@ -66,7 +62,11 @@ function readsTarget(area: TSESTree.Node, target: TSESTree.Node): boolean {
 
 function isEntrySet(call: TSESTree.CallExpression, pair: readonly [string, string]): boolean {
   const [key, value] = call.arguments;
-  return call.arguments.length === 2 && isName(key, pair[0]) && isName(value, pair[1]);
+  return (
+    call.arguments.length === 2 &&
+    isIdentifierNamed(key, pair[0]) &&
+    isIdentifierNamed(value, pair[1])
+  );
 }
 
 function outerMerge(member: TSESTree.MemberExpression, repeat: Repeat): Merge | undefined {
@@ -97,7 +97,7 @@ function isPlainAssign(call: TSESTree.CallExpression): boolean {
   const callee = unwrapped(call.callee);
   return (
     callee.type === AST_NODE_TYPES.MemberExpression &&
-    isName(callee.object, 'Object') &&
+    isIdentifierNamed(callee.object, 'Object') &&
     memberName(callee) === 'assign' &&
     call.arguments.length === 2
   );

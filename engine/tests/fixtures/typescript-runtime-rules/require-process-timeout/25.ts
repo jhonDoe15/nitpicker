@@ -1,0 +1,1 @@
+import spawn from 'cross-spawn'; import { once } from 'node:events'; export async function run() { const child = spawn('tool', [], { timeout: 1000 }); await once(child, 'close'); }

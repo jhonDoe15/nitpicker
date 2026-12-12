@@ -1,0 +1,1 @@
+const classes = 'border-[rgba(0,0,0,.5)] p-2';

@@ -1,0 +1,1 @@
+import { spawn, execFile } from 'node:child_process'; export const f = (env) => spawn('gopls', [], { env: { ...env } });

@@ -1,0 +1,5 @@
+id: field-from-same-name
+language: java
+message: "$NAME is set from the parameter of the same name"
+match:
+  pattern: this.$NAME = $NAME

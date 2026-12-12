@@ -1,0 +1,1 @@
+if (hostname.startsWith('[') && hostname.endsWith(']')) {}

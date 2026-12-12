@@ -1,0 +1,1 @@
+const f = (opts) => opts.pairs.map(([k, v]) => g(k, v));

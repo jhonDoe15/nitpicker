@@ -1,0 +1,1 @@
+export async function drain(workers: number, next: () => string) { await Promise.all([...Array(workers)].map(() => fetch(next()))); }

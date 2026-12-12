@@ -1,0 +1,34 @@
+Program 1:1 sourceType="module"
+  body[0]: ImportDeclaration 1:1 importKind="value"
+    specifiers[0]: ImportSpecifier 1:10 importKind="value"
+      imported: Identifier 1:10 name="create" optional=false "create"
+      local: Identifier 1:10 name="create" optional=false "create"
+    source: Literal 1:24 value="axios" raw="\"axios\"" "\"axios\""
+  body[1]: ExportNamedDeclaration 3:1 exportKind="value"
+    declaration: VariableDeclaration 3:8 kind="const" declare=false
+      declarations[0]: VariableDeclarator 3:14 definite=false
+        id: Identifier 3:14 name="client" optional=false "client"
+        init: CallExpression 3:23 optional=false
+          callee: Identifier 3:23 name="create" optional=false "create"
+          arguments[0]: ObjectExpression 3:30
+            properties[0]: Property 3:32 kind="init" method=false shorthand=false computed=false optional=false
+              key: Identifier 3:32 name="timeout" optional=false "timeout"
+              value: Literal 3:41 value=5000 raw="5_000" "5_000"
+  body[2]: ExportNamedDeclaration 4:1 exportKind="value"
+    declaration: VariableDeclaration 4:8 kind="const" declare=false
+      declarations[0]: VariableDeclarator 4:14 definite=false
+        id: Identifier 4:14 name="View" optional=false "View"
+        init: ArrowFunctionExpression 4:21 expression=true async=false generator=false
+          body: JSXElement 4:27
+            openingElement: JSXOpeningElement 4:27 selfClosing=false
+              name: JSXIdentifier 4:28 name="p" "p"
+              attributes[0]: JSXAttribute 4:30
+                name: JSXIdentifier 4:30 name="className" "className"
+                value: Literal 4:40 value="é" raw="\"é\"" "\"é\""
+            children[0]: JSXExpressionContainer 4:44
+              expression: ConditionalExpression 4:45
+                test: Identifier 4:45 name="client" optional=false "client"
+                consequent: Literal 4:54 value="on" raw="\"on\"" "\"on\""
+                alternate: Literal 4:61 value="off" raw="\"off\"" "\"off\""
+            closingElement: JSXClosingElement 4:67
+              name: JSXIdentifier 4:69 name="p" "p"

@@ -35,8 +35,8 @@ export function outsideContext(files: readonly string[], roots: readonly string[
   return files.filter((file) => !roots.some((root) => isInsideDirectory(root, path.resolve(file))));
 }
 
-/** The environment that has the engine read the generated folders as context and report nothing in them. */
-export function contextEnvironment(plan: GeneratedPlan): Readonly<Record<string, string>> {
+/** The engine flags that have it read the generated folders as context and report nothing in them. */
+export function contextArguments(plan: GeneratedPlan): string[] {
   const roots = contextRootsOf(plan);
-  return roots.length === 0 ? {} : { NP_SB_CONTEXT_ROOTS: roots.join(path.delimiter) };
+  return roots.length === 0 ? [] : ['--spotbugs-context-roots', roots.join(path.delimiter)];
 }

@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { const node = document.createElement('a'); node.removeAttribute('hidden'); return <div />; }

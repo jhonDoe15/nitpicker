@@ -1,30 +1,31 @@
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
+import { memoized } from '../../../../shared/values/caching/memoized.mts';
 import {
   FEATURES_FOLDER,
   SHARED_FOLDER,
   typescriptFeatureLayout,
 } from '../coupling/feature-layout.mts';
 import { rootPattern } from '../layout/source-root/root-paths.mts';
-import { readHeadPolicy, readLayout as untypedReadLayout } from '../head-policy.mts';
+import { perLayout, perPolicy } from '../head-policy.mts';
 import type { LayoutFeatures, TestPathLayout } from './typed/rule-types.mts';
+import type { RoleLayout } from '../../../../shared/rules/features/typed/role-types.mts';
 
 const escapeRegExp: (text: string) => string = untypedEscapeRegExp;
-const readLayout: () => TestPathLayout = untypedReadLayout;
 
-const resolvedLayout = readLayout();
-const { sourceRoots } = resolvedLayout;
-const { layout } = readHeadPolicy();
+export function layoutFeaturesFor(sourceRoots: readonly string[]): LayoutFeatures {
+  const sourceRoot = rootPattern(sourceRoots);
+  const main = `(?:^|/)${sourceRoot}main`;
+  return {
+    featureRoot: `(?:^|/)${sourceRoot}${FEATURES_FOLDER}`,
+    feature: `(?:^|/)${sourceRoot}${FEATURES_FOLDER}/[^/]+`,
+    shared: `(?:^|/)${sourceRoot}${SHARED_FOLDER}/`,
+    compositionRoot: `${main}/composition-root(?:\\.[cm]?[jt]sx?$|/)`,
+  };
+}
 
-const sourceRoot = rootPattern(sourceRoots);
-
-const main = `(?:^|/)${sourceRoot}main`;
-
-export const layoutFeatures: LayoutFeatures = {
-  featureRoot: `(?:^|/)${sourceRoot}${FEATURES_FOLDER}`,
-  feature: `(?:^|/)${sourceRoot}${FEATURES_FOLDER}/[^/]+`,
-  shared: `(?:^|/)${sourceRoot}${SHARED_FOLDER}/`,
-  compositionRoot: `${main}/composition-root(?:\\.[cm]?[jt]sx?$|/)`,
-};
+export const layoutFeatures: () => LayoutFeatures = perLayout(({ sourceRoots }) =>
+  layoutFeaturesFor(sourceRoots),
+);
 
 export function testFilePathPatterns(resolved: TestPathLayout, projectRoot: string): string[] {
   const roots = rootPattern(resolved.sourceRoots);
@@ -40,6 +41,14 @@ export function testFilePathPatterns(resolved: TestPathLayout, projectRoot: stri
   ];
 }
 
-export const testFilePaths = testFilePathPatterns(resolvedLayout, '.');
+const testFilePathsIn: () => (workingDirectory: string) => string[] = perLayout(
+  (layout: TestPathLayout) => memoized(() => testFilePathPatterns(layout, '.')),
+);
 
-export const featureLayout = typescriptFeatureLayout(layout, sourceRoots);
+export function testFilePaths(): string[] {
+  return testFilePathsIn()(process.cwd());
+}
+
+export const featureLayout: () => RoleLayout = perPolicy((policy, { sourceRoots }) =>
+  typescriptFeatureLayout(policy.layout, sourceRoots),
+);

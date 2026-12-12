@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   runEngineSync,
@@ -7,6 +7,8 @@ import {
 } from '../../../../../shared/engine/engine-run.mts';
 import { TOOL_TIMEOUT_MS } from '../../../../../shared/processes/deadlines.mts';
 import { HAND_BACK_RULE, type EngineFinding } from '../../../../../shared/engine/engine-rows.mts';
+import { engineReadsJdk } from '../../../../../shared/engine/engine-binary.mts';
+import { messageOf } from '../../../../../shared/values/readers.mts';
 import type { EngineRule } from './pmd-rule-parts.mts';
 import {
   wholeRunOnEngine,
@@ -28,21 +30,31 @@ export type EngineStop = {
 
 const SHOWN_HAND_BACKS = 3;
 
-export function logFallback(log: EngineLog | undefined, reasons: readonly string[]): void {
+export const ENGINE_FALLBACK = 'pmd-engine-fallback.txt';
+
+export function logFallback(
+  reportDir: string,
+  log: EngineLog | undefined,
+  reasons: readonly string[],
+): void {
   const [first = '', ...more] = reasons;
-  log?.write(
-    `nitpicker: the engine did not run the PMD rules, PMD runs them: ${withMore(first, more.length)}\n`,
-  );
+  const line = `nitpicker: the engine did not run the PMD rules, PMD runs them: ${withMore(first, more.length)}\n`;
+  log?.write(line);
+  try {
+    writeFileSync(path.join(reportDir, ENGINE_FALLBACK), line);
+  } catch (error) {
+    log?.write(`nitpicker: could not record the PMD engine fallback: ${messageOf(error)}\n`);
+  }
 }
 
 /** Every ruleset for PMD, as when the engine is off; the reasons, if any, go to the log in one line. */
 export function fellBack(
-  { rulesets }: { readonly rulesets: readonly string[] },
+  { rulesets, reportDir }: { readonly rulesets: readonly string[]; readonly reportDir: string },
   log: EngineLog | undefined,
   reasons: readonly string[],
 ): string[] {
   if (reasons.length > 0) {
-    logFallback(log, reasons);
+    logFallback(reportDir, log, reasons);
   }
   return [...rulesets];
 }
@@ -82,7 +94,7 @@ export function stopBeforeEngine({
   if (unsplit.length > 0 || !wholeRunOnEngine(plan, splits)) {
     return [...unsplit, ...[...splits.values()].flatMap((split) => split.reasons)];
   }
-  if (rules.length === 0 || !existsSync(path.join(plan.javaHome, 'jmods'))) {
+  if (rules.length === 0 || !engineReadsJdk(plan.javaHome)) {
     return [];
   }
   return loadStop(plan, splits, loadCheck);
@@ -91,7 +103,11 @@ export function stopBeforeEngine({
 /** The rules the engine handed back, as one log reason; undefined when it answered every rule. */
 export function handBackReason(rows: readonly EngineFinding[]): string | undefined {
   const names = [
-    ...new Set(rows.filter(({ rule }) => rule === HAND_BACK_RULE).map(({ message }) => message)),
+    ...new Set(
+      rows
+        .filter(({ rule }) => rule === HAND_BACK_RULE)
+        .flatMap(({ message }) => message.split(',').filter((name) => name !== '')),
+    ),
   ];
   const shown = names.slice(0, SHOWN_HAND_BACKS).join(', ');
   return names.length === 0
@@ -102,6 +118,10 @@ export function handBackReason(rows: readonly EngineFinding[]): string | undefin
 const LOAD_CHECK_REPORT = 'pmd-load-check.txt';
 const LOAD_CHECK_FILES = 'pmd-load-check-files.txt';
 const ERROR_LINE = 'ERROR';
+
+export function loadCheckJava(javaHome: string): string {
+  return path.join(javaHome, 'bin', 'java');
+}
 
 export function spawnedLoadCheck(java: string, argumentList: readonly string[]): EngineRun {
   return runEngineSync(argumentList, { binary: java, timeoutMs: TOOL_TIMEOUT_MS });
@@ -116,7 +136,7 @@ function loadFailure(
   const files = path.join(reportDir, LOAD_CHECK_FILES);
   writeFileSync(files, '');
   try {
-    const { status, stderr } = check(path.join(javaHome, 'bin', 'java'), [
+    const { status, stderr } = check(loadCheckJava(javaHome), [
       ...['-cp', pmdClasspath.join(path.delimiter), 'net.sourceforge.pmd.cli.PmdCli', 'check'],
       ...['--no-cache', '--no-progress', '--format', 'text', '--report-file', report],
       ...['--rulesets', rulesets.join(','), '--file-list', files],

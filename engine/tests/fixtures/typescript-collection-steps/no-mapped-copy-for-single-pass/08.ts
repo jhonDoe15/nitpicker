@@ -1,0 +1,1 @@
+export const f = (out, findings) => imported(findings.map(g));

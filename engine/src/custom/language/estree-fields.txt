@@ -1,0 +1,160 @@
+AccessorProperty accessibility computed declare decorators definite key optional override readonly static typeAnnotation value
+ArrayExpression elements
+ArrayPattern decorators elements optional typeAnnotation
+ArrowFunctionExpression async body expression generator id params returnType typeParameters
+AssignmentExpression left operator right
+AssignmentPattern decorators left optional right typeAnnotation
+AwaitExpression argument
+BinaryExpression left operator right
+BlockStatement body
+BreakStatement label
+CallExpression arguments callee optional typeArguments
+CatchClause body param
+ChainExpression expression
+ClassBody body
+ClassDeclaration abstract body declare decorators id implements superClass superTypeArguments typeParameters
+ClassExpression abstract body declare decorators id implements superClass superTypeArguments typeParameters
+ConditionalExpression alternate consequent test
+ContinueStatement label
+DebuggerStatement
+Decorator expression
+DoWhileStatement body test
+EmptyStatement
+ExportAllDeclaration attributes exportKind exported source
+ExportDefaultDeclaration declaration exportKind
+ExportNamedDeclaration attributes declaration exportKind source specifiers
+ExportSpecifier exportKind exported local
+ExpressionStatement directive expression
+ForInStatement body left right
+ForOfStatement await body left right
+ForStatement body init test update
+FunctionDeclaration async body declare expression generator id params returnType typeParameters
+FunctionExpression async body declare expression generator id params returnType typeParameters
+Identifier decorators name optional typeAnnotation
+IfStatement alternate consequent test
+ImportAttribute key value
+ImportDeclaration attributes importKind phase source specifiers
+ImportDefaultSpecifier local
+ImportExpression options phase source
+ImportNamespaceSpecifier local
+ImportSpecifier importKind imported local
+JSXAttribute name value
+JSXClosingElement name
+JSXClosingFragment
+JSXElement children closingElement openingElement
+JSXEmptyExpression
+JSXExpressionContainer expression
+JSXFragment children closingFragment openingFragment
+JSXIdentifier name
+JSXMemberExpression object property
+JSXNamespacedName name namespace
+JSXOpeningElement attributes name selfClosing typeArguments
+JSXOpeningFragment
+JSXSpreadAttribute argument
+JSXSpreadChild expression
+JSXText raw value
+LabeledStatement body label
+Literal bigint raw regex value
+LogicalExpression left operator right
+MemberExpression computed object optional property
+MetaProperty meta property
+MethodDefinition accessibility computed decorators key kind optional override static value
+NewExpression arguments callee typeArguments
+ObjectExpression properties
+ObjectPattern decorators optional properties typeAnnotation
+PrivateIdentifier name
+Program body hashbang sourceType
+Property computed key kind method optional shorthand value
+PropertyDefinition accessibility computed declare decorators definite key optional override readonly static typeAnnotation value
+RestElement argument decorators optional typeAnnotation value
+ReturnStatement argument
+SequenceExpression expressions
+SpreadElement argument
+StaticBlock body
+Super
+SwitchCase consequent test
+SwitchStatement cases discriminant
+TSAbstractAccessorProperty accessibility computed declare decorators definite key optional override readonly static typeAnnotation value
+TSAbstractMethodDefinition accessibility computed decorators key kind optional override static value
+TSAbstractPropertyDefinition accessibility computed declare decorators definite key optional override readonly static typeAnnotation value
+TSAnyKeyword
+TSArrayType elementType
+TSAsExpression expression typeAnnotation
+TSBigIntKeyword
+TSBooleanKeyword
+TSCallSignatureDeclaration params returnType typeParameters
+TSClassImplements expression typeArguments
+TSConditionalType checkType extendsType falseType trueType
+TSConstructSignatureDeclaration params returnType typeParameters
+TSConstructorType abstract params returnType typeParameters
+TSDeclareFunction async body declare expression generator id params returnType typeParameters
+TSEmptyBodyFunctionExpression async body declare expression generator id params returnType typeParameters
+TSEnumBody members
+TSEnumDeclaration body const declare id
+TSEnumMember computed id initializer
+TSExportAssignment expression
+TSExternalModuleReference expression
+TSFunctionType params returnType typeParameters
+TSImportEqualsDeclaration id importKind moduleReference
+TSImportType options qualifier source typeArguments
+TSIndexSignature accessibility parameters readonly static typeAnnotation
+TSIndexedAccessType indexType objectType
+TSInferType typeParameter
+TSInstantiationExpression expression typeArguments
+TSInterfaceBody body
+TSInterfaceDeclaration body declare extends id typeParameters
+TSInterfaceHeritage expression typeArguments
+TSIntersectionType types
+TSIntrinsicKeyword
+TSLiteralType literal
+TSMappedType constraint key nameType optional readonly typeAnnotation
+TSMethodSignature accessibility computed key kind optional params readonly returnType static typeParameters
+TSModuleBlock body
+TSModuleDeclaration body declare global id kind
+TSNamedTupleMember elementType label optional
+TSNamespaceExportDeclaration id
+TSNeverKeyword
+TSNonNullExpression expression
+TSNullKeyword
+TSNumberKeyword
+TSObjectKeyword
+TSOptionalType typeAnnotation
+TSParameterProperty accessibility decorators override parameter readonly static
+TSParenthesizedType typeAnnotation
+TSPropertySignature accessibility computed key optional readonly static typeAnnotation
+TSQualifiedName left right
+TSRestType typeAnnotation
+TSSatisfiesExpression expression typeAnnotation
+TSStringKeyword
+TSSymbolKeyword
+TSTemplateLiteralType quasis types
+TSThisType
+TSTupleType elementTypes
+TSTypeAliasDeclaration declare id typeAnnotation typeParameters
+TSTypeAnnotation typeAnnotation
+TSTypeAssertion expression typeAnnotation
+TSTypeLiteral members
+TSTypeOperator operator typeAnnotation
+TSTypeParameter const constraint default in name out
+TSTypeParameterDeclaration params
+TSTypeParameterInstantiation params
+TSTypePredicate asserts parameterName typeAnnotation
+TSTypeQuery exprName typeArguments
+TSTypeReference typeArguments typeName
+TSUndefinedKeyword
+TSUnionType types
+TSUnknownKeyword
+TSVoidKeyword
+TaggedTemplateExpression quasi tag typeArguments
+TemplateElement tail value
+TemplateLiteral expressions quasis
+ThisExpression
+ThrowStatement argument
+TryStatement block finalizer handler
+UnaryExpression argument operator prefix
+UpdateExpression argument operator prefix
+VariableDeclaration declarations declare kind
+VariableDeclarator definite id init
+WhileStatement body test
+WithStatement body object
+YieldExpression argument delegate

@@ -1,4 +1,4 @@
-import { fieldOf } from '../values/readers.mts';
+import { fieldOf, textOf } from '../values/readers.mts';
 
 export type ExceptionEntryShape = object;
 export type RouteFields = { exception?: ExceptionEntryShape; exceptionList?: string | undefined };
@@ -89,7 +89,7 @@ function parsedJson(
 
 export function routeFields(message: string): RouteFields {
   const route = ROUTE_SENTENCE.exec(message);
-  const exception = route === null ? undefined : parsedEntry(route.groups?.['entry'] ?? '');
+  const exception = route === null ? undefined : parsedEntry(textOf(route.groups?.['entry']));
   return exception === undefined || route === null
     ? {}
     : { exception, exceptionList: route.groups?.['list'] };

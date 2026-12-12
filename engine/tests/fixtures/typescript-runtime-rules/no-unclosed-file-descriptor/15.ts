@@ -1,0 +1,1 @@
+import { open } from 'other'; export async function run(file) { await open(file); }

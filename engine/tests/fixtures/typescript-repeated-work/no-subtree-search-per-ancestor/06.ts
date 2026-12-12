@@ -1,0 +1,1 @@
+export function f(start: Element | null, cache: Map<Element, boolean>) { for (let el = start; el; el = el.parentElement) { if (cache.get(el) ?? el.querySelector("[data-scope]") !== null) return el; } return null; }

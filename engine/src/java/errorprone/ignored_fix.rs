@@ -184,7 +184,7 @@ fn written_type(context: &Context, name: Node) -> Option<Type> {
     Some(field.generic.substitute(&index.member_map(&Type::Class(owner, own), &declaring.name)))
 }
 
-const CAPTURED: &str = "?";
+use super::kept_wildcards::{Walk, is_captured};
 
 /// A lambda parameter without a written type: a bare name, or a `var` one.
 fn implicit(context: &Context, parameter: Node) -> bool {
@@ -198,15 +198,36 @@ fn implicit(context: &Context, parameter: Node) -> bool {
     }
 }
 
+thread_local! {
+    static UNSURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the last `call_site_fixes` met a lambda parameter whose captured type depends on inference the engine does
+/// not model: the check leaves the file to Error Prone then.
+fn unsure_capture() -> bool {
+    UNSURE.with(std::cell::Cell::get)
+}
+
 /// The type javac infers for an implicitly typed lambda parameter, where it is a type variable or a captured
 /// wildcard: nothing but the parameter's own type goes back into it then.
 fn lambda_parameter(context: &Context, parameter: Node) -> Option<Type> {
+    let walk = Walk::new(context);
+    let seen = walk.lambda_parameter(parameter);
+    if walk.unsure.get() {
+        UNSURE.with(|unsure| unsure.set(true));
+        return Some(Type::Wildcard);
+    }
+    if seen.as_ref().is_some_and(is_captured) {
+        return Some(Type::Wildcard);
+    }
+    if let Some(Type::Variable(name)) = &seen {
+        if crate::java::types::scope::type_parameter(context.file, parameter, name).is_some() {
+            return seen;
+        }
+    }
     let lambda = std::iter::successors(Some(parameter), |each| parent(*each)).find(|each| each.kind() == "lambda_expression")?;
     let list = lambda.child_by_field_name("parameters")?;
     let position = if list.kind() == "identifier" { 0 } else { named_children(list).iter().position(|part| part.id() == parameter.id())? };
-    if captured(context, lambda) {
-        return Some(Type::Wildcard);
-    }
     let target = context.resolver.symbolic().expected(lambda)?;
     let index = context.resolver.index;
     let (declaring, function) = index.functional_method(&target.name())?;
@@ -226,41 +247,6 @@ fn inferred_type(context: &Context, value: Node) -> Type {
         (Some(kept), Some(plain)) if kept.erased() == plain.erased() => kept,
         _ => Type::Wildcard,
     }
-}
-
-/// The declared type of a variable with its wildcard type arguments kept as wildcards.
-fn wildcard_type(context: &Context, name: Node) -> Option<Type> {
-    let written = match (name.kind(), named(context, name)) {
-        ("identifier", Some(Named::Variable(declarator))) => parent(declarator)?.child_by_field_name("type")?,
-        ("identifier", Some(Named::Other(parameter))) => parameter.child_by_field_name("type")?,
-        _ => return None,
-    };
-    let Some(Type::Class(owner, given)) = written_type(context, name) else { return None };
-    let Some(list) = children(written).into_iter().find(|part| part.kind() == "type_arguments") else { return Some(Type::Class(owner, given)) };
-    let marked = named_children(list).iter().zip(given).map(|(part, kind)| if part.kind() == "wildcard" { Type::Wildcard } else { kind }).collect();
-    Some(Type::Class(owner, marked))
-}
-
-/// Whether a lambda passed to a call takes a type argument of the receiver that is a wildcard, as in
-/// `List<? extends T>.forEach(item -> ...)`: javac captures the wildcard.
-fn captured(context: &Context, lambda: Node) -> bool {
-    let Some(call) = parent(lambda).filter(|list| list.kind() == "argument_list").and_then(parent) else { return false };
-    let Some(object) = call.child_by_field_name("object").filter(|_| call.kind() == "method_invocation") else { return false };
-    let Some(position) = call.child_by_field_name("arguments").and_then(|list| named_children(list).iter().position(|part| part.id() == lambda.id())) else { return false };
-    let (Some(Type::Class(owner, given)), Some(resolved)) = (wildcard_type(context, object), context.resolver.resolve_call(call)) else { return false };
-    let index = context.resolver.index;
-    let Some(formal) = resolved.method.generic_parameters.get(position) else { return false };
-    let marked: Vec<Type> = given.into_iter().map(|kind| if matches!(kind, Type::Wildcard) { Type::Variable(CAPTURED.to_string()) } else { kind }).collect();
-    let Some(arguments) = index.arguments_as(&Type::Class(owner, marked), &resolved.declaring) else { return false };
-    let Some(info) = index.get(&resolved.declaring) else { return false };
-    let captured = Type::Variable(CAPTURED.to_string());
-    let wild: Vec<&str> = info.type_parameters.iter().zip(&arguments).filter(|(_, given)| **given == captured).map(|((name, _), _)| name.as_str()).collect();
-    let Type::Class(_, inner) = formal else { return false };
-    inner.iter().any(|part| match part {
-        Type::Variable(name) => wild.contains(&name.as_str()),
-        Type::Bounded(_, bound) => matches!(bound.as_ref(), Type::Variable(name) if wild.contains(&name.as_str())),
-        _ => false,
-    })
 }
 
 /// The result of a call on a receiver typed by a type variable, read through the variable's bound as javac does.
@@ -288,7 +274,8 @@ fn has_is_true(context: &Context, kind: &Type) -> bool {
 }
 
 /// The fixes at the place of the call, in the order Error Prone offers them.
-pub fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
+fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
+    UNSURE.with(|unsure| unsure.set(false));
     let mut fixes = Vec::new();
     let result = context.resolver.type_of(call);
     let is_call = call.kind() == "method_invocation";
@@ -337,6 +324,17 @@ pub fn call_site_fixes(context: &Context, call: Node) -> Vec<Fix> {
         fixes.push(Fix::new().delete(start, end));
     }
     fixes
+}
+
+/// Reports a dropped result with `leading` and the fixes at the place of the call, or leaves the check in the file to
+/// Error Prone when those depend on a capture the engine cannot tell.
+pub fn report_dropped(context: &Context, check: &'static str, node: Node, at: usize, message: &str, mut leading: Vec<Fix>) {
+    leading.extend(call_site_fixes(context, node));
+    if unsure_capture() {
+        context.hand_back(check, node);
+    } else {
+        context.report_fixed(check, node, at, message, &leading);
+    }
 }
 
 /// `@CanIgnoreReturnValue` on the method that is called, when it is declared in this file.

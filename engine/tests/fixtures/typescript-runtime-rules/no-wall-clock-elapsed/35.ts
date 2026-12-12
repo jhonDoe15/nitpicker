@@ -1,0 +1,1 @@
+function spin(timeout) { const start = Date.now(); while (Date.now() - start < timeout) { work(); } }

@@ -1,0 +1,1 @@
+export function Panel({ on }) { return <div style={base ?? { width: 1 }} />; }

@@ -1,0 +1,1 @@
+export function hide() { document.querySelector('.banner')?.remove(); }

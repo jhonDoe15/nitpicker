@@ -1,3 +1,4 @@
+import { AFFIX_REPLACE_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import {
   lastName,
   methodCalls,
@@ -12,7 +13,6 @@ import { literalText } from '../affix-boundaries/boundaries.mts';
 import type { BareSource, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 import type { MinedItem, MinedRule } from '../review-types.mts';
 
-export const AFFIX_REPLACE_RULE = 'AffixRemovedByReplace';
 export const AFFIX_REPLACE_EXCEPTION_RULE = `pmd/${AFFIX_REPLACE_RULE}`;
 
 const SUFFIX_LITERAL = /^\.[a-z0-9]{1,8}$/iu;

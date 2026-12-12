@@ -1,0 +1,1 @@
+import * as ts from 'typescript'; const probe = ts.createSourceFile('probe.ts', '', target); export function run(fileName) { return fileName; }

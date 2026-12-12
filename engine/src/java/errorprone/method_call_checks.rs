@@ -8,7 +8,7 @@ use super::hierarchy::formals;
 use super::odd_calls::receiver_class;
 use super::positions::{arguments, preferred};
 use crate::engine::source::{ancestor, children, named_children, parent};
-use crate::java::javac::locals::{Found, Scopes, declaration};
+use crate::java::javac::locals::{Found, declaration};
 use crate::java::types::expr::unwrap;
 use crate::java::types::model::{OBJECT, Type};
 use tree_sitter::Node;
@@ -56,8 +56,8 @@ pub fn junit_method_invoked(context: &Context, call: Node) {
 
 /// The alternatives of the multi-catch parameter that a use of an identifier stands for.
 fn catch_alternatives<'t>(context: &Context, usage: Node<'t>) -> Option<Vec<Type>> {
-    let scopes = Scopes::of(context.file, context.file.tree.root_node());
-    let Some(Found::Local(declared)) = declaration(context.resolver, &scopes, usage, context.text(usage)) else { return None };
+    let scopes = context.scopes();
+    let Some(Found::Local(declared)) = declaration(context.resolver, scopes, usage, context.text(usage)) else { return None };
     let parameter = if declared.kind() == "catch_formal_parameter" { declared } else { return None };
     let alternatives = children(parameter).into_iter().find(|part| part.kind() == "catch_type")?;
     let listed = named_children(alternatives);

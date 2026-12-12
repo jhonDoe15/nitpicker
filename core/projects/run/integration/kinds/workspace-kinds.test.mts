@@ -9,6 +9,9 @@ import {
   type MonorepoRun,
 } from '../../test-support/monorepo-harness.mts';
 import { manifest } from '../../test-support/package-manifest.mts';
+import { loadLanguages } from '../../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { repository, run } = useMonorepoFixtures();
 

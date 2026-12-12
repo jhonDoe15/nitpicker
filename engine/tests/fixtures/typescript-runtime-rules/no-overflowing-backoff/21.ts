@@ -1,0 +1,1 @@
+function delay(attempt) { return 100 * Math.pow(2, attempt - 1); }

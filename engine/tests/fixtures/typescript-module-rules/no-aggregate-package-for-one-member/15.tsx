@@ -1,0 +1,1 @@
+import { parser } from 'typescript-eslint'; export default { languageOptions: { parser } };

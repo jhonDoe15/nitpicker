@@ -1,0 +1,20 @@
+id: axios-without-timeout
+language: typescript
+message: 'axios create() has no timeout, so a request can hang forever. Pass { timeout }.'
+labels: [reliability]
+match:
+  kind: CallExpression
+  imports: { module: axios, name: create }
+  not:
+    has:
+      field: arguments
+      has:
+        kind: Property
+        has: { field: key, regex: ^timeout$ }
+examples:
+  invalid:
+    - "import { create } from 'axios';\nexport const client = /*^*/create({ baseURL: '/api' });"
+    - "import * as http from 'axios';\nexport const client = /*^*/http.create();"
+  valid:
+    - "import { create } from 'axios';\nexport const client = create({ baseURL: '/api', timeout: 5_000 });"
+    - "export function create(options: object) { return options; }\ncreate({ baseURL: '/api' });"

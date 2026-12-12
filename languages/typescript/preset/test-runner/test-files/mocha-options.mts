@@ -5,7 +5,13 @@ import {
   TROUBLESHOOTING_ANCHORS,
   troubleshootingError,
 } from '../../../../../shared/messages/troubleshooting.mts';
-import { fieldOf, fieldsOf, listOf, textsOf } from '../../../../../shared/values/readers.mts';
+import {
+  fieldOf,
+  fieldsOf,
+  listOf,
+  textOf,
+  textsOf,
+} from '../../../../../shared/values/readers.mts';
 import { mochaSources } from '../mocha-config-files.mts';
 
 type MochaOptions = Readonly<Record<string, unknown>>;
@@ -82,7 +88,7 @@ function callModule(loadedModule: unknown, name: string, ...values: readonly unk
 }
 
 function optionNames(tokens: readonly string[]): Set<string> {
-  return new Set(tokens.map((token) => token.split('=')[0] ?? ''));
+  return new Set(tokens.map((token) => textOf(token.split('=')[0])));
 }
 
 function sourceArguments(projectRoot: string, tokens: readonly string[]): string[] {
@@ -118,7 +124,7 @@ function isDirectory(projectRoot: string, entry: string): boolean {
 }
 
 function recursiveGlob(entry: string, extensions: readonly string[]): string {
-  const pattern = extensions.length === 1 ? (extensions[0] ?? '') : `{${extensions.join(',')}}`;
+  const pattern = extensions.length === 1 ? textOf(extensions[0]) : `{${extensions.join(',')}}`;
   return `${entry.replace(/\/+$/u, '')}/**/*.${pattern}`;
 }
 

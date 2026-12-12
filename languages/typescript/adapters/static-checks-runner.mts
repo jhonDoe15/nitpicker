@@ -7,6 +7,7 @@ import {
   normalizedRelativePath,
 } from './static-checks/arguments.mts';
 import type { Finding } from './static-checks/shared.mts';
+import type { Environment } from '../../../shared/processes/environment.mts';
 import { runPrettier } from './static-checks/prettier.mts';
 import { runTypecheck } from './static-checks/typescript.mts';
 import { readLayout } from './typed/head-policy.mts';
@@ -14,6 +15,7 @@ import {
   type CruiseReport,
   type CruiseSummary,
   type CruiseViolation,
+  type AdapterOutput,
   existingRoots,
   loadDependencyGraph,
   sharedReachPath,
@@ -22,6 +24,10 @@ import { applyAreaExceptions } from './exceptions/area-exceptions.mts';
 import { withTypeScriptHint } from './hints/tool-failure-hint.mts';
 import { REACH_THROUGH_SHARED_RULE } from '../preset/architecture/strict-boundary-rules.mts';
 import { withInternalFrames } from '../../../shared/messages/crashes/internal-error.mts';
+import {
+  compactJsonLines,
+  writePieces,
+} from '../../../shared/report-output/pieces/json-pieces.mts';
 
 type ViolationText = {
   readonly violation: CruiseViolation;
@@ -33,29 +39,45 @@ type ViolationText = {
 
 const invokedPath = process.argv[1];
 
+export async function hostedRun(
+  args: readonly string[],
+  output: AdapterOutput,
+  environment: Environment,
+): Promise<number> {
+  try {
+    const options = parseArguments(args);
+    const findings = await runStaticCheck(options, environment);
+    writePieces(compactJsonLines({ findings }), (text) => output.stdout.write(text));
+    output.stdout.write('\n');
+    return 0;
+  } catch (failure) {
+    const error = withTypeScriptHint(failure);
+    output.stderr.write(
+      `Static quality adapter failed: ${withInternalFrames(error.message, failure)}\n`,
+    );
+    return 2;
+  }
+}
+
 if (
   invokedPath !== undefined &&
   import.meta.url === pathToFileURL(path.resolve(invokedPath)).href
 ) {
-  try {
-    const options = parseArguments(process.argv.slice(2));
-    const findings = await runStaticCheck(options);
-    process.stdout.write(`${JSON.stringify({ findings })}\n`);
-  } catch (failure) {
-    const error = withTypeScriptHint(failure);
-    process.stderr.write(
-      `Static quality adapter failed: ${withInternalFrames(error.message, failure)}\n`,
-    );
-    process.exitCode = 2;
+  const exitCode = await hostedRun(process.argv.slice(2), process, process.env);
+  if (exitCode !== 0) {
+    process.exitCode = exitCode;
   }
 }
 
-async function runStaticCheck(options: StaticCheckOptions): Promise<Finding[]> {
+export async function runStaticCheck(
+  options: StaticCheckOptions,
+  environment: Environment,
+): Promise<Finding[]> {
   switch (options.kind) {
     case 'prettier':
       return runPrettier(options);
     case 'typecheck':
-      return runTypecheck(options);
+      return runTypecheck({ ...options, environment });
     case 'architecture':
       return runArchitecture(options);
     default:

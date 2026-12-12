@@ -1,3 +1,4 @@
+import { FORWARDING_RULE } from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import type { FunctionFact, KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { Declaration } from '../unused-options/unused-option-types.mts';
@@ -21,8 +22,6 @@ type TargetIndex = { targets: Map<string, Target[]>; typeAliases: Set<string> };
 const declaredNames: (files: KotlinFile[]) => Set<string> = untypedDeclaredNames;
 const springManagedOwner: (file: KotlinFile, declared: Set<string>) => (owner: string) => boolean =
   untypedManagedOwner;
-
-export const FORWARDING_RULE = 'StaticForwardingWrapper';
 
 const MESSAGE = `This function only passes its parameters, in order, to another function. Call that function directly where this one is used and delete the wrapper. Factories named of or from and copies such as List.copyOf are allowed.`;
 const SKIPPED_NAMES = new Set(['main', 'valueOf', 'fromString', 'of', 'from', 'invoke', 'copy']);

@@ -24,9 +24,9 @@ pub const REM: &str = "INT_BAD_REM_BY_1";
 /// Whether the node is the operand of a cast to `byte` (through parentheses): SpotBugs reports no OR of a signed
 /// byte whose result is narrowed back to a byte (`(byte) (b | 0x200)`).
 fn narrowed_to_byte(context: &Context, node: Node) -> bool {
-    let mut up = node.parent();
+    let mut up = crate::engine::source::parent(node);
     while let Some(parent) = up.filter(|parent| parent.kind() == "parenthesized_expression") {
-        up = parent.parent();
+        up = crate::engine::source::parent(parent);
     }
     up.filter(|parent| parent.kind() == "cast_expression").is_some_and(|cast| {
         cast.child_by_field_name("type").is_some_and(|kind| context.text(kind) == "byte")

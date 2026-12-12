@@ -1,0 +1,1 @@
+const day = options.day ?? new Date().toISOString().split("T")[0];

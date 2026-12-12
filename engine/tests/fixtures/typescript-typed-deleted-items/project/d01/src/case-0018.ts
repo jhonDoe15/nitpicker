@@ -1,0 +1,2 @@
+import { Item, NonDeleted, items, shapes, getNonDeletedItems, isLive, notDeleted, stats } from './store';
+export function f(list: readonly NonDeleted<Item>[]) { for (let i = 0; i < list.length; i++) { console.log(list[i].id); } }

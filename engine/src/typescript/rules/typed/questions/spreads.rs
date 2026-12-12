@@ -11,7 +11,7 @@ impl Types {
     }
 
     pub fn is_tuple_type(&mut self, kind: &Type) -> bool {
-        self.about("isTupleType", kind.id, json!({ "type": kind.id }))
+        kind.is_tuple
     }
 
     /// The members of the non-nullable type at a node: the parts of a union, or the type alone; `None` when

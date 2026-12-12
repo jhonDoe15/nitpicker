@@ -1,0 +1,1 @@
+export function f(z3, qs) { for (const q of qs) { const c = new z3.Context(); c.check(); } }

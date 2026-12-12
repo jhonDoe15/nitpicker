@@ -14,7 +14,6 @@ import {
   wordBefore,
 } from '../../discovery/text-scan.mts';
 
-export const DROPPED_RULE = 'DroppedCallbackInTest';
 export const DROPPED_MESSAGE =
   'The callback this call returns never runs. Pass it on or call it: ctx.run(assertMax(123)) or assertMax(123)(ctx), not a bare assertMax(123) statement or a lambda that only builds it. An exception fits only a function that returns a callback on purpose.';
 

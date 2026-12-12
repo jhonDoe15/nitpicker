@@ -1,0 +1,1 @@
+function Panel({ a, b }) { if (a === undefined && b === undefined) { console.error("x"); return <i />; } return <div />; }

@@ -1,0 +1,1 @@
+const byKey: { [key: string]: number } = { a: 1 };

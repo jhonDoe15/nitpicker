@@ -1,0 +1,125 @@
+//! `flow/Loop.java`: a backward jump makes the nodes from its target to itself a loop. A loop is a paging loop
+//! when a condition that leaves it depends on I/O done inside it, and it has retry attempts where a `try` inside
+//! it leaves the loop on success and comes back to it from the handler.
+use super::method::MethodFlow;
+use super::origins::Origins;
+use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Loop {
+    pub start: usize,
+    pub end: usize,
+    pub paging: bool,
+    /// Node ranges `[from, to)` of the retry attempts.
+    pub attempts: Vec<(usize, usize)>,
+}
+
+impl Loop {
+    pub fn contains(&self, index: usize) -> bool {
+        index >= self.start && index <= self.end
+    }
+
+    pub fn attempt(&self, index: usize) -> bool {
+        self.attempts.iter().any(|(from, to)| index >= *from && index < *to)
+    }
+}
+
+struct Region<'a> {
+    flow: &'a MethodFlow,
+    start: usize,
+    end: usize,
+}
+
+fn returns(opcode: i32) -> bool {
+    (i32::from(IRETURN)..=i32::from(RETURN)).contains(&opcode)
+}
+
+/// `Loop.real`: the first instruction at or after `from`.
+pub fn real(flow: &MethodFlow, from: usize) -> Option<usize> {
+    (from..flow.len()).find(|index| flow.opcode(*index) >= 0)
+}
+
+impl Region<'_> {
+    fn inside(&self, index: usize) -> bool {
+        index >= self.start && index <= self.end
+    }
+
+    fn leaves(&self, successor: usize) -> bool {
+        if !self.inside(successor) {
+            return true;
+        }
+        let Some(next) = real(self.flow, successor) else { return true };
+        if returns(self.flow.opcode(next)) {
+            return true;
+        }
+        self.flow.is(next, GOTO) && self.flow.jump(next).is_some_and(|target| !self.inside(target))
+    }
+
+    fn exits(&self, index: usize) -> bool {
+        self.flow.jump(index).is_some_and(|target| self.leaves(target)) || self.leaves(index + 1)
+    }
+
+    fn conditional(&self, index: usize) -> bool {
+        self.flow.jump(index).is_some() && !self.flow.is(index, GOTO) && !self.flow.is(index, JSR)
+    }
+
+    fn paging(&self, io: &dyn Fn(usize) -> bool, element: &dyn Fn(usize) -> bool) -> bool {
+        if !self.flow.analyzed() {
+            return false;
+        }
+        let origins = Origins::new(self.flow);
+        let elements = |index: usize| self.inside(index) && element(index);
+        let takes_element =
+            |call: usize| self.flow.operands(call).iter().any(|operand| origins.depends_on(Some(operand), elements));
+        let inside = |index: usize| self.inside(index) && io(index) && !takes_element(index);
+        for index in self.start..=self.end {
+            if !self.conditional(index) || !self.exits(index) {
+                continue;
+            }
+            if self.flow.operands(index).iter().any(|operand| origins.depends_on(Some(operand), inside)) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn leaves_on_success(&self, from: usize, to: usize) -> bool {
+        for index in from..to.min(self.flow.len()) {
+            if returns(self.flow.opcode(index)) || self.flow.jump(index).is_some_and(|target| !self.inside(target)) {
+                return true;
+            }
+        }
+        real(self.flow, to).is_some_and(|after| self.leaves(after))
+    }
+
+    fn attempts(&self) -> Vec<(usize, usize)> {
+        let mut found = Vec::new();
+        for block in self.flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch) {
+            let (from, to, handler) = (block.start as usize, block.end as usize, block.handler as usize);
+            if block.kind.is_none() || from < self.start || to > self.end + 1 || !self.inside(handler) {
+                continue;
+            }
+            if self.leaves_on_success(from, to) {
+                found.push((from, to));
+            }
+        }
+        found
+    }
+}
+
+/// `Loop.find`: the loops of a method, by start.
+pub fn find(flow: &MethodFlow, io: &dyn Fn(usize) -> bool, element: &dyn Fn(usize) -> bool) -> Vec<Loop> {
+    let mut regions: BTreeMap<usize, usize> = BTreeMap::new();
+    for index in 0..flow.len() {
+        if let Some(target) = flow.jump(index).filter(|target| *target <= index) {
+            let end = regions.entry(target).or_insert(index);
+            *end = (*end).max(index);
+        }
+    }
+    let found = |(start, end): (&usize, &usize)| {
+        let region = Region { flow, start: *start, end: *end };
+        Loop { start: *start, end: *end, paging: region.paging(io, element), attempts: region.attempts() }
+    };
+    regions.iter().map(found).collect()
+}

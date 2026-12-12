@@ -1,0 +1,1 @@
+items.sort((a: Item, b: Item) => (a.x < b.x ? -1 : 1) as number);

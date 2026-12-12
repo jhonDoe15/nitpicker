@@ -1,0 +1,1 @@
+export function outer() { return new Promise((resolve, reject) => { const inner = new Promise((done) => done(1)); inner.then(resolve, reject); }); }

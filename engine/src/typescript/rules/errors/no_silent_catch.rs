@@ -1,34 +1,19 @@
+use super::catches::handling::handles_in_body;
+use super::catches::shapes::{caught_references, is_use};
 use crate::typescript::rules::Context;
-use oxc_ast::AstKind;
-use oxc_ast::ast::{CatchClause, Expression, Statement};
+use crate::typescript::rules::support::view::Node;
 
-const MESSAGE: &str = "This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.";
-
-fn returns_failure_result(clause: &CatchClause) -> bool {
-    clause.body.body.iter().any(|statement| {
-        matches!(statement, Statement::ReturnStatement(returned)
-            if matches!(returned.argument.as_ref().map(Expression::without_parentheses), Some(Expression::ObjectExpression(_))))
-    })
-}
-
-fn uses_caught_value(context: &Context, clause: &CatchClause) -> bool {
-    let scoping = context.semantic.scoping();
-    clause.param.iter().flat_map(|param| param.pattern.get_binding_identifiers()).any(|binding| {
-        binding.symbol_id.get().is_some_and(|symbol| !scoping.get_resolved_reference_ids(symbol).is_empty())
-    })
-}
+const MESSAGE: &str = "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.";
 
 pub fn check(context: &mut Context) {
-    let silent: Vec<_> = context
-        .semantic
+    let Some((view, scopes)) = context.estree else { return };
+    let silent: Vec<(u32, u32)> = view
         .nodes()
-        .iter()
-        .filter_map(|node| match node.kind() {
-            AstKind::CatchClause(clause) if !(uses_caught_value(context, clause) || returns_failure_result(clause)) => Some(clause.span),
-            _ => None,
-        })
+        .filter(|node| node.is("CatchClause"))
+        .filter(|handler| !(handles_in_body(*handler) || caught_references(scopes, *handler).into_iter().any(|reference| is_use(reference, *handler))))
+        .map(|handler| (handler.start(), handler.end()))
         .collect();
-    for span in silent {
-        context.report_range("no-silent-catch", span.start, Some(span.end), MESSAGE.to_string());
+    for (start, end) in silent {
+        context.report_range("no-silent-catch", start, Some(end), MESSAGE.to_string());
     }
 }

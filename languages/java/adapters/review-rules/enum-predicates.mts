@@ -1,3 +1,4 @@
+import { ENUM_PREDICATE_RULE } from '../../catalog/rules/review-rule-names.mts';
 import { simpleName } from '../kotlin/review-rules/main/service-lookups/lookup-resolution.mts';
 import path from 'node:path';
 import { textOf } from '../../../../shared/values/readers.mts';
@@ -26,7 +27,6 @@ type EnumSource = { readonly text: string; readonly enums: () => Enums };
 
 const lazy: (read: () => Enums) => () => Enums = lazyUntyped;
 
-export const ENUM_PREDICATE_RULE = 'ExhaustiveEnumPredicate';
 const GENERIC_ENUM = 'an enum of the project';
 const MINIMUM_CONSTANTS = 3;
 const MINIMUM_LISTED = 2;

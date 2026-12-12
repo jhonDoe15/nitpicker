@@ -53,7 +53,7 @@ public class Orders {
   }
 
   public void notTransactional(List<String> names) {
-    names.parallelStream().forEach(n -> repository.count());
+    names.parallelStream().forEach(n -> repository.count()); // violation: ParallelStreamBlockingIo
   }
 }
 

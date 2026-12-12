@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { ENGINE_LOG, ENGINE_SARIF, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import { ENGINE_FALLBACK } from './pmd-fallback.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   engineProjectSetup,
@@ -20,6 +21,11 @@ import {
 } from '../../test-support/pmd-engine-setup.mts';
 
 const projectWith = useTempProjects('nitpicker-pmd-engine-project-');
+
+function fallbackLine(reportDir: string): string[] {
+  const file = path.join(reportDir, ENGINE_FALLBACK);
+  return existsSync(file) ? [readFileSync(file, 'utf8')] : [];
+}
 
 function projectSetup(projectRules: string): Setup {
   return engineProjectSetup(projectWith, projectRules);
@@ -56,6 +62,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     const [, project = ''] = plan.rulesets;
     const started: Started[] = [];
     const loading = loadChecking({ status: 0, stderr: '' });
+    writeFileSync(path.join(plan.reportDir, ENGINE_FALLBACK), 'left by an earlier run\n');
 
     const rulesets = pmdRulesetsWithEngine(plan, environment, {
       run: engineWriting(NO_FINDINGS, started),
@@ -63,6 +70,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     });
 
     expect(rulesets).toEqual([]);
+    expect(fallbackLine(plan.reportDir)).toEqual([]);
     expect(loading.calls.map(({ argumentList }) => argumentList.at(-3))).toEqual([project]);
     expect(
       parseJson(readFileSync(path.join(plan.reportDir, 'pmd-engine-rules.json'), 'utf8')),
@@ -106,6 +114,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
       expect(loading.calls).toEqual([]);
       expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
       expect(lines).toEqual([`${FALLBACK}${reason}\n`]);
+      expect(fallbackLine(plan.reportDir)).toEqual(lines);
     },
   );
 
@@ -135,6 +144,7 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
     expect(started).toEqual([]);
     expect(existsSync(path.join(plan.reportDir, ENGINE_SARIF))).toBe(false);
     expect(lines).toEqual([`${FALLBACK}PMD does not load ${project}: ${line}\n`]);
+    expect(fallbackLine(plan.reportDir)).toEqual(lines);
   });
 
   it.each([
@@ -171,6 +181,68 @@ describe('pmdRulesetsWithEngine with a project ruleset', () => {
       expect(existsSync(path.join(plan.reportDir, ENGINE_LOG))).toBe(false);
       expect(existsSync(path.join(plan.reportDir, 'pmd-engine-report.json'))).toBe(false);
       expect(lines).toEqual([`${FALLBACK}the engine handed back ${said}\n`]);
+      expect(fallbackLine(plan.reportDir)).toEqual(lines);
     },
   );
+
+  it('sends only a file the engine could not parse to PMD, whatever the engine handed back there', () => {
+    const { plan, environment } = projectSetup(queryRule('Theirs'));
+    const [, project = ''] = plan.rulesets;
+    const root = path.dirname(plan.reportDir);
+    const parsed = path.join(root, 'src/main/A.java');
+    const broken = path.join(root, 'src/main/Broken.java');
+    const findings = [
+      { file: parsed, rule: 'Theirs', line: 2, column: 3, message: 'Theirs' },
+      { file: broken, rule: '_HandBack', line: 0, column: 0, message: 'Theirs' },
+    ];
+    const { lines, log } = logged();
+
+    const rulesets = pmdRulesetsWithEngine(plan, environment, {
+      run: engineWriting({ findings, syntaxErrorFiles: [broken] }, []),
+      loadCheck: loadsFine,
+      log,
+    });
+
+    expect(rulesets).toEqual(
+      ['pmd-0-unparsed.xml', 'pmd-1-unparsed.xml'].map((file) => path.join(plan.reportDir, file)),
+    );
+    expect(readFileSync(rulesets[1] ?? '', 'utf8')).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<ruleset name="demo-unparsed" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">',
+        '  <description>demo-unparsed</description>',
+        '  <exclude-pattern>.*</exclude-pattern>',
+        `  <include-pattern>\\Q${broken}\\E</include-pattern>`,
+        `  <rule ref="${project}/Theirs"/>`,
+        '</ruleset>',
+        '',
+      ].join('\n'),
+    );
+    const sarif = readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8');
+    const location = {
+      physicalLocation: {
+        artifactLocation: { uri: `file://${parsed}` },
+        region: { startLine: 2, startColumn: 3 },
+      },
+    };
+    expect(sarif).toBe(
+      JSON.stringify({
+        version: '2.1.0',
+        runs: [
+          {
+            tool: { driver: { name: 'PMD', rules: [] } },
+            results: [
+              {
+                ruleId: 'Theirs',
+                message: { text: 'Theirs' },
+                level: 'error',
+                locations: [location],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(lines).toEqual([]);
+  });
 });

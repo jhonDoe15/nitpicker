@@ -1,0 +1,1 @@
+export function parse(form, req) { return new Promise((resolve) => form.parse(req, (error, fields) => resolve(fields))); }

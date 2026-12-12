@@ -1,0 +1,1 @@
+function oldest(rows: Row[]) { const first = rows.sort(byDate)[0]; return first; }

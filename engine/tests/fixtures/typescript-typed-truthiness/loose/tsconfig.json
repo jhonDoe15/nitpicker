@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": false, "types": [], "lib": ["ES2023"], "noEmit": true },
+  "include": ["*.ts"]
+}

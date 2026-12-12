@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importEntryPointAnalyzer, toEntryPointDiffFindings } from './typed/entry-points.mts';
 import {
+  type AdapterOutput,
   type CruiseReport,
   existingRoots,
   isInvokedModule,
@@ -27,12 +28,16 @@ const TRUSTED_TOOL_ROOT = PACKAGE_ROOT;
 const ARGUMENT_NAMES = ['--project-root', '--policy-root', '--tool-root', '--source-root'];
 const policyModulePath: (file: string) => string = checkoutModulePath;
 
-if (isInvokedModule(import.meta.url)) {
-  process.exitCode = await writeAdapterFindings(
+export function hostedRun(args: readonly string[], output: AdapterOutput): Promise<number> {
+  return writeAdapterFindings(
     'Entry-point differential adapter failed',
-    () => entryPointFindings(parseArguments(process.argv.slice(2))),
-    process,
+    () => entryPointFindings(parseArguments(args)),
+    output,
   );
+}
+
+if (isInvokedModule(import.meta.url)) {
+  process.exitCode = await hostedRun(process.argv.slice(2), process);
 }
 
 async function entryPointFindings(options: EntryPointOptions): Promise<Finding[]> {

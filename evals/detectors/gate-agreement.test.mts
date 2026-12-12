@@ -10,7 +10,7 @@ function shortcutsFor(code: string) {
 }
 
 function gateMessagesFor(code: string) {
-  return failureMessagesFor({ config: strictTestsConfig, filename: testFile, code });
+  return failureMessagesFor({ config: strictTestsConfig(), filename: testFile, code });
 }
 
 describe('the gate and the code-shortcuts detector agree on test files', () => {

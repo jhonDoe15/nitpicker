@@ -130,6 +130,19 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Code that a comment calls a stand-in ("in a real app ...", "simulate the API call", "mock data for now", "placeholder
   implementation") does the real work or throws a not-implemented error: no fixed return value, fixed data, bare delay,
   unchanged copy or empty function under such a comment (`nitpicker/no-placeholder-implementation`).
+- Let TypeScript infer a `const`'s type, or check it with `satisfies`, instead of annotating a known value as
+  `unknown`, `object`, `{}` or an open dictionary (`Record<string, Handler>` over an object literal), and call an
+  `unknown` type predicate where the value arrives unparsed, not on a value that already has its type
+  (`nitpicker/no-known-value-widening`).
+- In a project that depends on `effect`: recover from a tagged error with `Effect.catchTag`/`catchTags`, match tags
+  with `Match` or `Predicate.isTagged` instead of `_tag ===` or `switch (x._tag)`, build tagged values with their
+  `Schema`/`Data` constructors instead of `{ _tag: "..." }`, get a service from its Layer (`yield* UserRepo`) instead
+  of importing `makeUserRepo` outside tests, and write `Match.value(x)` for a chain of ternaries over one value
+  (`nitpicker/effect-no-manual-error-tag`, `effect-no-manual-tag-comparison`, `effect-no-manual-tagged-construction`,
+  `effect-no-service-constructor-imports`, `effect-prefer-match`).
+- In a project whose files mostly use them, put a blank line after the imports, between top-level declarations,
+  around a binding that spans several lines, before `if`, loops, `switch`, `try` and `return` (a one-line guard `if`
+  needs none), and after a block (`nitpicker/require-readable-spacing`; `--fix` inserts them).
 - A child process you wait for gets a deadline: `{ timeout: 30_000 }` on `execFileSync`/`spawnSync`, or a
   `timeout` or `signal: AbortSignal.timeout(30_000)` on `execFile` and an awaited `spawn` or `execa`
   (`nitpicker/require-process-timeout`; a build wrapper that only runs a child to completion takes an exception).
@@ -281,6 +294,9 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
 - Climbing to the root, test each level's kind before searching its children or subtree, or use
   `el.closest(selector)`; a `querySelector` or a scan of `children` at every level costs depth times width
   (`nitpicker/no-subtree-search-per-ancestor`).
+- In a function that runs for every node of a tree (a recursive walk, an ESLint or `traverse` visitor), never walk
+  the node's whole subtree again with a recursive helper or climb to the root: act only at the outermost node, keep
+  the answer per node, or pass the depth down (`nitpicker/no-recursive-walk-per-visited-node`).
 - Keep a result you test in a local instead of calling again to use it (`const found = lookup(key);
   if (found) use(found)`), and call a recursive function once per sub-result (`nitpicker/no-repeated-call`).
 - Put cheap early exits first: map, filter or index a collection only after the `if (...) return` that does not
@@ -312,8 +328,10 @@ Part of the [nitpicker-typescript](../SKILL.md) skill. Write these forms from th
   Promise.all([getUser(id), listOrders(id)])`, not two awaits in a row (`nitpicker/no-sequential-independent-reads`).
 - Await a promise started earlier where its result is first used, after the independent work, so the two
   overlap (`nitpicker/no-early-wait-on-started-work`).
-- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop: push into an array
-  created before the loop, or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
+- Don't copy an accumulator array with `concat` on every step of `reduce` or a loop, nor copy a `reduce`
+  accumulator with `Object.assign({}, acc, ...)`, `Array.from(acc)`, `slice`, `toSpliced`, `toSorted`,
+  `toReversed` or `with`: push into an array created before the loop, change a fresh accumulator in place,
+  or build the result with `flatMap` (`nitpicker/no-accumulator-concat`).
 - Load a lazy TypeORM relation with the query that reads the items (`relations: { customer: true }` or
   `leftJoinAndSelect`), never with `await item.customer` once per item (`nitpicker/no-lazy-relation-in-loop`).
 - Write a cache (`redis.set`/`del`, `cache-manager`, a `Map` filled with a new row) after the transaction call returns, not inside

@@ -1,0 +1,1 @@
+export function f(z3, qs) { for (const q of qs) { const s = new z3[q.kind](); s.check(); } }

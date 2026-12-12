@@ -7,6 +7,7 @@
   "kotlin-source/BooleanFlagParameter": ["maintainability"],
   "kotlin-source/CachedDeferredKeepsFailure": ["bug", "async"],
   "kotlin-source/CatchOnlyLogsOrReturnsDefault": ["reliability"],
+  "kotlin-source/LogAndRethrow": ["maintainability"],
   "kotlin-source/ChildCoroutineOutlivesResource": ["bug", "async"],
   "kotlin-source/CleanupSkippedOnFailure": ["reliability"],
   "kotlin-source/CommentedOutCode": ["simplification"],

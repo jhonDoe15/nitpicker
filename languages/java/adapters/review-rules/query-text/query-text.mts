@@ -1,3 +1,4 @@
+import { QUERY_TEXT_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { forward, startsNewLine } from '../max-value-sums/source/source-file.mts';
 import {
   isFullQuery as untypedIsFullQuery,
@@ -16,7 +17,6 @@ const queryTextProblem: (text: string, options: { complete: boolean }) => QueryP
   untypedProblem;
 const runTogether: (left: string, right: string) => QueryProblem | undefined = untypedRunTogether;
 
-export const QUERY_TEXT_RULE = 'MalformedQueryText';
 export const QUERY_TEXT_EXCEPTION_RULE = `pmd/${QUERY_TEXT_RULE}`;
 
 const QUERY_CALLS = new Set([

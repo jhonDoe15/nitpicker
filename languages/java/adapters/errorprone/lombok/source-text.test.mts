@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sourceReader } from './source-text.mts';
+import { compiledSources, sourceReader } from './source-text.mts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -53,5 +53,28 @@ describe('sourceReader', () => {
     );
 
     expect(sourceReader(root)(file).indexOf('A')).toBe(2);
+  });
+
+  it('lists the whole source set of a planned compile, not only the files Error Prone still compiles', () => {
+    const root = reportRootWith({
+      'main.args': [
+        '-d',
+        'x',
+        '--whole-source=/a/A.java',
+        '--whole-source=/a/B.java',
+        '--narrowed',
+        '--sources',
+        '/a/A.java',
+      ],
+      'test.args': ['-d', 'y', '--whole-source=/a/T.java', '--sources'],
+      'other.args': ['-d', 'z', '--sources', '/a/O.java'],
+    });
+
+    expect(compiledSources(root).toSorted()).toStrictEqual([
+      '/a/A.java',
+      '/a/B.java',
+      '/a/O.java',
+      '/a/T.java',
+    ]);
   });
 });

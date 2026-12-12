@@ -16,13 +16,14 @@ import {
   missingToolMessage,
   PACKAGE_ROOT,
   resolveTool as untypedResolveTool,
+  toolNameForPath,
 } from './tool-resolution.mts';
 import {
   applyLegacyInventory as untypedApplyLegacyInventory,
   configuredAnalyzers as untypedConfiguredAnalyzers,
 } from '../../languages/typescript/preset/diff/configured-analyzers.mts';
 import { callUntyped } from '../../shared/values/boundaries/untyped-call.mts';
-import { fieldOf, parseJson, textOf } from '../../shared/values/readers.mts';
+import { fieldOf, messageOf, parseJson, textOf } from '../../shared/values/readers.mts';
 import { runQualitySnapshot } from '../snapshot/run-snapshot.mts';
 
 type ToolOptions = { projectRoot?: string; bin?: string; packageRoot?: string };
@@ -162,7 +163,7 @@ it('records the TypeScript version imported by structure instead of the consumer
   });
 
   expect(typecheck?.resolveVersion(liveProjectRoot)).toBe(
-    `${consumerTypeScriptVersion};@typescript/native@7.0.2;${textOf(importedTypeScriptVersion)}`,
+    `${consumerTypeScriptVersion};@typescript/native@7.1.1-rc;${textOf(importedTypeScriptVersion)}`,
   );
   expect(report.summary.tools[0]?.version).toBe(importedTypeScriptVersion);
 });
@@ -177,6 +178,56 @@ it('rejects tools resolved from a generated snapshot', () => {
   expect(() => resolveTool('vitest', { projectRoot: snapshotRoot })).toThrow(
     'must not resolve from an analyzed snapshot',
   );
+});
+
+it('requires a project root to resolve a peer tool', () => {
+  expect(() => resolveTool('typescript')).toThrow(
+    'Project root is required to resolve peer tool typescript',
+  );
+});
+
+it('does not hide a broken peer tool manifest as a missing tool', () => {
+  const broken = createTemporaryRoot('nitpicker-broken-typescript-');
+  writeFileSync(path.join(broken, 'package.json'), '{not json');
+
+  expect(() => isToolInstalled('typescript', { projectRoot: broken })).toThrow(
+    /^Invalid package config /u,
+  );
+});
+
+it('names a missing owned tool without a peer install hint', () => {
+  const packageRoot = createOwnedToolPackage({
+    declaredVersion: '1.2.3',
+    installedVersion: '1.2.3',
+  });
+  rmSync(path.join(packageRoot, 'node_modules/owned-tool'), { recursive: true });
+
+  expect(() => resolveTool('owned-tool', { packageRoot })).toThrow(
+    `Required tool owned-tool is not installed from ${packageRoot}`,
+  );
+});
+
+it('names a missing peer tool with the range to install', () => {
+  const without = createTemporaryRoot('nitpicker-missing-typescript-');
+  const manifest = parseJson(readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+  const peerRange = textOf(fieldOf(fieldOf(manifest, 'peerDependencies'), 'typescript'));
+  const expected =
+    `Required tool typescript is not installed from ${without}. ` +
+    `Install typescript ${peerRange} as a dev dependency of the project.`;
+  let message = '';
+
+  try {
+    resolveTool('typescript', { projectRoot: without });
+  } catch (error) {
+    message = messageOf(error);
+  }
+
+  expect(message.startsWith(expected)).toBe(true);
+});
+
+it('names the package a tool path belongs to, scoped or not', () => {
+  expect(toolNameForPath('eslint/bin/eslint.js')).toBe('eslint');
+  expect(toolNameForPath('@scope/tool/bin/tool.js')).toBe('@scope/tool');
 });
 
 it('rejects an owned tool whose installed version differs from its exact declaration', () => {

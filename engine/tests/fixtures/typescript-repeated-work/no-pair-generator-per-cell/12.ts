@@ -1,0 +1,2 @@
+function* cells<R, C>(rows: Iterable<R>, columns: Iterable<C>): Generator<[R, C]> { for (const i of rows) { for (const j of columns) { yield [i, j]; } } }
+for (const [i, j] of cells([...left.keys()], [...right.keys()])) { table[i * width + j] = left[i] === right[j] ? 1 : 0; }

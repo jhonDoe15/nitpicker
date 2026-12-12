@@ -2,6 +2,7 @@
 //! to the `State`. A call (also `new`) makes every value read from a field out of date, a store into a field makes
 //! the values read from that field out of date; a lambda, a string concatenation, a cast that javac writes no code
 //! for and a store into an array or a static field change nothing.
+use crate::engine::source::Up;
 use super::access::{Access, Object};
 use super::values::{Mode, Seen, Site, State, Val, merge};
 use super::{Put, Store, Walk};
@@ -81,7 +82,7 @@ impl<'c, 'a> Walk<'c, 'a> {
                 self.numbers.fresh()
             }
             "variable_declarator" | "resource" => {
-                let written = node.parent().and_then(|holder| holder.child_by_field_name("type")).or_else(|| node.child_by_field_name("type"));
+                let written = node.up().and_then(|holder| holder.child_by_field_name("type")).or_else(|| node.child_by_field_name("type"));
                 let declared = written.filter(|kind| self.context.text(*kind) != "var").and_then(|kind| self.context.resolver.type_node(kind));
                 let value = match node.child_by_field_name("value") {
                     Some(value) => {

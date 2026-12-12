@@ -1,0 +1,1 @@
+export function useAppStore() { const router = createHashRouter(routes); return router; }

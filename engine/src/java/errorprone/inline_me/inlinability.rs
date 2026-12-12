@@ -91,6 +91,9 @@ pub fn parameter_of(context: &Context, scopes: &Scopes, method: Node, node: Node
     if node.kind() != "identifier" {
         return None;
     }
+    if parent(node).is_some_and(|up| up.kind() == "method_invocation" && up.child_by_field_name("name") == Some(node)) {
+        return None;
+    }
     let Some(Found::Local(declared)) = declaration(context.resolver, scopes, node, context.text(node)) else { return None };
     parameters(method).iter().position(|parameter| parameter.start_byte() <= declared.start_byte() && declared.end_byte() <= parameter.end_byte())
 }

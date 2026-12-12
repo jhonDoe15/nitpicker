@@ -1,0 +1,1 @@
+async function f(options) { while (true) { await run(); } }

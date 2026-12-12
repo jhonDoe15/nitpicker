@@ -1,0 +1,1 @@
+type Limit = <T>(work: () => Promise<T>) => Promise<T>; class Loader { constructor(private readonly limit: Limit) {} all(urls: string[]) { return Promise.all(urls.map((url) => this.limit(() => fetch(url)))); } }

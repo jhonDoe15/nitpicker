@@ -9,7 +9,7 @@ import {
   readCoverageSettings,
 } from '../configuration/coverage-config/python-coverage-config.mts';
 import { readMypyConfig } from '../configuration/mypy/mypy-config.mts';
-import { detectTypeCheckers } from '../execution/python-project.mts';
+import { detectTypeCheckers } from '../../catalog/python-project.mts';
 import { ignoredMutmutKeys, MUTMUT_TOOL, readMutmutConfig } from './mutmut/mutmut-config.mts';
 import { MYPY_TOOL } from './mypy-layers.mts';
 import { PYRIGHT_TOOL } from './pyright/pyright-config.mts';

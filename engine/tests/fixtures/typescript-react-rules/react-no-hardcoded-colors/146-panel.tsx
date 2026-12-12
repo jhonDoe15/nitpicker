@@ -1,0 +1,1 @@
+const Title = styled('h1')`color: rgb(1, 2, 3);`;

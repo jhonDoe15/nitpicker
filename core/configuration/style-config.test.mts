@@ -12,6 +12,9 @@ import { analyzerAt, configurationHashOf } from './test-support/analyzer-access.
 import { analyzersOf } from '../../shared/values/analyzers.mts';
 import type { Analyzer } from '../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
+import { loadAllLanguages } from '../languages/language-table.mts';
+
+await loadAllLanguages();
 
 function pythonAnalyzers(): Analyzer[] {
   return analyzersOf(createPythonAnalyzers());

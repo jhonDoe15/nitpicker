@@ -1,0 +1,1 @@
+export const value = param.split("=")[1];

@@ -1,10 +1,14 @@
+import {
+  FORWARDING_RULE,
+  REVIEW_TOOL,
+} from '../../../../../catalog/kotlin/rules/review-rule-names.mts';
 import { describe, expect, it } from 'vitest';
 import type { ClassFact, FunctionFact } from '../../test-support/facts.mts';
 import { routeOf, run, summary } from '../../test-support/facts.mts';
 import type { Loose } from '../../test-support/loose-facts.mts';
 import { argument, file, fn, importOf, klass, parameter } from '../../test-support/loose-facts.mts';
 import { forward, params } from './forwarding-support.mts';
-import { FORWARDING_RULE, forwardingWrapperFindings } from './forwarding-wrappers.mts';
+import { forwardingWrapperFindings } from './forwarding-wrappers.mts';
 
 const target = (name = 'scaled', overrides: Loose = {}) =>
   fn(name, { parameters: params('cents'), returnType: 'Int', ...overrides });
@@ -25,7 +29,7 @@ describe('forwarding wrapper in Kotlin', () => {
     const findings = findingsFor([wrapper(), target()]);
 
     expect(summary(findings)).toEqual([`${FORWARDING_RULE} price 3`]);
-    expect(findings[0]?.tool).toBe('pmd');
+    expect(findings[0]?.tool).toBe(REVIEW_TOOL);
     expect(routeOf(findings[0]?.message ?? '')).toBe(
       'If this is intended, add {"rule":"pmd/StaticForwardingWrapper","paths":["src/main/kotlin/demo/Sample.kt"],"reason":"..."} to "exceptions" in nitpicker.config.json.',
     );

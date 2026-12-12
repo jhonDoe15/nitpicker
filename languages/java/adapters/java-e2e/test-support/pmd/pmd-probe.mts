@@ -7,7 +7,7 @@ import { callUntyped, findingsOf, type JavaFinding } from '../../../typed/java-v
 import { ingestSarif as ingestSarifUntyped } from '../../../../../../shared/ingest/sarif.mts';
 import { withPmdLevels } from '../../../reporting/sarif/pmd-levels.mts';
 import { applyRuleMessages } from '../../../../messages/rule-messages.mts';
-import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../builds/java-build.mts';
+import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../../catalog/java-build.mts';
 import { writeRulesets as writeRulesetsUntyped } from '../../../tool-config/pmd-wrappers.mts';
 import { appendSentence, exceptionRoute } from '../views/java-e2e-views.mts';
 import { parseJson, textOf } from '../../../../../../shared/values/readers.mts';

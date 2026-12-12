@@ -1,0 +1,1 @@
+import { sprinkles } from './panel.css.ts';

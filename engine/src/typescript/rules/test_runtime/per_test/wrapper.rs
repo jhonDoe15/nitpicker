@@ -1,14 +1,17 @@
 //! `describeWrapperCall` of `wrapper-calls.mts`: a call of a local function that starts a process, with the command
 //! and arguments the call passes in.
-use super::subprocess::{describe_subprocess, literal_tokens};
+use super::subprocess::{Subprocess, describe_subprocess, literal_tokens};
 use crate::typescript::rules::security_values::{is_function_node, resolve_constant, string_value};
 use crate::typescript::rules::support::scope::Scopes;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, nodes_in};
 use crate::typescript::rules::test_quality::test_calls::resolve_function;
 
-/// `WrapperCall`: the command the wrapped process runs and its argument words.
-pub struct WrapperCall {
+/// `WrapperCall`: the command the wrapped process runs and its argument words, with the process call inside the
+/// wrapper they come from.
+pub struct WrapperCall<'v> {
+    pub inner: Subprocess<'v>,
+    pub node: Node<'v>,
     pub command: Option<String>,
     pub tokens: Vec<String>,
 }
@@ -34,7 +37,7 @@ fn references_any(node: Option<Node>, names: &[String]) -> bool {
 }
 
 /// `describeWrapperCall`.
-pub fn describe_wrapper_call(scopes: &Scopes, call: Node, bindings: &ModuleBindings) -> Option<WrapperCall> {
+pub fn describe_wrapper_call<'v>(scopes: &Scopes<'_, 'v>, call: Node<'v>, bindings: &ModuleBindings) -> Option<WrapperCall<'v>> {
     if !call.is("CallExpression") {
         return None;
     }
@@ -49,12 +52,12 @@ pub fn describe_wrapper_call(scopes: &Scopes, call: Node, bindings: &ModuleBindi
             let command = string_value(resolve_constant(scopes, arguments.get(index).copied()));
             let others = arguments.iter().enumerate().filter(|(position, _)| *position != index);
             let tokens = others.flat_map(|(_, argument)| literal_tokens(scopes, Some(*argument))).collect();
-            return Some(WrapperCall { command, tokens });
+            return Some(WrapperCall { inner, node, command, tokens });
         }
         if inner.command.is_some() && references_any(inner.args_node, &parameters) {
             let passed = arguments.iter().flat_map(|argument| literal_tokens(scopes, Some(*argument)));
-            let tokens = inner.tokens.into_iter().chain(passed).collect();
-            return Some(WrapperCall { command: inner.command, tokens });
+            let tokens = inner.tokens.iter().cloned().chain(passed).collect();
+            return Some(WrapperCall { command: inner.command.clone(), inner, node, tokens });
         }
     }
     None

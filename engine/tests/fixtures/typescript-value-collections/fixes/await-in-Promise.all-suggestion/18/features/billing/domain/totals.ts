@@ -1,0 +1,1 @@
+async function f() { return Promise.race([await a(), b()]); }

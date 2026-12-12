@@ -1,0 +1,965 @@
+[
+ [
+  "no-boolean-flag-parameter/32.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  27,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  42
+ ],
+ [
+  "no-boolean-flag-parameter/33.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  29,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  44
+ ],
+ [
+  "no-boolean-flag-parameter/34.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  22,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  37
+ ],
+ [
+  "no-boolean-flag-parameter/35.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  22,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  37
+ ],
+ [
+  "no-boolean-flag-parameter/36.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  22,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  37
+ ],
+ [
+  "no-boolean-flag-parameter/37.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  36,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  51
+ ],
+ [
+  "no-boolean-flag-parameter/38.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  23,
+  "`loud` is a boolean flag: `label(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  36
+ ],
+ [
+  "no-boolean-flag-parameter/39.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  22,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  28
+ ],
+ [
+  "no-boolean-flag-parameter/40.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  36,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  51
+ ],
+ [
+  "no-boolean-flag-parameter/41.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  31,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  46
+ ],
+ [
+  "no-boolean-flag-parameter/42.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  26,
+  "`urgent` is a boolean flag: `default(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  41
+ ],
+ [
+  "no-boolean-flag-parameter/43.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  15,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  30
+ ],
+ [
+  "no-boolean-flag-parameter/44.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  28,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  43
+ ],
+ [
+  "no-boolean-flag-parameter/45.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  31,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  46
+ ],
+ [
+  "no-boolean-flag-parameter/46.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  22,
+  "`a` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  32
+ ],
+ [
+  "no-boolean-flag-parameter/46.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  34,
+  "`b` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  44
+ ],
+ [
+  "no-boolean-flag-parameter/47.ts",
+  "nitpicker/no-boolean-flag-parameter",
+  1,
+  36,
+  "`urgent` is a boolean flag: `send(x, true)` does not say what it switches. Split the function in two, one for each value of the flag, or take an options object (`{ urgent: true }`) or a union of string literals.",
+  1,
+  51
+ ],
+ [
+  "no-index-bound-off-by-one/15.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  46,
+  "`index > list.length` lets `index == list.length` through, and `list[index]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  65
+ ],
+ [
+  "no-index-bound-off-by-one/16.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  29,
+  "`c > table.length` lets `c == table.length` through, and `table[c]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  45
+ ],
+ [
+  "no-index-bound-off-by-one/17.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  32,
+  "`c > table.length` lets `c == table.length` through, and `table[c]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  48
+ ],
+ [
+  "no-index-bound-off-by-one/18.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  33,
+  "`index > list.size` lets `index == list.length` through, and `list[index]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  50
+ ],
+ [
+  "no-index-bound-off-by-one/19.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  33,
+  "`list.length < index` lets `index == list.length` through, and `list[index]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  52
+ ],
+ [
+  "no-index-bound-off-by-one/20.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  33,
+  "`index > list.size()` lets `index == list.length` through, and `list[index]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  52
+ ],
+ [
+  "no-index-bound-off-by-one/21.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  28,
+  "`index > this.items.length` lets `index == this.items.length` through, and `this.items[index]` is then past the end; reject with `>=` (`>` is right only for an insertion position).",
+  1,
+  53
+ ],
+ [
+  "no-index-bound-off-by-one/22.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  36,
+  "`index <= list.length` accepts `index == list.length`, and `list[index]` is then past the end; accept with `<` (`<=` is right only for an insertion position).",
+  1,
+  56
+ ],
+ [
+  "no-index-bound-off-by-one/23.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  33,
+  "`index <= list.length` accepts `index == list.length`, and `list[index]` is then past the end; accept with `<` (`<=` is right only for an insertion position).",
+  1,
+  53
+ ],
+ [
+  "no-index-bound-off-by-one/24.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  33,
+  "`list.length >= index` accepts `index == list.length`, and `list[index]` is then past the end; accept with `<` (`<=` is right only for an insertion position).",
+  1,
+  53
+ ],
+ [
+  "no-index-bound-off-by-one/25.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  55,
+  "`i <= list.length` accepts `i == list.length`, and `list[i]` is then past the end; accept with `<` (`<=` is right only for an insertion position).",
+  1,
+  71
+ ],
+ [
+  "no-index-bound-off-by-one/26.ts",
+  "nitpicker/no-index-bound-off-by-one",
+  1,
+  53,
+  "`i <= list.length` accepts `i == list.length`, and `list[i]` is then past the end; accept with `<` (`<=` is right only for an insertion position).",
+  1,
+  69
+ ],
+ [
+  "no-mismatched-precondition-message/24.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  81
+ ],
+ [
+  "no-mismatched-precondition-message/25.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  82
+ ],
+ [
+  "no-mismatched-precondition-message/26.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  60
+ ],
+ [
+  "no-mismatched-precondition-message/27.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  63
+ ],
+ [
+  "no-mismatched-precondition-message/28.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  63
+ ],
+ [
+  "no-mismatched-precondition-message/29.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  29,
+  "The check is on `ttl` but its message names `timeUnit`, so a failure points at the wrong value. Check `timeUnit`, or change the message to name `ttl`.",
+  1,
+  97
+ ],
+ [
+  "no-mismatched-precondition-message/30.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  33,
+  "The check is on `value` but its message names `name`, so a failure points at the wrong value. Check `name`, or change the message to name `value`.",
+  1,
+  81
+ ],
+ [
+  "no-mismatched-precondition-message/31.ts",
+  "nitpicker/no-mismatched-precondition-message",
+  1,
+  27,
+  "The check is on `user.id` but its message names `token`, so a failure points at the wrong value. Check `token`, or change the message to name `user.id`.",
+  1,
+  82
+ ],
+ [
+  "no-nan-only-check/19.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  29,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(n)` instead.",
+  1,
+  37
+ ],
+ [
+  "no-nan-only-check/20.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  70,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(result)` instead.",
+  1,
+  83
+ ],
+ [
+  "no-nan-only-check/21.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  66,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(result)` instead.",
+  1,
+  86
+ ],
+ [
+  "no-nan-only-check/22.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  45,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(value)` instead.",
+  1,
+  64
+ ],
+ [
+  "no-nan-only-check/23.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  45,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(ratio)` instead.",
+  1,
+  57
+ ],
+ [
+  "no-nan-only-check/24.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  44,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(area)` instead.",
+  1,
+  55
+ ],
+ [
+  "no-nan-only-check/25.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  24,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(Number(text))` instead.",
+  1,
+  50
+ ],
+ [
+  "no-nan-only-check/26.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  28,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(parseFloat(text))` instead.",
+  1,
+  51
+ ],
+ [
+  "no-nan-only-check/27.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  59,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(part)` instead.",
+  1,
+  70
+ ],
+ [
+  "no-nan-only-check/28.ts",
+  "nitpicker/no-nan-only-check",
+  1,
+  59,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(n)` instead.",
+  1,
+  74
+ ],
+ [
+  "no-negative-count/18.ts",
+  "nitpicker/no-negative-count",
+  1,
+  14,
+  "`repeat` throws a `RangeError` for a negative count, and `width - text.length` is negative when the right side is larger; use `Math.max(0, width - text.length)`, or guard it with a comparison first.",
+  1,
+  45
+ ],
+ [
+  "no-negative-count/19.ts",
+  "nitpicker/no-negative-count",
+  1,
+  36,
+  "`repeat` throws a `RangeError` for a negative count, and `width - text.length` is negative when the right side is larger; use `Math.max(0, width - text.length)`, or guard it with a comparison first.",
+  1,
+  67
+ ],
+ [
+  "no-negative-count/20.ts",
+  "nitpicker/no-negative-count",
+  1,
+  69,
+  "`repeat` throws a `RangeError` for a negative count, and `width - text.length` is negative when the right side is larger; use `Math.max(0, width - text.length)`, or guard it with a comparison first.",
+  1,
+  84
+ ],
+ [
+  "no-negative-count/21.ts",
+  "nitpicker/no-negative-count",
+  1,
+  30,
+  "`Array` throws a `RangeError` for a negative count, and `a.length - b.length` is negative when the right side is larger; use `Math.max(0, a.length - b.length)`, or guard it with a comparison first.",
+  1,
+  60
+ ],
+ [
+  "no-negative-count/22.ts",
+  "nitpicker/no-negative-count",
+  1,
+  30,
+  "`Array` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  1,
+  42
+ ],
+ [
+  "no-negative-count/23.ts",
+  "nitpicker/no-negative-count",
+  1,
+  44,
+  "`repeat` throws a `RangeError` for a negative count, and `width - used` is negative when the right side is larger; use `Math.max(0, width - used)`, or guard it with a comparison first.",
+  1,
+  76
+ ],
+ [
+  "no-negative-count/24.ts",
+  "nitpicker/no-negative-count",
+  1,
+  48,
+  "`repeat` throws a `RangeError` for a negative count, and `width - text.length` is negative when the right side is larger; use `Math.max(0, width - text.length)`, or guard it with a comparison first.",
+  1,
+  79
+ ],
+ [
+  "no-negative-count/25.ts",
+  "nitpicker/no-negative-count",
+  1,
+  67,
+  "`repeat` throws a `RangeError` for a negative count, and `width - text.length` is negative when the right side is larger; use `Math.max(0, width - text.length)`, or guard it with a comparison first.",
+  1,
+  98
+ ],
+ [
+  "no-prototype-key-access/29.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  42,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  87
+ ],
+ [
+  "no-prototype-key-access/30.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  91,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  136
+ ],
+ [
+  "no-prototype-key-access/31.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  85,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  130
+ ],
+ [
+  "no-prototype-key-access/32.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  72,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  117
+ ],
+ [
+  "no-prototype-key-access/33.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  97,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  162
+ ],
+ [
+  "no-prototype-key-access/34.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  83,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  128
+ ],
+ [
+  "no-prototype-key-access/35.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  73,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  107
+ ],
+ [
+  "no-prototype-key-access/36.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  59,
+  "This loop writes `target[key]` for every input key, so `__proto__`, `constructor` or `prototype` reaches `Object.prototype`. Skip those keys, check `Object.hasOwn(target, key)`, or merge into a `Map` or an `Object.create(null)` object.",
+  1,
+  88
+ ],
+ [
+  "no-prototype-key-access/37.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  70,
+  "This `in` check on a plain object also matches inherited members such as `constructor`. Use `Object.hasOwn(table, key)`, a `Map`, or an `Object.create(null)` table.",
+  1,
+  88
+ ],
+ [
+  "no-prototype-key-access/38.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  59,
+  "This `in` check on a plain object also matches inherited members such as `constructor`. Use `Object.hasOwn(table, key)`, a `Map`, or an `Object.create(null)` table.",
+  1,
+  77
+ ],
+ [
+  "no-prototype-key-access/39.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  51,
+  "This `in` check on a plain object also matches inherited members such as `constructor`. Use `Object.hasOwn(table, key)`, a `Map`, or an `Object.create(null)` table.",
+  1,
+  79
+ ],
+ [
+  "no-prototype-key-access/40.ts",
+  "nitpicker/no-prototype-key-access",
+  1,
+  94,
+  "This `in` check on a plain object also matches inherited members such as `constructor`. Use `Object.hasOwn(table, key)`, a `Map`, or an `Object.create(null)` table.",
+  1,
+  124
+ ],
+ [
+  "no-unhandled-url-parse/32.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  58,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  73
+ ],
+ [
+  "no-unhandled-url-parse/33.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  62,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  78
+ ],
+ [
+  "no-unhandled-url-parse/34.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  45,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  69
+ ],
+ [
+  "no-unhandled-url-parse/35.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  49,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  68
+ ],
+ [
+  "no-unhandled-url-parse/36.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  45,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  80
+ ],
+ [
+  "no-unhandled-url-parse/37.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  41,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  76
+ ],
+ [
+  "no-unhandled-url-parse/38.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  45,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  76
+ ],
+ [
+  "no-unhandled-url-parse/39.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  69,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  1,
+  93
+ ],
+ [
+  "no-unhandled-url-parse/40.ts",
+  "nitpicker/no-unhandled-url-parse",
+  5,
+  12,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  5,
+  36
+ ],
+ [
+  "no-unhandled-url-parse/41.ts",
+  "nitpicker/no-unhandled-url-parse",
+  3,
+  38,
+  "Handle the failure of this decode: `decodeURIComponent(text)` and `decodeURI(text)` throw `URIError: URI malformed` on a `%` that does not start a valid escape (`100%.png`, a stray `%` in a cookie, query value or path), so one odd request or file crashes the middleware or fails the build. Wrap the call in a `try` with a `catch` that keeps the raw text or answers 400, or call a helper that does (`safeDecode`, `tryDecode`). Constant text and text built by `encodeURIComponent` in the same call are fine.",
+  3,
+  62
+ ],
+ [
+  "no-unhandled-url-parse/42.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  59
+ ],
+ [
+  "no-unhandled-url-parse/43.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  85
+ ],
+ [
+  "no-unhandled-url-parse/44.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  85
+ ],
+ [
+  "no-unhandled-url-parse/45.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  79
+ ],
+ [
+  "no-unhandled-url-parse/46.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  27,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  61
+ ],
+ [
+  "no-unhandled-url-parse/47.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  20,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  57
+ ],
+ [
+  "no-unhandled-url-parse/48.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  44,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  65
+ ],
+ [
+  "no-unhandled-url-parse/49.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  70
+ ],
+ [
+  "no-unhandled-url-parse/50.ts",
+  "nitpicker/no-unhandled-url-parse",
+  1,
+  68,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  1,
+  81
+ ],
+ [
+  "no-unhandled-url-parse/51.ts",
+  "nitpicker/no-unhandled-url-parse",
+  5,
+  12,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  5,
+  25
+ ],
+ [
+  "no-unhandled-url-parse/52.ts",
+  "nitpicker/no-unhandled-url-parse",
+  3,
+  38,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  3,
+  51
+ ],
+ [
+  "no-unhandled-url-parse/53.ts",
+  "nitpicker/no-unhandled-url-parse",
+  3,
+  12,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  3,
+  25
+ ],
+ [
+  "no-unhandled-url-parse/54.ts",
+  "nitpicker/no-unhandled-url-parse",
+  2,
+  46,
+  "Parse this text with `URL.parse(text)` (null when it is not a URL), check `URL.canParse(text)` first, or build the URL in a `try` whose catch handles the failure. `new URL(text)` throws a TypeError on text that is not an absolute URL (no scheme, a bad host, `//` against a base), so one odd stored, user or header value turns this call into an error response. Constant text and a base are fine, and so are a `URL` value, an already parsed `.href`, `.url` or `.origin`, and `new URL(path, import.meta.url)`.",
+  2,
+  59
+ ],
+ [
+  "r/enum.ts",
+  "nitpicker/no-negative-count",
+  2,
+  14,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  2,
+  31
+ ],
+ [
+  "r/fix-c1.ts",
+  "nitpicker/no-negative-count",
+  2,
+  50,
+  "`repeat` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  2,
+  63
+ ],
+ [
+  "r/fix-c1.ts",
+  "nitpicker/no-negative-count",
+  3,
+  51,
+  "`repeat` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  3,
+  65
+ ],
+ [
+  "r/fix-d1.ts",
+  "nitpicker/no-negative-count",
+  2,
+  52,
+  "`repeat` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  2,
+  65
+ ],
+ [
+  "r/fix-d1.ts",
+  "nitpicker/no-negative-count",
+  2,
+  79,
+  "`repeat` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  2,
+  92
+ ],
+ [
+  "r/fix-d2.ts",
+  "nitpicker/no-nan-only-check",
+  2,
+  16,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(d)` instead.",
+  2,
+  24
+ ],
+ [
+  "r/fix-e1.ts",
+  "nitpicker/no-negative-count",
+  2,
+  14,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  2,
+  31
+ ],
+ [
+  "r/fix-e1.ts",
+  "nitpicker/no-negative-count",
+  4,
+  20,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  4,
+  37
+ ],
+ [
+  "r/fix-n1.ts",
+  "nitpicker/no-negative-count",
+  1,
+  66,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  1,
+  83
+ ],
+ [
+  "r/fix-n1.ts",
+  "nitpicker/no-negative-count",
+  3,
+  17,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  3,
+  34
+ ],
+ [
+  "r/fix-s4.ts",
+  "nitpicker/no-nan-only-check",
+  3,
+  5,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(d)` instead.",
+  3,
+  13
+ ],
+ [
+  "r/fix-s5.ts",
+  "nitpicker/no-nan-only-check",
+  3,
+  5,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(d)` instead.",
+  3,
+  13
+ ],
+ [
+  "r/fix-w1.js",
+  "nitpicker/no-negative-count",
+  2,
+  7,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  2,
+  24
+ ],
+ [
+  "r/fix-w1.js",
+  "nitpicker/no-negative-count",
+  3,
+  12,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  3,
+  29
+ ],
+ [
+  "r/nonnull_as.ts",
+  "nitpicker/no-nan-only-check",
+  3,
+  5,
+  "`isNaN` lets `Infinity` and `-Infinity` through (`Number(\"1e309\")`, `x / 0` and `Number(\"Infinity\")` all pass it), so the value goes on as a limit, an amount or `null` in JSON; check `Number.isFinite(d)` instead.",
+  3,
+  13
+ ],
+ [
+  "r/satisfies.ts",
+  "nitpicker/no-negative-count",
+  3,
+  1,
+  "`repeat` throws a `RangeError` for a negative count, and `a - b` is negative when the right side is larger; use `Math.max(0, a - b)`, or guard it with a comparison first.",
+  3,
+  14
+ ],
+ [
+  "r/with.js",
+  "nitpicker/no-negative-count",
+  2,
+  10,
+  "`repeat` throws a `RangeError` for a negative count, and `n - M` is negative when the right side is larger; use `Math.max(0, n - M)`, or guard it with a comparison first.",
+  2,
+  27
+ ]
+]

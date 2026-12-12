@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GRADLE_DIRECTORY } from '../java-build.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { javaRelease, scopedRuleset, writeGuardRulesets } from './pmd-rulesets.mts';
 
 const roots: string[] = [];

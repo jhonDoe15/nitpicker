@@ -1,0 +1,1 @@
+import zlib from "node:zlib"; export async function pack(b) { return zlib.gzipSync(b); }

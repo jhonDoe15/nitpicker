@@ -1,0 +1,1 @@
+function holeOf(state, kind, left) { const key = `${left}`; if (!state.holes.has(key)) { state.holes.set(key, { kind }); } return 1; }

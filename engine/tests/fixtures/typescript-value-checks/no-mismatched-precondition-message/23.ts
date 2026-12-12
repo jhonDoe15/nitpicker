@@ -1,0 +1,1 @@
+const name = 'x'; function f(value) { if (!value) throw new Error('name must be set'); }

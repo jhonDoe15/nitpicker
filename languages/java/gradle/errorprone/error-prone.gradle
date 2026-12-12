@@ -144,7 +144,7 @@ def lookupLines = { Collection<File> classpath, Collection<File> own, String mod
     (modules ? ['--module-path', paths(modules)] : []) + ['-classpath', paths(plain)]
 }
 
-def writeArguments = { String name, JavaCompile compile, Collection<File> errorProne, boolean test, String mode ->
+def writeArguments = { String name, JavaCompile compile, boolean test, String mode ->
     def sources = compile.source.files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
     def processors = (compile.options.annotationProcessorPath?.files ?: []).findAll {
         !(it.name.startsWith('error_prone_') || it.name.startsWith('nullaway-'))
@@ -156,7 +156,7 @@ def writeArguments = { String name, JavaCompile compile, Collection<File> errorP
     def declared = projectModulePath(compile)
     def lines = ['-d', classes.absolutePath, '-s', generated.absolutePath] +
         lookupLines((compile.classpath.files + declared).unique(), own, mode, declared) +
-        ['-processorpath', paths(errorProne + processors),
+        ['-processorpath', paths(processors),
          '-XDcompilePolicy=simple', '-XDaddTypeAnnotationsToSymbol=true', '--should-stop=ifError=FLOW',
          '-Xmaxwarns', '1000000', '-Xmaxerrs', '1000000', classDirectories(own)] +
         projectOptions(compile) + projectFlags().collect { "--errorprone-flag=${it}".toString() } +
@@ -200,7 +200,6 @@ tasks.register('nitpickerErrorProne') {
         skipped.delete()
         new File(report.parentFile, 'errorprone-engine.json').delete()
         def compiles = compileTasks()
-        def errorProne = errorProneClasspath()
         def modular = compiles.main.source.files.any { it.name == 'module-info.java' }
         def java
         try {
@@ -215,7 +214,7 @@ tasks.register('nitpickerErrorProne') {
             (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()])
         def run = { String mode ->
             def argumentFiles = compiles.collect { name, compile ->
-                writeArguments(name, compile, errorProne, name != 'main', name == 'main' ? mode : 'plain')
+                writeArguments(name, compile, name != 'main', name == 'main' ? mode : 'plain')
             }
                 .findAll { it != null }
             // nitpicker's engine runs the checks it has when it is there; their -Xep:<Check>:OFF lines are added
@@ -236,7 +235,9 @@ tasks.register('nitpickerErrorProne') {
                 report.text = '[]\n'
                 return null
             }
-            def command = [java] + jvmFlags + runnerFlags +
+            // Error Prone's own jars are resolved only now, when it runs, and go first on the processor path.
+            def tools = "-Dnitpicker.errorprone.toolPath=${paths(errorProneClasspath())}".toString()
+            def command = [java] + jvmFlags + runnerFlags + [tools] +
                 [runner.absolutePath, report.absolutePath, checks.absolutePath] + withSources*.absolutePath
             def process = new ProcessBuilder(command)
                 .directory(projectDir).redirectErrorStream(true).start()

@@ -1,0 +1,1 @@
+const http = { get }; export function drop(u) { delete http.get; }

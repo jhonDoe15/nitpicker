@@ -1,0 +1,2 @@
+package u; import w.*; import java.util.*; class U17<U> { Api<U> api; Holder<String> hs; Holder<?> hq; List<Object> lo; static void plain(String s, Object o) {}
+  void m() { Objects.equals(api.f, null); hs.put(api.f == null ? null : "x"); plain(null, api.get()); hq.put(api.f == null ? null : null); lo.add(api.f == null ? null : api.f); String.format("%s", null, api.f); new StringBuilder((String) null).append(api.f); } }

@@ -1,0 +1,1 @@
+items.sort((a, b) => { const inner = () => 1; return a.v - b.v; });

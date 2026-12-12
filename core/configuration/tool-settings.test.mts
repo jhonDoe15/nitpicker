@@ -210,3 +210,16 @@ describe('TypeScript project config', () => {
     );
   });
 });
+
+describe('TypeScript compiler', () => {
+  it.each(['tsgo', 'tsrs'])('accepts the %s compiler next to the engine', (compiler) => {
+    const tools = { typescript: { engine: 'native', compiler } };
+    expect(validateConfig({ tools })).toEqual({ tools });
+  });
+
+  it.each(['tsc-rs', '', 7])('rejects the compiler %j', (compiler) => {
+    expect(() => validateConfig({ tools: { typescript: { compiler } } })).toThrow(
+      '"tools.typescript.compiler" must be "tsgo" or "tsrs".',
+    );
+  });
+});

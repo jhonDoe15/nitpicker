@@ -1,0 +1,1 @@
+export function page(path: string) { return new URL("/x", window.location.origin); }

@@ -1,0 +1,1 @@
+const style = { color: 'rgba(0,0,0,.5)' };

@@ -1,10 +1,12 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { type Server, type Socket, createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { type Socket, createServer } from 'node:net';
 import { type Release, type Semaphore, createWeightedSemaphore } from '../capacity.mts';
 import { fieldOf, parseJson } from '../../../../shared/values/readers.mts';
 import { messageLines } from './message-lines.mts';
+import {
+  boundSocket,
+  closeServer,
+  removeSocketFolder,
+} from '../../../../shared/processes/sockets/local-socket.mts';
 
 export const MEMORY_BROKER_VARIABLE = 'NITPICKER_MEMORY_BROKER';
 
@@ -21,8 +23,6 @@ export type Ledger = { readonly semaphore: Semaphore; readonly capacity: number 
 export type LeaseSocket = { readonly destroyed: boolean; write(text: string): unknown };
 
 type Request = { readonly socket: LeaseSocket; readonly id: number; readonly lease: Lease };
-
-type Address = { readonly address: string; readonly folder?: string } | { readonly failed: string };
 
 const NO_BROKER: MemoryBroker = { environment: {}, close: () => Promise.resolve() };
 
@@ -89,50 +89,6 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-async function brokerAddress(): Promise<Address> {
-  if (process.platform === 'win32') {
-    const name = `nitpicker-memory-${String(process.pid)}-${String(Date.now())}`;
-    return { address: path.join('\\\\?\\pipe', name) };
-  }
-  try {
-    const folder = await mkdtemp(path.join(tmpdir(), 'nitpicker-mb-'));
-    return { address: path.join(folder, 's'), folder };
-  } catch (error) {
-    return { failed: String(error) };
-  }
-}
-
-function listening(server: Server, address: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(address, () => {
-      server.off('error', reject);
-      resolve();
-    });
-  });
-}
-
-async function removeFolder(folder: string | undefined): Promise<void> {
-  if (folder !== undefined) {
-    await rm(folder, { recursive: true, force: true });
-  }
-}
-
-function closeServer(server: Server, sockets: ReadonlySet<Socket>): Promise<void> {
-  for (const socket of sockets) {
-    socket.destroy();
-  }
-  return new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error === undefined) {
-        resolve();
-      } else {
-        reject(error);
-      }
-    });
-  });
-}
-
 export async function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
   const ledger = {
     semaphore: createWeightedSemaphore(capacityMegabytes),
@@ -144,22 +100,16 @@ export async function startMemoryBroker(capacityMegabytes: number): Promise<Memo
     socket.on('close', () => sockets.delete(socket));
     serve(socket, ledger);
   });
-  const chosen = await brokerAddress();
+  const chosen = await boundSocket(server, { pipe: 'memory', folder: 'mb' });
   if ('failed' in chosen) {
     return { ...NO_BROKER, failure: chosen.failed };
-  }
-  try {
-    await listening(server, chosen.address);
-  } catch (error) {
-    await removeFolder(chosen.folder);
-    return { ...NO_BROKER, failure: String(error) };
   }
   server.unref();
   return {
     environment: { [MEMORY_BROKER_VARIABLE]: chosen.address },
     close: async () => {
       await closeServer(server, sockets);
-      await removeFolder(chosen.folder);
+      await removeSocketFolder(chosen.folder);
     },
   };
 }

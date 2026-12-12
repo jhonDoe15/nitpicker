@@ -1,0 +1,1 @@
+class A { begin() { this.start = Date.now(); } expired(limit) { return Date.now() - this.start > limit; } }

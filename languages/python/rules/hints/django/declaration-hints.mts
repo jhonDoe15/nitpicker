@@ -1,4 +1,11 @@
-import { RULES_TOOL } from '../tool.mts';
+import {
+  UNRESOLVED_QUERY_FIELD,
+  FILTER_MODEL_MISMATCH,
+  SERIALIZER_NULL_MISMATCH,
+  SERIALIZER_FIELDS_OMITTED,
+  UNSORTABLE_TABLE_COLUMN,
+} from '../../../catalog/rules/ids/data-rule-ids.mts';
+import { RULES_TOOL } from '../../../catalog/rules/rules-tool.mts';
 import type { RuleHint } from '../hint-types.mts';
 
 const MODEL = '<model>';
@@ -47,35 +54,35 @@ function columnDescribe(subject: string): string {
 export const DJANGO_DECLARATION_HINTS: readonly RuleHint[] = [
   {
     tool: RULES_TOOL,
-    rules: ['unresolved-query-field'],
+    rules: [UNRESOLVED_QUERY_FIELD],
     describe: queryFieldDescribe,
     allowed:
       'Name a field of the view or admin model, a `__` path through its relations that ends at a column (`search_fields = ["app__name", "app__slug"]`), or a name the queryset annotates with `.annotate(name=...)`. Search a relation through a text column of the related model, not through the relation itself.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['filter-model-mismatch'],
+    rules: [FILTER_MODEL_MISMATCH],
     describe: filterMismatchDescribe,
     allowed:
       'Give `ModelChoiceFilter` and `ModelMultipleChoiceFilter` the queryset of the model the relation points to (`queryset=ProviderAccount.objects.all()`), and set `to_field_name` to a field of that model such as `slug` or `pk`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['serializer-null-mismatch'],
+    rules: [SERIALIZER_NULL_MISMATCH],
     describe: serializerDescribe,
     allowed:
       'Declare what the model allows: `allow_null=True` on a field over a `null=True` column or a reverse one-to-one relation (`GroupSerializer(source="group", read_only=True, allow_null=True)`), `required=False` for a blank column or one with a default, and for a method field either an `Optional` return annotation or `@extend_schema_field(...)` with `allow_null=True`.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['serializer-fields-omitted'],
+    rules: [SERIALIZER_FIELDS_OMITTED],
     describe: omittedDescribe,
     allowed:
       'Add the field to `Meta.fields`; when the omission is intended, name the serializer as a variant (`BriefDeviceSerializer`, `NestedDeviceSerializer`, `DeviceWriteSerializer`) or use `exclude` to show the intent.',
   },
   {
     tool: RULES_TOOL,
-    rules: ['unsortable-table-column'],
+    rules: [UNSORTABLE_TABLE_COLUMN],
     describe: columnDescribe,
     allowed:
       'Turn sorting off for a column that is not a database field: `tables.BooleanColumn(orderable=False)`; or name the real fields it sorts by with `order_by=("label",)`, add an `order_<name>` method to the table, or set `orderable = False` in the table `Meta`.',

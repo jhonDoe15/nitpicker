@@ -1,0 +1,1 @@
+import { Kafka } from "kafkajs"; const producer = new Kafka({}).producer(); await Promise.all(events.map((event) => producer.send({ topic: "t", messages: [event] })));

@@ -1,0 +1,1 @@
+import spawn from 'cross-spawn'; spawn.sync('tool', [], { timeout: 1000 });

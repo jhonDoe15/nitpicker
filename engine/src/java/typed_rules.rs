@@ -1,4 +1,5 @@
 //! nitpicker PMD XPath rules that need types (typeIs, matchesSig), run against the project type index.
+use crate::engine::source::Up;
 use crate::java::fields::Fields;
 use super::helpers::{annotation_names, declarators, has_modifier, in_interface_or_annotation, report};
 use super::types::expr::unwrap;
@@ -54,7 +55,7 @@ fn any_type(resolver: &Resolver, expression: Node, names: &[&str]) -> bool {
 
 fn variable_use(node: Node) -> bool {
     node.kind() == "identifier"
-        && node.parent().is_none_or(|parent| match parent.kind() {
+        && node.up().is_none_or(|parent| match parent.kind() {
             "method_invocation" => parent.field("name") != Some(node),
             "field_access" => parent.field("field") != Some(node),
             _ => true,
@@ -195,14 +196,14 @@ fn parameter_mutation(resolver: &Resolver, node: Node, id: &'static str, out: &m
             continue;
         }
         let mut hidden = false;
-        let mut current = method.parent();
+        let mut current = method.up();
         while let Some(owner) = current {
             let kind = owner.kind();
             let local = super::types::scope::TYPE_DECLARATIONS.contains(&kind)
-                && owner.parent().is_some_and(|holder| !MEMBER_HOLDERS.contains(&holder.kind()));
+                && owner.up().is_some_and(|holder| !MEMBER_HOLDERS.contains(&holder.kind()));
             let private = matches!(kind, "class_declaration" | "interface_declaration") && has_modifier(owner, "private");
             hidden |= kind == "object_creation_expression" || local || private;
-            current = owner.parent();
+            current = owner.up();
         }
         if hidden {
             continue;
@@ -266,7 +267,7 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
     }
     let Some(object) = receiver(node).filter(|object| object.kind() == "identifier") else { return };
     let name = file.text_of(object);
-    let mut current = node.parent();
+    let mut current = node.up();
     let mut found = None;
     while let Some(scope) = current {
         if matches!(scope.kind(), "block" | "constructor_body") {
@@ -275,7 +276,7 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
                 break;
             }
         }
-        current = scope.parent();
+        current = scope.up();
     }
     let Some((block, declarator)) = found else { return };
     let created = declarator.field("value").map(unwrap).is_some_and(|value| {
@@ -297,10 +298,10 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
         return;
     }
     let mut repeated = false;
-    let mut current = node.parent();
+    let mut current = node.up();
     while let Some(outer) = current {
         let iterates = outer.kind() == "lambda_expression"
-            && outer.parent().filter(|list| list.kind() == "argument_list").and_then(|list| list.parent()).is_some_and(|call| {
+            && outer.up().filter(|list| list.kind() == "argument_list").and_then(|list| list.up()).is_some_and(|call| {
                 call.kind() == "method_invocation"
                     && ITERATING.contains(&call_name(file, call))
                     && receiver(call).is_some_and(|source| {
@@ -308,7 +309,7 @@ fn list_used_as_set(resolver: &Resolver, node: Node, id: &'static str, out: &mut
                     })
             });
         repeated |= (LOOPS.contains(&outer.kind()) || iterates) && outer.start_byte() > declarator.start_byte();
-        current = outer.parent();
+        current = outer.up();
     }
     if repeated {
         report(out, file, node, id, "List searched in a loop where a set would do.".into());
@@ -388,8 +389,8 @@ fn calls_named(file: &SourceFile, root: Node, names: &[&str]) -> bool {
 }
 
 fn lambda_call<'t>(lambda: Node<'t>) -> Option<Node<'t>> {
-    let list = lambda.parent().filter(|list| list.kind() == "argument_list")?;
-    list.parent().filter(|call| call.kind() == "method_invocation")
+    let list = lambda.up().filter(|list| list.kind() == "argument_list")?;
+    list.up().filter(|call| call.kind() == "method_invocation")
 }
 
 fn unbounded_wait(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<Finding>) {
@@ -445,7 +446,7 @@ fn unbounded_wait(resolver: &Resolver, node: Node, id: &'static str, out: &mut V
     if reactive {
         return;
     }
-    let mut current = node.parent();
+    let mut current = node.up();
     while let Some(outer) = current {
         let invoked = outer.kind() == "enhanced_for_statement"
             && named(outer)
@@ -453,7 +454,7 @@ fn unbounded_wait(resolver: &Resolver, node: Node, id: &'static str, out: &mut V
         if invoked {
             return;
         }
-        current = outer.parent();
+        current = outer.up();
     }
     report(out, file, node, id, "Waits without a time limit.".into());
 }
@@ -498,13 +499,13 @@ fn type_probe(resolver: &Resolver, node: Node, id: &'static str, out: &mut Vec<F
         "identifier" | "field_access" | "scoped_identifier" => match resolver.receiver(node) {
             Some(Receiver::Value(kind)) => kind.erased().name(),
             Some(Receiver::Static(owner)) => format!("static:{owner}"),
-            None if node.parent().is_some_and(|holder| holder.kind() == "method_reference") => {
+            None if node.up().is_some_and(|holder| holder.kind() == "method_reference") => {
                 resolver.type_node(node).map_or("?".to_string(), |kind| format!("static:{}", kind.erased().name()))
             }
             None => "?".to_string(),
         },
         "type_identifier" | "scoped_type_identifier" | "generic_type" | "array_type"
-            if node.parent().is_some_and(|holder| matches!(holder.kind(), "instanceof_expression" | "method_reference")) =>
+            if node.up().is_some_and(|holder| matches!(holder.kind(), "instanceof_expression" | "method_reference")) =>
         {
             resolver.type_node(node).map_or("?".to_string(), |kind| format!("static:{}", kind.erased().name()))
         }

@@ -1,0 +1,1 @@
+function Filter() { const today = new Date().toISOString().split("T")[0]; return <a download={today + ".csv"} />; return null; }

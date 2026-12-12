@@ -29,6 +29,22 @@ export function calculateCrap(complexity: number, coveragePercent: number): numb
   return complexity * complexity * uncovered ** CRAP_EXPONENT + complexity;
 }
 
+export function spanCrapRow<Fn extends { file: string; name: string; start: number; end: number }>(
+  fn: Fn,
+  ccn: number,
+): CrapRow & { readonly name: string; readonly fn: Fn } {
+  return {
+    ccn,
+    file: fn.file,
+    name: fn.name,
+    longName: fn.name,
+    start: fn.start,
+    end: fn.end,
+    numberedAmongSameSource: true,
+    fn,
+  };
+}
+
 export function ingestCrapRows<Row extends CrapRow>(
   parsed: readonly Row[],
   options: CrapRowOptions,

@@ -1,0 +1,1 @@
+export declare function send(urgent: boolean): void;

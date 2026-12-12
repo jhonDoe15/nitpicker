@@ -1,0 +1,1 @@
+export function f(file, options) { file.classes.forEach((decl) => { const shared = new AnalysisShared(file, options); shared.run(decl); }); }

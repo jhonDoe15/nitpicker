@@ -1,0 +1,1 @@
+export function reach(node) { const pending = [{ node, depth: 0 }]; for (const item of pending) { if (item.depth > 8) continue; pending.push(...childrenOf(item.node).map((child) => ({ node: child, depth: item.depth + 1 }))); } }

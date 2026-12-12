@@ -1,0 +1,1 @@
+class A { name = ''; f(value) { if (!value) throw new Error('name must be set'); } }

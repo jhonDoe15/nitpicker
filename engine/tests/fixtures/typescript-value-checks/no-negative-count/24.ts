@@ -1,0 +1,1 @@
+function pad(text, width) { if (text) { return " ".repeat(width - text.length); } return ""; }

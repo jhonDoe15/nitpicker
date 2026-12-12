@@ -1,0 +1,1 @@
+export function show(value: number) { const Intl = { NumberFormat: class { format(n: number) { return String(n); } } }; return new Intl.NumberFormat().format(value); }

@@ -1,0 +1,1 @@
+async function f(db) { const alias = db; try { void run(alias); } finally { await db.close(); } }

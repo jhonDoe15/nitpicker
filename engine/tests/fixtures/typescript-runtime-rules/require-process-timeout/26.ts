@@ -1,0 +1,1 @@
+import { $ } from 'execa'; export async function run() { await $({ timeout: 1000 })`make`; }

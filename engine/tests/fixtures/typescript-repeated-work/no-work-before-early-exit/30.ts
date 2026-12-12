@@ -1,0 +1,2 @@
+export function f(nodes: ts.Node[], checker: ts.TypeChecker) { for (const node of nodes) { const type = checker.getTypeAtLocation(node); if (!ts.isCallExpression(node)) continue; use(type); } }
+declare function use(t: ts.Type): void;

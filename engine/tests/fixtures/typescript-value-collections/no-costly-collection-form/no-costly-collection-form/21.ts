@@ -1,0 +1,1 @@
+class Bus { private handlers = load(); listen(source) { source.subscribe((event) => this.handlers.find((h) => h.message === event)); } }

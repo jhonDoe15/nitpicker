@@ -1,0 +1,1 @@
+import * as v from 'valibot'; const s = v.object({ value: v.pipe(v.unknown(), v.check(isPrice)) });

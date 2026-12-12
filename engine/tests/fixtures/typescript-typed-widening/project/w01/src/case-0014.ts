@@ -1,0 +1,1 @@
+const deps: Record<string, string> = { effect: "1" }; Object.assign(deps, extra);

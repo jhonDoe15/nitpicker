@@ -1,0 +1,8 @@
+id: unknown-value
+language: typescript
+message: "unknown"
+files: { include: ["src/**"] }
+match:
+  kind: Identifier
+  type: unknown
+  inside: { kind: VariableDeclarator, field: id, stopBy: neighbor }

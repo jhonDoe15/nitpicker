@@ -1,0 +1,1 @@
+function byX(a, b) { return a.x < b.x ? -1 : 1; } items.sort(byX);

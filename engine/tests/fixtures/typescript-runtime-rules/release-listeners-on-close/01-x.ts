@@ -1,0 +1,1 @@
+class Client { start() { process.on("SIGTERM", this.h); } close() {} }

@@ -1,0 +1,1 @@
+async function run(d) {} async function f() { await using db = open(); const task = run(db); }

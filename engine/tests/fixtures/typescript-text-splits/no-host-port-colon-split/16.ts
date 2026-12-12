@@ -1,0 +1,1 @@
+export const parts = other.host.hostName.split(":");

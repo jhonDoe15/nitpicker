@@ -1,0 +1,1 @@
+async function f() { const db = open(); try { setTimeout(() => db.query(), 10); } finally { await db.close(); } }

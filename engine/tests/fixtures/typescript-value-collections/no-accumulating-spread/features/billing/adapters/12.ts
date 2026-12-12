@@ -1,0 +1,1 @@
+xs.reduce(({ list }, x) => [...list, x], [])

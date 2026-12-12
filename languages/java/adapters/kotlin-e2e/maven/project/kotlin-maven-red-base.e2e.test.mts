@@ -6,6 +6,9 @@ import {
   redBaseCases,
 } from '../../../red-base/test-support/red-base-cases.mts';
 import { kotlinE2eEnabled } from '../__tests__/kotlin-maven-project.mts';
+import { loadLanguages } from '../../../../../../core/languages/language-table.mts';
+
+await loadLanguages(['java']);
 
 const KOTLIN_BAD = `package demo
 

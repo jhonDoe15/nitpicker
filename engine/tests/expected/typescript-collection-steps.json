@@ -1,0 +1,326 @@
+[
+ [
+  "no-accumulating-group-spread/17.ts",
+  "nitpicker/no-accumulating-group-spread",
+  2,
+  20,
+  "`groups` gets a new copy of the whole group of `x.k` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items.",
+  2,
+  46
+ ],
+ [
+  "no-accumulating-group-spread/18.ts",
+  "nitpicker/no-accumulating-group-spread",
+  2,
+  23,
+  "`groups` gets a new copy of the whole group of `key(x)` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items.",
+  2,
+  52
+ ],
+ [
+  "no-accumulating-group-spread/19.ts",
+  "nitpicker/no-accumulating-group-spread",
+  2,
+  38,
+  "`groups` gets a new copy of the whole group of `x.k` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items.",
+  2,
+  64
+ ],
+ [
+  "no-accumulating-group-spread/20.ts",
+  "nitpicker/no-accumulating-group-spread",
+  1,
+  90,
+  "`o` gets a new copy of the whole group of `x.k` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items.",
+  1,
+  107
+ ],
+ [
+  "no-accumulating-group-spread/21.ts",
+  "nitpicker/no-accumulating-group-spread",
+  2,
+  20,
+  "`groups` gets a new copy of the whole group of `x.k` on every pass of this loop or callback, so a group of n items costs n²/2 element copies. Get the group once and push onto it, and create it with `[value]` when it is missing (`const group = groups.get(key); if (group) group.push(value); else groups.set(key, [value]);`). An exception fits only when every group stays a handful of items.",
+  2,
+  47
+ ],
+ [
+  "no-loop-invariant-copy/17.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  34,
+  "`[...sourceLines]` stores a new full copy of `sourceLines` on every pass of this loop or callback, although `sourceLines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `sourceLines` can be large.",
+  2,
+  50
+ ],
+ [
+  "no-loop-invariant-copy/18.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  55,
+  "`lines.slice()` stores a new full copy of `lines` on every pass of this loop or callback, although `lines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `lines` can be large.",
+  2,
+  68
+ ],
+ [
+  "no-loop-invariant-copy/19.ts",
+  "nitpicker/no-loop-invariant-copy",
+  1,
+  93,
+  "`structuredClone(options)` stores a new full copy of `options` on every pass of this loop or callback, although `options` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `options` can be large.",
+  1,
+  117
+ ],
+ [
+  "no-loop-invariant-copy/20.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  17,
+  "`new Set(seen)` stores a new full copy of `seen` on every pass of this loop or callback, although `seen` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `seen` can be large.",
+  2,
+  30
+ ],
+ [
+  "no-loop-invariant-copy/21.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  24,
+  "`{ ...this.base }` stores a new full copy of `this.base` on every pass of this loop or callback, although `this.base` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `this.base` can be large.",
+  2,
+  40
+ ],
+ [
+  "no-loop-invariant-copy/22.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  15,
+  "`Array.from(lines)` stores a new full copy of `lines` on every pass of this loop or callback, although `lines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `lines` can be large.",
+  2,
+  32
+ ],
+ [
+  "no-loop-invariant-copy/23.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  13,
+  "`[...lines]` stores a new full copy of `lines` on every pass of this loop or callback, although `lines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `lines` can be large.",
+  2,
+  23
+ ],
+ [
+  "no-loop-invariant-copy/24.ts",
+  "nitpicker/no-loop-invariant-copy",
+  2,
+  24,
+  "`[...lines]` stores a new full copy of `lines` on every pass of this loop or callback, although `lines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `lines` can be large.",
+  2,
+  34
+ ],
+ [
+  "no-loop-invariant-copy/25.ts",
+  "nitpicker/no-loop-invariant-copy",
+  1,
+  79,
+  "`[...lines]` stores a new full copy of `lines` on every pass of this loop or callback, although `lines` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `lines` can be large.",
+  1,
+  89
+ ],
+ [
+  "no-loop-invariant-copy/r-type-parameter.ts",
+  "nitpicker/no-loop-invariant-copy",
+  5,
+  36,
+  "`[...src.a]` stores a new full copy of `src.a` on every pass of this loop or callback, although `src.a` does not change in it, so memory grows with the number of passes times its size. Share one read-only value (a `readonly` array, one copy made before the loop) instead. The cost only matters when both the loop and `src.a` can be large.",
+  5,
+  46
+ ],
+ [
+  "no-mapped-copy-for-single-pass/12.ts",
+  "nitpicker/no-mapped-copy-for-single-pass",
+  1,
+  154,
+  "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop.",
+  1,
+  175
+ ],
+ [
+  "no-mapped-copy-for-single-pass/13.ts",
+  "nitpicker/no-mapped-copy-for-single-pass",
+  1,
+  152,
+  "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop.",
+  1,
+  189
+ ],
+ [
+  "no-mapped-copy-for-single-pass/14.ts",
+  "nitpicker/no-mapped-copy-for-single-pass",
+  1,
+  102,
+  "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop.",
+  1,
+  133
+ ],
+ [
+  "no-mapped-copy-for-single-pass/15.ts",
+  "nitpicker/no-mapped-copy-for-single-pass",
+  1,
+  99,
+  "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop.",
+  1,
+  108
+ ],
+ [
+  "no-mapped-copy-for-single-pass/16.ts",
+  "nitpicker/no-mapped-copy-for-single-pass",
+  1,
+  127,
+  "This maps or filters a list that grows with the input into a new array only to hand it to a function that walks it once. The new array and every object in it stay alive next to the original until the walk ends, and survive long enough to reach the old generation. Map each item as it is consumed instead: a generator (function* over the list that yields the mapped item) or the mapping inside the loop.",
+  1,
+  138
+ ],
+ [
+  "no-replacing-collection-merge/16.ts",
+  "nitpicker/no-replacing-collection-merge",
+  2,
+  63,
+  "`all.set` merges into `all`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  2,
+  83
+ ],
+ [
+  "no-replacing-collection-merge/17.ts",
+  "nitpicker/no-replacing-collection-merge",
+  2,
+  57,
+  "`all.set` merges into `all`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  2,
+  77
+ ],
+ [
+  "no-replacing-collection-merge/18.ts",
+  "nitpicker/no-replacing-collection-merge",
+  2,
+  29,
+  "`Object.assign` merges into `all`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  2,
+  53
+ ],
+ [
+  "no-replacing-collection-merge/19.ts",
+  "nitpicker/no-replacing-collection-merge",
+  3,
+  19,
+  "`all.set` merges into `all`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  3,
+  39
+ ],
+ [
+  "no-replacing-collection-merge/r-satisfies.ts",
+  "nitpicker/no-replacing-collection-merge",
+  6,
+  47,
+  "`(t as typeof t).set` merges into `t as typeof t`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  6,
+  72
+ ],
+ [
+  "no-replacing-collection-merge/r-satisfies.ts",
+  "nitpicker/no-replacing-collection-merge",
+  9,
+  23,
+  "`Object.assign` merges into `r`, whose values are collections, by replacing the whole collection of a key that an earlier source already filled, so the values of a key seen twice are lost and the result depends on the order of the sources. Merge the values instead: get the collection of the key and add to it, creating it when it is missing.",
+  9,
+  42
+ ],
+ [
+  "no-whole-list-json-text/22.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  91,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  122
+ ],
+ [
+  "no-whole-list-json-text/23.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  93,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  128
+ ],
+ [
+  "no-whole-list-json-text/24.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  120,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  159
+ ],
+ [
+  "no-whole-list-json-text/25.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  150,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  166
+ ],
+ [
+  "no-whole-list-json-text/26.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  147,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  151
+ ],
+ [
+  "no-whole-list-json-text/27.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  85,
+  "This turns a list that grows with the input into one string before it is written. A string holds at most about 512 million characters, so the call throws \"Invalid string length\" and the output is lost exactly when it is largest; below that the process holds the whole text next to the objects. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  133
+ ],
+ [
+  "no-whole-list-json-text/28.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  87,
+  "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  125
+ ],
+ [
+  "no-whole-list-json-text/29.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  87,
+  "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  128
+ ],
+ [
+  "no-whole-list-json-text/30.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  93,
+  "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  131
+ ],
+ [
+  "no-whole-list-json-text/31.ts",
+  "nitpicker/no-whole-list-json-text",
+  1,
+  107,
+  "This reads a file whole and parses it in one piece to get a list that grows with the input. The process holds the whole text next to the parsed objects, and a file past about 512 million characters cannot be read into one string at all. Write the list one element per line (JSON Lines) or in batches, and read it back line by line.",
+  1,
+  147
+ ]
+]

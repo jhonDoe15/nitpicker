@@ -1,0 +1,1 @@
+class Driver {} function f(pool) { if (!pool) throw new Error('Driver not connected'); }

@@ -31,7 +31,7 @@ export const SAMPLE_FINDINGS = [
     rule: 'nitpicker/no-silent-catch',
     line: 8,
     advice:
-      "This catch discards the failure. Return a failure result (`return { kind: 'malformed-json' }`), or rethrow an Error subclass with `{ cause: error }`. An exception fits only when dropping it is intended.",
+      "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
     column: 5,
   }),
   finding({

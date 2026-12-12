@@ -1,5 +1,6 @@
-import { Linter } from 'eslint';
+import { Linter, type Rule } from 'eslint';
 import { describe, expect, it } from 'vitest';
+import { nodeTestPlugin } from './node-test-plugin.mts';
 import { RUNNER_RULE_NAMESPACES, testRunnerLintConfig } from './runner-rules.mts';
 
 function lint(runner: string, code: string) {
@@ -26,6 +27,17 @@ const NAMED_ASSERT_HEAD =
   "import test, { it } from 'node:test';\n" +
   "import { deepStrictEqual, equal, rejects } from 'node:assert/strict';\n";
 
+function isContext(value: object): value is Rule.RuleContext {
+  return 'sourceCode' in value;
+}
+
+function contextOf(value: object): Rule.RuleContext {
+  if (!isContext(value)) {
+    throw new Error('The context lost its shape.');
+  }
+  return value;
+}
+
 describe('the test file rules follow the runner', () => {
   it('names one namespace per runner', () => {
     expect(RUNNER_RULE_NAMESPACES).toEqual(['vitest', 'jest', 'node-test', 'mocha']);
@@ -38,6 +50,11 @@ describe('the test file rules follow the runner', () => {
     ['node', `${NODE_HEAD}test('a', () => {});`, 'node-test/expect-expect'],
     ['node', `${NODE_NAMED_HEAD}it('a', () => {});`, 'node-test/expect-expect'],
     ['node', "const test = require('node:test');\ntest('a', () => {});", 'node-test/expect-expect'],
+    [
+      'node',
+      "const { test } = require('node:test');\ntest('a', () => {});",
+      'node-test/expect-expect',
+    ],
   ])('flags a test without an assertion on %s', (runner, code, ruleId) => {
     expect(findings(runner, code)).toEqual([ruleId]);
   });
@@ -152,6 +169,30 @@ describe('the test file rules follow the runner', () => {
       "'vitest' import is restricted from being used. nitpicker runs this project's tests with Jest, " +
         'which does not run Vitest tests. Take the test functions from `@jest/globals` or the Jest globals, or, if the project runs its tests with Vitest, ' +
         'set "tools.tests.runner" to "vitest" in nitpicker.config.json. An exception fits only when this file needs the module for another reason.',
+    );
+  });
+
+  it.each([
+    ['a variable that holds a number', "const test = 5;\ntest('a', () => {});"],
+    ['a variable without a value', "let test;\ntest('a', () => {});"],
+    ['a require of another module', "const test = require('mocha');\ntest('a', () => {});"],
+  ])('does not treat %s as the node:test import', (_name, code) => {
+    expect(findings('node', code)).toEqual([]);
+  });
+
+  it('fails when the Jest plugin lacks a rule the node:test plugin wraps', () => {
+    expect(() => nodeTestPlugin({ rules: {} }, ['no-such-rule'])).toThrow(
+      'The jest plugin lacks a rule the node:test plugin wraps.',
+    );
+  });
+
+  it('fails when the wrapped context loses its shape', () => {
+    const rule = { create: () => ({}) };
+    const wrapped = nodeTestPlugin({ rules: { demo: rule } }, ['demo']).rules['demo'];
+    const context = { sourceCode: { text: '', getScope: () => null } };
+
+    expect(() => wrapped?.create(contextOf(context))).toThrow(
+      'The wrapped lint object lost its shape.',
     );
   });
 });

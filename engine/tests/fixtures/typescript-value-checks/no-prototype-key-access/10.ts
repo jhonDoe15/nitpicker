@@ -1,0 +1,1 @@
+function count(source: Rec) { const counts: Rec = {}; for (const key of Object.keys(source)) { counts[key] = (counts[key] ?? 0) + 1; } return counts; }

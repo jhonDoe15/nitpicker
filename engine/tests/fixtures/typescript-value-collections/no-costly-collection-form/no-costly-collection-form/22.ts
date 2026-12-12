@@ -1,0 +1,1 @@
+const rows = load(); const alias = rows; for (const e of events) { rows.find((r) => r.id === e.id); alias.push(e); }

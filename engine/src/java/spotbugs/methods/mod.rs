@@ -6,6 +6,7 @@ mod booleans;
 mod equals;
 mod hiding;
 mod marked_params;
+mod relaxing;
 pub(crate) mod notify;
 
 use super::Context;
@@ -43,6 +44,7 @@ pub(super) fn first_statement(body: Node) -> Option<Node> {
 pub fn methods<'a>(context: &Context<'a>, class: Node<'a>) {
     hiding::check(context, class);
     notify::check(context, class);
+    relaxing::check(context, class);
 }
 
 pub fn method_patterns<'a>(context: &Context<'a>, class: Node<'a>) {

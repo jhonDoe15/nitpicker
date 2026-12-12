@@ -18,7 +18,8 @@ import { type ExistingConfig, existingConfig } from '../files/config-file.mts';
 import { type Detected, describeJvmProject } from './jvm-project.mts';
 import { describeNodeProject } from './node-project.mts';
 import { PROJECT_ROOT, isRootLevelPackage } from './root-level/root-level-package.mts';
-import { describePythonProject } from './python-project.mts';
+import { languageEntry } from '../../languages/language-table.mts';
+import { entryDescriber } from '../../languages/language-commands.mts';
 import type { InitProject } from '../init-types.mts';
 import type { Layout } from '../../../languages/typescript/adapters/typed/head-policy.mts';
 import { fieldOf } from '../../../shared/values/readers.mts';
@@ -33,6 +34,7 @@ const scriptPresetOf: (config: DetectionConfig, projectRoot: string) => string |
   scriptProjectPreset;
 const shippedRoots: unknown = defaultSourceRoots;
 const DEFAULT_PRESET = 'typescript';
+const PYTHON = 'python';
 
 function defaultRoots(): string[] {
   return stringList(shippedRoots) ?? [];
@@ -124,21 +126,34 @@ function withFoundRoots(projectRoot: string, config: DetectionConfig): InitProje
   return undefined;
 }
 
+function describePythonProject(projectRoot: string): InitProject {
+  return entryDescriber(languageEntry(PYTHON))(projectRoot);
+}
+
 const SCRIPT_PRESETS = new Set(['typescript', 'javascript']);
 const JVM_PRESETS = new Set(['java', 'kotlin']);
+
+function markerFitsPreset(marker: Detected | undefined, preset: string): marker is Detected {
+  const bothJvm = JVM_PRESETS.has(preset) && JVM_PRESETS.has(marker?.preset ?? '');
+  return marker !== undefined && (marker.preset === preset || bothJvm);
+}
 
 export function detectProjectAs(projectRoot: string, preset: string): InitProject {
   const marker = presetMarker(projectRoot);
   if (SCRIPT_PRESETS.has(preset)) {
     return describeNodeProject(projectRoot, preset);
   }
-  const bothJvm = JVM_PRESETS.has(preset) && JVM_PRESETS.has(marker?.preset ?? '');
-  if (marker === undefined || (marker.preset !== preset && !bothJvm)) {
+  if (!markerFitsPreset(marker, preset)) {
     return detectProject(projectRoot);
   }
-  return preset === 'python'
+  return preset === PYTHON
     ? describePythonProject(projectRoot)
     : describeJvmProject(projectRoot, { ...marker, preset });
+}
+
+/** The lazily loaded languages that describing this project needs. */
+export function initLanguages(projectRoot: string): string[] {
+  return presetMarker(projectRoot)?.preset === PYTHON ? [PYTHON] : [];
 }
 
 export function detectProject(projectRoot: string): InitProject {
@@ -149,7 +164,7 @@ export function detectProject(projectRoot: string): InitProject {
     return describeNodeProject(projectRoot, scriptPreset);
   }
   const marker = presetMarker(projectRoot);
-  if (marker?.preset === 'python') {
+  if (marker?.preset === PYTHON) {
     return describePythonProject(projectRoot);
   }
   if (marker !== undefined) {

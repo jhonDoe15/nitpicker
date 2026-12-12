@@ -1,0 +1,369 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/jhonDoe15/nitpicker/main/spec/custom-rule.schema.json",
+  "title": "nitpicker custom rule",
+  "description": "One rule a project writes for the nitpicker engine, as a YAML or JSON file. `nitpicker-engine check-rules <files or folders>` checks what this schema cannot: node kinds and fields, patterns, regular expressions, references and metavariables.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "language",
+    "message",
+    "match"
+  ],
+  "properties": {
+    "$schema": {
+      "description": "The JSON Schema of this file, for editor completion and checks.",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique among the project's rules. Findings report it as custom/<id>.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "language": {
+      "description": "typescript and javascript rules match the ESTree (typescript-eslint) tree, and cover tsx and jsx; java rules match PMD 7's Java tree; rust rules match tree-sitter-rust's tree.",
+      "enum": [
+        "typescript",
+        "javascript",
+        "java",
+        "rust"
+      ]
+    },
+    "message": {
+      "description": "The finding's message. $NAME is replaced by the text a pattern captured as $NAME.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "severity": {
+      "description": "error when absent.",
+      "enum": [
+        "error",
+        "warning"
+      ]
+    },
+    "labels": {
+      "description": "Finding labels.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "files": {
+      "description": "Glob patterns, relative to the project root, that narrow the files the rule runs on.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "match": {
+      "description": "The rule reports every node this matcher matches.",
+      "$ref": "#/definitions/matcher"
+    },
+    "define": {
+      "description": "Matchers named once and used with `ref: <name>`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/matcher"
+      }
+    },
+    "where": {
+      "description": "Conditions on captured metavariables: the node captured as $NAME must match the matcher.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^\\$(\\$\\$)?([A-Z][A-Z0-9_]*|_[A-Z0-9_]+)$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/matcher"
+      }
+    },
+    "report": {
+      "description": "Report at the node captured as $NAME instead of the matched node.",
+      "type": "string",
+      "pattern": "^\\$(\\$\\$)?([A-Z][A-Z0-9_]*|_[A-Z0-9_]+)$"
+    },
+    "plugin": {
+      "description": "A WebAssembly plugin (spec/rule-plugin.md), relative to the rule file, offered each node the match accepts; the match must name kinds, and the rule has no report.",
+      "type": "string",
+      "minLength": 1
+    },
+    "examples": {
+      "description": "Snippets nitpicker-engine test-rules runs: each invalid one must give a finding, each valid one none.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "invalid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "matcher": {
+      "description": "Matches one node. With several keys, a node must match all of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "kind": {
+          "description": "The node type: CallExpression (ESTree) or MethodCall (PMD 7).",
+          "type": "string",
+          "minLength": 1
+        },
+        "regex": {
+          "description": "A regular expression the node's source text contains a match of (Rust regex syntax; anchor with ^ and $ for the whole text).",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "A snippet in the rule's language, compared structurally. $NAME is one node, $$$NAME any number of nodes, $_ any node that is not kept.",
+          "type": "string",
+          "minLength": 1
+        },
+        "xpath": {
+          "description": "java only: a PMD-dialect XPath query, run from the file root; the node matches when the query selects it. Functions and elements must be ones the engine is proven on.",
+          "type": "string"
+        },
+        "inside": {
+          "description": "An ancestor matches.",
+          "$ref": "#/definitions/related"
+        },
+        "has": {
+          "description": "A descendant matches.",
+          "$ref": "#/definitions/related"
+        },
+        "precedes": {
+          "description": "A later sibling matches.",
+          "$ref": "#/definitions/sibling"
+        },
+        "follows": {
+          "description": "An earlier sibling matches.",
+          "$ref": "#/definitions/sibling"
+        },
+        "all": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/matcher"
+          }
+        },
+        "any": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/matcher"
+          }
+        },
+        "not": {
+          "$ref": "#/definitions/matcher"
+        },
+        "ref": {
+          "description": "A matcher named under `define`.",
+          "type": "string"
+        },
+        "imports": {
+          "description": "typescript and javascript: the node is a name, a member, or a call or new of one, that resolves through the file's imports to an export of module (renamed, namespace and const aliases followed; a local of the same name does not match). name is the exported name, default, or * for the namespace; any name when left out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "module"
+          ],
+          "properties": {
+            "module": {
+              "description": "The module specifier as the import writes it, such as axios or ./db.",
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "type": {
+          "description": "java and typescript: the node's static type is exactly this type; java by fully qualified name (java.util.Date), typescript by the type's own name (Promise, string) through the TypeScript 7 compiler.",
+          "type": "string",
+          "minLength": 1
+        },
+        "subtypeOf": {
+          "description": "java and typescript: the node's static type is this type or extends or implements it; java by fully qualified name, typescript by the type's own name through the TypeScript 7 compiler.",
+          "type": "string",
+          "minLength": 1
+        },
+        "annotated": {
+          "description": "java only: the declaration carries an annotation of this type, by resolved fully qualified name.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "related": {
+      "description": "A matcher for a related node, with how far to look.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/matcher/properties/kind"
+        },
+        "regex": {
+          "$ref": "#/definitions/matcher/properties/regex"
+        },
+        "pattern": {
+          "$ref": "#/definitions/matcher/properties/pattern"
+        },
+        "xpath": {
+          "$ref": "#/definitions/matcher/properties/xpath"
+        },
+        "inside": {
+          "$ref": "#/definitions/related"
+        },
+        "has": {
+          "$ref": "#/definitions/related"
+        },
+        "precedes": {
+          "$ref": "#/definitions/sibling"
+        },
+        "follows": {
+          "$ref": "#/definitions/sibling"
+        },
+        "all": {
+          "$ref": "#/definitions/matcher/properties/all"
+        },
+        "any": {
+          "$ref": "#/definitions/matcher/properties/any"
+        },
+        "not": {
+          "$ref": "#/definitions/matcher"
+        },
+        "ref": {
+          "$ref": "#/definitions/matcher/properties/ref"
+        },
+        "imports": {
+          "$ref": "#/definitions/matcher/properties/imports"
+        },
+        "type": {
+          "$ref": "#/definitions/matcher/properties/type"
+        },
+        "subtypeOf": {
+          "$ref": "#/definitions/matcher/properties/subtypeOf"
+        },
+        "annotated": {
+          "$ref": "#/definitions/matcher/properties/annotated"
+        },
+        "stopBy": {
+          "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",
+          "anyOf": [
+            {
+              "enum": [
+                "neighbor",
+                "end"
+              ]
+            },
+            {
+              "$ref": "#/definitions/matcher"
+            }
+          ]
+        },
+        "field": {
+          "description": "TypeScript and JavaScript, in has and inside only: in has, the field of the node its direct child sits in (only that child is looked at; field alone means the field is set); in inside, the field of the ancestor the node is in. Such as callee or key.",
+          "type": "string"
+        }
+      }
+    },
+    "sibling": {
+      "description": "A matcher for a sibling, with how far to look.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/matcher/properties/kind"
+        },
+        "regex": {
+          "$ref": "#/definitions/matcher/properties/regex"
+        },
+        "pattern": {
+          "$ref": "#/definitions/matcher/properties/pattern"
+        },
+        "xpath": {
+          "$ref": "#/definitions/matcher/properties/xpath"
+        },
+        "inside": {
+          "$ref": "#/definitions/related"
+        },
+        "has": {
+          "$ref": "#/definitions/related"
+        },
+        "precedes": {
+          "$ref": "#/definitions/sibling"
+        },
+        "follows": {
+          "$ref": "#/definitions/sibling"
+        },
+        "all": {
+          "$ref": "#/definitions/matcher/properties/all"
+        },
+        "any": {
+          "$ref": "#/definitions/matcher/properties/any"
+        },
+        "not": {
+          "$ref": "#/definitions/matcher"
+        },
+        "ref": {
+          "$ref": "#/definitions/matcher/properties/ref"
+        },
+        "imports": {
+          "$ref": "#/definitions/matcher/properties/imports"
+        },
+        "type": {
+          "$ref": "#/definitions/matcher/properties/type"
+        },
+        "subtypeOf": {
+          "$ref": "#/definitions/matcher/properties/subtypeOf"
+        },
+        "annotated": {
+          "$ref": "#/definitions/matcher/properties/annotated"
+        },
+        "stopBy": {
+          "description": "neighbor: the parent, child or next sibling only; end (default): any distance; a matcher: up to the first node it matches, that node included.",
+          "anyOf": [
+            {
+              "enum": [
+                "neighbor",
+                "end"
+              ]
+            },
+            {
+              "$ref": "#/definitions/matcher"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

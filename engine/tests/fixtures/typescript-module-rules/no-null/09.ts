@@ -1,0 +1,1 @@
+function f(x, y) { if (x == null) { log("none"); } return y.x; }

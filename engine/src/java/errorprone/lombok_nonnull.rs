@@ -13,9 +13,11 @@ const PRIMITIVES: &[&str] = &["integral_type", "floating_point_type", "boolean_t
 pub enum Placement<'t> {
     /// On a parameter of a method or constructor with a body: Lombok may add a null check for it.
     Parameter(Node<'t>),
-    /// Somewhere Lombok writes nothing for it (a field, a local, a lambda parameter, a method without a body).
+    /// Somewhere Lombok writes nothing that written code sees (a field, a local, a lambda parameter, a method without
+    /// a body, a component of a record whose canonical constructor Lombok writes).
     Nothing,
-    /// A record component or a type-use position: not modelled.
+    /// A type-use position (`String @NonNull []`), or a component of a record that writes its canonical constructor:
+    /// Error Prone reports on the check Lombok writes there at the position of the written annotation (#2819).
     Unmodelled,
 }
 
@@ -32,13 +34,28 @@ pub fn placement<'t>(annotation: Node<'t>) -> Placement<'t> {
         let in_parameter = crate::engine::source::ancestor(annotation, &["formal_parameter", "spread_parameter"]);
         return if in_parameter.is_some() { Placement::Unmodelled } else { Placement::Nothing };
     };
-    if parent(parameter).and_then(parent).is_some_and(|owner| owner.kind() == "record_declaration") {
-        return Placement::Unmodelled;
+    if let Some(record) = parent(parameter).and_then(parent).filter(|owner| owner.kind() == "record_declaration") {
+        return if writes_canonical(record) { Placement::Unmodelled } else { Placement::Nothing };
     }
     match method_of(parameter) {
         Some(method) if method.child_by_field_name("body").is_some() => Placement::Parameter(parameter),
         _ => Placement::Nothing,
     }
+}
+
+/// Whether a record writes its canonical constructor: a compact one, or one with a parameter per component.
+pub(super) fn writes_canonical(record: Node) -> bool {
+    let components = record.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let components = components.iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count();
+    let body = record.child_by_field_name("body").map(named_children).unwrap_or_default();
+    body.iter().any(|member| match member.kind() {
+        "compact_constructor_declaration" => true,
+        "constructor_declaration" => {
+            let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+            list.iter().filter(|part| matches!(part.kind(), "formal_parameter" | "spread_parameter")).count() == components
+        }
+        _ => false,
+    })
 }
 
 fn name_of<'a>(context: &'a Context, parameter: Node) -> Option<&'a str> {
@@ -131,28 +148,43 @@ fn already_checked(context: &Context, body: Node, name: &str) -> bool {
     false
 }
 
-/// The parameters of a method Lombok writes a throwing null check for; none when the engine cannot tell (another
-/// kind of check configured, or an unreadable configuration).
+/// The parameters of a method Lombok writes a throwing null check for; none when the engine cannot tell (an
+/// unreadable configuration). The other kinds of check (`assert`, `Objects.requireNonNull`,
+/// `Preconditions.checkNotNull`) leave nothing Error Prone's checks take as checked.
 pub fn checked_parameters<'t>(context: &Context, method: Node<'t>) -> Option<Vec<Node<'t>>> {
-    let Some(body) = method.child_by_field_name("body") else { return Some(Vec::new()) };
-    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-    let annotated: Vec<Node> = list.into_iter().filter(|parameter| super::lombok_rewrites::non_null(context, *parameter)).collect();
-    if annotated.is_empty() {
+    let guarded = guarded_parameters(context, method);
+    if guarded.is_empty() || null_check(&context.file.path)? != NullCheck::Throw {
         return Some(Vec::new());
     }
-    if null_check(&context.file.path)? != NullCheck::Throw {
-        return None;
-    }
-    let reference = |parameter: &Node| parameter.kind() == "spread_parameter" || parameter.child_by_field_name("type").is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
-    let unchecked = |parameter: &Node| name_of(context, *parameter).is_some_and(|name| !already_checked(context, body, name));
-    let checked: Vec<Node> = annotated.into_iter().filter(reference).filter(unchecked).collect();
-    if checked.iter().any(|parameter| parameter.kind() == "spread_parameter") {
-        return None;
-    }
-    Some(checked)
+    Some(guarded)
 }
 
-/// Whether Lombok's null checks in this method are modelled: they are when the configured check throws.
+/// The parameters of a method Lombok writes a null check of any kind for, whatever the configuration says.
+pub fn guarded_parameters<'t>(context: &Context, method: Node<'t>) -> Vec<Node<'t>> {
+    let Some(body) = method.child_by_field_name("body") else { return Vec::new() };
+    let list = method.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let annotated = list.into_iter().filter(|parameter| super::lombok_rewrites::non_null(context, *parameter));
+    let reference = |parameter: &Node| parameter.kind() == "spread_parameter" || parameter.child_by_field_name("type").is_some_and(|kind| !PRIMITIVES.contains(&kind.kind()));
+    let unchecked = |parameter: &Node| name_of(context, *parameter).is_some_and(|name| !already_checked(context, body, name));
+    annotated.filter(reference).filter(unchecked).collect()
+}
+
+/// Whether the file writes the class Lombok's configured null check calls by its full name (`java.util.Objects`,
+/// `com.google.common.base.Preconditions`) outside its imports: Error Prone's `UnnecessarilyFullyQualified` fix then
+/// also rewrites the generated calls and prints one of them, which is not modelled.
+pub fn shares_qualified_name(context: &Context) -> bool {
+    let name = match super::lombok_config::null_check_class(&context.file.path) {
+        Some(name) => name,
+        None => return false,
+    };
+    let text = &context.file.text;
+    text.match_indices(name).any(|(at, _)| {
+        let line = text[..at].rsplit('\n').next().unwrap_or_default();
+        !line.trim_start().starts_with("import ")
+    })
+}
+
+/// Whether Lombok's null checks in this method are modelled: they are when the configuration can be read.
 pub fn modelled(context: &Context, method: Node) -> bool {
     checked_parameters(context, method).is_some()
 }

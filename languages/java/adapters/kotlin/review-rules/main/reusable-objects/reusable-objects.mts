@@ -1,3 +1,4 @@
+import { REUSABLE_OBJECT_RULE } from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { ReviewFinding, RuleOptions } from '../../typed/review-finding-types.mts';
 import type { Fqns, SpringView } from '../../spring/typed/spring-shapes.mts';
@@ -6,7 +7,6 @@ import {
   CONSTANT_PATTERN_FACTORIES,
   REUSABLE_CONSTRUCTORS,
   REUSABLE_FACTORIES,
-  REUSABLE_OBJECT_RULE,
   REUSABLE_RESULT_TYPES,
   SETUP_ANNOTATIONS,
   SETUP_METHODS,

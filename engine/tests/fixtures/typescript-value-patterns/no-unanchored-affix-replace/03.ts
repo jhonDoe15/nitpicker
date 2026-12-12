@@ -1,0 +1,1 @@
+const repo = name.endsWith('.git') ? name.replace('.git', '') : name;

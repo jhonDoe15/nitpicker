@@ -1,0 +1,1 @@
+export const later = (text: string) => load().then(() => decodeURI(text)).catch(() => text);

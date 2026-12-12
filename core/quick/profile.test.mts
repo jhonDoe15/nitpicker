@@ -4,6 +4,9 @@ import { presetAnalyzers } from '../configuration/preset-analyzers.mts';
 import type { Analyzer, ProfiledAnalyzer } from '../../shared/values/analyzers.mts';
 import { fieldOf } from '../../shared/values/readers.mts';
 import { applyRunProfile } from './profile.mts';
+import { loadLanguages } from '../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 function isProfiled(value: Analyzer | ProfiledAnalyzer): value is ProfiledAnalyzer {
   return typeof value['createInvocation'] === 'function';

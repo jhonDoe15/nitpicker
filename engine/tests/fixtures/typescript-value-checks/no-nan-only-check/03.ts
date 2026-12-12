@@ -1,0 +1,1 @@
+function f(text) { const result = parseInt(text, 10); return isNaN(result) ? 0 : result; }

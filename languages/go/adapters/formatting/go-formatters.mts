@@ -1,3 +1,4 @@
+import { GOFMT, FORMATTERS } from '../../catalog/go-formatter-names.mts';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { firstFileIn as untypedFirstFileIn } from '../../../../shared/filesystem.mts';
@@ -19,9 +20,6 @@ type OptionReader = (settings: Fields) => string[];
 
 const firstFileIn: (root: string, names: readonly string[]) => string | undefined =
   untypedFirstFileIn;
-const GOFMT = 'gofmt';
-
-export const FORMATTERS = [GOFMT, 'gofumpt', 'goimports'];
 const GOLANGCI_FILES = ['.golangci.yml', '.golangci.yaml', '.golangci.toml', '.golangci.json'];
 const PARSERS: Readonly<Record<string, (text: string) => unknown>> = {
   '.toml': (text) => parseWithModule('smol-toml', text),

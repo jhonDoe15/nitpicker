@@ -1,18 +1,59 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { readOptions } from '../../adapters/options/java-read-options.mts';
 import { callUntyped, type JavaPolicy } from '../../adapters/typed/java-values.mts';
 import { moduleSourceRoots } from '../../maven/manifest/maven-manifest.mts';
-import { MAVEN_REPORT_DIRECTORY } from '../../maven/module/maven-module.mts';
+import { MAVEN_REPORT_DIRECTORY } from '../../maven/typed/maven-values.mts';
 import type { MavenModule } from '../../maven/typed/maven-values.mts';
-import { fieldOf, listOf } from '../../../../shared/values/readers.mts';
+import { filesUnder } from '../../../../shared/filesystem.mts';
+import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts';
 import { isProjectRoot, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
 import { startReuseAhead } from './reuse-ahead.mts';
 import { reuseRequest } from './reuse-request.mts';
 
 const KOTLIN = 'kotlin';
+const JVM_SOURCE = /\.(?:java|kts?)$/u;
+const AHEAD_SOURCE_FILES = 50;
+
+function sourceRootsOf(projectRoot: string, project: unknown): string[] {
+  return [
+    ...textsOf(fieldOf(project, 'sourceRoots')),
+    ...textsOf(fieldOf(project, 'kotlinSourceRoots')),
+  ]
+    .map((root) => path.resolve(projectRoot, root))
+    .filter((folder) => existsSync(folder));
+}
+
+function* sourcesUnder(root: string): Generator<string> {
+  for (const file of filesUnder(root)) {
+    if (JVM_SOURCE.test(file)) {
+      yield file;
+    }
+  }
+}
+
+function* jvmSources(projectRoot: string, projects: readonly unknown[]): Generator<string> {
+  for (const project of projects) {
+    for (const root of sourceRootsOf(projectRoot, project)) {
+      yield* sourcesUnder(root);
+    }
+  }
+}
+
+export function hasManySources(
+  projectRoot: string,
+  projects: readonly unknown[],
+  enough: number = AHEAD_SOURCE_FILES,
+): boolean {
+  const sources = jvmSources(projectRoot, projects);
+  return Array.from({ length: enough }, () => sources.next()).every((step) => step.done !== true);
+}
 
 function startFor(projectRoot: string, projects: readonly unknown[], policy: JavaPolicy): void {
+  if (!hasManySources(projectRoot, projects)) {
+    return;
+  }
   const options = readOptions(policy);
   startReuseAhead(
     reuseRequest(projectRoot, { projects, kotlin: options['preset'] === KOTLIN, policy: options }),

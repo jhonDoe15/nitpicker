@@ -1,3 +1,4 @@
+import { JOB_LOOP_WITHOUT_ITEM_ISOLATION } from '../../../catalog/rules/effects-rule-names.mts';
 import { callPath, code } from './text.mts';
 import type { JobLoopFact } from './message-facts.mts';
 
@@ -17,5 +18,5 @@ function jobLoop({ method, job, kind, path }: JobLoopFact): string {
 }
 
 export const JOB_MESSAGES = {
-  JobLoopWithoutItemIsolation: jobLoop,
+  [JOB_LOOP_WITHOUT_ITEM_ISOLATION]: jobLoop,
 };

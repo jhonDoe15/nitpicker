@@ -5,6 +5,7 @@ import { createToolContext } from '../test-support/typed/tool-context.mts';
 import { runPythonTools } from '../typed/runner/runner-views.mts';
 import { launchEnv, runsOf, testsRanOf } from '../test-support/views/tools-test-views.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
+import { spawnFakeToolsAsText } from '../test-support/fake-toolchain.mts';
 import {
   callsLog,
   contextFor,
@@ -314,5 +315,18 @@ describe('running the tools', () => {
         message: `EISDIR: illegal operation on a directory, open '${path.join(reportRoot, 'format.txt')}'`,
       },
     ]);
+  });
+});
+
+describe('the in-process fake tools as a text spawn', () => {
+  it('reports a missing command with no status and its error', () => {
+    const missing = path.join(temporaryRoot(), 'missing-tool');
+
+    const result = spawnFakeToolsAsText(missing, [], {});
+
+    expect({ status: result.status, code: fieldOf(result.error, 'code') }).toEqual({
+      status: null,
+      code: 'ENOENT',
+    });
   });
 });

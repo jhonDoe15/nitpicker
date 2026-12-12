@@ -1,0 +1,49 @@
+# A React component calls useState at most four times; a WebAssembly plugin counts, since the rule format does not.
+id: max-use-state
+language: typescript
+message: '$NAME calls useState $COUNT times; a reducer or one state object keeps the values in step.'
+severity: warning
+labels: [maintainability, react]
+files:
+  include: ['**/*.tsx']
+match:
+  any:
+    - kind: FunctionDeclaration
+    - kind: FunctionExpression
+    - kind: ArrowFunctionExpression
+plugin: ./max-use-state.wasm
+examples:
+  invalid:
+    - |
+      import { useState } from 'react';
+      import * as React from 'react';
+      export const Form = /*^*/() => {
+        const [name, setName] = useState('');
+        const [email, setEmail] = useState('');
+        const [phone, setPhone] = React.useState('');
+        const [city, setCity] = useState('');
+        const [zip, setZip] = useState('');
+        return <form />;
+      };
+  valid:
+    - |
+      import { useState } from 'react';
+      export function Form() {
+        const [name, setName] = useState('');
+        const [email, setEmail] = useState('');
+        const Field = () => {
+          const [focused, setFocused] = useState(false);
+          return <input />;
+        };
+        return <Field />;
+      }
+    - |
+      import { useState } from './local-state';
+      export function Form() {
+        const [a] = useState(1);
+        const [b] = useState(2);
+        const [c] = useState(3);
+        const [d] = useState(4);
+        const [e] = useState(5);
+        return null;
+      }

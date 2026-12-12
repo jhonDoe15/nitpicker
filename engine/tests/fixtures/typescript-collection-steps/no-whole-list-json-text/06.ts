@@ -1,0 +1,1 @@
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; const config = JSON.parse(readFileSync('package.json', 'utf8')); use(config.name);

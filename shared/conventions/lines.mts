@@ -1,3 +1,5 @@
+import { textOf } from '../values/readers.mts';
+
 export function leadingSpaces(line: string): number {
   return line.length - line.trimStart().length;
 }
@@ -50,7 +52,7 @@ export function groupJoinLengths(
 ): number[] {
   return bracketGroups(lines, { opener, closer })
     .filter(({ inner }) =>
-      inner.every((other) => indentOf(other) === indentOf(inner[0] ?? '') && !skip.test(other)),
+      inner.every((other) => indentOf(other) === indentOf(textOf(inner[0])) && !skip.test(other)),
     )
     .map(
       ({ opener: first, inner, closer: last }) =>

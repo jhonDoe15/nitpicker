@@ -1,0 +1,1 @@
+function pad(s, cells) { return " ".repeat(lengths[0] - cells.length) + s; }

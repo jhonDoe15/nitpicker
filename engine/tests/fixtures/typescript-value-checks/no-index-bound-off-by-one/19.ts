@@ -1,0 +1,1 @@
+function get(list, index) { if (list.length < index) { return undefined; } return list[index]; }

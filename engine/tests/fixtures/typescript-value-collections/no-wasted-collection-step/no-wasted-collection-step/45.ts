@@ -1,0 +1,1 @@
+const paid = items.find((item) => item.paid) != null;

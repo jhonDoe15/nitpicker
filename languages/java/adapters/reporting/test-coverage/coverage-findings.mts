@@ -9,6 +9,7 @@ import { pitSkippedFindings } from '../../../builds/pit-failure/pit-skipped.mts'
 import { firstProjectFile } from '../../../../../shared/conventions/read-inside.mts';
 import { archunitFindings, springArchFindings } from '../archunit/archunit-findings.mts';
 import { javaMethodText } from '../../metrics/java-structure.mts';
+import { structureEntriesOf } from '../../../../../shared/ingest/structure-report.mts';
 import {
   declarationUnits,
   functionLocator,
@@ -60,7 +61,7 @@ function crapFindings(context: ModuleContext, jacoco: unknown, crapLimit: unknow
   const { reportRoot, projectRoot, reactorRoot } = context;
   const sources = new Map();
   const file = path.join(reportRoot, 'structure.json');
-  const structure: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  const structure = structureEntriesOf(JSON.parse(readFileSync(file, 'utf8')));
   const crap = callUntyped(ingestCrap, structure, jacoco, {
     sourceRoots: context['sourceRoots'],
     limit: crapLimit,

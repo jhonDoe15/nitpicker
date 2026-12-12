@@ -10,6 +10,9 @@ import { defineRecipes } from '../../test-support/engine-views.mts';
 import type { PlanContext, RecipeSpec } from '../../test-support/engine-views.mts';
 import { fakeJvmTools } from '../../test-support/tool-views.mts';
 import type { FixCliInput } from '../../test-support/tool-views.mts';
+import { loadLanguages } from '../../../languages/language-table.mts';
+
+await loadLanguages(['java', 'python', 'go']);
 
 const { createRepository, makeOutputRoot, makeTemporaryRoot, runCli } =
   useCliFixtures(nitpickerCli);

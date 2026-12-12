@@ -1,3 +1,7 @@
+import {
+  MOCKED_SUBJECT_RULE,
+  STATIC_MOCK_RULE,
+} from '../../../../../catalog/rules/review-rule-names.mts';
 import type { KotlinFile } from '../../typed/kotlin-fact-types.mts';
 import type { FindingFactory, ReviewFinding } from '../../typed/review-finding-types.mts';
 import type { Span } from '../typed/discovery-types.mts';
@@ -18,10 +22,6 @@ import path from 'node:path';
 import { readText } from '../typed/read-text.mts';
 import { splitArguments } from '../../../scan/kotlin-brackets.mts';
 import { lineOf, scanKotlinSource } from '../../../scan/kotlin-source.mts';
-import {
-  MOCKED_SUBJECT_RULE,
-  STATIC_MOCK_RULE,
-} from '../../../../../messages/mocks/project-mocks.mts';
 import { isStubbed, mockSites, scopeOf, subjectsOf } from './mock-sites.mts';
 
 const MOCKING_IMPORT = new RegExp(

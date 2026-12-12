@@ -2,6 +2,7 @@ import { describeRuleFinding as untypedDescribe, RULES_TOOL } from '../rules/rul
 import { identitySubject } from '../rules/hints/effects/identity.mts';
 import { createIdentities } from './typed/type-check-views.mts';
 import { withRegexDefects } from '../rules/regexes/regex-defects.mts';
+import { MINIMUM_PYTHON } from '../catalog/python-config.mts';
 import type { IngestedFinding, RulesReportEntry } from './typed/ingest-types.mts';
 
 const describeRuleFinding: (rule: string, subject: string, context: object) => string =
@@ -17,7 +18,6 @@ type ToolErrorInput = {
 
 const CHECK_FAILED_RULE = 'rules-check-failed';
 const SKIPPED_RULE = 'rules-skipped';
-export const MINIMUM_PYTHON = '3.10';
 const TOO_DEEP_RULE = 'rules-too-deep';
 const REPORT_ONLY_RULES: ReadonlySet<string> = new Set(['presence-truthiness', 'async-twin-drift']);
 const TOO_DEEP_CHECKS: Readonly<Record<string, string>> = {

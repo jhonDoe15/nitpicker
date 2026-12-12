@@ -1,0 +1,1 @@
+const f = (tree) => { const [returned, parameters] = tree.namedChildren; return keyOf(returned); };

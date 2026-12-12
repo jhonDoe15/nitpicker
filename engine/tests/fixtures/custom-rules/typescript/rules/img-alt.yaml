@@ -1,0 +1,6 @@
+id: img-alt
+language: typescript
+message: "img without alt"
+match:
+  pattern: <img $$$PROPS />
+  not: { has: { kind: JSXAttribute, has: { field: name, regex: ^alt$ } } }

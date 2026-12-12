@@ -1,0 +1,1 @@
+const text = '--brand: #336699';

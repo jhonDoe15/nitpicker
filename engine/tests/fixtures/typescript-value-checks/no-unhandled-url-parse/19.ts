@@ -1,0 +1,1 @@
+export function search(request: Request) { return new URL(request.url).searchParams; }

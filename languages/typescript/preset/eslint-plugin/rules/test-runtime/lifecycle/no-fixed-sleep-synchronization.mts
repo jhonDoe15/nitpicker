@@ -26,7 +26,6 @@ import {
 type MessageId = 'fixedSleep' | 'negativeTimeoutAssertion' | 'playwrightTimeout' | 'cypressWait';
 
 const { DefinitionType } = TSESLint.Scope;
-const { isTestFixture } = readLayout();
 const TIMER_PROMISE_MODULES = new Set(['timers/promises', 'node:timers/promises']);
 const SET_TIMEOUT = 'setTimeout';
 const FIND_QUERY = /^find(?:All)?By[A-Z]/u;
@@ -201,7 +200,7 @@ export const rule: TSESLint.RuleModule<MessageId> = {
     },
   },
   create(context) {
-    if (isTestFixture(context.filename)) {
+    if (readLayout().isTestFixture(context.filename)) {
       return {};
     }
     const data = vocabularyOf(context);

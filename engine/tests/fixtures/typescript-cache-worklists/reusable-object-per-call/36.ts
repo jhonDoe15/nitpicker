@@ -1,0 +1,1 @@
+export function ago(days: number) { return Intl.RelativeTimeFormat ? new globalThis.Intl.RelativeTimeFormat("en").format(-days, "day") : ""; }

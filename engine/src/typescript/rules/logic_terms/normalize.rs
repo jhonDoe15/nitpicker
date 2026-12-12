@@ -32,7 +32,7 @@ fn rewrite_pass(node: &Term, boolean_context: bool, changed: &mut bool) -> Term 
 
 impl Term {
     fn clone_shallow(&self) -> Term {
-        Term { kind: self.kind, value: self.value.clone(), children: Vec::new(), loose: self.loose, assignment: self.assignment }
+        Term { children: Vec::new(), value: self.value.clone(), ..*self }
     }
 }
 

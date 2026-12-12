@@ -1,3 +1,4 @@
+import { textOf } from '../../../../../shared/values/readers.mts';
 import { largest } from '../typed/shared-views.mts';
 import type { DetectionLayout, RunnerEvidence } from '../typed/command-types.mts';
 import { TEST_RUNNERS } from '../runners.mts';
@@ -56,6 +57,6 @@ export function importEvidence(projectRoot: string, layout: DetectionLayout): Ru
     .filter(([, count]) => count === most)
     .map(([runner, count]) => ({
       runner,
-      evidence: describeCount(count, RUNNER_MODULES.get(runner) ?? runner),
+      evidence: describeCount(count, textOf(RUNNER_MODULES.get(runner))),
     }));
 }

@@ -1,0 +1,1 @@
+let cache; function f() { if (cache == null) { init(); } return cache.get(); }

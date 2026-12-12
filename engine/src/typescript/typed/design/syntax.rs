@@ -268,3 +268,9 @@ pub fn declared_parameters(t: T, node: u32) -> Vec<u32> {
 pub fn is_statement(kind: u32) -> bool {
     matches!(kind, K::BLOCK | K::EMPTY_STATEMENT) || (K::FIRST_STATEMENT..=K::LAST_STATEMENT).contains(&kind)
 }
+
+/// The name a heritage type reference names: the last part of a qualified name.
+pub fn type_name(table: T, reference: u32) -> Option<u32> {
+    let name = table.child(reference, "typeName")?;
+    if table.kind(name) == K::QUALIFIED_NAME { table.child(name, "right") } else { Some(name) }
+}

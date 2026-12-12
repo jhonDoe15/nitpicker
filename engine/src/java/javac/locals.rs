@@ -25,8 +25,16 @@ pub struct Scopes<'t> {
     declared: HashMap<String, Vec<Node<'t>>>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread built a `Scopes`, so tests can see that lookups share one per file.
+    pub static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl<'t> Scopes<'t> {
     pub fn of(file: &SourceFile, root: Node<'t>) -> Scopes<'t> {
+        #[cfg(test)]
+        BUILT.with(|built| built.set(built.get() + 1));
         let mut scopes = Scopes { patterns: HashMap::new(), declared: HashMap::new() };
         crate::engine::source::walk(root, |node| {
             let name = match node.kind() {

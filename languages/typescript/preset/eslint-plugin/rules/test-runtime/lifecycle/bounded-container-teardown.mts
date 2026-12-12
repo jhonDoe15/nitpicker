@@ -4,8 +4,6 @@ import { ancestorsOf, scopeChain, type SourceCode } from '../../typed/node-views
 import { teardownFix } from '../../../fixes/processes/container-teardown-fix.mts';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 
-const { isTestFixture } = readLayout();
-
 function isContainerName(name: string): boolean {
   return /container|agent/i.test(name);
 }
@@ -47,7 +45,7 @@ export const rule: TSESLint.RuleModule<'unboundedStop'> = {
     },
   },
   create(context) {
-    if (isTestFixture(context.filename, 'container-teardown.ts')) {
+    if (readLayout().isTestFixture(context.filename, 'container-teardown.ts')) {
       return {};
     }
     return {

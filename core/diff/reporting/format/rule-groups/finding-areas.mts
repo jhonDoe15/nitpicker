@@ -1,4 +1,4 @@
-import { GO_LINTER_TOOLS } from '../../../../../languages/go/adapters/configuration/go-config.mts';
+import { GO_LINTER_TOOLS } from '../../../../../languages/go/catalog/go-config.mts';
 import { textOf } from '../../../../../shared/values/readers.mts';
 
 const goLinterTools: readonly string[] = GO_LINTER_TOOLS;
@@ -16,6 +16,7 @@ const AREA_TOOLS: readonly (readonly [string, readonly string[]])[] = [
       'gofmt',
       'gofumpt',
       'goimports',
+      'rustfmt',
     ],
   ],
   ['types', ['typescript-typecheck', 'mypy', 'pyright', 'basedpyright', 'kotlinc', 'build']],
@@ -36,6 +37,8 @@ const AREA_TOOLS: readonly (readonly [string, readonly string[]])[] = [
       'ktlint',
       'kotlin-source',
       ...goLinterTools,
+      'clippy',
+      'rustc',
       'coding-standards',
       'entry-points',
       'dependency-architecture',

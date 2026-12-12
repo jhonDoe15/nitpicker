@@ -1,0 +1,1 @@
+async function f(id) { const a = await prisma.team.findMany(); const b = await prisma.user.findMany(); const c = await prisma.booking.count(); }

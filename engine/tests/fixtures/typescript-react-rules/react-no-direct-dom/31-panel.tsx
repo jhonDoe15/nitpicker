@@ -1,0 +1,1 @@
+export function Panel({ items, onSave, onClose }) { Object.assign(target, { color }); return <div />; }

@@ -1,0 +1,1 @@
+import { array, mixed, object } from 'yup'; const s = object().shape({ a: array().of(mixed()) });
