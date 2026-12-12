@@ -31,6 +31,7 @@ import { answeredOutside } from './outside-project/outside-project.mts';
 import { refusedByEveryParser, refusedLine } from './refused/refused-files.mts';
 import { type NodeReplay, writtenReplay } from './replay/node-replay.mts';
 import {
+  browserTestRulesOnEngine,
   type EngineRequests,
   engineRequests,
   functionalRulesOnEngine,
@@ -92,6 +93,7 @@ function listedLine(
     ...fallback,
     ...reactSettings(group, projectRoot, chosen),
     ...requests.regexpSettings(group, chosen),
+    ...requests.browserTestSettings(group, chosen),
   ].join('\t');
 }
 
@@ -138,6 +140,7 @@ function engineRulesOf(pass: EnginePass): EngineRules {
     ...new Set(ruleIds.filter(requests.isReactXRuleOnEngine)),
     ...regexpRulesOnEngine(plan.groups, requests),
     ...functionalRulesOnEngine(plan.groups, requests),
+    ...browserTestRulesOnEngine(plan.groups, requests),
   ];
   const groups = typedGroups(
     plan,

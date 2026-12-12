@@ -1,6 +1,7 @@
 import type { Rule } from 'eslint';
 import cypress from 'eslint-plugin-cypress';
 import playwright from 'eslint-plugin-playwright';
+import { replayedByEngine } from '../../../eslint-plugin/replay/engine-replay.mts';
 import { ruleNamed, withHint, withoutFixes } from '../../typed/rule-views.mts';
 
 type SourceCode = Rule.RuleContext['sourceCode'];
@@ -54,23 +55,29 @@ function onlyIn(
 }
 
 function pluginOf(
+  namespace: string,
   upstream: unknown,
-  hints: Hints,
-  applies: (sourceCode: SourceCode) => boolean,
+  { hints, applies }: { hints: Hints; applies: (sourceCode: SourceCode) => boolean },
 ): { readonly rules: Readonly<Record<string, Rule.RuleModule>> } {
   return {
     rules: Object.fromEntries(
       Object.entries(hints).map(([name, hint]) => [
         name,
-        onlyIn(withoutFixes(withHint(ruleNamed(upstream, name), hint)), applies),
+        replayedByEngine(
+          `${namespace}/${name}`,
+          onlyIn(withoutFixes(withHint(ruleNamed(upstream, name), hint)), applies),
+        ),
       ]),
     ),
   };
 }
 
 export const browserTestPlugins = {
-  playwright: pluginOf(playwright.rules, playwrightHints, importsPlaywright),
-  cypress: pluginOf(cypress.rules, cypressHints, usesCypress),
+  playwright: pluginOf('playwright', playwright.rules, {
+    hints: playwrightHints,
+    applies: importsPlaywright,
+  }),
+  cypress: pluginOf('cypress', cypress.rules, { hints: cypressHints, applies: usesCypress }),
 };
 
 export const browserTestRuleIds = [
