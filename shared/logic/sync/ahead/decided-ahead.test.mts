@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decide } from '../../decide.mts';
 import { binary, name, not, number } from '../../test-support/build.mts';
-import type { DecisionQuestion } from '../../typed/solver-types.mts';
 import type { Term } from '../../typed/term-types.mts';
 import { required } from '../../typed/term-parts.mts';
 import type { Finding } from '../../../values/findings.mts';
@@ -9,8 +8,6 @@ import { solverBudget } from '../budget.mts';
 import { decideSync, noteQuestions, settledAhead } from '../decide-sync.mts';
 import { decideAll } from './decide-pool.mts';
 import { decidedAhead } from './decided-ahead.mts';
-import { engineAnswers } from './engine-answers.mts';
-import { findEngine } from '../../../engine/engine-binary.mts';
 
 function questions(label: string): [Term[], Term][] {
   const count = name(`${label}Count`);
@@ -134,61 +131,27 @@ describe('decidedAhead', () => {
     expect(runs).toEqual(['dry', 'real']);
   });
 
+  it('asks Z3 only what answerFirst leaves out', async () => {
+    const asked = questions('first');
+    const expected = await expectedOf(asked);
+    const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
+    const handed: number[] = [];
+    const answerFirst = (noted: readonly [string, unknown][]): [string, unknown][] => {
+      handed.push(noted.length);
+      return noted.slice(0, 1).map(([id]): [string, unknown] => [id, 'unreachable']);
+    };
+
+    expect([decidedAhead(run, { decisionWorkers: 2, answerFirst }), handed]).toEqual([
+      ['unreachable', ...expected.slice(1)],
+      [asked.length],
+    ]);
+  });
+
   it('runs once, as asked, with one solver thread', () => {
     const runs: string[] = [];
 
     decidedAhead(() => runs.push('run'), { decisionWorkers: 1 });
 
     expect(runs).toEqual(['run']);
-  });
-});
-
-describe('engineAnswers', () => {
-  const requestsOf = (label: string) =>
-    questions(label).map(([conditions, query], index): [string, DecisionQuestion] => [
-      `question ${String(index)}`,
-      { explain: false, conditions, query, options: {} },
-    ]);
-
-  it.skipIf(findEngine(process.env) === undefined)(
-    'answers what the engine settles, like decide, and leaves the open ones out',
-    async () => {
-      const asked = questions('engine');
-      const expected = await expectedOf(asked);
-      const requests = requestsOf('engine');
-
-      expect(engineAnswers(requests, { ...process.env, NITPICKER_SOLVER_ENGINE: 'on' })).toEqual(
-        requests
-          .map(([id], index): [string, unknown] => [id, expected[index]])
-          .filter(([, result]) => result !== 'open'),
-      );
-    },
-  );
-
-  it('asks nothing when the engine is switched off', () => {
-    expect(engineAnswers(requestsOf('off'), { NITPICKER_SOLVER_ENGINE: 'off' })).toEqual([]);
-  });
-
-  it('finds the same things with the engine on and off', () => {
-    const asked = questions('same');
-    const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
-
-    expect(decidedAhead(run, { decisionWorkers: 2, environment: process.env })).toEqual(
-      decidedAhead(run, {
-        decisionWorkers: 2,
-        environment: { ...process.env, NITPICKER_SOLVER_ENGINE: 'off' },
-      }),
-    );
-  });
-
-  it('fails when the engine is required and cannot run', () => {
-    const environment = {
-      NITPICKER_SOLVER_ENGINE: 'required',
-      NITPICKER_ENGINE: '/nonexistent/nitpicker-engine',
-    };
-
-    expect(() => engineAnswers(requestsOf('required'), environment)).toThrow(
-      'NITPICKER_SOLVER_ENGINE=required, but',
-    );
   });
 });
