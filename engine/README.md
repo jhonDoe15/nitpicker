@@ -127,8 +127,8 @@ The commands that write facts rather than findings start their JSON with the sam
   `spring-arch`): the header, `handBacks`, then the command's fields. `java-structure`'s structure file holds its
   entries as `functions`; nitpicker reads that file and the bare list StructureMetrics writes alike. `effects` hands
   back the project class files it cannot read.
-- JSON lines (`typescript-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the first line;
-  a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
+- JSON lines (`typescript-reuse`, `java-reuse`, `typescript-imports`, `typescript-import-extract`): the header is the
+  first line; a file the engine cannot read is a line `{"handBack": {file, reason, detail}}`.
 
 `cpd` keeps PMD CPD's XML report, which nitpicker reads as CPD's own.
 
@@ -690,6 +690,10 @@ names in the units keep their module specifier; nitpicker resolves them to modul
 cannot read the way the TypeScript compiler does is handed back, and nitpicker reads that file, and any file
 whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER_STRUCTURE_ENGINE=off` reads every
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
+
+`java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
+lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter). Nitpicker reads
+Kotlin files, files the engine hands back and every file when the engine is off or fails with web-tree-sitter as before.
 
 ## Rust
 
