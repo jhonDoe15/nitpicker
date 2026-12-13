@@ -304,7 +304,15 @@ fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Op
         return Some(Vec::new());
     }
     let called = context.resolver.resolve_implicit_super(constructor)?;
-    called.method.throws.iter().map(|thrown| matches!(thrown, Type::Class(..)).then(|| thrown.erased().name())).collect()
+    let extended = parent(constructor).and_then(parent).and_then(|owner| owner.child_by_field_name("superclass")).and_then(|clause| clause.named_child(0));
+    let mut map = std::collections::HashMap::new();
+    if let Some(Type::Class(name, arguments)) = extended.and_then(|written| context.resolver.type_node(written)) {
+        if let Some(info) = context.resolver.index.get(&name).filter(|info| info.type_parameters.len() == arguments.len()) {
+            map.extend(info.type_parameters.iter().map(|(variable, _)| variable.clone()).zip(arguments));
+        }
+    }
+    let thrown = called.method.throws.iter().map(|thrown| thrown.substitute(&map));
+    thrown.map(|thrown| matches!(thrown, Type::Class(..)).then(|| thrown.erased().name())).collect()
 }
 
 pub fn checked_exception_not_thrown(context: &Context, node: Node) {
