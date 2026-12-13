@@ -58,3 +58,8 @@ difference from that tool. The report filters live in
   `j(...)`, `findJSXElements`, `findJSXElementsByModuleName`, `findVariableDeclarators`, `closest`,
   `closestScope`, or `find` with a node type (`root.find(j.Identifier)`), directly or through one
   `filter`. This is the preset's own selector, and the engine's port of the rule runs the same one.
+- `nitpicker/no-default-export` (#3833) allows the default export of `*.stories.*` and `*.story.*`
+  files also when Storybook is installed at the repository root of a monorepo: the `storybook` or
+  `@storybook/*` dependency, or the `.storybook` folder, is looked for in the package and in every
+  folder above it up to the repository root. Before, only the analyzed package was checked, so the
+  documented exemption did not apply in a workspace package.
