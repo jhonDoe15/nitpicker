@@ -5,5 +5,5 @@ public interface SqlClient {
 
     PreparedQuery<Object> preparedQuery(String sql);
 
-    void close();
+    io.vertx.core.Future<Void> close();
 }

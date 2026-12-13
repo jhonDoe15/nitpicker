@@ -2182,8 +2182,9 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `Process$.apply` (String or Seq command, and the Seq arguments or environment, not the directory) and the
   `package$` conversions `stringToProcess` and `stringSeqToProcess` are `SCALA_COMMAND_INJECTION`. `fromFile(File, ...)`,
   `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
-  `lazyLines` methods report nothing. A qualifier whose last name starts with a lower-case letter, such as
-  `scala.sys.process.package$`, resolves to a class when one by that name exists and no variable takes the name.
+  `lazyLines` methods report nothing. A qualifier whose last name starts with an upper-case letter or holds a `$`,
+  such as `scala.sys.process.package$`, resolves to a class when one by that name exists and no variable takes the
+  name.
 - `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
   is left out too (#3911). For class files of release 8 or older, javac builds a `+` of strings with a
   `StringBuilder`, and FindSecBugs then merges the taint of both sides (a constant and a parameter give priority 3,

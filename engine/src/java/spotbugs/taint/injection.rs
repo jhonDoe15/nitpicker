@@ -115,10 +115,10 @@ fn rows_of(context: &Context, start: &str, name: &str, parameters: &str, returns
             if listed.is_empty() {
                 return found;
             }
-            let listed: Vec<&Row> = listed.iter().filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns)).collect();
-            if class != start && !listed.is_empty() && listed.iter().all(|row| row.exact) {
+            if class != start && listed.iter().all(|row| row.exact) {
                 continue;
             }
+            let listed: Vec<&Row> = listed.iter().filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns)).collect();
             for row in listed.into_iter().filter(|row| !row.exact || class == start) {
                 if found.iter().all(|known| known.pattern != row.pattern) {
                     found.push(row.clone());

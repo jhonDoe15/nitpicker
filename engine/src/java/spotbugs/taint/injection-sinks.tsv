@@ -2,8 +2,9 @@
 # every public method and constructor of the JDK, Spring JDBC, Spring LDAP, JPA, Guava, Commons IO and Commons Exec,
 # and of Java stubs of the public API of Scala's Source, Process and string-to-process conversions, an unknown value
 # at each position, with nitpicker's own sink files (languages/java/gradle/security) in place.
-# pattern, owner, method, erased parameter types, the positions that are sinks (from 0). A call is a sink when the
-# class it names or one of its supertypes has a row for its method; a row with pattern - stops the search there.
+# pattern, owner, method, erased parameter types, the positions that are sinks (from 0), and optionally the erased
+# return type. A call is a sink when the class it names or one of its supertypes has a row for its method; a row with
+# pattern - stops the search there.
 # Positions may also hold tokens: this (the receiver is a sink, after the arguments), header (the call is a redirect
 # only when its first argument is the constant Location, in any case), exact (only a call that names this very class
 # counts, not a subclass or an implementation of it). The redirect and outgoing-request rows were measured by lab runs
@@ -13,12 +14,12 @@
 # jakarta ServletOutputStream, response, wrapper and Cookie, and JspWriter, with tainted values (response splitting
 # reports no unknown value); only javax classes have rows.
 # The Hibernate, JDO, Turbine, Vert.x SQL client, Slick and Anorm rows were measured on the release jars of Hibernate
-# 3.6, 4.3, 5.6 and 6.6, JDO 3.1, Turbine 2.1, Torque 3.3 and 5.1, Vert.x 3.9 and 4.5, Slick 3.3 and 3.5 and Anorm 2.5
-# and 2.7 (an unknown, a constant and a tainted value at each position, every public method and constructor of their
-# query APIs); fourteen more SQL libraries gave no row. An optional sixth column holds the erased return type: a call
-# matches such a row only when the method it names returns that type, as FindSecBugs matches the whole descriptor
-# (Hibernate 5's createSQLQuery, which returns NativeQuery, is no sink, nor is a JPA query method an OpenJPA or
-# Hibernate session overrides with a narrower return type).
+# 3.6, 4.3, 5.6 and 6.6, JDO 3.1, Turbine 2.1, Torque 3.3 and 5.1, Vert.x SQL client 4.5 and SQL common 3.9, Slick 3.3
+# and 3.5 and Anorm 2.5 and 2.7 (an unknown, a constant and a tainted value at each position, every public method and
+# constructor of their query APIs); fourteen more SQL libraries gave no row. The sixth column holds the return type with
+# `.` between nested class names: a call matches such a row only when the method it names returns that type, as
+# FindSecBugs matches the whole descriptor (Hibernate 5's createSQLQuery, which returns NativeQuery, is no sink, nor is
+# a JPA query method that an OpenJPA or Hibernate session overrides with a narrower return type).
 -	org.springframework.ldap.core.DirContextAdapter	lookup	java.lang.String	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.lang.String[]	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.util.List	0

@@ -249,8 +249,8 @@ fn sink_files_nitpicker_hands_findsecbugs_are_in_the_sink_table() {
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .filter_map(|line| match line.split('\t').collect::<Vec<_>>()[..] {
             [pattern, owner, name, parameters, positions] => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), String::new())),
-            [pattern, owner, name, parameters, positions, returns] => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), returns.into())),
-            _ => None,
+            [pattern, owner, name, parameters, positions, returns] if !returns.is_empty() => Some((pattern.into(), owner.into(), name.into(), parameters.into(), positions.into(), returns.into())),
+            _ => panic!("a sink row has five columns, or six with a return type: {line}"),
         })
         .collect();
     let security = root.join("../languages/java/gradle/security");
