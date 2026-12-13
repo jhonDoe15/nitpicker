@@ -8,10 +8,7 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import { inReactTestFilesOnly } from '../../eslint-plugin/rules/react-tests/react-test-files.mts';
 import { projectRunnerVocabulary } from '../../test-runner/vocabulary/typed-vocabulary.mts';
 import { engineCovers, replayedByEngine } from '../../eslint-plugin/replay/engine-replay.mts';
-import {
-  isReactXRuleOnEngine,
-  isTypedOnEngine,
-} from '../../eslint-plugin/engine/engine-requests.mts';
+import { isTypedOnEngine } from '../../eslint-plugin/engine/engine-requests.mts';
 import { accessibilityRuleNames, testingLibraryHintsFor } from './react-rules.mts';
 import { accessibilityHints, accessibilityOptionOverrides } from './rules/accessibility-rules.mts';
 import { ENGINE_JSX_A11Y_RULES } from './rules/accessibility-engine.mts';
@@ -22,7 +19,7 @@ import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
 import { hooksRule } from './rules/hooks-engine.mts';
-import { unstableValuesReplayed } from './rules/engine/unstable-values.mts';
+import { reactXRuleSource } from './rules/engine/unstable-values.mts';
 import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
@@ -77,9 +74,7 @@ function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
       const ruleId = `${prefix}/${name}`;
       const typed = isTypedOnEngine(ruleId);
       const upstream = ruleNamed(rules, name);
-      const source = isReactXRuleOnEngine(ruleId)
-        ? unstableValuesReplayed(ruleId, upstream)
-        : upstream;
+      const source = reactXRuleSource(ruleId, upstream);
       const rule = withoutFixes(withHint(source, hint));
       return [name, typed ? typeChecked(rule) : rule];
     }),
