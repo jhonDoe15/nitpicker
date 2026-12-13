@@ -36,8 +36,41 @@ expect(wrap(store.save)).toBe(1);
 
   it('keeps expect arguments outside test files', () => {
     const source = `${STORE}expect(store.save).toHaveBeenCalled();\n`;
-    expect(
-      keptNeedles('src/store.ts', source, UNBOUND, [{ needle: 'store.save' }]),
-    ).toStrictEqual(['store.save']);
+    expect(keptNeedles('src/store.ts', source, UNBOUND, [{ needle: 'store.save' }])).toStrictEqual([
+      'store.save',
+    ]);
+  });
+});
+
+describe('require in module factories', () => {
+  const RULE = '@typescript-eslint/no-require-imports';
+
+  it('drops require inside a jest.mock or vi.mock factory', () => {
+    const source = `jest.mock('./client', () => {
+  const React = require('react');
+  return { Client: () => React.createElement('div') };
+});
+vi.doMock('./other', async () => ({ value: require('./value') }));
+jest.isolateModules(() => { require('./fresh'); });
+`;
+    const reports = [
+      { needle: "require('react')" },
+      { needle: "require('./value')" },
+      { needle: "require('./fresh')" },
+    ];
+    expect(keptNeedles('src/client.test.ts', source, RULE, reports)).toStrictEqual([]);
+  });
+
+  it('keeps require at module level and in other callbacks', () => {
+    const source = `const legacy = require('./legacy');
+jest.mock(require('./path'));
+describe('x', () => { require('./inside'); });
+`;
+    const reports = [
+      { needle: "require('./legacy')" },
+      { needle: "require('./path')" },
+      { needle: "require('./inside')" },
+    ];
+    expect(keptNeedles('src/client.test.ts', source, RULE, reports)).toHaveLength(3);
   });
 });
