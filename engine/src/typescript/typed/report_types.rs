@@ -1,6 +1,6 @@
 //! Type questions about single lint reports, for reports whose rule cannot see types: whether an async function
-//! sits where a Promise-returning function is expected. A question the compiler cannot answer gets `null`, and
-//! the caller keeps the report.
+//! sits where a Promise-returning function is expected, and whether a test title is a string. A question the
+//! compiler cannot answer gets `null`, and the caller keeps the report.
 use crate::typescript::rules::typed::types::compiler_path;
 use crate::typescript::types::server::Type;
 use crate::typescript::types::session::Session;
@@ -9,6 +9,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 const FUNCTIONS: &[u32] = &[kind::ARROW_FUNCTION, kind::FUNCTION_EXPRESSION];
+const STRINGS: u32 =
+    type_flags::STRING | type_flags::STRING_LITERAL | type_flags::TEMPLATE_LITERAL | type_flags::STRING_MAPPING;
 const OPEN: u32 = type_flags::ANY | type_flags::UNKNOWN;
 
 #[derive(Deserialize)]
@@ -105,6 +107,18 @@ fn expects_promise(session: &mut Session, handle: &str, member: Option<&str>) ->
     }
 }
 
+/// Whether the expression is a string, or of a type that may hold one (`any`, `unknown`).
+fn may_be_string(session: &mut Session, handle: &str) -> Result<bool, String> {
+    let Some(found) = session.types_at(&[handle.to_string()])?.pop().flatten() else { return Ok(true) };
+    if found.flags & OPEN != 0 {
+        return Ok(true);
+    }
+    let intersection = found.flags & type_flags::INTERSECTION != 0;
+    let listed = parts(session, found)?;
+    let strings = |part: &Type| part.flags & STRINGS != 0;
+    Ok(if intersection { listed.iter().any(strings) } else { listed.iter().all(strings) })
+}
+
 fn handle_of(session: &mut Session, file: &str, question: &Question) -> Result<Option<String>, String> {
     if question.ask == "promise-context" && question.member.is_none() {
         for &function in FUNCTIONS {
@@ -125,6 +139,7 @@ fn answer(session: &mut Session, question: &Question) -> Result<Option<bool>, St
     let Some(handle) = handle_of(session, &file, question)? else { return Ok(None) };
     match question.ask.as_str() {
         "promise-context" => expects_promise(session, &handle, question.member.as_deref()).map(Some),
+        "string-type" => may_be_string(session, &handle).map(Some),
         other => Err(format!("unknown report-types question {other}")),
     }
 }

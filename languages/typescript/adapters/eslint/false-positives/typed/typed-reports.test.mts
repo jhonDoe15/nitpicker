@@ -34,6 +34,16 @@ onEach([1], async (item) => { String(item); });
 export const loose = async () => 1;
 `;
 
+const TITLES = `declare function test(title: unknown, run: () => void): void;
+enum Sku { Pro = 'pro', Team = 'team' }
+const cases = [{ name: 'a' }];
+for (const sku of [Sku.Pro, Sku.Team]) { test(sku, () => {}); }
+for (const c of cases) { test(c.name, () => {}); }
+declare const someObject: { id: number };
+test(someObject, () => {});
+test(42, () => {});
+`;
+
 function results(
   file: string,
   source: string,
@@ -74,5 +84,18 @@ describe.skipIf(engine === undefined)('type-aware report filters', () => {
     const value = results('loaders.ts', LOADERS, '@typescript-eslint/require-await', needles);
     const kept = withoutTypedFalsePositives(value, { projectRoot: root, environment: process.env });
     expect(keptLines(kept)).toStrictEqual([11, 12, 13]);
+  });
+
+  it('drops "Title must be a string" only for titles of a string type', () => {
+    const needles = ['sku,', 'c.name', 'someObject,', '42'];
+    const value = results(
+      'titles.ts',
+      TITLES,
+      'jest/valid-title',
+      needles,
+      'Title must be a string',
+    );
+    const kept = withoutTypedFalsePositives(value, { projectRoot: root, environment: process.env });
+    expect(keptLines(kept)).toStrictEqual([7, 8]);
   });
 });

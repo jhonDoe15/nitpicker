@@ -9,7 +9,7 @@ import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
 import { validatedProjectFile } from '../../paths.mts';
 import { scriptKind } from '../../syntax.mts';
 import { isFieldRecord } from '../../typed/engine.mts';
-import { type Report, ancestorsOf, reportOf } from '../report-nodes.mts';
+import { type Report, ancestorsOf, callTaking, reportOf } from '../report-nodes.mts';
 
 type Node = TypeScript.Node;
 
@@ -17,7 +17,7 @@ export type TypeQuestion = {
   readonly file: string;
   readonly start: number;
   readonly end: number;
-  readonly ask: 'promise-context';
+  readonly ask: 'promise-context' | 'string-type';
   readonly member?: string;
 };
 
@@ -26,6 +26,10 @@ type Asked = { readonly result: number; readonly message: number; readonly quest
 const ts = typescriptApi();
 const CHECK = 'report-types';
 const REQUIRE_AWAIT = '@typescript-eslint/require-await';
+const TITLE_RULES = new Set(
+  ['vitest', 'jest', 'node-test', 'mocha'].map((name) => `${name}/valid-title`),
+);
+const TITLE_TEXT = 'Title must be a string';
 
 type Asking = { readonly node: Node; readonly member?: string };
 
@@ -46,8 +50,22 @@ function contextualFunction(node: Node): Asking | undefined {
     : undefined;
 }
 
+function titleArgument(node: Node): Node | undefined {
+  return [node, ...ancestorsOf(node)].find((candidate) => {
+    const call = callTaking(candidate);
+    return call !== undefined && call.arguments[0] === candidate;
+  });
+}
+
 export function typeQuestion(report: Report): TypeQuestion | undefined {
-  const asking = report.ruleId === REQUIRE_AWAIT ? contextualFunction(report.node) : undefined;
+  const asksTitle = TITLE_RULES.has(report.ruleId) && report.text.startsWith(TITLE_TEXT);
+  const title = asksTitle ? titleArgument(report.node) : undefined;
+  const asking =
+    report.ruleId === REQUIRE_AWAIT
+      ? contextualFunction(report.node)
+      : title === undefined
+        ? undefined
+        : { node: title };
   if (asking === undefined) {
     return undefined;
   }
@@ -55,13 +73,14 @@ export function typeQuestion(report: Report): TypeQuestion | undefined {
     file: report.absolutePath,
     start: asking.node.getStart(report.sourceFile),
     end: asking.node.end,
-    ask: 'promise-context',
+    ask: report.ruleId === REQUIRE_AWAIT ? 'promise-context' : 'string-type',
     ...(asking.member === undefined ? {} : { member: asking.member }),
   };
 }
 
 function isAsked(message: unknown): boolean {
-  return fieldOf(message, 'ruleId') === REQUIRE_AWAIT;
+  const ruleId = fieldOf(message, 'ruleId');
+  return ruleId === REQUIRE_AWAIT || (typeof ruleId === 'string' && TITLE_RULES.has(ruleId));
 }
 
 function questionsOf(results: readonly unknown[], projectRoot: string): Asked[] {
