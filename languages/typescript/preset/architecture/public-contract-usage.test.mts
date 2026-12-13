@@ -9,7 +9,11 @@ const IMPLEMENTED_PORT =
 
 type LookupSpy = (name: string | symbol) => void;
 
-type FixtureOptions = { readonly contract?: string; readonly spy?: LookupSpy };
+type FixtureOptions = {
+  readonly contract?: string;
+  readonly spy?: LookupSpy;
+  readonly extra?: Readonly<Record<string, string>>;
+};
 
 function spiedChecker(program: ts.Program, spy: LookupSpy): void {
   const getTypeChecker = program.getTypeChecker.bind(program);
@@ -39,6 +43,7 @@ function analyzeFixture(consumer: string, testConsumer = '', options: FixtureOpt
     ['/contract.ts', contract],
     ['/consumer.ts', `import { Implementation, Port } from "./contract"; ${consumer}`],
     ['/consumer.test.ts', `import { Implementation } from "./contract"; ${testConsumer}`],
+    ...Object.entries(options.extra ?? {}),
   ]);
   const host = ts.createCompilerHost({ noLib: true });
   host.getSourceFile = (fileName, languageVersion) => {
@@ -172,5 +177,18 @@ it('counts a use through a renamed binding and still not one through a variable 
       'const port: Port = new Implementation(); const key = "required" as const; port[key](); ' +
         'const { optional: unrelated } = port; unrelated();',
     ),
+  ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
+});
+
+it('leaves out methods a contract inherits from a library interface', () => {
+  const contract =
+    'import { Listing } from "./lib.listing.d"; ' +
+    'export interface Port extends Listing { required(): void; } ' +
+    'export class Implementation implements Port { required() {} values() { return []; } }';
+  expect(
+    analyzeFixture('', '', {
+      contract,
+      extra: { '/lib.listing.d.ts': 'export interface Listing { values(): unknown[]; }' },
+    }),
   ).toEqual([{ file: 'contract.ts', contract: 'Port', method: 'required' }]);
 });

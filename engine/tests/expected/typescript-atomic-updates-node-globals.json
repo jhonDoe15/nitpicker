@@ -29,15 +29,6 @@
  [
   "atomic-update-paths.ts",
   "nitpicker/require-atomic-updates",
-  104,
-  5,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  104,
-  18
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
   110,
   5,
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
@@ -74,15 +65,6 @@
  [
   "atomic-update-paths.ts",
   "nitpicker/require-atomic-updates",
-  21,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  21,
-  18
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
   26,
   5,
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
@@ -115,15 +97,6 @@
   "Possible race condition: `state.count` might be assigned based on an outdated state of `state`.",
   38,
   72
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
-  44,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  44,
-  16
  ],
  [
   "atomic-update-paths.ts",
@@ -169,15 +142,6 @@
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
   72,
   46
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
-  97,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  97,
-  16
  ],
  [
   "atomic-updates.ts",
@@ -331,5 +295,32 @@
   "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
   87,
   35
+ ],
+ [
+  "atomic-update-restores.test.ts",
+  "nitpicker/require-atomic-updates",
+  33,
+  3,
+  "Possible race condition: `cache` might be reassigned based on an outdated value of `cache`.",
+  33,
+  37
+ ],
+ [
+  "atomic-update-restores.test.ts",
+  "nitpicker/require-atomic-updates",
+  40,
+  3,
+  "Possible race condition: `process.env.MODE` might be assigned based on an outdated state of `process`.",
+  40,
+  33
+ ],
+ [
+  "atomic-update-restores.test.ts",
+  "nitpicker/require-atomic-updates",
+  46,
+  3,
+  "Possible race condition: `process.env.MODE` might be assigned based on an outdated state of `process`.",
+  46,
+  26
  ]
 ]
