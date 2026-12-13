@@ -8,6 +8,11 @@ difference from that tool. The report filters live in
 `languages/typescript/adapters/eslint/false-positives/` and run on the reports of every lint pass
 (oxlint, the engine and ESLint), so a rule keeps its id, its exceptions and its disable comments.
 
+- `@typescript-eslint/no-misused-promises` (#3900) skips synchronous callbacks on a `knex` receiver
+  that return a chain of query clauses on their builder parameter or a regular function’s `this`.
+  Knex builders are thenable, but adding clauses does not execute the query. Async callbacks,
+  calls to `.then()` and unrelated promises still report. The check uses syntax and leaves aliases
+  of `knex` to the original rule.
 - `@typescript-eslint/no-namespace` (#3900) skips namespaces declared with `declare` and namespaces
   inside ambient modules or `declare global`. These declarations describe existing types and support
   declaration merging. Runtime namespaces still report.
