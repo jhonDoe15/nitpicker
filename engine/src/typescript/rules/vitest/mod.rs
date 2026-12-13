@@ -1,8 +1,10 @@
 //! The @vitest/eslint-plugin 1.6.27 rules (MIT) the preset enables whose oxlint ports report differently, ported:
-//! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect. One walk with
-//! ESLint's enter and exit order serves all of them. Options come per file as the JSON setting `vitest/<rule>.options`,
-//! the rule's options array; a file without it does not run the rule. The plugin's `vitest` settings are not read: a
-//! configuration that sets them keeps the rules on the plugin.
+//! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect. The same five rules
+//! of eslint-plugin-jest 29.17.0 (MIT) run on the same walk with the jest call parser (`Dialect::Jest`). One walk with
+//! ESLint's enter and exit order serves all of them. Options come per file as the JSON setting `<plugin>/<rule>.options`
+//! (`vitest/expect-expect.options`, `jest/expect-expect.options`), the rule's options array; a file without it does not
+//! run the rule. The plugins' `vitest` and `jest` settings are not read: a configuration that sets them keeps the rules
+//! on the plugin.
 mod calls;
 mod conditional;
 mod expect_expect;
@@ -11,8 +13,8 @@ mod valid_expect;
 
 use super::Context;
 use super::support::view::Node;
-use calls::{Calls, Kind};
-use conditional::{CONDITIONALS, ConditionalExpect};
+use calls::{Calls, Dialect, Kind};
+use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
 use expect_expect::ExpectExpect;
 use serde_json::Value as Json;
 use titles::IdenticalTitle;
@@ -26,12 +28,20 @@ pub const RULES: [&str; 5] = [
     "vitest/valid-expect",
 ];
 
+pub const JEST_RULES: [&str; 5] = [
+    "jest/expect-expect",
+    "jest/no-conditional-expect",
+    "jest/no-conditional-in-test",
+    "jest/no-identical-title",
+    "jest/valid-expect",
+];
+
 /// Where a finding goes: a node's range, or a place the rule works out from columns.
 pub enum Place {
     Range(u32, u32),
     /// `valid-expect`'s point after the callee of `expect(...)`, on the line `expect` starts on.
     AfterCallee(u32, u32),
-    /// From the start of one argument to one column past the end of another.
+    /// From the start of one argument to the end of another, less one column for jest and plus one for vitest.
     PastEnd(u32, u32),
 }
 
@@ -87,6 +97,7 @@ struct Walk<'c, 's, 'a, 'v> {
     expect_expect: Option<ExpectExpect<'v>>,
     conditional: Option<ConditionalExpect>,
     in_test: bool,
+    jest_in_test: Option<JestConditionalInTest>,
     titles: Option<IdenticalTitle>,
     valid: Option<ValidExpect<'v>>,
 }
@@ -96,6 +107,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
         match node.kind() {
             "CallExpression" => {
                 if let Some(rule) = &mut self.expect_expect {
+                    rule.call(node, &mut self.calls);
+                }
+                if let Some(rule) = &mut self.jest_in_test {
                     rule.call(node, &mut self.calls);
                 }
                 if let Some(rule) = &mut self.conditional {
@@ -121,6 +135,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
         if CONDITIONALS.contains(&node.kind()) && let Some(rule) = &mut self.conditional {
             rule.enter_conditional();
         }
+        if let Some(rule) = &self.jest_in_test {
+            rule.conditional(node, self.found);
+        }
     }
 
     fn exit(&mut self, node: Node<'v>) {
@@ -129,6 +146,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
                 rule.exit_call(node, &mut self.calls);
             }
             if let Some(rule) = &mut self.titles {
+                rule.exit_call(node, &mut self.calls);
+            }
+            if let Some(rule) = &mut self.jest_in_test {
                 rule.exit_call(node, &mut self.calls);
             }
         }
@@ -151,20 +171,29 @@ impl<'v> Walk<'_, '_, '_, 'v> {
 }
 
 pub fn check(context: &mut Context) {
+    run(context, Dialect::Vitest);
+    run(context, Dialect::Jest);
+}
+
+/// One walk for the selected rules of one plugin.
+fn run(context: &mut Context, dialect: Dialect) {
     let Some((view, scopes)) = context.estree else { return };
+    let rules = if dialect == Dialect::Jest { &JEST_RULES } else { &RULES };
     let on = |rule: &str| context.selected.contains(&rule);
-    let given = |rule: &str| if on(rule) { options(context, rule) } else { None };
+    let given = |rule: &'static str| if on(rule) { options(context, rule) } else { None };
+    let jest = dialect == Dialect::Jest;
     let mut found = Found::new();
     let mut walk = Walk {
-        calls: Calls::new(scopes),
+        calls: Calls::new(scopes, dialect),
         found: &mut found,
-        expect_expect: given(RULES[0]).and_then(|list| ExpectExpect::new(&list)),
-        conditional: given(RULES[1]).map(|list| ConditionalExpect::new(&list)),
-        in_test: given(RULES[2]).is_some(),
-        titles: given(RULES[3]).map(|_| IdenticalTitle::new()),
-        valid: given(RULES[4]).map(|list| ValidExpect::new(&list)),
+        expect_expect: given(rules[0]).and_then(|list| ExpectExpect::new(&list, dialect, rules[0])),
+        conditional: given(rules[1]).map(|list| ConditionalExpect::new(&list, dialect, rules[1])),
+        in_test: !jest && given(rules[2]).is_some(),
+        jest_in_test: given(rules[2]).filter(|_| jest).map(|list| JestConditionalInTest::new(&list, rules[2])),
+        titles: given(rules[3]).map(|_| IdenticalTitle::new(dialect, rules[3])),
+        valid: given(rules[4]).map(|list| ValidExpect::new(&list, dialect, rules[4])),
     };
-    if walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.titles.is_none() && walk.valid.is_none() {
+    if walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none() && walk.titles.is_none() && walk.valid.is_none() {
         return;
     }
     walk.visit(view.program());
@@ -184,7 +213,8 @@ pub fn check(context: &mut Context) {
             }
             Place::PastEnd(start, end) => {
                 let (line, column) = context.place(end);
-                context.report_between(rule, context.place(start), (line, column + 1), message);
+                let end_column = if jest { column - 1 } else { column + 1 };
+                context.report_between(rule, context.place(start), (line, end_column), message);
             }
         }
     }
