@@ -3,6 +3,7 @@ import type TypeScript from 'typescript';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import {
   type Report,
+  ancestorsOf,
   callTaking,
   dottedName,
   enclosingFunction,
@@ -45,34 +46,64 @@ function isExtendedTest(sourceFile: TypeScript.SourceFile, node: Node): boolean 
 function isTestAlias(sourceFile: TypeScript.SourceFile, init: Node): boolean {
   const inner = unwrapped(init);
   if (ts.isConditionalExpression(inner)) {
-    return isTestFunction(inner.whenTrue) || isTestFunction(inner.whenFalse);
-  }
-  if (ts.isBinaryExpression(inner)) {
-    return isTestFunction(inner.left) || isTestFunction(inner.right);
+    return isTestFunction(inner.whenTrue) && isTestFunction(inner.whenFalse);
   }
   return isTestFunction(inner) || isExtendedTest(sourceFile, inner);
 }
 
-function localAlias(sourceFile: TypeScript.SourceFile, name: string): boolean {
-  let found = false;
-  const visit = (node: Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === name &&
-      node.initializer !== undefined
-    ) {
-      found ||= isTestAlias(sourceFile, node.initializer);
+function declaredIn(statements: readonly Node[], name: string): Node | undefined {
+  for (const statement of statements) {
+    if (!ts.isVariableStatement(statement)) {
+      continue;
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found;
+    const found = statement.declarationList.declarations.find(
+      (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === name,
+    );
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
 }
 
+function binds(scope: Node, name: string): Node | 'parameter' | undefined {
+  if (ts.isFunctionLike(scope)) {
+    const shadows = scope.parameters.some(
+      (parameter) => ts.isIdentifier(parameter.name) && parameter.name.text === name,
+    );
+    return shadows ? 'parameter' : undefined;
+  }
+  return ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isModuleBlock(scope)
+    ? declaredIn(scope.statements, name)
+    : undefined;
+}
+
+function localAlias(sourceFile: TypeScript.SourceFile, call: Node, name: string): boolean {
+  for (const scope of ancestorsOf(call)) {
+    const bound = binds(scope, name);
+    if (bound === 'parameter') {
+      return false;
+    }
+    if (bound !== undefined && ts.isVariableDeclaration(bound)) {
+      return bound.initializer !== undefined && isTestAlias(sourceFile, bound.initializer);
+    }
+  }
+  return false;
+}
+
+const extendedExports = new Map<string, boolean>();
+
 function exportsExtendedTest(file: string, name: string): boolean {
-  const text = readFileSync(file, 'utf8');
-  return new RegExp(`\\b${name}\\s*(?::[^=]*)?=\\s*[\\w$.]+\\.extend\\s*[<(]`, 'u').test(text);
+  const key = `${file}\0${name}`;
+  const known = extendedExports.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  const escaped = name.replaceAll('$', '\\$');
+  const pattern = new RegExp(`\\b${escaped}\\s*(?::[^=]*)?=\\s*[\\w$.]+\\.extend\\s*[<(]`, 'u');
+  const found = pattern.test(readFileSync(file, 'utf8'));
+  extendedExports.set(key, found);
+  return found;
 }
 
 function isImportedTest(report: Report, name: string): boolean {
@@ -99,7 +130,7 @@ function isAliasedTestCall(report: Report, call: TypeScript.CallExpression): boo
   if (!ts.isIdentifier(callee) || TEST_NAMES.has(callee.text)) {
     return false;
   }
-  return localAlias(report.sourceFile, callee.text) || isImportedTest(report, callee.text);
+  return localAlias(report.sourceFile, call, callee.text) || isImportedTest(report, callee.text);
 }
 
 export function isExpectInAliasedTest(report: Report): boolean {
