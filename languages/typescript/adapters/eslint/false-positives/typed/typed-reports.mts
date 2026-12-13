@@ -19,6 +19,7 @@ export type TypeQuestion = {
   readonly end: number;
   readonly ask: 'promise-context' | 'string-type';
   readonly member?: string;
+  readonly call?: { readonly start: number; readonly end: number; readonly index: number };
 };
 
 type Asked = { readonly result: number; readonly message: number; readonly question: TypeQuestion };
@@ -50,6 +51,20 @@ function contextualFunction(node: Node): Asking | undefined {
     : undefined;
 }
 
+function callOf(node: Node, sourceFile: TypeScript.SourceFile): TypeQuestion['call'] {
+  let argument = node;
+  let holder = parentOf(argument);
+  while (holder !== undefined && ts.isParenthesizedExpression(holder)) {
+    argument = holder;
+    holder = parentOf(argument);
+  }
+  if (holder === undefined || !(ts.isCallExpression(holder) || ts.isNewExpression(holder))) {
+    return undefined;
+  }
+  const index = (holder.arguments ?? []).findIndex((candidate) => candidate === argument);
+  return index < 0 ? undefined : { start: holder.getStart(sourceFile), end: holder.end, index };
+}
+
 function titleArgument(node: Node): Node | undefined {
   return [node, ...ancestorsOf(node)].find((candidate) => {
     const call = callTaking(candidate);
@@ -69,12 +84,14 @@ export function typeQuestion(report: Report): TypeQuestion | undefined {
   if (asking === undefined) {
     return undefined;
   }
+  const call = report.ruleId === REQUIRE_AWAIT ? callOf(asking.node, report.sourceFile) : undefined;
   return {
     file: report.absolutePath,
     start: asking.node.getStart(report.sourceFile),
     end: asking.node.end,
     ask: report.ruleId === REQUIRE_AWAIT ? 'promise-context' : 'string-type',
     ...(asking.member === undefined ? {} : { member: asking.member }),
+    ...(call === undefined ? {} : { call }),
   };
 }
 

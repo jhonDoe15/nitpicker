@@ -32,6 +32,14 @@ export const load: Loader = async function () { return 'x'; };
 export async function noPromise() { return 1; }
 onEach([1], async (item) => { String(item); });
 export const loose = async () => 1;
+declare function run<T>(make: () => T): T;
+declare function useCallback<T extends (...args: never[]) => unknown>(callback: T, deps: unknown[]): T;
+run(async () => 2);
+useCallback(async () => 3, []);
+[1].map(async (item) => item);
+Promise.all([1].map(async (value) => value));
+new Promise<void>(async (resolve) => { resolve(); });
+mocked.mockImplementation((async () => ({ id: 2 })));
 `;
 
 const TITLES = `declare function test(title: unknown, run: () => void): void;
@@ -80,10 +88,16 @@ describe.skipIf(engine === undefined)('type-aware report filters', () => {
       'async function noPromise',
       'async (item)',
       'async () => 1',
+      'async () => 2',
+      'async () => 3',
+      'async (item) => item',
+      'async (value)',
+      'async (resolve)',
+      'async () => ({ id: 2 })',
     ];
     const value = results('loaders.ts', LOADERS, '@typescript-eslint/require-await', needles);
     const kept = withoutTypedFalsePositives(value, { projectRoot: root, environment: process.env });
-    expect(keptLines(kept)).toStrictEqual([11, 12, 13]);
+    expect(keptLines(kept)).toStrictEqual([11, 12, 13, 16, 17, 18, 19, 20]);
   });
 
   it('drops "Title must be a string" only for titles of a string type', () => {
