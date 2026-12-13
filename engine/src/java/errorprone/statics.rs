@@ -3,7 +3,7 @@ use super::fixes::Fix;
 use super::namefixes::{Ident, find_ident};
 use super::nodes::{enclosing, token};
 use super::Context;
-use crate::engine::source::{parent, walk};
+use crate::engine::source::{named_children, parent, walk};
 use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::{Type, flag};
 use crate::java::types::scope::enclosing_types;
@@ -13,7 +13,7 @@ use tree_sitter::Node;
 fn static_member(context: &Context, node: Node, object: Node) -> Option<(String, String, bool)> {
     if node.kind() == "field_access" {
         let name = context.text(node.child_by_field_name("field")?);
-        let class = match context.resolver.receiver(object)? {
+        let class = match context.resolver.receiver(object).or_else(|| variable_bound(context, object))? {
             Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
             _ => return None,
         };
@@ -25,9 +25,28 @@ fn static_member(context: &Context, node: Node, object: Node) -> Option<(String,
     call.method.is_static.then(|| (call.declaring.clone(), name.to_string(), true))
 }
 
+/// The first bound of the type variable an identifier names, which javac looks static members up in.
+fn variable_bound(context: &Context, object: Node) -> Option<Receiver> {
+    if object.kind() != "identifier" || context.resolver.is_variable(object, context.text(object)) {
+        return None;
+    }
+    let parameter = crate::java::types::scope::type_parameter(context.file, object, context.text(object))?;
+    let bound = named_children(parameter).into_iter().find(|part| part.kind() == "type_bound")?;
+    let first = named_children(bound).into_iter().next()?;
+    match context.resolver.type_node(first)? {
+        Type::Class(name, _) => Some(Receiver::Static(name)),
+        _ => None,
+    }
+}
+
 /// Whether the expression names a class that is the owner or a subclass of it.
+/// A type variable is not a class, so javac's symbol for `T.CONST` fails that test.
 fn names_subclass(context: &Context, object: Node, owner: &str) -> bool {
-    matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
+    let variable = object.kind() == "identifier"
+        && crate::java::types::scope::type_parameter(context.file, object, context.text(object)).is_some()
+        && !context.resolver.is_variable(object, context.text(object));
+    !variable
+        && matches!(object.kind(), "identifier" | "field_access" | "scoped_identifier")
         && matches!(context.resolver.receiver(object), Some(Receiver::Static(class)) if context.resolver.index.is_subtype(&class, owner))
 }
 

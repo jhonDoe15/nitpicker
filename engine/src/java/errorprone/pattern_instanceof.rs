@@ -88,6 +88,18 @@ fn usage(cast: Node) -> Node {
     }
 }
 
+/// A cast that is a branch of `?:`: javac gives the conditional a type that is never raw, so Error Prone stops there.
+fn conditional_branch(cast: Node) -> bool {
+    let mut at = cast;
+    while let Some(holder) = parent(at) {
+        if holder.kind() != "parenthesized_expression" {
+            return holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(at);
+        }
+        at = holder;
+    }
+    false
+}
+
 fn is_raw(context: &Context, kind: &Type) -> bool {
     match kind {
         Type::Class(name, arguments) => arguments.is_empty() && context.resolver.index.get(name).is_some_and(|info| !info.type_parameters.is_empty()),
@@ -214,7 +226,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     }
     // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
     // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
-    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast)) {
+    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast) || conditional_branch(*cast)) {
         return;
     }
     let mut fix = Fix::new();

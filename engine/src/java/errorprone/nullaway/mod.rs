@@ -436,13 +436,7 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 NONNULL
             }
-            "method_reference" => {
-                let object = named_children(node).into_iter().next();
-                if let Some(object) = object.filter(|object| matches!(resolver.receiver(*object), Some(Receiver::Value(_)))) {
-                    self.settle(store, object, NONNULL);
-                }
-                NONNULL
-            }
+            "method_reference" => NONNULL,
             "switch_label" => {
                 let holds_null = |label: Node| named_children(label).into_iter().any(|part| part.kind() == "null_literal" || named_children(part).into_iter().any(|inner| inner.kind() == "null_literal"));
                 let switch = std::iter::successors(parent(node), |above| parent(*above)).find(|parent| matches!(parent.kind(), "switch_expression" | "switch_statement"));
