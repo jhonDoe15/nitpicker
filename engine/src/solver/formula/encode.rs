@@ -6,7 +6,8 @@ use crate::solver::numbers::Rational;
 use crate::solver::Options;
 use crate::typescript::rules::logic_terms::purity::is_side_effect_free;
 use crate::typescript::rules::logic_terms::{key, Term};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::rc::Rc;
 
 #[derive(Clone)]
@@ -20,10 +21,12 @@ struct Encoded {
 }
 
 pub struct Encoding {
-    options: Options,
-    atoms: HashMap<String, usize>,
+    pub options: Options,
+    pub atoms: HashMap<String, usize>,
     literals: Vec<(String, Rc<Arith>)>,
-    vectors: HashMap<String, (usize, Width)>,
+    pub vectors: HashMap<String, (usize, Width)>,
+    pub unsigned: HashSet<usize>,
+    pub defining: Vec<(Rc<Arith>, Range<usize>, Range<usize>)>,
     pub bits_of: HashMap<usize, Vec<usize>>,
     pub wraps: HashMap<(usize, Width), Vector>,
     pub derived: Vec<Derived>,
@@ -51,7 +54,10 @@ fn compared(compare: Compare, left: &Rc<Arith>, right: &Rc<Arith>) -> Rc<Bool> {
 impl Encoding {
     pub fn new(options: Options) -> Encoding {
         let (atoms, vectors, bits_of, wraps) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
-        Encoding { options, atoms, literals: Vec::new(), vectors, bits_of, wraps, derived: Vec::new(), whole: Vec::new(), flags: 0, facts: Vec::new() }
+        let unsigned = HashSet::new();
+        let (literals, derived, whole, facts) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (defining, flags) = (Vec::new(), 0);
+        Encoding { options, atoms, literals, vectors, unsigned, defining, bits_of, wraps, derived, whole, flags, facts }
     }
 
     fn atom_id(&self, sort: &str, node: &Term) -> String {
@@ -77,6 +83,7 @@ impl Encoding {
     pub fn vector_atom(&mut self, node: &Term, width: Width) -> Result<Vector, Refusal> {
         let id = self.atom_id("value", node);
         if let Some(made) = self.vectors.get(&id).copied() {
+            self.read_unsigned(made.0, width);
             return vectors::atom(self, made, width, false);
         }
         if self.atoms.contains_key(&id) {
@@ -85,7 +92,14 @@ impl Encoding {
         let made = (self.fresh_whole(), width);
         self.atoms.insert(id.clone(), made.0);
         self.vectors.insert(id, made);
+        self.read_unsigned(made.0, width);
         vectors::atom(self, made, width, true)
+    }
+
+    fn read_unsigned(&mut self, unknown: usize, width: Width) {
+        if !width.signed {
+            self.unsigned.insert(unknown);
+        }
     }
 
     fn number(&mut self) -> usize {
@@ -245,7 +259,11 @@ impl Encoding {
         let wholes: Vec<bool> = children.iter().map(|child| child.integral).collect();
         let integral = is_integral(node, &wholes);
         let operands: Vec<Option<Vector>> = children.iter().map(|child| child.vector.clone()).collect();
+        let (mark, made_from) = (self.facts.len(), self.whole.len());
         let vector = vectors::vector_of(self, node, &operands, children.first().map(|child| &child.truth))?;
+        if let Some(made) = vector.as_ref().filter(|_| self.facts.len() > mark) {
+            self.defining.push((made.value.clone(), mark..self.facts.len(), made_from..self.whole.len()));
+        }
         let (value, not_a_number) = match &vector {
             Some(vector) => (vector.value.clone(), constant(false)),
             None => (self.value_of(node, &children, integral)?, self.not_a_number(node, integral)),
