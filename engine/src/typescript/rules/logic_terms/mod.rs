@@ -21,6 +21,8 @@ pub struct Term {
     pub boolean: bool,
     pub integer: bool,
     pub model: Option<ValueModel>,
+    pub bits: Option<u32>,
+    pub signed: bool,
 }
 
 impl PartialEq for Term {
@@ -28,8 +30,8 @@ impl PartialEq for Term {
         self.kind == other.kind
             && self.value == other.value
             && self.children == other.children
-            && (self.loose, self.assignment, self.boolean, self.integer, self.model)
-                == (other.loose, other.assignment, other.boolean, other.integer, other.model)
+            && (self.loose, self.assignment, self.boolean, self.integer, self.model, self.bits, self.signed)
+                == (other.loose, other.assignment, other.boolean, other.integer, other.model, other.bits, other.signed)
     }
 }
 
@@ -55,7 +57,7 @@ const COMPARISONS: [&str; 4] = ["<", "<=", ">", ">="];
 
 impl Term {
     pub fn new(kind: &'static str, value: Option<&str>, children: Vec<Term>) -> Term {
-        Term { kind, value: value.map(str::to_string), children, range: None, loose: false, assignment: false, boolean: false, integer: false, model: None }
+        Term { kind, value: value.map(str::to_string), children, range: None, loose: false, assignment: false, boolean: false, integer: false, model: None, bits: None, signed: false }
     }
 
     /// `withRange`: the same term, placed at `range`.
