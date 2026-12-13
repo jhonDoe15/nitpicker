@@ -109,7 +109,10 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   there, because tests deliberately exercise deprecated and legacy framework APIs; the
   test lint keeps its own base cache in `nitpicker-lint/test/`, and a test lint compile that fails
   is a `javac/lint-not-run` notice with the identity `test-lint-not-run`, scoped to the test source
-  roots. The same runner serves Maven, which passes the module's test sources, test output directory
+  roots. Both reports also keep the warnings javac enables by default, including `javac/dep-ann`
+  for missing `@Deprecated` annotations, `javac/strictfp` for redundant modifiers and
+  `javac/synchronization` for locking on value-based instances.
+  The same runner serves Maven, which passes the module's test sources, test output directory
   and `testCompile` settings. It compiles a copy in which every `@SuppressWarnings(...)` is blanked out (same
   lines and columns), with the project's compiler, release (or `-source`/`-target` from the source
   and target compatibility when no release is set) and compiler arguments (without `-Werror`,
