@@ -81,8 +81,13 @@ function isAnswer(line: string): boolean {
 
 function readAnswers(served: Served, engine: Engine): (chunk: string) => void {
   return (chunk) => {
-    const lines = `${engine.pending}${chunk}`.split('\n');
-    engine.pending = lines.splice(-1).join('');
+    const parts = chunk.split('\n');
+    if (parts.length === 1) {
+      engine.pending += chunk;
+      return;
+    }
+    const lines = [`${engine.pending}${parts[0] ?? ''}`, ...parts.slice(1, -1)];
+    engine.pending = parts.at(-1) ?? '';
     for (const line of lines) {
       if (served.state.engine !== engine) {
         return;
@@ -167,20 +172,20 @@ function leave(served: Served, socket: Socket): void {
 
 /** Queues the first line a caller sends and answers it once the shared engine has run it. */
 export function accept(served: Served, socket: Socket): void {
-  let received = '';
+  const received: string[] = [];
   socket.setEncoding('utf8');
   socket.on('error', () => undefined);
   socket.on('close', () => {
     leave(served, socket);
   });
   socket.on('data', (chunk: string) => {
-    received += chunk;
-    const end = received.indexOf('\n');
+    const end = chunk.indexOf('\n');
     if (end < 0) {
+      received.push(chunk);
       return;
     }
     socket.removeAllListeners('data');
-    enqueue(served.state, { socket, line: received.slice(0, end) });
+    enqueue(served.state, { socket, line: [...received, chunk.slice(0, end)].join('') });
     next(served);
   });
 }

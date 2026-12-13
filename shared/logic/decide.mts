@@ -218,7 +218,7 @@ function distinctLiterals(encoding: Encoding): Z3Bool[] {
   return literals.length > 1 ? [encoding.z3.Distinct(...literals)] : [];
 }
 
-async function encoded(
+export async function encoded(
   conditions: readonly Term[],
   query: Term,
   { sameCalls = false, integers = false, nonZeroDivisors = false }: DecideOptions,

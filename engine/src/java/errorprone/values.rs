@@ -1,7 +1,7 @@
 //! Checks on single expressions and statements that ask what a name or a call stands for.
 use super::Context;
 use super::fixes::Fix;
-use crate::engine::source::{children, parent};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::types::expr::Receiver;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
@@ -261,13 +261,36 @@ fn split_variable(context: &Context, declarator: Node) -> bool {
         if part.kind() != "identifier" || context.text(part) != name || !value_name(part) {
             return;
         }
-        let Some(holder) = parent(part) else { return };
-        fine &= match holder.kind() {
-            "enhanced_for_statement" => holder.child_by_field_name("value") == Some(part),
-            "array_access" => holder.child_by_field_name("array") == Some(part),
-            "field_access" => holder.child_by_field_name("object") == Some(part) && holder.child_by_field_name("field").is_some_and(|field| context.text(field) == "length"),
-            _ => false,
-        };
+        let Some(mut holder) = parent(part) else { return };
+        if holder.kind() == "argument_list" {
+            let Some(call) = parent(holder) else { return };
+            holder = call;
+        }
+        fine &= fixed_use(context, holder, name) == Some(true);
     });
     fine
+}
+
+/// Error Prone's scan for a fix of one use of the pieces, from the tree around the use: javac's tree scanner keeps
+/// the answer of the last child it scans, so `copyOfRange(parts, i, parts.length)` counts as fixed by its last argument.
+fn fixed_use(context: &Context, node: Node, name: &str) -> Option<bool> {
+    let named = |part: Option<Node>| part.is_some_and(|part| part.kind() == "identifier" && context.text(part) == name);
+    match node.kind() {
+        "enhanced_for_statement" => Some(named(node.child_by_field_name("value"))),
+        "array_access" => Some(named(node.child_by_field_name("array"))),
+        "field_access" => Some(named(node.child_by_field_name("object")) && node.child_by_field_name("field").is_some_and(|field| context.text(field) == "length")),
+        "method_invocation" => {
+            let selected = node.child_by_field_name("object").map(|_| false);
+            let arguments = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+            let arguments: Vec<Node> = arguments.into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+            match arguments.last() {
+                Some(last) => fixed_use(context, *last, name),
+                None => selected,
+            }
+        }
+        _ => {
+            let parts: Vec<Node> = named_children(node).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+            parts.last().and_then(|last| fixed_use(context, *last, name))
+        }
+    }
 }

@@ -196,4 +196,31 @@ describe('tables', () => {
     );
     expect(differenceList([differing])).toBe('missed test A.java:4:3 [Check] text');
   });
+
+  it('adds the call audit totals and lists each call that differs after the finding differences', () => {
+    const call = finding(
+      7,
+      'differs: engine A.put(java.lang.Object); javac A.put(Ljava/lang/String;)V',
+    );
+    const counts = { compared: 4, matched: 2, differ: 1, unresolved: 1, unmatched: 0 };
+    const audited = result({
+      missed: 1,
+      differences: [{ side: 'missed', finding: finding(4) }],
+      audit: { ...counts, differing: [call] },
+    });
+    const text = summary('demo', [
+      audited,
+      result({ audit: { ...counts, differing: [] } }),
+      result({}),
+    ]);
+    expect(text).toContain(
+      'Findings: same 0, missed 1, extra 0\n\n' +
+        'Call audit (2 source sets): compared 8, matched 4, differ 2, unresolved 2, unmatched 0\n\n',
+    );
+    expect(summary('plain', [result({})])).not.toContain('Call audit');
+    expect(differenceList([audited])).toBe(
+      'missed main A.java:4:3 [Check] text\n' +
+        'call main A.java:7:3 differs: engine A.put(java.lang.Object); javac A.put(Ljava/lang/String;)V',
+    );
+  });
 });

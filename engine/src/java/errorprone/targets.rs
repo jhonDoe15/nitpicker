@@ -36,7 +36,13 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
         "unary_expression" | "update_expression" => resolver.type_of(holder),
         "ternary_expression" if field("condition") => boolean(),
         "ternary_expression" => resolver.type_of(holder),
-        "cast_expression" => resolver.type_node(holder.child_by_field_name("type")?),
+        "cast_expression" => {
+            let written = holder.child_by_field_name("type")?;
+            if written.kind() == "type_identifier" && crate::java::types::scope::type_parameter(context.file, written, context.text(written)).is_some() {
+                return Some(Type::Variable(context.text(written).to_string()));
+            }
+            resolver.type_node(written)
+        }
         "instanceof_expression" | "synchronized_statement" => Some(Type::class(crate::java::types::model::OBJECT)),
         "assignment_expression" if field("right") => {
             let left = resolver.type_of(holder.child_by_field_name("left")?);
@@ -104,6 +110,133 @@ pub fn boolean_literal(context: &Context, node: Node) {
     match target_type(context, node) {
         None | Some(Type::Variable(_)) => {}
         Some(Type::Class(class, _)) if class == BOOLEAN => {}
+        Some(_) if bound_from_argument(context, node) => {}
         Some(_) => context.report_fixed("BooleanLiteral", node, at, TEXT, &[Fix::replace(node.start_byte(), node.end_byte(), value)]),
+    }
+}
+
+/// javac infers the method type variable the argument fills from the argument alone (its lower bound): the
+/// parameter is that bare variable, no other parameter names it, and nothing around the call gives it an exact type.
+/// Only a target with a written type argument where the result type has the variable does that (`List<Object> l =
+/// List.of(x)`); a statement, a result that is the bare variable, or a wildcard (`? extends`) does not.
+fn bound_from_argument(context: &Context, node: Node) -> bool {
+    let Some(list) = parent(node).filter(|list| list.kind() == "argument_list") else { return false };
+    let Some(call) = parent(list).filter(|call| call.kind() == "method_invocation") else { return false };
+    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let method = &resolved.method;
+    let arguments: Vec<Node> = crate::engine::source::named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    let Some(position) = arguments.iter().position(|part| part.id() == node.id()) else { return false };
+    if call.child_by_field_name("type_arguments").is_some() {
+        return false;
+    }
+    let last = method.generic_parameters.len().saturating_sub(1);
+    if method.varargs && position >= last && arguments.len() > method.generic_parameters.len() {
+        return false;
+    }
+    let formal = if method.varargs && position >= last {
+        match method.generic_parameters.get(last) {
+            Some(Type::Array(element)) if arguments.len() != method.generic_parameters.len() || !matches!(context.resolver.type_of(node), Some(Type::Array(_))) => {
+                Some(element.as_ref())
+            }
+            other => other,
+        }
+    } else {
+        method.generic_parameters.get(position)
+    };
+    let position = position.min(last);
+    let Some(Type::Variable(name)) = formal else { return false };
+    if !method.type_parameters.contains(name) || method.generic_parameters.iter().enumerate().any(|(at, kind)| at != position && names_variable(kind, name)) {
+        return false;
+    }
+    let slot = match &method.generic_returns {
+        Type::Variable(returned) if returned == name => return true,
+        Type::Class(_, given) => given.iter().position(|argument| matches!(argument, Type::Variable(own) if own == name)),
+        _ => None,
+    };
+    if !names_variable(&method.generic_returns, name) {
+        return true;
+    }
+    if let Type::Array(element) = &method.generic_returns {
+        let mut element = element.as_ref();
+        while let Type::Array(inner) = element {
+            element = inner.as_ref();
+        }
+        return matches!(element, Type::Variable(_));
+    }
+    let Some(slot) = slot else { return false };
+    let Some(target) = written_target(context, call) else { return false };
+    let Some(target) = target else { return true };
+    let target = target.trim();
+    let Some(open) = target.find('<') else { return true };
+    let inner = &target[open + 1..target.rfind('>').unwrap_or(target.len())];
+    split_top(inner).get(slot).is_some_and(|argument| argument.trim().starts_with('?'))
+}
+
+/// The type written where the call's value goes, `None` inside when nothing takes the value.
+fn written_target(context: &Context, call: Node) -> Option<Option<String>> {
+    let mut at = call;
+    let mut above = parent(at)?;
+    while above.kind() == "parenthesized_expression" {
+        at = above;
+        above = parent(above)?;
+    }
+    match above.kind() {
+        "expression_statement" => Some(None),
+        "variable_declarator" if above.child_by_field_name("value") == Some(at) => {
+            let declaration = parent(above)?;
+            let written = declaration.child_by_field_name("type")?;
+            (context.text(written) != "var").then(|| Some(context.text(written).to_string()))
+        }
+        "return_statement" => {
+            let method = crate::engine::source::ancestor(above, &["method_declaration", "lambda_expression"])?;
+            if method.kind() != "method_declaration" {
+                return None;
+            }
+            Some(Some(context.text(method.child_by_field_name("type")?).to_string()))
+        }
+        "argument_list" => {
+            let outer = parent(above)?;
+            let resolved = match outer.kind() {
+                "method_invocation" => context.resolver.resolve_call(outer)?,
+                "object_creation_expression" => match context.resolver.resolve_constructor(outer) {
+                    Some(resolved) => resolved,
+                    None if crate::java::javac::classes::diamond(context.file, outer) => return Some(None),
+                    None => return None,
+                },
+                _ => return None,
+            };
+            let given: Vec<Node> = crate::engine::source::named_children(above).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+            let place = given.iter().position(|part| part.id() == at.id())?;
+            let shown = split_top(&resolved.method.shown);
+            let written = shown.get(place.min(shown.len().saturating_sub(1)))?.trim();
+            Some(Some(written.strip_suffix("...").unwrap_or(written).to_string()))
+        }
+        _ => None,
+    }
+}
+
+fn split_top(text: &str) -> Vec<&str> {
+    let (mut depth, mut start, mut parts) = (0, 0, Vec::new());
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            b'<' => depth += 1,
+            b'>' => depth -= 1,
+            b',' if depth == 0 => {
+                parts.push(&text[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+fn names_variable(kind: &Type, name: &str) -> bool {
+    match kind {
+        Type::Variable(own) => own == name,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| names_variable(argument, name)),
+        Type::Array(element) | Type::Bounded(_, element) => names_variable(element, name),
+        _ => false,
     }
 }

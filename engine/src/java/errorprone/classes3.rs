@@ -323,6 +323,14 @@ fn declares_receiver(class: Node) -> bool {
     })
 }
 
+/// Before Java 16 a class inside an inner or local class cannot be static: `class` is one when it is a class that is
+/// neither static nor top-level nor a member of an interface.
+fn inner_or_local(class: Node) -> bool {
+    class.kind() == "class_declaration"
+        && !has_modifier(class, "static")
+        && !matches!(parent(class).map(|holder| holder.kind()), Some("program" | "interface_body" | "annotation_type_body"))
+}
+
 pub fn class_can_be_static(context: &Context, node: Node) {
     if node.kind() != "class_declaration" {
         return;
@@ -345,6 +353,9 @@ pub fn class_can_be_static(context: &Context, node: Node) {
         return;
     }
     if outer_decl.kind() != "class_declaration" && outer_decl.kind() != "enum_declaration" && outer_decl.kind() != "record_declaration" {
+        return;
+    }
+    if context.resolver.index.source_level < 16 && inner_or_local(outer_decl) {
         return;
     }
     if let Some(extended) = node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0)).and_then(|kind| context.resolver.type_node(kind)) {
