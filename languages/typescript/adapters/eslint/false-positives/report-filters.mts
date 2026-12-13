@@ -4,6 +4,7 @@ import { readLayout } from '../../../preset/head-policy.mts';
 import { type Report, type ReportedFile, reportOf } from './report-nodes.mts';
 import { isExpectInAliasedTest } from './test-blocks.mts';
 import { isTemplateLanguageText } from './strings.mts';
+import { isRandomOutsideSecrets } from './random-values.mts';
 import {
   assertsByExpectedError,
   isDescribeWithOptions,
@@ -51,6 +52,11 @@ const FILTERS: readonly ReportFilter[] = [
   {
     rules: ruleIs('no-template-curly-in-string'),
     isFalsePositive: isTemplateLanguageText,
+  },
+  {
+    rules: ruleIs('no-restricted-properties'),
+    isFalsePositive: (report) =>
+      report.text.includes('Math.random() is predictable') && isRandomOutsideSecrets(report),
   },
 ];
 

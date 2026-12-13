@@ -34,3 +34,10 @@ difference from that tool. The report filters live in
   template, substitution or parser under test, and not reported anywhere for a string whose
   placeholders all use double braces (`${{ secrets.TOKEN }}`, the GitHub Actions and Nunjucks
   syntax). ESLint reports every such string.
+- The `Math.random` entry of `no-restricted-properties` outside `domain/` (#3887) reports a call
+  only when its value becomes an id, token or key: it is shaped with `toString`, `slice`,
+  `substring`, `substr`, `padStart` or `padEnd`, or it is stored in, or returned from, a name with a
+  word such as `id`, `token`, `key`, `nonce`, `secret`, `salt`, `password`, `code` or `hash`.
+  Retry jitter, sampling (`Math.random() < 0.05`), picking an array element and display values are
+  not reported. ESLint's `no-restricted-properties` bans the property wherever it is used. The
+  `domain/` ban, which keeps all randomness out of domain code, is unchanged.
