@@ -45,6 +45,7 @@ Each topic has its own page, so two changes to different topics never edit the s
 - [NestJS](typescript-strict-preset/nestjs.md)
 - [No prop, option or export without a caller](typescript-strict-preset/no-prop-option-or-export-without-a-caller.md)
 - [How it is enforced](typescript-strict-preset/how-it-is-enforced.md)
+- [Narrowed third-party rules](typescript-strict-preset/narrowed-third-party-rules.md)
 - [Enforcement sources](typescript-strict-preset/enforcement-sources.md)
 - [Open points](typescript-strict-preset/open-points.md)
 - [Decisions](typescript-strict-preset/decisions.md)

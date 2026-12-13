@@ -37,6 +37,7 @@ import { withCatchParameterWording } from './messages/catch-parameter.mts';
 import { type Positions, reportedPositions } from './messages/message-positions.mts';
 import { isFatal, unparsedNotes } from './messages/unparsed-file.mts';
 import { withoutErrorTypedReports } from './messages/error-typed-reports.mts';
+import { withoutKnownFalsePositives } from './false-positives/report-filters.mts';
 
 type NormalizedMessage = {
   readonly finding: EslintFinding;
@@ -155,7 +156,8 @@ function normalizeRuleMessages({
     true,
     scriptKind(relativePath),
   );
-  return collapseAnyChains(messages, sourceFile).map((message, messageIndex) =>
+  const kept = withoutKnownFalsePositives(messages, sourceFile, relativePath);
+  return collapseAnyChains(kept, sourceFile).map((message, messageIndex) =>
     normalizeMessage({
       message,
       context: `${context} message ${String(messageIndex)}`,
