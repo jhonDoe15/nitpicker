@@ -106,25 +106,71 @@ fn qualified_anonymous(context: &Context, node: Node) {
     let index = context.resolver.index;
     let Some(declaring) = std::iter::once(owner.clone()).chain(super::hierarchy::closure(index, &owner)).find(|class| index.has(&format!("{class}.{name}"))) else { return };
     let canonical = format!("{declaring}.{name}");
-    let written = format!("{owner}.{name}");
-    if canonical == written || canonical.contains('$') || !visible(context, &canonical, node, None) {
+    let hidden = hides_owner(context, *receiver, &owner);
+    let written = if hidden { name.to_string() } else { format!("{owner}.{name}") };
+    if canonical == written || canonical.contains('$') || !visible(context, &canonical, node, Some(&owner)) {
         return;
     }
     let replacement = qualify_type(context, node, &canonical);
     let fix = Fix::replace(node.start_byte(), node.end_byte(), replacement);
+    let message = if hidden {
+        let shown = from_class(&canonical).unwrap_or(&canonical);
+        format!("The type `{shown}` was referred to by the non-canonical name `{written}`. This may be misleading.")
+    } else {
+        description(&canonical, &written)
+    };
     for _ in 0..2 {
-        context.report_fixed("NonCanonicalType", node, node.start_byte(), &description(&canonical, &written), &[fix.clone()]);
+        context.report_fixed("NonCanonicalType", node, node.start_byte(), &message, &[fix.clone()]);
     }
 }
 
-/// In the unnamed package Error Prone reports every `a.new Inner() {}`, naming the type of `a` as the written owner and
-/// suggesting the class that declares `Inner`.
+/// A receiver typed by a type variable or a local class: javac's tree names the class without an owner.
+fn hides_owner(context: &Context, receiver: Node, owner: &str) -> bool {
+    let local = owner.split('.').any(|part| part.starts_with(|first: char| first.is_ascii_digit()));
+    local || declared_type(context, receiver).is_some_and(|kind| crate::java::types::scope::type_parameter(context.file, receiver, context.text(kind)).is_some())
+}
+
+/// The written type of the parameter or local variable an identifier names.
+fn declared_type<'t>(context: &Context<'t>, receiver: Node<'t>) -> Option<Node<'t>> {
+    if receiver.kind() != "identifier" {
+        return None;
+    }
+    let name = context.text(receiver);
+    let named = |declaration: Node| {
+        let declarators = crate::java::helpers::declarators(declaration);
+        let own = declaration.child_by_field_name("name").is_some_and(|written| context.text(written) == name);
+        own || declarators.iter().any(|declarator| declarator.child_by_field_name("name").is_some_and(|written| context.text(written) == name))
+    };
+    let mut at = receiver;
+    while let Some(up) = parent(at) {
+        let candidates = match up.kind() {
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                up.child_by_field_name("parameters").map(crate::engine::source::named_children).unwrap_or_default()
+            }
+            "block" | "constructor_body" => crate::engine::source::named_children(up)
+                .into_iter()
+                .filter(|part| part.kind() == "local_variable_declaration" && part.start_byte() < receiver.start_byte())
+                .collect(),
+            "class_body" => return None,
+            _ => Vec::new(),
+        };
+        if let Some(found) = candidates.into_iter().filter(|part| matches!(part.kind(), "formal_parameter" | "local_variable_declaration")).find(|part| named(*part)) {
+            return found.child_by_field_name("type");
+        }
+        at = up;
+    }
+    None
+}
+
+/// In the unnamed package Error Prone reports every `a.new Inner() {}`, naming the type of `a` as the written owner,
+/// showing the canonical name without its first part, and suggesting the canonical name.
 fn unnamed_package(context: &Context, node: Node, owner: &str, name: &str) {
     let index = context.resolver.index;
     let Some(declaring) = std::iter::once(owner.to_string()).chain(super::hierarchy::closure(index, owner)).find(|class| index.has(&format!("{class}.{name}"))) else { return };
-    let replacement = format!("{}.{name}", qualify_type(context, node, &declaring));
-    let fix = Fix::replace(node.start_byte(), node.end_byte(), replacement);
-    let message = format!("The type `{name}` was referred to by the non-canonical name `{owner}.{name}`. This may be misleading.");
+    let canonical = format!("{declaring}.{name}");
+    let fix = Fix::replace(node.start_byte(), node.end_byte(), qualify_type(context, node, &canonical));
+    let shown = canonical.split_once('.').map_or(canonical.as_str(), |(_, rest)| rest);
+    let message = format!("The type `{shown}` was referred to by the non-canonical name `{owner}.{name}`. This may be misleading.");
     for _ in 0..2 {
         context.report_fixed("NonCanonicalType", node, node.start_byte(), &message, &[fix.clone()]);
     }

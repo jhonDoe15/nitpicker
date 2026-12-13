@@ -1672,7 +1672,9 @@ impl<'a> Resolver<'a> {
                 });
                 Type::Class(left.clone(), arguments.collect())
             }
-            (Type::Class(left, _), Type::Class(right, _)) if self.index.is_subtype(left, right) => kind,
+            (Type::Class(..), Type::Class(..)) => self.shared(&known, &kind),
+            (Type::Primitive(_), Type::Class(..)) | (Type::Class(..), Type::Primitive(_)) => self.shared(&known.boxed(), &kind.boxed()),
+            (Type::Primitive(_), Type::Primitive(_)) if known != kind => self.shared(&known.boxed(), &kind.boxed()),
             _ => known,
         }
     }
@@ -2298,13 +2300,21 @@ impl<'a> Resolver<'a> {
         above + 1
     }
 
-    /// A `var` initialised by a switch expression whose results all have one class type gets that type.
+    /// A `var` initialised by a switch expression whose results all have one class type (or `null`) gets that type.
     fn switch_result(&self, expression: Node) -> Option<Type> {
-        let declarator = crate::engine::source::parent(expression).filter(|holder| holder.kind() == "variable_declarator")?;
+        let mut holder = crate::engine::source::parent(expression)?;
+        while holder.kind() == "parenthesized_expression" {
+            holder = crate::engine::source::parent(holder)?;
+        }
+        let declarator = Some(holder).filter(|holder| holder.kind() == "variable_declarator")?;
         let written = crate::engine::source::parent(declarator)?.child_by_field_name("type")?;
         if self.file.text_of(written) != "var" {
             return None;
         }
+        self.switch_results(expression)
+    }
+
+    fn switch_results(&self, expression: Node) -> Option<Type> {
         let mut results = Vec::new();
         crate::engine::source::walk(expression, |node| {
             let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
@@ -2314,11 +2324,19 @@ impl<'a> Resolver<'a> {
                 _ => None,
             };
             if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
-                results.push(self.type_of(value));
+                let mut inner = value;
+                while inner.kind() == "parenthesized_expression" {
+                    match inner.named_child(0) {
+                        Some(next) => inner = next,
+                        None => break,
+                    }
+                }
+                results.push(if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) });
             }
         });
-        let first = results.first()?.clone()?;
-        (matches!(first, Type::Class(..)) && results.iter().all(|result| result.as_ref() == Some(&first))).then_some(first)
+        let mut classes = results.iter().filter(|result| !matches!(result, Some(Type::Null)));
+        let first = classes.next()?.clone()?;
+        (matches!(first, Type::Class(..)) && classes.all(|result| result.as_ref() == Some(&first))).then_some(first)
     }
 
     fn conditional(&self, expression: Node) -> Option<Type> {
