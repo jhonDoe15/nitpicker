@@ -12,3 +12,7 @@ difference from that tool. The report filters live in
   `expect(...)`, `expect.soft(...)`, `vi.mocked(...)`, `jest.mocked(...)` or `mocked(...)` is not
   reported, because it is inspected or replaced, never called without its object. typescript-eslint
   reports it; `jest/unbound-method` and `vitest/unbound-method` already skip `expect` arguments.
+- `@typescript-eslint/no-require-imports` (#3844): `require(...)` inside a module factory of
+  `jest.mock`, `jest.doMock`, `jest.unstable_mockModule`, `vi.mock` or `vi.doMock`, or inside the
+  callback of `jest.isolateModules`, is not reported. A factory cannot use the file's imports, so
+  `require` is the only way to load a module there. typescript-eslint has no such exception.

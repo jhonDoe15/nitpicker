@@ -53,7 +53,11 @@ export function isFunctionNode(node: Node): node is TypeScript.FunctionLikeDecla
 
 export function enclosingFunction(node: Node): TypeScript.FunctionLikeDeclaration | undefined {
   for (const ancestor of ancestorsOf(node)) {
-    if (isFunctionNode(ancestor) || ts.isFunctionDeclaration(ancestor) || ts.isMethodDeclaration(ancestor)) {
+    if (
+      isFunctionNode(ancestor) ||
+      ts.isFunctionDeclaration(ancestor) ||
+      ts.isMethodDeclaration(ancestor)
+    ) {
       return ancestor;
     }
   }

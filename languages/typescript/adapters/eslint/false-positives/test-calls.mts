@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { ancestorsOf, callTaking, calleeName, unwrapped } from './report-nodes.mts';
+import { ancestorsOf, callTaking, calleeName, isFunctionNode, unwrapped } from './report-nodes.mts';
 
 type Node = TypeScript.Node;
 
@@ -31,7 +31,32 @@ export function isInspectedMethod(node: Node): boolean {
     .slice(0, between.indexOf(argument))
     .every((step) => !ts.isCallExpression(step) && !ts.isFunctionLike(step));
   const call = callTaking(argument);
+  return reachesArgument && call !== undefined && INSPECTING_CALLS.has(calleeName(call) ?? '');
+}
+
+const MODULE_FACTORIES = new Map([
+  ['jest.mock', 1],
+  ['jest.doMock', 1],
+  ['jest.unstable_mockModule', 1],
+  ['vi.mock', 1],
+  ['vi.doMock', 1],
+  ['jest.isolateModules', 0],
+  ['jest.isolateModulesAsync', 0],
+]);
+
+function isModuleFactory(node: Node): boolean {
+  if (!isFunctionNode(node)) {
+    return false;
+  }
+  const call = callTaking(node);
+  const first = MODULE_FACTORIES.get(call === undefined ? '' : (calleeName(call) ?? ''));
   return (
-    reachesArgument && call !== undefined && INSPECTING_CALLS.has(calleeName(call) ?? '')
+    call !== undefined &&
+    first !== undefined &&
+    call.arguments.findIndex((argument) => argument === node) >= first
   );
+}
+
+export function isRequireInModuleFactory(node: Node): boolean {
+  return ancestorsOf(node).some(isModuleFactory);
 }

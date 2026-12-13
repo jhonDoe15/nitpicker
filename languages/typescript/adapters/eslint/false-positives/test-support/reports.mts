@@ -4,7 +4,11 @@ import { withoutKnownFalsePositives } from '../report-filters.mts';
 
 const ts = typescriptApi();
 
-export type Reported = { readonly needle: string; readonly occurrence?: number; readonly text?: string };
+export type Reported = {
+  readonly needle: string;
+  readonly occurrence?: number;
+  readonly text?: string;
+};
 
 function lineAndColumn(source: string, offset: number): { line: number; column: number } {
   const before = source.slice(0, offset).split('\n');
@@ -37,7 +41,13 @@ export function keptNeedles(
   ruleId: string,
   reports: readonly Reported[],
 ): string[] {
-  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, scriptKind(file));
+  const sourceFile = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind(file),
+  );
   const messages = reports.map((reported) => messageAt(source, ruleId, reported));
   const kept = new Set(withoutKnownFalsePositives(messages, sourceFile, file));
   return reports.filter((_, index) => kept.has(messages[index])).map(({ needle }) => needle);
