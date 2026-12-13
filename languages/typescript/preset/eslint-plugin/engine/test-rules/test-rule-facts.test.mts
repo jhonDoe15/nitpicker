@@ -91,6 +91,12 @@ describe('facts of the test rules on the engine', () => {
     const subject = conditionOf('no-mocking-subject-under-test', 'production-subject');
     expect(subject('../src/orders', 'C:\\project\\test\\a.test.ts')).toBe(true);
     expect(subject('./helpers/build', '/project/test/a.test.ts')).toBe(false);
+    const otherImport = conditionOf(
+      'no-mocking-subject-under-test',
+      'other-import-is-not-production',
+    );
+    expect(otherImport('vitest', '/project/test/a.test.ts')).toBe(true);
+    expect(otherImport('../src/logger', '/project/test/a.test.ts')).toBe(false);
     const setup = conditionOf('no-production-imports-in-setup-files', 'production-module');
     expect(setup('../src/orders', '/project/test/setup.ts')).toBe(true);
     expect(setup('vitest', '/project/test/setup.ts')).toBe(false);

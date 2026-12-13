@@ -86,7 +86,10 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
       },
       'Program:exit'() {
         for (const mock of mocks) {
-          if (productionImports.has(mock.source) && moduleName(mock.source) === subject) {
+          if (
+            productionImports.has(mock.source) &&
+            (moduleName(mock.source) === subject || productionImports.size === 1)
+          ) {
             context.report({
               node: mock.node,
               messageId: 'mockedSubject',

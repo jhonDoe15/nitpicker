@@ -76,6 +76,8 @@ export const TEST_ENGINE_RULES: readonly (readonly [string, EngineRule])[] = [
       conditions: {
         'production-subject': (value, filename) =>
           isProductionModule(filename.replaceAll('\\', '/'), value),
+        'other-import-is-not-production': (value, filename) =>
+          !isProductionModule(filename.replaceAll('\\', '/'), value),
       },
     },
   ],
