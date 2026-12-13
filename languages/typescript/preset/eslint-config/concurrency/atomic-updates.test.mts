@@ -138,6 +138,38 @@ describe('atomic updates', () => {
     expect(messages(code)).toEqual([]);
   });
 
+  it.each([
+    [
+      'a saved environment value',
+      'export async function check(run) { const saved = process.env.MODE; process.env.MODE = "test"; try { await run(); } finally { process.env.MODE = saved; } }',
+    ],
+    [
+      'a global saved at module level',
+      'const original = globalThis.fetch; export async function check(run, stub) { globalThis.fetch = stub; await run(); globalThis.fetch = original; }',
+    ],
+    [
+      'a binding saved by assignment',
+      'let shared = 0; let saved; export async function check(run) { saved = shared; shared = 1; await run(); shared = saved; }',
+    ],
+  ])('allows restoring %s', (_name, code) => {
+    expect(messages(code)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a value saved from another place',
+      'let shared = 0; export async function check(state, run) { const saved = state.total; await run(); state.total = shared + saved; }',
+      'nonAtomicObjectUpdate',
+    ],
+    [
+      'a saved value changed before it is written',
+      'let total = 0; export async function check(run) { let saved = total; await run(); saved += 1; total = saved; }',
+      'nonAtomicUpdate',
+    ],
+  ])('still reports restoring %s', (_name, code, messageId) => {
+    expect(messages(code)).toEqual([{ ruleId: rule, messageId }]);
+  });
+
   it('does not recognize a lock around the update', () => {
     const locked =
       'export async function update(state, mutex, load) { await mutex.runExclusive(async () => { state.total += await load(); }); }';

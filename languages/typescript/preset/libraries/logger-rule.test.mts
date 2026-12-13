@@ -58,7 +58,22 @@ tester.run(
   },
 );
 
-tester.run('catch logging without a detected logger', structuredCatchLoggingRule(undefined), {
+tester.run(
+  'catch logging in a project with no logger library',
+  structuredCatchLoggingRule({ validation: [], logger: [] }),
+  {
+    valid: [
+      inCatch("logger.error({ err: e }, 'failed')"),
+      inCatch("this.logger.warn('Failed to publish', e)"),
+    ],
+    invalid: [
+      { code: inCatch('logger.warn(`failed: ${e}`)'), errors: [{ message: EITHER_MESSAGE }] },
+      { code: inCatch("logger.warn('failed', e.message)"), errors: [{ message: EITHER_MESSAGE }] },
+    ],
+  },
+);
+
+tester.run('catch logging without library facts', structuredCatchLoggingRule(undefined), {
   valid: [inCatch("logger.error({ err: e }, 'failed')")],
   invalid: [
     {

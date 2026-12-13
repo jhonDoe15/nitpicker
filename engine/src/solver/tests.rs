@@ -110,7 +110,7 @@ fn a_choice_between_whole_numbers_is_followed_both_ways() {
 
 #[test]
 fn a_fraction_among_whole_numbers_leaves_the_question_open() {
-    let options = Options { integers: true, same_calls: false };
+    let options = Options { integers: true, ..Options::default() };
     let query = binary(">", name("n"), number("0.5"));
     assert_eq!(decide(&[binary(">", name("n"), number("1"))], &query, options), Verdict::Open);
 }
@@ -121,7 +121,7 @@ fn the_same_call_is_another_value_unless_calls_are_trusted() {
     let known = [binary(">", call(), number("5"))];
     let query = binary(">", call(), number("3"));
     assert_eq!(asked(&known, &query), Verdict::Open);
-    assert_eq!(decide(&known, &query, Options { same_calls: true, integers: false }), Verdict::True);
+    assert_eq!(decide(&known, &query, Options { same_calls: true, ..Options::default() }), Verdict::True);
 }
 
 #[test]

@@ -411,6 +411,33 @@
   23
  ],
  [
+  "fake-timers-require-restore/isolation.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  1,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { clock.restore(); });` (`clock.uninstall()` for a clock from `@sinonjs/fake-timers`).",
+  5,
+  22
+ ],
+ [
+  "fake-timers-require-restore/leaks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  4,
+  3,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  4,
+  21
+ ],
+ [
+  "fake-timers-require-restore/leaks.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  5,
+  3,
+  "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
+  5,
+  26
+ ],
+ [
   "no-assertion-in-loop/01.ts",
   "nitpicker/no-assertion-in-loop",
   1,
@@ -2040,24 +2067,6 @@
   29
  ],
  [
-  "no-unowned-async-assertion/56.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  109,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  121
- ],
- [
-  "no-unowned-async-assertion/57.ts",
-  "nitpicker/no-fixed-sleep-synchronization",
-  1,
-  117,
-  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
-  1,
-  129
- ],
- [
   "no-float-equality-in-tests/01.ts",
   "nitpicker/no-float-equality-in-tests",
   1,
@@ -2292,6 +2301,24 @@
   25
  ],
  [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  16,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  16,
+  19
+ ],
+ [
+  "no-unpinned-assertion/07.ts",
+  "nitpicker/no-unpinned-assertion",
+  18,
+  3,
+  "`assert.ok` passes for many values. Assert the exact value with `assert.strictEqual` or `assert.deepStrictEqual`. An exception fits only when the value cannot be pinned.",
+  18,
+  19
+ ],
+ [
   "no-weak-assertion/01.ts",
   "nitpicker/no-weak-assertion",
   1,
@@ -2353,6 +2380,33 @@
   "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
   3,
   62
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  14,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  14,
+  59
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  15,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  15,
+  19
+ ],
+ [
+  "no-fixed-sleep-synchronization/04.test.ts",
+  "nitpicker/no-fixed-sleep-synchronization",
+  16,
+  3,
+  "Fixed sleeps are non-deterministic; wait on a condition with vi.waitFor or expect.poll. An exception fits only when a real wait is unavoidable.",
+  16,
+  18
  ],
  [
   "no-fixed-port-in-tests/01.ts",
@@ -5463,6 +5517,42 @@
   21
  ],
  [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  14,
+  7,
+  "Shared mutable state makes tests depend on their order. Keep `seen` inside the test, or declare it without a value and set it in `beforeEach`.",
+  14,
+  16
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  15,
+  7,
+  "Shared mutable state makes tests depend on their order. Keep `counter` inside the test, or declare it without a value and set it in `beforeEach`.",
+  15,
+  18
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  26,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `runs` inside the test, or declare it without a value and set it in `beforeEach`.",
+  26,
+  13
+ ],
+ [
+  "no-shared-test-state/13.ts",
+  "nitpicker/no-shared-test-state",
+  31,
+  5,
+  "Shared mutable state makes tests depend on their order. Keep `listed` inside the test, or declare it without a value and set it in `beforeEach`.",
+  31,
+  16
+ ],
+ [
   "no-test-retry/05.ts",
   "nitpicker/no-test-retry",
   17,
@@ -5649,21 +5739,6 @@
    121,
    142,
    ""
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  10,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  10,
-  69,
-  null,
-  [
-   538,
-   538,
-   ", types: []"
   ]
  ],
  [
@@ -6821,6 +6896,36 @@
   [
    188,
    188,
+   ", types: [], lib: ['ES2022']"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/04.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  7,
+  62,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  7,
+  81,
+  null,
+  [
+   385,
+   387,
+   "{ types: [], lib: ['ES2022'] }"
+  ]
+ ],
+ [
+  "test-tsconfig-pins-lib-and-types/04.ts",
+  "nitpicker/test-tsconfig-pins-lib-and-types",
+  8,
+  55,
+  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
+  8,
+  88,
+  null,
+  [
+   478,
+   478,
    ", types: [], lib: ['ES2022']"
   ]
  ],

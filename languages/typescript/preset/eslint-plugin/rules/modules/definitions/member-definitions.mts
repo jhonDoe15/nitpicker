@@ -18,6 +18,21 @@ const DEFINITION_LEAVES = new Set<AST_NODE_TYPES>([
   AST_NODE_TYPES.Literal,
 ]);
 
+type ValueWrapper =
+  | TSESTree.TSAsExpression
+  | TSESTree.TSSatisfiesExpression
+  | TSESTree.TSNonNullExpression
+  | TSESTree.TSTypeAssertion;
+
+function isValueWrapper(node: TSESTree.Node): node is ValueWrapper {
+  return (
+    node.type === AST_NODE_TYPES.TSAsExpression ||
+    node.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression ||
+    node.type === AST_NODE_TYPES.TSTypeAssertion
+  );
+}
+
 function lastOf(start: TSESTree.Node, next: (node: TSESTree.Node) => TSESTree.Node | undefined) {
   return chainOf(start, next).at(-1) ?? start;
 }
@@ -98,11 +113,18 @@ function isLocalMember(context: SourceContext, node: TSESTree.Node): boolean {
   return root !== undefined && isLocalDefinition(context, root);
 }
 
-function isDefinitionLeaf(context: SourceContext, value: TSESTree.Node): boolean {
-  if (value.type === AST_NODE_TYPES.Identifier || value.type === AST_NODE_TYPES.MemberExpression) {
-    return isLocalMember(context, value);
+function isStaticTemplate(value: TSESTree.Node): boolean {
+  return value.type === AST_NODE_TYPES.TemplateLiteral && value.expressions.length === 0;
+}
+
+function isDefinitionLeaf(value: TSESTree.Node): boolean {
+  const inner = lastOf(value, (current) =>
+    isValueWrapper(current) ? current.expression : undefined,
+  );
+  if (inner.type === AST_NODE_TYPES.Identifier || inner.type === AST_NODE_TYPES.MemberExpression) {
+    return isStaticChain(inner);
   }
-  return DEFINITION_LEAVES.has(value.type);
+  return DEFINITION_LEAVES.has(inner.type) || isStaticTemplate(inner);
 }
 
 function nestedValues(node: TSESTree.Node): TSESTree.Node[] {
@@ -113,17 +135,17 @@ function nestedValues(node: TSESTree.Node): TSESTree.Node[] {
     : [];
 }
 
-function isDefinitionPart(context: SourceContext, node: TSESTree.Node): boolean {
+function isDefinitionPart(node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.ObjectExpression) {
     return node.properties.every(
       (property) => property.type === AST_NODE_TYPES.Property && isPlainKey(property),
     );
   }
-  return isDefinitionLeaf(context, node);
+  return isDefinitionLeaf(node);
 }
 
-function isDefinitionValue(context: SourceContext, value: TSESTree.Node): boolean {
-  return [...depthFirst(value, nestedValues)].every((node) => isDefinitionPart(context, node));
+function isDefinitionValue(value: TSESTree.Node): boolean {
+  return [...depthFirst(value, nestedValues)].every((node) => isDefinitionPart(node));
 }
 
 function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression): boolean {
@@ -138,7 +160,7 @@ function isDescriptorCall(context: SourceContext, call: TSESTree.CallExpression)
     DESCRIPTOR_CALLS.has(callee.property.name) &&
     target !== undefined &&
     isLocalMember(context, target) &&
-    rest.every((argument) => isDefinitionValue(context, argument))
+    rest.every((argument) => isDefinitionValue(argument))
   );
 }
 
@@ -165,6 +187,6 @@ export function isMemberDefinition(context: SourceContext, expression: TSESTree.
     value !== undefined &&
     links.length > 0 &&
     links.every((link) => isMemberAssignmentLink(context, link)) &&
-    isDefinitionValue(context, value)
+    isDefinitionValue(value)
   );
 }

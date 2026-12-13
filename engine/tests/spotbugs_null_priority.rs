@@ -11,7 +11,7 @@ fn found(case: &Path, name: &str, patterns: &BTreeSet<String>) -> Vec<Row> {
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
         .arg(case)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
