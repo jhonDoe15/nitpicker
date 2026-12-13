@@ -30,3 +30,7 @@ difference from that tool. The report filters live in
   alias such as `const itIfDocker = hasDocker ? it : it.skip` or `const local = it.extend({...})`,
   or a call `it.<name>(...)` and `test.<name>(...)` outside `describe`. The runner plugins only know
   `it`, `test` and the names in `additionalTestBlockFunctions`.
+- `no-template-curly-in-string` (#3809): off in test files, where such strings are the input of a
+  template, substitution or parser under test, and not reported anywhere for a string whose
+  placeholders all use double braces (`${{ secrets.TOKEN }}`, the GitHub Actions and Nunjucks
+  syntax). ESLint reports every such string.

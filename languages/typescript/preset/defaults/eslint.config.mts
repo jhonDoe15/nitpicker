@@ -214,6 +214,7 @@ const presetConfig = defineConfig(
       ...runnerConfig.rules,
       ...runnerConfig.typedRules,
       '@typescript-eslint/no-unused-vars': ['error', UNUSED_PARAMETERS],
+      'no-template-curly-in-string': 'off',
       'nitpicker/integration-test-uses-approved-harness': 'error',
       'nitpicker/container-pause-requires-finally-unpause': 'error',
       'nitpicker/bounded-container-teardown': 'error',
