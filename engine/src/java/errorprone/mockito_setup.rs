@@ -68,7 +68,7 @@ fn spies<'t>(context: &Context<'t>) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut add = |node: Node<'t>| found.push(node);
     walk(context.file.tree.root_node(), |part| match part.kind() {
-        "variable_declarator" => {
+        "variable_declarator" | "resource" => {
             if part.child_by_field_name("value").is_some_and(|value| value.kind() == "method_invocation" && static_on_class(context, value, "org.mockito.Mockito", &["spy"])) {
                 add(part);
             }
@@ -106,7 +106,7 @@ fn is_instance_when(context: &Context, call: Node) -> bool {
 fn same_spy(context: &Context, spies: &[Node], mock: Node) -> bool {
     let Some(wanted) = reference_key(context, mock) else { return false };
     spies.iter().any(|spy| match spy.kind() {
-        "variable_declarator" => declared_key(context, *spy).is_some_and(|declared| declared == wanted),
+        "variable_declarator" | "resource" => declared_key(context, *spy).is_some_and(|declared| declared == wanted),
         _ => reference_key(context, *spy).is_some_and(|other| other == wanted),
     })
 }

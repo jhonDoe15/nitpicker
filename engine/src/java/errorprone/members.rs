@@ -387,8 +387,7 @@ pub fn inconsistent_overloads(context: &Context, node: Node) {
         let mut trie = Trie::default();
         for (method, parameters) in &methods {
             let Some(expected) = trie_order(&mut trie, parameters) else { continue };
-            let overriding = super::hierarchy::declared_method(context, *method)
-                .is_some_and(|(origin, own)| super::hierarchy::super_method(context, origin, own).is_some());
+            let overriding = super::hierarchy::declared_method(context, *method).is_some() && super::hierarchy::overrides(context, *method);
             if overriding {
                 continue;
             }

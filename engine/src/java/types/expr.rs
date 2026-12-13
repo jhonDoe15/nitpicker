@@ -1638,17 +1638,43 @@ impl<'a> Resolver<'a> {
         if body.kind() != "block" {
             return self.type_of(body);
         }
-        let mut found = None;
+        let mut found: Option<Type> = None;
         crate::engine::source::walk(body, |node| {
-            // A `return null` says nothing about the type: the first return that has one decides.
-            if matches!(found, None | Some(Type::Null)) && node.kind() == "return_statement" {
+            // A `return null` says nothing about the type; other returns widen it to what they all are.
+            if node.kind() == "return_statement" {
                 let nested = crate::engine::source::ancestor(node, &["lambda_expression", "class_body"]);
                 if nested.is_some_and(|scope| scope == lambda) {
-                    found = node.named_child(0).and_then(|value| self.type_of(value)).or(found.take());
+                    let kind = node.named_child(0).and_then(|value| self.type_of(value));
+                    found = match (found.take(), kind) {
+                        (None | Some(Type::Null), kind) => kind,
+                        (Some(known), None | Some(Type::Null)) => Some(known),
+                        (Some(known), Some(kind)) => Some(self.results_joined(known, kind)),
+                    };
                 }
             }
         });
         found
+    }
+
+    /// A type both results fit: the same class with type arguments widened where they differ (`Stream<Foo>` and
+    /// `Stream<Object>` give `Stream<Object>`), or the one class the other extends; else the first.
+    fn results_joined(&self, known: Type, kind: Type) -> Type {
+        if known == kind {
+            return known;
+        }
+        match (&known, &kind) {
+            (Type::Class(left, given), Type::Class(right, other)) if left == right && given.len() == other.len() => {
+                let arguments = given.iter().zip(other).map(|(a, b)| match (a, b) {
+                    _ if a == b => a.clone(),
+                    (Type::Class(x, _), Type::Class(y, _)) if self.index.is_subtype(x, y) => b.clone(),
+                    (Type::Class(x, _), Type::Class(y, _)) if self.index.is_subtype(y, x) => a.clone(),
+                    _ => Type::class(OBJECT),
+                });
+                Type::Class(left.clone(), arguments.collect())
+            }
+            (Type::Class(left, _), Type::Class(right, _)) if self.index.is_subtype(left, right) => kind,
+            _ => known,
+        }
     }
 
     /// The method a method reference names when it is used as a function taking `taken`: the type it is looked up
@@ -1905,6 +1931,7 @@ impl<'a> Resolver<'a> {
         for (name, kind) in open {
             inferred.entry(name).or_insert(kind);
         }
+        let mut upper = HashMap::new();
         for (position, argument) in arguments.iter().enumerate() {
             let argument = unwrap(*argument);
             let Some(pattern) = formal(position).filter(|_| FUNCTIONS.contains(&argument.kind())) else { continue };
@@ -1926,8 +1953,13 @@ impl<'a> Resolver<'a> {
                 let (declared, unbound) = self.reference_parameters(argument).unwrap_or_default();
                 let mut bounded = HashMap::new();
                 let decided = inferred.clone();
+                let mut found = HashMap::new();
                 for (wanted, declared) in taken.iter().zip(declared) {
-                    self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut inferred });
+                    self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut found });
+                }
+                for (name, kind) in found {
+                    let target = if matches!(&kind, Type::Class(class, _) if class == OBJECT) { &mut upper } else { &mut inferred };
+                    target.entry(name).or_insert(kind);
                 }
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
@@ -1956,6 +1988,10 @@ impl<'a> Resolver<'a> {
                 Some(result) => self.unify(&returned, &result, &method.type_parameters, &mut inferred),
                 None => wait(&returned, &mut pending),
             }
+        }
+        // A bound reference taking `Object` (`set::contains`) only bounds a variable by `Object`: other arguments decide first.
+        for (name, kind) in upper {
+            inferred.entry(name).or_insert(kind);
         }
         // An argument whose own type waits for its context can leave a variable at `Object`: the context then knows better.
         let loose = |kind: &Type| matches!(kind, Type::Class(name, _) if name == OBJECT);
@@ -2262,6 +2298,29 @@ impl<'a> Resolver<'a> {
         above + 1
     }
 
+    /// A `var` initialised by a switch expression whose results all have one class type gets that type.
+    fn switch_result(&self, expression: Node) -> Option<Type> {
+        let declarator = crate::engine::source::parent(expression).filter(|holder| holder.kind() == "variable_declarator")?;
+        let written = crate::engine::source::parent(declarator)?.child_by_field_name("type")?;
+        if self.file.text_of(written) != "var" {
+            return None;
+        }
+        let mut results = Vec::new();
+        crate::engine::source::walk(expression, |node| {
+            let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
+            let value = match node.kind() {
+                "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
+                "yield_statement" => node.named_child(0),
+                _ => None,
+            };
+            if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
+                results.push(self.type_of(value));
+            }
+        });
+        let first = results.first()?.clone()?;
+        (matches!(first, Type::Class(..)) && results.iter().all(|result| result.as_ref() == Some(&first))).then_some(first)
+    }
+
     fn conditional(&self, expression: Node) -> Option<Type> {
         let branch = |field: &'static str| expression.field(field).and_then(|node| self.type_of(node));
         let (first, second) = (branch("consequence"), branch("alternative"));
@@ -2533,6 +2592,7 @@ impl<'a> Resolver<'a> {
                 }
             }
             "ternary_expression" => self.conditional(expression),
+            "switch_expression" => self.switch_result(expression),
             "array_initializer" => self.initializer(expression),
             _ => None,
         }

@@ -42,6 +42,9 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
                 if !arguments_fit(context, &Type::Class(owner.clone(), arguments.clone()), &target, &target_arguments, &written) {
                     return;
                 }
+                if written.contains(&Written::ExactWildcard) && !wildcards_where_written(context, receiver, &written) {
+                    return;
+                }
             }
             owner
         }
@@ -96,6 +99,8 @@ enum Written {
     Extends,
     Super,
     Exact,
+    /// Written exactly with a wildcard inside (`Iterator<? extends U>`): only an argument with a wildcard there fits.
+    ExactWildcard,
 }
 
 /// How each top-level type argument of the formal parameter that takes `node` is written, when `node` is a call argument.
@@ -137,6 +142,8 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
                     Written::Extends
                 } else if argument.starts_with("? super ") {
                     Written::Super
+                } else if argument.contains('?') {
+                    Written::ExactWildcard
                 } else {
                     Written::Exact
                 }
@@ -225,6 +232,22 @@ fn class_variable(kind: &Type, own: &[String]) -> bool {
     }
 }
 
+/// Whether the receiver's own type has a wildcard inside each type argument the parameter writes with one.
+fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written]) -> bool {
+    let Some(Type::Class(_, arguments)) = context.resolver.wildcards().type_of(receiver) else { return true };
+    arguments.len() != written.len()
+        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || has_wildcard(argument))
+}
+
+fn has_wildcard(kind: &Type) -> bool {
+    match kind {
+        Type::Wildcard | Type::Bounded(..) => true,
+        Type::Class(_, arguments) => arguments.iter().any(has_wildcard),
+        Type::Array(element) => has_wildcard(element),
+        _ => false,
+    }
+}
+
 /// Splits at commas outside any `<...>`.
 fn split_top(text: &str, base: i32) -> Vec<&str> {
     let (mut depth, mut start, mut parts) = (base, 0, Vec::new());
@@ -256,7 +279,7 @@ fn arguments_fit(context: &Context, receiver: &Type, target: &str, target_args: 
             return true;
         }
         match how {
-            Written::Exact => have == want,
+            Written::Exact | Written::ExactWildcard => have == want,
             Written::Extends => index.is_subtype(have, want),
             Written::Super => index.is_subtype(want, have),
             Written::Any => true,

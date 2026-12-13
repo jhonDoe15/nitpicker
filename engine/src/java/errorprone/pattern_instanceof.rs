@@ -88,6 +88,15 @@ fn usage(cast: Node) -> Node {
     }
 }
 
+/// Whether a written type uses a type variable, which javac keeps apart from its erasure (`T[]` is not `Object[]`).
+fn names_type_variable(context: &Context, kind: Node) -> bool {
+    let mut found = false;
+    walk(kind, |part| {
+        found |= part.kind() == "type_identifier" && crate::java::types::scope::type_parameter(context.file, part, context.text(part)).is_some();
+    });
+    found
+}
+
 /// A cast that is a branch of `?:`: javac gives the conditional a type that is never raw, so Error Prone stops there.
 fn conditional_branch(cast: Node) -> bool {
     let mut at = cast;
@@ -207,7 +216,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
                 return;
             }
             let (Some(kind), Some(castee)) = (inner.child_by_field_name("type"), inner.child_by_field_name("value")) else { return };
-            if constants.expression(castee).is_some_and(|found| found.key == constant.key) && context.resolver.type_node(kind).as_ref() == Some(&target)
+            if constants.expression(castee).is_some_and(|found| found.key == constant.key) && context.resolver.type_node(kind).as_ref() == Some(&target) && !names_type_variable(context, kind)
                 && outer_arguments(context, kind) == outer_arguments(context, written)
             {
                 let used = usage(inner);
