@@ -29,12 +29,17 @@ function votesForRoot({ path: file, packagePath }: PackageEntry): boolean {
   return packagePath !== '' && !DESCRIPTORS.has(file.slice(file.lastIndexOf('/') + 1));
 }
 
-function commonPrefix(entries: readonly PackageEntry[]): string[] {
-  const voting = entries.filter(votesForRoot);
-  if (voting.length === 0) {
-    return [];
+const DOMINANT_SHARE = 0.75;
+
+function dominantPrefix(entries: readonly PackageEntry[]): string[] {
+  const voting = entries.filter(votesForRoot).map(({ packagePath }) => segments(packagePath));
+  const counts = new Map<string, number>();
+  for (const [top = ''] of voting) {
+    counts.set(top, (counts.get(top) ?? 0) + 1);
   }
-  const [first = [], ...others] = voting.map(({ packagePath }) => segments(packagePath));
+  const [dominant] = [...counts].find(([, votes]) => votes >= voting.length * DOMINANT_SHARE) ?? [];
+  const kept = voting.filter(([top]) => dominant === undefined || top === dominant);
+  const [first = [], ...others] = kept;
   return others.reduce((prefix, other) => prefix.slice(0, sharedLength(prefix, other)), first);
 }
 
@@ -45,8 +50,7 @@ function sharedLength(prefix: readonly string[], other: readonly string[]): numb
 
 function depthBelow(root: readonly string[], packagePath: string): number {
   const parts = segments(packagePath);
-  const underRoot = root.every((part, index) => parts[index] === part);
-  return underRoot ? parts.length - root.length : parts.length;
+  return parts.length - Math.min(sharedLength(root, parts), parts.length);
 }
 
 export function javaFolderDepthFindings(
@@ -56,7 +60,7 @@ export function javaFolderDepthFindings(
   if (entries.length === 0) {
     return [];
   }
-  const root = commonPrefix(rootEntries.length === 0 ? entries : rootEntries);
+  const root = dominantPrefix(rootEntries.length === 0 ? entries : rootEntries);
   const findings: unknown = callUntyped(folderDepthFindings, entries, {
     analyzerName,
     limit: fieldOf(thresholds, 'folderDepth') ?? FOLDER_DEPTH_DEFAULTS.java,

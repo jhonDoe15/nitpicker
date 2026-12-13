@@ -13,6 +13,30 @@ mod typescript;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+#[cfg(target_env = "musl")]
+unsafe extern "C" {
+    fn mi_collect(force: bool);
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+unsafe extern "C" {
+    fn malloc_trim(pad: usize) -> std::ffi::c_int;
+}
+
+/// Hands the memory the allocator holds free back to the system, where the allocator offers that (musl builds with
+/// mimalloc, glibc builds). A process that answers many calls keeps the high-water mark of its largest call
+/// otherwise: freed pages stay with the allocator until later calls reuse them.
+pub fn release_freed_memory() {
+    #[cfg(target_env = "musl")]
+    unsafe {
+        mi_collect(true);
+    }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        malloc_trim(0);
+    }
+}
+
 fn main() {
     let (command, rest) = cli::command(std::env::args().skip(1).collect());
     engine::guard::start().unwrap_or_else(|problem| cli::fail(&problem));

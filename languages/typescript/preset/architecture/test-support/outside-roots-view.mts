@@ -9,6 +9,7 @@ export type ProductionSource = {
 export type OutsideRootsOptions = {
   readonly excludePattern?: string;
   readonly generatedFilePattern?: string;
+  readonly gatedElsewhere?: string;
 };
 
 type OutsideRootsRequest = {
@@ -16,6 +17,7 @@ type OutsideRootsRequest = {
   readonly roots: readonly string[];
   readonly excludePattern: string | undefined;
   readonly generatedFilePattern: string | undefined;
+  readonly gatedElsewhere: string | undefined;
 };
 
 type OutsideRootsRule = {
@@ -37,9 +39,15 @@ function isOutsideRootsRule(value: unknown): value is OutsideRootsRule {
 export function outsideRootsRule(
   productionSource: ProductionSource,
   roots: readonly string[],
-  { excludePattern, generatedFilePattern }: OutsideRootsOptions = {},
+  { excludePattern, generatedFilePattern, gatedElsewhere }: OutsideRootsOptions = {},
 ): OutsideRootsRule {
-  const built = rule({ productionSource, roots, excludePattern, generatedFilePattern });
+  const built = rule({
+    productionSource,
+    roots,
+    excludePattern,
+    generatedFilePattern,
+    gatedElsewhere,
+  });
   if (!isOutsideRootsRule(built)) {
     throw new TypeError('outsideRootsRule returned an unexpected shape');
   }

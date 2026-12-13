@@ -54,6 +54,19 @@ impl<'v> Detection<'v> {
         self.potential(Some(node), fits(&ASYNC_UTILS))
     }
 
+    /// `isAsyncUtil` with its own list of names.
+    pub fn is_async_util_named(&self, node: Node<'v>, names: &'static [&'static str]) -> bool {
+        self.potential(Some(node), fits(names))
+    }
+
+    pub fn is_fire_event_util(&self, node: Node<'v>) -> bool {
+        self.potential(Some(node), fits(&["fireEvent"]))
+    }
+
+    pub fn is_user_event_util(&self, node: Node<'v>) -> bool {
+        self.local_util_name(self.user_event_specifier(), "userEvent").is_some_and(|util| name(node) == util)
+    }
+
     pub fn is_fire_event_method(&self, node: Node<'v>) -> bool {
         let Some(util) = self.local_util_name(self.util_specifier("fireEvent"), "fireEvent") else { return false };
         let found = name(node);

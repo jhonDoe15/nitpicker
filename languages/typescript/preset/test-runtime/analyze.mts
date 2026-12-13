@@ -158,6 +158,7 @@ export function analyzeTestRuntime(
   {
     layout = defaultLayout,
     productionRoots = [layout.sourceRoot],
+    isWorkspaceSource = () => false,
     sourceTexts = new Map<string, string>(),
     subprocessBridges = defaultBridges(layout),
   }: AnalyzeOptions = {},
@@ -176,7 +177,7 @@ export function analyzeTestRuntime(
     .filter((source) => layout.isRunnerTestFile(source))
     .sort();
   function isProductionModule(source: string): boolean {
-    return isProduction(source, context.productionRoots, layout);
+    return isProduction(source, context.productionRoots, layout) || isWorkspaceSource(source);
   }
   return reporter.report({
     tests: allTests.filter((source) => !isPathExcludedTest(source, layout)),

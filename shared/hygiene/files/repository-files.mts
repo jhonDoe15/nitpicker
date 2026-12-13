@@ -12,7 +12,7 @@ import { exceptionHint } from '../rules.mts';
 import { committedSizes } from '../tracked-files.mts';
 import { buildOutputFolders } from './build-output.mts';
 import { holdsNoSecrets, isEnvFileName } from './env-files.mts';
-import { committedTooling, isKeyFileName, isLockFile } from './known-files.mts';
+import { committedTooling, isKeyFileName, isLockFile, isTestAsset } from './known-files.mts';
 import { startSchemaPushes, startSchemaPushMessage } from './start-scripts.mts';
 import { GIT_TIMEOUT_MS } from '../../processes/deadlines.mts';
 import type { PathFinding, RepositoryContext } from '../check-types.mts';
@@ -45,13 +45,17 @@ export function collectRepositoryFindings({
     if (isEnvFileName(base) && !isSecretFreeEnvFile(projectRoot, file)) {
       return [problem('committedEnvFile', file, envMessage(file))];
     }
-    if (keyFiles.has(file)) {
+    const testAsset = isTestAsset(file);
+    if (keyFiles.has(file) && !testAsset) {
       return [problem('committedPrivateKey', file, keyMessage(file, 'holds'))];
     }
-    if (isKeyFileName(base)) {
+    if (isKeyFileName(base) && !testAsset) {
       return [problem('committedPrivateKey', file, keyMessage(file, 'may hold'))];
     }
     if (isTooling(file) || output.files.has(file)) {
+      return [];
+    }
+    if (testAsset && BINARY_EXTENSION.test(base)) {
       return [];
     }
     if (BINARY_EXTENSION.test(base)) {

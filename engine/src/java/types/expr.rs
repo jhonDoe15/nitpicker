@@ -2099,6 +2099,9 @@ impl<'a> Resolver<'a> {
 
     /// The functional interface type a lambda is checked against.
     pub fn lambda_target(&self, lambda: Node) -> Option<Type> {
+        if self.depth.get() == 0 {
+            self.work.set(0);
+        }
         self.target(lambda, true)
     }
 
@@ -2459,6 +2462,9 @@ impl<'a> Resolver<'a> {
     fn lambda_parameter(&self, lambda: Node, position: usize) -> Option<Type> {
         if lambda.kind() != "lambda_expression" || self.depth.get() > 40 {
             return None;
+        }
+        if self.depth.get() == 0 {
+            self.work.set(0);
         }
         self.depth.set(self.depth.get() + 1);
         let kind = self

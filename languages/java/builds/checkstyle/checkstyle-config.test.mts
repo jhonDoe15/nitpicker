@@ -5,6 +5,7 @@ import {
   type XmlElement,
 } from '../../../../shared/ingest/report-records.mts';
 import {
+  formattingOf,
   reportingCheckstyleConfig,
   withGuardChecks,
   withoutSuppressedChecks,
@@ -147,6 +148,27 @@ describe('reportingCheckstyleConfig', () => {
       name: 'Checker',
       modules: [{ name: 'TreeWalker', modules: [leaf('NeedBraces')] }],
     });
+  });
+
+  it('leaves the Javadoc layout checks to Spring Java Format, which lays out Javadoc its own way', () => {
+    const javadoc =
+      '<module name="Checker"><module name="TreeWalker"><module name="JavadocParagraph"/>' +
+      '<module name="RequireEmptyLineBeforeBlockTagGroup"/><module name="SummaryJavadoc"/></module></module>';
+    const modules = (formatting: 'formatted' | 'spring') =>
+      moduleTree(parseXml(reportingCheckstyleConfig(javadoc, formatting))).modules[0]?.modules;
+
+    expect(modules('spring')).toEqual([leaf('SummaryJavadoc')]);
+    expect(modules('formatted')).toEqual([
+      leaf('JavadocParagraph'),
+      leaf('RequireEmptyLineBeforeBlockTagGroup'),
+      leaf('SummaryJavadoc'),
+    ]);
+    expect(['none', 'spring', 'google', 'palantir'].map(formattingOf)).toEqual([
+      'unformatted',
+      'spring',
+      'formatted',
+      'formatted',
+    ]);
   });
 
   it('keeps the indentation check for a project without a formatter', () => {

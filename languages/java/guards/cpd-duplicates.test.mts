@@ -90,6 +90,19 @@ public class Customer {
     expect(isAccessorOnly(entity)).toBe(true);
   });
 
+  it('treats the package line and imports as boilerplate', () => {
+    const header = [
+      'package com.example.a;',
+      'import java.util.List;',
+      'import static java.util.Map.entry;',
+    ].join('\n');
+
+    expect(isAccessorOnly(header)).toBe(true);
+    expect(isAccessorOnly(`${header}\nclass A {\n  int f() {\n    return run();\n  }\n}`)).toBe(
+      false,
+    );
+  });
+
   it('does not treat branching, calls or computed returns as boilerplate', () => {
     expect(isAccessorOnly('public int f(int a) {\n  if (a > 1) {\n    return a;\n  }\n}')).toBe(
       false,

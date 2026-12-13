@@ -38,6 +38,7 @@ describe('i18n detection', () => {
     ['react-intl in devDependencies', { devDependencies: { 'react-intl': '7.0.0' } }],
     ['@formatjs/intl in dependencies', { dependencies: { '@formatjs/intl': '3.0.0' } }],
     ['@formatjs/intl in devDependencies', { devDependencies: { '@formatjs/intl': '3.0.0' } }],
+    ['react-intl as a peer dependency of a library', { peerDependencies: { 'react-intl': '7' } }],
   ])('turns on with %s', (_name, fields) => {
     expect(isI18nProject({ projectRoot: projectWith(manifestWith(fields)) })).toBe(true);
   });
@@ -48,8 +49,11 @@ describe('i18n detection', () => {
     ['react without an i18n library', manifestWith({ dependencies: { react: '19.0.0' } })],
     ['another i18n library', manifestWith({ dependencies: { i18next: '25.0.0' } })],
     [
-      'react-intl only as a peer dependency',
-      manifestWith({ peerDependencies: { 'react-intl': '7' } }),
+      'react-intl only as an optional peer dependency',
+      manifestWith({
+        peerDependencies: { 'react-intl': '7' },
+        peerDependenciesMeta: { 'react-intl': { optional: true } },
+      }),
     ],
     ['a similarly named package', manifestWith({ dependencies: { 'react-intl-extra': '1.0.0' } })],
     ['a malformed manifest', '{ not json'],

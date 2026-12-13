@@ -66,6 +66,7 @@ export type ResolvedLayout = LayoutGlobs &
     testRoots: string[];
     exclude: readonly string[];
     excludedGlobs: string[];
+    lintIgnoredGlobs: string[];
     runtimeExcludedGlobs: string[];
     hiddenGlobs: string[];
     executedTestRoots: readonly string[];

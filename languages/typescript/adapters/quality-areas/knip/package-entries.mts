@@ -3,6 +3,9 @@ import path from 'node:path';
 import { fieldOf, fieldsOf, listOf, stringsIn } from '../../../../../shared/values/readers.mts';
 import type { Layout } from '../../typed/head-policy.mts';
 import type { KnipConfig } from '../typed/policy.mts';
+import { testFileEntryGlobs } from '../../../preset/unused-api/test-only/production-config.mts';
+import { bundlerEntries, conventionalEntries } from './entries/bundler-entries.mts';
+import { siblingImportEntries } from './entries/sibling-entries.mts';
 import {
   compareText,
   hasProjectFile,
@@ -28,8 +31,10 @@ const OUTPUT_FOLDERS = new Set([
 ]);
 const ENTRY_FIELDS = ['main', 'module', 'types', 'typings', 'bin', 'exports'];
 const OUTPUT_FILE = /\.(?:d\.)?[cm]?[jt]sx?$/u;
+const SOURCE_FILE = /(?<!\.d)\.[cm]?tsx?$/u;
 const SOURCE_EXTENSIONS = '{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git']);
+const FIXTURE_GLOBS = ['**/{fixtures,__fixtures__,testdata}/**'];
 
 function readManifest(directory: string): unknown {
   const file = path.join(directory, 'package.json');
@@ -102,6 +107,9 @@ function sourcePattern(
     return [];
   }
   const rest = withoutOutputFolders(segments);
+  if (rest.length === segments.length && SOURCE_FILE.test(entry)) {
+    return [segments.join('/')];
+  }
   if (rest.length === 0 || rest.length === segments.length) {
     return [];
   }
@@ -171,7 +179,15 @@ export function withPackageEntries(
   );
   return {
     ...config,
-    entry: [...listOf(config['entry']), ...publishedSourceEntries(projectRoot, layout.sourceRoots)],
+    entry: [
+      ...listOf(config['entry']),
+      ...publishedSourceEntries(projectRoot, layout.sourceRoots),
+      ...bundlerEntries(projectRoot),
+      ...siblingImportEntries(projectRoot, layout),
+      ...conventionalEntries(layout.sourceRoots),
+      ...testFileEntryGlobs(layout),
+    ],
+    ignoreFiles: [...listOf(config['ignoreFiles']), ...FIXTURE_GLOBS],
     ...(nested.length === 0
       ? {}
       : { ignoreWorkspaces: [...listOf(config['ignoreWorkspaces']), ...nested] }),
