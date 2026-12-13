@@ -1,3 +1,4 @@
+import { isQueryBuilderCallback } from './query-builder.mts';
 import { isAmbientNamespace } from './ambient.mts';
 import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
@@ -34,6 +35,10 @@ function ruleIs(...ruleIds: readonly string[]): (ruleId: string) => boolean {
 }
 
 const FILTERS: readonly ReportFilter[] = [
+  {
+    rules: ruleIs('@typescript-eslint/no-misused-promises'),
+    isFalsePositive: isQueryBuilderCallback,
+  },
   {
     rules: ruleIs('@typescript-eslint/no-namespace'),
     isFalsePositive: isAmbientNamespace,
