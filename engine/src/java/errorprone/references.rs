@@ -35,6 +35,9 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
             }
             // javac tests `isSubtype(receiver, inferredTarget)` with type arguments, so a parameter that fixes an argument
             // exactly (or with a wildcard bound) can make the receiver an unrelated type even though the classes match.
+            if captured_target(context, node) {
+                return;
+            }
             if let Some(written) = written_arguments(context, node) {
                 if !arguments_fit(context, &Type::Class(owner.clone(), arguments.clone()), &target, &target_arguments, &written) {
                     return;
@@ -57,7 +60,11 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
         let same = |other: &crate::java::types::model::Method| other.name == method.name && other.parameters == method.parameters;
         let abstract_here = target_info.methods.iter().any(|member| member.is_abstract);
         direct = if owner.name == target {
-            target_info.methods.iter().any(|member| member.is_abstract && same(member))
+            // Error Prone asks whether the method overrides a member of the target type, and javac counts a method as
+            // overriding itself; that lookup stops only when the target is the type its class declares, which a
+            // generic class never is: then any abstract member of the target class will do.
+            let generic = !method.is_static && !target_info.type_parameters.is_empty() && abstract_here;
+            generic || target_info.methods.iter().any(|member| member.is_abstract && same(member))
         } else {
             !method.is_static && abstract_here && target_info.methods.iter().any(|member| !member.is_static && same(member))
         };
@@ -136,6 +143,86 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
             })
             .collect(),
     )
+}
+
+/// Whether `node` is an argument of a call on a value whose type has a wildcard argument, to a parameter whose type
+/// names a type variable of that value's class: javac captures the wildcard, so the target type holds a fresh type.
+fn captured_target(context: &Context, node: Node) -> bool {
+    let mut at = node;
+    let Some(mut list) = at.up() else { return false };
+    while list.kind() == "parenthesized_expression" {
+        at = list;
+        let Some(up) = at.up() else { return false };
+        list = up;
+    }
+    let Some(call) = list.up().filter(|call| list.kind() == "argument_list" && call.kind() == "method_invocation") else { return false };
+    let Some(object) = call.child_by_field_name("object") else { return false };
+    if !declared_with_wildcard(context, object) {
+        return false;
+    }
+    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let Some(position) = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == at.id()) else {
+        return false;
+    };
+    let generic = &resolved.method.generic_parameters;
+    let Some(formal) = generic.get(position.min(generic.len().saturating_sub(1))) else { return false };
+    class_variable(formal, &resolved.method.type_parameters)
+}
+
+/// Whether the variable `object` names is declared, in this file, with a wildcard type argument.
+fn declared_with_wildcard(context: &Context, object: Node) -> bool {
+    let name = match object.kind() {
+        "identifier" => object,
+        "field_access" if object.child_by_field_name("object").is_some_and(|this| this.kind() == "this") => {
+            let Some(field) = object.child_by_field_name("field") else { return false };
+            field
+        }
+        _ => return false,
+    };
+    let text = context.text(name);
+    let mut scope = object;
+    while let Some(up) = scope.up() {
+        scope = up;
+        let declarations = named_children(scope).into_iter().chain(match scope.kind() {
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                scope.child_by_field_name("parameters").map(named_children).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        });
+        for declaration in declarations {
+            let holds = match declaration.kind() {
+                "field_declaration" | "local_variable_declaration" => {
+                    crate::java::helpers::declarators(declaration).into_iter().any(|declarator| {
+                        declarator.child_by_field_name("name").is_some_and(|named| context.text(named) == text)
+                    })
+                }
+                "formal_parameter" => declaration.child_by_field_name("name").is_some_and(|named| context.text(named) == text),
+                _ => false,
+            };
+            if holds {
+                let Some(kind) = declaration.child_by_field_name("type") else { return false };
+                return kind.kind() == "generic_type"
+                    && named_children(kind)
+                        .into_iter()
+                        .filter(|part| part.kind() == "type_arguments")
+                        .flat_map(named_children)
+                        .any(|argument| argument.kind() == "wildcard");
+            }
+        }
+        if object.kind() == "field_access" && matches!(scope.kind(), "class_body" | "enum_body" | "interface_body" | "record_body") {
+            return false;
+        }
+    }
+    false
+}
+
+fn class_variable(kind: &Type, own: &[String]) -> bool {
+    match kind {
+        Type::Variable(name) => !own.contains(name),
+        Type::Class(_, arguments) => arguments.iter().any(|argument| class_variable(argument, own)),
+        Type::Array(element) | Type::Bounded(_, element) => class_variable(element, own),
+        _ => false,
+    }
 }
 
 /// Splits at commas outside any `<...>`.

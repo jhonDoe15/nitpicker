@@ -295,6 +295,18 @@ fn field_values<'t>(method: Node<'t>) -> Vec<Node<'t>> {
     values
 }
 
+/// What the `super()` javac adds to a class's constructor that does not start with `this(...)` or `super(...)` throws;
+/// `None` when that constructor is not known.
+fn implicit_super_throws(context: &Context, constructor: Node, body: Node) -> Option<Vec<String>> {
+    let first = children(body).into_iter().find(|part| part.is_named() && !part.kind().ends_with("comment"));
+    let in_class = parent(constructor).and_then(parent).is_some_and(|owner| owner.kind() == "class_declaration");
+    if !in_class || first.is_some_and(|first| first.kind() == "explicit_constructor_invocation") {
+        return Some(Vec::new());
+    }
+    let called = context.resolver.resolve_implicit_super(constructor)?;
+    called.method.throws.iter().map(|thrown| matches!(thrown, Type::Class(..)).then(|| thrown.erased().name())).collect()
+}
+
 pub fn checked_exception_not_thrown(context: &Context, node: Node) {
     if !matches!(node.kind(), "method_declaration" | "constructor_declaration") {
         return;
@@ -308,7 +320,11 @@ pub fn checked_exception_not_thrown(context: &Context, node: Node) {
     if !has_modifier(node, "static") {
         trees.extend(field_values(node));
     }
-    let Some(thrown) = thrown_by(context, &trees) else { return };
+    let Some(mut thrown) = thrown_by(context, &trees) else { return };
+    if node.kind() == "constructor_declaration" {
+        let Some(implicit) = implicit_super_throws(context, node, body) else { return };
+        thrown.extend(implicit);
+    }
     let mut real = Vec::new();
     for name in thrown {
         match checked(context, &name) {
