@@ -3,6 +3,7 @@ import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
 import { type Report, type ReportedFile, reportOf } from './report-nodes.mts';
 import { isExpectInAliasedTest } from './test-blocks.mts';
+import { isTemplateLanguageText } from './strings.mts';
 import {
   assertsByExpectedError,
   isDescribeWithOptions,
@@ -46,6 +47,10 @@ const FILTERS: readonly ReportFilter[] = [
   {
     rules: runnerRule('no-standalone-expect'),
     isFalsePositive: isExpectInAliasedTest,
+  },
+  {
+    rules: ruleIs('no-template-curly-in-string'),
+    isFalsePositive: isTemplateLanguageText,
   },
 ];
 
