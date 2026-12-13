@@ -883,7 +883,7 @@ These definitions hold for every operand, so their facts hold globally. When the
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners
 of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
-square of their size over 16 unknowns, from a budget of 20,000 steps.
+square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample is searched for once per finding rather than once per condition, so its search gets ten times the steps and twice the product rounds before it ends as unknown.
 
 ### Compared with Z3
 
