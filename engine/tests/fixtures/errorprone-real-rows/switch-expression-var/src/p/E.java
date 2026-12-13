@@ -1,0 +1,2 @@
+package p;
+public enum E { UNASSIGNED, INITIALIZING, STARTED, RELOCATING }

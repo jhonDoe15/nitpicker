@@ -131,7 +131,7 @@ pub fn declared_key<'t>(context: &Context<'t>, declaration: Node<'t>) -> Option<
                 _ => None,
             }
         }
-        "formal_parameter" | "spread_parameter" => Some(SymbolKey(Key::Local(declaration.start_byte()))),
+        "formal_parameter" | "spread_parameter" | "resource" => Some(SymbolKey(Key::Local(declaration.start_byte()))),
         _ => None,
     }
 }

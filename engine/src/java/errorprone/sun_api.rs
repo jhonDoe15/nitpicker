@@ -3,7 +3,9 @@
 //! method, whose package is the package of its class.
 use super::Context;
 use super::lookup::field_of;
-use crate::engine::source::{children, parent};
+use crate::engine::source::{children, named_children, parent};
+use crate::java::types::model::Type;
+use crate::java::types::project::jdk_major;
 use tree_sitter::Node;
 
 /// The packages of the `jdk.unsupported` module (the same on JDK 21 to 27).
@@ -113,6 +115,7 @@ pub fn sun_api(context: &Context, node: Node) {
             let offset = if node.child_by_field_name("object").is_some() { dot_before(node, name) } else { name.start_byte() };
             report(context, node, offset, Some(Named::Member(call.declaring, context.text(name).to_string())));
         }
+        "lambda_expression" | "local_variable_declaration" | "enhanced_for_statement" | "resource" => made_up_types(context, node),
         "class_literal" => {
             let Some(kind) = node.named_child(0) else { return };
             let Some(Named::Class(class)) = named(context, kind) else { return };
@@ -124,4 +127,89 @@ pub fn sun_api(context: &Context, node: Node) {
 
 fn dot_before(call: Node, name: Node) -> usize {
     children(call).into_iter().filter(|part| part.kind() == "." && part.end_byte() <= name.start_byte()).last().map_or(name.start_byte(), |part| part.start_byte())
+}
+
+/// The first JDK whose javac gives the type trees it makes up for `var` and for lambda parameters without a type the
+/// position of the variable; before it they have none.
+const PLACED_FROM: u32 = 25;
+
+/// The packages and classes of the type tree javac makes up for a variable declared without a type: `var`, or a lambda
+/// parameter without one. Error Prone sees that tree like a written one.
+fn written_var<'t>(context: &Context, holder: Node<'t>) -> Option<Node<'t>> {
+    holder.child_by_field_name("type").filter(|kind| context.text(*kind) == "var")
+}
+
+fn made_up_types(context: &Context, node: Node) {
+    let written = |holder| written_var(context, holder);
+    let mut found: Vec<(Node, Option<Type>)> = Vec::new();
+    match node.kind() {
+        "lambda_expression" => {
+            let Some(parameters) = node.child_by_field_name("parameters") else { return };
+            if parameters.kind() == "identifier" {
+                found.push((parameters, context.resolver.inferred_parameter(node, 0)));
+            }
+            let listed = named_children(parameters).into_iter().filter(|part| !part.kind().ends_with("comment"));
+            for (position, parameter) in listed.enumerate() {
+                let at = if parameter.kind() == "identifier" { Some(parameter) } else { written(parameter) };
+                if let Some(at) = at {
+                    found.push((at, context.resolver.inferred_parameter(node, position)));
+                }
+            }
+        }
+        "enhanced_for_statement" => {
+            let (Some(at), Some(name), Some(body)) = (written(node), node.child_by_field_name("name"), node.child_by_field_name("body")) else { return };
+            found.push((at, local_type(context.resolver.binding(body, context.text(name)))));
+        }
+        _ => {
+            let Some(at) = written(node) else { return };
+            let declarators: Vec<Node> = if node.kind() == "resource" { vec![node] } else { crate::java::helpers::declarators(node) };
+            for declarator in declarators {
+                found.push((at, declarator.child_by_field_name("value").and_then(|value| context.resolver.type_of(value))));
+            }
+        }
+    }
+    for (at, kind) in found {
+        let mut named = Vec::new();
+        if let Some(kind) = kind {
+            parts(context, &kind, &mut named);
+        }
+        for shown in named.iter().filter(|(_, package)| PACKAGES.contains(&package.as_str())).map(|(shown, _)| shown) {
+            let message = format!("{shown} is an internal JDK API which may be removed in a future release");
+            if jdk_major() >= PLACED_FROM {
+                context.report("SunApi", at, at.start_byte(), &message);
+            } else if !context.suppressed("SunApi", at) {
+                context.report_unplaced("SunApi", &message);
+            }
+        }
+    }
+}
+
+fn local_type(binding: Option<crate::java::types::expr::Binding>) -> Option<Type> {
+    match binding {
+        Some(crate::java::types::expr::Binding::Local(kind)) => kind,
+        _ => None,
+    }
+}
+
+/// The names of javac's made-up type tree, each with the package whose module decides: each class with the classes
+/// and packages that qualify it, and the same for its type arguments, array elements and wildcard bounds. javac
+/// qualifies a class with the owners of its symbol, so the packages above a class's package belong to the class's
+/// module there.
+fn parts(context: &Context, kind: &Type, named: &mut Vec<(String, String)>) {
+    match kind {
+        Type::Class(name, arguments) => {
+            let package = package_of(context, name);
+            let pieces: Vec<&str> = name.split('.').collect();
+            for count in (1..=pieces.len()).rev() {
+                let prefix = pieces[..count].join(".");
+                let owner = if context.resolver.index.has(&prefix) { package_of(context, &prefix) } else { package.clone() };
+                named.push((prefix, owner));
+            }
+            for argument in arguments {
+                parts(context, argument, named);
+            }
+        }
+        Type::Array(element) | Type::Bounded(_, element) => parts(context, element, named),
+        _ => {}
+    }
 }
