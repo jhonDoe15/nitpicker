@@ -168,6 +168,15 @@ Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugi
   messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
   plugin's list of valid call chains.
 
+eslint-plugin-jest (https://github.com/jest-community/eslint-plugin-jest)
+Copyright (c) 2018 Jonathan Kim
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-jest-MIT.txt.
+
+  The jest rules in engine/src/typescript/rules/vitest/ are ports of the eslint-plugin-jest 29.17.0 rules
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
+  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/jest-chains.txt is the
+  plugin's list of valid call chains.
+
 Unicode Character Database
 Copyright (c) 1991-2026 Unicode, Inc.
 Licensed under the Unicode License V3; the license text is in engine/licenses/Unicode-3.0.txt.

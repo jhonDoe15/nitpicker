@@ -1,16 +1,17 @@
 //! no-conditional-expect and no-conditional-in-test.
-use super::calls::{Calls, Kind};
+use super::calls::{Calls, Dialect, Kind};
 use super::{Found, Place, test_calls_of_function};
 use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::testing_library::nodes::{accessor, is_named};
 use serde_json::Value as Json;
 
-const EXPECT_RULE: &str = "vitest/no-conditional-expect";
 const IN_TEST_RULE: &str = "vitest/no-conditional-in-test";
 pub const CONDITIONALS: [&str; 5] = ["CatchClause", "IfStatement", "SwitchStatement", "ConditionalExpression", "LogicalExpression"];
 
 /// The walk's state, as the rule keeps it between the listeners ESLint calls.
 pub struct ConditionalExpect {
+    rule: &'static str,
+    message: &'static str,
     expect_assertions: bool,
     depth: i64,
     in_test: bool,
@@ -36,9 +37,12 @@ fn number(literal: Node) -> f64 {
 }
 
 impl ConditionalExpect {
-    pub fn new(options: &[Json]) -> Self {
-        let expect_assertions = options.first().and_then(|given| given.get("expectAssertions")).and_then(Json::as_bool).unwrap_or(false);
-        ConditionalExpect { expect_assertions, depth: 0, in_test: false, in_catch: false, assertions: 0.0 }
+    /// Jest's rule has no `expectAssertions` option and a message of its own.
+    pub fn new(options: &[Json], dialect: Dialect, rule: &'static str) -> Self {
+        let jest = dialect == Dialect::Jest;
+        let expect_assertions = !jest && options.first().and_then(|given| given.get("expectAssertions")).and_then(Json::as_bool).unwrap_or(false);
+        let message = if jest { "Avoid calling `expect` conditionally`" } else { "Avoid calling `expect` inside conditional statements" };
+        ConditionalExpect { rule, message, expect_assertions, depth: 0, in_test: false, in_catch: false, assertions: 0.0 }
     }
 
     pub fn function<'v>(&mut self, node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) {
@@ -70,12 +74,11 @@ impl ConditionalExpect {
         if self.expect_assertions && self.in_test {
             self.counts_assertions(node);
         }
-        let message = "Avoid calling `expect` inside conditional statements";
         if self.in_test && kind == Some(Kind::Expect) && self.depth > 0 && self.assertions == 0.0 {
-            found.push((EXPECT_RULE, Place::Range(node.start(), node.end()), message.to_string()));
+            found.push((self.rule, Place::Range(node.start(), node.end()), self.message.to_string()));
         }
         if self.in_catch && kind == Some(Kind::Expect) {
-            found.push((EXPECT_RULE, Place::Range(node.start(), node.end()), message.to_string()));
+            found.push((self.rule, Place::Range(node.start(), node.end()), self.message.to_string()));
         }
     }
 
@@ -107,5 +110,40 @@ pub fn if_in_test<'v>(node: Node<'v>, calls: &mut Calls<'_, '_, 'v>, found: &mut
     let call = node.parent().and_then(|block| block.parent()).and_then(|function| function.parent()).filter(|call| call.is("CallExpression"));
     if call.is_some_and(|call| calls.is(call, &[Kind::Test])) {
         found.push((IN_TEST_RULE, Place::Range(node.start(), node.end()), "Remove conditional tests".to_string()));
+    }
+}
+
+/// Jest's no-conditional-in-test: any `if`, `switch`, ternary or logical expression inside a test call, and optional
+/// chaining when `allowOptionalChaining` is false.
+pub struct JestConditionalInTest {
+    rule: &'static str,
+    allow_optional_chaining: bool,
+    in_test: bool,
+}
+
+impl JestConditionalInTest {
+    pub fn new(options: &[Json], rule: &'static str) -> Self {
+        let allow_optional_chaining = options.first().and_then(|given| given.get("allowOptionalChaining")).and_then(Json::as_bool).unwrap_or(true);
+        JestConditionalInTest { rule, allow_optional_chaining, in_test: false }
+    }
+
+    pub fn call<'v>(&mut self, node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) {
+        if calls.is(node, &[Kind::Test]) {
+            self.in_test = true;
+        }
+    }
+
+    pub fn exit_call<'v>(&mut self, node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) {
+        if calls.is(node, &[Kind::Test]) {
+            self.in_test = false;
+        }
+    }
+
+    pub fn conditional(&self, node: Node, found: &mut Found) {
+        let reported = matches!(node.kind(), "IfStatement" | "SwitchStatement" | "ConditionalExpression" | "LogicalExpression")
+            || !self.allow_optional_chaining && node.is("ChainExpression");
+        if self.in_test && reported {
+            found.push((self.rule, Place::Range(node.start(), node.end()), "Avoid having conditionals in tests".to_string()));
+        }
     }
 }

@@ -2,7 +2,7 @@
 use super::super::super::support::scope::{Def, DefKind, Scopes};
 use super::super::super::support::view::Node;
 use super::super::super::testing_library::nodes::{accessor, identifier, identifier_name, is_named, string_node};
-use super::TEST_CASE_NAMES;
+use super::{Dialect, TEST_CASE_NAMES};
 
 pub enum Resolved {
     /// A variable of the file that is not an import of the test API.
@@ -84,22 +84,25 @@ fn named_parameter_of_test(definition: &Def) -> bool {
     call.and_then(|call| identifier_name(call.node("callee"))).is_some_and(|callee| TEST_CASE_NAMES.contains(&callee.as_str()))
 }
 
-/// `resolveScope(getScope(at), name)`: `None` when no scope declares the name.
-pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str) -> Option<Resolved> {
+/// `resolveScope(getScope(at), name)`: `None` when no scope declares the name. Jest's `resolveScope` skips a name with no
+/// definition (a configured global) and goes on up to the global scope; vitest's has the test context and `.extend`.
+pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) -> Option<Resolved> {
     let symbol = scopes.find_by_name(name, at)?;
     let definitions = scopes.defs(symbol);
-    let Some(definition) = definitions.last() else { return Some(Resolved::Local) };
-    if is_function(definition.node) && first_property_names(definition, name) {
+    let Some(definition) = definitions.last() else { return if dialect == Dialect::Jest { None } else { Some(Resolved::Local) } };
+    let vitest = dialect == Dialect::Vitest;
+    if vitest && is_function(definition.node) && first_property_names(definition, name) {
         return Some(Resolved::TestContext);
     }
-    if let Some(root) = extended_root(definition).filter(|root| root != name)
+    if vitest
+        && let Some(root) = extended_root(definition).filter(|root| root != name)
         && let Some((_, block)) = scopes.scope_of(symbol)
-        && let Some(Resolved::Import { source, imported, .. }) = resolve_scope(scopes, block, &root)
+        && let Some(Resolved::Import { source, imported, .. }) = resolve_scope(scopes, block, &root, dialect)
         && TEST_CASE_NAMES.contains(&imported.as_str())
     {
         return Some(Resolved::Import { source, imported, local: name.to_string() });
     }
-    if is_function(definition.node) && named_parameter_of_test(definition) {
+    if vitest && is_function(definition.node) && named_parameter_of_test(definition) {
         return Some(Resolved::TestContext);
     }
     match import_details(definition) {
@@ -108,12 +111,13 @@ pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str) -> Option<Resolved> 
     }
 }
 
-/// `resolveVitestFn` with no `vitestImports` or `globalAliases` settings.
-pub fn resolve_head(scopes: &Scopes, at: Node, name: &str) -> Option<Head> {
-    match resolve_scope(scopes, at, name) {
+/// `resolveVitestFn` with no `vitestImports` or `globalAliases` setting, and `resolveToJestFn` with no `globalPackage` or `globalAliases`
+/// setting.
+pub fn resolve_head(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) -> Option<Head> {
+    match resolve_scope(scopes, at, name, dialect) {
         Some(Resolved::Local) => None,
         Some(Resolved::TestContext) => Some(Head { kind: HeadKind::TestContext, original: None, local: name.to_string() }),
-        Some(Resolved::Import { source, imported, local }) => (source == "vitest").then_some(Head { kind: HeadKind::Import, original: Some(imported), local }),
+        Some(Resolved::Import { source, imported, local }) => (source == dialect.source()).then_some(Head { kind: HeadKind::Import, original: Some(imported), local }),
         None => Some(Head { kind: HeadKind::Global, original: None, local: name.to_string() }),
     }
 }
