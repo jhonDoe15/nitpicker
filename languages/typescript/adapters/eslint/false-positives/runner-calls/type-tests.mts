@@ -12,7 +12,13 @@ const RUNTIME_TEST_CALLS = new Set(['it', 'test', 'describe', 'suite', 'context'
 const EXPECTED_ERROR = /^\/*\s*@ts-expect-error(?<description>.*)/su;
 const MINIMUM_DESCRIPTION_LENGTH = 3;
 
+const runtimeTestFiles = new WeakMap<TypeScript.SourceFile, boolean>();
+
 function hasRuntimeTestCall(sourceFile: TypeScript.SourceFile): boolean {
+  const known = runtimeTestFiles.get(sourceFile);
+  if (known !== undefined) {
+    return known;
+  }
   let found = false;
   const visit = (node: Node): void => {
     if (found) {
@@ -25,6 +31,7 @@ function hasRuntimeTestCall(sourceFile: TypeScript.SourceFile): boolean {
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
+  runtimeTestFiles.set(sourceFile, found);
   return found;
 }
 
