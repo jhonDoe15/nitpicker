@@ -67,3 +67,11 @@ difference from that tool. The report filters live in
   `allowThrowingUnknown`, so `reject(error)` with a caught or emitted reason of type `unknown` or
   `any` is not reported; a string, a template or a value known not to be an `Error` still is.
   typescript-eslint reports `unknown` and `any` by default.
+- `@typescript-eslint/require-await` (#3793): an `async` function without `await` is not reported
+  when it sits where a function returning a Promise is expected, such as an argument typed
+  `() => Promise<T>`, a typed loader or handler property (also a method of an object literal),
+  a mock implementation of a Promise-returning API or a variable with such a type. There, dropping
+  `async` would no longer compile. A function declaration, and a callback whose expected type
+  returns no Promise, stays reported. The rule cannot see this, so nitpicker asks the compiler about
+  each such report once per run through the engine's `report-types` check; without the engine or
+  TypeScript 7 the reports stay. typescript-eslint reports all of them.
