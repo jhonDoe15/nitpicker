@@ -17,7 +17,12 @@ export type MemoryBroker = {
   readonly failure?: string;
 };
 
-type Lease = { cancelled: boolean; release: Release | undefined; granting?: Promise<void> };
+type Lease = {
+  cancelled: boolean;
+  release: Release | undefined;
+  readonly withdraw: AbortController;
+  granting?: Promise<void>;
+};
 
 export type Ledger = { readonly semaphore: Semaphore; readonly capacity: number };
 
@@ -32,6 +37,7 @@ function endLease(lease: Lease | undefined): void {
     return;
   }
   lease.cancelled = true;
+  lease.withdraw.abort();
   lease.release?.();
   lease.release = undefined;
 }
@@ -41,7 +47,18 @@ async function admit(
   ledger: Ledger,
   weight: number,
 ): Promise<void> {
-  const release = await ledger.semaphore.acquire(Math.min(weight, ledger.capacity));
+  let release: Release;
+  try {
+    release = await ledger.semaphore.acquire(
+      Math.min(weight, ledger.capacity),
+      lease.withdraw.signal,
+    );
+  } catch (error) {
+    if (lease.withdraw.signal.aborted) {
+      return;
+    }
+    throw error;
+  }
   if (lease.cancelled || socket.destroyed) {
     release();
     return;
@@ -61,7 +78,11 @@ export function leaseRequests(socket: LeaseSocket, ledger: Ledger): LeaseRequest
       return;
     }
     if (typeof megabytes === 'number') {
-      const lease: Lease = { cancelled: false, release: undefined };
+      const lease: Lease = {
+        cancelled: false,
+        release: undefined,
+        withdraw: new AbortController(),
+      };
       leases.set(id, lease);
       lease.granting = admit({ socket, id, lease }, ledger, Math.max(0, Math.floor(megabytes)));
       return;
