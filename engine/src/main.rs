@@ -79,6 +79,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-knip-glob" => typescript::knip::files::run_lines(),
         "typescript-type-replay" => cli::typescript::type_replay(rest),
         "near-duplicate-search" => near::near_duplicate_search(rest),
+        "logic-decide" => solver::cli::run(rest),
         "checkstyle-javadoc-trees" => java::checkstyle::dump(rest),
         "bytecode-dump" => java::bytecode::dump::run(rest),
         other => unreachable!("{other} is listed in cli::help but not run"),
