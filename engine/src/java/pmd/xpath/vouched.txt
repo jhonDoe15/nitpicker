@@ -131,7 +131,6 @@ node RecordDeclaration
 node RecordPattern
 node Resource
 node ResourceList
-node ResultType
 node ReturnStatement
 node StatementExpressionList
 node StringLiteral
