@@ -719,6 +719,9 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+  per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
+  settle it; `shared/logic` then asks Z3.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
