@@ -1,0 +1,231 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import type { EngineStart } from '../../../../../shared/engine/engine-run.mts';
+import type { LintPlan } from '../../typed/lint-plan.mts';
+import { TEST_CATEGORIES } from '../lint-arguments.mts';
+import { createTemporaries, javaPlan, lint, writeFiles } from '../test-support/lint-project.mts';
+import { engineLint, engineLintReason } from './engine-lint.mts';
+
+const temporaries = createTemporaries();
+const ENGINE = { NITPICKER_ENGINE: process.execPath };
+
+function fakeJdk(root: string, version: string): string {
+  const home = path.join(root, 'jdk');
+  writeFiles(home, { 'bin/javac': '', release: `JAVA_VERSION="${version}"\n` });
+  mkdirSync(path.join(home, 'jmods'));
+  return path.join(home, 'bin/javac');
+}
+
+function project(version = '21.0.5', options: Partial<LintPlan> = {}): LintPlan {
+  const root = temporaries.directory();
+  writeFiles(root, { 'src/main/java/demo/A.java': 'class A {}\n' });
+  return javaPlan(root, { javac: fakeJdk(root, version), ...options });
+}
+
+function reporting(report: unknown, seen: string[][] = []): EngineStart {
+  return (args) => {
+    seen.push([...args]);
+    const out = args[args.indexOf('--out') + 1] ?? '';
+    writeFileSync(out, JSON.stringify(report));
+    return { status: 0, stdout: '', stderr: '' };
+  };
+}
+
+function file(plan: LintPlan, name: string): string {
+  return path.join(plan.basedir, 'src/main/java/demo', name);
+}
+
+function report(plan: LintPlan): unknown {
+  return {
+    schemaVersion: 1,
+    findings: [
+      {
+        file: file(plan, 'A.java'),
+        rule: 'rawtypes',
+        line: 3,
+        column: 0,
+        message: 'found raw type: List',
+      },
+      {
+        file: file(plan, 'A.java'),
+        rule: 'deprecation',
+        line: 4,
+        column: 0,
+        message: 'old() in B has been deprecated',
+      },
+      {
+        file: file(plan, 'B.java'),
+        rule: 'unchecked',
+        line: 5,
+        column: 0,
+        message: 'unchecked cast',
+      },
+      {
+        file: file(plan, 'A.java'),
+        rule: 'dep-ann',
+        line: 6,
+        column: 0,
+        message: 'deprecated item is not annotated with @Deprecated',
+      },
+    ],
+    handBacks: [
+      { file: file(plan, 'B.java'), rules: ['unchecked'], reason: 'not-answered' },
+      { file: file(plan, 'C.java'), rules: ['deprecation'], reason: 'not-answered' },
+      { file: file(plan, 'D.java'), reason: 'unparsed' },
+    ],
+  };
+}
+
+describe('engineLint', () => {
+  afterEach(() => {
+    temporaries.remove();
+  });
+
+  it("writes javac's warning lines for the answered files and hands the rest back to javac", () => {
+    const plan = project();
+    const seen: string[][] = [];
+    const answer = engineLint(
+      plan,
+      ['A', 'B', 'C', 'D'].map((name) => file(plan, `${name}.java`)),
+      {
+        environment: ENGINE,
+        run: reporting(report(plan), seen),
+        log: () => undefined,
+      },
+    );
+
+    expect(answer).toEqual({
+      warnings: [
+        'src/main/java/demo/A.java:3: warning: [rawtypes] found raw type: List\n',
+        'src/main/java/demo/A.java:4: warning: [deprecation] old() in B has been deprecated\n',
+        'src/main/java/demo/A.java:6: warning: [dep-ann] deprecated item is not annotated with @Deprecated\n',
+      ].join(''),
+      handed: [file(plan, 'B.java'), file(plan, 'C.java'), file(plan, 'D.java')],
+    });
+    expect(seen[0]).toEqual(expect.arrayContaining(['--rules', '_JavacLint', '--release', '17']));
+  });
+
+  it('keeps to the categories of the test compile, which leaves out deprecation', () => {
+    const plan = { ...project(), lintCategories: TEST_CATEGORIES };
+    const answer = engineLint(
+      plan,
+      ['A', 'B', 'D'].map((name) => file(plan, `${name}.java`)),
+      {
+        environment: ENGINE,
+        run: reporting(report(plan)),
+        log: () => undefined,
+      },
+    );
+
+    expect(answer?.warnings).not.toContain('[deprecation]');
+    expect(answer?.handed).toEqual([file(plan, 'B.java'), file(plan, 'D.java')]);
+  });
+
+  it('leaves the whole compile to javac without an engine or when the engine fails', () => {
+    const plan = project();
+    const logged: string[] = [];
+    const failed: EngineStart = () => ({ status: 2, stdout: '', stderr: 'broken' });
+    const hooks = { log: (text: string) => logged.push(text) };
+
+    expect(
+      engineLint(plan, [file(plan, 'A.java')], {
+        ...hooks,
+        environment: { NITPICKER_ENGINE: 'off' },
+      }),
+    ).toBeUndefined();
+    expect(
+      engineLint(plan, [file(plan, 'A.java')], { ...hooks, environment: ENGINE, run: failed }),
+    ).toBeUndefined();
+    expect(
+      engineLint(plan, [file(plan, 'A.java')], {
+        ...hooks,
+        environment: ENGINE,
+        run: reporting({}),
+      }),
+    ).toBeUndefined();
+    const garbled: EngineStart = (args) => {
+      writeFileSync(args[args.indexOf('--out') + 1] ?? '', '{"findings": [');
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    expect(
+      engineLint(plan, [file(plan, 'A.java')], { ...hooks, environment: ENGINE, run: garbled }),
+    ).toBeUndefined();
+    expect(logged.join('')).toContain('broken');
+    expect(existsSync(path.join(plan.cacheDirectory, 'engine-lint'))).toBe(false);
+  });
+
+  it('does not stand in for another javac version, Lombok or an option it does not model', () => {
+    const lombok = project();
+    writeFiles(lombok.basedir, { 'lib/lombok-1.18.36.jar': '' });
+
+    expect(engineLintReason(project('17.0.9'))).toContain('javac 17');
+    expect(
+      engineLintReason({
+        ...lombok,
+        processorPath: [path.join(lombok.basedir, 'lib/lombok-1.18.36.jar')],
+      }),
+    ).toBe('Lombok runs in the lint compile');
+    const preview = project();
+    expect(
+      engineLintReason({
+        ...preview,
+        compiler: { ...preview.compiler, args: ['--enable-preview'] },
+      }),
+    ).toContain('--enable-preview');
+    expect(engineLintReason({ ...project(), javac: 'javac' })).toContain('cannot read the JDK');
+    expect(engineLintReason(project())).toBeUndefined();
+  });
+});
+
+const FIXTURES = path.resolve(
+  import.meta.dirname,
+  '../../../../../engine/tests/fixtures/javac-lint',
+);
+const BUILT =
+  findEngine(process.env) !== undefined && engineLintReason(javaPlan(FIXTURES)) === undefined;
+
+function headers(lines: readonly string[] | undefined): string[] {
+  return (lines ?? []).filter((line) => line.includes(': warning: [')).sort();
+}
+
+describe.runIf(BUILT)('the lint compile with the engine', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    temporaries.remove();
+  });
+
+  it('reports what javac alone reports, with javac only on the files the engine hands back', () => {
+    const root = temporaries.directory();
+    const sources = [
+      ...['unchecked/u', 'defaults/d'].flatMap((folder) =>
+        readdirSync(path.join(FIXTURES, folder)).map((name) => [folder, name]),
+      ),
+      ['raw/p', 'Places.java'],
+      ['raw/p', 'ClassArguments.java'],
+    ];
+    writeFiles(
+      root,
+      Object.fromEntries(
+        sources.map(([folder = '', name = '']) => [
+          `src/main/java/${path.basename(folder)}/${name}`,
+          readFileSync(path.join(FIXTURES, folder, name)),
+        ]),
+      ),
+    );
+    const plan = javaPlan(root, {
+      compiler: { release: '21', source: undefined, target: undefined, args: [] },
+    });
+    vi.stubEnv('NITPICKER_ENGINE', 'off');
+    const alone = lint(plan, undefined);
+    vi.unstubAllEnvs();
+    const answer = engineLint(plan, plan.sources, { log: () => undefined });
+    const both = lint(plan, undefined);
+
+    expect(alone.failure).toBeUndefined();
+    expect(answer?.handed.length).toBeGreaterThan(0);
+    expect(answer?.handed.length).toBeLessThan(plan.sources.length);
+    expect(headers(both.report)).toEqual(headers(alone.report));
+  });
+});

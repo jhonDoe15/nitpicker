@@ -1,5 +1,7 @@
 //! eslint-plugin-functional 10.0.1 rules the preset enables with their default options, ported (MIT): they ran as
 //! JS plugin rules in oxlint. Each reports whole nodes of the ESTree-shaped view under the plugin's own id.
+pub mod immutable;
+
 use super::Context;
 
 const NO_LET: &str = "functional/no-let";

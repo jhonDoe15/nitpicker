@@ -2,7 +2,7 @@
 //! its reports (`rules/wrapped/require-atomic-updates.mts`).
 mod filter;
 mod globals;
-mod patterns;
+pub(crate) mod patterns;
 mod references;
 
 use crate::typescript::rules::Context;

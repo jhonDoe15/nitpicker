@@ -806,6 +806,25 @@ members or properties in the type text, or in the escaping of names that start w
 (0.08%) differ in substance (index-signature symbols, the declaration node of a property assigned onto a
 function, standard library versions).
 
+### `functional/prefer-immutable-types`
+
+The engine runs eslint-plugin-functional's `prefer-immutable-types` only with the options the domain preset
+gives it (`enforcement: "ReadonlyDeep"`, `variables.ignoreInFunctions`), rating types the way is-immutable-type
+does from the compiler's answers (`src/typescript/rules/functional/immutable/`), and gives the plugin's
+`readonly` suggestion for class properties and parameter properties. A file goes back to the plugin rule when a
+type nests type arguments deeper than the plugin wrapper tells apart, when the compiler answers an error type,
+when a mapped type renames its keys, or when a mapped property is readonly in only some of the types it maps.
+
+Known differences:
+
+- is-immutable-type lowers the rating of an object that has nothing of its own to walk (only readonly index
+  signatures, say) by whatever value the type walked just before it left, often a sibling in a union whose order
+  follows type ids. Such an object can come out Mutable or ReadonlyShallow because of an unrelated type, and
+  the result changes with the declarations around it. The engine does not read that value, so it reports fewer
+  findings there (2 of 9,326 findings on this repository's own files).
+- TypeScript 6 and 7 can infer different parameter types for a callback whose context the checker has not
+  resolved yet (one parameter of 9,326 findings on this repository's own files); the engine follows TypeScript 7.
+
 ## The solver (`src/solver/`)
 
 `nitpicker/no-decided-condition` asks whether the conditions before a test already decide it. The JavaScript
@@ -1222,8 +1241,11 @@ declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `Dont
 `FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
-`DROPPED_PATTERNS` (`UUF_UNUSED_FIELD`, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD`) belong to `UnreadFields`, which
-stays: they are filtered out and count as covered when that detector is omitted. Duplicate branches, uncalled
+`DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
+`UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
+`US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
+which every omitted detector causes (#3915). That also hides a suppression that is useless for a detector that still
+runs; useless suppressions were dropped with `UselessSuppressionDetector` above. Duplicate branches, uncalled
 private methods and unused fields stay covered by the structure and PMD rules. The engine's own rows of
 `SE_BAD_FIELD` and `SE_NO_SERIALVERSIONID` are kept. The micro-performance checks
 (`SIC_INNER_SHOULD_BE_STATIC`, `HSC_HUGE_SHARED_STRING_CONSTANT`) are kept and are to be ported.
@@ -1913,9 +1935,8 @@ detectors report. Both run on the engine in real runs; `ConstantPasswordDetector
 `IntuitiveHardcodePasswordDetector` and `HardcodePasswordInMapDetector` are left out of SpotBugs (#2961).
 `PotentialValueTracker` declares these and the DES and weak-digest patterns but reported no row of its own on
 commons-lang, mybatis-3, jackson-databind or 163 lab fixtures; it is a silent pass now (#3086).
-`HardcodedPasswordEqualsDetector`, `JschPasswordDetector`, `GoogleApiKeyDetector` and the two Kotlin detectors still
-run: they report `HARD_CODE_PASSWORD` on shapes the engine does not (a constant compared with a value named like a
-password, a constant JSch passphrase as bytes; #3918). Measured
+`HardcodedPasswordEqualsDetector` and `JschPasswordDetector` are left out too (#3918). `GoogleApiKeyDetector` and
+the two Kotlin detectors still run: no lab made them report. Measured
 (`tests/fixtures/spotbugs/secrets_*`):
 
 - Each class is followed method by method: the static initializer, then the constructors and methods in source
@@ -1936,8 +1957,17 @@ password, a constant JSch passphrase as bytes; #3918). Measured
 - `HARD_CODE_PASSWORD` at priority 2 on the calling method for a constant handed to a method named `password` or
   `pwd` with one `String` parameter, or one whose name starts with `set` and holds one of them; to `put`, `putIfAbsent` or
   `setProperty` returning `Object` with a constant key holding `password` or `pwd`; and as the passphrase of
-  `JSch.addIdentity(String, String)`. A constant here also follows the taint table's one-source JDK methods and
+  `JSch.addIdentity`: the last argument of an overload with two or more parameters, a `String` constant or, for
+  `byte[]`, `getBytes()` of a constant (also through a local). A constant here also follows the taint table's one-source JDK methods and
   methods of the file that return a constant or their argument.
+- `HARD_CODE_PASSWORD` at priority 2, once per line and method, for `String.equals(Object)` between a non-empty
+  constant (folded, so `"x" + 1` counts) and a local or parameter whose name holds `password` or `pwd` in any case,
+  or a value made from one: an array element, a cast, a JDK call or constructor whose taint table row
+  (`jdk-taint.tsv`) takes its result from that receiver or argument (`trim()`, `String.valueOf(Object)`,
+  `new String(String)`; not `Map.get(key)`, `valueOf(int)`, `Objects.toString` or `strip()`), and for release 8 and
+  older a string `+` with a non-primitive side. Fields and empty strings report nothing. SpotBugs also follows
+  `String.valueOf(char[])`, `Collections.singletonList` and `singletonMap`, methods of the file that return their
+  argument and `getBytes().toString()`; the engine does not yet (#3941).
 - Not measured: fields of other files, sinks of libraries beyond the stubs in `secrets_libraries`.
 
 ### Useless conditions
@@ -2099,6 +2129,8 @@ What was measured (fixtures `tests/fixtures/spotbugs/stmt_*`):
 - `PREDICTABLE_RANDOM`: `new Random(...)`, `ThreadLocalRandom.current()`, `Math.random()`, also inside lambdas, and
   every constructor of a class that extends `java.util.Random` (at `super(...)`, or at the constructor or class
   line when the call is implicit).
+- `PREDICTABLE_RANDOM_SCALA`: `new scala.util.Random(...)` and the `next*` methods of the `scala.util.Random`
+  object (`scala.util.Random$`), also in classes that extend it; the message names the Scala generator.
 - `VO_VOLATILE_INCREMENT`: `++`, `--`, `+= 1`, `-= 1` (only `+= 1` for `long`) and `f = f + 1` on a volatile
   `int` or `long` instance field, when the value is not used.
 - `WMI_WRONG_MAP_ITERATOR`: a `get(key)` on the map whose `keySet()` produced the key (enhanced `for`, an
@@ -2171,8 +2203,10 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
   `package$`, so those two rows have no fixture.
 - `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
-  still runs: on commons-lang the engine reports two `PATH_TRAVERSAL_IN` rows at priority 2 that FindSecBugs gives
-  priority 3 (`RuntimeEnvironment`, a path built from a parameter whose callers hand it a constant; #3911).
+  is left out too (#3911). For class files of release 8 or older, javac builds a `+` of strings with a
+  `StringBuilder`, and FindSecBugs then merges the taint of both sides (a constant and a parameter give priority 3,
+  hidden); from release 9 the concatenation is `invokedynamic` and unknown (priority 2). The engine takes the
+  release from `--release` or `--source` (`tests/fixtures/spotbugs/taint_release8`).
   `SqlInjectionDetector` still runs for its patterns that are not on the engine (Hibernate, JDO, Turbine, Vert.x,
   Slick, Anorm and the generic `SQL_INJECTION`; #3912).
 
@@ -2269,8 +2303,9 @@ Crypto patterns of FindSecBugs detectors that look at one call, constructor or c
 `tests/fixtures/spotbugs/crypto_*`. FindSecBugs 1.14.0 is LGPL: what follows was measured on labs, its code and
 configuration were not read. The twelve detectors of the crypto patterns are left out of SpotBugs
 (`-omitVisitors` names plugin detectors when `-pluginList` comes first) and their patterns come from the engine
-(#2959); `EsapiEncryptorDetector` is left out too (#3917). `PredictableRandomDetector`
-still runs: its `PREDICTABLE_RANDOM_SCALA` is not on the engine (#3913).
+(#2959); `EsapiEncryptorDetector` and `PredictableRandomDetector` are left out too (#3917, #3913).
+`SSRFDetector` still runs: its `SCALA_PLAY_SSRF` gave no row on any lab (stubs, Play WS 2.5 and 2.8, the standalone
+client, Scala class attributes), so the engine has nothing measured to match.
 
 - WEAK_MESSAGE_DIGEST_MD5 (priority 1) and WEAK_MESSAGE_DIGEST_SHA1 (priority 2): `MessageDigest.getInstance` and
   Commons Codec `DigestUtils.getDigest(String)` of a name that is `MD2`, `MD4`, `MD5` or `SHA`, `SHA1`, `SHA-1` in
@@ -2817,6 +2852,11 @@ that does not start with `this(...)`. A load or store gets the line of the last 
 statement, else of the statement's start (a field initializer: the field's name; `this(...)`, an enum constant and
 a `switch` written as a statement each start a statement of their own).
 
+- PA_PUBLIC_ARRAY_ATTRIBUTE, priority 2, level `note`: a public field (final or static too) of a top-level class,
+  interface or record (not an enum or annotation) whose element of a non-primitive array type is stored into by a
+  method of that class, also through a cast or a local holding the field. A field gets one PA row: the first store
+  of the field or of an element decides between this pattern and PA_PUBLIC_PRIMITIVE_ATTRIBUTE.
+  PA_PUBLIC_MUTABLE_OBJECT_ATTRIBUTE is always priority 3 and hidden.
 - PA_PUBLIC_PRIMITIVE_ATTRIBUTE, priority 2, level `note`: a public non-final field (any type, static too) of a
   top-level class that is not an enum, interface or annotation, stored into by a method of that class: a lambda
   counts; a constructor, the static initializer, a method named `init` or `initialize`, and nested, local or
@@ -2857,9 +2897,8 @@ difference is the line of `PotentialCreators.propertiesBased`: SpotBugs visits `
 `POJOPropertiesCollector`, the visiting order model puts both off and visits them the other way round.
 A `@SuppressFBWarnings` on a method also covers these patterns for the fields of its class and of the classes
 nested in it; #2493 lists the suppression cases the engine does not match yet.
-`FindPublicAttributes` (`PA_PUBLIC_ARRAY_ATTRIBUTE` shows at priority 2, #3914) and `UnreadFields` still run in
-SpotBugs for their other patterns; `MutableStaticFields` is
-omitted from SpotBugs.
+`UnreadFields` still runs in SpotBugs for its other patterns; `FindPublicAttributes` (#3914) and
+`MutableStaticFields` are omitted from SpotBugs.
 
 ### Boolean reference comparisons
 
