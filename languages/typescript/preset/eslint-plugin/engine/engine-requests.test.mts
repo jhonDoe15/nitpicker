@@ -4,7 +4,7 @@ import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility-engine.mts';
 import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
-import * as jest from '../../eslint-config/runner/jest-engine.mts';
+import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import {
   ENGINE_CORE_RULES,

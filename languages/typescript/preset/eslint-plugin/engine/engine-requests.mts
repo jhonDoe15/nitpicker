@@ -20,7 +20,7 @@ export {
   ENGINE_JEST_RULES,
   jestRulesOnEngine,
   jestSettings,
-} from '../../eslint-config/runner/jest-engine.mts';
+} from '../../eslint-config/test-runner-engine/jest-engine.mts';
 export {
   ENGINE_VITEST_RULES,
   vitestRulesOnEngine,
