@@ -20,8 +20,10 @@ if (Math.random() < 0.05) report();
 const pick = items[Math.floor(Math.random() * items.length)];
 const style = { width: \`\${Math.random() * 100}%\` };
 const shown = Math.random().toFixed(2);
+items.sort(() => Math.random() - 0.5);
+const wait = Math.random() > 0.5 ? 100 : 200;
 `;
-    expect(keptNeedles('src/retry.ts', source, RULE, reportsOf(5))).toStrictEqual([]);
+    expect(keptNeedles('src/retry.ts', source, RULE, reportsOf(7))).toStrictEqual([]);
   });
 
   it('keeps values that become ids, tokens or keys', () => {
@@ -30,8 +32,15 @@ const requestId = \`req-\${Math.random()}\`;
 session.token = Math.floor(Math.random() * 1e9);
 function makeKey() { return Math.random(); }
 const nonce = () => Math.random() * 1e6;
+const userId = Math.floor(Math.random() * 1e9) | 0;
+const token = String(Math.random());
+const salt = ready ? Math.random() : 0;
+counter.sessionId += Math.random();
+const keys = [Math.random()];
+const tokens = Array.from({ length: 3 }, () => Math.random());
+class Account { get uid() { return Math.random(); } }
 `;
-    expect(keptNeedles('src/ids.ts', source, RULE, reportsOf(5))).toHaveLength(5);
+    expect(keptNeedles('src/ids.ts', source, RULE, reportsOf(12))).toHaveLength(12);
   });
 
   it('keeps the domain ban, which has its own message', () => {
