@@ -35,8 +35,14 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
             }
             // javac tests `isSubtype(receiver, inferredTarget)` with type arguments, so a parameter that fixes an argument
             // exactly (or with a wildcard bound) can make the receiver an unrelated type even though the classes match.
+            if captured_target(context, node) {
+                return;
+            }
             if let Some(written) = written_arguments(context, node) {
                 if !arguments_fit(context, &Type::Class(owner.clone(), arguments.clone()), &target, &target_arguments, &written) {
+                    return;
+                }
+                if written.contains(&Written::ExactWildcard) && !wildcards_where_written(context, receiver, &written) {
                     return;
                 }
             }
@@ -57,7 +63,11 @@ pub fn unnecessary_method_reference(context: &Context, node: Node) {
         let same = |other: &crate::java::types::model::Method| other.name == method.name && other.parameters == method.parameters;
         let abstract_here = target_info.methods.iter().any(|member| member.is_abstract);
         direct = if owner.name == target {
-            target_info.methods.iter().any(|member| member.is_abstract && same(member))
+            // Error Prone asks whether the method overrides a member of the target type, and javac counts a method as
+            // overriding itself; that lookup stops only when the target is the type its class declares, which a
+            // generic class never is: then any abstract member of the target class will do.
+            let generic = !method.is_static && !target_info.type_parameters.is_empty() && abstract_here;
+            generic || target_info.methods.iter().any(|member| member.is_abstract && same(member))
         } else {
             !method.is_static && abstract_here && target_info.methods.iter().any(|member| !member.is_static && same(member))
         };
@@ -89,6 +99,8 @@ enum Written {
     Extends,
     Super,
     Exact,
+    /// Written exactly with a wildcard inside (`Iterator<? extends U>`): only an argument with a wildcard there fits.
+    ExactWildcard,
 }
 
 /// How each top-level type argument of the formal parameter that takes `node` is written, when `node` is a call argument.
@@ -130,12 +142,134 @@ fn written_arguments(context: &Context, node: Node) -> Option<Vec<Written>> {
                     Written::Extends
                 } else if argument.starts_with("? super ") {
                     Written::Super
+                } else if argument.contains('?') {
+                    Written::ExactWildcard
                 } else {
                     Written::Exact
                 }
             })
             .collect(),
     )
+}
+
+/// Whether `node` is an argument of a call on a value whose type has a wildcard argument, to a parameter whose type
+/// names a type variable of that value's class: javac captures the wildcard, so the target type holds a fresh type.
+fn captured_target(context: &Context, node: Node) -> bool {
+    let mut at = node;
+    let Some(mut list) = at.up() else { return false };
+    while list.kind() == "parenthesized_expression" {
+        at = list;
+        let Some(up) = at.up() else { return false };
+        list = up;
+    }
+    let Some(call) = list.up().filter(|call| list.kind() == "argument_list" && call.kind() == "method_invocation") else { return false };
+    let Some(object) = call.child_by_field_name("object") else { return false };
+    let Some(declared) = declared_with_wildcard(context, object) else { return false };
+    let Some(resolved) = context.resolver.resolve_call(call) else { return false };
+    let Some(position) = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == at.id()) else {
+        return false;
+    };
+    let generic = &resolved.method.generic_parameters;
+    let Some(formal) = generic.get(position.min(generic.len().saturating_sub(1))) else { return false };
+    if !class_variable(formal, &resolved.method.type_parameters) {
+        return false;
+    }
+    captured_variables(context, declared, &resolved.declaring).is_none_or(|captured| captured.iter().any(|name| mentions(formal, name)))
+}
+
+/// The type variables of `declaring` that a wildcard argument of the receiver's declared type stands for; `None` when
+/// the receiver's class is not the declaring class.
+fn captured_variables(context: &Context, declared: Node, declaring: &str) -> Option<Vec<String>> {
+    let Some(Type::Class(name, _)) = context.resolver.type_node(declared) else { return None };
+    let info = context.resolver.index.get(&name).filter(|_| name == declaring)?;
+    let arguments: Vec<Node> = named_children(declared).into_iter().filter(|part| part.kind() == "type_arguments").flat_map(named_children).collect();
+    if info.type_parameters.len() != arguments.len() {
+        return None;
+    }
+    let captured = info.type_parameters.iter().zip(&arguments).filter(|(_, argument)| argument.kind() == "wildcard");
+    Some(captured.map(|((name, _), _)| name.clone()).collect())
+}
+
+fn mentions(kind: &Type, name: &str) -> bool {
+    match kind {
+        Type::Variable(own) => own == name,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, name)),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
+        _ => false,
+    }
+}
+
+/// The declared type of the variable `object` names, when it is declared in this file with a wildcard type argument.
+fn declared_with_wildcard<'t>(context: &Context<'t>, object: Node<'t>) -> Option<Node<'t>> {
+    let name = match object.kind() {
+        "identifier" => object,
+        "field_access" if object.child_by_field_name("object").is_some_and(|this| this.kind() == "this") => {
+            let Some(field) = object.child_by_field_name("field") else { return None };
+            field
+        }
+        _ => return None,
+    };
+    let text = context.text(name);
+    let mut scope = object;
+    while let Some(up) = scope.up() {
+        scope = up;
+        let declarations = named_children(scope).into_iter().chain(match scope.kind() {
+            "method_declaration" | "constructor_declaration" | "lambda_expression" => {
+                scope.child_by_field_name("parameters").map(named_children).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        });
+        for declaration in declarations {
+            let holds = match declaration.kind() {
+                "field_declaration" | "local_variable_declaration" => {
+                    crate::java::helpers::declarators(declaration).into_iter().any(|declarator| {
+                        declarator.child_by_field_name("name").is_some_and(|named| context.text(named) == text)
+                    })
+                }
+                "formal_parameter" => declaration.child_by_field_name("name").is_some_and(|named| context.text(named) == text),
+                _ => false,
+            };
+            if holds {
+                let kind = declaration.child_by_field_name("type")?;
+                let wildcard = kind.kind() == "generic_type"
+                    && named_children(kind)
+                        .into_iter()
+                        .filter(|part| part.kind() == "type_arguments")
+                        .flat_map(named_children)
+                        .any(|argument| argument.kind() == "wildcard");
+                return wildcard.then_some(kind);
+            }
+        }
+        if object.kind() == "field_access" && matches!(scope.kind(), "class_body" | "enum_body" | "interface_body" | "record_body") {
+            return None;
+        }
+    }
+    None
+}
+
+fn class_variable(kind: &Type, own: &[String]) -> bool {
+    match kind {
+        Type::Variable(name) => !own.contains(name),
+        Type::Class(_, arguments) => arguments.iter().any(|argument| class_variable(argument, own)),
+        Type::Array(element) | Type::Bounded(_, element) => class_variable(element, own),
+        _ => false,
+    }
+}
+
+/// Whether the receiver's own type has a wildcard inside each type argument the parameter writes with one.
+fn wildcards_where_written(context: &Context, receiver: Node, written: &[Written]) -> bool {
+    let Some(Type::Class(_, arguments)) = context.resolver.wildcards().type_of(receiver) else { return true };
+    arguments.len() != written.len()
+        || written.iter().zip(&arguments).all(|(how, argument)| *how != Written::ExactWildcard || has_wildcard(argument))
+}
+
+fn has_wildcard(kind: &Type) -> bool {
+    match kind {
+        Type::Wildcard | Type::Bounded(..) => true,
+        Type::Class(_, arguments) => arguments.iter().any(has_wildcard),
+        Type::Array(element) => has_wildcard(element),
+        _ => false,
+    }
 }
 
 /// Splits at commas outside any `<...>`.
@@ -169,7 +303,7 @@ fn arguments_fit(context: &Context, receiver: &Type, target: &str, target_args: 
             return true;
         }
         match how {
-            Written::Exact => have == want,
+            Written::Exact | Written::ExactWildcard => have == want,
             Written::Extends => index.is_subtype(have, want),
             Written::Super => index.is_subtype(want, have),
             Written::Any => true,

@@ -68,7 +68,7 @@ fn call(context: &Context, node: Node) {
     let Some(name) = node.child_by_field_name("name").map(|name| context.text(name)) else { return };
     let Some(resolved) = context.resolver.resolve_call(node) else { return };
     let method = &resolved.method;
-    if method.returns == VOID || method.returns.name() == "java.lang.Void" {
+    if method.returns == VOID || method.returns.name() == "java.lang.Void" || context.resolver.type_of(node).is_some_and(|kind| kind.name() == "java.lang.Void") {
         return;
     }
     let index = context.resolver.index;
