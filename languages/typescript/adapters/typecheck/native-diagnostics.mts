@@ -18,6 +18,8 @@ import {
   configFailure,
   isNonFatalConfigCode,
   openedProjects,
+  withoutConfigLocation,
+  withoutRootConfigLocation,
 } from './native-api.mts';
 import { appendAll } from '../../../../shared/lists/lists.mts';
 
@@ -189,23 +191,7 @@ async function collectedDiagnostics(
   return { hasRootFiles: project.rootFiles.length > 0, configErrors, diagnostics, files };
 }
 
-function withoutRootConfigLocation(
-  diagnostic: NativeDiagnostic,
-  configPath: string,
-): NativeDiagnostic {
-  return diagnostic.fileName !== undefined &&
-    path.resolve(diagnostic.fileName) === path.resolve(configPath)
-    ? { ...diagnostic, fileName: undefined, pos: -1, end: -1 }
-    : diagnostic;
-}
-
-function withoutConfigLocation(diagnostic: NativeDiagnostic): NativeDiagnostic {
-  return diagnostic.fileName?.endsWith('.json') === true
-    ? { ...diagnostic, fileName: undefined, pos: -1, end: -1 }
-    : diagnostic;
-}
-
-function settledDiagnostics(
+export function settledDiagnostics(
   ts: typeof TypeScript,
   { hasRootFiles, configErrors, diagnostics, files }: Collected,
 ): NativeOutcome {
