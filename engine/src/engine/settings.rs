@@ -37,6 +37,7 @@ pub const SETTINGS: &[Setting] = &[
     setting("--spotbugs-context-roots", "NP_SB_CONTEXT_ROOTS", Some("<paths>"), "source folders SpotBugs reads as aux classes but does not check"),
     setting("--spotbugs-audit-classes", "NP_SB_AUDIT_CLASSES", Some("<paths>"), "as --errorprone-audit-classes, for SpotBugs"),
     setting("--spotbugs-low-priority", "NP_SB_LOW", None, "report SpotBugs patterns at low priority too"),
+    setting("--spotbugs-exact", "", None, "report what SpotBugs reports, without the engine's false-positive hardening (parity checks)"),
     setting("--deeply-nested-max-depth", "NP_DEEPLY_NESTED_MAX_DEPTH", Some("<n>"), "Error Prone DeeplyNested's maxDepth"),
 ];
 

@@ -110,6 +110,15 @@ fn declares_equals(context: &Context, class: &str) -> bool {
     })
 }
 
+/// A class outside the JDK, or any type of the run's sources, that declares no `equals` and has no known subtype
+/// declaring one: `Objects.equals` would compare identities too, so `==` says what the code means. A JDK type stays
+/// reported, since a JDK subtype the index has not read may compare by value (`Number`, `CharSequence`).
+fn identity_only(context: &Context, class: &str) -> bool {
+    let index = context.resolver.index;
+    let jdk = ["java.", "javax.", "jdk.", "sun."].iter().any(|prefix| class.starts_with(prefix));
+    (index.from_source(class) || !jdk) && !index.overridden_in_sources(class, "equals", 1)
+}
+
 fn reference_equality_is_value_equality(context: &Context, class: &str, depth: usize) -> bool {
     let index = context.resolver.index;
     if depth > 1000 {
@@ -125,7 +134,7 @@ fn reference_equality_is_value_equality(context: &Context, class: &str, depth: u
         return false;
     }
     let Some(info) = index.get(class) else { return false };
-    if info.flags & flag::FINAL != 0 {
+    if info.flags & flag::FINAL != 0 || identity_only(context, class) {
         return true;
     }
     info.permitted.as_ref().is_some_and(|permitted| permitted.iter().all(|sub| reference_equality_is_value_equality(context, sub, depth + 1)))

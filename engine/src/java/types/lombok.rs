@@ -14,6 +14,7 @@ struct Asked {
     setter: Option<Option<u16>>,
     data: bool,
     value: bool,
+    equals: bool,
     naming: Option<Naming>,
 }
 
@@ -154,6 +155,7 @@ impl Resolver<'_> {
                 _ if self.lombok_name(name, "Setter") => asked.setter = Some(level(arguments)),
                 _ if self.lombok_name(name, "Data") => asked.data = true,
                 _ if self.lombok_name(name, "Value") => asked.value = true,
+                _ if self.lombok_name(name, "EqualsAndHashCode") => asked.equals = true,
                 _ if self.lombok_name(name, "Accessors") => asked.naming = Some(naming(arguments)),
                 _ => {}
             }
@@ -231,6 +233,13 @@ impl Resolver<'_> {
                     info.methods.push(method);
                 }
             }
+        }
+        let declared = |name: &str, count: usize| info.methods.iter().any(|known| !known.is_static && known.name == name && known.parameters.len() == count);
+        if (class.data || class.value || class.equals) && !declared("equals", 1) && !declared("hashCode", 0) {
+            let object = Type::class(super::model::OBJECT);
+            let boolean = Type::Primitive("boolean");
+            info.methods.push(accessor("equals", vec![object], boolean.clone(), boolean, 1));
+            info.methods.push(accessor("hashCode", Vec::new(), Type::Primitive("int"), Type::Primitive("int"), 1));
         }
         let own = Type::class(&info.name);
         info.setter_like |= info.methods.iter().any(|method| !method.is_static && super::model::setter_name(&method.name) && method.returns != own);

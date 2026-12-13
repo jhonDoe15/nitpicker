@@ -212,10 +212,42 @@ pub fn system_out(context: &Context, node: Node) {
 const DATE: &str = "java.util.Date";
 const DATE_MESSAGE: &str = "Date has a bad API that leads to bugs; prefer java.time.Instant or LocalDate.";
 
+/// The value is an argument for a JDK parameter declared as `java.util.Date`, so `java.time` cannot take its place.
+/// A method of the project's own takes `java.time` once its signature changes.
+fn date_parameter(context: &Context, node: Node) -> bool {
+    let Some(list) = parent(node).filter(|list| list.kind() == "argument_list") else { return false };
+    let Some(call) = parent(list) else { return false };
+    let place = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == node.id());
+    let Some((resolved, _)) = place.and(context.resolver.call_formals(call)) else { return false };
+    if !jdk_owned(&resolved.declaring) {
+        return false;
+    }
+    let parameters = &resolved.method.parameters;
+    let formal = place.and_then(|place| parameters.get(place.min(parameters.len().saturating_sub(1))));
+    match formal {
+        Some(Type::Array(element)) if resolved.method.varargs && place.is_some_and(|place| place + 1 >= parameters.len()) => element.name() == DATE,
+        Some(formal) => formal.name() == DATE,
+        None => false,
+    }
+}
+
+/// A `Date` that a JDK method returns, as `calendar.getTime()` or `certificate.getNotAfter()`: the caller did not
+/// choose the type.
+fn jdk_date(context: &Context, node: Node) -> bool {
+    let Some(object) = node.child_by_field_name("object").filter(|object| object.kind() == "method_invocation") else { return false };
+    context.resolver.resolve_call(object).is_some_and(|call| {
+        call.method.returns.name() == DATE && call.declaring != DATE && jdk_owned(&call.declaring)
+    })
+}
+
+fn jdk_owned(declaring: &str) -> bool {
+    declaring.starts_with("java.") || declaring.starts_with("javax.")
+}
+
 pub fn java_util_date(context: &Context, node: Node) {
     match node.kind() {
         "object_creation_expression" => {
-            if created_class(context, node).is_some_and(|name| name == DATE) {
+            if created_class(context, node).is_some_and(|name| name == DATE) && !date_parameter(context, node) {
                 let at = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |new| new.start_byte());
                 context.report("JavaUtilDate", node, at, DATE_MESSAGE);
             }
@@ -224,7 +256,7 @@ pub fn java_util_date(context: &Context, node: Node) {
             let Some(call) = context.resolver.resolve_call(node) else { return };
             let qualified = node.child_by_field_name("object").is_some_and(|object| object.kind() != "super");
             let receiver = if qualified { call.receiver.name() } else { call.declaring.clone() };
-            if receiver != DATE {
+            if receiver != DATE || jdk_date(context, node) {
                 return;
             }
             let method = &call.method;
