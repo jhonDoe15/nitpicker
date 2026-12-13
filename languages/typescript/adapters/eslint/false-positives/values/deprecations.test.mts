@@ -51,6 +51,12 @@ describe('no-deprecated inside deprecated declarations', () => {
     expect(keptNeedles('src/find.ts', SOURCE, RULE, reports, root)).toHaveLength(1);
   });
 
+  it('keeps references in a default value of a deprecated parameter', () => {
+    const source = 'export function run(/** @deprecated */ first = oldValue()) { return first; }\n';
+    const reports = [{ needle: 'oldValue' }];
+    expect(keptNeedles('src/run.ts', source, RULE, reports, root)).toHaveLength(1);
+  });
+
   it('fills in the names that {@link} tags left empty in the message', () => {
     const text = '`Paths` is deprecated. Use  and  instead.';
     const [message] = reviewed(

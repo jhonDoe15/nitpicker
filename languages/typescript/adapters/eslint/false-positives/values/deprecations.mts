@@ -20,7 +20,9 @@ function deprecatedTag(node: Node): TypeScript.JSDocTag | undefined {
 }
 
 export function isInsideDeprecatedDeclaration(report: Report): boolean {
-  return ancestorsOf(report.node).some((ancestor) => deprecatedTag(ancestor) !== undefined);
+  return ancestorsOf(report.node).some(
+    (ancestor) => !ts.isParameter(ancestor) && deprecatedTag(ancestor) !== undefined,
+  );
 }
 
 function declaredName(node: Node): string | undefined {
@@ -58,14 +60,22 @@ function deprecationIn(sourceFile: TypeScript.SourceFile, name: string): string 
   return found;
 }
 
+const parsedFiles = new Map<string, TypeScript.SourceFile>();
+
 function parsed(file: string): TypeScript.SourceFile {
-  return ts.createSourceFile(
+  const known = parsedFiles.get(file);
+  if (known !== undefined) {
+    return known;
+  }
+  const sourceFile = ts.createSourceFile(
     file,
     readFileSync(file, 'utf8'),
     ts.ScriptTarget.Latest,
     true,
     scriptKind(file),
   );
+  parsedFiles.set(file, sourceFile);
+  return sourceFile;
 }
 
 function rendered(tagText: string): string {

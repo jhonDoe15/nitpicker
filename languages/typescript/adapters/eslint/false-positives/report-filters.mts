@@ -78,6 +78,18 @@ const FILTERS: readonly ReportFilter[] = [
 
 const DEPRECATED = '@typescript-eslint/no-deprecated';
 
+function locatedReport(
+  message: Record<string, unknown>,
+  sourceFile: TypeScript.SourceFile,
+  file: ReportedFile,
+): Report | undefined {
+  try {
+    return reportOf(message, sourceFile, file);
+  } catch {
+    return undefined;
+  }
+}
+
 function repaired(message: unknown, report: Report | undefined): unknown {
   const text = report?.ruleId === DEPRECATED ? repairedDeprecationMessage(report) : undefined;
   return text === undefined || !isFieldRecord(message) ? message : { ...message, message: text };
@@ -99,7 +111,7 @@ export function withoutKnownFalsePositives(
     if (filters.length === 0 && ruleId !== DEPRECATED) {
       return [message];
     }
-    const report = reportOf(message, sourceFile, file);
+    const report = locatedReport(message, sourceFile, file);
     const dropped =
       report !== undefined && filters.some((filter) => filter.isFalsePositive(report, isTestFile));
     return dropped ? [] : [repaired(message, report)];
