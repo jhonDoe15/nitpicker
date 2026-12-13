@@ -27,7 +27,8 @@ difference from that tool. The report filters live in
 - `no-standalone-expect` of every test runner (#3818): an `expect` is not reported when its function
   is the callback of a project's own test function. That is a `test` or `it` imported from a module
   other than the runner, a name a relative module exports as `<runner test>.extend(...)`, a local
-  alias such as `const itIfDocker = hasDocker ? it : it.skip` or `const local = it.extend({...})`,
+  alias in scope such as `const itIfDocker = hasDocker ? it : it.skip` or
+  `const local = it.extend({...})`,
   or a call `it.<name>(...)` and `test.<name>(...)` outside `describe`. The runner plugins only know
   `it`, `test` and the names in `additionalTestBlockFunctions`.
 - `no-template-curly-in-string` (#3809): off in test files, where such strings are the input of a
@@ -35,11 +36,13 @@ difference from that tool. The report filters live in
   placeholders all use double braces (`${{ secrets.TOKEN }}`, the GitHub Actions and Nunjucks
   syntax). ESLint reports every such string.
 - The `Math.random` entry of `no-restricted-properties` outside `domain/` (#3887) reports a call
-  only when its value becomes an id, token or key: it is shaped with `toString`, `slice`,
-  `substring`, `substr`, `padStart` or `padEnd`, or it is stored in, or returned from, a name with a
-  word such as `id`, `token`, `key`, `nonce`, `secret`, `salt`, `password`, `code` or `hash`.
-  Retry jitter, sampling (`Math.random() < 0.05`), picking an array element and display values are
-  not reported. ESLint's `no-restricted-properties` bans the property wherever it is used. The
+  only when its value may become an id, token or key: it is shaped with `String`, `toString`,
+  `slice`, `substring`, `substr`, `padStart` or `padEnd`, stored in, returned from or passed to a
+  name with a word such as `id`, `token`, `key`, `nonce`, `secret`, `salt`, `password`, `code` or
+  `hash` (plurals too), or used in a place nitpicker does not follow. Retry jitter, sampling
+  (`Math.random() < 0.05`), shuffling, picking an array element, display values and arguments of
+  other calls (`sleep(Math.random() * 200)`) are not reported. ESLint's `no-restricted-properties`
+  bans the property wherever it is used. The
   `domain/` ban, which keeps all randomness out of domain code, is unchanged.
 - `@typescript-eslint/ban-ts-comment` (#3828): a `@ts-expect-error` with a description of at least
   three characters is allowed in type test files, which are `*.test-d.*` and `*.spec-d.*` files and
@@ -72,7 +75,10 @@ difference from that tool. The report filters live in
   `() => Promise<T>`, a typed loader or handler property (also a method of an object literal),
   a mock implementation of a Promise-returning API or a variable with such a type. There, dropping
   `async` would no longer compile. A function declaration, and a callback whose expected type
-  returns no Promise, stays reported. The rule cannot see this, so nitpicker asks the compiler about
+  returns no Promise, stays reported. For a call argument the parameter's declared type decides, so
+  a generic slot such as `run<T>(make: () => T)`, `useCallback` or `map` keeps the report. A
+  solution-style root `tsconfig.json` (no files, only references) is not followed, so there the
+  reports stay. The rule cannot see this, so nitpicker asks the compiler about
   each such report once per run through the engine's `report-types` check; without the engine or
   TypeScript 7 the reports stay. typescript-eslint reports all of them.
 - `valid-title` of every test runner (#3875): "Title must be a string" is not reported for a title
