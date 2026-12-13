@@ -51,7 +51,15 @@ const loopBans = [
     message: 'for...of is the only loop; iterate the items with for...of.',
   },
   {
-    selector: "CallExpression[callee.property.name='forEach']",
+    selector:
+      "CallExpression[callee.property.name='forEach']:not([callee.object.callee.property.name=" +
+      '/^(findJSXElements|findJSXElementsByModuleName|findVariableDeclarators|closest|closestScope)$/], ' +
+      "[callee.object.callee.property.name='find'][callee.object.arguments.0.type='MemberExpression'], " +
+      "[callee.object.callee.name='j'], [callee.object.callee.property.name='filter']" +
+      '[callee.object.callee.object.callee.property.name=' +
+      '/^(findJSXElements|findJSXElementsByModuleName|findVariableDeclarators|closest|closestScope)$/], ' +
+      "[callee.object.callee.property.name='filter'][callee.object.callee.object.callee.property.name='find']" +
+      "[callee.object.callee.object.arguments.0.type='MemberExpression'])",
     message: 'Use a for...of loop instead of forEach.',
   },
 ];

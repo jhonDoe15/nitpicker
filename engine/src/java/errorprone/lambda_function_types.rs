@@ -53,6 +53,8 @@ enum Argument {
     Known(Type),
     /// A wildcard, with its upper bound when it has one.
     Wildcard(Option<Type>),
+    /// A type with a type-use annotation, which `Type#toString` prints, so no mapping matches it.
+    Annotated(Box<Argument>),
     Other,
 }
 
@@ -68,9 +70,13 @@ fn argument(context: &Context, node: Node) -> Argument {
         let bound = named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("comment")).and_then(|part| context.resolver.type_node(part));
         return Argument::Wildcard(if lower { None } else { bound });
     }
+    if node.kind() == "annotated_type" {
+        let written = named_children(node).into_iter().rev().find(|part| !part.kind().ends_with("annotation") && !part.kind().ends_with("comment"));
+        return written.map_or(Argument::Other, |written| Argument::Annotated(Box::new(argument(context, written))));
+    }
     match context.resolver.type_node(node) {
-        Some(kind) if node.kind() != "annotated_type" => Argument::Known(kind),
-        _ => Argument::Other,
+        Some(kind) => Argument::Known(kind),
+        None => Argument::Other,
     }
 }
 
@@ -87,6 +93,7 @@ fn argument_is_number(context: &Context, at: Node, argument: &Argument) -> bool 
         Argument::Variable(_, None) | Argument::Other => false,
         Argument::Known(kind) => is_number(context, at, kind),
         Argument::Wildcard(bound) => bound.as_ref().is_some_and(|kind| is_number(context, at, kind)),
+        Argument::Annotated(inner) => argument_is_number(context, at, inner),
     }
 }
 

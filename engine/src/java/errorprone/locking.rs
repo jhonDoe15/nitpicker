@@ -35,7 +35,8 @@ pub fn synchronize_on_non_final_field(context: &Context, node: Node) {
     if field.flags & (flag::STATIC | flag::FINAL) != 0 || declaring.name == "java.io.Writer" || declaring.name == "java.io.Reader" {
         return;
     }
-    if lazy_init(context, &declaring.name, &field.name) {
+    let local = declaring.name.split('.').any(|part| part.starts_with(|first: char| first.is_ascii_digit()));
+    if local || lazy_init(context, &declaring.name, &field.name) {
         return;
     }
     context.report_fixed("SynchronizeOnNonFinalField", node, held.start_byte(), SYNCHRONIZED, &[]);

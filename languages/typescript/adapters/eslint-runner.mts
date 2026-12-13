@@ -24,6 +24,7 @@ import { missingDependenciesMessage } from './dependency-graph/package-managers/
 import { runLintEngine } from './lint-engine/lint-engine.mts';
 import { engineTrace } from '../../../shared/engine/engine-rows.mts';
 import { normalizeEslintResults } from './eslint/normalize.mts';
+import { withoutTypedFalsePositives } from './eslint/false-positives/typed/typed-reports.mts';
 import { carriedPassNotes, withCarriedTools } from './eslint/carried/carried-reports.mts';
 import { productionLayout } from '../preset/eslint-config/typed/policy-views.mts';
 import { ruleCrashNotes } from './lint-engine/crashes/rule-crashes.mts';
@@ -79,7 +80,10 @@ export async function runEslint(options: EslintOptions): Promise<EslintFinding[]
       ),
     });
     const findings = normalizeEslintResults({
-      value: results,
+      value: withoutTypedFalsePositives(results, {
+        projectRoot: options.projectRoot,
+        environment: { ...process.env, ...options.environment },
+      }),
       projectRoot: options.projectRoot,
       analyzerName: options.analyzerName,
     });

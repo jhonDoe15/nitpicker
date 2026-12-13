@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../test-support/oxlint-project.mts';
 import { removedAfterAll, reportedLines } from '../../test-support/engine-stub.mts';
+import { forEachSelectors } from '../../../../preset/eslint-config/strict/strict-control-flow.mts';
 
 const FIXTURES = new URL(
   '../../../../../../engine/tests/fixtures/typescript-core-rules/',
@@ -13,8 +14,18 @@ const CORE_RULES = new Set(['no-restricted-syntax', 'preserve-caught-error']);
 const restricted = [
   { selector: 'ForStatement', message: 'for...of is the only loop.' },
   { selector: 'TSEnumDeclaration', message: 'Do not declare an `enum`.' },
-  { selector: "CallExpression[callee.property.name='forEach']", message: 'Use for...of.' },
+  ...forEachSelectors,
 ];
+
+const codemod = [
+  "root.find(j.Identifier, { name: 'old' }).forEach((path) => path);",
+  "j(source).findJSXElements('Button').filter((path) => path).forEach((path) => path);",
+  'root.find(j.ImportDeclaration).filter((path) => path).forEach((path) => path);',
+  'j(source).forEach((path) => path);',
+  'names.filter((name) => name).forEach((name) => name);',
+  'names.find((name) => name).forEach((name) => name);',
+  '',
+].join('\n');
 
 const policy = [
   `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
@@ -48,6 +59,7 @@ const root = createProject('nitpicker-core-engine-', {
   'src/catches.ts': readFileSync(new URL('catches.ts', FIXTURES), 'utf8'),
   'src/syntax.ts': readFileSync(new URL('syntax.ts', FIXTURES), 'utf8'),
   'src/directives.ts': directives,
+  'src/codemod.ts': codemod,
 });
 
 removedAfterAll(root);
@@ -75,6 +87,7 @@ describe('ESLint core rules handed to the engine', () => {
       expect(fromEngine).toEqual(fromRules);
       expect(fromEngine.filter((line) => line.includes('Unused eslint-disable'))).not.toEqual([]);
       expect(fromEngine.filter((line) => line.startsWith('directives.ts'))).not.toEqual([]);
+      expect(fromEngine.filter((line) => line.startsWith('codemod.ts'))).toHaveLength(2);
     },
   );
 });
