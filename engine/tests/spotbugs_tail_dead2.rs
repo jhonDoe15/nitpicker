@@ -21,7 +21,7 @@ fn run_spotbugs(name: &str, files: &[(&str, &str)]) -> BTreeSet<Row> {
     let out = dir.with_extension("json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
@@ -205,7 +205,7 @@ fn dead_stores_fixtures_no_regression() {
         let out = std::env::temp_dir().join(format!("nitpicker-sb-dead2-reg-{name}-{}.json", std::process::id()));
         let classes = root.join("fixtures").join("spotbugs-classes").join(name);
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-        cmd.arg(&case).args(["--rules", "_SpotBugs", "--out"]).arg(&out);
+        cmd.arg(&case).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out);
         if classes.is_dir() {
             cmd.arg("--classes").arg(&classes);
         }

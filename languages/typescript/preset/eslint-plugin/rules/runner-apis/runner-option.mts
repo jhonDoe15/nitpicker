@@ -75,6 +75,10 @@ function runnerTestFileMatcher(runner: string): FileMatcher {
     : testFileMatcher(defaultTestFiles(runner));
 }
 
-export function isCollectedByRunner(context: RunnerContext): boolean {
-  return runnerTestFileMatcher(runnerOf(context))(projectRelative(context.filename, context.cwd));
+export function isCollectedByRunner(
+  context: RunnerContext,
+  otherPaths: readonly string[] = [],
+): boolean {
+  const matcher = runnerTestFileMatcher(runnerOf(context));
+  return [projectRelative(context.filename, context.cwd), ...otherPaths].some(matcher);
 }

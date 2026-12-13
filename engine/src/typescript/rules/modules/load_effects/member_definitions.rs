@@ -1,8 +1,10 @@
-//! `isMemberDefinition`: a top-level statement that only fills in a function, class or object defined in this file.
+//! `isMemberDefinition`: a top-level statement that only fills in a function, class or object defined in this file
+//! with values that run nothing: functions, classes, literals, static templates and plain names or member chains.
 use crate::typescript::rules::support::scope::{DefKind, ScopeKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 
 const DESCRIPTOR_CALLS: [&str; 3] = ["assign", "defineProperty", "defineProperties"];
+const VALUE_WRAPPERS: [&str; 4] = ["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression", "TSTypeAssertion"];
 
 fn last_of<'v>(start: Node<'v>, next: impl Fn(Node<'v>) -> Option<Node<'v>>) -> Node<'v> {
     let mut current = start;
@@ -70,24 +72,26 @@ fn nested_values(node: Node) -> Vec<Node> {
     node.nodes("properties").into_iter().filter_map(|property| if property.is("Property") { property.node("value") } else { Some(property) }).collect()
 }
 
-fn is_definition_leaf(scopes: &Scopes, value: Node) -> bool {
-    if value.is("Identifier") || value.is("MemberExpression") {
-        return is_local_member(scopes, value);
+fn is_definition_leaf(value: Node) -> bool {
+    let inner = last_of(value, |current| if VALUE_WRAPPERS.contains(&current.kind()) { current.node("expression") } else { None });
+    if inner.is("Identifier") || inner.is("MemberExpression") {
+        return is_static_chain(inner);
     }
-    matches!(value.kind(), "FunctionExpression" | "ArrowFunctionExpression" | "ClassExpression" | "Literal")
+    let static_template = inner.is("TemplateLiteral") && inner.nodes("expressions").is_empty();
+    static_template || matches!(inner.kind(), "FunctionExpression" | "ArrowFunctionExpression" | "ClassExpression" | "Literal")
 }
 
-fn is_definition_part(scopes: &Scopes, node: Node) -> bool {
+fn is_definition_part(node: Node) -> bool {
     if node.is("ObjectExpression") {
         return node.nodes("properties").into_iter().all(|property| property.is("Property") && is_plain_key(property));
     }
-    is_definition_leaf(scopes, node)
+    is_definition_leaf(node)
 }
 
-fn is_definition_value(scopes: &Scopes, value: Node) -> bool {
+fn is_definition_value(value: Node) -> bool {
     let mut pending = vec![value];
     while let Some(node) = pending.pop() {
-        if !is_definition_part(scopes, node) {
+        if !is_definition_part(node) {
             return false;
         }
         pending.extend(nested_values(node));
@@ -106,7 +110,7 @@ fn is_descriptor_call(scopes: &Scopes, call: Node) -> bool {
     callee.node("object").is_some_and(|object| is_global_object(scopes, object))
         && callee.node("property").is_some_and(|property| property.is("Identifier") && property.name().is_some_and(|name| DESCRIPTOR_CALLS.contains(&name.as_ref())))
         && is_local_member(scopes, *target)
-        && rest.iter().all(|argument| is_definition_value(scopes, *argument))
+        && rest.iter().all(|argument| is_definition_value(*argument))
 }
 
 fn is_member_assignment_link(scopes: &Scopes, node: Node) -> bool {
@@ -121,5 +125,5 @@ pub fn is_member_definition(scopes: &Scopes, expression: Node) -> bool {
     }
     let chain = assignment_chain(expression);
     let Some((value, links)) = chain.split_last() else { return false };
-    !links.is_empty() && links.iter().all(|link| is_member_assignment_link(scopes, *link)) && is_definition_value(scopes, *value)
+    !links.is_empty() && links.iter().all(|link| is_member_assignment_link(scopes, *link)) && is_definition_value(*value)
 }

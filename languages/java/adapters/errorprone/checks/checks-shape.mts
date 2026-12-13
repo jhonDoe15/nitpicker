@@ -6,6 +6,7 @@ export type ErrorProneChecks = {
   readonly reviewedChecks: readonly string[];
   readonly enable: readonly string[];
   readonly disable: readonly string[];
+  readonly testOff: readonly string[];
   readonly defaultOff: readonly string[];
   readonly certainBugs: readonly string[];
   readonly lombokUnsuppressedOff: readonly string[];
@@ -49,6 +50,7 @@ export function checksOf(value: unknown): ErrorProneChecks {
     reviewedChecks: stringsAt(fields, 'reviewedChecks'),
     enable: stringsAt(fields, 'enable'),
     disable: stringsAt(fields, 'disable'),
+    testOff: stringsAt(fields, 'testOff'),
     defaultOff: stringsAt(fields, 'defaultOff'),
     certainBugs: stringsAt(fields, 'certainBugs'),
     lombokUnsuppressedOff: stringsAt(fields, 'lombokUnsuppressedOff'),

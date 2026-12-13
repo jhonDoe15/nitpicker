@@ -110,24 +110,28 @@ tester.run('no-raised-test-timeout suggestions', noRaisedTestTimeout, {
   ],
 });
 
-const restored = (call: string, restore: string) =>
-  lines(
-    "import { afterEach, vi } from 'vitest';",
-    `${call};`,
-    '',
-    'afterEach(() => {',
-    `  vi.${restore}();`,
-    '});',
-  );
-
 tester.run('fake-timers-require-restore fixes', fakeTimersRequireRestore, {
   valid: [],
   invalid: [
     {
       filename,
-      code: lines("import { afterEach, vi } from 'vitest';", 'vi.useFakeTimers();'),
+      code: lines(
+        "import { afterEach, vi } from 'vitest';",
+        "describe('suite', () => {",
+        '  vi.useFakeTimers();',
+        '});',
+      ),
       errors: [{ messageId: 'unrestored' }],
-      output: restored('vi.useFakeTimers()', 'useRealTimers'),
+      output: lines(
+        "import { afterEach, vi } from 'vitest';",
+        "describe('suite', () => {",
+        '  vi.useFakeTimers();',
+        '',
+        '  afterEach(() => {',
+        '    vi.useRealTimers();',
+        '  });',
+        '});',
+      ),
     },
     {
       filename,
@@ -156,20 +160,32 @@ tester.run('fake-timers-require-restore fixes', fakeTimersRequireRestore, {
     },
     {
       filename,
-      code: lines('vi.useFakeTimers();', 'vi.useFakeTimers();'),
+      code: lines(
+        "describe('suite', () => {",
+        '  vi.useFakeTimers();',
+        '  vi.useFakeTimers();',
+        '});',
+      ),
       errors: [{ messageId: 'unrestored' }, { messageId: 'unrestored' }],
       output: lines(
-        'vi.useFakeTimers();',
+        "describe('suite', () => {",
+        '  vi.useFakeTimers();',
         '',
-        'afterEach(() => {',
-        '  vi.useRealTimers();',
+        '  afterEach(() => {',
+        '    vi.useRealTimers();',
+        '  });',
+        '  vi.useFakeTimers();',
         '});',
-        'vi.useFakeTimers();',
       ),
     },
     {
       filename,
-      code: lines("import { vi } from 'vitest';", 'vi.useFakeTimers();'),
+      code: lines(
+        "import { vi } from 'vitest';",
+        "describe('suite', () => {",
+        '  vi.useFakeTimers();',
+        '});',
+      ),
       errors: [{ messageId: 'unrestored' }],
       output: null,
     },

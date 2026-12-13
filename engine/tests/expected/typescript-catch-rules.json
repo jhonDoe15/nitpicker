@@ -574,5 +574,59 @@
   "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
   6,
   82
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  40,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  42,
+  4
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  48,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  50,
+  4
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  56,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  58,
+  4
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  61,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  63,
+  4
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  69,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  71,
+  4
+ ],
+ [
+  "silent-08-failure-signals.ts",
+  "nitpicker/no-silent-catch",
+  77,
+  5,
+  "This catch discards the failure: logging it, voiding it or returning a default is not handling it. Rethrow an Error subclass with `{ cause: error }`, return a failure result (`return { kind: 'malformed-json' }`), or answer with an error response. An exception fits only when dropping it is intended.",
+  79,
+  4
  ]
 ]

@@ -93,9 +93,30 @@ tester.run('no-unpinned-assertion', noUnpinnedAssertion, {
     "assert.fail('unreachable');",
     "import { strictEqual } from 'node:assert/strict'; strictEqual(result, 3);",
     "assert.strict.equal(result, 'x');",
+    "const symbol = find(node); assert.ok(symbol); assert.strictEqual(symbol.name, 'x');",
+    "it('x', () => { const node = find(); assert(node); expect(node.kind).toBe(1); });",
+    "it('x', () => { assert.ok(result.value); use(result.value); });",
+    "it('x', () => { assert.ok(handler); handler('event'); });",
+    "it('x', () => { assert.ok(items); for (const item of items) { check(items[0], item); } });",
   ],
   invalid: [
     { code: 'assert.ok(result);', errors: [{ messageId: 'unpinned' }] },
+    {
+      code: "it('x', () => { assert.ok(count); assert.ok(other.size); });",
+      errors: [{ messageId: 'unpinned' }, { messageId: 'unpinned' }],
+    },
+    {
+      code: "it('x', () => { use(result.value); assert.ok(result); });",
+      errors: [{ messageId: 'unpinned' }],
+    },
+    {
+      code: "it('x', () => { assert.ok(!result); result.close(); });",
+      errors: [{ messageId: 'unpinned' }],
+    },
+    {
+      code: "it('x', () => { assert.isOk(result); result.close(); });",
+      errors: [{ messageId: 'unpinned' }],
+    },
     { code: 'assert(result.value);', errors: [{ messageId: 'unpinned' }] },
     { code: 't.assert.ok(result);', errors: [{ messageId: 'unpinned' }] },
     { code: 'assert.isOk(result);', errors: [{ messageId: 'unpinned' }] },
