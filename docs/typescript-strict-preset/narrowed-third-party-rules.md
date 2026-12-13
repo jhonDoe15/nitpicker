@@ -24,3 +24,9 @@ difference from that tool. The report filters live in
   documents, is not reported when the second argument is an object literal or a variable and the
   last argument is a function. The jest rule the `node-test` plugin reuses only accepts
   `(name, fn)`; the callback of the three-argument form is not checked further.
+- `no-standalone-expect` of every test runner (#3818): an `expect` is not reported when its function
+  is the callback of a project's own test function. That is a `test` or `it` imported from a module
+  other than the runner, a name a relative module exports as `<runner test>.extend(...)`, a local
+  alias such as `const itIfDocker = hasDocker ? it : it.skip` or `const local = it.extend({...})`,
+  or a call `it.<name>(...)` and `test.<name>(...)` outside `describe`. The runner plugins only know
+  `it`, `test` and the names in `additionalTestBlockFunctions`.

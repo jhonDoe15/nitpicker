@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { scriptKind } from '../../syntax.mts';
 import { withoutKnownFalsePositives } from '../report-filters.mts';
@@ -40,6 +41,7 @@ export function keptNeedles(
   source: string,
   ruleId: string,
   reports: readonly Reported[],
+  root = process.cwd(),
 ): string[] {
   const sourceFile = ts.createSourceFile(
     file,
@@ -49,6 +51,11 @@ export function keptNeedles(
     scriptKind(file),
   );
   const messages = reports.map((reported) => messageAt(source, ruleId, reported));
-  const kept = new Set(withoutKnownFalsePositives(messages, sourceFile, file));
+  const kept = new Set(
+    withoutKnownFalsePositives(messages, sourceFile, {
+      relativePath: file,
+      canonicalPath: path.resolve(root, file),
+    }),
+  );
   return reports.filter((_, index) => kept.has(messages[index])).map(({ needle }) => needle);
 }

@@ -15,12 +15,15 @@ export type Report = {
   readonly position: number;
   readonly sourceFile: TypeScript.SourceFile;
   readonly relativePath: string;
+  readonly absolutePath: string;
 };
+
+export type ReportedFile = { readonly relativePath: string; readonly canonicalPath: string };
 
 export function reportOf(
   message: EslintMessage,
   sourceFile: TypeScript.SourceFile,
-  relativePath: string,
+  file: ReportedFile,
 ): Report | undefined {
   if (typeof message.ruleId !== 'string' || typeof message.message !== 'string') {
     return undefined;
@@ -35,7 +38,8 @@ export function reportOf(
     node: findReportedNode(sourceFile, positions.sourcePosition, positions.endPosition),
     position: positions.sourcePosition,
     sourceFile,
-    relativePath,
+    relativePath: file.relativePath,
+    absolutePath: file.canonicalPath,
   };
 }
 

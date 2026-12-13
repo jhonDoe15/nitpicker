@@ -1,7 +1,8 @@
 import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
-import { type Report, reportOf } from './report-nodes.mts';
+import { type Report, type ReportedFile, reportOf } from './report-nodes.mts';
+import { isExpectInAliasedTest } from './test-blocks.mts';
 import {
   assertsByExpectedError,
   isDescribeWithOptions,
@@ -42,15 +43,19 @@ const FILTERS: readonly ReportFilter[] = [
     isFalsePositive: (report) =>
       report.text.startsWith('Second argument must be function') && isDescribeWithOptions(report),
   },
+  {
+    rules: runnerRule('no-standalone-expect'),
+    isFalsePositive: isExpectInAliasedTest,
+  },
 ];
 
 export function withoutKnownFalsePositives(
   messages: readonly unknown[],
   sourceFile: TypeScript.SourceFile,
-  relativePath: string,
+  file: ReportedFile,
 ): unknown[] {
   let testFile: boolean | undefined;
-  const isTestFile = (): boolean => (testFile ??= readLayout().isTestFile(relativePath));
+  const isTestFile = (): boolean => (testFile ??= readLayout().isTestFile(file.relativePath));
   return messages.filter((message) => {
     if (!isFieldRecord(message) || typeof message.ruleId !== 'string') {
       return true;
@@ -59,7 +64,7 @@ export function withoutKnownFalsePositives(
     if (filters.length === 0) {
       return true;
     }
-    const report = reportOf(message, sourceFile, relativePath);
+    const report = reportOf(message, sourceFile, file);
     return (
       report === undefined || !filters.some((filter) => filter.isFalsePositive(report, isTestFile))
     );
