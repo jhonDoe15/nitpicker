@@ -124,10 +124,38 @@ function viteEntryPoints(projectRoot: string): string[] {
   return conventional === undefined ? [] : [`src/${conventional}`];
 }
 
-function detectedFrameworks(names: readonly string[], entries: ReadonlySet<string>) {
+function repositoryAncestors(projectRoot: string): string[] {
+  const ancestors: string[] = [];
+  for (let directory = projectRoot; !existsSync(path.join(directory, '.git'));) {
+    const parent = path.dirname(directory);
+    if (parent === directory) {
+      return [];
+    }
+    ancestors.push(parent);
+    directory = parent;
+  }
+  return ancestors;
+}
+
+function workspaceUsesStorybook(projectRoot: string): boolean {
+  return repositoryAncestors(projectRoot).some(
+    (directory) =>
+      readDependencyNames(directory).some(isStorybookPackage) ||
+      existsSync(path.join(directory, '.storybook')),
+  );
+}
+
+function detectedFrameworks(
+  projectRoot: string,
+  names: readonly string[],
+  entries: ReadonlySet<string>,
+) {
   return {
     next: names.includes('next') || hasConfigFile(entries, 'next.config'),
-    storybook: names.some(isStorybookPackage) || entries.has('.storybook'),
+    storybook:
+      names.some(isStorybookPackage) ||
+      entries.has('.storybook') ||
+      workspaceUsesStorybook(projectRoot),
     vite: names.includes('vite') || hasConfigFile(entries, 'vite.config'),
     reactRouter:
       names.some((name) => reactRouterPackage.test(name)) ||
@@ -138,6 +166,7 @@ function detectedFrameworks(names: readonly string[], entries: ReadonlySet<strin
 export function frameworkConventions(projectRoot: string): FrameworkConventions {
   const names = readDependencyNames(projectRoot);
   const { next, storybook, vite, reactRouter } = detectedFrameworks(
+    projectRoot,
     names,
     directoryEntries(projectRoot),
   );

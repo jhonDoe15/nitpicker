@@ -1,14 +1,17 @@
-//! `react-dom/no-dangerously-set-innerhtml`, `react-dom/no-missing-button-type` and
+//! `react-dom/no-dangerously-set-innerhtml`, `react-dom/no-missing-button-type`, `react-dom/no-script-url` and
 //! `react-dom/no-unsafe-target-blank` of `eslint-plugin-react-dom`.
-use super::attributes::{dom_element_type, find_attribute, static_attribute};
+use super::attributes::{dom_element_type, find_attribute, resolve, static_attribute};
+use super::unwrap;
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::scope::Scopes;
-use crate::typescript::rules::support::static_value::Js;
+use crate::typescript::rules::support::static_value::calls::{mark_unsure, take_unsure};
+use crate::typescript::rules::support::static_value::{Js, static_value};
 use crate::typescript::rules::support::view::Node;
 
 pub const INNER_HTML: &str = "react-dom/no-dangerously-set-innerhtml";
 pub const BUTTON_TYPE: &str = "react-dom/no-missing-button-type";
 pub const TARGET_BLANK: &str = "react-dom/no-unsafe-target-blank";
+pub const SCRIPT_URL: &str = "react-dom/no-script-url";
 
 const INNER_HTML_PROP: &str = "dangerouslySetInnerHTML";
 
@@ -96,5 +99,62 @@ fn unsafe_target(context: &mut Context, scopes: &Scopes, element: Node) {
     };
     if !is_safe_rel(static_attribute(scopes, element, "rel").as_ref()) {
         report(context, TARGET_BLANK, rel, message);
+    }
+}
+
+/// `RE_JAVASCRIPT_PROTOCOL`: `javascript:` after leading control characters and spaces, with tabs and line breaks
+/// allowed between the letters, case folded as a `u` and `i` regular expression folds it.
+fn is_javascript_url(text: &str) -> bool {
+    let mut chars = text.chars().skip_while(|unit| *unit <= '\u{1f}' || *unit == ' ').peekable();
+    for wanted in "javascript".chars() {
+        let Some(found) = chars.next() else { return false };
+        if !(found.eq_ignore_ascii_case(&wanted) || wanted == 's' && found == '\u{17f}') {
+            return false;
+        }
+        while chars.next_if(|unit| matches!(unit, '\t' | '\n' | '\r')).is_some() {}
+    }
+    chars.next() == Some(':')
+}
+
+/// `resolveAttributeValue(context, attribute).toStatic()` of a `JSXAttribute`.
+fn attribute_value(scopes: &Scopes, value: Node) -> Option<Js> {
+    match value.kind() {
+        "Literal" => value.text("value").map(|text| Js::Str(text.into_owned())),
+        "JSXExpressionContainer" => value.node("expression").filter(|expression| !expression.is("JSXEmptyExpression")).and_then(|expression| static_value(scopes, expression)),
+        _ => None,
+    }
+}
+
+/// An expression whose value is an object whatever eslint-utils makes of it, so a value the engine is unsure of
+/// cannot be a `javascript:` string: an object, array, `new`, function, class or element, directly or as the
+/// initializer of the name it reads.
+fn never_string(scopes: &Scopes, node: Option<Node>, depth: usize) -> bool {
+    let Some(node) = node.map(unwrap) else { return false };
+    match node.kind() {
+        "ObjectExpression" | "ArrayExpression" | "NewExpression" | "ArrowFunctionExpression" | "FunctionExpression" | "ClassExpression"
+        | "JSXElement" | "JSXFragment" => true,
+        "Identifier" if depth < 8 => never_string(scopes, resolve(scopes, node), depth + 1),
+        _ => false,
+    }
+}
+
+pub fn script_url(context: &mut Context) {
+    let Some((view, scopes)) = context.estree else { return };
+    let mut unsure = take_unsure();
+    for attribute in view.nodes().filter(|node| node.is("JSXAttribute")) {
+        let named = attribute.node("name").is_some_and(|name| name.is("JSXIdentifier"));
+        let Some(value) = attribute.node("value").filter(|_| named) else { continue };
+        let found = attribute_value(scopes, value);
+        if take_unsure() && !never_string(scopes, value.node("expression"), 0) {
+            unsure = true;
+        }
+        if let Some(Js::Str(text)) = found
+            && is_javascript_url(&text)
+        {
+            report(context, SCRIPT_URL, value, "Using a `javascript:` URL is a security risk and should be avoided.");
+        }
+    }
+    if unsure {
+        mark_unsure();
     }
 }

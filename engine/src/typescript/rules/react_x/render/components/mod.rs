@@ -3,7 +3,7 @@
 mod definition;
 mod jsx_like;
 
-pub use definition::{function_id, is_class_component, is_component_name};
+pub use definition::{component_id, function_id, is_class_component, is_component_name, is_create_element_call, is_loose_component_name};
 use definition::{is_definition, is_loose_component};
 use jsx_like::is_jsx_like;
 

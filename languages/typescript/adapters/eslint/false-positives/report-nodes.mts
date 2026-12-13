@@ -1,0 +1,134 @@
+import type TypeScript from 'typescript';
+import type { EslintMessage } from '../typed/engine.mts';
+import { findReportedNode } from '../syntax.mts';
+import { reportedPositions } from '../messages/message-positions.mts';
+import { parentOf, typescriptApi } from '../../typed/typescript-program.mts';
+
+type Node = TypeScript.Node;
+
+const ts = typescriptApi();
+
+export type Report = {
+  readonly ruleId: string;
+  readonly text: string;
+  readonly node: Node;
+  readonly position: number;
+  readonly sourceFile: TypeScript.SourceFile;
+  readonly relativePath: string;
+  readonly absolutePath: string;
+};
+
+export type ReportedFile = { readonly relativePath: string; readonly canonicalPath: string };
+
+export function reportOf(
+  message: EslintMessage,
+  sourceFile: TypeScript.SourceFile,
+  file: ReportedFile,
+): Report | undefined {
+  if (typeof message.ruleId !== 'string' || typeof message.message !== 'string') {
+    return undefined;
+  }
+  if (typeof message.line !== 'number' || typeof message.column !== 'number') {
+    return undefined;
+  }
+  const positions = reportedPositions(message, 'report', sourceFile);
+  return {
+    ruleId: message.ruleId,
+    text: message.message,
+    node: findReportedNode(sourceFile, positions.sourcePosition, positions.endPosition),
+    position: positions.sourcePosition,
+    sourceFile,
+    relativePath: file.relativePath,
+    absolutePath: file.canonicalPath,
+  };
+}
+
+export function ancestorsOf(node: Node): Node[] {
+  const chain: Node[] = [];
+  for (let current = parentOf(node); current !== undefined; current = parentOf(current)) {
+    chain.push(current);
+  }
+  return chain;
+}
+
+export function isFunctionNode(node: Node): node is TypeScript.FunctionLikeDeclaration {
+  return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+}
+
+export function enclosingFunction(node: Node): TypeScript.FunctionLikeDeclaration | undefined {
+  for (const ancestor of ancestorsOf(node)) {
+    if (
+      isFunctionNode(ancestor) ||
+      ts.isFunctionDeclaration(ancestor) ||
+      ts.isMethodDeclaration(ancestor)
+    ) {
+      return ancestor;
+    }
+  }
+  return undefined;
+}
+
+export function unwrapped(node: Node): Node {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isTypeAssertionExpression(current)
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
+export function calleeName(call: TypeScript.CallExpression): string | undefined {
+  return dottedName(call.expression);
+}
+
+export function dottedName(node: Node): string | undefined {
+  const inner = unwrapped(node);
+  if (ts.isIdentifier(inner)) {
+    return inner.text;
+  }
+  if (ts.isPropertyAccessExpression(inner)) {
+    const object = dottedName(inner.expression);
+    return object === undefined ? undefined : `${object}.${inner.name.text}`;
+  }
+  return undefined;
+}
+
+export function callTaking(node: Node): TypeScript.CallExpression | undefined {
+  const parent = parentOf(node);
+  if (parent === undefined || !ts.isCallExpression(parent)) {
+    return undefined;
+  }
+  return parent.arguments.some((argument) => argument === node) ? parent : undefined;
+}
+
+export function enclosingCall(node: Node): TypeScript.CallExpression | undefined {
+  for (const candidate of [node, ...ancestorsOf(node)]) {
+    if (ts.isCallExpression(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+export function commentTexts(sourceFile: TypeScript.SourceFile, node: Node): string[] {
+  const { text } = sourceFile;
+  const seen = new Map<number, string>();
+  const visit = (current: Node): void => {
+    for (const range of [
+      ...(ts.getLeadingCommentRanges(text, current.pos) ?? []),
+      ...(ts.getTrailingCommentRanges(text, current.end) ?? []),
+    ]) {
+      if (range.pos >= node.getStart(sourceFile) && range.end <= node.end) {
+        seen.set(range.pos, text.slice(range.pos, range.end));
+      }
+    }
+    current.getChildren(sourceFile).forEach(visit);
+  };
+  visit(node);
+  return [...seen.values()];
+}

@@ -134,6 +134,14 @@ Licensed under the MIT License; a copy is in engine/licenses/eslint-react-MIT.tx
   no-leaked-intersection-observer, with their messages; the effect callback checks follow @eslint-react/core
   5.21.0, and the value helpers follow @eslint-react/ast and @eslint-react/var 5.21.0.
 
+string-ts (https://github.com/gustavoguichard/string-ts)
+Copyright (c) 2023 Gustavo Guichard
+Licensed under the MIT License; a copy is in engine/licenses/string-ts-MIT.txt.
+
+  The kind names that react-x/no-unstable-context-value and react-x/no-unstable-default-props put in their
+  messages (engine/src/typescript/rules/react_x/legacy/object_type.rs) split node type names into words as
+  string-ts 2.3.1's delimiterCase does.
+
 esquery (https://github.com/estools/esquery)
 Copyright (c) 2013, Joel Feenstra. All rights reserved.
 Licensed under the BSD 3-Clause License; a copy is in engine/licenses/esquery-BSD.txt.

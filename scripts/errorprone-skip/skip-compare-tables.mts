@@ -7,6 +7,16 @@ export type Finding = {
 
 export type Cost = { readonly wallMs: number; readonly cpuMs: number; readonly peakKb: number };
 
+/** The counts of the engine's call audit on a source set and the calls where its method differs from javac's. */
+export type CallAudit = {
+  readonly compared: number;
+  readonly matched: number;
+  readonly differ: number;
+  readonly unresolved: number;
+  readonly unmatched: number;
+  readonly differing: readonly Finding[];
+};
+
 export type Outcome = {
   readonly kind: 'none' | 'narrowed' | 'whole';
   readonly reason: string;
@@ -26,6 +36,7 @@ export type SetResult = {
   readonly differences: readonly Difference[];
   readonly whole: Cost;
   readonly planned: Cost;
+  readonly audit?: CallAudit | undefined;
 };
 
 const NO_COST: Cost = { wallMs: 0, cpuMs: 0, peakKb: 0 };
@@ -192,6 +203,19 @@ function totalOf(results: readonly SetResult[], pick: (result: SetResult) => num
   return results.reduce((sum, result) => sum + pick(result), 0);
 }
 
+const AUDIT_COUNTS = ['compared', 'matched', 'differ', 'unresolved', 'unmatched'] as const;
+
+function auditSummary(results: readonly SetResult[]): string[] {
+  const audits = results.flatMap(({ audit }) => (audit === undefined ? [] : [audit]));
+  if (audits.length === 0) {
+    return [];
+  }
+  const counts = AUDIT_COUNTS.map(
+    (count) => `${count} ${String(audits.reduce((sum, audit) => sum + audit[count], 0))}`,
+  );
+  return ['', `Call audit (${String(audits.length)} source sets): ${counts.join(', ')}`];
+}
+
 /**
  * The summary of a project: the share of source sets in each outcome, the reasons that keep source sets on Error
  * Prone ranked by the whole run's time, the finding totals and the timing of both sides.
@@ -228,6 +252,7 @@ export function summary(project: string, results: readonly SetResult[]): string 
       `${MISSED} ${String(totalOf(results, (result) => result.missed))}`,
       `${EXTRA} ${String(totalOf(results, (result) => result.extra))}`,
     ].join(', '),
+    ...auditSummary(results),
     '',
     markdown(
       ['Error Prone step', 'wall s', 'cpu s', 'peak MB'],
@@ -239,14 +264,20 @@ export function summary(project: string, results: readonly SetResult[]): string 
   ].join('\n');
 }
 
-/** Every finding difference with the source set it is in, so each one can be given its cause. */
+function differenceLine(side: string, name: string, finding: Finding): string {
+  const place = `${finding.file}:${String(finding.line)}:${String(finding.column)}`;
+  return `${side} ${name} ${place} ${firstLine(finding.message)}`;
+}
+
+/**
+ * Every finding difference with the source set it is in, so each one can be given its cause, then every call whose
+ * method the engine resolves differently from javac (`call`), which may be the cause.
+ */
 export function differenceList(results: readonly SetResult[]): string {
   return results
-    .flatMap(({ name, differences }) =>
-      differences.map(({ side, finding }) => {
-        const place = `${finding.file}:${String(finding.line)}:${String(finding.column)}`;
-        return `${side} ${name} ${place} ${finding.message.split('\n', 1).join('')}`;
-      }),
-    )
+    .flatMap(({ name, differences, audit }) => [
+      ...differences.map(({ side, finding }) => differenceLine(side, name, finding)),
+      ...(audit?.differing ?? []).map((finding) => differenceLine('call', name, finding)),
+    ])
     .join('\n');
 }

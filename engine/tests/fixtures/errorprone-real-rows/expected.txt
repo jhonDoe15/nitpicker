@@ -1,0 +1,719 @@
+names-used-as-qualifiers|Cust.java|9|27|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|13|34|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|16|31|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|19|31|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust.java|6|23|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust.java|12|35|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust2.java|6|23|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+self-override-references|Json.java|25|53|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|29|27|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|30|22|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|31|23|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+final-class-protected-members|Mem.java|10|34|[ProtectedMembersInFinalClass] Make members of final classes package-private: b, count
+final-class-protected-members|Mem.java|36|32|[ProtectedMembersInFinalClass] Make members of final classes package-private: f
+final-class-protected-members|Mem.java|41|32|[ProtectedMembersInFinalClass] Make members of final classes package-private: g
+null-collection-comments|A.java|9|17|[ReturnsNullCollection] Method has a collection return type and returns {@code null} in some cases but does not annotate the method as @Nullable. See Effective Java 3rd Edition Item 54.
+null-collection-comments|A.java|13|17|[ReturnsNullCollection] Method has a collection return type and returns {@code null} in some cases but does not annotate the method as @Nullable. See Effective Java 3rd Edition Item 54.
+overloads-overriding|D.java|14|9|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: <init>(Kind kind, byte @Nullable [] contents, long lastModified)
+overloads-overriding|D.java|22|16|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: buildUrl(String path, Kind feature, Object @Nullable ... params)
+overloads-overriding|D.java|30|16|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: getSsl(String clientAuth, String keyPassword, String keyStore, String @Nullable [] supportedProtocols, int x)
+immutable-enums|E.java|11|59|[ImmutableEnumChecker] enums should be immutable: 'E' has field 'intValue' of type 'java.util.function.@org.jspecify.annotations.Nullable Function<java.time.Period,java.lang.Integer>', the declaration of type 'java.util.function.@org.jspecify.annotations.Nullable Function<java.time.Period,java.lang.Integer>' is not annotated with @com.google.errorprone.annotations.Immutable
+immutable-enums|E.java|13|38|[ImmutableEnumChecker] enums should be immutable: 'E' has field 'logMethod' of type 'y.E.@org.jspecify.annotations.Nullable Logm', the declaration of type 'y.E.@org.jspecify.annotations.Nullable Logm' is not annotated with @com.google.errorprone.annotations.Immutable
+type-variable-statics|K.java|18|42|[StaticQualifiedUsingExpression] Static variable comparator should not be accessed from an object instance; instead use Model.comparator
+type-variable-statics|K.java|49|26|[ReturnValueIgnored] Return value of 'get' must be used
+splitter-last-argument|J.java|9|51|[StringSplitter] String.split(String) has surprising behavior
+method-reference-receivers|F.java|16|44|[NullAway] dereferenced expression 'componentsMap.get()' is @Nullable
+method-reference-receivers|F.java|17|52|[NullAway] passing @Nullable parameter 'componentsMap.get()' where @NonNull is required
+method-reference-receivers|F.java|19|52|[NullAway] passing @Nullable parameter 'componentsMap.get()' where @NonNull is required
+method-reference-receivers|F.java|24|46|[NullAway] passing @Nullable parameter 'e.getMessage()' where @NonNull is required
+method-reference-receivers|G.java|11|39|[NullAway] dereferenced expression 's' is @Nullable
+method-reference-receivers|G.java|12|22|[NullAway] passing @Nullable parameter 's' where @NonNull is required
+method-reference-receivers|G.java|16|39|[NullAway] dereferenced expression 'field' is @Nullable
+method-reference-receivers|G.java|17|22|[NullAway] passing @Nullable parameter 'field' where @NonNull is required
+array-casts|B.java|35|27|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+boolean-type-arguments|C.java|20|81|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+boolean-type-arguments|C.java|21|49|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+boolean-type-arguments|C.java|25|29|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+boolean-type-arguments|C.java|28|51|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+static-inner-classes|N.java|4|9|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+static-inner-classes|N.java|7|24|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+static-inner-classes|N.java|17|17|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+static-inner-classes|N.java|23|25|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+static-inner-classes-java-11|N.java|4|9|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+static-inner-classes-java-11|N.java|17|17|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+lambda-collection-uses|T.java|33|35|[ModifiedButNotUsed] A collection or proto builder was created, but its values were never accessed.
+anonymous-class-locks|S.java|76|30|[SynchronizeOnNonFinalField] Synchronizing on non-final fields is not safe: if the field is ever updated, different threads may end up locking on different objects.
+diamond-anonymous-overloads|K.java|13|48|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: partitions(String topic, K key, V value, int numPartitions, Headers headers)
+float-ties|F.java|11|19|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-ties|F.java|12|20|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|7|20|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|15|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|17|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|25|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|26|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|30|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|33|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|36|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|37|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|38|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|40|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|41|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|42|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|43|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|51|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|52|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|56|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|58|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|60|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|68|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|76|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|80|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|81|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|84|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|86|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|88|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|92|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|93|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|98|21|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|104|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|105|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|106|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|110|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|115|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|119|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|121|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|137|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|139|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|140|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|144|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|145|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|148|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|155|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|157|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|159|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|163|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|164|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|166|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|169|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|174|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|190|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|193|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|199|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|200|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|203|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|207|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|210|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|212|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|213|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|216|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|221|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|222|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|224|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|234|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|239|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|241|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|243|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|245|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|248|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|252|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|259|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|260|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|261|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|271|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|278|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|279|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|281|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|283|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|287|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|292|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|293|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|297|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|298|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|301|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|303|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|307|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|309|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|316|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|318|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|322|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|323|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|332|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|333|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|334|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|337|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|338|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|345|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|348|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|349|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|351|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|354|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|355|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|359|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|363|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|364|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|365|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|370|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|373|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|377|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|382|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|385|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|388|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|389|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|394|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|395|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|397|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|401|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|404|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|410|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|412|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|424|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|425|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|426|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|427|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|429|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|430|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|431|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|432|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|434|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|435|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|436|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|437|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|440|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|443|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|445|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|451|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|452|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|453|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|455|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|463|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|472|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|481|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|483|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|486|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|490|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|493|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|503|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|507|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|510|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|515|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|519|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|522|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|523|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|526|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|528|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|530|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|540|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|541|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|542|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|544|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|550|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|553|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|554|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|558|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|563|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|568|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|577|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|581|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|582|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|583|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|589|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|590|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|591|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|592|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|594|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|604|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|608|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|617|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|624|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|625|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|628|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|629|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|635|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|641|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|645|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|646|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|647|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|652|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|653|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|658|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|659|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|660|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|668|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|670|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|674|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|676|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|677|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|690|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|702|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|706|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|709|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|714|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|715|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|718|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|726|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|730|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|732|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|738|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|740|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|741|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|743|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|744|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|746|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|751|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|753|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|754|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|757|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|758|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|761|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|771|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|772|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|773|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|774|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|776|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|780|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|782|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|790|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|791|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|794|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|804|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|807|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|810|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|812|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|824|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|826|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|827|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|831|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|832|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|854|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|857|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|864|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|868|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|875|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|880|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|885|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|886|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|887|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|890|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|891|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|892|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|893|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|894|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|895|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|896|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|903|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|906|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|908|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|909|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|910|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|913|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|915|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|919|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|920|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|922|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|927|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|928|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|929|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|931|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|939|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|941|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|944|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|947|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|948|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|949|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|952|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|955|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|961|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|963|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|964|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|970|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|976|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|978|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|984|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|988|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|989|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|994|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1000|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1002|22|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1003|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1004|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1006|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1014|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1015|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1026|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1033|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1034|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1035|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1040|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1045|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1049|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1050|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1053|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1062|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1063|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1064|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1066|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1074|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1075|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1076|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1078|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1081|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1082|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1085|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1090|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1093|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1100|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1103|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1104|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1108|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1109|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1116|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1117|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1118|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1122|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1126|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1138|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1140|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1142|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1143|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1146|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1147|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1149|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1152|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1153|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1154|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1155|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1157|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1158|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1159|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1166|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1169|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1172|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1176|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1180|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1187|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1194|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1196|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1204|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1207|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1211|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1218|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1220|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1223|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1231|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1235|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1241|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1245|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1246|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1250|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1253|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1256|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1258|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1259|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1262|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1266|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1271|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1272|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1276|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1280|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1301|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1303|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1304|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1305|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1312|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1323|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1327|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1331|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1332|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1343|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1349|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1352|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1353|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1354|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1356|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1357|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1358|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1361|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1363|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1366|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1368|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1369|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1375|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1378|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1387|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1390|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1393|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1396|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1399|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1404|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1420|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1424|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1428|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1431|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1432|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1435|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1442|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1452|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1454|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1456|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1461|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1462|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1463|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1467|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1469|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1470|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1471|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1472|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1473|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1479|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1482|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1489|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1494|23|[FloatingPointLiteralPrecision] Floating point literal loses precision
+float-random|G.java|1495|24|[FloatingPointLiteralPrecision] Floating point literal loses precision
+wildcard-receivers|C.java|16|39|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+qualified-anonymous|T.java|27|40|[NonCanonicalType] The type `Base.Inner` was referred to by the non-canonical name `T.Sub.Inner`. This may be misleading.
+qualified-anonymous-unnamed|U.java|13|38|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `USub.Inner`. This may be misleading.
+qualified-anonymous-unnamed|U.java|15|39|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `UBase.Inner`. This may be misleading.
+qualified-anonymous-library|Outer.java|3|26|[ClassCanBeStatic] Inner class is non-static but does not reference enclosing class
+qualified-anonymous-library|Outer.java|11|57|[NonCanonicalType] The type `Base.AsyncAction` was referred to by the non-canonical name `Outer.TestAction.AsyncAction`. This may be misleading.
+builder-casts|S.java|7|31|[UnnecessaryStringBuilder] Prefer string concatenation over explicitly using `StringBuilder#append`, since `+` reads better and has equivalent or better performance.
+builder-casts|S.java|16|31|[UnnecessaryStringBuilder] Prefer string concatenation over explicitly using `StringBuilder#append`, since `+` reads better and has equivalent or better performance.
+switch-expression-var|W.java|17|24|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: UNASSIGNED
+object-method-references|G.java|19|44|[CheckReturnValue] The result of `put(...)` must be used
+object-method-references|G.java|24|44|[CheckReturnValue] The result of `put(...)` must be used
+object-method-references|G.java|28|47|[CheckReturnValue] The result of `remove(...)` must be used
+read-results|L.java|11|48|[ModifiedButNotUsed] A collection or proto builder was created, but its values were never accessed.
+map-keys|N.java|9|66|[NullAway] dereferenced expression 'bm.get(k)' is @Nullable
+map-keys|N.java|10|56|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-keys|N.java|17|25|[NullAway] returning @Nullable expression from method with @NonNull return type
+loop-iterables|Q.java|15|51|[NullAway] enhanced-for expression 'source.get(id)' is @Nullable
+loop-iterables|Q.java|22|43|[NullAway] enhanced-for expression 'source.get(id)' is @Nullable
+spy-resources|M.java|19|25|[MockitoDoSetup] Prefer using when/thenReturn over doReturn/when for additional type safety.
+spy-resources|M.java|20|25|[MockitoDoSetup] Prefer using when/thenReturn over doReturn/when for additional type safety.
+raw-casts-with-targets|A.java|4|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|6|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|8|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|12|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|13|37|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|4|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|5|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|9|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|12|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|13|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|14|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|15|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|16|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|17|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|18|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+captured-wildcard-variables|A.java|5|63|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|6|61|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|7|63|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|8|68|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|10|48|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|10|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|11|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|12|90|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|13|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+type-variable-bounds|A.java|5|34|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|6|51|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|7|41|[StaticQualifiedUsingExpression] Static variable MAX_PRIORITY should not be accessed from an object instance; instead use Thread.MAX_PRIORITY
+type-variable-bounds|A.java|8|45|[StaticQualifiedUsingExpression] Static variable MAX_PRIORITY should not be accessed from an object instance; instead use Thread.MAX_PRIORITY
+type-variable-bounds|A.java|11|35|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|12|44|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|13|46|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|14|48|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|15|50|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|17|48|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|17|54|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+implicit-super-throws|A.java|4|31|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|7|54|[CheckedExceptionNotThrown] This method does not throw checked exceptions (FileNotFoundException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|9|41|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|14|31|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|18|76|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|21|54|[CheckedExceptionNotThrown] This method does not throw checked exceptions (X) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|23|62|[CheckedExceptionNotThrown] This method does not throw checked exceptions (Exception) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|5|42|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|7|33|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|10|32|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|12|38|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|16|48|[CheckedExceptionNotThrown] This method does not throw checked exceptions (InterruptedException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|19|74|[CheckedExceptionNotThrown] This method does not throw checked exceptions (ClassNotFoundException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|20|53|[CheckedExceptionNotThrown] This method does not throw checked exceptions (Exception) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|23|46|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+qualified-anonymous-shapes|A.java|8|22|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-shapes|A.java|9|22|[NonCanonicalType] The type `A.G.In` was referred to by the non-canonical name `A.H.In`. This may be misleading.
+qualified-anonymous-protected|B.java|4|22|[NonCanonicalType] The type `A.Pub` was referred to by the non-canonical name `B.Pub`. This may be misleading.
+qualified-anonymous-protected|B.java|5|22|[NonCanonicalType] The type `A.Prot` was referred to by the non-canonical name `B.Prot`. This may be misleading.
+qualified-anonymous-protected|C.java|4|22|[NonCanonicalType] The type `A.Pub` was referred to by the non-canonical name `C.Pub`. This may be misleading.
+qualified-anonymous-protected|C.java|5|22|[NonCanonicalType] The type `A.Prot` was referred to by the non-canonical name `C.Prot`. This may be misleading.
+qualified-anonymous-protected|C.java|6|22|[NonCanonicalType] The type `A.Pkg` was referred to by the non-canonical name `C.Pkg`. This may be misleading.
+qualified-anonymous-protected|D.java|4|34|[NonCanonicalType] The type `Base.In` was referred to by the non-canonical name `D.In`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|6|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|7|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|8|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Z.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|9|26|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|10|29|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|15|69|[NonCanonicalType] The type `In2` was referred to by the non-canonical name `Sub.In2`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|15|96|[NonCanonicalType] The type `In2` was referred to by the non-canonical name `Outer.In2`. This may be misleading.
+qualified-anonymous-unnamed-3|A.java|3|67|[NonCanonicalType] The type `Mid.In` was referred to by the non-canonical name `A.Sub.In`. This may be misleading.
+qualified-anonymous-unnamed-3|A.java|5|69|[NonCanonicalType] The type `G.In3` was referred to by the non-canonical name `A.H.In3`. This may be misleading.
+qualified-anonymous-receivers|A.java|6|48|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|8|22|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|9|23|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|12|23|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|13|29|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|15|25|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|17|57|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|20|47|[NonCanonicalType] The type `A.C.CI` was referred to by the non-canonical name `A.D.CI`. This may be misleading.
+qualified-anonymous-receivers|A.java|20|101|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.D.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|22|74|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.E.Inner`. This may be misleading.
+qualified-anonymous-generic|A.java|6|68|[NonCanonicalType] The type `A.A1.Inner` was referred to by the non-canonical name `A.C.Inner`. This may be misleading.
+qualified-anonymous-generic|A.java|9|61|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|9|86|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|9|121|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|12|72|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.U.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|13|78|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.W.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|13|104|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.U.Q`. This may be misleading.
+inferred-boolean-arguments|A.java|18|33|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|22|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|23|36|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|24|55|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|25|41|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|27|18|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|29|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|31|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|33|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|34|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|36|20|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|38|20|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|39|34|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|44|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|46|56|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|15|54|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|17|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|18|50|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|19|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|21|34|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|23|44|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|24|16|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|25|18|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|27|28|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|28|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|29|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|30|43|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|31|55|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|33|45|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|34|53|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|35|35|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|36|48|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|40|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+switch-expression-var-2|W.java|7|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|11|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|15|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|19|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|23|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|27|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|31|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|35|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|39|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|46|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|50|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|54|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|59|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|63|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|67|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|71|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|75|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|81|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+parenthesized-reads|A.java|12|31|[ModifiedButNotUsed] A collection or proto builder was created, but its values were never accessed.
+map-key-shapes|A.java|8|42|[NullAway] dereferenced expression 'mb.get(b)' is @Nullable
+map-key-shapes|A.java|9|51|[NullAway] dereferenced expression 'mb.get((byte) 1)' is @Nullable
+map-key-shapes|A.java|10|37|[NullAway] dereferenced expression 'ms.get(s)' is @Nullable
+map-key-shapes|A.java|11|37|[NullAway] dereferenced expression 'mc.get(c)' is @Nullable
+map-key-shapes|A.java|12|41|[NullAway] dereferenced expression 'mc.get('a')' is @Nullable
+map-key-shapes|A.java|13|37|[NullAway] dereferenced expression 'mz.get(z)' is @Nullable
+map-key-shapes|A.java|14|43|[NullAway] dereferenced expression 'mz.get(true)' is @Nullable
+map-key-shapes|A.java|19|39|[NullAway] dereferenced expression 'mf.get(fl)' is @Nullable
+map-key-shapes|A.java|20|37|[NullAway] dereferenced expression 'md.get(d)' is @Nullable
+map-key-shapes|A.java|22|81|[NullAway] dereferenced expression 'ms.get(Short.valueOf((short)3))' is @Nullable
+map-key-shapes|A.java|23|79|[NullAway] dereferenced expression 'mc.get(Character.valueOf('c'))' is @Nullable
+map-key-shapes|A.java|25|77|[NullAway] dereferenced expression 'mb.get(Byte.valueOf((byte)1))' is @Nullable
+map-key-shapes|A.java|27|39|[NullAway] dereferenced expression 'mi.get(cc)' is @Nullable
+map-key-shapes|A.java|28|51|[NullAway] dereferenced expression 'mi.get((int) cc)' is @Nullable
+map-key-shapes|A.java|29|47|[NullAway] dereferenced expression 'ml.get(i + 1L)' is @Nullable
+map-key-shapes|A.java|30|45|[NullAway] dereferenced expression 'mi.get(i + 1)' is @Nullable
+map-key-shapes|A.java|32|39|[NullAway] dereferenced expression 'mi.get(+1)' is @Nullable
+map-key-shapes-2|A.java|15|39|[NullAway] dereferenced expression 'mc.get(CK)' is @Nullable
+map-key-shapes-2|A.java|16|39|[NullAway] dereferenced expression 'mi.get(sh)' is @Nullable
+map-key-shapes-2|A.java|17|39|[NullAway] dereferenced expression 'mi.get(by)' is @Nullable
+map-key-shapes-2|A.java|18|37|[NullAway] dereferenced expression 'mi.get(c)' is @Nullable
+map-key-shapes-2|A.java|19|49|[NullAway] dereferenced expression 'mi.get((int) c)' is @Nullable
+map-key-shapes-2|A.java|20|51|[NullAway] dereferenced expression 'mi.get((int) sh)' is @Nullable
+map-key-shapes-2|A.java|21|51|[NullAway] dereferenced expression 'ml.get((long) i)' is @Nullable
+map-key-shapes-2|A.java|26|47|[NullAway] dereferenced expression 'mi.get(i << 1)' is @Nullable
+map-key-shapes-2|A.java|27|59|[NullAway] dereferenced expression 'mi.get(true ? i : 1)' is @Nullable
+map-key-shapes-2|A.java|28|45|[NullAway] dereferenced expression 'mi.get(K + 1)' is @Nullable
+map-key-shapes-2|A.java|30|49|[NullAway] dereferenced expression 'ms.get("a" + i)' is @Nullable
+map-key-shapes-2|A.java|31|69|[NullAway] dereferenced expression 'ms.get(String.valueOf(i))' is @Nullable
+map-key-shapes-2|A.java|36|41|[NullAway] dereferenced expression 'mi.get(i++)' is @Nullable
+map-key-shapes-3|A.java|8|17|[NullAway] dereferenced expression 'm.get(k)' is @Nullable
+map-key-shapes-3|A.java|8|39|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|9|19|[NullAway] dereferenced expression 'm.get("a")' is @Nullable
+map-key-shapes-3|A.java|10|24|[NullAway] dereferenced expression 'm.get(k.trim())' is @Nullable
+map-key-shapes-3|A.java|10|53|[NullAway] dereferenced expression 'm.get(k.trim()).g' is @Nullable
+map-key-shapes-3|A.java|11|39|[NullAway] dereferenced expression 'mn.get(k).g' is @Nullable
+map-key-shapes-3|A.java|12|62|[NullAway] dereferenced expression 'mn.get(k).g' is @Nullable
+map-key-shapes-3|A.java|14|45|[NullAway] dereferenced expression 'm.get(k).next' is @Nullable
+map-key-shapes-3|A.java|14|47|[NullAway] dereferenced expression 'm.get(k).next.g' is @Nullable
+map-key-shapes-3|A.java|16|51|[NullAway] dereferenced expression 'm.get(this.fld).g' is @Nullable
+map-key-shapes-3|A.java|17|18|[NullAway] dereferenced expression 'mi.get(i)' is @Nullable
+map-key-shapes-3|A.java|17|41|[NullAway] dereferenced expression 'mi.get(i).g' is @Nullable
+map-key-shapes-3|A.java|18|18|[NullAway] dereferenced expression 'mi.get(1)' is @Nullable
+map-key-shapes-3|A.java|19|45|[NullAway] dereferenced expression 'm.get(key)' is @Nullable
+map-key-shapes-3|A.java|19|69|[NullAway] dereferenced expression 'm.get(key).g' is @Nullable
+map-key-shapes-3|A.java|20|41|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|22|47|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|23|31|[NullAway] dereferenced expression 'm.get(this.toString())' is @Nullable
+map-key-shapes-3|A.java|23|67|[NullAway] dereferenced expression 'm.get(this.toString()).g' is @Nullable
+map-key-shapes-3|A.java|25|18|[NullAway] dereferenced expression 'm.get(kk)' is @Nullable
+map-key-shapes-3|A.java|25|41|[NullAway] dereferenced expression 'm.get(kk).g' is @Nullable
+map-key-shapes-3|A.java|26|37|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|27|37|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-4|A.java|7|22|[NullAway] @NonNull field 'arr' not initialized
+map-key-shapes-4|A.java|9|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|10|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|11|30|[NullAway] enhanced-for expression 'sl' is @Nullable
+map-key-shapes-4|A.java|12|34|[NullAway] enhanced-for expression 'this.fl' is @Nullable
+map-key-shapes-4|A.java|13|33|[NullAway] enhanced-for expression 'get()' is @Nullable
+map-key-shapes-4|A.java|14|54|[NullAway] enhanced-for expression '(l)' is @Nullable
+map-key-shapes-4|A.java|15|39|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|17|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|17|72|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|18|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|19|80|[NullAway] enhanced-for expression '(l != null ? l : m)' is @Nullable
+map-key-shapes-4|A.java|19|105|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|20|74|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|20|83|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|21|69|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|22|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|23|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|24|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|25|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|27|51|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|28|75|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|29|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|29|51|[NullAway] dereferenced expression 'fl' is @Nullable
+map-key-shapes-4|A.java|30|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|31|34|[NullAway] enhanced-for expression 'a.fl' is @Nullable
+map-key-shapes-4|A.java|32|72|[NullAway] enhanced-for expression 'm.get("a")' is @Nullable
+map-key-shapes-5|A.java|10|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|11|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|14|47|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|16|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|17|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|18|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|19|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|23|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|27|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|29|47|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|37|13|[NullAway] passing @Nullable parameter 'z ? null : "s"' where @NonNull is required
+map-key-shapes-5|A.java|38|12|[NullAway] passing @Nullable parameter 'z ? n : null' where @NonNull is required

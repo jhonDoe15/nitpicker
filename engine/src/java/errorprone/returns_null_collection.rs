@@ -22,7 +22,7 @@ fn enclosing_method(node: Node) -> Option<Node> {
 }
 
 pub fn returns_null_collection(context: &Context, node: Node) {
-    if node.kind() != "return_statement" || !named_children(node).first().is_some_and(|value| value.kind() == "null_literal") {
+    if node.kind() != "return_statement" || !named_children(node).into_iter().find(|value| !value.kind().ends_with("comment")).is_some_and(|value| value.kind() == "null_literal") {
         return;
     }
     let Some(method) = enclosing_method(node) else { return };

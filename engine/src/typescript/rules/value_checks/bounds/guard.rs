@@ -198,7 +198,7 @@ fn scope_hit<'v>(ancestor: Node<'v>) -> Option<Node<'v>> {
 }
 
 /// The node whose scope holds a name written at this node, as `sourceCode.getScope(node).block` has it.
-fn scope_block(node: Node) -> Node {
+pub(crate) fn scope_block(node: Node) -> Node {
     node.ancestors().find_map(scope_hit).unwrap_or(node)
 }
 

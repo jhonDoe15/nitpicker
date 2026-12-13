@@ -6,7 +6,17 @@ export const MEMORY_BROKER_VARIABLE = 'NITPICKER_MEMORY_BROKER';
 
 export type Release = () => void;
 
-export type Semaphore = { readonly acquire: (weight: number) => Promise<Release> };
+/**
+ * A memory ledger. Aborting `signal` withdraws a request that is still waiting: its promise
+ * rejects, and a lease granted after the abort goes straight back.
+ */
+export type Semaphore = {
+  readonly acquire: (weight: number, signal?: AbortSignal) => Promise<Release>;
+};
+
+export function withdrawn(): Error {
+  return new Error('The memory lease request was withdrawn');
+}
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -89,23 +99,48 @@ function releaseOnce(connection: Connection, id: number): Release {
   };
 }
 
+function withdraw(connection: Connection, id: number): boolean {
+  if (!connection.waiting.delete(id)) {
+    return false;
+  }
+  settleWaiting(connection);
+  if (!connection.lost) {
+    connection.socket?.write(`${JSON.stringify({ id, release: true })}\n`);
+  }
+  return true;
+}
+
+function requested(connection: Connection, weight: number, signal?: AbortSignal): Promise<Release> {
+  const id = connection.nextId;
+  connection.nextId += 1;
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => {
+      if (withdraw(connection, id)) {
+        reject(withdrawn());
+      }
+    };
+    connection.waiting.set(id, () => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(connection.lost ? unlimited : releaseOnce(connection, id));
+    });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    settleWaiting(connection);
+    connection.socket?.write(`${JSON.stringify({ id, acquire: weight })}\n`);
+  });
+}
+
 export function brokerSemaphore(address: string, open: Connect = connect): Semaphore {
   const connection: Connection = { socket: undefined, lost: false, nextId: 1, waiting: new Map() };
   return {
-    acquire(weight: number): Promise<Release> {
+    acquire(weight: number, signal?: AbortSignal): Promise<Release> {
+      if (signal?.aborted === true) {
+        return Promise.reject(withdrawn());
+      }
       if (weight === 0 || connection.lost) {
         return Promise.resolve(unlimited);
       }
       connection.socket ??= opened(connection, open(address));
-      const id = connection.nextId;
-      connection.nextId += 1;
-      return new Promise((resolve) => {
-        connection.waiting.set(id, () => {
-          resolve(connection.lost ? unlimited : releaseOnce(connection, id));
-        });
-        settleWaiting(connection);
-        connection.socket?.write(`${JSON.stringify({ id, acquire: weight })}\n`);
-      });
+      return requested(connection, weight, signal);
     },
   };
 }
@@ -117,20 +152,23 @@ export function sharedMemoryOf(environment: Environment): Semaphore | undefined 
 
 /**
  * Asks `semaphore` for `weight` without waiting for it: the caller goes on at once, and the
- * returned release gives the lease back once granted, or drops it if it was never granted.
+ * returned release gives the lease back once granted, or withdraws the request if it was not.
  */
 export function pendingLease(semaphore: Semaphore, weight: number): Release {
-  let ended = false;
+  const withdraw = new AbortController();
   let granted: Release | undefined;
-  void semaphore.acquire(weight).then((release) => {
-    if (ended) {
-      release();
-      return;
-    }
-    granted = release;
-  });
+  semaphore.acquire(weight, withdraw.signal).then(
+    (release) => {
+      if (withdraw.signal.aborted) {
+        release();
+        return;
+      }
+      granted = release;
+    },
+    () => undefined,
+  );
   return () => {
-    ended = true;
+    withdraw.abort();
     granted?.();
     granted = undefined;
   };
