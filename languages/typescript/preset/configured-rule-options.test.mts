@@ -117,6 +117,15 @@ describe('@typescript-eslint/no-unused-vars', () => {
   });
 });
 
+describe('@typescript-eslint/prefer-promise-reject-errors', () => {
+  it('lets a caught or emitted reason of type unknown or any be rejected', () => {
+    expect(configured('@typescript-eslint/prefer-promise-reject-errors')).toEqual([
+      'error',
+      { allowThrowingAny: true, allowThrowingUnknown: true },
+    ]);
+  });
+});
+
 describe('no-template-curly-in-string', () => {
   const entries = singleRuleEntries('no-template-curly-in-string', {});
   const reported = (name: string) =>
