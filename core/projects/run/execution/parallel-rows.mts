@@ -6,7 +6,6 @@ import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts'
 import { createWeightedSemaphore } from '../../../diff/execution/capacity.mts';
 import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.mts';
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
-import { sharedMemoryOf } from '../../../../shared/processes/memory/memory-lease.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
@@ -175,7 +174,7 @@ async function runRowsInParallel(
   const resultsRoot = await mkdtemp(path.join(tmpdir(), 'nitpicker-projects-'));
   const broker = await startMemoryBroker(admissionMemoryMegabytes());
   const typedServer = await startTypedServer(context.cli.environment, {
-    memory: sharedMemoryOf(broker.environment),
+    memory: broker.resident,
   });
   const pool: Pool = {
     context,

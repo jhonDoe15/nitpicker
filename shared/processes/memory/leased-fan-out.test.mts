@@ -12,20 +12,38 @@ function gate(): Gate {
   return { done, open };
 }
 
-type Ledger = Semaphore & { readonly asked: number[]; readonly grant: () => void; held: number };
+type Ledger = Semaphore & {
+  readonly asked: number[];
+  readonly grant: () => void;
+  held: number;
+  withdrawn: number;
+};
 
 function manualLedger(): Ledger {
   const pending: ((release: Release) => void)[] = [];
   const ledger: Ledger = {
     asked: [],
     held: 0,
-    acquire(weight) {
+    withdrawn: 0,
+    acquire(weight, signal) {
       ledger.asked.push(weight);
-      return new Promise((resolve) => pending.push(resolve));
+      return new Promise((resolve, reject) => {
+        pending.push(resolve);
+        signal?.addEventListener('abort', () => {
+          pending.splice(pending.indexOf(resolve), 1);
+          ledger.withdrawn += 1;
+          reject(new Error('withdrawn'));
+        });
+      });
     },
     grant() {
       ledger.held += 1;
-      pending.shift()?.(() => {
+      const granted = pending.shift();
+      if (granted === undefined) {
+        ledger.held -= 1;
+        return;
+      }
+      granted(() => {
         ledger.held -= 1;
       });
     },
@@ -121,6 +139,34 @@ describe('leased fan-out', () => {
     const third = run(() => Promise.resolve('third'));
     await expect(third).resolves.toBe('third');
     expect(ledger.asked).toHaveLength(1);
+  });
+
+  it('withdraws its ask once its own memory has taken every waiting work', async () => {
+    const ledger = manualLedger();
+    const run = leasedFanOut(ledger, 100);
+    const first = gate();
+    const firstWork = run(() => first.done);
+    const secondWork = run(() => Promise.resolve('second'));
+    await settle();
+    expect(ledger.asked).toEqual([100]);
+
+    first.open();
+    await firstWork;
+    await expect(secondWork).resolves.toBe('second');
+    expect(ledger.withdrawn).toBe(1);
+
+    const fifth = gate();
+    const sixth = gate();
+    const works = [run(() => fifth.done), run(() => sixth.done)];
+    await settle();
+    expect(ledger.asked).toEqual([100, 100]);
+    ledger.grant();
+    await settle();
+    expect(ledger.held).toBe(1);
+    fifth.open();
+    sixth.open();
+    await Promise.all(works);
+    expect(ledger.held).toBe(0);
   });
 
   it('frees its turn when a work fails', async () => {
