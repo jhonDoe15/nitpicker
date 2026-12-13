@@ -1,65 +1,5 @@
 [
  [
-  "no-mocking-subject-under-test/01.ts",
-  "nitpicker/no-mocking-subject-under-test",
-  3,
-  1,
-  "Do not mock the production subject ./src/orders.",
-  3,
-  24,
-  [
-   [
-    "production-subject",
-    "./src/orders"
-   ]
-  ]
- ],
- [
-  "no-mocking-subject-under-test/01.ts",
-  "nitpicker/no-mocking-subject-under-test",
-  4,
-  1,
-  "Do not mock the production subject ./src/logger.",
-  4,
-  50,
-  [
-   [
-    "production-subject",
-    "./src/logger"
-   ]
-  ]
- ],
- [
-  "no-mocking-subject-under-test/03.ts",
-  "nitpicker/no-mocking-subject-under-test",
-  5,
-  1,
-  "Do not mock the production subject ./src/setup.",
-  5,
-  27,
-  [
-   [
-    "production-subject",
-    "./src/setup"
-   ]
-  ]
- ],
- [
-  "no-mocking-subject-under-test/03.ts",
-  "nitpicker/no-mocking-subject-under-test",
-  6,
-  16,
-  "Do not mock the production subject ./src/shipping.",
-  6,
-  71,
-  [
-   [
-    "production-subject",
-    "./src/shipping"
-   ]
-  ]
- ],
- [
   "no-production-imports-in-setup-files/01.ts",
   "nitpicker/no-production-imports-in-setup-files",
   1,
@@ -424,6 +364,21 @@
    [
     "setup-without-dom",
     "{\"runner\":\"vitest\",\"environment\":\"jsdom\",\"setupFiles\":[\"./setup.ts\"],\"aliases\":[{\"find\":\"#app\",\"replacement\":\"/p/src\"}],\"cwd\":\"/p\"}"
+   ]
+  ]
+ ],
+ [
+  "no-mocking-subject-under-test/orders.test.ts",
+  "nitpicker/no-mocking-subject-under-test",
+  4,
+  1,
+  "Do not mock the production subject ./src/orders.",
+  4,
+  24,
+  [
+   [
+    "production-subject",
+    "./src/orders"
    ]
   ]
  ]

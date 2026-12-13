@@ -8,6 +8,7 @@ import {
   patternNames,
   recordsOutside,
 } from './catch-handling/handling-shapes.mts';
+import { isBooleanFailureReturn, recordsFailureState } from './catch-handling/failure-signals.mts';
 
 type Handling = {
   readonly declared: Set<string>;
@@ -99,12 +100,12 @@ function handlingVisitors(open: Entry[]): TSESLint.RuleListener {
       markHandled(open);
     },
     ReturnStatement(node) {
-      if (isFailureReturn(node)) {
+      if (isFailureReturn(node) || isBooleanFailureReturn(node)) {
         markHandled(open);
       }
     },
     CallExpression(node) {
-      if (isErrorResponse(node) || passesNewError(node)) {
+      if (isErrorResponse(node) || passesNewError(node) || recordsFailureState(node)) {
         markHandled(open);
       }
     },
