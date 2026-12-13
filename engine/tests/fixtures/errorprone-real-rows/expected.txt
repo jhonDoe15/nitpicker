@@ -1,0 +1,32 @@
+names-used-as-qualifiers|Cust.java|9|27|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|13|34|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|16|31|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers|Cust.java|19|31|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust.java|6|23|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust.java|12|35|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+names-used-as-qualifiers-2|Cust2.java|6|23|[DifferentNameButSame] This type is referred to in different ways within this file, which may be confusing.
+self-override-references|Json.java|25|53|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|29|27|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|30|22|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+self-override-references|Json.java|31|23|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+final-class-protected-members|Mem.java|10|34|[ProtectedMembersInFinalClass] Make members of final classes package-private: b, count
+final-class-protected-members|Mem.java|36|32|[ProtectedMembersInFinalClass] Make members of final classes package-private: f
+final-class-protected-members|Mem.java|41|32|[ProtectedMembersInFinalClass] Make members of final classes package-private: g
+null-collection-comments|A.java|9|17|[ReturnsNullCollection] Method has a collection return type and returns {@code null} in some cases but does not annotate the method as @Nullable. See Effective Java 3rd Edition Item 54.
+null-collection-comments|A.java|13|17|[ReturnsNullCollection] Method has a collection return type and returns {@code null} in some cases but does not annotate the method as @Nullable. See Effective Java 3rd Edition Item 54.
+overloads-overriding|D.java|14|9|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: <init>(Kind kind, byte @Nullable [] contents, long lastModified)
+overloads-overriding|D.java|22|16|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: buildUrl(String path, Kind feature, Object @Nullable ... params)
+overloads-overriding|D.java|30|16|[InconsistentOverloads] The parameters of this method are inconsistent with other overloaded versions. A consistent order would be: getSsl(String clientAuth, String keyPassword, String keyStore, String @Nullable [] supportedProtocols, int x)
+immutable-enums|E.java|11|59|[ImmutableEnumChecker] enums should be immutable: 'E' has field 'intValue' of type 'java.util.function.@org.jspecify.annotations.Nullable Function<java.time.Period,java.lang.Integer>', the declaration of type 'java.util.function.@org.jspecify.annotations.Nullable Function<java.time.Period,java.lang.Integer>' is not annotated with @com.google.errorprone.annotations.Immutable
+immutable-enums|E.java|13|38|[ImmutableEnumChecker] enums should be immutable: 'E' has field 'logMethod' of type 'y.E.@org.jspecify.annotations.Nullable Logm', the declaration of type 'y.E.@org.jspecify.annotations.Nullable Logm' is not annotated with @com.google.errorprone.annotations.Immutable
+type-variable-statics|K.java|18|42|[StaticQualifiedUsingExpression] Static variable comparator should not be accessed from an object instance; instead use Model.comparator
+type-variable-statics|K.java|49|26|[ReturnValueIgnored] Return value of 'get' must be used
+splitter-last-argument|J.java|9|51|[StringSplitter] String.split(String) has surprising behavior
+method-reference-receivers|F.java|16|44|[NullAway] dereferenced expression 'componentsMap.get()' is @Nullable
+method-reference-receivers|F.java|17|52|[NullAway] passing @Nullable parameter 'componentsMap.get()' where @NonNull is required
+method-reference-receivers|F.java|19|52|[NullAway] passing @Nullable parameter 'componentsMap.get()' where @NonNull is required
+method-reference-receivers|F.java|24|46|[NullAway] passing @Nullable parameter 'e.getMessage()' where @NonNull is required
+method-reference-receivers|G.java|11|39|[NullAway] dereferenced expression 's' is @Nullable
+method-reference-receivers|G.java|12|22|[NullAway] passing @Nullable parameter 's' where @NonNull is required
+method-reference-receivers|G.java|16|39|[NullAway] dereferenced expression 'field' is @Nullable
+method-reference-receivers|G.java|17|22|[NullAway] passing @Nullable parameter 'field' where @NonNull is required
