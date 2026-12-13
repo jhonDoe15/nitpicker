@@ -12,6 +12,13 @@
 # The XSS and response splitting rows were measured the same way on PrintWriter, Writer, PrintStream, the javax and
 # jakarta ServletOutputStream, response, wrapper and Cookie, and JspWriter, with tainted values (response splitting
 # reports no unknown value); only javax classes have rows.
+# The Hibernate, JDO, Turbine, Vert.x SQL client, Slick and Anorm rows were measured on the release jars of Hibernate
+# 3.6, 4.3, 5.6 and 6.6, JDO 3.1, Turbine 2.1, Torque 3.3 and 5.1, Vert.x 3.9 and 4.5, Slick 3.3 and 3.5 and Anorm 2.5
+# and 2.7 (an unknown, a constant and a tainted value at each position, every public method and constructor of their
+# query APIs); fourteen more SQL libraries gave no row. An optional sixth column holds the erased return type: a call
+# matches such a row only when the method it names returns that type, as FindSecBugs matches the whole descriptor
+# (Hibernate 5's createSQLQuery, which returns NativeQuery, is no sink, nor is a JPA query method an OpenJPA or
+# Hibernate session overrides with a narrower return type).
 -	org.springframework.ldap.core.DirContextAdapter	lookup	java.lang.String	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.lang.String[]	0
 COMMAND_INJECTION	java.lang.ProcessBuilder	<init>	java.util.List	0
@@ -197,16 +204,46 @@ SQL_INJECTION_JDBC	org.springframework.jdbc.datasource.ConnectionProxy	prepareSt
 SQL_INJECTION_JDBC	org.springframework.jdbc.datasource.ConnectionProxy	prepareStatement	java.lang.String,int,int,int	0
 SQL_INJECTION_JDBC	org.springframework.jdbc.datasource.ConnectionProxy	prepareStatement	java.lang.String,int[]	0
 SQL_INJECTION_JDBC	org.springframework.jdbc.datasource.ConnectionProxy	prepareStatement	java.lang.String,java.lang.String[]	0
-SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String	0
-SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.Class	0
-SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.String	0
-SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createQuery	java.lang.String	0
-SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createQuery	java.lang.String,java.lang.Class	0
-SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String	0
-SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.Class	0
-SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.String	0
-SQL_INJECTION_JPA	javax.persistence.EntityManager	createQuery	java.lang.String	0
-SQL_INJECTION_JPA	javax.persistence.EntityManager	createQuery	java.lang.String,java.lang.Class	0
+SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String	0	jakarta.persistence.Query
+SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.Class	0	jakarta.persistence.Query
+SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.String	0	jakarta.persistence.Query
+SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createQuery	java.lang.String	0	jakarta.persistence.Query
+SQL_INJECTION_JPA	jakarta.persistence.EntityManager	createQuery	java.lang.String,java.lang.Class	0	jakarta.persistence.TypedQuery
+SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String	0	javax.persistence.Query
+SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.Class	0	javax.persistence.Query
+SQL_INJECTION_JPA	javax.persistence.EntityManager	createNativeQuery	java.lang.String,java.lang.String	0	javax.persistence.Query
+SQL_INJECTION_JPA	javax.persistence.EntityManager	createQuery	java.lang.String	0	javax.persistence.Query
+SQL_INJECTION_JPA	javax.persistence.EntityManager	createQuery	java.lang.String,java.lang.Class	0	javax.persistence.TypedQuery
+SQL_INJECTION_HIBERNATE	org.hibernate.Session	createQuery	java.lang.String	0	org.hibernate.Query
+SQL_INJECTION_HIBERNATE	org.hibernate.Session	createQuery	java.lang.String	0	org.hibernate.query.Query
+SQL_INJECTION_HIBERNATE	org.hibernate.Session	createSQLQuery	java.lang.String	0	org.hibernate.SQLQuery
+SQL_INJECTION_HIBERNATE	org.hibernate.criterion.Restrictions	sqlRestriction	java.lang.String	0	org.hibernate.criterion.Criterion
+SQL_INJECTION_HIBERNATE	org.hibernate.criterion.Restrictions	sqlRestriction	java.lang.String,java.lang.Object,org.hibernate.type.Type	0	org.hibernate.criterion.Criterion
+SQL_INJECTION_HIBERNATE	org.hibernate.criterion.Restrictions	sqlRestriction	java.lang.String,java.lang.Object[],org.hibernate.type.Type[]	0	org.hibernate.criterion.Criterion
+SQL_INJECTION_JDO	javax.jdo.PersistenceManager	newQuery	java.lang.Class,java.lang.String	1	javax.jdo.Query
+SQL_INJECTION_JDO	javax.jdo.PersistenceManager	newQuery	java.lang.Class,java.util.Collection,java.lang.String	2	javax.jdo.Query
+SQL_INJECTION_JDO	javax.jdo.PersistenceManager	newQuery	java.lang.String	0	javax.jdo.Query
+SQL_INJECTION_JDO	javax.jdo.PersistenceManager	newQuery	java.lang.String,java.lang.Object	1	javax.jdo.Query
+SQL_INJECTION_JDO	javax.jdo.PersistenceManager	newQuery	javax.jdo.Extent,java.lang.String	1	javax.jdo.Query
+SQL_INJECTION_JDO	javax.jdo.Query	setFilter	java.lang.String	0	void
+SQL_INJECTION_JDO	javax.jdo.Query	setGrouping	java.lang.String	0	void
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String	0	java.util.Vector
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String,boolean,org.apache.turbine.util.db.pool.DBConnection	0	java.util.Vector
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String,int,int,boolean,org.apache.turbine.util.db.pool.DBConnection	0	java.util.Vector
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String,int,int,java.lang.String,boolean	0	java.util.Vector
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String,java.lang.String	0	java.util.Vector
+SQL_INJECTION_TURBINE	org.apache.turbine.om.peer.BasePeer	executeQuery	java.lang.String,java.lang.String,boolean	0	java.util.Vector
+SQL_INJECTION_VERTX	io.vertx.sqlclient.SqlClient	preparedQuery	java.lang.String	0	io.vertx.sqlclient.PreparedQuery
+SQL_INJECTION_VERTX	io.vertx.sqlclient.SqlClient	query	java.lang.String	0	io.vertx.sqlclient.Query
+SQL_INJECTION_VERTX	io.vertx.sqlclient.SqlConnection	prepare	java.lang.String	0	io.vertx.core.Future
+SQL_INJECTION_VERTX	io.vertx.sqlclient.SqlConnection	prepare	java.lang.String,io.vertx.core.Handler	0	io.vertx.sqlclient.SqlConnection
+SCALA_SQL_INJECTION_SLICK	slick.jdbc.SQLActionBuilder	<init>	scala.collection.Seq,slick.jdbc.SetParameter	0
+SCALA_SQL_INJECTION_ANORM	anorm.BatchSql$	apply	java.lang.String,scala.collection.Seq,scala.collection.Seq	0	anorm.BatchSql
+SCALA_SQL_INJECTION_ANORM	anorm.SimpleSql	as	anorm.ResultSetParser,java.sql.Connection	this	java.lang.Object
+SCALA_SQL_INJECTION_ANORM	anorm.SimpleSql	execute	java.sql.Connection	this	boolean
+SCALA_SQL_INJECTION_ANORM	anorm.SimpleSql	executeInsert	anorm.ResultSetParser,java.sql.Connection	this	java.lang.Object
+SCALA_SQL_INJECTION_ANORM	anorm.SimpleSql	executeQuery	java.sql.Connection	this	anorm.SqlQueryResult
+SCALA_SQL_INJECTION_ANORM	anorm.SimpleSql	executeUpdate	java.sql.Connection	this	int
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.JdbcOperations	batchUpdate	java.lang.String,java.util.Collection,int,org.springframework.jdbc.core.ParameterizedPreparedStatementSetter	0
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.JdbcOperations	batchUpdate	java.lang.String,java.util.List	0
 SQL_INJECTION_SPRING_JDBC	org.springframework.jdbc.core.JdbcOperations	batchUpdate	java.lang.String,java.util.List,int[]	0
