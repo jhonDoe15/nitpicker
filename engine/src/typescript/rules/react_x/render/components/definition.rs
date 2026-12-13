@@ -15,7 +15,7 @@ pub fn is_component_name(name: &str) -> bool {
 }
 
 /// `RE_COMPONENT_NAME_LOOSE`.
-fn is_loose_component_name(name: &str) -> bool {
+pub fn is_loose_component_name(name: &str) -> bool {
     is_component_name(name.strip_prefix('_').unwrap_or(name))
 }
 
@@ -49,7 +49,7 @@ pub fn is_create_element_call(context: &Context, node: Node) -> bool {
 }
 
 /// `getFunctionComponentId`: the function's id, else the declarator around one or two `memo`/`forwardRef` calls.
-fn component_id<'v>(context: &Context, node: Node<'v>) -> Option<Node<'v>> {
+pub fn component_id<'v>(context: &Context, node: Node<'v>) -> Option<Node<'v>> {
     if let Some(id) = function_id(node) {
         return Some(id);
     }
