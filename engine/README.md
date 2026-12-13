@@ -839,7 +839,8 @@ moves to the engine in a later change.
 1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
    `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
    whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
-   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are not read yet.
+   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are read as
+   `bitvectors/encode.mts` reads them; see below.
 2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
    inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
 3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
@@ -857,6 +858,27 @@ below, and, for a whole factor, that the product is that many times the other fa
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
 as when Z3 runs out of its resource limit.
 
+### Fixed-width numbers (`formula/vectors/`)
+
+A term with `bits` (and `signed`) is a Java, Kotlin or Go `byte`, `short`, `char`, `int` or `long`, or an unsigned
+width. The engine reads it as the whole number its bits stand for, in that width's range, instead of as bits:
+
+- A result that leaves the range (a sum, difference, product, negation, cast, or an operand extended or cut to
+  another width) wraps around: `r = x - 2^bits * k` with a fresh whole `k`. Every value carries the least and most
+  it can be, so a result that cannot leave the range needs no `k`, and constants are worked out at once.
+- Division and remainder round toward zero; a zero divisor gives what the SMT-LIB bit-vector operations give
+  (-1 or 1, unsigned all ones; the remainder is the dividend) unless `nonZeroDivisors` rules it out.
+- Shift counts are masked to the width; shifts by a constant multiply or divide by a power of two, and an
+  unknown count is a choice over the counts it can be.
+- `&`, `|` and `^` with a mask of low bits are remainders; anything else is said bit by bit (`a | b` is
+  `a + b - (a & b)`). Comparisons extend both sides to at least 32 bits and compare signed when either side is.
+
+These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
+products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
+before any further rules are added. A product of two bounded factors also gets the planes through the corners
+of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
+square of their size over 16 unknowns, from a budget of 20,000 steps.
+
 ### Compared with Z3
 
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
@@ -872,8 +894,10 @@ table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` a
 | Random: whole-number sums (`whole`, seed 7) | 4,000 | 1 |
 | Random: one product of two unknowns per question (`product`, seed 7) | 4,000 | 0 |
 | Random: several nested products per question (`products`, seed 2026) | 3,000 | 44 |
+| Java and Go facts tests (fixed widths, `java-go-tests.jsonl`) | 118 | 0 |
+| Random fixed-width questions (`bits`, seeds 7, 11, 23, 2026; open answers 30% kept) | 2,400 | 21 |
 
-The answers differ in three kinds of question, and none of the three projects asks any of them.
+The answers differ in four kinds of question, and none of the three projects asks any of them.
 
 - Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
   Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
@@ -885,6 +909,13 @@ The answers differ in three kinds of question, and none of the three projects as
   and four unknowns, or a product whose factors an equality ties together. Z3 is not steady on such questions
   either: it answered one of them differently in two calls in a row, and gave up on another after 31 seconds
   that the engine proves from its sums alone.
+- Fixed widths. Four answers differ because Z3 ran out of its resource limit when the corpus was written: asked
+  again without a limit, Z3 gives the engine's answer. In the other seventeen the engine says less than Z3:
+  sixteen it leaves open and one it calls "false" where the facts cannot hold at all. Z3 decides them by
+  reasoning over bits, such as `a * a << 2 == 32` for a `byte` never holding (a product of two unknowns compared
+  exactly after a wrap-around), or `&`, `|`, `^` of two unknowns. The engine never answers where Z3 without a
+  limit answers differently; two reviews checked about 34,000 more questions against Z3 and against every value
+  of small widths. `tests/fixtures/solver/bits.jsonl` keeps 400 of the questions that both answer at once.
 
 ## Error Prone checks
 

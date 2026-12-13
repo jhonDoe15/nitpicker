@@ -2,7 +2,7 @@
 // (`cargo test solver::`, which reads `engine/tests/fixtures/solver/*.jsonl` and the files named in
 // NITPICKER_SOLVER_CORPUS, separated by colons).
 // Usage: node engine/parity/solver/expected.mts <profile> <seed> <count> <out.jsonl> [share of open answers kept]
-// Profiles: whole, real, mixed, product, many, products (see questions.mts).
+// Profiles: whole, real, mixed, product, many, products (see questions.mts), bits (see vectors.mts).
 // A line holds the conditions, the query and the options, and what the checks get: `table` (the truth table's
 // verdict, null when it has too many rows), `linked` (needsValues), `z3` (decide) and, for default options,
 // `final` (solveFacts without its cache).
@@ -12,6 +12,7 @@ import { decide } from '../../../shared/logic/decide.mts';
 import { hasModels } from '../../../shared/logic/models/models.mts';
 import { decideByTruthTable, needsValues } from '../../../shared/logic/propositional.mts';
 import { questions, type Profile, type Question } from './questions.mts';
+import { vectorQuestions } from './vectors.mts';
 
 const [profile, seed, count, out, openShare = '1'] = process.argv.slice(2);
 if (profile === undefined || seed === undefined || count === undefined || out === undefined) {
@@ -30,7 +31,7 @@ async function answered({ conditions, query, options }: Question): Promise<Recor
   return { conditions, query, options, table, linked, z3, final };
 }
 
-const next = questions(profile as Profile, Number(seed));
+const next = profile === 'bits' ? vectorQuestions(Number(seed)) : questions(profile as Profile, Number(seed));
 let kept = 0;
 let state = Number(seed) >>> 0;
 writeFileSync(out, '');
