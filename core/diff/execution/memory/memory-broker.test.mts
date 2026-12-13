@@ -259,6 +259,59 @@ describe('broker semaphore', () => {
   });
 });
 
+describe('resident leases', () => {
+  async function residentBroker(capacity: number): Promise<MemoryBroker> {
+    const started = await startMemoryBroker(capacity);
+    brokers.push(started);
+    return started;
+  }
+
+  it('admits a request for the whole ledger while a resident lease holds part of it', async () => {
+    const started = await residentBroker(1000);
+    const releaseResident = await started.resident?.acquire(300);
+    const client = brokerSemaphore(started.environment[MEMORY_BROKER_VARIABLE] ?? '');
+
+    const releaseWhole = await client.acquire(1000);
+    const later = client.acquire(1);
+    await settle();
+    let granted = false;
+    void later.then(() => {
+      granted = true;
+    });
+    await settle();
+    expect(granted).toBe(false);
+
+    releaseWhole();
+    (await later)();
+    releaseResident?.();
+  });
+
+  it('gives the whole ledger back once the resident lease ends or is withdrawn', async () => {
+    const started = await residentBroker(1000);
+    const resident = started.resident;
+    const client = brokerSemaphore(started.environment[MEMORY_BROKER_VARIABLE] ?? '');
+    const releaseHolder = await client.acquire(1000);
+    const withdraw = new AbortController();
+    const pending = resident?.acquire(300, withdraw.signal);
+    withdraw.abort();
+    await expect(pending).rejects.toThrow('withdrawn');
+    releaseHolder();
+
+    const releaseResident = await resident?.acquire(300);
+    releaseResident?.();
+    const releaseAll = await client.acquire(1000);
+    const blocked = client.acquire(1);
+    let granted = false;
+    void blocked.then(() => {
+      granted = true;
+    });
+    await settle();
+    expect(granted).toBe(false);
+    releaseAll();
+    (await blocked)();
+  });
+});
+
 describe('withdrawn broker requests', () => {
   it('withdraws a waiting request so it no longer holds the process open', async () => {
     const socket = new FakeBrokerSocket();
