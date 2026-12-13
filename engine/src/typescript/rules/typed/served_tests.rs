@@ -32,7 +32,7 @@ fn a_finding_comes_back_with_every_field() {
 
 #[test]
 fn refuses_calls_it_cannot_serve() {
-    let files = Vec::new();
+    let files = (Vec::new(), Vec::new());
     let missing = answer(&args(&["--compiler", "tsc", "--project", "p.json"]), files.clone(), &mut None);
     assert_eq!(missing.status, serve::BAD_REQUEST);
     let unknown = answer(&args(&["--compiler", "tsc", "--project", "p.json", "--rules", "no-such-rule"]), files.clone(), &mut None);
@@ -44,7 +44,7 @@ fn refuses_calls_it_cannot_serve() {
 #[test]
 fn a_missing_compiler_means_types_unavailable() {
     let call = args(&["--compiler", "/nonexistent/tsc", "--project", "p.json", "--rules", "no-parameter-mutation"]);
-    let answered = answer(&call, vec![("a.ts".into(), "a.ts".into(), Vec::new())], &mut None);
+    let answered = answer(&call, (vec![("a.ts".into(), "a.ts".into(), 0)], vec![Vec::new()]), &mut None);
     assert_eq!(answered.status, serve::TYPES_UNAVAILABLE);
     assert!(answered.findings.is_none());
 }
@@ -69,4 +69,22 @@ fn no_server_listening_leaves_the_rules_to_the_call() {
     let file = Listed { path: "a.ts".into(), display: "a.ts".into(), settings: Vec::new() };
     let forwarded = forward(&address.to_string_lossy(), (Path::new("tsc"), "p.json"), &["no-parameter-mutation"], &[&file]);
     assert!(forwarded.is_none());
+}
+
+#[test]
+fn sends_each_distinct_settings_list_once() {
+    let listed = |path: &str, settings: &[&str]| Listed { path: path.into(), display: path.into(), settings: settings.iter().map(|text| text.to_string()).collect() };
+    let files = [listed("a.ts", &["r.k=1"]), listed("b.ts", &["r.k=2"]), listed("c.ts", &["r.k=1"])];
+    let (served, lists) = shared_settings(&files.iter().collect::<Vec<_>>());
+    assert_eq!(lists, vec![vec!["r.k=1".to_string()], vec!["r.k=2".to_string()]]);
+    assert_eq!(served.iter().map(|file| file.2).collect::<Vec<_>>(), [0, 1, 0]);
+    let again = with_settings(served, &lists).unwrap();
+    assert_eq!(again.iter().map(|file| file.settings.clone()).collect::<Vec<_>>(), files.iter().map(|file| file.settings.clone()).collect::<Vec<_>>());
+}
+
+#[test]
+fn refuses_a_file_that_names_no_settings_list() {
+    let call = args(&["--compiler", "/nonexistent/tsc", "--project", "p.json", "--rules", "no-parameter-mutation"]);
+    let answered = answer(&call, (vec![("a.ts".into(), "a.ts".into(), 1)], vec![Vec::new()]), &mut None);
+    assert_eq!((answered.status, answered.stderr.as_str()), (serve::BAD_REQUEST, "no settings list 1"));
 }
