@@ -40,7 +40,8 @@ import { FACT_RULE_LISTS, registeredFactRules } from '../../project-rules/fact-r
 import { reuseModules, withImportRoles } from './reuse-modules.mts';
 import { validateFacts } from './schema.mts';
 import { DESIGN_EVALUATORS } from '../design/design-findings.mts';
-import { decidedAhead } from '../../logic/sync/ahead/decided-ahead.mts';
+import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/decided-ahead.mts';
+import { solverAnswers } from './engine-answers.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
 import type { DecidedUnit } from '../decided/typed/decided-types.mts';
 import type { BaselineSource, Facts } from './typed/fact-types.mts';
@@ -74,8 +75,13 @@ function namedUnits({ nearDuplicateUnits }: Facts): DecidedUnit[] {
   }));
 }
 
-function decisionOptions({ decisionWorkers }: EvaluatorOptions): { decisionWorkers?: number } {
-  return typeof decisionWorkers === 'number' ? { decisionWorkers } : {};
+/** Z3 workers as configured, and the engine solver to answer first when it can run. */
+function decisionOptions({ decisionWorkers }: EvaluatorOptions): DecidedAheadOptions {
+  const answerFirst = solverAnswers();
+  return {
+    ...(typeof decisionWorkers === 'number' ? { decisionWorkers } : {}),
+    ...(answerFirst === undefined ? {} : { answerFirst }),
+  };
 }
 
 const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
