@@ -29,7 +29,8 @@ export function eslintVersionOf(manifest: Manifest): (typeScriptVersion: string)
     return (
       `eslint@${manifest.dependency('eslint')};typescript@${typeScriptVersion};` +
       `plugins:${[...plugins, `nitpicker-plugin@${manifest.version}`].join(',')};` +
-      `oxlint@${manifest.dependency('oxlint')},oxlint-tsgolint@${manifest.dependency('oxlint-tsgolint')}`
+      `oxlint@${manifest.dependency('oxlint')},oxlint-tsgolint@${manifest.dependency('oxlint-tsgolint')};` +
+      `tsrs@${manifest.dependency('tsrs')}`
     );
   };
 }
