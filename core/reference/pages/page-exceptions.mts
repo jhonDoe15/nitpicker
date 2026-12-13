@@ -13,7 +13,9 @@ const JAVA_PAGES = [
   'java-pmd-nitpicker',
   'java-checkstyle',
   'java-spotbugs',
+  'java-spotbugs-m-z',
   'java-errorprone',
+  'java-errorprone-m-z',
   'java-nitpicker',
 ];
 const KOTLIN_PAGES = ['kotlin-detekt', 'kotlin-nitpicker'];

@@ -766,6 +766,9 @@
     "UnnecessaryLambda",
     "UnusedVariable"
   ],
+  "testOff": [
+    "SystemOut"
+  ],
   "defaultOff": [
     "AddNullMarkedToClass",
     "AddNullMarkedToPackageInfo",

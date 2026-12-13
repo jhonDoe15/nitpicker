@@ -28,6 +28,10 @@ const valid = [
   ].join('\n'),
   'var app = exports = module.exports = {};\napp.init = function init() { this.cache = {}; };',
   "var req = Object.create(require('http').IncomingMessage.prototype);\nreq.get = function get() {};",
+  'function Tabs() { return null; }\nfunction TabItem() { return null; }\nTabs.Item = TabItem;',
+  'function Tabs() { return null; }\nTabs.displayName = `Tabs`;',
+  'function Tabs() { return null; }\nTabs.Item = shared.TabItem;',
+  'function Tabs() { return null; }\nTabs.Item = TabItem;\nvar TabItem = createItem();',
 ].map((code) => ({ filename, code }));
 
 const invalid = [
@@ -43,6 +47,10 @@ const invalid = [
   'function Shape() {}\nShape.prototype.size = registry.size = function size() {};',
   'const app = express();\napp.get = function get() {};',
   'function build() { function Inner() {} return Inner; }\nconst Shape = build();\nShape.prototype.a = function a() {};',
+  "function Tabs() { return null; }\nTabs.prefetch = fetch('/data');",
+  'function Tabs() { return null; }\nTabs.items = loadItems();',
+  'function Tabs() { return null; }\nTabs.title = `Tabs ${count()}`;',
+  'function Tabs() { return null; }\nTabs.Item = items[pick()];',
 ].map((code) => ({ filename, code, errors: expression }));
 
 configuredRuleTester({

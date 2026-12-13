@@ -21,6 +21,7 @@ function runnerFlags(head: readonly string[], group: RunnerGroup): string[] {
     ...(group.immutableInReach ? [] : ['-Xep:Immutable:OFF']),
     ...CHECKS.enable.map((check) => `-Xep:${check}:WARN`),
     ...CHECKS.disable.map((check) => `-Xep:${check}:OFF`),
+    ...(head.includes(TEST_ONLY) ? CHECKS.testOff.map((check) => `-Xep:${check}:OFF`) : []),
     ...(group.lombokUnsuppressed
       ? CHECKS.lombokUnsuppressedOff.map((check) => `-Xep:${check}:OFF`)
       : []),

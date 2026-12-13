@@ -65,6 +65,10 @@ impl Lowering {
         Lowering { atoms: Vec::new(), index: HashMap::new(), products: HashMap::new(), definitions: Vec::new(), whole: whole.to_vec() }
     }
 
+    pub fn flag_atom(&self, flag: usize) -> Option<usize> {
+        self.index.get(&Atom::Flag(flag)).copied()
+    }
+
     fn fact(&mut self, atom: Atom, holds: bool) -> Nnf {
         let next = self.atoms.len();
         let found = *self.index.entry(atom.clone()).or_insert(next);

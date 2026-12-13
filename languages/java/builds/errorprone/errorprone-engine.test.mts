@@ -13,6 +13,7 @@ import {
 } from './errorprone-engine.mts';
 import { zipOf } from '../../../../shared/test-support/archives/zip-writer.mts';
 import { ENGINE_CHECKS, NULL_AWAY } from './engine-checks.mts';
+import CHECKS from '../../gradle/errorprone/checks.json' with { type: 'json' };
 import { ENABLED_CHECKS, IMMUTABLE } from './skip/runner-checks.mts';
 import { QUIET_AT_SUGGESTION } from './options/check-levels.mts';
 
@@ -320,12 +321,12 @@ describe('errorProneOnEngine', () => {
     expect(flagValue(argumentList, '--nullaway-packages')).toBe('demo');
   });
 
-  it('runs test sources in the test-only mode of the engine, without NullAway', () => {
+  it('runs test sources in the test-only mode of the engine, without NullAway or the production-only checks', () => {
     const { argumentList } = startedWith('--test-only');
 
     expect(argumentList.includes('--test-only')).toBe(true);
     expect(runSetting(argumentList, 'errorprone-only')).toBe(
-      ON_ENGINE.filter((check) => check !== NULL_AWAY).join(','),
+      ON_ENGINE.filter((check) => check !== NULL_AWAY && !CHECKS.testOff.includes(check)).join(','),
     );
     expect(argumentList).not.toContain('--nullaway-packages');
     expect(flagValue(argumentList, '--checkreturnvalue-packages')).toBe('demo');
