@@ -56,6 +56,34 @@ describe('isGeneratedJvm', () => {
     ).toEqual([true, true, true, true]);
   });
 
+  it('knows a vendored copy of third-party code by its folder or its foreign copyright header', () => {
+    const tokener =
+      '/*\n * Copyright (C) 2010 The Android Open Source Project\n *\n' +
+      ' * Licensed under the Apache License.\n */\npackage p;\nclass Tokener {}\n';
+    const root = project({
+      'src/json-shade/java/p/Tokener.java': tokener,
+      'third_party/base64/src/main/java/p/Base64.java': 'package p;\nclass Base64 {}\n',
+      'src/main/java/p/vendor/VendorService.java': 'package p.vendor;\nclass VendorService {}\n',
+      'src/main/java/p/shaded/Lib.java': 'package p.shaded;\nclass Lib {}\n',
+      'src/main/java/p/Copied.java': tokener,
+      'src/main/java/p/Tokener.java': 'package p;\nclass Tokener {}\n',
+      'src/main/java/p/Notes.java':
+        '/* Ported from the Android Open Source Project by hand. */\npackage p;\nclass Notes {}\n',
+    });
+
+    expect(
+      [
+        'src/json-shade/java/p/Tokener.java',
+        'third_party/base64/src/main/java/p/Base64.java',
+        'src/main/java/p/vendor/VendorService.java',
+        'src/main/java/p/shaded/Lib.java',
+        'src/main/java/p/Copied.java',
+        'src/main/java/p/Tokener.java',
+        'src/main/java/p/Notes.java',
+      ].map((file) => isGeneratedJvm(root, file)),
+    ).toEqual([true, true, false, false, true, false, false]);
+  });
+
   it('knows the build tools generated-source folders, and a generic marker only in a generated-looking folder', () => {
     const root = project({
       'build/generated/sources/annotationProcessor/java/main/shop/A.java':

@@ -14,7 +14,7 @@ const CRUISER_NOTES: Readonly<Record<string, readonly string[]>> = {
     'Move what both need to a production module, or keep the import in a test.',
   ],
   'no-production-cycles': [
-    'Production modules import each other in a cycle.',
+    'Production modules import each other in a cycle of value imports (unlike dependency-cruiser with `tsPreCompilationDeps`, an import used only as a type does not close a cycle).',
     'A cycle makes modules impossible to load, test or replace one at a time.',
     'Break the cycle: move the shared part to a module both import, or pass the dependency in as a parameter.',
   ],

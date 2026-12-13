@@ -344,6 +344,14 @@ describe('StructureMetrics.java', () => {
     ]);
   });
 
+  it('marks an @Override method, whose parameter list the supertype fixes', () => {
+    expect(
+      measured.structure
+        .filter((entry) => entry['override'] === true)
+        .map((entry) => entry['signature']),
+    ).toEqual(['Constructs.<anonymous>.get()']);
+  });
+
   it('keeps an else if on the nesting level of the if it continues', () => {
     const nesting = Object.fromEntries(
       measured.structure.map((entry) => [textOf(entry['signature']), entry['maxControlNesting']]),

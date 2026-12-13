@@ -5,6 +5,7 @@ export type ScopeLayout = {
   readonly sourceGlobs: string[];
   readonly testGlobs: string[];
   readonly excludedGlobs: string[];
+  readonly lintIgnoredGlobs?: string[];
   readonly sourceTestDirectoryGlobs: string[];
   readonly sourceRoots: string[];
   readonly testRoots: string[];
