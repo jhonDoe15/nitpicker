@@ -126,7 +126,25 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
     let method = &resolved.method;
     let arguments: Vec<Node> = crate::engine::source::named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
     let Some(position) = arguments.iter().position(|part| part.id() == node.id()) else { return false };
-    let Some(Type::Variable(name)) = method.generic_parameters.get(position) else { return false };
+    if call.child_by_field_name("type_arguments").is_some() {
+        return false;
+    }
+    let last = method.generic_parameters.len().saturating_sub(1);
+    if method.varargs && position >= last && arguments.len() > method.generic_parameters.len() {
+        return false;
+    }
+    let formal = if method.varargs && position >= last {
+        match method.generic_parameters.get(last) {
+            Some(Type::Array(element)) if arguments.len() != method.generic_parameters.len() || !matches!(context.resolver.type_of(node), Some(Type::Array(_))) => {
+                Some(element.as_ref())
+            }
+            other => other,
+        }
+    } else {
+        method.generic_parameters.get(position)
+    };
+    let position = position.min(last);
+    let Some(Type::Variable(name)) = formal else { return false };
     if !method.type_parameters.contains(name) || method.generic_parameters.iter().enumerate().any(|(at, kind)| at != position && names_variable(kind, name)) {
         return false;
     }
@@ -137,6 +155,13 @@ fn bound_from_argument(context: &Context, node: Node) -> bool {
     };
     if !names_variable(&method.generic_returns, name) {
         return true;
+    }
+    if let Type::Array(element) = &method.generic_returns {
+        let mut element = element.as_ref();
+        while let Type::Array(inner) = element {
+            element = inner.as_ref();
+        }
+        return matches!(element, Type::Variable(_));
     }
     let Some(slot) = slot else { return false };
     let Some(target) = written_target(context, call) else { return false };
@@ -173,7 +198,11 @@ fn written_target(context: &Context, call: Node) -> Option<Option<String>> {
             let outer = parent(above)?;
             let resolved = match outer.kind() {
                 "method_invocation" => context.resolver.resolve_call(outer)?,
-                "object_creation_expression" => context.resolver.resolve_constructor(outer)?,
+                "object_creation_expression" => match context.resolver.resolve_constructor(outer) {
+                    Some(resolved) => resolved,
+                    None if crate::java::javac::classes::diamond(context.file, outer) => return Some(None),
+                    None => return None,
+                },
                 _ => return None,
             };
             let given: Vec<Node> = crate::engine::source::named_children(above).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();

@@ -489,3 +489,231 @@ loop-iterables|Q.java|15|51|[NullAway] enhanced-for expression 'source.get(id)' 
 loop-iterables|Q.java|22|43|[NullAway] enhanced-for expression 'source.get(id)' is @Nullable
 spy-resources|M.java|19|25|[MockitoDoSetup] Prefer using when/thenReturn over doReturn/when for additional type safety.
 spy-resources|M.java|20|25|[MockitoDoSetup] Prefer using when/thenReturn over doReturn/when for additional type safety.
+raw-casts-with-targets|A.java|4|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|6|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|8|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|12|40|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets|A.java|13|37|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|4|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|5|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|9|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|12|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|13|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|14|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|15|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|16|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|17|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+raw-casts-with-targets-2|A.java|18|41|[PatternMatchingInstanceof] This code can be simplified to use a pattern-matching instanceof.
+captured-wildcard-variables|A.java|5|63|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|6|61|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|7|63|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|8|68|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|10|48|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|10|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|11|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|12|90|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+captured-wildcard-variables|A.java|13|74|[UnnecessaryMethodReference] This method reference is unnecessary, and can be replaced with the variable itself.
+type-variable-bounds|A.java|5|34|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|6|51|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|7|41|[StaticQualifiedUsingExpression] Static variable MAX_PRIORITY should not be accessed from an object instance; instead use Thread.MAX_PRIORITY
+type-variable-bounds|A.java|8|45|[StaticQualifiedUsingExpression] Static variable MAX_PRIORITY should not be accessed from an object instance; instead use Thread.MAX_PRIORITY
+type-variable-bounds|A.java|11|35|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|12|44|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|13|46|[StaticQualifiedUsingExpression] Static variable K should not be accessed from an object instance; instead use I.K
+type-variable-bounds|A.java|14|48|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|15|50|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|17|48|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+type-variable-bounds|A.java|17|54|[StaticQualifiedUsingExpression] Static variable X should not be accessed from an object instance; instead use B.X
+implicit-super-throws|A.java|4|31|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|7|54|[CheckedExceptionNotThrown] This method does not throw checked exceptions (FileNotFoundException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|9|41|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|14|31|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|18|76|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|21|54|[CheckedExceptionNotThrown] This method does not throw checked exceptions (X) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws|A.java|23|62|[CheckedExceptionNotThrown] This method does not throw checked exceptions (Exception) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|5|42|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|7|33|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|10|32|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|12|38|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|16|48|[CheckedExceptionNotThrown] This method does not throw checked exceptions (InterruptedException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|19|74|[CheckedExceptionNotThrown] This method does not throw checked exceptions (ClassNotFoundException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|20|53|[CheckedExceptionNotThrown] This method does not throw checked exceptions (Exception) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+implicit-super-throws-2|A.java|23|46|[CheckedExceptionNotThrown] This method does not throw checked exceptions (IOException) despite claiming to. This may cause consumers of the API to incorrectly attempt to handle, or propagate, this exception.
+qualified-anonymous-shapes|A.java|8|22|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-shapes|A.java|9|22|[NonCanonicalType] The type `A.G.In` was referred to by the non-canonical name `A.H.In`. This may be misleading.
+qualified-anonymous-protected|B.java|4|22|[NonCanonicalType] The type `A.Pub` was referred to by the non-canonical name `B.Pub`. This may be misleading.
+qualified-anonymous-protected|B.java|5|22|[NonCanonicalType] The type `A.Prot` was referred to by the non-canonical name `B.Prot`. This may be misleading.
+qualified-anonymous-protected|C.java|4|22|[NonCanonicalType] The type `A.Pub` was referred to by the non-canonical name `C.Pub`. This may be misleading.
+qualified-anonymous-protected|C.java|5|22|[NonCanonicalType] The type `A.Prot` was referred to by the non-canonical name `C.Prot`. This may be misleading.
+qualified-anonymous-protected|C.java|6|22|[NonCanonicalType] The type `A.Pkg` was referred to by the non-canonical name `C.Pkg`. This may be misleading.
+qualified-anonymous-protected|D.java|4|34|[NonCanonicalType] The type `Base.In` was referred to by the non-canonical name `D.In`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|6|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|7|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|8|23|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Z.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|9|26|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|10|29|[NonCanonicalType] The type `Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|15|69|[NonCanonicalType] The type `In2` was referred to by the non-canonical name `Sub.In2`. This may be misleading.
+qualified-anonymous-unnamed-2|A.java|15|96|[NonCanonicalType] The type `In2` was referred to by the non-canonical name `Outer.In2`. This may be misleading.
+qualified-anonymous-unnamed-3|A.java|3|67|[NonCanonicalType] The type `Mid.In` was referred to by the non-canonical name `A.Sub.In`. This may be misleading.
+qualified-anonymous-unnamed-3|A.java|5|69|[NonCanonicalType] The type `G.In3` was referred to by the non-canonical name `A.H.In3`. This may be misleading.
+qualified-anonymous-receivers|A.java|6|48|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|8|22|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|9|23|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|12|23|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|13|29|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|15|25|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|17|57|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.B.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|20|47|[NonCanonicalType] The type `A.C.CI` was referred to by the non-canonical name `A.D.CI`. This may be misleading.
+qualified-anonymous-receivers|A.java|20|101|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.D.Inner`. This may be misleading.
+qualified-anonymous-receivers|A.java|22|74|[NonCanonicalType] The type `A.Inner` was referred to by the non-canonical name `A.E.Inner`. This may be misleading.
+qualified-anonymous-generic|A.java|6|68|[NonCanonicalType] The type `A.A1.Inner` was referred to by the non-canonical name `A.C.Inner`. This may be misleading.
+qualified-anonymous-generic|A.java|9|61|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|9|86|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|9|121|[NonCanonicalType] The type `A.R.Q` was referred to by the non-canonical name `A.S.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|12|72|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.U.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|13|78|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.W.Q`. This may be misleading.
+qualified-anonymous-generic|A.java|13|104|[NonCanonicalType] The type `A.P.Q` was referred to by the non-canonical name `A.U.Q`. This may be misleading.
+inferred-boolean-arguments|A.java|18|33|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|22|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|23|36|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|24|55|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|25|41|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|27|18|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|29|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|31|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|33|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|34|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|36|20|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|38|20|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|39|34|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|44|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments|A.java|46|56|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|15|54|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|17|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|18|50|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|19|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|21|34|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|23|44|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|24|16|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|25|18|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|27|28|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|28|39|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|29|37|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|30|43|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|31|55|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|33|45|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|34|53|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|35|35|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|36|48|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+inferred-boolean-arguments-2|A.java|40|40|[BooleanLiteral] This expression can be written more clearly with a boolean literal.
+switch-expression-var-2|W.java|7|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|11|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|15|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|19|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|23|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|27|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|31|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|35|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|39|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|46|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|50|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|54|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|59|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|63|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|67|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|71|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|75|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+switch-expression-var-2|W.java|81|12|[MissingCasesInEnumSwitch] Non-exhaustive switch; either add a default or handle the remaining cases: D
+parenthesized-reads|A.java|12|31|[ModifiedButNotUsed] A collection or proto builder was created, but its values were never accessed.
+map-key-shapes|A.java|8|42|[NullAway] dereferenced expression 'mb.get(b)' is @Nullable
+map-key-shapes|A.java|9|51|[NullAway] dereferenced expression 'mb.get((byte) 1)' is @Nullable
+map-key-shapes|A.java|10|37|[NullAway] dereferenced expression 'ms.get(s)' is @Nullable
+map-key-shapes|A.java|11|37|[NullAway] dereferenced expression 'mc.get(c)' is @Nullable
+map-key-shapes|A.java|12|41|[NullAway] dereferenced expression 'mc.get('a')' is @Nullable
+map-key-shapes|A.java|13|37|[NullAway] dereferenced expression 'mz.get(z)' is @Nullable
+map-key-shapes|A.java|14|43|[NullAway] dereferenced expression 'mz.get(true)' is @Nullable
+map-key-shapes|A.java|19|39|[NullAway] dereferenced expression 'mf.get(fl)' is @Nullable
+map-key-shapes|A.java|20|37|[NullAway] dereferenced expression 'md.get(d)' is @Nullable
+map-key-shapes|A.java|22|81|[NullAway] dereferenced expression 'ms.get(Short.valueOf((short)3))' is @Nullable
+map-key-shapes|A.java|23|79|[NullAway] dereferenced expression 'mc.get(Character.valueOf('c'))' is @Nullable
+map-key-shapes|A.java|25|77|[NullAway] dereferenced expression 'mb.get(Byte.valueOf((byte)1))' is @Nullable
+map-key-shapes|A.java|27|39|[NullAway] dereferenced expression 'mi.get(cc)' is @Nullable
+map-key-shapes|A.java|28|51|[NullAway] dereferenced expression 'mi.get((int) cc)' is @Nullable
+map-key-shapes|A.java|29|47|[NullAway] dereferenced expression 'ml.get(i + 1L)' is @Nullable
+map-key-shapes|A.java|30|45|[NullAway] dereferenced expression 'mi.get(i + 1)' is @Nullable
+map-key-shapes|A.java|32|39|[NullAway] dereferenced expression 'mi.get(+1)' is @Nullable
+map-key-shapes-2|A.java|15|39|[NullAway] dereferenced expression 'mc.get(CK)' is @Nullable
+map-key-shapes-2|A.java|16|39|[NullAway] dereferenced expression 'mi.get(sh)' is @Nullable
+map-key-shapes-2|A.java|17|39|[NullAway] dereferenced expression 'mi.get(by)' is @Nullable
+map-key-shapes-2|A.java|18|37|[NullAway] dereferenced expression 'mi.get(c)' is @Nullable
+map-key-shapes-2|A.java|19|49|[NullAway] dereferenced expression 'mi.get((int) c)' is @Nullable
+map-key-shapes-2|A.java|20|51|[NullAway] dereferenced expression 'mi.get((int) sh)' is @Nullable
+map-key-shapes-2|A.java|21|51|[NullAway] dereferenced expression 'ml.get((long) i)' is @Nullable
+map-key-shapes-2|A.java|26|47|[NullAway] dereferenced expression 'mi.get(i << 1)' is @Nullable
+map-key-shapes-2|A.java|27|59|[NullAway] dereferenced expression 'mi.get(true ? i : 1)' is @Nullable
+map-key-shapes-2|A.java|28|45|[NullAway] dereferenced expression 'mi.get(K + 1)' is @Nullable
+map-key-shapes-2|A.java|30|49|[NullAway] dereferenced expression 'ms.get("a" + i)' is @Nullable
+map-key-shapes-2|A.java|31|69|[NullAway] dereferenced expression 'ms.get(String.valueOf(i))' is @Nullable
+map-key-shapes-2|A.java|36|41|[NullAway] dereferenced expression 'mi.get(i++)' is @Nullable
+map-key-shapes-3|A.java|8|17|[NullAway] dereferenced expression 'm.get(k)' is @Nullable
+map-key-shapes-3|A.java|8|39|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|9|19|[NullAway] dereferenced expression 'm.get("a")' is @Nullable
+map-key-shapes-3|A.java|10|24|[NullAway] dereferenced expression 'm.get(k.trim())' is @Nullable
+map-key-shapes-3|A.java|10|53|[NullAway] dereferenced expression 'm.get(k.trim()).g' is @Nullable
+map-key-shapes-3|A.java|11|39|[NullAway] dereferenced expression 'mn.get(k).g' is @Nullable
+map-key-shapes-3|A.java|12|62|[NullAway] dereferenced expression 'mn.get(k).g' is @Nullable
+map-key-shapes-3|A.java|14|45|[NullAway] dereferenced expression 'm.get(k).next' is @Nullable
+map-key-shapes-3|A.java|14|47|[NullAway] dereferenced expression 'm.get(k).next.g' is @Nullable
+map-key-shapes-3|A.java|16|51|[NullAway] dereferenced expression 'm.get(this.fld).g' is @Nullable
+map-key-shapes-3|A.java|17|18|[NullAway] dereferenced expression 'mi.get(i)' is @Nullable
+map-key-shapes-3|A.java|17|41|[NullAway] dereferenced expression 'mi.get(i).g' is @Nullable
+map-key-shapes-3|A.java|18|18|[NullAway] dereferenced expression 'mi.get(1)' is @Nullable
+map-key-shapes-3|A.java|19|45|[NullAway] dereferenced expression 'm.get(key)' is @Nullable
+map-key-shapes-3|A.java|19|69|[NullAway] dereferenced expression 'm.get(key).g' is @Nullable
+map-key-shapes-3|A.java|20|41|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|22|47|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|23|31|[NullAway] dereferenced expression 'm.get(this.toString())' is @Nullable
+map-key-shapes-3|A.java|23|67|[NullAway] dereferenced expression 'm.get(this.toString()).g' is @Nullable
+map-key-shapes-3|A.java|25|18|[NullAway] dereferenced expression 'm.get(kk)' is @Nullable
+map-key-shapes-3|A.java|25|41|[NullAway] dereferenced expression 'm.get(kk).g' is @Nullable
+map-key-shapes-3|A.java|26|37|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-3|A.java|27|37|[NullAway] dereferenced expression 'm.get(k).g' is @Nullable
+map-key-shapes-4|A.java|7|22|[NullAway] @NonNull field 'arr' not initialized
+map-key-shapes-4|A.java|9|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|10|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|11|30|[NullAway] enhanced-for expression 'sl' is @Nullable
+map-key-shapes-4|A.java|12|34|[NullAway] enhanced-for expression 'this.fl' is @Nullable
+map-key-shapes-4|A.java|13|33|[NullAway] enhanced-for expression 'get()' is @Nullable
+map-key-shapes-4|A.java|14|54|[NullAway] enhanced-for expression '(l)' is @Nullable
+map-key-shapes-4|A.java|15|39|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|17|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|17|72|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|18|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|19|80|[NullAway] enhanced-for expression '(l != null ? l : m)' is @Nullable
+map-key-shapes-4|A.java|19|105|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|20|74|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|20|83|[NullAway] dereferenced expression 'l' is @Nullable
+map-key-shapes-4|A.java|21|69|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|22|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|23|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|24|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|25|54|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|27|51|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|28|75|[NullAway] enhanced-for expression 'l' is @Nullable
+map-key-shapes-4|A.java|29|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|29|51|[NullAway] dereferenced expression 'fl' is @Nullable
+map-key-shapes-4|A.java|30|30|[NullAway] enhanced-for expression 'fl' is @Nullable
+map-key-shapes-4|A.java|31|34|[NullAway] enhanced-for expression 'a.fl' is @Nullable
+map-key-shapes-4|A.java|32|72|[NullAway] enhanced-for expression 'm.get("a")' is @Nullable
+map-key-shapes-5|A.java|10|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|11|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|14|47|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|16|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|17|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|18|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|19|44|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|23|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|27|48|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|29|47|[NullAway] returning @Nullable expression from method with @NonNull return type
+map-key-shapes-5|A.java|37|13|[NullAway] passing @Nullable parameter 'z ? null : "s"' where @NonNull is required
+map-key-shapes-5|A.java|38|12|[NullAway] passing @Nullable parameter 'z ? n : null' where @NonNull is required

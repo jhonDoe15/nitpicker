@@ -150,7 +150,11 @@ fn collection_used(context: &Context, identifier: Node) -> bool {
 
 /// `list.remove(i).countDown()`: the call's result is read.
 fn receiver(call: Node) -> bool {
-    parent(call).is_some_and(|up| matches!(up.kind(), "method_invocation" | "field_access") && up.child_by_field_name("object") == Some(call))
+    let mut at = call;
+    while let Some(up) = parent(at).filter(|up| up.kind() == "parenthesized_expression") {
+        at = up;
+    }
+    parent(at).is_some_and(|up| matches!(up.kind(), "method_invocation" | "field_access") && up.child_by_field_name("object") == Some(at))
 }
 
 /// The body of an expression lambda, whose target is the function's result even when that is `void`.

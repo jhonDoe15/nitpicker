@@ -223,6 +223,20 @@ impl<'a, 't> Flow<'a, 't> {
         }
     }
 
+    /// `z ? boxed : 0`: one arm is a primitive number and the other a number too, so javac unboxes the conditional.
+    fn numeric_conditional(&self, expression: Node) -> bool {
+        let resolver = self.context.resolver;
+        let number = |kind: &Type| match kind {
+            Type::Primitive(name) => *name != "boolean",
+            Type::Class(name, _) => matches!(name.as_str(), "java.lang.Integer" | "java.lang.Long" | "java.lang.Short" | "java.lang.Byte" | "java.lang.Character" | "java.lang.Float" | "java.lang.Double"),
+            _ => false,
+        };
+        let arms: Vec<Option<Type>> = ["consequence", "alternative"].into_iter().map(|field| expression.child_by_field_name(field).and_then(|arm| resolver.type_of(arm))).collect();
+        let primitive = arms.iter().any(|arm| matches!(arm, Some(Type::Primitive(_))));
+        let boolean = arms.iter().flatten().all(|arm| matches!(arm, Type::Primitive("boolean")) || matches!(arm, Type::Class(name, _) if name == "java.lang.Boolean"));
+        primitive && (arms.iter().all(|arm| arm.as_ref().is_some_and(number)) || boolean)
+    }
+
     fn variable_map_read(&self, node: Node) -> bool {
         let given: Vec<Node> = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
         let read = self.context.resolver.resolve_call(node).is_some_and(|call| map_method(self.context.resolver, &call, "get", 1));
@@ -250,12 +264,19 @@ impl<'a, 't> Flow<'a, 't> {
                 let given: Vec<Node> = plain.child_by_field_name("arguments").map(named_children).unwrap_or_default();
                 match (boxing, given.as_slice()) {
                     (Some(_), [only]) => self.key(*only),
+                    _ if matches!(self.context.resolver.resolve_call(plain), Some(call) if call.declaring.starts_with("java.lang.") && call.method.is_static) => None,
                     _ => self.name_of(node),
                 }
             }
+            "unary_expression" if self.text(plain).starts_with('-') => {
+                let operand = plain.child_by_field_name("operand")?;
+                matches!(operand.kind(), "decimal_integer_literal" | "hex_integer_literal" | "octal_integer_literal" | "binary_integer_literal").then(|| self.text(plain).to_string())
+            }
             // NullAway follows a boxed key only through `Integer.valueOf` and `Long.valueOf`.
             _ if matches!(self.context.resolver.type_of(plain), Some(Type::Primitive(kind)) if !matches!(kind, "int" | "long")) => None,
-            _ => self.name_of(node),
+            // NullAway keys a map read only by a literal, a boxed literal or an access path.
+            "identifier" | "field_access" | "method_invocation" => self.name_of(node),
+            _ => None,
         }
     }
 
@@ -861,7 +882,8 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 None => false,
             },
-            "ternary_expression" | "switch_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))),
+            "ternary_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))) && !self.numeric_conditional(expression),
+            "switch_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))),
             "assignment_expression" => expression.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "="),
             _ => false,
         };
