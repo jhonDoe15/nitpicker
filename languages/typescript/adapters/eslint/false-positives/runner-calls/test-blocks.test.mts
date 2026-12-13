@@ -52,6 +52,10 @@ const other = helper.extend({});
 other('y', () => { expect(4).toBe(4); });
 test('z', () => { expect(5).toBe(5); });
 test.describe('group', () => { expect(6).toBe(6); });
+function setup() { const run = test.skip; return run; }
+function check(run: Runner) { run('a', () => { expect(7).toBe(7); }); }
+const maybe = helper ?? test;
+maybe('b', () => { expect(8).toBe(8); });
 `;
     const reports = [
       { needle: 'expect(1)' },
@@ -60,7 +64,9 @@ test.describe('group', () => { expect(6).toBe(6); });
       { needle: 'expect(4)' },
       { needle: 'expect(5)' },
       { needle: 'expect(6)' },
+      { needle: 'expect(7)' },
+      { needle: 'expect(8)' },
     ];
-    expect(keptNeedles('src/users.test.ts', source, RULE, reports, root)).toHaveLength(6);
+    expect(keptNeedles('src/users.test.ts', source, RULE, reports, root)).toHaveLength(8);
   });
 });
