@@ -149,6 +149,8 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     <!-- A single-method port or use-case interface that classes implement is a common, valid design, and
          @FunctionalInterface on it would misstate that lambdas are intended. -->
     <exclude name="ImplicitFunctionalInterface"/>
+    <!-- Printing to the standard streams is a production concern: pmd-main-ruleset.xml runs it on main sources. -->
+    <exclude name="SystemPrintln"/>
     <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
     <exclude name="UnitTestContainsTooManyAsserts"/>
     <exclude name="UnitTestShouldIncludeAssert"/>
@@ -263,8 +265,8 @@ return .[$name != '']
 | ./ancestor::MethodDeclaration[1]
     [not(pmd-java:modifiers() = ('private', 'static', 'final'))]
     [ancestor::*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
-                 or self::AnonymousClassDeclaration or self::InterfaceDeclaration][1]
-       [self::ClassDeclaration][not(pmd-java:modifiers() = 'final')]]
+                 or self::AnonymousClassDeclaration][1]
+       [self::ClassDeclaration][not(@Interface = true())][not(pmd-java:modifiers() = 'final')]]
     [Block[empty(*)
            or (count(*) = 1 and *[1][self::ThrowStatement
              or self::ReturnStatement[empty(*) or *[1][self::NullLiteral or self::BooleanLiteral

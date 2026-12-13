@@ -21,7 +21,7 @@ fn run_engine(files: &[(&str, &str)]) -> Vec<Row> {
     let out = root.join("report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&root)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");

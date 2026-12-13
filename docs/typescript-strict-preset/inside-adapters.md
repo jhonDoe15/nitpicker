@@ -210,5 +210,6 @@ only the library follows the project. Nitpicker reads `dependencies`, `peerDepen
   roarr and signale take the caught value itself, passed as an argument or as a field of an object
   argument (`logger.error('message', error)`, `logger.error('message', { error })`), not its
   `.message` or a template string. With several loggers any of their shapes passes; with none
-  found the `err` shape applies. `nitpicker/no-production-console` and `no-silent-catch` apply to
+  found both shapes pass, since an in-house or framework logger may take either, and only an error
+  flattened into text is reported. `nitpicker/no-production-console` and `no-silent-catch` apply to
   every logger.

@@ -43,3 +43,15 @@ export namespace Timing {
     stop(): void;
   }
 }
+
+export interface Deferred extends PromiseLike<number> {
+  cancel(): void;
+}
+
+export class Job implements Deferred {
+  then<A = number, B = never>(): PromiseLike<A | B> {
+    return Promise.resolve(0 as A);
+  }
+
+  cancel(): void {}
+}

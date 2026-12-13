@@ -139,6 +139,14 @@ ruleTester.run('no-fixed-sleep-synchronization', noFixedSleepSynchronization, {
       filename: '/repo/tests/integration/poll.test.ts',
       code: "import { setTimeout } from './clock.js'; await setTimeout(50);",
     },
+    ...[
+      'await new Promise((resolve) => setTimeout(resolve, 0)); expect(onSave).not.toHaveBeenCalled();',
+      'await new Promise((resolve) => setTimeout(resolve));',
+      'await new Promise((resolve) => { setTimeout(() => resolve(), 0); });',
+      'await sleep(); await delay(0); await wait(0);',
+      "import { setTimeout } from 'node:timers/promises'; await setTimeout();",
+      "import { setTimeout } from 'node:timers/promises'; await setTimeout(0);",
+    ].map((code) => ({ filename: '/repo/tests/integration/flush.test.ts', code })),
   ],
   invalid: [
     ...['sleep', 'delay', 'wait'].map((name) => ({
@@ -164,6 +172,8 @@ ruleTester.run('no-fixed-sleep-synchronization', noFixedSleepSynchronization, {
       "import { setTimeout as pause } from 'timers/promises'; await pause(50);",
       "import * as timers from 'node:timers/promises'; await timers.setTimeout(50);",
       "import { scheduler } from 'node:timers/promises'; await scheduler.wait(50);",
+      'await new Promise((resolve) => setTimeout(resolve, 250));',
+      'await new Promise((resolve) => setTimeout(resolve, 0 + 1));',
     ].map((code) => ({
       filename: '/repo/tests/integration/poll.test.ts',
       code,

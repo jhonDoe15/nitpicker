@@ -51,7 +51,7 @@ export const functionalPlugin = {
   ...functional,
   rules: {
     ...Object.fromEntries(Object.entries(functional.rules).map(replayed)),
-    'prefer-immutable-types': {
+    'prefer-immutable-types': replayedByEngine('functional/prefer-immutable-types', {
       ...preferImmutableTypes,
       create(context: unknown): Record<string, (...nodes: unknown[]) => void> {
         if (!isImmutableContext(context)) {
@@ -66,6 +66,6 @@ export const functionalPlugin = {
           ),
         );
       },
-    },
+    }),
   },
 };

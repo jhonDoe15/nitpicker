@@ -32,6 +32,25 @@ fn same_method_around(context: &Context, call: Node, declaring: &str, name: &str
     false
 }
 
+/// Whether passing the elements one by one would not compile or would mean another call: an element whose own type
+/// is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`, `1.0` for a `float`), which only
+/// an array initializer narrows; a lone `null`, which would pass a null array; or a lone element that is itself an
+/// array and would be spread.
+fn unrolled_changes_the_call(context: &Context, array: Node, elements: &[Node]) -> bool {
+    let narrow = match context.resolver.type_of(array) {
+        Some(Type::Array(element)) => match *element {
+            Type::Primitive(name @ ("byte" | "short" | "char" | "float")) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    };
+    let wider = |element: &Node| matches!(context.resolver.type_of(*element), Some(Type::Primitive(own)) if Some(own) != narrow);
+    if narrow.is_some() && elements.iter().any(wider) {
+        return true;
+    }
+    matches!(elements, [only] if only.kind() == "null_literal" || matches!(context.resolver.type_of(*only), Some(Type::Array(_))))
+}
+
 pub fn explicit_array_for_varargs(context: &Context, node: Node) {
     if !matches!(node.kind(), "method_invocation" | "object_creation_expression") {
         return;
@@ -58,12 +77,19 @@ pub fn explicit_array_for_varargs(context: &Context, node: Node) {
         let [only] = dimensions.as_slice() else { return };
         let Some(expression) = only.named_child(0).filter(|inner| !inner.kind().ends_with("comment")) else { return };
         let Some(Const::Int(count)) = constant(context, expression) else { return };
+        let primitive = matches!(context.resolver.type_of(last), Some(Type::Array(element)) if matches!(*element, Type::Primitive(_)));
+        if count > 0 && primitive || count == 1 {
+            return;
+        }
         let replacement = vec!["null"; count.max(0) as usize].join(", ");
         let fix = Fix::replace(last.start_byte(), last.end_byte(), replacement);
         context.report_fixed("ExplicitArrayForVarargs", last, super::parts::new_keyword(last), "Avoid explicit array creation for varargs", &[fix]);
         return;
     };
     let elements: Vec<Node> = named_children(initializer).into_iter().filter(|part| !part.kind().ends_with("comment")).collect();
+    if unrolled_changes_the_call(context, last, &elements) {
+        return;
+    }
     let fix = match (elements.first(), elements.last()) {
         (Some(first), Some(end)) => {
             Fix::replace(last.start_byte(), first.start_byte(), "").and(end.end_byte(), last.end_byte(), "")
