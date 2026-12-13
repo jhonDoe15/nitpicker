@@ -5,6 +5,24 @@ import { createRunnerApis, runnerApiVisitors } from '../../runner-apis/runner-ap
 import { readLayout } from '../../typed/policy-views.mts';
 
 const EXPLICIT_INFRASTRUCTURE_SEAM = /(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)/;
+const SCRIPT_EXTENSION = /\.[cm]?[jt]sx?$/u;
+const TEST_SUFFIX = /\.(?:test|spec|e2e-spec|e2e|unit|integration)$/u;
+const NAME_SEPARATORS = /[-_.]/gu;
+
+function comparable(name: string): string {
+  return name.replace(NAME_SEPARATORS, '').toLowerCase();
+}
+
+export function testSubjectName(filename: string): string {
+  return comparable(
+    path.posix.basename(filename).replace(SCRIPT_EXTENSION, '').replace(TEST_SUFFIX, ''),
+  );
+}
+
+export function moduleName(source: string): string {
+  const base = path.posix.basename(source).replace(SCRIPT_EXTENSION, '');
+  return comparable(base === 'index' ? path.posix.basename(path.posix.dirname(source)) : base);
+}
 
 function isRuntimeImport(node: TSESTree.ImportDeclaration): boolean {
   return (
@@ -39,6 +57,7 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
+    const subject = testSubjectName(filename);
     const productionImports = new Set<string>();
     const mocks: { readonly node: TSESTree.CallExpression; readonly source: string }[] = [];
     const apis = createRunnerApis();
@@ -67,7 +86,7 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
       },
       'Program:exit'() {
         for (const mock of mocks) {
-          if (productionImports.has(mock.source)) {
+          if (productionImports.has(mock.source) && moduleName(mock.source) === subject) {
             context.report({
               node: mock.node,
               messageId: 'mockedSubject',

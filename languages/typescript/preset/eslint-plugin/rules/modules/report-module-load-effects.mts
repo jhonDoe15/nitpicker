@@ -10,6 +10,7 @@ import { ancestorsOf, type SourceCode } from '../typed/node-views.mts';
 import { calleeNameOf } from '../typed/syntax-views.mts';
 import { isMemberDefinition } from './definitions/member-definitions.mts';
 import { guardedByMain, isMainGuard } from './entry/main-guard.mts';
+import { isTestSetupFile } from './entry/setup-files.mts';
 
 type MessageIds =
   | 'sideEffectImport'
@@ -196,9 +197,14 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
     const commonJsExports = context.options[0]?.['commonJsExports'] === true;
     const { sourceCode } = context;
     const syncBindings = moduleBindings(sourceCode.ast, SYNC_MODULES);
+    const setupFile = isTestSetupFile(context.filename);
     return {
       ImportDeclaration(node: TSESTree.ImportDeclaration) {
-        if (node.specifiers.length === 0 && !stylesheetSpecifier.test(node.source.value)) {
+        if (
+          !setupFile &&
+          node.specifiers.length === 0 &&
+          !stylesheetSpecifier.test(node.source.value)
+        ) {
           context.report({ node, messageId: 'sideEffectImport' });
         }
       },
@@ -215,6 +221,7 @@ export const rule: TSESLint.RuleModule<MessageIds, Options> = {
       },
       ExpressionStatement(node: TSESTree.ExpressionStatement) {
         if (
+          setupFile ||
           node.parent.type !== AST_NODE_TYPES.Program ||
           isDirective(node) ||
           node.expression.type === AST_NODE_TYPES.AwaitExpression ||
