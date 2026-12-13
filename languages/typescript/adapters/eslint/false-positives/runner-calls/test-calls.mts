@@ -1,5 +1,5 @@
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../typed/typescript-program.mts';
+import { typescriptApi } from '../../../typed/typescript-program.mts';
 import {
   type Report,
   ancestorsOf,
@@ -9,7 +9,7 @@ import {
   enclosingCall,
   isFunctionNode,
   unwrapped,
-} from './report-nodes.mts';
+} from '../report-nodes.mts';
 
 type Node = TypeScript.Node;
 

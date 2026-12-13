@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptNeedles } from './test-support/reports.mts';
+import { keptNeedles } from '../test-support/reports.mts';
 
 const RULE = 'no-restricted-properties';
 const TEXT =

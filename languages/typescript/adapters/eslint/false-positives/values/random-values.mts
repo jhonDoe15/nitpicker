@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
-import { parentOf, typescriptApi } from '../../typed/typescript-program.mts';
-import { type Report, calleeName, enclosingFunction } from './report-nodes.mts';
+import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
+import { type Report, calleeName, enclosingFunction } from '../report-nodes.mts';
 
 type Node = TypeScript.Node;
 

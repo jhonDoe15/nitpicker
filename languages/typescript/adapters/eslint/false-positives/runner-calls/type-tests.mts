@@ -1,7 +1,7 @@
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../typed/typescript-program.mts';
-import { commentAt } from '../syntax.mts';
-import { type Report, dottedName } from './report-nodes.mts';
+import { typescriptApi } from '../../../typed/typescript-program.mts';
+import { commentAt } from '../../syntax.mts';
+import { type Report, dottedName } from '../report-nodes.mts';
 
 type Node = TypeScript.Node;
 

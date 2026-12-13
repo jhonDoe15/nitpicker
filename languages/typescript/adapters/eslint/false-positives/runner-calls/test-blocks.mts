@@ -1,14 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../typed/typescript-program.mts';
+import { typescriptApi } from '../../../typed/typescript-program.mts';
 import {
   type Report,
   callTaking,
   dottedName,
   enclosingFunction,
   unwrapped,
-} from './report-nodes.mts';
+} from '../report-nodes.mts';
+import { importedFrom, moduleFile } from '../module-files.mts';
 
 type Node = TypeScript.Node;
 
@@ -17,8 +17,6 @@ const ts = typescriptApi();
 const TEST_NAMES = new Set(['it', 'test']);
 const GROUP_NAMES = new Set(['describe', 'suite', 'context']);
 const RUNNER_MODULES = new Set(['vitest', '@jest/globals', 'node:test', 'mocha', 'bun:test']);
-const MODULE_SUFFIXES = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
-const INDEX_FILES = ['index.ts', 'index.tsx', 'index.js'];
 
 function rootName(node: Node): string | undefined {
   return dottedName(node)?.split('.')[0];
@@ -70,33 +68,6 @@ function localAlias(sourceFile: TypeScript.SourceFile, name: string): boolean {
   };
   visit(sourceFile);
   return found;
-}
-
-function importedFrom(sourceFile: TypeScript.SourceFile, name: string): string | undefined {
-  for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
-      continue;
-    }
-    const bindings = statement.importClause?.namedBindings;
-    const named =
-      bindings !== undefined && ts.isNamedImports(bindings)
-        ? bindings.elements.some((element) => element.name.text === name)
-        : false;
-    if (named || statement.importClause?.name?.text === name) {
-      return statement.moduleSpecifier.text;
-    }
-  }
-  return undefined;
-}
-
-function moduleFile(fromFile: string, specifier: string): string | undefined {
-  const base = path.resolve(path.dirname(fromFile), specifier);
-  const candidates = [
-    ...MODULE_SUFFIXES.map((suffix) => `${base}${suffix}`),
-    ...MODULE_SUFFIXES.slice(1).map((suffix) => `${base.replace(/\.[cm]?js$/u, '')}${suffix}`),
-    ...INDEX_FILES.map((file) => path.join(base, file)),
-  ];
-  return candidates.find((candidate) => existsSync(candidate) && !candidate.endsWith(path.sep));
 }
 
 function exportsExtendedTest(file: string, name: string): boolean {

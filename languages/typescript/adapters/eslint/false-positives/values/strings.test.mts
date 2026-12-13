@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptNeedles } from './test-support/reports.mts';
+import { keptNeedles } from '../test-support/reports.mts';
 
 describe('no-template-curly-in-string with template-language text', () => {
   const RULE = 'no-template-curly-in-string';
