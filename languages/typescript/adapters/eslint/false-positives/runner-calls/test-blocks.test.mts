@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { keptNeedles } from './test-support/reports.mts';
+import { keptNeedles } from '../test-support/reports.mts';
 
 const RULE = 'vitest/no-standalone-expect';
 const root = mkdtempSync(path.join(tmpdir(), 'standalone-expect-'));

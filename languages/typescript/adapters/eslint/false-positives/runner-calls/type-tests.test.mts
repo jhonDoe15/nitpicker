@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptNeedles } from './test-support/reports.mts';
+import { keptNeedles } from '../test-support/reports.mts';
 
 const RULE = '@typescript-eslint/ban-ts-comment';
 const TEXT = 'Do not use "@ts-expect-error" because it alters compilation errors.';

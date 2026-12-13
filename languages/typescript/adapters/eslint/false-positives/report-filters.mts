@@ -2,16 +2,20 @@ import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
 import { type Report, type ReportedFile, reportOf } from './report-nodes.mts';
-import { isExpectInAliasedTest } from './test-blocks.mts';
-import { isTemplateLanguageText } from './strings.mts';
-import { isRandomOutsideSecrets } from './random-values.mts';
-import { isDescribedTypeTestDirective } from './type-tests.mts';
+import { isExpectInAliasedTest } from './runner-calls/test-blocks.mts';
+import { isTemplateLanguageText } from './values/strings.mts';
+import { isRandomOutsideSecrets } from './values/random-values.mts';
+import { isDescribedTypeTestDirective } from './runner-calls/type-tests.mts';
+import {
+  isInsideDeprecatedDeclaration,
+  repairedDeprecationMessage,
+} from './values/deprecations.mts';
 import {
   assertsByExpectedError,
   isDescribeWithOptions,
   isInspectedMethod,
   isRequireInModuleFactory,
-} from './test-calls.mts';
+} from './runner-calls/test-calls.mts';
 
 export type ReportFilter = {
   readonly rules: (ruleId: string) => boolean;
@@ -64,7 +68,18 @@ const FILTERS: readonly ReportFilter[] = [
     isFalsePositive: (report, isTestFile) =>
       report.text.includes('ts-expect-error') && isDescribedTypeTestDirective(report, isTestFile),
   },
+  {
+    rules: ruleIs('@typescript-eslint/no-deprecated'),
+    isFalsePositive: isInsideDeprecatedDeclaration,
+  },
 ];
+
+const DEPRECATED = '@typescript-eslint/no-deprecated';
+
+function repaired(message: unknown, report: Report | undefined): unknown {
+  const text = report?.ruleId === DEPRECATED ? repairedDeprecationMessage(report) : undefined;
+  return text === undefined || !isFieldRecord(message) ? message : { ...message, message: text };
+}
 
 export function withoutKnownFalsePositives(
   messages: readonly unknown[],
@@ -73,17 +88,18 @@ export function withoutKnownFalsePositives(
 ): unknown[] {
   let testFile: boolean | undefined;
   const isTestFile = (): boolean => (testFile ??= readLayout().isTestFile(file.relativePath));
-  return messages.filter((message) => {
+  return messages.flatMap((message) => {
     if (!isFieldRecord(message) || typeof message.ruleId !== 'string') {
-      return true;
+      return [message];
     }
-    const filters = FILTERS.filter((filter) => filter.rules(String(message.ruleId)));
-    if (filters.length === 0) {
-      return true;
+    const ruleId = message.ruleId;
+    const filters = FILTERS.filter((filter) => filter.rules(ruleId));
+    if (filters.length === 0 && ruleId !== DEPRECATED) {
+      return [message];
     }
     const report = reportOf(message, sourceFile, file);
-    return (
-      report === undefined || !filters.some((filter) => filter.isFalsePositive(report, isTestFile))
-    );
+    const dropped =
+      report !== undefined && filters.some((filter) => filter.isFalsePositive(report, isTestFile));
+    return dropped ? [] : [repaired(message, report)];
   });
 }

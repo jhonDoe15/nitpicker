@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { typescriptApi } from '../../../typed/typescript-program.mts';
 import { scriptKind } from '../../syntax.mts';
 import { withoutKnownFalsePositives } from '../report-filters.mts';
@@ -36,13 +37,13 @@ export function messageAt(source: string, ruleId: string, reported: Reported) {
   };
 }
 
-export function keptNeedles(
+export function reviewed(
   file: string,
   source: string,
   ruleId: string,
   reports: readonly Reported[],
   root = process.cwd(),
-): string[] {
+): unknown[] {
   const sourceFile = ts.createSourceFile(
     file,
     source,
@@ -51,11 +52,25 @@ export function keptNeedles(
     scriptKind(file),
   );
   const messages = reports.map((reported) => messageAt(source, ruleId, reported));
-  const kept = new Set(
-    withoutKnownFalsePositives(messages, sourceFile, {
-      relativePath: file,
-      canonicalPath: path.resolve(root, file),
-    }),
-  );
-  return reports.filter((_, index) => kept.has(messages[index])).map(({ needle }) => needle);
+  return withoutKnownFalsePositives(messages, sourceFile, {
+    relativePath: file,
+    canonicalPath: path.resolve(root, file),
+  });
+}
+
+function positionKey(message: unknown): string {
+  return JSON.stringify([fieldOf(message, 'line'), fieldOf(message, 'column')]);
+}
+
+export function keptNeedles(
+  file: string,
+  source: string,
+  ruleId: string,
+  reports: readonly Reported[],
+  root = process.cwd(),
+): string[] {
+  const kept = new Set(reviewed(file, source, ruleId, reports, root).map(positionKey));
+  return reports
+    .filter((reported) => kept.has(positionKey(messageAt(source, ruleId, reported))))
+    .map(({ needle }) => needle);
 }

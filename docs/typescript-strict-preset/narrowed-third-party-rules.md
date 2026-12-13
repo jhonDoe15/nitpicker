@@ -47,3 +47,9 @@ difference from that tool. The report filters live in
   There the directive is the assertion that a line must not compile. That is typescript-eslint's
   default (`allow-with-description`); the preset bans it everywhere else, and `@ts-ignore` and
   `@ts-nocheck` stay banned in every file.
+- `@typescript-eslint/no-deprecated` (#3827): a use inside a declaration that is itself marked
+  `@deprecated` (a function, method, class, interface, type, variable or property) is not reported,
+  because it cannot change before the declaration is removed. typescript-eslint reports it. When the
+  deprecation text names its replacements with `{@link ...}`, which the type-aware lint leaves out
+  of the message ("Use  and  instead"), the message is rebuilt from the `@deprecated` comment of a
+  declaration in the same file or in a relatively imported one.
