@@ -36,7 +36,13 @@ pub fn target_type(context: &Context, expression: Node) -> Option<Type> {
         "unary_expression" | "update_expression" => resolver.type_of(holder),
         "ternary_expression" if field("condition") => boolean(),
         "ternary_expression" => resolver.type_of(holder),
-        "cast_expression" => resolver.type_node(holder.child_by_field_name("type")?),
+        "cast_expression" => {
+            let written = holder.child_by_field_name("type")?;
+            if written.kind() == "type_identifier" && crate::java::types::scope::type_parameter(context.file, written, context.text(written)).is_some() {
+                return Some(Type::Variable(context.text(written).to_string()));
+            }
+            resolver.type_node(written)
+        }
         "instanceof_expression" | "synchronized_statement" => Some(Type::class(crate::java::types::model::OBJECT)),
         "assignment_expression" if field("right") => {
             let left = resolver.type_of(holder.child_by_field_name("left")?);
@@ -107,3 +113,4 @@ pub fn boolean_literal(context: &Context, node: Node) {
         Some(_) => context.report_fixed("BooleanLiteral", node, at, TEXT, &[Fix::replace(node.start_byte(), node.end_byte(), value)]),
     }
 }
+

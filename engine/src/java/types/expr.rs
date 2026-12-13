@@ -863,8 +863,12 @@ impl<'a> Resolver<'a> {
             let text: String = self.file.text_of(object).split_whitespace().collect();
             let first = text.split('.').next().unwrap_or_default();
             let like_type = text.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase));
-            if like_type && self.binding(object, first).is_none() {
-                return self.class_name(object, &text).filter(|name| self.index.has(name)).map(Receiver::Static);
+            if self.binding(object, first).is_none() {
+                // A class named in lower case (`Lib.pam_response`) counts too once it is a class the index knows.
+                let named = self.class_name(object, &text).filter(|name| self.index.has(name));
+                if like_type || named.as_ref().is_some_and(|name| self.index.get(name).is_some_and(|info| info.name.ends_with(text.rsplit('.').next().unwrap_or_default()))) {
+                    return named.map(Receiver::Static);
+                }
             }
             return None;
         }
