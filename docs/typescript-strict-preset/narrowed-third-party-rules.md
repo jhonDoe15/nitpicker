@@ -20,3 +20,7 @@ difference from that tool. The report filters live in
   comment is not reported as having no assertions, because the type check fails the run when the
   expected error is missing. `expectTypeOf` and `assertType` already count as assertions. The
   runner plugins ignore comments.
+- `node-test/valid-describe-callback` (#3829): `describe(name, options, fn)`, the form `node:test`
+  documents, is not reported when the second argument is an object literal or a variable and the
+  last argument is a function. The jest rule the `node-test` plugin reuses only accepts
+  `(name, fn)`; the callback of the three-argument form is not checked further.

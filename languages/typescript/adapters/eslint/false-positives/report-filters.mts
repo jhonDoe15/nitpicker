@@ -4,6 +4,7 @@ import { readLayout } from '../../../preset/head-policy.mts';
 import { type Report, reportOf } from './report-nodes.mts';
 import {
   assertsByExpectedError,
+  isDescribeWithOptions,
   isInspectedMethod,
   isRequireInModuleFactory,
 } from './test-calls.mts';
@@ -35,6 +36,11 @@ const FILTERS: readonly ReportFilter[] = [
   {
     rules: runnerRule('expect-expect'),
     isFalsePositive: assertsByExpectedError,
+  },
+  {
+    rules: ruleIs('node-test/valid-describe-callback'),
+    isFalsePositive: (report) =>
+      report.text.startsWith('Second argument must be function') && isDescribeWithOptions(report),
   },
 ];
 

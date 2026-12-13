@@ -84,3 +84,26 @@ export function assertsByExpectedError(report: Report): boolean {
     commentTexts(report.sourceFile, callback).some((comment) => EXPECTED_ERROR.test(comment))
   );
 }
+
+function isOptionsArgument(node: Node | undefined): boolean {
+  const inner = node === undefined ? undefined : unwrapped(node);
+  return (
+    inner !== undefined &&
+    (ts.isObjectLiteralExpression(inner) ||
+      ts.isIdentifier(inner) ||
+      ts.isPropertyAccessExpression(inner))
+  );
+}
+
+export function isDescribeWithOptions(report: Report): boolean {
+  const call = [report.node, ...ancestorsOf(report.node)].find(
+    (candidate): candidate is TypeScript.CallExpression =>
+      ts.isCallExpression(candidate) &&
+      candidate.arguments[0]?.getStart(report.sourceFile) === report.position,
+  );
+  if (call === undefined || call.arguments.length < 3) {
+    return false;
+  }
+  const last = call.arguments.at(-1);
+  return isOptionsArgument(call.arguments[1]) && last !== undefined && isFunctionNode(last);
+}

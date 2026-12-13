@@ -99,3 +99,34 @@ test('later', () => { run(); }); // @ts-expect-error after the callback
     expect(keptNeedles('src/ref.test.ts', source, 'jest/expect-expect', reports)).toHaveLength(2);
   });
 });
+
+describe('node:test describe with options', () => {
+  const RULE = 'node-test/valid-describe-callback';
+  const TEXT = 'Second argument must be function';
+
+  it('drops describe(name, options, fn)', () => {
+    const source = `describe('transport', { concurrency: true }, () => {
+  it('connects', () => {});
+});
+describe('shared', options, function () {});
+`;
+    const reports = [
+      { needle: "'transport', { concurrency: true }, () => {", text: TEXT },
+      { needle: "'shared'", text: TEXT },
+    ];
+    expect(keptNeedles('test/transport.test.ts', source, RULE, reports)).toStrictEqual([]);
+  });
+
+  it('keeps calls without a callback or with a non-object second argument', () => {
+    const source = `describe('transport', { concurrency: true });
+describe('transport', 'not a function');
+describe('transport', 'also not', () => {});
+`;
+    const reports = [
+      { needle: "'transport'", occurrence: 0, text: TEXT },
+      { needle: "'transport'", occurrence: 1, text: TEXT },
+      { needle: "'transport'", occurrence: 2, text: TEXT },
+    ];
+    expect(keptNeedles('test/transport.test.ts', source, RULE, reports)).toHaveLength(3);
+  });
+});
