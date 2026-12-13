@@ -30,11 +30,20 @@ fn pins_fix(context: &Context, compiler_options: Node) -> Option<Edit> {
     if missing.is_empty() { None } else { adding_property(context, object, &missing.join(", ")) }
 }
 
+/// `isVirtualFileEntry`: the config is the content of an absolute path in an in-memory file map, which has no
+/// `node_modules` to load type packages from.
+fn is_virtual_file_entry(call: Node) -> bool {
+    let Some(parent) = call.parent().filter(|parent| parent.is("Property")) else { return false };
+    let key = parent.node("key").filter(|key| key.is("Literal"));
+    parent.node("value").is_some_and(|value| value.start() == call.start() && value.end() == call.end())
+        && key.and_then(|key| key.text("value")).is_some_and(|value| value.starts_with('/'))
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found: Vec<(Node, Fixes)> = Vec::new();
     for call in view.nodes().filter(|node| node.is("CallExpression")) {
-        if !is_named_member(call.node("callee"), "JSON", "stringify") {
+        if !is_named_member(call.node("callee"), "JSON", "stringify") || is_virtual_file_entry(call) {
             continue;
         }
         let config = resolve_constant(scopes, call.nodes("arguments").first().copied());
@@ -45,7 +54,7 @@ pub fn check(context: &mut Context) {
             .find(|property| property.is("Property") && key_name(*property).as_deref() == Some("compilerOptions"));
         let Some(compiler_options) = compiler_options else { continue };
         let (keys, complete) = collect_object_keys(scopes, compiler_options.node("value"), key_name);
-        if !complete || (keys.contains("types") && (keys.contains("lib") || keys.contains("noLib"))) {
+        if !complete || keys.contains("noLib") || (keys.contains("types") && keys.contains("lib")) {
             continue;
         }
         found.push((compiler_options, Fixes::fix(pins_fix(context, compiler_options).into_iter().collect())));

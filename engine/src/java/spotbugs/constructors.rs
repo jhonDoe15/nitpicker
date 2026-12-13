@@ -249,6 +249,12 @@ pub fn constructor_throw(context: &Context, class: Node) {
         .copied()
         .collect();
     let constructors = of_kind("constructor_declaration");
+    if super::hardened() && !anonymous && !constructors.is_empty() && constructors.iter().all(|constructor| has_modifier(*constructor, "private"))
+        && !super::lombok::writes_constructors(context, class)
+        && !extended_in_file(context, &own)
+    {
+        return;
+    }
     let scan = Scan { context, own: &own, methods: of_kind("method_declaration"), signatures: std::cell::OnceCell::new(), constructors: constructors.clone(), shared, leaves: RefCell::new(HashMap::new()), delegating: std::cell::Cell::new(false) };
     let outer = if anonymous { None } else { crate::java::javac::instance_around(context.resolver, class) };
     let report = |declaration: Node, site: Node| {
@@ -274,6 +280,27 @@ pub fn constructor_throw(context: &Context, class: Node) {
     if !anonymous {
         report_written(context, class, &own);
     }
+}
+
+/// Whether a class or anonymous class of the file extends the class: with only private constructors, and none that
+/// Lombok writes, nothing outside the file can, so no subclass can catch the half-built object in a finalizer.
+fn extended_in_file(context: &Context, own: &str) -> bool {
+    let simple = own.rsplit(['.', '$']).next().unwrap_or(own);
+    let names = |written: &str| {
+        let bare: String = written.split('<').next().unwrap_or_default().chars().filter(|letter| !letter.is_whitespace()).collect();
+        bare.rsplit('.').next() == Some(simple)
+    };
+    let mut found = false;
+    crate::engine::source::walk(context.file.tree.root_node(), |node| {
+        found |= match node.kind() {
+            "class_declaration" => node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0)).is_some_and(|written| names(context.text(written))),
+            "object_creation_expression" => {
+                children(node).iter().any(|part| part.kind() == "class_body") && node.child_by_field_name("type").is_some_and(|written| names(context.text(written)))
+            }
+            _ => false,
+        };
+    });
+    found
 }
 
 /// A constructor Lombok wrote that starts with the null check of a `@NonNull` field throws too. SpotBugs reads it

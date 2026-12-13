@@ -84,12 +84,18 @@ export function regexpRulesOnEngine(
   return namespaceRulesOnEngine(groups, 'regexp/', isRegexpRuleOnEngine);
 }
 
-/** The functional rules every group gives in a form the engine runs. */
+const IMMUTABILITY_SETTING = 'immutability';
+const TYPE_RATING_RULES: ReadonlySet<string> = new Set(['functional/prefer-immutable-types']);
+
+/** The functional rules every group gives in a form the engine runs. The engine rates types with the default
+ * overrides only, so a group with immutability settings keeps the rules that rate types with the plugin. */
 export function functionalRulesOnEngine(
   groups: readonly PlanGroup[],
-  { isFunctionalRuleOnEngine }: EngineRequests,
+  { isFunctionalRuleOnEngine }: Pick<EngineRequests, 'isFunctionalRuleOnEngine'>,
 ): string[] {
-  return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+  const onEngine = namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+  const tuned = groups.some((group) => fieldOf(group.settings, IMMUTABILITY_SETTING) !== undefined);
+  return tuned ? onEngine.filter((ruleId) => !TYPE_RATING_RULES.has(ruleId)) : onEngine;
 }
 
 /** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */

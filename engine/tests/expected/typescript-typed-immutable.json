@@ -1,0 +1,1322 @@
+[
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  1,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  30
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  1,
+  54,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  70
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  1,
+  72,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  1,
+  100
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  2,
+  14,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  36
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  3,
+  14,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  15
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  4,
+  18,
+  "Property should have a readonly modifier.",
+  4,
+  35,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     229,
+     229,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  4,
+  48,
+  "Property should have a readonly modifier.",
+  4,
+  66,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     266,
+     266,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  5,
+  17,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  18
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  5,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  26
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  7,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  23
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  7,
+  25,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  44
+ ],
+ [
+  "src/basics/parameters.ts",
+  "functional/prefer-immutable-types",
+  7,
+  68,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  71
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  1,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  30
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  1,
+  32,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  39
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  1,
+  41,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  55
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  41
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  43,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  58
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  60,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  76
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  3,
+  8,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  9
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  3,
+  11,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  12
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  4,
+  9,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  10
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  4,
+  12,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  16
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  5,
+  11,
+  "Property should have a readonly modifier.",
+  5,
+  28,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     278,
+     278,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  5,
+  29,
+  "Property should have a readonly modifier.",
+  5,
+  35,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     296,
+     296,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  5,
+  57,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  68
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  5,
+  70,
+  "Property should have a readonly modifier.",
+  5,
+  84,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     344,
+     344,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  5,
+  91,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  98
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  6,
+  11,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  6,
+  22
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  7,
+  17,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  28
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  7,
+  29,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  39
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  7,
+  42,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  56
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  7,
+  70,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  92
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  8,
+  20,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  31
+ ],
+ [
+  "src/basics/patterns.ts",
+  "functional/prefer-immutable-types",
+  9,
+  31,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  9,
+  42
+ ],
+ [
+  "src/basics/returns.ts",
+  "functional/prefer-immutable-types",
+  1,
+  29,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  47
+ ],
+ [
+  "src/basics/returns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  7,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  8
+ ],
+ [
+  "src/basics/returns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  14,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  32
+ ],
+ [
+  "src/basics/returns.ts",
+  "functional/prefer-immutable-types",
+  2,
+  67,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  76
+ ],
+ [
+  "src/basics/returns.ts",
+  "functional/prefer-immutable-types",
+  4,
+  16,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  43
+ ],
+ [
+  "src/known/mixed-readonly.ts",
+  "!types",
+  1,
+  1,
+  "a mapped property is readonly in only some of the types it maps"
+ ],
+ [
+  "src/known/renamed-keys.ts",
+  "!types",
+  1,
+  1,
+  "a mapped type renames its keys, which the modifiers type is asked by"
+ ],
+ [
+  "src/known/sibling-order.ts",
+  "functional/prefer-immutable-types",
+  4,
+  20,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  36
+ ],
+ [
+  "src/limits/expanding.ts",
+  "!types",
+  1,
+  1,
+  "a type nests type arguments too deep for an identity of its own"
+ ],
+ [
+  "src/limits/nested.ts",
+  "functional/prefer-immutable-types",
+  3,
+  22,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  3,
+  26
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  2,
+  3,
+  "Property should have a readonly modifier.",
+  2,
+  30,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     32,
+     32,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  4,
+  3,
+  "Property should have a readonly modifier.",
+  4,
+  24,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     89,
+     89,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  5,
+  3,
+  "Property should have a readonly modifier.",
+  5,
+  15,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     105,
+     105,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  6,
+  3,
+  "Property should have a readonly modifier.",
+  6,
+  31,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     127,
+     127,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  7,
+  3,
+  "Property should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  33
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  8,
+  46,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  60
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  8,
+  62,
+  "Property should have a readonly modifier.",
+  8,
+  94,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     251,
+     251,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  9,
+  14,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  9,
+  24
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  10,
+  13,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  10,
+  28
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  11,
+  27,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  11,
+  48
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  11,
+  49,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  11,
+  58
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  12,
+  16,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  12,
+  25
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  13,
+  9,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  13,
+  32
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  14,
+  3,
+  "Property should have a readonly modifier.",
+  14,
+  38,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     660,
+     660,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  14,
+  11,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  14,
+  37
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  14,
+  12,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  14,
+  27
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  18,
+  26,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  18,
+  42
+ ],
+ [
+  "src/members/classes.ts",
+  "functional/prefer-immutable-types",
+  18,
+  44,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  18,
+  65
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  4,
+  22,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  76
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  4,
+  23,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  39
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  4,
+  41,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  58
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  5,
+  50,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  5,
+  122
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  8,
+  31,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  42
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  9,
+  27,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  9,
+  58
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  10,
+  65,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  10,
+  109
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  11,
+  17,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  11,
+  25
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  13,
+  17,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  13,
+  29
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  15,
+  30,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  15,
+  49
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  16,
+  26,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  16,
+  37
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  20,
+  19,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  20,
+  30
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  20,
+  31,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  20,
+  41
+ ],
+ [
+  "src/members/functions.ts",
+  "functional/prefer-immutable-types",
+  23,
+  27,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  23,
+  48
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  2,
+  17,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  19
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  2,
+  20,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  2,
+  21
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  3,
+  14,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  19
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  6,
+  18,
+  "Property should have a readonly modifier.",
+  6,
+  30,
+  null,
+  null,
+  [
+   [
+    "propertyModifierSuggestion",
+    [
+     189,
+     189,
+     "readonly "
+    ],
+    null
+   ]
+  ]
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  7,
+  17,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  22
+ ],
+ [
+  "src/members/script.js",
+  "functional/prefer-immutable-types",
+  7,
+  26,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  32
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  3,
+  61,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  105
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  4,
+  88,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  103
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  5,
+  34,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  45
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  5,
+  46,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  56
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  6,
+  46,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  6,
+  57
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  6,
+  90,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  6,
+  94
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  7,
+  26,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  38
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  7,
+  40,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  75
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  8,
+  14,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  17
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  8,
+  28,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  55
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  8,
+  29,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  40
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  8,
+  89,
+  "Return type should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  107
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  8,
+  90,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  101
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  9,
+  5,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  9,
+  25
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  10,
+  5,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  10,
+  13
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  13,
+  21,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  13,
+  49
+ ],
+ [
+  "src/members/symbols.ts",
+  "functional/prefer-immutable-types",
+  13,
+  51,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  13,
+  90
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  3,
+  40,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  60
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  3,
+  62,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  74
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  4,
+  38,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  48
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  8,
+  32,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  8,
+  40
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  8,
+  42,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  8,
+  49
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  12,
+  42,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  12,
+  60
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  15,
+  23,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  15,
+  31
+ ],
+ [
+  "src/types/conditional.ts",
+  "functional/prefer-immutable-types",
+  15,
+  44,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  15,
+  78
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  1,
+  23,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  30
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  1,
+  51,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  57
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  1,
+  59,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  77
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  1,
+  79,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  1,
+  93
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  4,
+  46,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  4,
+  66
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  4,
+  68,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  77
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  4,
+  79,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  87
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  6,
+  21,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  6,
+  22
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  6,
+  53,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  6,
+  54
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  7,
+  16,
+  "Variable should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  7,
+  17
+ ],
+ [
+  "src/types/lib.ts",
+  "functional/prefer-immutable-types",
+  11,
+  31,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  11,
+  42
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  5,
+  20,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  54
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  5,
+  82,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  88
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  7,
+  69,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  7,
+  106
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  10,
+  59,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  10,
+  87
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  10,
+  89,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  10,
+  128
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  11,
+  57,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  11,
+  83
+ ],
+ [
+  "src/types/mapped.ts",
+  "functional/prefer-immutable-types",
+  11,
+  115,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  11,
+  134
+ ],
+ [
+  "src/types/unions.ts",
+  "functional/prefer-immutable-types",
+  3,
+  22,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  3,
+  34
+ ],
+ [
+  "src/types/unions.ts",
+  "functional/prefer-immutable-types",
+  4,
+  24,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  4,
+  80
+ ],
+ [
+  "src/types/unions.ts",
+  "functional/prefer-immutable-types",
+  5,
+  23,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  5,
+  57
+ ],
+ [
+  "src/types/unions.ts",
+  "functional/prefer-immutable-types",
+  6,
+  24,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"ReadonlyShallow\").",
+  6,
+  63
+ ],
+ [
+  "src/types/unions.ts",
+  "functional/prefer-immutable-types",
+  10,
+  23,
+  "Parameter should have an immutability of at least \"ReadonlyDeep\" (actual: \"Mutable\").",
+  10,
+  50
+ ]
+]

@@ -31,7 +31,7 @@ fn run(case: &Path, flag: Option<&Path>) -> Vec<Row> {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-visible-{}-{}.json", case.display().to_string().replace('/', "_"), std::process::id()));
     let sources = case.join("src");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg(&sources).args(["--rules", "_SpotBugs"]);
+    command.arg(&sources).args(["--rules", "_SpotBugs", "--spotbugs-exact"]);
     // `shadow/` is an earlier class path entry SpotBugs never sees: it holds names the later `lib` or the JDK also declare.
     if case.join("shadow").is_dir() {
         command.arg("--classpath").arg(case.join("shadow"));

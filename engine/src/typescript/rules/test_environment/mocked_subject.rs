@@ -13,6 +13,33 @@ const CONDITION: &str = "production-subject";
 static INFRASTRUCTURE_SEAM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)").expect("seam pattern"));
 
+static SCRIPT_EXTENSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[cm]?[jt]sx?$").expect("extension"));
+static TEST_SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(?:test|spec|e2e-spec|e2e|unit|integration)$").expect("suffix"));
+
+fn comparable(name: &str) -> String {
+    name.chars().filter(|character| !matches!(character, '-' | '_' | '.')).collect::<String>().to_lowercase()
+}
+
+fn base_name(path: &str) -> &str {
+    path.trim_end_matches('/').rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// `testSubjectName`: the test file's name without its extension and test suffix, the module it tests.
+fn test_subject_name(path: &str) -> String {
+    let stem = SCRIPT_EXTENSION.replace(base_name(path), "");
+    comparable(&TEST_SUFFIX.replace(&stem, ""))
+}
+
+/// `moduleName`: a mocked module's name, the folder's for an `index` module.
+fn module_name(source: &str) -> String {
+    let stem = SCRIPT_EXTENSION.replace(base_name(source), "").into_owned();
+    if stem != "index" {
+        return comparable(&stem);
+    }
+    let folder = source.trim_end_matches('/').rsplit_once('/').map(|(folder, _)| folder).unwrap_or("");
+    comparable(base_name(folder))
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut apis = Apis::new();
@@ -27,7 +54,8 @@ pub fn check(context: &mut Context) {
             mocks.extend(module_mocks(&apis, node).into_iter().flatten().map(|name| (node.start(), node.end(), name)));
         }
     }
-    for (start, end, source) in mocks.into_iter().filter(|(_, _, source)| imported.contains(source)) {
+    let subject = test_subject_name(context.file.path);
+    for (start, end, source) in mocks.into_iter().filter(|(_, _, source)| imported.contains(source) && module_name(source) == subject) {
         let message = format!("Do not mock the production subject {source}.");
         context.report_when(RULE, start, Some(end), message, vec![(CONDITION.into(), source)]);
     }

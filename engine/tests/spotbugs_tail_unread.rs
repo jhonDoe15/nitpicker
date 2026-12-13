@@ -16,7 +16,7 @@ fn run_spotbugs(name: &str, java_source: &str) -> Vec<(String, u64, String)> {
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");
