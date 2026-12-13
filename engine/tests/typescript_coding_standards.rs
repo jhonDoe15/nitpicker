@@ -1,6 +1,7 @@
 //! The coding-standards rules on fixtures, compared with what the ESLint rules reported for the same files
 //! (`parity/typescript-lint-expected.mts` with the rule names). Findings that wait on a policy question of the
-//! caller are left out: the fixtures are not under a source root, so the JavaScript side answers no to all of them.
+//! caller are left out (side-effect imports among them): the fixtures are not under a source root, so the JavaScript
+//! side answers no to all of them.
 use std::path::Path;
 use std::process::Command;
 
@@ -8,7 +9,7 @@ type Row = Vec<serde_json::Value>;
 
 const RULES: &str = concat!(
     "no-external-executables-in-unit-tests,no-internal-module-mocks,no-wait-for-with-fake-timers,preserve-error-cause,",
-    "require-error-listener,structured-catch-logging,time-unit-mismatch,no-throw,no-module-level-let,no-process-globals-outside-main-guard"
+    "require-error-listener,structured-catch-logging,time-unit-mismatch,no-throw,no-module-level-let,no-process-globals-outside-main-guard,report-module-load-effects"
 );
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {

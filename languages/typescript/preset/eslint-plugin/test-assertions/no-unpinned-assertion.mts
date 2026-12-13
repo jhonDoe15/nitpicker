@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint
 import { chainOf, requiredLiteral } from '../rules/typed/node-views.mts';
 import { isExpectCall, memberName } from '../rules/analysis/test-code-analysis.mts';
 import { EXCEPTION_ROUTE } from './messages/exception-route.mts';
+import { isNarrowingGuard } from './unpinned/narrowing-guard.mts';
 
 type MessageId = 'unpinned' | 'unpinnedFailure' | 'literalSubject' | 'bareCall';
 type Verdict = {
@@ -219,7 +220,10 @@ export const rule: TSESLint.RuleModule<MessageId> = {
           }
           return;
         }
-        reportVerdict(node, assertVerdict(bindings, node));
+        const verdict = assertVerdict(bindings, node);
+        if (verdict?.form !== 'assert.ok' || !isNarrowingGuard(context.sourceCode, node)) {
+          reportVerdict(node, verdict);
+        }
       },
       MemberExpression(node) {
         if (!isTerminal(node)) {

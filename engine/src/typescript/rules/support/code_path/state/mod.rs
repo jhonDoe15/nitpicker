@@ -102,12 +102,40 @@ pub struct State {
     pub chains: Vec<usize>,
     /// The loops `makeLooped` linked, for the analyzer to announce.
     pub looped: Vec<(SegmentId, SegmentId)>,
+    pub ends: Ends,
+    /// Analyse as the older copy `eslint-plugin-react-hooks` bundles (see `walk_bundled`).
+    pub bundled: bool,
+}
+
+/// What a code path keeps of its ends: `initialSegment`, the segments `returnedForkContext`, `thrownForkContext` and
+/// `finalSegments` collect, and the graph's clock when it ended.
+#[derive(Clone, Default)]
+pub struct Ends {
+    pub initial: SegmentId,
+    pub returned: Vec<SegmentId>,
+    pub thrown: Vec<SegmentId>,
+    pub finals: Vec<SegmentId>,
+    pub at: u32,
+}
+
+impl Ends {
+    /// `addToReturnedOrThrown`.
+    pub(crate) fn add(&mut self, returned: bool, segments: &[SegmentId]) {
+        for segment in segments {
+            let (dest, others) = if returned { (&mut self.returned, &self.thrown) } else { (&mut self.thrown, &self.returned) };
+            dest.push(*segment);
+            if !others.contains(segment) {
+                self.finals.push(*segment);
+            }
+        }
+    }
 }
 
 impl State {
-    pub fn new(graph: &mut Graph) -> State {
+    pub fn new(graph: &mut Graph, bundled: bool) -> State {
         let fork = graph.new_root_fork();
-        State { fork, current: Vec::new(), choices: Vec::new(), switches: Vec::new(), tries: Vec::new(), loops: Vec::new(), breaks: Vec::new(), chains: Vec::new(), looped: Vec::new() }
+        let ends = Ends { initial: graph.head(fork)[0], ..Ends::default() };
+        State { fork, current: Vec::new(), choices: Vec::new(), switches: Vec::new(), tries: Vec::new(), loops: Vec::new(), breaks: Vec::new(), chains: Vec::new(), looped: Vec::new(), ends, bundled }
     }
 
     pub fn head(&self, graph: &Graph) -> Vec<SegmentId> {
@@ -193,7 +221,7 @@ impl State {
     }
 
     pub fn make_logical_right(&mut self, graph: &mut Graph) {
-        let fork = self.fork;
+        let (fork, bundled) = (self.fork, self.bundled);
         let choice = self.choices.last_mut().expect("choice");
         if choice.processed {
             let previous = match choice.kind {
@@ -210,7 +238,9 @@ impl State {
             match choice.kind {
                 ChoiceKind::And => {
                     graph.add(choice.no, head.clone());
-                    graph.add(choice.nullish, head);
+                    if !bundled {
+                        graph.add(choice.nullish, head);
+                    }
                 }
                 ChoiceKind::Or => graph.add(choice.yes, head),
                 _ => {
