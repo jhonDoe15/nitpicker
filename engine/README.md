@@ -752,8 +752,8 @@ A parallel run starts one `typescript-typed-serve` and keeps its compiler for th
 several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
-their findings back in the answer, so it starts no compiler of its own. A lint call with custom rules always runs
-alone.
+their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
