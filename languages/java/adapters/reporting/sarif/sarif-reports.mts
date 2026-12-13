@@ -19,6 +19,7 @@ import {
 import { withLockEvidence } from '../../../messages/locking/lock-evidence.mts';
 import { withProjectTypeMocks } from '../../../messages/mocks/project-mocks.mts';
 import { dropNetworkInIntegrationTests } from '../../../messages/isolation/unit-tests.mts';
+import { dropRestoredBySuperclass } from '../../../messages/isolation/inherited-restores.mts';
 import { withGeneratedMembers } from '../../../messages/generated-members/generated-members.mts';
 import { dropComputedReads } from '../../spring/queries/persistent-reads.mts';
 import {
@@ -209,6 +210,7 @@ function withProjectFilters(findings: unknown, context: SarifContext): unknown {
     [dropInheritedVersions, { projectRoot, sourceRoots: allSourceRoots }],
     [withProjectTypeMocks, { projectRoot, mainRoots }],
     [dropNetworkInIntegrationTests, { projectRoot, testRoots }],
+    [dropRestoredBySuperclass, { projectRoot, roots: [...testRoots, ...mainRoots] }],
     [dropSleepsInFakes, { rule: FIXED_SLEEP_RULE, projectRoot, mainRoots }],
     [withWaitAdvice, { manifest, projectRoot }],
     [withFanOutDetails, { projectRoot }],
