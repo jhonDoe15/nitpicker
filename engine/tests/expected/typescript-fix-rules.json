@@ -191,39 +191,6 @@
  [
   "fake-timers-require-restore/suite.test.ts",
   "nitpicker/fake-timers-require-restore",
-  12,
-  5,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  12,
-  23
- ],
- [
-  "fake-timers-require-restore/suite.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  3,
-  1,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  3,
-  19,
-  null,
-  [
-   74,
-   74,
-   "\n\nafterEach(() => {\n  vi.useRealTimers();\n});"
-  ]
- ],
- [
-  "fake-timers-require-restore/suite.test.ts",
-  "nitpicker/fake-timers-require-restore",
-  4,
-  1,
-  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
-  4,
-  29
- ],
- [
-  "fake-timers-require-restore/suite.test.ts",
-  "nitpicker/fake-timers-require-restore",
   7,
   3,
   "This stubbed environment variable stays set for the tests that follow. Restore it: `afterEach(() => { vi.unstubAllEnvs(); });`.",
@@ -258,6 +225,21 @@
    224,
    224,
    "\n\n  afterEach(() => {\n    vi.unstubAllGlobals();\n  });"
+  ]
+ ],
+ [
+  "fake-timers-require-restore/suite.test.ts",
+  "nitpicker/fake-timers-require-restore",
+  12,
+  5,
+  "Fake timers stay on for the tests that follow. Restore them: `afterEach(() => { vi.useRealTimers(); });`.",
+  12,
+  23,
+  null,
+  [
+   277,
+   277,
+   "\n\n  afterEach(() => {\n    vi.useRealTimers();\n  });"
   ]
  ],
  [
@@ -4840,21 +4822,6 @@
    2322,
    2330,
    ""
-  ]
- ],
- [
-  "test-tsconfig-pins-lib-and-types/01.ts",
-  "nitpicker/test-tsconfig-pins-lib-and-types",
-  10,
-  37,
-  "A tsconfig a test writes must set compilerOptions.types and compilerOptions.lib (or noLib), for example types: [] and lib: ['ES2022'], so tsc does not load every @types package and the full default lib.",
-  10,
-  69,
-  null,
-  [
-   538,
-   538,
-   ", types: []"
   ]
  ],
  [

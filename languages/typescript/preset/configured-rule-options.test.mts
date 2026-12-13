@@ -117,6 +117,26 @@ describe('@typescript-eslint/no-unused-vars', () => {
   });
 });
 
+describe('@typescript-eslint/prefer-promise-reject-errors', () => {
+  it('lets a caught or emitted reason of type unknown or any be rejected', () => {
+    expect(configured('@typescript-eslint/prefer-promise-reject-errors')).toEqual([
+      'error',
+      { allowThrowingAny: true, allowThrowingUnknown: true },
+    ]);
+  });
+});
+
+describe('no-template-curly-in-string', () => {
+  const entries = singleRuleEntries('no-template-curly-in-string', {});
+  const reported = (name: string) =>
+    new Linter().verify("export const text = 'host=${HOST}';\n", entries, name);
+
+  it('reports source files and leaves test inputs alone', () => {
+    expect(reported('src/main/substitute.ts')).toHaveLength(1);
+    expect(reported('test/substitute.test.ts')).toEqual([]);
+  });
+});
+
 describe('@typescript-eslint/ban-ts-comment', () => {
   it('bans a described @ts-expect-error too', () => {
     const code = '// @ts-expect-error: the value is deliberately wrong here\nconst value = 1;\n';

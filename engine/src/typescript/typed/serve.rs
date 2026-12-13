@@ -56,6 +56,9 @@ struct Job {
     command: Option<String>,
     #[serde(default)]
     files: Vec<crate::typescript::rules::typed::served::ServedFile>,
+    /// The distinct settings lists the files of a lint call name by index.
+    #[serde(default)]
+    settings: Vec<Vec<String>>,
 }
 
 /// The server that answered the last call, kept for the next one.
@@ -178,7 +181,7 @@ fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
         Err(error) => return Answer::failed(BAD_REQUEST, error.to_string()),
     };
     let answered: Box<dyn FnOnce(&mut Option<Kept>) -> Answer> = match job.command.as_deref() {
-        Some(served::COMMAND) => Box::new(move |kept| served::answer(&job.args, job.files, kept)),
+        Some(served::COMMAND) => Box::new(move |kept| served::answer(&job.args, (job.files, job.settings), kept)),
         Some(other) => return Answer::failed(BAD_REQUEST, format!("unknown command {other}")),
         None => match parse(&job.args) {
             Ok(request) if request.server.is_none() && request.out.is_some() => Box::new(move |kept| answer(&request, kept)),

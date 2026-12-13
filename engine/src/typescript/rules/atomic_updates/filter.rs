@@ -8,7 +8,7 @@ use crate::typescript::rules::writes::syntax::js_number;
 use oxc_semantic::SymbolId;
 use std::collections::{HashMap, HashSet};
 
-const ANY_KEY: &str = "*";
+pub(super) const ANY_KEY: &str = "*";
 const MAX_KEYS: usize = 16;
 const SKIPPED_KEYS: [&str; 4] = ["parent", "typeAnnotation", "typeArguments", "typeParameters"];
 const TRANSPARENT: [&str; 4] = ["TSNonNullExpression", "TSAsExpression", "TSSatisfiesExpression", "ChainExpression"];
@@ -24,7 +24,7 @@ struct Source<'v> {
     keys: Vec<String>,
 }
 
-fn unwrapped(mut node: Node) -> Node {
+pub(super) fn unwrapped(mut node: Node) -> Node {
     while TRANSPARENT.contains(&node.kind()) {
         match node.node("expression") {
             Some(inner) => node = inner,
@@ -63,6 +63,12 @@ fn member_chain(expression: Node) -> Option<Chain> {
     let root = nodes.pop().filter(|root| root.is("Identifier"))?;
     let keys = nodes.iter().rev().map(|member| member_key(*member)).collect();
     Some(Chain { root, members: nodes, keys })
+}
+
+/// The place a chain names, its root name first: `process.env.MODE` is `["process", "env", "MODE"]`.
+pub(super) fn chain_path(expression: Node) -> Option<Vec<String>> {
+    let chain = member_chain(expression)?;
+    Some([vec![chain.root.name().unwrap_or_default().into_owned()], chain.keys].concat())
 }
 
 fn overlaps(read: &[String], written: &[String]) -> bool {

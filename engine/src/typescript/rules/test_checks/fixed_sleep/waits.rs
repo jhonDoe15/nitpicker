@@ -2,7 +2,7 @@
 //! `.rejects` turns into an absence check that lasts the whole timeout.
 use crate::typescript::rules::security_values::{defs, is_function_node};
 use crate::typescript::rules::support::scope::{DefKind, Scopes};
-use crate::typescript::rules::support::view::Node;
+use crate::typescript::rules::support::view::{Node, Value};
 use crate::typescript::rules::test_assertions::unowned_async::nodes::{ModuleBindings, imported_callee_name, property_name};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -14,6 +14,11 @@ static RENDER_CALL: LazyLock<Regex> = LazyLock::new(|| Regex::new("^(?:render|wi
 
 fn is_identifier(node: Option<Node>, names: &[&str]) -> bool {
     node.is_some_and(|node| node.is("Identifier") && node.name().is_some_and(|name| names.contains(&name.as_ref())))
+}
+
+/// `isTickFlush`: no delay, or the literal `0`, only lets the callbacks already scheduled run.
+fn is_tick_flush(delay: Option<Node>) -> bool {
+    delay.is_none_or(|delay| delay.is("Literal") && delay.get("value") == Value::Number(0.0))
 }
 
 fn is_set_timeout(callee: Node) -> bool {
@@ -61,6 +66,7 @@ fn calls_resolve_timeout(body: Node, resolve: &str) -> bool {
         node.is("CallExpression")
             && node.node("callee").is_some_and(is_set_timeout)
             && resolves_later(node.list("arguments").first().copied().flatten(), resolve)
+            && !is_tick_flush(node.list("arguments").get(1).copied().flatten())
     })
 }
 
@@ -75,6 +81,9 @@ pub fn is_promise_executor_sleep(argument: Node, timer_promises: &ModuleBindings
         return is_identifier(Some(callee), &["Promise"]) && executor.node("body").is_some_and(|body| calls_resolve_timeout(body, &resolve));
     }
     if !argument.is("CallExpression") {
+        return false;
+    }
+    if is_tick_flush(argument.list("arguments").first().copied().flatten()) {
         return false;
     }
     is_identifier(Some(callee), &["sleep", "delay", "wait"])

@@ -198,6 +198,33 @@ fn member_verdict(member: Node) -> Option<(Node, Verdict)> {
     Some((member.node("property")?, verdict))
 }
 
+fn later_statements(statement: Node) -> Vec<Node> {
+    let Some(container) = statement.parent() else { return Vec::new() };
+    let body = match container.kind() {
+        "BlockStatement" | "Program" => container.nodes("body"),
+        "SwitchCase" => container.nodes("consequent"),
+        _ => Vec::new(),
+    };
+    body.iter().position(|item| *item == statement).map(|index| body[index + 1..].to_vec()).unwrap_or_default()
+}
+
+/// `isNarrowingGuard`: `assert.ok(value)` whose following statements read `value` through a member, a call or an
+/// argument, so it is there to narrow a possibly absent value for the compiler.
+fn is_narrowing_guard(text: &str, call: Node) -> bool {
+    let source = |node: Node| &text[node.start() as usize..node.end() as usize];
+    let Some(argument) = call.list("arguments").first().copied().flatten().filter(|argument| argument.is("Identifier") || argument.is("MemberExpression")) else {
+        return false;
+    };
+    let Some(statement) = call.parent().filter(|parent| parent.is("ExpressionStatement")) else { return false };
+    let wanted = source(argument);
+    let same = |node: Option<Node>| node.is_some_and(|node| source(node) == wanted);
+    later_statements(statement).into_iter().flat_map(|later| later.subtree()).any(|node| match node.kind() {
+        "MemberExpression" => same(node.node("object")),
+        "CallExpression" => same(node.node("callee")) || node.nodes("arguments").into_iter().any(|argument| same(Some(argument))),
+        _ => false,
+    })
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut bindings = Bindings::new();
@@ -212,7 +239,9 @@ pub fn check(context: &mut Context) {
                 remember_require(&mut bindings, node);
                 None
             }
-            "CallExpression" => call_verdict(&bindings, node),
+            "CallExpression" => call_verdict(&bindings, node).filter(|(_, verdict)| {
+                !(matches!(verdict, Verdict::Unpinned(form, _) if form == "assert.ok") && is_narrowing_guard(context.file.text, node))
+            }),
             "MemberExpression" => member_verdict(node),
             _ => None,
         };

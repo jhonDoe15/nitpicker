@@ -2,15 +2,6 @@
  [
   "atomic-update-paths.ts",
   "nitpicker/require-atomic-updates",
-  104,
-  5,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  104,
-  18
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
   110,
   5,
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
@@ -34,15 +25,6 @@
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
   142,
   35
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
-  21,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  21,
-  18
  ],
  [
   "atomic-update-paths.ts",
@@ -74,15 +56,6 @@
  [
   "atomic-update-paths.ts",
   "nitpicker/require-atomic-updates",
-  44,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  44,
-  16
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
   62,
   3,
   "Possible race condition: `counter` might be reassigned based on an outdated value of `counter`.",
@@ -97,15 +70,6 @@
   "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
   72,
   46
- ],
- [
-  "atomic-update-paths.ts",
-  "nitpicker/require-atomic-updates",
-  97,
-  3,
-  "Possible race condition: `shared` might be reassigned based on an outdated value of `shared`.",
-  97,
-  16
  ],
  [
   "atomic-updates.ts",
@@ -178,5 +142,14 @@
   "Possible race condition: `total` might be reassigned based on an outdated value of `total`.",
   87,
   35
+ ],
+ [
+  "atomic-update-restores.test.ts",
+  "nitpicker/require-atomic-updates",
+  33,
+  3,
+  "Possible race condition: `cache` might be reassigned based on an outdated value of `cache`.",
+  33,
+  37
  ]
 ]

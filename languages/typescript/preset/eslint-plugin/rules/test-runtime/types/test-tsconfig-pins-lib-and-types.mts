@@ -6,6 +6,17 @@ import { isNamedMember } from '../../typed/syntax-views.mts';
 import { fixable } from '../../../fixes/support/descriptors.mts';
 import { pinsFix } from '../../../fixes/tests/tsconfig-pins-fix.mts';
 
+function isVirtualFileEntry(node: TSESTree.CallExpression): boolean {
+  const { parent } = node;
+  return (
+    parent.type === AST_NODE_TYPES.Property &&
+    parent.value === node &&
+    parent.key.type === AST_NODE_TYPES.Literal &&
+    typeof parent.key.value === 'string' &&
+    parent.key.value.startsWith('/')
+  );
+}
+
 export const rule: TSESLint.RuleModule<'unpinnedTsconfig'> = {
   meta: {
     type: 'problem',
@@ -19,7 +30,7 @@ export const rule: TSESLint.RuleModule<'unpinnedTsconfig'> = {
   create(context) {
     return {
       CallExpression(node) {
-        if (!isNamedMember(node.callee, 'JSON', 'stringify')) {
+        if (!isNamedMember(node.callee, 'JSON', 'stringify') || isVirtualFileEntry(node)) {
           return;
         }
         const config = resolveConstant(context, node.arguments[0]);
@@ -37,7 +48,7 @@ export const rule: TSESLint.RuleModule<'unpinnedTsconfig'> = {
         if (!complete) {
           return;
         }
-        if (keys.has('types') && (keys.has('lib') || keys.has('noLib'))) {
+        if (keys.has('noLib') || (keys.has('types') && keys.has('lib'))) {
           return;
         }
         context.report(

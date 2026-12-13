@@ -82,6 +82,22 @@ pub fn bridged(method: &Method, above: &Method) -> bool {
         })
 }
 
+/// A public or protected interface or abstract class that is not sealed, nested only in such classes: code outside
+/// the run may implement it.
+fn open_type(index: &TypeIndex, info: &crate::java::types::model::ClassInfo) -> bool {
+    use crate::java::types::model::flag;
+    let visible = |info: &crate::java::types::model::ClassInfo| info.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
+    let mut outer = info.name.rsplit_once('.').map(|(outer, _)| outer);
+    while let Some(name) = outer {
+        let Some(holder) = index.get(name) else { break };
+        if !holder.is_interface && !visible(holder) {
+            return false;
+        }
+        outer = name.rsplit_once('.').map(|(outer, _)| outer);
+    }
+    visible(info) && (info.is_interface || info.flags & flag::ABSTRACT != 0) && info.flags & flag::SEALED == 0 && info.permitted.is_none()
+}
+
 struct Judge<'p> {
     index: &'p TypeIndex,
     declared: &'p Declared,
@@ -89,6 +105,10 @@ struct Judge<'p> {
     summaries: &'p HashMap<Key, Summary>,
     /// The overrides with code of each virtual call, filled by `settle`.
     overrides: HashMap<Key, Vec<Key>>,
+    /// Whether an abstract method of a public or protected interface or abstract class may run code outside the run:
+    /// an extension point whose handlers other modules register. Set for the no-side-effect findings, where SpotBugs
+    /// judges it by the implementations it sees and so took a call on a handler with one stub as pure.
+    open_world: bool,
 }
 
 impl Judge<'_> {
@@ -133,6 +153,9 @@ impl Judge<'_> {
             return self.direct(key);
         }
         if self.implements_jdk(key) || (method.is_abstract && !method.throws.is_empty()) {
+            return false;
+        }
+        if self.open_world && method.is_abstract && open_type(self.index, info) {
             return false;
         }
         let targets = self.overrides.get(key).cloned().unwrap_or_else(|| self.targets(key));
@@ -292,10 +315,10 @@ impl Effects {
             .collect();
         let clean = summaries.values().filter(|summary| summary.clean).map(|summary| summary.key.clone()).collect();
         let declared = Declared::of(project);
-        let mut judge = Judge { index: &project.index, declared: &declared, clean, summaries: &summaries, overrides: HashMap::new() };
+        let mut judge = Judge { index: &project.index, declared: &declared, clean, summaries: &summaries, overrides: HashMap::new(), open_world: super::super::hardened() };
         judge.settle();
         let clean = quiet.values().filter(|summary| summary.clean && !summary.empty_void).map(|summary| summary.key.clone()).collect();
-        let mut kills = Judge { index: &project.index, declared: &declared, clean, summaries: &quiet, overrides: HashMap::new() };
+        let mut kills = Judge { index: &project.index, declared: &declared, clean, summaries: &quiet, overrides: HashMap::new(), open_world: false };
         kills.settle();
         let written = std::mem::take(&mut *self.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
         let referenced = std::mem::take(&mut *self.referenced.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));

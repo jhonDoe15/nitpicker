@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fieldsOf } from '../../../../shared/values/readers.mts';
 import { resolveHeadPolicy as resolvedHeadPolicy } from '../head-policy.mts';
@@ -200,6 +201,31 @@ describe('head policy framework conventions', () => {
     ],
   ])('allows the default exports of %s', (_name, manifest, files, defaultExports) => {
     expect(projectWith(manifest, files)).toEqual({ defaultExports, entryPoints: [] });
+  });
+
+  it.each([
+    ['dependency', { 'package.json': JSON.stringify({ devDependencies: { storybook: '9.0.0' } }) }],
+    ['folder', { 'package.json': '{}', '.storybook/main.ts': 'export default {};' }],
+  ])(
+    'allows story default exports when the repository root has the Storybook %s',
+    (_name, rootFiles) => {
+      const root = filesIn({ ...rootFiles, '.git/HEAD': '', 'packages/ui/package.json': '{}' });
+
+      expect(resolveHeadPolicy({}, path.join(root, 'packages/ui')).frameworks).toEqual({
+        defaultExports: storyFiles,
+        entryPoints: [],
+      });
+    },
+  );
+
+  it('looks no higher than the repository for Storybook', () => {
+    const root = filesIn({
+      'package.json': JSON.stringify({ devDependencies: { storybook: '9.0.0' } }),
+      'app/.git/HEAD': '',
+      'app/package.json': '{}',
+    });
+
+    expect(resolveHeadPolicy({}, path.join(root, 'app')).frameworks).toBe(undefined);
   });
 
   it.each([
