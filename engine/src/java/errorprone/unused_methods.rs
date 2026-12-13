@@ -61,6 +61,10 @@ fn names_a_source(context: &Context, method: Node) -> bool {
 }
 
 fn serialization(context: &Context, owner: &str, declared: &crate::java::types::model::Method) -> bool {
+    let hook = matches!(declared.name.as_str(), "readResolve" | "writeReplace");
+    if hook && declared.parameters.is_empty() && declared.returns.name() == "java.lang.Object" {
+        return true;
+    }
     if !context.resolver.index.is_subtype(owner, "java.io.Serializable") {
         return false;
     }
@@ -72,6 +76,51 @@ fn serialization(context: &Context, owner: &str, declared: &crate::java::types::
         "readResolve" | "writeReplace" => declared.returns.name() == "java.lang.Object",
         _ => false,
     }
+}
+
+/// A Stapler web method (`doIndex(StaplerRequest req, ...)`) or a Spring `@ConstructorBinding` constructor: a
+/// framework calls these by reflection.
+fn framework_called(context: &Context, node: Node, written: &str, constructor: bool) -> bool {
+    if constructor {
+        return annotation_nodes(node).iter().any(|annotation| {
+            annotation.child_by_field_name("name").is_some_and(|name| context.text(name).rsplit('.').next() == Some("ConstructorBinding"))
+        });
+    }
+    let web = written.len() > 2 && written.starts_with("do") && written[2..].starts_with(|first: char| first.is_ascii_uppercase());
+    web && formals(node).iter().any(|parameter| {
+        let kind = parameter.child_by_field_name("type").map(|kind| context.text(kind)).unwrap_or_default();
+        matches!(kind.rsplit('.').next(), Some("StaplerRequest" | "StaplerRequest2"))
+    })
+}
+
+/// Annotations whose strings name a lock, a warning, a JSON or column name, a qualifier or a path, never a method.
+const NAMES_NO_METHOD: [&str; 22] = [
+    "GuardedBy", "Cleanup", "SuppressWarnings", "JsonProperty", "JsonAlias", "JsonTypeName", "JsonRootName", "Named",
+    "Qualifier", "Column", "Table", "DisplayName", "Tag", "Value", "Description", "RequestMapping", "GetMapping",
+    "PostMapping", "PutMapping", "DeleteMapping", "PatchMapping", "RequestParam",
+];
+
+/// A string that is the whole value of an annotation attribute on a method or a type, as in
+/// `@ClusterTemplate("configs")`: it may name a method of the same class that a framework calls by reflection.
+fn annotation_string(context: &Context, node: Node) -> Option<String> {
+    if node.kind() != "string_literal" {
+        return None;
+    }
+    let mut at = node.parent()?;
+    while matches!(at.kind(), "element_value_pair" | "element_value_array_initializer") {
+        at = at.parent()?;
+    }
+    let annotation = at.parent().filter(|_| at.kind() == "annotation_argument_list")?;
+    let owner = annotation.parent().filter(|modifiers| modifiers.kind() == "modifiers").and_then(|modifiers| modifiers.parent())?;
+    if !matches!(owner.kind(), "method_declaration" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+        return None;
+    }
+    let named = annotation.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+    if NAMES_NO_METHOD.contains(&named.rsplit('.').next().unwrap_or_default()) {
+        return None;
+    }
+    let text = context.text(node);
+    text.strip_prefix('"').and_then(|rest| rest.strip_suffix('"')).filter(|name| !name.is_empty()).map(str::to_string)
 }
 
 fn class_of(context: &Context, declaration: Node) -> Option<String> {
@@ -111,6 +160,9 @@ fn candidates<'t>(context: &Context, root: Node<'t>) -> Option<Vec<Candidate<'t>
             continue;
         }
         if constructor && formals(node).is_empty() {
+            continue;
+        }
+        if framework_called(context, node, written, constructor) {
             continue;
         }
         let Some((origin, declared)) = declared_method(context, node) else { continue };
@@ -268,6 +320,14 @@ fn usages(context: &Context, root: Node, found: &mut [Candidate]) {
             let class = written.and_then(|written| context.resolver.type_node(written)).map(|kind| kind.name());
             for candidate in found.iter_mut().filter(|candidate| candidate.parameters.is_empty() && Some(&candidate.class) == class.as_ref()) {
                 candidate.used = true;
+            }
+        }
+        "string_literal" => {
+            if let Some(name) = annotation_string(context, node) {
+                let owner = crate::java::types::scope::enclosing_type(context.file, context.resolver.scope, node);
+                for candidate in found.iter_mut().filter(|candidate| candidate.name == name && Some(&candidate.class) == owner.as_ref()) {
+                    candidate.used = true;
+                }
             }
         }
         kind if METHODS_KINDS.contains(&kind) => method_sources(context, node, found),

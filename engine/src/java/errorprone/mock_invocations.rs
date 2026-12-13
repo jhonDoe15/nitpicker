@@ -38,23 +38,71 @@ fn symbol_of(context: &Context, call: Node) -> Option<Symbol> {
     Some((resolved.declaring, resolved.method.name, resolved.method.parameters))
 }
 
+/// A value that makes a variable real: anything but a `mock(...)` call, cast or parenthesized, or `null` (a tear-down
+/// clears a mock with it).
+fn real_value(context: &Context, value: Node) -> bool {
+    let mut value = value;
+    while matches!(value.kind(), "parenthesized_expression" | "cast_expression") {
+        let Some(inner) = value.child_by_field_name("value").or_else(|| value.named_child(0)) else { break };
+        value = inner;
+    }
+    !is_mock_call(context, value) && value.kind() != "null_literal"
+}
+
+/// Whether `node` sits in a method that runs before each test (`@BeforeEach`, `@Before`, `setUp`): a mock assigned
+/// there replaces whatever the field's initializer made.
+fn in_set_up(context: &Context, node: Node) -> bool {
+    let mut at = parent(node);
+    while let Some(place) = at {
+        if place.kind() == "method_declaration" {
+            let named = place.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let annotated = children(place).into_iter().filter(|part| part.kind() == "modifiers").flat_map(children).any(|annotation| {
+                annotation.child_by_field_name("name").is_some_and(|name| {
+                    matches!(context.text(name).rsplit('.').next(), Some("Before" | "BeforeEach" | "BeforeAll" | "BeforeClass" | "BeforeMethod"))
+                })
+            });
+            return annotated || named.eq_ignore_ascii_case("setUp");
+        }
+        at = parent(place);
+    }
+    false
+}
+
+/// The variables `mock(...)` is assigned to, less the fields that some other place assigns a real object: a check that
+/// does not follow the flow cannot tell which of the two a call sees. A field initializer does not count against a
+/// mock that a set-up method assigns, since the set-up always runs first.
 fn find_mocks(context: &Context) -> Vec<Key> {
     let mut mocks = Vec::new();
+    let mut real = Vec::new();
+    let mut initialized = Vec::new();
+    let mut set_up = Vec::new();
     crate::engine::source::walk(context.file.tree.root_node(), |node| match node.kind() {
         "local_variable_declaration" | "field_declaration" => {
             for declarator in declarators(node) {
-                if declarator.child_by_field_name("value").is_some_and(|value| is_mock_call(context, value)) {
+                let Some(value) = declarator.child_by_field_name("value") else { continue };
+                if is_mock_call(context, value) {
                     mocks.extend(declaration_key(context, declarator));
+                } else if node.kind() == "field_declaration" && real_value(context, value) {
+                    initialized.extend(declaration_key(context, declarator));
                 }
             }
         }
         "assignment_expression" => {
-            if node.child_by_field_name("right").is_some_and(|value| is_mock_call(context, value)) {
-                mocks.extend(node.child_by_field_name("left").and_then(|target| expression_key(context, target)));
+            let Some(value) = node.child_by_field_name("right") else { return };
+            let key = node.child_by_field_name("left").and_then(|target| expression_key(context, target));
+            if is_mock_call(context, value) {
+                if in_set_up(context, node) {
+                    set_up.extend(node.child_by_field_name("left").and_then(|target| expression_key(context, target)));
+                }
+                mocks.extend(key);
+            } else if real_value(context, value) {
+                real.extend(key.filter(|key| matches!(key, Key::Field(..))));
             }
         }
         _ => {}
     });
+    real.extend(initialized.into_iter().filter(|key| !set_up.contains(key)));
+    mocks.retain(|key| !real.contains(key));
     mocks
 }
 

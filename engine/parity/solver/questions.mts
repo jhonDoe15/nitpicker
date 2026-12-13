@@ -4,7 +4,7 @@
 import type { Term } from '../../../shared/logic/typed/term-types.mts';
 
 export type Profile = 'whole' | 'real' | 'mixed' | 'product' | 'many' | 'products';
-export type Question = { conditions: Term[]; query: Term; options: { integers?: true; sameCalls?: true } };
+export type Question = { conditions: Term[]; query: Term; options: { integers?: true; sameCalls?: true; nonZeroDivisors?: true } };
 
 const RELATIONS = ['<', '<=', '>', '>='];
 const EQUALITIES = ['===', '!=='];

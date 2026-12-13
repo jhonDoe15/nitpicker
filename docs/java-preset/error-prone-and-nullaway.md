@@ -825,6 +825,49 @@ method-level scan drops its `mutant-nocoverage` findings; branch coverage still 
 in the class is spared. `SystemOut` also reports `printStackTrace()`, which Error Prone gives the
 same message as `System.out`; a line of the body that calls `printStackTrace()` stays a finding.
 
+Both rules check main sources only. Their message is about production code, and printing from a test
+or benchmark is not, so test source sets compile with `-Xep:SystemOut:OFF` (`testOff` in
+`languages/java/gradle/errorprone/checks.json`) and `SystemPrintln` sits in `pmd-main-ruleset.xml`.
+Known difference: Error Prone and PMD report both in any source they read; the maintainers decided in
+#3900 to drop false positives even where that departs from the original tool.
+
+## Known differences from Error Prone
+
+The maintainers decided in #3900 to harden checks against false positives even where the result then differs
+from Error Prone. Each difference below has a fixture and a still-reported twin in
+`engine/tests/errorprone_false_positives.rs`.
+
+- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+  (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
+  and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
+  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
+  getter of another object returns a collection or a map, which loads a lazy collection.
+- `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
+  call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
+  `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
+  `null` (unrolled, it passes a null array) and a lone element that is itself an array
+  (`invoke(null, new Object[] { args })`).
+- `ByteBufferBackingArray` (#3884): a buffer initialized by a call to a `static` or `private` method of the class
+  around the call, with as many parameters as the call has arguments, whose every `return` wraps or allocates a
+  buffer (not a read-only view) counts as wrapped; one level only.
+- `UnusedMethod` (#3874): `readResolve` and `writeReplace` are used in any class (XStream calls them without
+  `Serializable`), a method of a class whose name is the whole string value of an annotation on a method or a
+  type of that class is used (`@ClusterTemplate("configs")`, a repeated `@MethodSource`; not annotations whose
+  strings name something else, such as `@GuardedBy`, `@SuppressWarnings`, Jackson, JPA, qualifier and Spring
+  mapping annotations, nor annotations on fields), and Stapler web methods
+  (`doXxx` taking a `StaplerRequest`) and `@ConstructorBinding` constructors are kept.
+- `JavaUtilDate` (#3871): `new Date(...)` passed for a parameter of a JDK method declared as `java.util.Date`
+  (`SimpleDateFormat.format`, `X509Certificate.checkValidity`), and a call on a `Date` that a JDK method other than
+  `Date`'s own returns (`calendar.getTime().getTime()`), are not reported: the caller cannot use `java.time` there.
+  A method of the project's own that takes a `Date` stays reported, since its signature can change.
+- `DirectInvocationOnMock` (#3857): a field that some place of the file assigns a real object (anything but
+  `mock(...)` or `null`) is not taken as a mock, since the check does not follow which value a call sees. A field
+  initializer does not count when a set-up method (`@BeforeEach`, `@Before`, `setUp`) assigns the mock.
+- `ReferenceEquality` (#3821): `==` on a type outside the JDK, or any type of the run's sources, that declares
+  no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
+  too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
+  A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+
 ## Checks spared in annotated classes
 
 `classExemptions` in `checks.json`; a unit test checks that this table lists exactly its checks.

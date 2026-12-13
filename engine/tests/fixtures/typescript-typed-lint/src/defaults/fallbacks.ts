@@ -29,3 +29,9 @@ export function guarded(limit?: number, flag?: boolean): boolean {
 export function kept(count?: number, text?: string): readonly unknown[] {
   return [count || 0, text || '', count || ``];
 }
+
+export function heading({ name, title }: { name?: string; title?: string }, base: string, prefix?: string): readonly string[] {
+  return [name || 'Your name', title || base.trim(), prefix || base];
+}
+
+export const limits = ({ max, enabled }: { max?: number; enabled?: boolean }): readonly unknown[] => [max || 10, enabled || true];

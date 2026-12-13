@@ -53,6 +53,10 @@ function isFlagChain({ member, fallback, operands }: MemberDefault): boolean {
   return operands > 1 || (target.type !== AST_NODE_TYPES.Literal && !absent && !sameName);
 }
 
+export function isIntentionalTextDefault(use: MemberDefault): boolean {
+  return use.classes.size === 1 && use.classes.has('string') && isStringDefaultOfAbsentText(use);
+}
+
 export function isIntentionalMemberDefault(use: MemberDefault): boolean {
   const { classes } = use;
   if (classes.size !== 1) {

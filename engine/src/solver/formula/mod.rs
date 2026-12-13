@@ -4,6 +4,7 @@ pub mod lower;
 mod numbers;
 pub mod polynomial;
 mod products;
+pub mod vectors;
 
 use super::numbers::Rational;
 pub use numbers::bounds_of;
@@ -44,4 +45,6 @@ pub enum Refusal {
     FractionAmongWholeNumbers,
     MissingOperand,
     TooManyCases,
+    UnknownOperator,
+    MixedSorts,
 }
