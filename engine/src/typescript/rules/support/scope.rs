@@ -238,6 +238,16 @@ impl<'a, 's> Scopes<'a, 's> {
         }
     }
 
+    /// Whether oxc made the identifier a reference, resolved or not.
+    pub fn is_reference(&self, identifier: Node) -> bool {
+        matches!(self.uses.get(&identifier.start()), Some(Use::Reference(_)))
+    }
+
+    /// Every variable of the file.
+    pub fn symbols(&self) -> impl Iterator<Item = SymbolId> + '_ {
+        self.semantic.scoping().symbol_ids()
+    }
+
     /// The variable a name has in the scope at an offset, as `scope.set` looked up along the chain.
     pub fn variable_by_name(&self, name: &str, offset: u32) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();

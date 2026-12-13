@@ -16,7 +16,7 @@ fn run_self_assignment(name: &str, java: &str) -> Vec<(String, u64, String, u64)
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");

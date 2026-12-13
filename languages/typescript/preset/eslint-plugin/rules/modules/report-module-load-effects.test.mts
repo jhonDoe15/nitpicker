@@ -30,6 +30,37 @@ tester.run('report-module-load-effects for style and asset imports', rule, {
   ].map((code) => ({ filename, code, errors: [{ messageId: 'sideEffectImport' }] })),
 });
 
+tester.run('report-module-load-effects for test setup files', rule, {
+  valid: [
+    '/repo/src/setupTests.ts',
+    '/repo/plugins/catalog/src/setup-tests.tsx',
+    '/repo/test/setup_jest.ts',
+    '/repo/packages/ui/test-setup.ts',
+    '/repo/jest.setup.after-env.js',
+    '/repo/vitest.setup.mts',
+  ].map((setupFile) => ({
+    filename: setupFile,
+    code: "import '@testing-library/jest-dom';\nprocess.env.TZ = 'UTC';\nconfigure({ testIdAttribute: 'id' });",
+  })),
+  invalid: [
+    {
+      filename: '/repo/src/setupTests.ts',
+      code: "if (process.env.CI) { configure({ testIdAttribute: 'id' }); }",
+      errors: [{ messageId: 'topLevelControl' }],
+    },
+    {
+      filename: '/repo/src/setup.ts',
+      code: "import './polyfill';",
+      errors: [{ messageId: 'sideEffectImport' }],
+    },
+    {
+      filename: '/repo/src/main.ts',
+      code: "import './polyfill';\nconfigure({ testIdAttribute: 'id' });",
+      errors: [{ messageId: 'sideEffectImport' }, { messageId: 'topLevelExpression' }],
+    },
+  ],
+});
+
 describe('module-load messages name the entry point exception', () => {
   it('names layout.entryPoints on every top-level effect but static blocks', () => {
     const hint =

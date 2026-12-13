@@ -3,6 +3,8 @@ import { typescriptApi } from '../../adapters/typed/typescript-program.mts';
 import { type UnusedMethod, engineUnusedMethods } from './typed/contract-engine.mts';
 import { depthFirst, syntaxChildren } from './typed/syntax-views.mts';
 import { accessedSymbol, type SymbolLookup } from './contract-usage/accessed-symbol.mts';
+import { withoutPackageApi } from './contract-usage/package-entries.mts';
+import { isOwnMember } from './contract-usage/library-members.mts';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,7 +25,6 @@ type ContractEntry = {
 };
 
 type Roots = { readonly sourceRoot: string; readonly ownRoot: string };
-
 type Context = Roots & { readonly checker: TypeScript.TypeChecker };
 
 const IMPLEMENTING_CLASS = /\bimplements\b/u;
@@ -100,6 +101,7 @@ function contractMethods(type: TypeScript.Type, checker: TypeScript.TypeChecker)
       .getProperties()
       .filter(
         (member) =>
+          isOwnMember(member) &&
           checker.getTypeOfSymbolAtLocation(member, declaration).getCallSignatures().length > 0,
       )
       .map((member) => [
@@ -277,9 +279,10 @@ export function analyzePublicContractUsage(
     return [];
   }
   const narrower = ownRoot === configRoot ? undefined : ownRoot;
-  const { sourceRoot, findings } =
+  const { sourceRoot, findings: all } =
     engineUnusedMethods(absoluteConfig, environment, narrower) ??
     nodeUnusedMethods(parsed, { sourceRoot: configRoot, ownRoot });
+  const findings = withoutPackageApi(all, sourceRoot);
   if (displayRoot === undefined) {
     return findings;
   }

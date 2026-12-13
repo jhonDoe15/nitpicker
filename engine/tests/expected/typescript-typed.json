@@ -8,6 +8,11 @@
       },
       {
         "file": "ports.ts",
+        "contract": "Deferred",
+        "method": "cancel"
+      },
+      {
+        "file": "ports.ts",
         "contract": "Store",
         "method": "__reset"
       },
