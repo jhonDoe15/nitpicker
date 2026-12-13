@@ -90,8 +90,34 @@ Copyright (c) 2016 Jonas Kello
 Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-functional-MIT.txt.
 
   The rules in engine/src/typescript/rules/functional/ are ports of the eslint-plugin-functional 10.0.1 rules
-  no-classes, no-let and no-this-expressions with their default options, and their messages are those of the
-  plugin.
+  no-classes, no-let and no-this-expressions with their default options, and of prefer-immutable-types with the
+  options enforcement ReadonlyDeep and variables.ignoreInFunctions; their messages and suggestions are those of
+  the plugin.
+
+is-immutable-type (https://github.com/RebeccaStevens/is-immutable-type) and ts-declaration-location
+(https://github.com/RebeccaStevens/ts-declaration-location)
+Copyright (c) 2022, 2023, Rebecca Stevens. All rights reserved.
+Licensed under the BSD 3-Clause License; copies are in engine/licenses/is-immutable-type-BSD.txt and
+engine/licenses/ts-declaration-location-BSD.txt.
+
+  engine/src/typescript/rules/functional/immutable/ ports is-immutable-type 5.0.4's immutability walk, its type
+  node matching and default overrides, and ts-declaration-location 1.0.7's check that a type comes from the
+  default library, rewritten in Rust over the TypeScript compiler's answers.
+
+ts-api-utils (https://github.com/JoshuaKGoldberg/ts-api-utils)
+Licensed under the MIT License; a copy is in engine/licenses/ts-api-utils-MIT.txt.
+
+  engine/src/typescript/rules/typed/immutability/readonly.rs ports ts-api-utils 2.5.0's isPropertyReadonlyInType
+  and the checks it uses, rewritten in Rust over the TypeScript compiler's answers.
+
+eslint-plugin-react-hooks (https://github.com/facebook/react/tree/main/packages/eslint-plugin-react-hooks)
+Copyright (c) Meta Platforms, Inc. and affiliates.
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-react-hooks-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_hooks/ are ports of the eslint-plugin-react-hooks 7.1.1 rules
+  rules-of-hooks and exhaustive-deps with their default options, and their messages and suggestions are those of
+  the plugin. The plugin's bundled copy of ESLint's code path analysis is followed by walk_bundled in
+  engine/src/typescript/rules/support/code_path/.
 
 eslint-react (https://github.com/Rel1cx/eslint-react): eslint-plugin-react-x, eslint-plugin-react-dom and the
 @eslint-react packages

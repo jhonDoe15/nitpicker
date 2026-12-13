@@ -181,7 +181,7 @@ describe('validation behavior', () => {
 describe('logger error shapes', () => {
   it.each([
     [undefined, ['err-field']],
-    [{ logger: [] }, ['err-field']],
+    [{ logger: [] }, ['err-field', 'caught-value']],
     [{ logger: ['pino'] }, ['err-field']],
     [{ logger: ['bunyan', 'pino'] }, ['err-field']],
     [{ logger: ['winston'] }, ['caught-value']],

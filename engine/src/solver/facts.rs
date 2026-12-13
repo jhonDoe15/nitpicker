@@ -47,7 +47,13 @@ pub fn needs_values(conditions: &[Term], query: &Term) -> bool {
 }
 
 fn has_exact_arithmetic(node: &Term) -> bool {
-    matches!(node.kind, "binary" | "unary") && matches!(node.value(), Some("+" | "-" | "*")) && node.children.iter().any(|child| child.integer)
+    let operator = matches!(node.kind, "binary" | "unary") && matches!(node.value(), Some("+" | "-" | "*"));
+    node.bits.is_none() && operator && node.children.iter().any(|child| child.integer)
+}
+
+/// `hasVectorOperations`: a fixed-width operation, whose wrap-around the truth table cannot see.
+fn has_vector_operation(node: &Term) -> bool {
+    node.bits.is_some() && matches!(node.kind, "binary" | "unary" | "cast" | "abs")
 }
 
 /// What the conditions say about the query: "true", "false", "open" or "unreachable".
@@ -56,7 +62,7 @@ pub fn solve_facts(conditions: &[Term], query: &Term) -> Verdict {
     if let Some(settled) = quick.filter(|verdict| *verdict != Verdict::Open) {
         return settled;
     }
-    let numbers = |node: &Term| bounds_of(node).is_some() || has_exact_arithmetic(node);
+    let numbers = |node: &Term| bounds_of(node).is_some() || has_exact_arithmetic(node) || has_vector_operation(node);
     let asks = quick.is_none() || needs_values(conditions, query) || conditions.iter().chain([query]).any(|term| any_node(term, &numbers));
     if asks { decide(conditions, query, Options::default()) } else { Verdict::Open }
 }

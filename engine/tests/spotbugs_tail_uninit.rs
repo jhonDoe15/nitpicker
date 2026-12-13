@@ -12,7 +12,7 @@ fn uninit_findings(source: &str, name: &str) -> Vec<(u64, u64, String, String)> 
     let out = dir.join("report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");

@@ -1,14 +1,14 @@
 //! `code-path-analyzer.js` of ESLint 10.9.1: what each node does to the code path it is in, before its handlers run,
 //! after its `:exit` handlers, and as it enters and leaves its parent's fields.
 use super::segments::{Graph, SegmentId};
-use super::state::{ChoiceKind, LoopKind, State};
+use super::state::{ChoiceKind, Ends, LoopKind, State};
 use crate::typescript::rules::support::view::{Node, Value};
 
 /// An event of the walk, kept until the walk ends: ESLint runs the analysis over the whole file before any rule
 /// handler, so a handler sees each segment as the finished graph has it.
 pub enum Event<'v> {
     PathStart(Node<'v>),
-    PathEnd(Node<'v>),
+    PathEnd(Node<'v>, Ends),
     SegmentStart(SegmentId),
     SegmentEnd(SegmentId),
     Loop(SegmentId, SegmentId),
@@ -21,6 +21,8 @@ pub struct Analyzer<'v> {
     pub graph: Graph,
     pub events: Vec<Event<'v>>,
     paths: Vec<State>,
+    /// Analyse as the copy `eslint-plugin-react-hooks` bundles: see `State::bundled`.
+    pub bundled: bool,
 }
 
 const LOOPS: [&str; 5] = ["WhileStatement", "DoWhileStatement", "ForStatement", "ForInStatement", "ForOfStatement"];
@@ -155,17 +157,20 @@ impl<'v> Analyzer<'v> {
         if !self.paths.is_empty() {
             self.forward();
         }
-        let state = State::new(&mut self.graph);
+        let state = State::new(&mut self.graph, self.bundled);
         self.paths.push(state);
         self.events.push(Event::PathStart(node));
     }
 
     fn end_path(&mut self, node: Node<'v>) {
         let state = self.paths.last_mut().expect("code path");
+        state.make_final(&self.graph);
         for segment in std::mem::take(&mut state.current) {
             self.events.push(Event::SegmentEnd(segment));
         }
-        self.events.push(Event::PathEnd(node));
+        let mut ends = std::mem::take(&mut state.ends);
+        ends.at = self.graph.now();
+        self.events.push(Event::PathEnd(node, ends));
         self.paths.pop();
     }
 
@@ -281,6 +286,7 @@ impl<'v> Analyzer<'v> {
                 forward = false;
             }
             "CallExpression" | "ImportExpression" | "MemberExpression" | "NewExpression" => state.make_first_throwable_path_in_try_or_catch(graph),
+            "YieldExpression" if state.bundled => state.make_first_throwable_path_in_try_or_catch(graph),
             "YieldExpression" => state.make_yield(graph),
             _ if LOOPS.contains(&kind) => state.pop_loop(graph),
             "AssignmentPattern" => {

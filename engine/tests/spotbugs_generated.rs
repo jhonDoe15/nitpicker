@@ -38,7 +38,7 @@ fn rows_of(roots: &[&str], context: Option<&str>, classes: Option<&str>) -> BTre
     let (list, out) = (stem.with_extension("txt"), stem.with_extension("json"));
     std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
-    command.arg("--files").arg(&list).args(["--rules", "_SpotBugs", "--out"]).arg(&out);
+    command.arg("--files").arg(&list).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out);
     if let Some(classes) = classes {
         command.args(["--lombok", "--classes"]).arg(fixtures().join(classes));
     }
@@ -131,6 +131,7 @@ fn rewritten_of(rule: &str, prefix: &str, fixture: &str, context: Option<&str>, 
     std::fs::write(&list, files.iter().map(|file| format!("{}\n", file.display())).collect::<String>()).expect("list");
     let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
     command.arg("--files").arg(&list).args(["--rules", rule, "--out"]).arg(&out);
+    command.args((rule == "_SpotBugs").then_some("--spotbugs-exact"));
     command.env(format!("{prefix}_AUDIT_CLASSES"), fixtures().join(classes));
     if let Some(context) = context {
         command.env(format!("{prefix}_CONTEXT_ROOTS"), fixtures().join(context));

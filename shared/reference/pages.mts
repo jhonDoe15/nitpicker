@@ -59,9 +59,16 @@ export const PAGES: readonly PageDescription[] = [
   },
   {
     id: 'java-spotbugs',
-    title: 'Java and Kotlin: SpotBugs rules',
+    title: 'Java and Kotlin: SpotBugs rules A to L',
     summary:
-      'The SpotBugs bug patterns that the Java and Kotlin presets run on compiled classes: Java with Gradle or Maven, Kotlin with Gradle.',
+      'The SpotBugs bug patterns from A to L that the Java and Kotlin presets run on compiled classes: Java with Gradle or Maven, Kotlin with Gradle.',
+    guide: 'docs/java-preset.md',
+  },
+  {
+    id: 'java-spotbugs-m-z',
+    title: 'Java and Kotlin: SpotBugs rules M to Z',
+    summary:
+      'The SpotBugs bug patterns from M to Z that the Java and Kotlin presets run on compiled classes: Java with Gradle or Maven, Kotlin with Gradle.',
     guide: 'docs/java-preset.md',
   },
   {

@@ -316,6 +316,8 @@ react-dom/no-script-url	eslint/react-dom/no-script-url	Disallows 'javascript:' U
 react-dom/no-unsafe-target-blank	eslint/react-dom/no-unsafe-target-blank	Disallows 'target="_blank"' without 'rel="noreferrer noopener"'.
 react-effect-needs-dependencies	eslint/nitpicker/react-effect-needs-dependencies	Disallow an effect without a dependency array that sets state.
 react-field-has-label	eslint/nitpicker/react-field-has-label	Require a label for form fields.
+react-hooks/exhaustive-deps	eslint/react-hooks/exhaustive-deps	verifies the list of dependencies for Hooks like useEffect and similar
+react-hooks/rules-of-hooks	eslint/react-hooks/rules-of-hooks	enforces the Rules of Hooks
 react-i18next-escape-value	eslint/nitpicker/react-i18next-escape-value	Disallow i18next interpolation values that React escapes a second time.
 react-mutation-drops-failure	eslint/nitpicker/react-mutation-drops-failure	Disallow React Query mutations that handle success but drop failure.
 react-no-direct-dom	eslint/nitpicker/react-no-direct-dom	Disallow changing the DOM directly from a component.
@@ -452,6 +454,7 @@ eslint/preserve-caught-error	eslint/preserve-caught-error	Disallow losing origin
 functional/no-classes	eslint/functional/no-classes	Disallow classes.
 functional/no-let	eslint/functional/no-let	Disallow mutable variables.
 functional/no-this-expressions	eslint/functional/no-this-expressions	Disallow this access.
+functional/prefer-immutable-types	eslint/functional/prefer-immutable-types	Require function parameters to be typed as certain immutability
 vitest/expect-expect	eslint/vitest/expect-expect	Enforce having expectation in test body.
 vitest/no-conditional-expect	eslint/vitest/no-conditional-expect	Disallow conditional expects.
 vitest/no-conditional-in-test	eslint/vitest/no-conditional-in-test	Disallow conditional tests.
