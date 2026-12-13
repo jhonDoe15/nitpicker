@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
 import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
-import { type Report, calleeName, enclosingFunction } from '../report-nodes.mts';
+import { type Report, ancestorsOf, calleeName } from '../report-nodes.mts';
 
 type Node = TypeScript.Node;
 
@@ -25,6 +25,9 @@ const SECRET_WORDS = new Set([
   'session',
   'sid',
   'csrf',
+  'apikey',
+  'sessionid',
+  'userid',
 ]);
 
 const STRING_SHAPERS = new Set(['toString', 'slice', 'substring', 'substr', 'padStart', 'padEnd']);
@@ -46,7 +49,25 @@ const ARITHMETIC = new Set([
   ts.SyntaxKind.SlashToken,
   ts.SyntaxKind.PercentToken,
   ts.SyntaxKind.AsteriskAsteriskToken,
+  ts.SyntaxKind.BarToken,
+  ts.SyntaxKind.AmpersandToken,
+  ts.SyntaxKind.CaretToken,
+  ts.SyntaxKind.LessThanLessThanToken,
+  ts.SyntaxKind.GreaterThanGreaterThanToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
 ]);
+const COMPARISONS = new Set([
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+
+type Outcome = 'drop' | 'keep' | Node;
 
 function wordsOf(name: string): string[] {
   return name
@@ -56,14 +77,19 @@ function wordsOf(name: string): string[] {
     .split(/[^a-z\d]+/u);
 }
 
-function isSecretName(name: TypeScript.Node | undefined): boolean {
+function isSecretText(text: string): boolean {
+  const singulars = (word: string): string[] => [word, word.replace(/s$/u, ''), word.replace(/es$/u, '')];
+  return wordsOf(text).some((word) => singulars(word).some((form) => SECRET_WORDS.has(form)));
+}
+
+function named(name: Node | undefined): Outcome {
   if (
     name === undefined ||
     !(ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isPrivateIdentifier(name))
   ) {
-    return false;
+    return 'keep';
   }
-  return wordsOf(name.text).some((word) => SECRET_WORDS.has(word));
+  return isSecretText(name.text) ? 'keep' : 'drop';
 }
 
 function assignedName(target: Node): Node | undefined {
@@ -73,65 +99,102 @@ function assignedName(target: Node): Node | undefined {
   return ts.isIdentifier(target) ? target : undefined;
 }
 
-function storesSecret(value: Node, holder: Node): boolean {
-  if (
-    ts.isVariableDeclaration(holder) ||
-    ts.isPropertyAssignment(holder) ||
-    ts.isPropertyDeclaration(holder)
-  ) {
-    return isSecretName(holder.name);
-  }
-  if (ts.isBinaryExpression(holder) && holder.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-    return holder.right === value && isSecretName(assignedName(holder.left));
-  }
-  if (ts.isReturnStatement(holder) || ts.isArrowFunction(holder)) {
-    const owner = ts.isArrowFunction(holder) ? holder : enclosingFunction(holder);
-    return owner !== undefined && isSecretName(functionName(owner));
-  }
-  return false;
-}
-
-function functionName(owner: TypeScript.FunctionLikeDeclaration): Node | undefined {
-  if (owner.name !== undefined) {
+function functionName(owner: Node): Node | undefined {
+  if (ts.isFunctionLike(owner) && owner.name !== undefined) {
     return owner.name;
   }
   const holder = parentOf(owner);
-  return holder !== undefined &&
-    (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
+  return holder !== undefined && (ts.isVariableDeclaration(holder) || ts.isPropertyAssignment(holder))
     ? holder.name
     : undefined;
 }
 
-type Step = { readonly next: Node | undefined; readonly shapesSecret: boolean };
-
-function stringShaped(value: Node, parent: Node): boolean {
-  if (!ts.isPropertyAccessExpression(parent) || parent.expression !== value) {
-    return false;
+function functionResult(owner: Node | undefined): Outcome {
+  if (owner === undefined) {
+    return 'keep';
   }
-  const call = parentOf(parent);
-  return call !== undefined && ts.isCallExpression(call) && STRING_SHAPERS.has(parent.name.text);
+  const name = functionName(owner);
+  if (name !== undefined) {
+    return named(name);
+  }
+  const holder = parentOf(owner);
+  return holder !== undefined && ts.isCallExpression(holder) && holder.arguments.some((item) => item === owner)
+    ? holder
+    : 'keep';
 }
 
-function step(value: Node, parent: Node): Step {
-  if (stringShaped(value, parent)) {
-    return { next: undefined, shapesSecret: true };
-  }
-  if (
+function isPassThrough(value: Node, parent: Node): boolean {
+  return (
     ts.isParenthesizedExpression(parent) ||
     ts.isPrefixUnaryExpression(parent) ||
     ts.isTemplateSpan(parent) ||
     ts.isTemplateExpression(parent) ||
-    ts.isAsExpression(parent)
-  ) {
-    return { next: parent, shapesSecret: false };
+    ts.isAsExpression(parent) ||
+    ts.isTypeAssertionExpression(parent) ||
+    ts.isNonNullExpression(parent) ||
+    ts.isSatisfiesExpression(parent) ||
+    ts.isArrayLiteralExpression(parent) ||
+    (ts.isConditionalExpression(parent) && parent.condition !== value)
+  );
+}
+
+function callStep(value: Node, call: TypeScript.CallExpression): Outcome {
+  const callee = calleeName(call) ?? '';
+  if (call.expression === value || callee === 'String') {
+    return 'keep';
   }
-  if (ts.isBinaryExpression(parent) && ARITHMETIC.has(parent.operatorToken.kind)) {
-    return { next: parent, shapesSecret: false };
+  if (NUMBER_SHAPERS.has(callee)) {
+    return call;
   }
-  if (ts.isCallExpression(parent) && NUMBER_SHAPERS.has(calleeName(parent) ?? '')) {
-    return { next: parent, shapesSecret: false };
+  return isSecretText(callee) ? 'keep' : 'drop';
+}
+
+function binaryStep(value: Node, binary: TypeScript.BinaryExpression): Outcome {
+  const operator = binary.operatorToken.kind;
+  if (ARITHMETIC.has(operator)) {
+    return binary;
   }
-  return { next: undefined, shapesSecret: false };
+  if (COMPARISONS.has(operator)) {
+    return 'drop';
+  }
+  const assigns =
+    operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment;
+  return assigns && binary.right === value ? named(assignedName(binary.left)) : 'keep';
+}
+
+function isConsumed(value: Node, parent: Node): boolean {
+  return (
+    ts.isExpressionStatement(parent) ||
+    ts.isIfStatement(parent) ||
+    ts.isWhileStatement(parent) ||
+    (ts.isConditionalExpression(parent) && parent.condition === value) ||
+    (ts.isElementAccessExpression(parent) && parent.argumentExpression === value)
+  );
+}
+
+function step(value: Node, parent: Node): Outcome {
+  if (isPassThrough(value, parent)) {
+    return parent;
+  }
+  if (isConsumed(value, parent)) {
+    return 'drop';
+  }
+  if (ts.isPropertyAccessExpression(parent)) {
+    return STRING_SHAPERS.has(parent.name.text) ? 'keep' : 'drop';
+  }
+  if (ts.isCallExpression(parent)) {
+    return callStep(value, parent);
+  }
+  if (ts.isBinaryExpression(parent)) {
+    return binaryStep(value, parent);
+  }
+  if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
+    return parent.initializer === value ? named(parent.name) : 'keep';
+  }
+  if (ts.isReturnStatement(parent)) {
+    return functionResult(ancestorsOf(parent).find((ancestor) => ts.isFunctionLike(ancestor)));
+  }
+  return ts.isArrowFunction(parent) && parent.body === value ? functionResult(parent) : 'keep';
 }
 
 export function isRandomOutsideSecrets(report: Report): boolean {
@@ -140,14 +203,11 @@ export function isRandomOutsideSecrets(report: Report): boolean {
   let value: Node =
     call !== undefined && ts.isCallExpression(call) && call.expression === member ? call : member;
   for (let parent = parentOf(value); parent !== undefined; parent = parentOf(value)) {
-    const { next, shapesSecret } = step(value, parent);
-    if (shapesSecret) {
-      return false;
+    const outcome = step(value, parent);
+    if (typeof outcome === 'string') {
+      return outcome === 'drop';
     }
-    if (next === undefined) {
-      return !storesSecret(value, parent);
-    }
-    value = next;
+    value = outcome;
   }
-  return true;
+  return false;
 }
