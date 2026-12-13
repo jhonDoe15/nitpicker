@@ -156,7 +156,7 @@ function normalizeRuleMessages({
     true,
     scriptKind(relativePath),
   );
-  const kept = withoutKnownFalsePositives(messages, sourceFile, relativePath);
+  const kept = withoutKnownFalsePositives(messages, sourceFile, projectFile);
   return collapseAnyChains(kept, sourceFile).map((message, messageIndex) =>
     normalizeMessage({
       message,
