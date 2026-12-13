@@ -1,3 +1,4 @@
+import { isAmbientNamespace } from './ambient.mts';
 import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
@@ -33,6 +34,10 @@ function ruleIs(...ruleIds: readonly string[]): (ruleId: string) => boolean {
 }
 
 const FILTERS: readonly ReportFilter[] = [
+  {
+    rules: ruleIs('@typescript-eslint/no-namespace'),
+    isFalsePositive: isAmbientNamespace,
+  },
   {
     rules: ruleIs('@typescript-eslint/unbound-method'),
     isFalsePositive: (report, isTestFile) => isTestFile() && isInspectedMethod(report.node),

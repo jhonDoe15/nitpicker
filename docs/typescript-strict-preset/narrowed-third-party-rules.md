@@ -8,6 +8,9 @@ difference from that tool. The report filters live in
 `languages/typescript/adapters/eslint/false-positives/` and run on the reports of every lint pass
 (oxlint, the engine and ESLint), so a rule keeps its id, its exceptions and its disable comments.
 
+- `@typescript-eslint/no-namespace` (#3900) skips namespaces declared with `declare` and namespaces
+  inside ambient modules or `declare global`. These declarations describe existing types and support
+  declaration merging. Runtime namespaces still report.
 - `@typescript-eslint/unbound-method` (#3787): in a test file, a method that is only the argument of
   `expect(...)`, `expect.soft(...)`, `vi.mocked(...)`, `jest.mocked(...)` or `mocked(...)` is not
   reported, because it is inspected or replaced, never called without its object. typescript-eslint
