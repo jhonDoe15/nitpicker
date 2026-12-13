@@ -25,13 +25,15 @@ jest.mocked(store.save as Store['save']);
     const source = `${STORE}const detached = store.save;
 setTimeout(store.save, 0);
 expect(wrap(store.save)).toBe(1);
+expect(1, store.save).toBe(1);
 `;
     const reports = [
       { needle: 'store.save', occurrence: 0 },
       { needle: 'store.save', occurrence: 1 },
       { needle: 'store.save', occurrence: 2 },
+      { needle: 'store.save', occurrence: 3 },
     ];
-    expect(keptNeedles('src/store.test.ts', source, UNBOUND, reports)).toHaveLength(3);
+    expect(keptNeedles('src/store.test.ts', source, UNBOUND, reports)).toHaveLength(4);
   });
 
   it('keeps expect arguments outside test files', () => {
