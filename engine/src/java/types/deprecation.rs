@@ -44,14 +44,14 @@ fn for_removal(file: &SourceFile, declaration: Node) -> bool {
     })
 }
 
-/// Whether the Javadoc comment javac attaches to the declaration has a `@deprecated` tag: the nearest `/**` comment
-/// among the comments right before its first token.
+/// Whether a Javadoc comment before the declaration has a `@deprecated` tag: javac's token keeps the flag of any
+/// `/**` comment among the comments right before its first token, not only the nearest.
 pub fn tagged(file: &SourceFile, declaration: Node) -> bool {
     let mut current = declaration.prev_sibling();
     while let Some(comment) = current.filter(|node| node.kind().ends_with("comment")) {
         let text = file.text_of(comment);
-        if comment.kind() == "block_comment" && text.starts_with("/**") && text != "/**/" {
-            return has_tag(text);
+        if comment.kind() == "block_comment" && text.starts_with("/**") && text != "/**/" && has_tag(text) {
+            return true;
         }
         current = comment.prev_sibling();
     }

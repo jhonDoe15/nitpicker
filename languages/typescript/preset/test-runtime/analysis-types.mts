@@ -50,6 +50,7 @@ export type RuntimeReport = {
 export type AnalyzeOptions = {
   readonly layout?: AnalysisLayout;
   readonly productionRoots?: readonly string[];
+  readonly isWorkspaceSource?: (source: string) => boolean;
   readonly sourceTexts?: ReadonlyMap<string, string>;
   readonly subprocessBridges?: readonly string[];
 };
