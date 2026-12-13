@@ -1,5 +1,6 @@
 //! Rules on `v` character classes: no-useless-set-operand, no-useless-string-literal; and `mightCreateNewElement`.
-use crate::typescript::rules::regexp::analysis::sets::{UnicodeSet, unicode_set};
+use crate::typescript::rules::regexp::analysis::chars::element::unicode_set;
+use crate::typescript::rules::regexp::analysis::chars::unicode_set::UnicodeSet;
 use crate::typescript::rules::regexp::ast::{Id, Kind};
 use crate::typescript::rules::regexp::run::Run;
 use regex::Regex;
