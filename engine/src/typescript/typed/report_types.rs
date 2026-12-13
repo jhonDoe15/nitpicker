@@ -2,7 +2,7 @@
 //! sits where a Promise-returning function is expected, and whether a test title is a string. A question the
 //! compiler cannot answer gets `null`, and the caller keeps the report.
 use crate::typescript::rules::typed::types::compiler_path;
-use crate::typescript::types::server::Type;
+use crate::typescript::types::server::{Signature, Symbol, Type};
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::{kind, type_flags};
 use serde::Deserialize;
@@ -23,6 +23,16 @@ pub struct Question {
     /// For a method of an object literal: its name, the extent being the object's.
     #[serde(default)]
     member: Option<String>,
+    /// For a call argument: the call's extent and the argument's index.
+    #[serde(default)]
+    call: Option<Argument>,
+}
+
+#[derive(Deserialize)]
+pub struct Argument {
+    start: u32,
+    end: u32,
+    index: usize,
 }
 
 #[derive(Deserialize, Default)]
@@ -82,12 +92,37 @@ fn string_index(session: &mut Session, holder: &Type) -> Result<Option<Type>, St
     Ok(infos.filter(by_string).find_map(|info| info.value))
 }
 
-/// The type the function's position expects: its contextual type, or for a method of an object literal the
-/// type of that property in the object's contextual type.
-fn expected_function(session: &mut Session, handle: &str, member: Option<&str>) -> Result<Option<Type>, String> {
-    let contextual: Option<Type> = session.ask("getContextualType", json!({ "location": handle }))?;
-    let (Some(contextual), Some(member)) = (contextual.clone(), member) else { return Ok(contextual) };
-    for part in parts(session, contextual)? {
+/// The declared type of the parameter a call argument is passed to, before the call's type arguments are
+/// inferred: the inferred one would come from the argument itself.
+fn declared_parameter(session: &mut Session, file: &str, argument: &Argument) -> Result<Option<Type>, String> {
+    let mut call = None;
+    for call_kind in [kind::CALL_EXPRESSION, kind::NEW_EXPRESSION] {
+        call = call.or(session.handle(file, Some(call_kind), argument.start, argument.end)?);
+    }
+    let Some(call) = call else { return Ok(None) };
+    let resolved: Option<Signature> = session.ask("getResolvedSignature", json!({ "location": call }))?;
+    let Some(declaration) = resolved.and_then(|signature| signature.declaration) else { return Ok(None) };
+    let declared: Option<Signature> = session.ask("getSignatureFromDeclaration", json!({ "location": declaration }))?;
+    let Some(declared) = declared else { return Ok(None) };
+    let parameters: Option<Vec<Symbol>> = session.ask("getParametersOfSignature", json!({ "objectId": declared.id }))?;
+    let Some(parameter) = parameters.unwrap_or_default().into_iter().nth(argument.index) else { return Ok(None) };
+    session.server.type_of_symbol_at(&session.project, parameter.id, &declaration)
+}
+
+/// The type the function's position expects: the declared parameter type for a call argument, otherwise its
+/// contextual type; for a method of an object literal, the type of that property in it.
+fn expected_function(
+    session: &mut Session,
+    file: &str,
+    handle: &str,
+    question: &Question,
+) -> Result<Option<Type>, String> {
+    let slot: Option<Type> = match &question.call {
+        Some(argument) => declared_parameter(session, file, argument)?,
+        None => session.ask("getContextualType", json!({ "location": handle }))?,
+    };
+    let (Some(slot), Some(member)) = (slot.clone(), question.member.as_deref()) else { return Ok(slot) };
+    for part in parts(session, slot)? {
         let found = match session.property_of(part.id, member)? {
             Some(property) => session.server.type_of_symbol_at(&session.project, property.id, handle)?,
             None => string_index(session, &part)?,
@@ -100,8 +135,8 @@ fn expected_function(session: &mut Session, handle: &str, member: Option<&str>) 
 }
 
 /// Whether the function sits where a function returning a thenable is expected.
-fn expects_promise(session: &mut Session, handle: &str, member: Option<&str>) -> Result<bool, String> {
-    match expected_function(session, handle, member)? {
+fn expects_promise(session: &mut Session, file: &str, handle: &str, question: &Question) -> Result<bool, String> {
+    match expected_function(session, file, handle, question)? {
         Some(function) => returns_promise(session, function),
         None => Ok(false),
     }
@@ -138,7 +173,7 @@ fn answer(session: &mut Session, question: &Question) -> Result<Option<bool>, St
     }
     let Some(handle) = handle_of(session, &file, question)? else { return Ok(None) };
     match question.ask.as_str() {
-        "promise-context" => expects_promise(session, &handle, question.member.as_deref()).map(Some),
+        "promise-context" => expects_promise(session, &file, &handle, question).map(Some),
         "string-type" => may_be_string(session, &handle).map(Some),
         other => Err(format!("unknown report-types question {other}")),
     }
