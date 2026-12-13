@@ -17,9 +17,26 @@ function testLoopSelectors(): { selector: string; message: string }[] {
   return loopSelectors.map(({ selector }) => ({ selector, message }));
 }
 
+const COLLECTION_QUERIES =
+  '/^(findJSXElements|findJSXElementsByModuleName|findVariableDeclarators|closest|closestScope)$/';
+function collectionCall(path: string): string[] {
+  return [
+    `[${path}.callee.property.name=${COLLECTION_QUERIES}]`,
+    `[${path}.callee.property.name='find'][${path}.arguments.0.type='MemberExpression']`,
+  ];
+}
+
+const JSCODESHIFT_COLLECTIONS = [
+  ...collectionCall('callee.object'),
+  "[callee.object.callee.name='j']",
+  ...collectionCall('callee.object.callee.object').map(
+    (selector) => `[callee.object.callee.property.name='filter']${selector}`,
+  ),
+].join(', ');
+
 export const forEachSelectors = [
   {
-    selector: "CallExpression[callee.property.name='forEach']",
+    selector: `CallExpression[callee.property.name='forEach']:not(${JSCODESHIFT_COLLECTIONS})`,
     message: 'Use a for...of loop instead of forEach.',
   },
 ];

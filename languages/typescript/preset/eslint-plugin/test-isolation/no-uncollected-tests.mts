@@ -6,13 +6,15 @@ import {
   runnerOf,
   vocabularyOf,
 } from '../rules/runner-apis/runner-option.mts';
+import { folderRelativePaths, isCollectedByNestedRunner } from './collected-elsewhere.mts';
 
 const TYPE_TEST_NAME = /\.(?:test|spec)-d\.[cm]?[jt]sx?$/u;
 
 export function isCollected(context: Parameters<typeof isCollectedByRunner>[0]): boolean {
   return (
-    isCollectedByRunner(context) ||
-    (runnerOf(context) === 'vitest' && TYPE_TEST_NAME.test(context.filename))
+    isCollectedByRunner(context, folderRelativePaths(context.filename)) ||
+    (runnerOf(context) === 'vitest' && TYPE_TEST_NAME.test(context.filename)) ||
+    isCollectedByNestedRunner(context.filename, context.cwd)
   );
 }
 

@@ -24,6 +24,9 @@ const FAKE_ENGINE = [
   '  }',
   "  if (args[0] === 'noise') { process.stdout.write('noise\\n'); return; }",
   '  if (args[0] === \'noisy\') { process.stdout.write(\'noise\\n{"status":0,"stderr":"late"}\\n\'); return; }',
+  "  if (args[0] === 'big') {",
+  "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'x'.repeat(4e6) }) + '\\n'); return;",
+  '  }',
   "  if (args[0] === 'argv') { process.stdout.write(JSON.stringify({ status: 0, stderr: process.argv.slice(2).join(' ') }) + '\\n'); return; }",
   "  if (args[0] === 'quit') {",
   "    process.stdout.write(JSON.stringify({ status: 0, stderr: 'bye' }) + '\\n', () => process.exit(0));",
@@ -94,6 +97,24 @@ function call(address: string, first: string): Promise<Answer> {
     });
     socket.on('error', () => undefined);
     socket.write(`${JSON.stringify({ args: [first] })}\n`);
+  });
+}
+
+function callInPieces(address: string, padding: number): Promise<Answer> {
+  return new Promise((resolve) => {
+    const socket = connect(address);
+    let text = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => {
+      text += chunk;
+    });
+    socket.on('close', () => {
+      resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
+    });
+    socket.on('error', () => undefined);
+    const line = `${JSON.stringify({ args: ['pieces'], padding: 'p'.repeat(padding) })}\n`;
+    const half = Math.floor(line.length / 2);
+    socket.write(line.slice(0, half), () => socket.write(line.slice(half)));
   });
 }
 
@@ -284,4 +305,18 @@ describe('typed server', () => {
       expect([server.environment, server.failure?.split(':')[0]]).toEqual([{}, 'Error']);
     },
   );
+});
+
+describe('large lines', () => {
+  it('reads a job line that arrives in many pieces', async () => {
+    const address = await started();
+    const answer = await callInPieces(address, 8e6);
+    expect(answer.stderr).toMatch(/^pieces pid /u);
+  });
+
+  it('passes on an answer that arrives in many pieces', async () => {
+    const address = await started();
+    const answer = await call(address, 'big');
+    expect(answer.stderr).toHaveLength(4e6);
+  });
 });

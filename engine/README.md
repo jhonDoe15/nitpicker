@@ -48,7 +48,7 @@ type question the resolver gave up on.
 What changes the findings of a run is a flag that every command takes (`src/engine/settings.rs`, listed by
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
-`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`,
+`--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
 `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
@@ -744,6 +744,7 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 | `public-contracts` | The public contract usage check of `coding-standards`. It asks the compiler only about member reads named like a contract method; `--all-reads` asks about every read. An optional `--input` names the own root (`{"ownRoot": "<folder>"}`), for a workspace package whose program holds the whole workspace: contracts then come only from classes and interfaces under it, and uses still count from every production file. |
 | `unused-api` | The unused option and unused prop check. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings. |
 | `design` | The facts of the design signals check: the project's types with their fields, and its callables with their parameters, calls, reads and decisions (`src/typescript/typed/design/`). nitpicker names the files that count with `--input`, marks what is published and evaluates the rules. |
+| `report-types` | Type questions about single lint reports whose rule cannot see types (`src/typescript/typed/report_types.rs`). `--input` lists questions of a file and UTF-16 extent: `promise-context` (whether an async function, or the method `member` of an object literal, sits where a function returning a thenable is expected) and `string-type` (whether an expression is a string, `any` or `unknown`). The answer is one `true`, `false` or `null` per question; nitpicker drops the report on `true`. |
 
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
@@ -752,8 +753,8 @@ A parallel run starts one `typescript-typed-serve` and keeps its compiler for th
 several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
-their findings back in the answer, so it starts no compiler of its own. A lint call with custom rules always runs
-alone.
+their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
@@ -839,7 +840,8 @@ moves to the engine in a later change.
 1. `formula/encode.rs` gives every node of a term a number, a not-a-number flag and a truth value, exactly as
    `decide.mts` does: unknowns by term key (a fresh one per occurrence for calls that may answer differently),
    whole-number marks for sizes, indexes and whole literals, bounds for value models, and "different text,
-   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are not read yet.
+   different value" for literals. Terms with a fixed bit width (the Java, Kotlin and Go checks) are read as
+   `bitvectors/encode.mts` reads them; see below.
 2. `formula/lower.rs` pushes negations down to facts: yes/no unknowns and sums compared with zero. A choice
    inside a sum becomes one case per way it can fall; a product of unknowns becomes an unknown of its own.
 3. `search.rs` looks for an assignment of the facts that makes every formula true. Facts a formula forces are
@@ -857,6 +859,27 @@ below, and, for a whole factor, that the product is that many times the other fa
 "true" and "false" are proofs. A step budget ends a search that grows too far, and the answer is then "open",
 as when Z3 runs out of its resource limit.
 
+### Fixed-width numbers (`formula/vectors/`)
+
+A term with `bits` (and `signed`) is a Java, Kotlin or Go `byte`, `short`, `char`, `int` or `long`, or an unsigned
+width. The engine reads it as the whole number its bits stand for, in that width's range, instead of as bits:
+
+- A result that leaves the range (a sum, difference, product, negation, cast, or an operand extended or cut to
+  another width) wraps around: `r = x - 2^bits * k` with a fresh whole `k`. Every value carries the least and most
+  it can be, so a result that cannot leave the range needs no `k`, and constants are worked out at once.
+- Division and remainder round toward zero; a zero divisor gives what the SMT-LIB bit-vector operations give
+  (-1 or 1, unsigned all ones; the remainder is the dividend) unless `nonZeroDivisors` rules it out.
+- Shift counts are masked to the width; shifts by a constant multiply or divide by a power of two, and an
+  unknown count is a choice over the counts it can be.
+- `&`, `|` and `^` with a mask of low bits are remainders; anything else is said bit by bit (`a | b` is
+  `a + b - (a & b)`). Comparisons extend both sides to at least 32 bits and compare signed when either side is.
+
+These definitions hold for every operand, so their facts hold globally. When the search finds numbers whose
+products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
+before any further rules are added. A product of two bounded factors also gets the planes through the corners
+of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
+square of their size over 16 unknowns, from a budget of 20,000 steps.
+
 ### Compared with Z3
 
 `cargo test solver::` replays `tests/fixtures/solver/*.jsonl`: the 58 questions the rule's own tests put to Z3
@@ -872,8 +895,10 @@ table, `needsValues` and `solveFacts`. `NITPICKER_SOLVER_CORPUS=<file>:<file>` a
 | Random: whole-number sums (`whole`, seed 7) | 4,000 | 1 |
 | Random: one product of two unknowns per question (`product`, seed 7) | 4,000 | 0 |
 | Random: several nested products per question (`products`, seed 2026) | 3,000 | 44 |
+| Java and Go facts tests (fixed widths, `java-go-tests.jsonl`) | 118 | 0 |
+| Random fixed-width questions (`bits`, seeds 7, 11, 23, 2026; open answers 30% kept) | 2,400 | 21 |
 
-The answers differ in three kinds of question, and none of the three projects asks any of them.
+The answers differ in four kinds of question, and none of the three projects asks any of them.
 
 - Two whole-number unknowns that differ. From `a.length < b.length` the engine knows `a.length + 1 <= b.length`;
   Z3, asked the way the plugin asks it (real numbers marked as whole), spends its whole budget on that
@@ -885,6 +910,13 @@ The answers differ in three kinds of question, and none of the three projects as
   and four unknowns, or a product whose factors an equality ties together. Z3 is not steady on such questions
   either: it answered one of them differently in two calls in a row, and gave up on another after 31 seconds
   that the engine proves from its sums alone.
+- Fixed widths. Four answers differ because Z3 ran out of its resource limit when the corpus was written: asked
+  again without a limit, Z3 gives the engine's answer. In the other seventeen the engine says less than Z3:
+  sixteen it leaves open and one it calls "false" where the facts cannot hold at all. Z3 decides them by
+  reasoning over bits, such as `a * a << 2 == 32` for a `byte` never holding (a product of two unknowns compared
+  exactly after a wrap-around), or `&`, `|`, `^` of two unknowns. The engine never answers where Z3 without a
+  limit answers differently; two reviews checked about 34,000 more questions against Z3 and against every value
+  of small widths. `tests/fixtures/solver/bits.jsonl` keeps 400 of the questions that both answer at once.
 
 ## Error Prone checks
 
@@ -1200,6 +1232,33 @@ some (16 files from 1.18.36 to 1.18.38, 32 files, most of them `@SuperBuilder`, 
 pattern is rebuilt from its documented meaning and from what SpotBugs reports on test code written for the
 purpose, and its source is not read. A finding carries the SpotBugs pattern name, line and message;
 `@SuppressFBWarnings` with the pattern name, or without a value, hides it. `--rules <pattern,...>` runs some (`--spotbugs-only` narrows `_SpotBugs`).
+
+### Known differences from SpotBugs
+
+The maintainers decided in #3900 to harden patterns against false positives even where the result then differs from
+SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
+SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
+
+- `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
+  annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
+  else can subclass it to catch the half-built object.
+- `PREDICTABLE_RANDOM` (#3872): `new Random(seed)` with a literal or constant seed is never reported, and another
+  generator only where its numbers may become a secret: the statement, method or class around it, or around a use
+  of the variable it or its number is stored in, names a token, password, secret, salt, nonce, key, session, OTP,
+  code, CSRF value, UUID, id, PIN, reset, invite, JWT or challenge (`generateOTPCode`, `apiKey` and `apikey` all
+  count). Jitter, sampling, benchmarks and test data are left alone, as the pattern's own message allows.
+- `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` (#3862): an abstract method of a public or protected interface or
+  abstract class that is not sealed, nested only in such types, is an extension point, so a call on it is never
+  taken as free of side effects because the only implementation the run has is pure.
+- `PATH_TRAVERSAL_IN`, `URLCONNECTION_SSRF_FD` (#3805): reported only for a value the taint model marks as input
+  (a request parameter, header, cookie or body, and the other sources it lists); FindSecBugs reports a value of
+  unknown origin (a parameter, field or configuration value) at medium priority too. A string joined with `+` from
+  such input stays input, where FindSecBugs takes it for unknown.
+- `EI_EXPOSE_REP`, `EI_EXPOSE_REP2`, `MS_EXPOSE_REP` (#3781): only a value the caller could copy counts as
+  mutable: arrays, JDK classes with setters and the JDK's collections and maps (not throwables, threads, futures,
+  executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
+  outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
+  or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

@@ -53,6 +53,11 @@ fn is_flag_chain(use_: &MemberDefault) -> bool {
     use_.operands > 1 || (!target.is("Literal") && !absent && !same_name)
 }
 
+/// `isIntentionalTextDefault`: a parameter holding text gets the same pass as a member read of text.
+pub fn is_intentional_text_default(use_: &MemberDefault) -> bool {
+    use_.classes.len() == 1 && use_.classes.contains(STRING_CLASS) && is_string_default_of_absent_text(use_)
+}
+
 pub fn is_intentional_member_default(use_: &MemberDefault) -> bool {
     if use_.classes.len() != 1 {
         return false;

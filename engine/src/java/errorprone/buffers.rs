@@ -39,8 +39,56 @@ fn is_exact_buffer(context: &Context, node: Node) -> bool {
 
 fn has_allocator(context: &Context, expression: Node) -> bool {
     let mut found = false;
-    walk(expression, |node| found |= is_allocator(context, node));
+    walk(expression, |node| found |= is_allocator(context, node) || allocating_helper(context, node));
     found
+}
+
+fn returned_values(method: Node) -> Vec<Option<Node>> {
+    let mut values = Vec::new();
+    walk(method, |node| {
+        let own = ancestor(node, &["lambda_expression", "class_body", "method_declaration"]).is_some_and(|around| around.id() == method.id());
+        if node.kind() == "return_statement" && own {
+            values.push(node.named_child(0));
+        }
+    });
+    values
+}
+
+/// A call to a `static` or `private` method of the class around the call, with as many parameters as the call has
+/// arguments, whose every `return` allocates or wraps a buffer (not a read-only view), as in
+/// `static ByteBuffer buffer(String v) { return ByteBuffer.wrap(v.getBytes()); }`; one level only.
+fn allocating_helper(context: &Context, call: Node) -> bool {
+    if call.kind() != "method_invocation" || call.child_by_field_name("object").is_some() {
+        return false;
+    }
+    let Some(name) = call.child_by_field_name("name").map(|name| context.text(name)) else { return false };
+    let count = call.child_by_field_name("arguments").map_or(0, |list| list.named_children(&mut list.walk()).filter(|part| !part.kind().ends_with("comment")).count());
+    let around = |method: Node| method.parent().is_some_and(|body| body.start_byte() <= call.start_byte() && call.end_byte() <= body.end_byte());
+    let arity = |method: Node| {
+        method.child_by_field_name("parameters").map_or(0, |list| list.named_children(&mut list.walk()).filter(|part| part.kind() == "formal_parameter").count()) == count
+    };
+    let mut helpers = Vec::new();
+    walk(context.file.tree.root_node(), |node| {
+        if node.kind() == "method_declaration" && node.child_by_field_name("name").is_some_and(|named| context.text(named) == name) && around(node) && arity(node) {
+            helpers.push(node);
+        }
+    });
+    let closed = |method: &Node| {
+        crate::java::helpers::modifiers(*method).is_some_and(|modifiers| {
+            children(modifiers).iter().any(|word| matches!(context.text(*word), "static" | "private"))
+        })
+    };
+    let allocates = |method: &Node| {
+        let values = returned_values(*method);
+        !values.is_empty()
+            && values.iter().all(|value| value.is_some_and(|value| {
+                let read_only = value.kind() == "method_invocation" && value.child_by_field_name("name").is_some_and(|named| context.text(named) == "asReadOnlyBuffer");
+                let mut direct = false;
+                walk(value, |node| direct |= is_allocator(context, node));
+                direct && !read_only
+            }))
+    };
+    !helpers.is_empty() && helpers.iter().all(|method| closed(method) && allocates(method))
 }
 
 fn call_named(context: &Context, node: Node, name: &str) -> bool {

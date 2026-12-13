@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chainOf, isNode, nameOf, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import { memberKeyOf } from '../typed/syntax-views.mts';
+import { savedValues } from './atomic-updates/saved-values.mts';
 import { reportedNode, ruleModule, withReportFilter, type Context } from './report-filter.mts';
 import { appendAll } from '../../../../../../shared/lists/lists.mts';
 
@@ -247,6 +248,34 @@ function readsWrittenLocation(
   );
 }
 
+function chainPath(expression: TSESTree.Node): string[] | undefined {
+  const chain = memberChain(expression);
+  return chain === undefined ? undefined : [chain.root.name, ...chain.keys];
+}
+
+function restoresSavedValue(
+  assignment: TSESTree.AssignmentExpression,
+  sourceCode: SourceCode,
+): boolean {
+  const target = chainPath(assignment.left);
+  const saved = unwrapped(assignment.right);
+  if (
+    target === undefined ||
+    target.includes(ANY_KEY) ||
+    saved?.type !== AST_NODE_TYPES.Identifier
+  ) {
+    return false;
+  }
+  const variable = variableNamed(sourceCode, saved);
+  const values = variable === undefined ? undefined : savedValues(variable);
+  const key = target.join('\0');
+  return (
+    values !== undefined &&
+    values.length > 0 &&
+    values.every((value) => chainPath(value)?.join('\0') === key)
+  );
+}
+
 function keepsReport(
   descriptor: TSESLint.ReportDescriptor<MessageId>,
   context: Context<MessageId, Options>,
@@ -255,7 +284,8 @@ function keepsReport(
   return (
     node?.type !== AST_NODE_TYPES.AssignmentExpression ||
     node.operator !== '=' ||
-    readsWrittenLocation(node, context.sourceCode)
+    (readsWrittenLocation(node, context.sourceCode) &&
+      !restoresSavedValue(node, context.sourceCode))
   );
 }
 
