@@ -2,7 +2,12 @@ import { appendAll } from '../../../../../shared/lists/lists.mts';
 import { readEngineLinesSync } from '../../../../../shared/engine/engine-rows.mts';
 import type { Converted, TreeNode, UnitFact } from '../reuse/near-duplicates/typed/tree-types.mts';
 import type { DefinitionFact, ExportFacts, ImportFact } from '../reuse/typed/syntax-types.mts';
-import { engineOutput, isListable, type Environment, type ListedFile } from '../../../../../shared/engine/engine-files.mts';
+import {
+  engineOutput,
+  isListable,
+  type Environment,
+  type ListedFile,
+} from '../../../../../shared/engine/engine-files.mts';
 
 export type EngineFileFacts = {
   readonly path: string;

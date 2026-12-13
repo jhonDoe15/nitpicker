@@ -2,13 +2,20 @@ import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { findEngine } from '../../../../shared/engine/engine-binary.mts';
-import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
-import { readJvmUnits } from '../near-duplicates/jvm-trees.mts';
-import { JAVA_COPIES, JAVA_FORMS } from '../near-duplicates/tree/test-support/java-sources.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
+import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
+import {
+  JAVA_COPIES,
+  JAVA_FORMS,
+} from '../../near-duplicates/tree/test-support/java-sources.mts';
+import { jvmReuseFacts } from '../jvm-reuse-facts.mts';
+import {
+  createReuseProjects,
+  JAVA_ROOT,
+  SINGLE_PROJECT,
+} from '../test-support/reuse-projects.mts';
 import { engineJavaUnits } from './engine-units.mts';
-import { jvmReuseFacts } from './jvm-reuse-facts.mts';
-import { createReuseProjects, JAVA_ROOT, SINGLE_PROJECT } from './test-support/reuse-projects.mts';
 
 const { project } = createReuseProjects();
 
@@ -177,7 +184,7 @@ describe.runIf(engineBuilt)('Java units from the engine', () => {
     const names = Object.keys(files);
     const fromEngine = engineJavaUnits(root, names);
 
-    expect(fromEngine).toBeDefined();
+    expect(fromEngine).toBeInstanceOf(Map);
     const units = names.flatMap((file) => fromEngine?.get(file) ?? []);
     expect(projected(units)).toEqual(projected(readJvmUnits(root, names)));
   });
