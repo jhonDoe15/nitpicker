@@ -24,7 +24,7 @@ fn model_of(text: &str) -> ValueModel {
     }
 }
 
-fn term_of(json: &Value) -> Term {
+pub(super) fn term_of(json: &Value) -> Term {
     let children = json["children"].as_array().map(|children| children.iter().map(term_of).collect()).unwrap_or_default();
     let mut term = Term::new(kind_of(json["kind"].as_str().unwrap_or("opaque")), json["value"].as_str(), children);
     term.integer = json["integer"] == Value::Bool(true);
@@ -34,7 +34,7 @@ fn term_of(json: &Value) -> Term {
     term
 }
 
-fn corpus_files() -> Vec<PathBuf> {
+pub(super) fn corpus_files() -> Vec<PathBuf> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/solver");
     let mut files: Vec<PathBuf> = std::fs::read_dir(fixtures).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default();
     if let Ok(extra) = std::env::var("NITPICKER_SOLVER_CORPUS") {
@@ -43,6 +43,11 @@ fn corpus_files() -> Vec<PathBuf> {
     files.retain(|file| file.extension().is_some_and(|extension| extension == "jsonl"));
     files.sort();
     files
+}
+
+pub(super) fn options_of(row: &Value) -> Options {
+    let flag = |name: &str| row["options"][name] == Value::Bool(true);
+    Options { same_calls: flag("sameCalls"), integers: flag("integers"), non_zero_divisors: flag("nonZeroDivisors") }
 }
 
 #[test]
@@ -58,8 +63,7 @@ fn recorded_questions_get_the_recorded_verdicts() {
                 continue;
             }
             let conditions: Vec<Term> = row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
-            let flag = |name: &str| row["options"][name] == Value::Bool(true);
-            let options = Options { same_calls: flag("sameCalls"), integers: flag("integers"), non_zero_divisors: flag("nonZeroDivisors") };
+            let options = options_of(&row);
             let verdict = decide(&conditions, &term_of(&row["query"]), options).name();
             *tally.entry(format!("{expected} -> {verdict}")).or_default() += 1;
             let query = term_of(&row["query"]);
