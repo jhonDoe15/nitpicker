@@ -19,6 +19,7 @@ import {
   projectSourceFiles as untypedProjectSourceFiles,
 } from '../review-rules/java-sources.mts';
 import { readJvmUnits as untypedReadJvmUnits } from '../near-duplicates/jvm-trees.mts';
+import { engineJavaUnits } from './engine-units.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { definitionKey } from './jvm-definition-keys.mts';
@@ -178,19 +179,40 @@ export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): 
   };
 }
 
+type UnitRecord = Readonly<Record<string, unknown>>;
+
+function readUnits(projectRoot: string, files: readonly string[]): Map<unknown, UnitRecord[]> {
+  const read = new Map<unknown, UnitRecord[]>();
+  for (const unit of files.length === 0 ? [] : readJvmUnits(projectRoot, files)) {
+    const units = read.get(unit['file']) ?? [];
+    units.push(unit);
+    read.set(unit['file'], units);
+  }
+  return read;
+}
+
 function unitFacts(projectRoot: string, files: readonly string[]) {
   const sources = files.filter((file) => /\.(?:java|kt)$/u.test(file));
-  return readJvmUnits(projectRoot, sources).map(
-    ({ file, name, start, end, tokens, final, tree }) => ({
-      file,
+  const fromEngine = engineJavaUnits(
+    projectRoot,
+    sources.filter((file) => file.endsWith('.java')),
+  );
+  const fallback = readUnits(
+    projectRoot,
+    sources.filter((file) => fromEngine?.has(file) !== true),
+  );
+  return sources.flatMap((file) => {
+    const units: readonly UnitRecord[] = fromEngine?.get(file) ?? fallback.get(file) ?? [];
+    return units.map(({ file: unitFile, name, start, end, tokens, final, tree }) => ({
+      file: unitFile,
       name,
       start,
       end,
       tokens,
       final,
       tree,
-    }),
-  );
+    }));
+  });
 }
 
 function baselineReader(

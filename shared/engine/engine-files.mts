@@ -1,16 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { runEngineSync } from '../../../../../shared/engine/engine-run.mts';
-import {
-  requiredSwitchCheck,
-  type Environment,
-} from '../../../../../shared/processes/environment.mts';
+import { findEngine } from './engine-binary.mts';
+import { runEngineSync } from './engine-run.mts';
+import { requiredSwitchCheck, type Environment } from '../processes/environment.mts';
 
 export type ListedFile = { readonly path: string; readonly display: string };
 
-export type { Environment } from '../../../../../shared/processes/environment.mts';
+export type { Environment } from '../processes/environment.mts';
 type Run = { readonly files: readonly ListedFile[]; readonly environment: Environment };
 
 const TIME_LIMIT_MS = 30 * 60 * 1000;

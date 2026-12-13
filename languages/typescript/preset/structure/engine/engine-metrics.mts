@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { addToGroup } from '../../../../../shared/lists/lists.mts';
 import type { AnalysisClass, AnalysisFunction, SourceAnalysis } from '../typed/analysis-types.mts';
-import { engineOutput, isListable, type Environment, type ListedFile } from './engine-files.mts';
+import { engineOutput, isListable, type Environment, type ListedFile } from '../../../../../shared/engine/engine-files.mts';
 
 type EngineAnalysis = {
   readonly summary: { readonly lines: number };

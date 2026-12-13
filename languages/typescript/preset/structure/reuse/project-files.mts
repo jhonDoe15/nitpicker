@@ -12,7 +12,7 @@ import { jsxTagNames, referencePositions } from '../../syntax/references.mts';
 import { nearDuplicateUnits } from './near-duplicates/units.mts';
 import type TypeScript from 'typescript';
 import { engineReuseFacts, resolvedUnits, type EngineFileFacts } from '../engine/engine-reuse.mts';
-import type { Environment } from '../engine/engine-files.mts';
+import type { Environment } from '../../../../../shared/engine/engine-files.mts';
 import type { Definition } from './typed/syntax-types.mts';
 import type {
   BaselineFile,

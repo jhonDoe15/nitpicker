@@ -13,6 +13,8 @@ on:
       - 'languages/typescript/preset/design/**'
       - 'languages/typescript/preset/unused-api/**'
       - 'languages/typescript/preset/structure/**'
+      - 'languages/java/adapters/reuse/**'
+      - 'languages/java/adapters/near-duplicates/tree/**'
       - 'shared/engine/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
@@ -95,6 +97,11 @@ jobs:
           NITPICKER_TYPED_ENGINE: required
       - name: Structure facts through the engine
         run: npx vitest run --config vitest.config.mts languages/typescript/preset/structure
+        env:
+          NITPICKER_STRUCTURE_ENGINE: required
+          NITPICKER_NEAR_DUPLICATE_ENGINE: required
+      - name: Java reuse facts through the engine
+        run: npx vitest run --config vitest.config.mts languages/java/adapters/reuse languages/java/adapters/near-duplicates
         env:
           NITPICKER_STRUCTURE_ENGINE: required
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
