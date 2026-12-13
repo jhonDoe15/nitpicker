@@ -5,6 +5,7 @@ import type { EngineRun } from '../../shared/engine/engine-run.mts';
 import { readJson } from '../../shared/hygiene/files/known-files.mts';
 import { fieldOf, listOf } from '../../shared/values/readers.mts';
 import {
+  type CallAudit,
   compareFindings,
   inSequence,
   outcomeOf,
@@ -32,6 +33,8 @@ export type SetSteps = {
     file: string,
   ) => { readonly log: string; readonly costs: readonly Cost[] };
   readonly toCompile: (files: readonly string[]) => string[];
+  /** The engine's call audit on the source set, when it has class files of its own; not part of the plan's cost. */
+  readonly audit?: ((folder: string, file: string) => CallAudit | undefined) | undefined;
 };
 
 const USAGE =
@@ -104,9 +107,28 @@ export function findingsIn(report: string): Finding[] {
   return listOf(readJson(report).value).map(findingOf);
 }
 
+const DIFFERS = 'differs:';
+
+/** The counts of an engine report written with `--audit-calls` and its rows for calls that resolve differently. */
+export function callAuditIn(report: string): CallAudit {
+  const { value } = readJson(report);
+  const counts = fieldOf(value, 'callAudit');
+  const count = (name: string): number => Number(fieldOf(counts, name) ?? 0);
+  return {
+    compared: count('compared'),
+    matched: count('matched'),
+    differ: count('differ'),
+    unresolved: count('unresolved'),
+    unmatched: count('unmatched'),
+    differing: listOf(fieldOf(value, 'findings'))
+      .map(findingOf)
+      .filter(({ message }) => message.startsWith(DIFFERS)),
+  };
+}
+
 /**
  * Runs one source set whole and as planned, from a copy of its arguments file in its own folder, and compares the
- * findings and costs of both.
+ * findings and costs of both. The call audit, when there is one, runs on the original file after the engine step.
  */
 export function compareSet(steps: SetSteps, original: string, folder: string): SetResult {
   mkdirSync(folder, { recursive: true });
@@ -116,6 +138,7 @@ export function compareSet(steps: SetSteps, original: string, folder: string): S
   const file = path.join(folder, `${name}${ARGUMENTS_FILE}`);
   copyFileSync(original, file);
   const engine = steps.engine(folder, file);
+  const audit = steps.audit?.(folder, original);
   const plannedReport = path.join(folder, 'planned.json');
   const left = steps.toCompile([file]);
   const rest = left.length === 0 ? [] : [steps.errorProne(plannedReport, left)];
@@ -126,6 +149,7 @@ export function compareSet(steps: SetSteps, original: string, folder: string): S
     ...compareFindings(findingsIn(wholeReport), planned),
     whole,
     planned: inSequence([...engine.costs, ...rest]),
+    ...(audit === undefined ? {} : { audit }),
   };
 }
 

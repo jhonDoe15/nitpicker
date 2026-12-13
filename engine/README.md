@@ -744,6 +744,7 @@ nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.jso
 | `public-contracts` | The public contract usage check of `coding-standards`. It asks the compiler only about member reads named like a contract method; `--all-reads` asks about every read. An optional `--input` names the own root (`{"ownRoot": "<folder>"}`), for a workspace package whose program holds the whole workspace: contracts then come only from classes and interfaces under it, and uses still count from every production file. |
 | `unused-api` | The unused option and unused prop check. nitpicker decides which files the program has and what role each plays and passes that with `--input`; the engine returns the targets, their members and the references it found, and nitpicker turns them into findings. |
 | `design` | The facts of the design signals check: the project's types with their fields, and its callables with their parameters, calls, reads and decisions (`src/typescript/typed/design/`). nitpicker names the files that count with `--input`, marks what is published and evaluates the rules. |
+| `report-types` | Type questions about single lint reports whose rule cannot see types (`src/typescript/typed/report_types.rs`). `--input` lists questions of a file and UTF-16 extent: `promise-context` (whether an async function, or the method `member` of an object literal, sits where a function returning a thenable is expected) and `string-type` (whether an expression is a string, `any` or `unknown`). The answer is one `true`, `false` or `null` per question; nitpicker drops the report on `true`. |
 
 `structure` asks for `unused-api` and `design` in one call when both build the same project, so the program is
 loaded once and types both checks ask about are computed once.
@@ -752,8 +753,8 @@ A parallel run starts one `typescript-typed-serve` and keeps its compiler for th
 several packages' programs hold is parsed once. `typescript-typed --server <address>` and `typescript-lint
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
-their findings back in the answer, so it starts no compiler of its own. A lint call with custom rules always runs
-alone.
+their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option

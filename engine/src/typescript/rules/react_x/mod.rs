@@ -3,6 +3,8 @@
 mod attributes;
 mod dom;
 mod index_key;
+mod keys;
+mod legacy;
 mod missing_key;
 mod render;
 
@@ -15,13 +17,23 @@ pub const RULES: &[&str] = &[
     dom::INNER_HTML,
     dom::BUTTON_TYPE,
     dom::TARGET_BLANK,
+    dom::SCRIPT_URL,
     index_key::RULE,
+    keys::RULE,
     missing_key::RULE,
     render::IMMUTABILITY,
     render::PURITY,
     render::REFS,
     render::SET_STATE,
     render::STATIC_COMPONENTS,
+    legacy::CLASS_COMPONENT,
+    legacy::CONTEXT_PROVIDER,
+    legacy::CREATE_REF,
+    legacy::FORWARD_REF,
+    legacy::NESTED_LAZY,
+    legacy::NESTED_COMPONENTS,
+    legacy::UNSTABLE_CONTEXT,
+    legacy::UNSTABLE_DEFAULTS,
 ];
 
 pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSSatisfiesExpression", "TSInstantiationExpression"];
@@ -29,14 +41,16 @@ pub(crate) const TYPE_EXPRESSIONS: [&str; 5] = ["TSAsExpression", "TSTypeAsserti
 const HAND_BACK: &str = "_HandBack";
 
 pub fn check(context: &mut Context) {
-    let checks: [(&str, fn(&mut Context)); 5] = [
+    let checks: [(&str, fn(&mut Context)); 7] = [
         (dom::INNER_HTML, dom::inner_html),
         (dom::BUTTON_TYPE, dom::button_type),
         (dom::TARGET_BLANK, dom::target_blank),
+        (dom::SCRIPT_URL, dom::script_url),
         (index_key::RULE, index_key::check),
+        (keys::RULE, keys::check),
         (missing_key::RULE, missing_key::check),
     ];
-    for (rule, run) in checks.into_iter().chain(render::CHECKS) {
+    for (rule, run) in checks.into_iter().chain(render::CHECKS).chain(legacy::CHECKS) {
         if context.selected.contains(&rule) {
             checked(context, rule, run);
         }

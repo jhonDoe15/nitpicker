@@ -83,6 +83,9 @@ fn target<'t>(context: &Context, current: Node<'t>) -> Option<(Type, Option<Node
         let plain = matches!(method, "toString" | "hashCode" | "equals" | "getClass" | "length" | "charAt" | "isEmpty" | "subSequence" | "chars" | "codePoints");
         return Some((Type::class(if plain { "java.lang.Object" } else { "java.lang.StringBuilder" }), None));
     }
+    if holder.kind() == "cast_expression" && holder.child_by_field_name("value") == Some(inner) {
+        return context.resolver.type_node(holder.child_by_field_name("type")?).map(|kind| (kind, None));
+    }
     if holder.kind() == "argument_list" {
         let call = parent(holder)?;
         let position = arguments(call).iter().position(|argument| *argument == inner)?;
@@ -102,7 +105,15 @@ fn rewritable(context: &Context, declarator: Node) -> bool {
     let Some(scope) = ancestor(declarator, &["method_declaration", "constructor_declaration", "lambda_expression", "static_initializer", "class_body"]) else { return false };
     let mut ok = true;
     walk(scope, |node| {
-        if !ok || node.kind() != "identifier" || context.text(node) != text || node.id() == name.id() || !super::values::value_name(node) {
+        if !ok || node.kind() != "identifier" || context.text(node) != text || node.id() == name.id() {
+            return;
+        }
+        let bound = parent(node).is_some_and(|holder| holder.kind() == "method_reference" && holder.named_child(0) == Some(node));
+        if bound && context.resolver.is_variable(node, text) {
+            ok = false;
+            return;
+        }
+        if !super::values::value_name(node) {
             return;
         }
         if !context.resolver.is_variable(node, text) {

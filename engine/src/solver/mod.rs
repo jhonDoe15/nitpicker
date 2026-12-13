@@ -5,6 +5,8 @@
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
 pub mod facts;
 pub mod formula;
+#[cfg_attr(not(test), allow(dead_code))]
+pub mod model;
 pub mod numbers;
 mod search;
 pub mod table;
@@ -15,6 +17,7 @@ use formula::encode::Encoding;
 use formula::lower::{Atom, Definition, Lowering, Nnf};
 use formula::vectors::derived::Values;
 use formula::{Bool, Refusal};
+use model::Model;
 use numbers::Rational;
 use search::Search;
 use std::collections::HashSet;
@@ -77,13 +80,19 @@ fn broken(definitions: &[Definition], model: &[Rational], used: &HashSet<usize>)
     definitions.iter().filter(wrong).copied().collect()
 }
 
-fn holds_with_true_products(definitions: &[Definition], mut model: Vec<Rational>, constraints: &[Constraint], apart: &[Linear]) -> bool {
+fn holds_with_true_products(
+    definitions: &[Definition],
+    model: &mut [Rational],
+    constraints: &[Constraint],
+    apart: &[Linear],
+) -> bool {
     for definition in definitions {
         model[definition.product] = model[definition.left].mul(&model[definition.right]);
     }
-    let at_model = |form: &Linear| Linear { constant: form.value_at(&model), ..Linear::default() };
+    let model = &*model;
+    let at_model = |form: &Linear| Linear { constant: form.value_at(model), ..Linear::default() };
     let met = |constraint: &Constraint| Constraint { form: at_model(&constraint.form), relation: constraint.relation }.holds_for_constant();
-    constraints.iter().all(met) && apart.iter().all(|form| !form.value_at(&model).is_zero())
+    constraints.iter().all(met) && apart.iter().all(|form| !form.value_at(model).is_zero())
 }
 
 type Seen = HashSet<(Definition, Rational, Rational)>;
@@ -160,9 +169,15 @@ fn evaluated(formula: &Nnf, truth: &dyn Fn(usize) -> bool) -> bool {
 
 /// Whether every formula holds once each unknown a fixed-width operation added, and each product, is recomputed
 /// from the values it comes from. Yes/no unknowns keep what the search gave them.
-fn holds_when_recomputed(encoding: &Encoding, lowering: &Lowering, mut model: Vec<Rational>, assigned: &[Option<bool>], roots: &[Nnf]) -> bool {
+fn holds_when_recomputed(
+    encoding: &Encoding,
+    lowering: &Lowering,
+    model: &mut [Rational],
+    assigned: &[Option<bool>],
+    roots: &[Nnf],
+) -> bool {
     let flag = |flag: usize| lowering.flag_atom(flag).and_then(|atom| assigned[atom]).unwrap_or(false);
-    let mut values = Values { numbers: &mut model, flag: &flag };
+    let mut values = Values { numbers: model, flag: &flag };
     if encoding.derived.iter().any(|derived| values.derive(derived).is_none()) {
         return false;
     }
@@ -172,7 +187,7 @@ fn holds_when_recomputed(encoding: &Encoding, lowering: &Lowering, mut model: Ve
     let truth = |atom: usize| match &lowering.atoms[atom] {
         Atom::Flag(_) => assigned[atom].unwrap_or(false),
         Atom::Related(constraint) => {
-            let form = Linear { constant: constraint.form.value_at(&model), ..Linear::default() };
+            let form = Linear { constant: constraint.form.value_at(model), ..Linear::default() };
             Constraint { form, relation: constraint.relation }.holds_for_constant()
         }
     };
@@ -190,7 +205,9 @@ fn step_weight(encoding: &Encoding) -> u64 {
     size.saturating_mul(size).max(1)
 }
 
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Outcome, Refusal> {
+type Answer = (Outcome, Option<Model>);
+
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole);
     let mut roots = Vec::new();
     for fact in facts {
@@ -209,15 +226,25 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
         let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
         let mut search = Search { atoms, whole, roots: all, assigned, trail: Vec::new(), budget: &mut budget, model: None };
         let outcome = search.run();
-        let Some(model) = search.model.take().filter(|_| outcome == Outcome::Satisfiable) else { return Ok(outcome) };
+        let Some(model) = search.model.take().filter(|_| outcome == Outcome::Satisfiable) else {
+            return Ok((outcome, None));
+        };
         let (constraints, apart) = search.numbers();
         let used: HashSet<usize> = constraints.iter().map(|constraint| &constraint.form).chain(&apart).flat_map(|form| form.terms.keys().copied()).collect();
         let wrong = broken(&lowering.definitions, &model, &used);
-        if wrong.is_empty() || holds_with_true_products(&lowering.definitions, model.clone(), &constraints, &apart) {
-            return Ok(Outcome::Satisfiable);
+        let assigned = |flag: usize| lowering.flag_atom(flag).and_then(|atom| search.assigned[atom]);
+        let flags = model::flags_of(encoding.flags, &assigned);
+        let found = |numbers: Vec<Rational>| Ok((Outcome::Satisfiable, Some(Model { numbers, flags: flags.clone() })));
+        if wrong.is_empty() {
+            return found(model);
         }
-        if holds_when_recomputed(encoding, &lowering, model.clone(), &search.assigned, &roots) {
-            return Ok(Outcome::Satisfiable);
+        let mut multiplied = model.clone();
+        if holds_with_true_products(&lowering.definitions, &mut multiplied, &constraints, &apart) {
+            return found(multiplied);
+        }
+        let mut recomputed = model.clone();
+        if holds_when_recomputed(encoding, &lowering, &mut recomputed, &search.assigned, &roots) {
+            return found(recomputed);
         }
         if round == 0 {
             roots.extend(standing(&mut lowering, &mut seen));
@@ -226,16 +253,23 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
             roots.extend(refined(&mut lowering, definition, &model, &constraints, &mut seen));
         }
     }
-    Ok(Outcome::Unknown)
+    Ok((Outcome::Unknown, None))
 }
 
-fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
+type Question = (Encoding, Vec<Rc<Bool>>, Rc<Bool>);
+
+fn question(conditions: &[Term], query: &Term, options: Options) -> Result<Question, Refusal> {
     let mut encoding = Encoding::new(options);
     let path = conditions.iter().map(|condition| encoding.truth(condition)).collect::<Result<Vec<Rc<Bool>>, Refusal>>()?;
     let asked = encoding.truth(query)?;
     let facts: Vec<Rc<Bool>> = encoding.distinct_literals().into_iter().chain(encoding.facts.iter().cloned()).chain(path).collect();
-    let can_hold = satisfiable(&encoding, &facts, &asked, true)?;
-    let can_fail = satisfiable(&encoding, &facts, &asked, false)?;
+    Ok((encoding, facts, asked))
+}
+
+fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
+    let (encoding, facts, asked) = question(conditions, query, options)?;
+    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true)?;
+    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false)?;
     Ok(match (can_hold, can_fail) {
         (Outcome::Unsatisfiable, Outcome::Unsatisfiable) => Verdict::Unreachable,
         (_, Outcome::Unsatisfiable) => Verdict::True,
@@ -247,6 +281,13 @@ fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdic
 /// `decide` of `shared/logic/decide.mts`: what the conditions say about the query.
 pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
     decided(conditions, query, options).unwrap_or(Verdict::Open)
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
+    let (encoding, facts, asked) = question(conditions, query, options).ok()?;
+    let (_, model) = satisfiable(&encoding, &facts, &asked, false).ok()?;
+    model::explained(&encoding, &facts, &asked, &model?)
 }
 
 #[cfg(test)]

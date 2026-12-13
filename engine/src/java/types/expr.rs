@@ -183,6 +183,10 @@ enum Shape {
     /// and whether it can stand for a function without a result, and for one with a result.
     /// The last flag: the body is known to give a primitive value, which PMD does not box in the first phase.
     Function(Vec<usize>, bool, bool, bool),
+    /// A call of a generic method whose result is a type variable no parameter mentions (`any()`), with the
+    /// variable's bound: its target decides the type, which is a reference type, so a primitive parameter takes it
+    /// only once boxing is allowed.
+    Free(Type),
     Unknown,
 }
 
@@ -859,8 +863,12 @@ impl<'a> Resolver<'a> {
             let text: String = self.file.text_of(object).split_whitespace().collect();
             let first = text.split('.').next().unwrap_or_default();
             let like_type = text.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase));
-            if like_type && self.binding(object, first).is_none() {
-                return self.class_name(object, &text).filter(|name| self.index.has(name)).map(Receiver::Static);
+            if self.binding(object, first).is_none() {
+                // A class named in lower case (`Lib.pam_response`) counts too once it is a class the index knows.
+                let named = self.class_name(object, &text).filter(|name| self.index.has(name));
+                if like_type || named.as_ref().is_some_and(|name| self.index.get(name).is_some_and(|info| info.name.ends_with(text.rsplit('.').next().unwrap_or_default()))) {
+                    return named.map(Receiver::Static);
+                }
             }
             return None;
         }
@@ -870,8 +878,11 @@ impl<'a> Resolver<'a> {
     fn fits(&self, shape: &Shape, formal: &Type, strict: bool) -> bool {
         match (shape, formal) {
             (Shape::Unknown, _) => true,
+            (Shape::Free(_), Type::Primitive(_)) => !strict,
+            (Shape::Free(bound), _) => bound.name() == OBJECT || self.assignable(formal, bound, false) || self.assignable(bound, formal, false),
             (Shape::Typed(kind), _) => self.assignable(kind, formal, strict),
-            (Shape::Function(..), Type::Class(name, _)) if name == "?" || name == OBJECT || !self.index.has(name) => true,
+            (Shape::Function(..), Type::Class(name, _)) if name == OBJECT => false,
+            (Shape::Function(..), Type::Class(name, _)) if name == "?" || !self.index.has(name) => true,
             (Shape::Function(arity, plain, valued, primitive), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
                 // A result that is a type variable (`Callable<T>`) takes the boxed value in the first phase too, so `submit(this::count)`
                 // with an `int` result picks `submit(Callable<T>)`; only a concrete boxed result (`Supplier<Integer>`) waits.
@@ -883,14 +894,38 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// Whether code in this file can see `method`: a package-private one only from its package, a protected one also
+    /// from a subclass.
+    fn visible(&self, class: &ClassInfo, method: &Method) -> bool {
+        if class.package == self.scope.package {
+            return true;
+        }
+        if method.package_private {
+            return false;
+        }
+        method.flags & crate::java::types::model::flag::PROTECTED == 0
+            || self.scope.names.values().any(|own| self.index.is_subtype(own, &class.name))
+    }
+
     /// The three phases of overload resolution: without boxing, with boxing, with variable arity.
     fn applicable(&self, method: &Method, formals: &[Type], shapes: &[Shape], phase: u8) -> bool {
         if phase < 2 {
-            return shapes.len() == formals.len() && shapes.iter().zip(formals).all(|(shape, formal)| self.fits(shape, formal, phase == 0));
+            return shapes.len() == formals.len()
+                && shapes.iter().zip(formals).enumerate().all(|(position, (shape, formal))| self.fits_at(method, position, shape, formal, phase == 0));
         }
         let Some((Type::Array(element), fixed)) = formals.split_last().filter(|_| method.varargs) else { return false };
         shapes.len() >= fixed.len()
-            && shapes.iter().enumerate().all(|(position, shape)| self.fits(shape, fixed.get(position).unwrap_or(element), false))
+            && shapes.iter().enumerate().all(|(position, shape)| self.fits_at(method, position, shape, fixed.get(position).unwrap_or(element), false))
+    }
+
+    /// A lambda never fits a parameter declared `Object`, but does fit one declared as a type variable that erases to it.
+    fn fits_at(&self, method: &Method, position: usize, shape: &Shape, formal: &Type, strict: bool) -> bool {
+        let variable = matches!(shape, Shape::Function(..))
+            && formal.name() == OBJECT
+            && method.generic_parameters.get(position.min(method.generic_parameters.len().saturating_sub(1))).is_some_and(|generic| {
+                matches!(generic, Type::Variable(_)) || matches!(generic, Type::Array(inner) if matches!(**inner, Type::Variable(_)))
+            });
+        variable || self.fits(shape, formal, strict)
     }
 
     pub fn assignable(&self, from: &Type, to: &Type, strict: bool) -> bool {
@@ -1000,15 +1035,22 @@ impl<'a> Resolver<'a> {
         let mut loose = Vec::new();
         for (argument, shape) in call_arguments(call).into_iter().zip(shapes) {
             let argument = unwrap(argument);
-            let free = matches!(shape, Shape::Typed(_))
+            let free = if matches!(shape, Shape::Typed(_))
                 && argument.kind() == "method_invocation"
                 && argument.child_by_field_name("type_arguments").is_none()
-                && self.resolve_call(argument).is_some_and(|inner| match &inner.method.generic_returns {
-                    Type::Variable(name) => inner.method.type_parameters.contains(name) && !inner.method.generic_parameters.iter().any(|kind| mentions(kind, name)),
-                    _ => false,
-                });
-            changed |= free;
-            loose.push(if free { Shape::Unknown } else { shape.clone() });
+            {
+                self.resolve_call(argument).and_then(|inner| match &inner.method.generic_returns {
+                    Type::Variable(name) if !inner.method.generic_parameters.iter().any(|kind| mentions(kind, name)) => {
+                        let at = inner.method.type_parameters.iter().position(|known| known == name)?;
+                        Some(inner.method.type_bounds.get(at).cloned().unwrap_or(Type::class(OBJECT)))
+                    }
+                    _ => None,
+                })
+            } else {
+                None
+            };
+            changed |= free.is_some();
+            loose.push(free.map_or_else(|| shape.clone(), Shape::Free));
         }
         changed.then_some(loose)
     }
@@ -1245,7 +1287,7 @@ impl<'a> Resolver<'a> {
             return None;
         }
         let visible: Vec<(&ClassInfo, &Method)> =
-            candidates.iter().filter(|(class, method)| !method.package_private || class.package == self.scope.package).copied().collect();
+            candidates.iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
         for phase in 0..3 {
             let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
             for (class, method) in visible.iter().copied() {
@@ -1337,7 +1379,7 @@ impl<'a> Resolver<'a> {
     fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         let visible: Vec<(&ClassInfo, &Method)> = candidates
             .iter()
-            .filter(|(class, method)| !method.package_private || class.package == self.scope.package)
+            .filter(|(class, method)| self.visible(class, method))
             .copied()
             .collect();
         let candidates = visible.as_slice();
@@ -1596,17 +1638,45 @@ impl<'a> Resolver<'a> {
         if body.kind() != "block" {
             return self.type_of(body);
         }
-        let mut found = None;
+        let mut found: Option<Type> = None;
         crate::engine::source::walk(body, |node| {
-            // A `return null` says nothing about the type: the first return that has one decides.
-            if matches!(found, None | Some(Type::Null)) && node.kind() == "return_statement" {
+            // A `return null` says nothing about the type; other returns widen it to what they all are.
+            if node.kind() == "return_statement" {
                 let nested = crate::engine::source::ancestor(node, &["lambda_expression", "class_body"]);
                 if nested.is_some_and(|scope| scope == lambda) {
-                    found = node.named_child(0).and_then(|value| self.type_of(value)).or(found.take());
+                    let kind = node.named_child(0).and_then(|value| self.type_of(value));
+                    found = match (found.take(), kind) {
+                        (None | Some(Type::Null), kind) => kind,
+                        (Some(known), None | Some(Type::Null)) => Some(known),
+                        (Some(known), Some(kind)) => Some(self.results_joined(known, kind)),
+                    };
                 }
             }
         });
         found
+    }
+
+    /// A type both results fit: the same class with type arguments widened where they differ (`Stream<Foo>` and
+    /// `Stream<Object>` give `Stream<Object>`), or the one class the other extends; else the first.
+    fn results_joined(&self, known: Type, kind: Type) -> Type {
+        if known == kind {
+            return known;
+        }
+        match (&known, &kind) {
+            (Type::Class(left, given), Type::Class(right, other)) if left == right && given.len() == other.len() => {
+                let arguments = given.iter().zip(other).map(|(a, b)| match (a, b) {
+                    _ if a == b => a.clone(),
+                    (Type::Class(x, _), Type::Class(y, _)) if self.index.is_subtype(x, y) => b.clone(),
+                    (Type::Class(x, _), Type::Class(y, _)) if self.index.is_subtype(y, x) => a.clone(),
+                    _ => Type::class(OBJECT),
+                });
+                Type::Class(left.clone(), arguments.collect())
+            }
+            (Type::Class(..), Type::Class(..)) => self.shared(&known, &kind),
+            (Type::Primitive(_), Type::Class(..)) | (Type::Class(..), Type::Primitive(_)) => self.shared(&known.boxed(), &kind.boxed()),
+            (Type::Primitive(_), Type::Primitive(_)) if known != kind => self.shared(&known.boxed(), &kind.boxed()),
+            _ => known,
+        }
     }
 
     /// The method a method reference names when it is used as a function taking `taken`: the type it is looked up
@@ -1863,6 +1933,7 @@ impl<'a> Resolver<'a> {
         for (name, kind) in open {
             inferred.entry(name).or_insert(kind);
         }
+        let mut upper = HashMap::new();
         for (position, argument) in arguments.iter().enumerate() {
             let argument = unwrap(*argument);
             let Some(pattern) = formal(position).filter(|_| FUNCTIONS.contains(&argument.kind())) else { continue };
@@ -1884,8 +1955,13 @@ impl<'a> Resolver<'a> {
                 let (declared, unbound) = self.reference_parameters(argument).unwrap_or_default();
                 let mut bounded = HashMap::new();
                 let decided = inferred.clone();
+                let mut found = HashMap::new();
                 for (wanted, declared) in taken.iter().zip(declared) {
-                    self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut inferred });
+                    self.unify(wanted, &declared, &method.type_parameters, if unbound { &mut bounded } else { &mut found });
+                }
+                for (name, kind) in found {
+                    let target = if matches!(&kind, Type::Class(class, _) if class == OBJECT) { &mut upper } else { &mut inferred };
+                    target.entry(name).or_insert(kind);
                 }
                 // The reference's parameter types only bound a variable from above: one that other arguments already
                 // fixed keeps that type (`L` is `SubListener<T>` for `run(new SubListener<T>(), listener::accept)`).
@@ -1914,6 +1990,10 @@ impl<'a> Resolver<'a> {
                 Some(result) => self.unify(&returned, &result, &method.type_parameters, &mut inferred),
                 None => wait(&returned, &mut pending),
             }
+        }
+        // A bound reference taking `Object` (`set::contains`) only bounds a variable by `Object`: other arguments decide first.
+        for (name, kind) in upper {
+            inferred.entry(name).or_insert(kind);
         }
         // An argument whose own type waits for its context can leave a variable at `Object`: the context then knows better.
         let loose = |kind: &Type| matches!(kind, Type::Class(name, _) if name == OBJECT);
@@ -2223,6 +2303,45 @@ impl<'a> Resolver<'a> {
         above + 1
     }
 
+    /// A `var` initialised by a switch expression whose results all have one class type (or `null`) gets that type.
+    fn switch_result(&self, expression: Node) -> Option<Type> {
+        let mut holder = crate::engine::source::parent(expression)?;
+        while holder.kind() == "parenthesized_expression" {
+            holder = crate::engine::source::parent(holder)?;
+        }
+        let declarator = Some(holder).filter(|holder| holder.kind() == "variable_declarator")?;
+        let written = crate::engine::source::parent(declarator)?.child_by_field_name("type")?;
+        if self.file.text_of(written) != "var" {
+            return None;
+        }
+        self.switch_results(expression)
+    }
+
+    fn switch_results(&self, expression: Node) -> Option<Type> {
+        let mut results = Vec::new();
+        crate::engine::source::walk(expression, |node| {
+            let owner = || crate::engine::source::ancestor(node, &["switch_expression", "lambda_expression", "class_body"]).map(|owner| owner.id());
+            let value = match node.kind() {
+                "switch_rule" => node.named_children(&mut node.walk()).last().filter(|body| body.kind() == "expression_statement").and_then(|body| body.named_child(0)),
+                "yield_statement" => node.named_child(0),
+                _ => None,
+            };
+            if let Some(value) = value.filter(|_| owner() == Some(expression.id())) {
+                let mut inner = value;
+                while inner.kind() == "parenthesized_expression" {
+                    match inner.named_child(0) {
+                        Some(next) => inner = next,
+                        None => break,
+                    }
+                }
+                results.push(if inner.kind() == "switch_expression" { self.switch_results(inner) } else { self.type_of(value) });
+            }
+        });
+        let mut classes = results.iter().filter(|result| !matches!(result, Some(Type::Null)));
+        let first = classes.next()?.clone()?;
+        (matches!(first, Type::Class(..)) && classes.all(|result| result.as_ref() == Some(&first))).then_some(first)
+    }
+
     fn conditional(&self, expression: Node) -> Option<Type> {
         let branch = |field: &'static str| expression.field(field).and_then(|node| self.type_of(node));
         let (first, second) = (branch("consequence"), branch("alternative"));
@@ -2497,6 +2616,7 @@ impl<'a> Resolver<'a> {
                 }
             }
             "ternary_expression" => self.conditional(expression),
+            "switch_expression" => self.switch_result(expression),
             "array_initializer" => self.initializer(expression),
             _ => None,
         }
