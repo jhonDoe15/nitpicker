@@ -75,3 +75,9 @@ difference from that tool. The report filters live in
   returns no Promise, stays reported. The rule cannot see this, so nitpicker asks the compiler about
   each such report once per run through the engine's `report-types` check; without the engine or
   TypeScript 7 the reports stay. typescript-eslint reports all of them.
+- `valid-title` of every test runner (#3875): "Title must be a string" is not reported for a title
+  whose type is a string, a string literal or template, a string enum member, `any` or `unknown`,
+  such as `test(sku, ...)` over a list of enum values or `it(testCase.name, ...)`. The runner plugins
+  cannot see types and report every title that is not written as a string. nitpicker asks the
+  compiler through the same `report-types` check; a number, an object or `string | undefined` stays
+  reported, and so do the prefix, whitespace and word checks of the rule.
