@@ -45,6 +45,7 @@ it.runIf(hasEngine)('reports through the engine what the compiler in this proces
   );
   expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
     'Clock.sleep',
+    'Deferred.cancel',
     'Store.__reset',
     'Store.onChange',
     'Store.remove',
@@ -118,6 +119,7 @@ it.runIf(hasEngine)(
       );
       expect(viaEngine?.findings.map(({ contract, method }) => `${contract}.${method}`)).toEqual([
         'Clock.sleep',
+        'Deferred.cancel',
         'Store.__reset',
         'Store.onChange',
         'Store.remove',
