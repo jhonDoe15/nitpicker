@@ -19,6 +19,11 @@ pub fn take_unsure() -> bool {
     UNSURE.with(|unsure| unsure.replace(false))
 }
 
+/// Marks the evaluation unsure, for a rule that meets a case its JS original cannot finish.
+pub fn mark_unsure() {
+    UNSURE.with(|unsure| unsure.set(true));
+}
+
 /// No value, marked unsure.
 pub(super) fn unsure<T>() -> Option<T> {
     UNSURE.with(|unsure| unsure.set(true));
