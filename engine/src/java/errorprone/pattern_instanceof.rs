@@ -97,12 +97,25 @@ fn names_type_variable(context: &Context, kind: Node) -> bool {
     found
 }
 
-/// A cast that is a branch of `?:`: javac gives the conditional a type that is never raw, so Error Prone stops there.
-fn conditional_branch(cast: Node) -> bool {
+/// A raw cast that is a branch of `?:`: Error Prone stops there when the `instanceof` is the conditional's own test,
+/// and otherwise when the conditional's target type is not raw. A raw target, `var` or no target at all (a receiver,
+/// a loop iterable) leaves the cast as it is.
+fn conditional_branch(context: &Context, test: Node, cast: Node) -> bool {
     let mut at = cast;
     while let Some(holder) = parent(at) {
+        if holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(at) {
+            let condition = holder.child_by_field_name("condition");
+            if condition.is_some_and(|condition| condition.start_byte() <= test.start_byte() && test.end_byte() <= condition.end_byte()) {
+                return true;
+            }
+            let mut outer = holder;
+            while let Some(around) = parent(outer).filter(|around| around.kind() == "parenthesized_expression") {
+                outer = around;
+            }
+            return context.resolver.expected(outer).is_some_and(|target| !is_raw(context, &target));
+        }
         if holder.kind() != "parenthesized_expression" {
-            return holder.kind() == "ternary_expression" && holder.child_by_field_name("condition") != Some(at);
+            return false;
         }
         at = holder;
     }
@@ -235,7 +248,7 @@ pub fn pattern_matching_instanceof(context: &Context, node: Node) {
     }
     // Error Prone leaves a raw `instanceof` alone when its raw cast is the iterable of an enhanced `for`:
     // `if (x instanceof List) { for (Object e : (List) x) ... }` would need `List<?>` only to be walked again.
-    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast) || conditional_branch(*cast)) {
+    if parameters != 0 && casts.iter().any(|cast| iterated_raw(*cast) || conditional_branch(context, node, *cast)) {
         return;
     }
     let mut fix = Fix::new();

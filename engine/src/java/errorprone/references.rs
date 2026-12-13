@@ -164,27 +164,50 @@ fn captured_target(context: &Context, node: Node) -> bool {
     }
     let Some(call) = list.up().filter(|call| list.kind() == "argument_list" && call.kind() == "method_invocation") else { return false };
     let Some(object) = call.child_by_field_name("object") else { return false };
-    if !declared_with_wildcard(context, object) {
-        return false;
-    }
+    let Some(declared) = declared_with_wildcard(context, object) else { return false };
     let Some(resolved) = context.resolver.resolve_call(call) else { return false };
     let Some(position) = named_children(list).into_iter().filter(|part| !part.kind().ends_with("comment")).position(|part| part.id() == at.id()) else {
         return false;
     };
     let generic = &resolved.method.generic_parameters;
     let Some(formal) = generic.get(position.min(generic.len().saturating_sub(1))) else { return false };
-    class_variable(formal, &resolved.method.type_parameters)
+    if !class_variable(formal, &resolved.method.type_parameters) {
+        return false;
+    }
+    captured_variables(context, declared, &resolved.declaring).is_none_or(|captured| captured.iter().any(|name| mentions(formal, name)))
 }
 
-/// Whether the variable `object` names is declared, in this file, with a wildcard type argument.
-fn declared_with_wildcard(context: &Context, object: Node) -> bool {
+/// The type variables of `declaring` that a wildcard argument of the receiver's declared type stands for; `None` when
+/// the receiver's class is not the declaring class.
+fn captured_variables(context: &Context, declared: Node, declaring: &str) -> Option<Vec<String>> {
+    let Some(Type::Class(name, _)) = context.resolver.type_node(declared) else { return None };
+    let info = context.resolver.index.get(&name).filter(|_| name == declaring)?;
+    let arguments: Vec<Node> = named_children(declared).into_iter().filter(|part| part.kind() == "type_arguments").flat_map(named_children).collect();
+    if info.type_parameters.len() != arguments.len() {
+        return None;
+    }
+    let captured = info.type_parameters.iter().zip(&arguments).filter(|(_, argument)| argument.kind() == "wildcard");
+    Some(captured.map(|((name, _), _)| name.clone()).collect())
+}
+
+fn mentions(kind: &Type, name: &str) -> bool {
+    match kind {
+        Type::Variable(own) => own == name,
+        Type::Class(_, arguments) => arguments.iter().any(|argument| mentions(argument, name)),
+        Type::Array(element) | Type::Bounded(_, element) => mentions(element, name),
+        _ => false,
+    }
+}
+
+/// The declared type of the variable `object` names, when it is declared in this file with a wildcard type argument.
+fn declared_with_wildcard<'t>(context: &Context<'t>, object: Node<'t>) -> Option<Node<'t>> {
     let name = match object.kind() {
         "identifier" => object,
         "field_access" if object.child_by_field_name("object").is_some_and(|this| this.kind() == "this") => {
-            let Some(field) = object.child_by_field_name("field") else { return false };
+            let Some(field) = object.child_by_field_name("field") else { return None };
             field
         }
-        _ => return false,
+        _ => return None,
     };
     let text = context.text(name);
     let mut scope = object;
@@ -207,20 +230,21 @@ fn declared_with_wildcard(context: &Context, object: Node) -> bool {
                 _ => false,
             };
             if holds {
-                let Some(kind) = declaration.child_by_field_name("type") else { return false };
-                return kind.kind() == "generic_type"
+                let kind = declaration.child_by_field_name("type")?;
+                let wildcard = kind.kind() == "generic_type"
                     && named_children(kind)
                         .into_iter()
                         .filter(|part| part.kind() == "type_arguments")
                         .flat_map(named_children)
                         .any(|argument| argument.kind() == "wildcard");
+                return wildcard.then_some(kind);
             }
         }
         if object.kind() == "field_access" && matches!(scope.kind(), "class_body" | "enum_body" | "interface_body" | "record_body") {
-            return false;
+            return None;
         }
     }
-    false
+    None
 }
 
 fn class_variable(kind: &Type, own: &[String]) -> bool {

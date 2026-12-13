@@ -13,7 +13,7 @@ use tree_sitter::Node;
 fn static_member(context: &Context, node: Node, object: Node) -> Option<(String, String, bool)> {
     if node.kind() == "field_access" {
         let name = context.text(node.child_by_field_name("field")?);
-        let class = match context.resolver.receiver(object).or_else(|| variable_bound(context, object))? {
+        let class = match variable_bound(context, object, name).or_else(|| context.resolver.receiver(object))? {
             Receiver::Static(owner) | Receiver::Value(Type::Class(owner, _)) => owner,
             _ => return None,
         };
@@ -25,18 +25,18 @@ fn static_member(context: &Context, node: Node, object: Node) -> Option<(String,
     call.method.is_static.then(|| (call.declaring.clone(), name.to_string(), true))
 }
 
-/// The first bound of the type variable an identifier names, which javac looks static members up in.
-fn variable_bound(context: &Context, object: Node) -> Option<Receiver> {
+/// The bound of the type variable an identifier names that has the field: javac looks static members up in the
+/// variable's bounds. A type variable hides a member class of the same name.
+fn variable_bound(context: &Context, object: Node, field: &str) -> Option<Receiver> {
     if object.kind() != "identifier" || context.resolver.is_variable(object, context.text(object)) {
         return None;
     }
     let parameter = crate::java::types::scope::type_parameter(context.file, object, context.text(object))?;
     let bound = named_children(parameter).into_iter().find(|part| part.kind() == "type_bound")?;
-    let first = named_children(bound).into_iter().next()?;
-    match context.resolver.type_node(first)? {
-        Type::Class(name, _) => Some(Receiver::Static(name)),
+    named_children(bound).into_iter().find_map(|written| match context.resolver.type_node(written)? {
+        Type::Class(name, _) if context.resolver.index.field(&name, field).is_some() => Some(Receiver::Static(name)),
         _ => None,
-    }
+    })
 }
 
 /// Whether the expression names a class that is the owner or a subclass of it.
