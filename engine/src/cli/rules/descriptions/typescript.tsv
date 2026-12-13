@@ -461,3 +461,8 @@ vitest/no-conditional-expect	eslint/vitest/no-conditional-expect	Disallow condit
 vitest/no-conditional-in-test	eslint/vitest/no-conditional-in-test	Disallow conditional tests.
 vitest/no-identical-title	eslint/vitest/no-identical-title	Disallow identical titles.
 vitest/valid-expect	eslint/vitest/valid-expect	Enforce valid `expect()` usage.
+react-web-api/no-leaked-event-listener	eslint/react-web-api/no-leaked-event-listener	Enforces that every 'addEventListener' in a component or custom hook has a corresponding 'removeEventListener'.
+react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-intersection-observer	Enforces that every 'IntersectionObserver' created in a component or custom hook has a corresponding 'IntersectionObserver.disconnect()'.
+react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.
+react-web-api/no-leaked-resize-observer	eslint/react-web-api/no-leaked-resize-observer	Enforces that every 'ResizeObserver' created in a component or custom hook has a corresponding 'ResizeObserver.disconnect()'.
+react-web-api/no-leaked-timeout	eslint/react-web-api/no-leaked-timeout	Enforces that every 'setTimeout' in a component or custom hook has a corresponding 'clearTimeout'.
