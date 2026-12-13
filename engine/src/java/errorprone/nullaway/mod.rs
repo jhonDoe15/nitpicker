@@ -217,8 +217,16 @@ impl<'a, 't> Flow<'a, 't> {
         let node = strip(node);
         match node.kind() {
             "this" | "super" => Some("this".to_string()),
+            // A map read with a variable key ends a path: nothing is known about what is read from its result.
+            "method_invocation" if self.variable_map_read(node) => None,
             _ => self.name_of(node),
         }
+    }
+
+    fn variable_map_read(&self, node: Node) -> bool {
+        let given: Vec<Node> = node.child_by_field_name("arguments").map(named_children).unwrap_or_default();
+        let read = self.context.resolver.resolve_call(node).is_some_and(|call| map_method(self.context.resolver, &call, "get", 1));
+        read && given.first().is_some_and(|key| self.constant(*key).is_none())
     }
 
     fn constant(&self, node: Node) -> Option<String> {
@@ -245,6 +253,8 @@ impl<'a, 't> Flow<'a, 't> {
                     _ => self.name_of(node),
                 }
             }
+            // NullAway follows a boxed key only through `Integer.valueOf` and `Long.valueOf`.
+            _ if matches!(self.context.resolver.type_of(plain), Some(Type::Primitive(kind)) if !matches!(kind, "int" | "long")) => None,
             _ => self.name_of(node),
         }
     }
@@ -341,6 +351,16 @@ impl<'a, 't> Flow<'a, 't> {
     }
 
     fn step(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
+        let value = self.step_value(node, store);
+        // The loop reads the iterable once, before its first test: it is not null after the loop either.
+        let iterated = parent(node).filter(|holder| holder.kind() == "enhanced_for_statement").and_then(|holder| holder.child_by_field_name("value"));
+        if iterated.is_some_and(|iterated| iterated.id() == node.id()) {
+            self.settle(store, node, NONNULL);
+        }
+        value
+    }
+
+    fn step_value(&mut self, node: Node<'t>, store: &mut Store) -> u8 {
         let resolver = self.context.resolver;
         match node.kind() {
             "null_literal" => NULL,
@@ -841,7 +861,7 @@ impl<'a, 't> Flow<'a, 't> {
                 }
                 None => false,
             },
-            "ternary_expression" | "switch_expression" => true,
+            "ternary_expression" | "switch_expression" => !matches!(resolver.type_of(expression), Some(Type::Primitive(_))),
             "assignment_expression" => expression.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "="),
             _ => false,
         };
