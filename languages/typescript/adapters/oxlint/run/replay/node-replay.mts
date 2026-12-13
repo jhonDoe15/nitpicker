@@ -25,26 +25,21 @@ type Sections = {
 };
 
 const OWN_RULE_PREFIX = 'nitpicker/';
-const REGEXP_RULE_PREFIX = 'regexp/';
-const VITEST_RULE_PREFIX = 'vitest/';
-const JEST_RULE_PREFIX = 'jest/';
-const BROWSER_TEST_PREFIXES = ['cypress/', 'playwright/'];
+const UNWRAPPED_RULE_PREFIXES = [
+  OWN_RULE_PREFIX,
+  'regexp/',
+  'vitest/',
+  'jest/',
+  'cypress/',
+  'playwright/',
+];
 
-/**
- * The rules whose engine rows the plugin host only replays, with no wrapper of its own around them:
- * own rules, eslint-plugin-regexp rules, @vitest/eslint-plugin and eslint-plugin-jest rules, ESLint
- * core rules (no namespace) and the browser-test rules, whose hints and file gates the engine applies itself. Other
- * namespaces the engine runs keep the host for the hints and file gates their wrappers add.
- */
+function isCoreRule(ruleId: string): boolean {
+  return !ruleId.includes('/');
+}
+
 function isNodeReplayed(ruleId: string): boolean {
-  return (
-    ruleId.startsWith(OWN_RULE_PREFIX) ||
-    ruleId.startsWith(REGEXP_RULE_PREFIX) ||
-    ruleId.startsWith(VITEST_RULE_PREFIX) ||
-    ruleId.startsWith(JEST_RULE_PREFIX) ||
-    BROWSER_TEST_PREFIXES.some((prefix) => ruleId.startsWith(prefix)) ||
-    !ruleId.includes('/')
-  );
+  return isCoreRule(ruleId) || UNWRAPPED_RULE_PREFIXES.some((prefix) => ruleId.startsWith(prefix));
 }
 
 function hostConditions(

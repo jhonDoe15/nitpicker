@@ -59,24 +59,26 @@ describe('the jest rules on the engine', () => {
     ]);
   });
 
-  it('leaves a rule to the plugin when a group gives options the port does not read', () => {
-    const odd = [
-      { rules: { [EXPECT_EXPECT]: ['error', { assertFunctionNames: ['expect(foo)'] }] } },
-      { rules: { [VALID_EXPECT]: ['error', { maxArgs: 1.5 }] } },
-      { rules: { [VALID_EXPECT]: ['error', { minArgs: 1, unknown: true }] } },
-      { rules: { [TITLES]: ['error', {}] } },
-      { rules: { [TITLES]: ['error', { any: 1 }] } },
-    ];
-    for (const group of odd) {
-      expect(jestRulesOnEngine([group])).toEqual([]);
-    }
-    expect(
-      jestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd[4] ?? { rules: {} }]),
-    ).toEqual([]);
+  it.each([
+    ['a call as assert name', { [EXPECT_EXPECT]: ['error', { assertFunctionNames: ['f(x)'] }] }],
+    ['a count that is not whole', { [VALID_EXPECT]: ['error', { maxArgs: 1.5 }] }],
+    ['an unknown option', { [VALID_EXPECT]: ['error', { minArgs: 1, unknown: true }] }],
+    ['options to a rule without options', { [TITLES]: ['error', {}] }],
+  ])('leaves a rule to the plugin for %s', (_name, rules) => {
+    expect(jestRulesOnEngine([{ rules }])).toEqual([]);
+  });
+
+  it('leaves a rule to the plugin when one group gives it options the port does not read', () => {
+    const odd = { rules: { [TITLES]: ['error', { any: 1 }] } };
+    expect(jestRulesOnEngine([odd])).toEqual([]);
+    expect(jestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd])).toEqual([]);
   });
 
   it('leaves the rules to the plugin in a group that sets the plugin settings', () => {
-    const group = { rules: { [TITLES]: 'error' }, settings: { jest: { globalPackage: 'node:test' } } };
+    const group = {
+      rules: { [TITLES]: 'error' },
+      settings: { jest: { globalPackage: 'node:test' } },
+    };
     expect(jestRulesOnEngine([group])).toEqual([]);
     expect(jestRulesOnEngine([{ ...group, rules: { [TITLES]: 'off' } }])).toEqual([TITLES]);
   });
@@ -95,8 +97,6 @@ describe('the jest rules on the engine', () => {
       'jest/valid-expect.options=[{"maxArgs":2}]',
       'jest/no-identical-title.options=[]',
     ]);
-    expect(jestSettings(group, new Set([TITLES]))).toEqual([
-      'jest/no-identical-title.options=[]',
-    ]);
+    expect(jestSettings(group, new Set([TITLES]))).toEqual(['jest/no-identical-title.options=[]']);
   });
 });
