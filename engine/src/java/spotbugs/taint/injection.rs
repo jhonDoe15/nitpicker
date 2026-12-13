@@ -39,10 +39,18 @@ pub const PATTERNS: &[&str] = &[
     "URLCONNECTION_SSRF_FD",
     "XSS_SERVLET",
     "HTTP_RESPONSE_SPLITTING",
+    "SQL_INJECTION",
+    "SQL_INJECTION_HIBERNATE",
+    "SQL_INJECTION_JDO",
+    "SQL_INJECTION_TURBINE",
+    "SQL_INJECTION_VERTX",
+    "SCALA_SQL_INJECTION_SLICK",
+    "SCALA_SQL_INJECTION_ANORM",
 ];
 
-/// One sink row: the pattern, the argument positions, and whether the receiver (`this`) is a sink, the call is a
-/// header whose name must be `Location` (`header`), or only a call that names this very class counts (`exact`).
+/// One sink row: the pattern, the argument positions, whether the receiver (`this`) is a sink, the call is a
+/// header whose name must be `Location` (`header`), or only a call that names this very class counts (`exact`), and
+/// the erased return type the method must have, when the row names one.
 #[derive(Clone)]
 struct Row {
     pattern: &'static str,
@@ -50,6 +58,7 @@ struct Row {
     receiver: bool,
     header: bool,
     exact: bool,
+    returns: Option<String>,
 }
 
 /// The rows of one class and method, one per pattern; no rows for a method that is not a sink.
@@ -61,12 +70,16 @@ fn rows() -> &'static Rows {
         let mut rows = Rows::new();
         for line in include_str!("injection-sinks.tsv").lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
             let parts: Vec<&str> = line.split('\t').collect();
-            let [pattern, owner, name, parameters, positions] = parts[..] else { continue };
+            let (pattern, owner, name, parameters, positions, returns) = match parts[..] {
+                [pattern, owner, name, parameters, positions] => (pattern, owner, name, parameters, positions, None),
+                [pattern, owner, name, parameters, positions, returns] => (pattern, owner, name, parameters, positions, Some(returns.to_string())),
+                _ => continue,
+            };
             let tokens: Vec<&str> = positions.split(',').collect();
             let flag = |name: &str| tokens.contains(&name);
             let (receiver, header, exact) = (flag("this"), flag("header"), flag("exact"));
             let positions: Vec<usize> = tokens.iter().filter_map(|position| position.parse().ok()).collect();
-            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row { pattern, positions, receiver, header, exact });
+            let found = PATTERNS.iter().find(|known| **known == pattern).map(|pattern| Row { pattern, positions, receiver, header, exact, returns });
             rows.entry((owner.to_string(), name.to_string(), parameters.to_string())).or_default().extend(found);
         }
         rows
@@ -87,8 +100,9 @@ pub struct Sink {
 /// that has one. The walk expands only classes SpotBugs can see, so a hidden class between the call's class and a
 /// sink class ends it, and a class whose rows are all `-` ends it too.
 /// Rows of different patterns found on the way up are all kept: a wrapper class and the interface it implements
-/// can each make the call a sink of another pattern.
-fn rows_of(context: &Context, start: &str, name: &str, parameters: &str) -> Vec<Row> {
+/// can each make the call a sink of another pattern. A row that names a return type other than `returns` does not
+/// count.
+fn rows_of(context: &Context, start: &str, name: &str, parameters: &str, returns: &str) -> Vec<Row> {
     let rows = rows();
     let mut pending = VecDeque::from([start.to_string()]);
     let mut seen = HashSet::new();
@@ -101,10 +115,11 @@ fn rows_of(context: &Context, start: &str, name: &str, parameters: &str) -> Vec<
             if listed.is_empty() {
                 return found;
             }
-            if class != start && listed.iter().all(|row| row.exact) {
+            let listed: Vec<&Row> = listed.iter().filter(|row| row.returns.as_deref().is_none_or(|kind| kind == returns)).collect();
+            if class != start && !listed.is_empty() && listed.iter().all(|row| row.exact) {
                 continue;
             }
-            for row in listed.iter().filter(|row| !row.exact || class == start) {
+            for row in listed.into_iter().filter(|row| !row.exact || class == start) {
                 if found.iter().all(|known| known.pattern != row.pattern) {
                     found.push(row.clone());
                 }
@@ -180,7 +195,8 @@ fn sink_rows(context: &Context, node: Node, own: &str) -> Option<Vec<Sink>> {
     let parameters: Vec<String> = call.method.parameters.iter().map(|kind| kind.erased().name()).collect();
     let name = if node.kind() == "method_invocation" { call.method.name.clone() } else { "<init>".to_string() };
     let class = owner(context, node, own, &call);
-    let listed = rows_of(context, &class, &name, &parameters.join(","));
+    let returns = if name == "<init>" { "void".to_string() } else { call.method.returns.erased().name() };
+    let listed = rows_of(context, &class, &name, &parameters.join(","), &returns);
     if listed.is_empty() {
         return None;
     }
@@ -232,6 +248,13 @@ pub fn message(pattern: &str, named: &str) -> String {
         "SQL_INJECTION_JDBC" => format!("This use of {named} can be vulnerable to SQL injection (with JDBC)"),
         "SQL_INJECTION_SPRING_JDBC" => format!("This use of {named} can be vulnerable to SQL injection (with Spring JDBC)"),
         "SQL_INJECTION_JPA" => format!("This use of {named} can be vulnerable to SQL/JPQL injection (with JPA)"),
+        "SQL_INJECTION" => format!("This use of {named} can be vulnerable to SQL injection"),
+        "SQL_INJECTION_HIBERNATE" => format!("This use of {named} can be vulnerable to SQL/HQL injection (with Hibernate)"),
+        "SQL_INJECTION_JDO" => format!("This use of {named} can be vulnerable to SQL/JDOQL injection (with JDO)"),
+        "SQL_INJECTION_TURBINE" => format!("This use of {named} can be vulnerable to SQL injection (with Turbine)"),
+        "SQL_INJECTION_VERTX" => format!("This use of {named} can be vulnerable to SQL injection (with Vert.x Sql Client)"),
+        "SCALA_SQL_INJECTION_SLICK" => format!("This use of {named} can be vulnerable to SQL injection (with Slick)"),
+        "SCALA_SQL_INJECTION_ANORM" => format!("This use of {named} can be vulnerable to SQL injection (with Anorm)"),
         "COMMAND_INJECTION" => format!("This usage of {named} can be vulnerable to Command Injection"),
         "SCALA_PATH_TRAVERSAL_IN" => format!("This Scala API ({named}) reads a file whose location might be specified by user input"),
         "SCALA_COMMAND_INJECTION" => "The command execution could be vulnerable to injection".to_string(),

@@ -858,8 +858,7 @@ impl<'a> Resolver<'a> {
             }
             let text: String = self.file.text_of(object).split_whitespace().collect();
             let first = text.split('.').next().unwrap_or_default();
-            let like_type = text.rsplit('.').next().is_some_and(|last| last.starts_with(char::is_uppercase));
-            if like_type && self.binding(object, first).is_none() {
+            if self.binding(object, first).is_none() {
                 return self.class_name(object, &text).filter(|name| self.index.has(name)).map(Receiver::Static);
             }
             return None;
