@@ -1,6 +1,6 @@
 //! Runs `_JavacLint` on the folders of `tests/fixtures/javac-lint` and compares what it reports with the
-//! warnings `javac` gives for the same sources (`-Xlint:rawtypes,deprecation,removal,cast`, `--release 21`, or 8
-//! for a folder whose name starts with `release8`). `parity/javac/lint.sh` writes the expected rows. Rows are
+//! warnings `javac` gives for the same sources (`-Xlint:rawtypes,unchecked,deprecation,removal,cast` and the categories
+//! on by default, `--release 21`, or N for a folder whose name starts with `release<N>`). `parity/javac/lint.sh` writes the expected rows. Rows are
 //! compared as a multiset of file, line, rule and text, except the categories a file is handed back for, which
 //! must be the ones `HANDED_BACK` lists.
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,28 +11,46 @@ type Row = (String, u64, String, String);
 
 /// The files whose answers depend on what the engine does not work out, and the categories they leave to javac.
 const HANDED_BACK: &[(&str, &str)] = &[
+    ("cast/p/Anon.java", "unchecked"),
+    ("cast/p/C.java", "unchecked"),
     ("cast/p/Outer.java", "cast"),
+    ("cast/p/Outer.java", "unchecked"),
     ("cast/p/Unsure.java", "cast"),
     ("deprecation/q/Elements.java", "deprecation"),
     ("deprecation/q/Elements.java", "removal"),
     ("deprecation/use/TagUse.java", "deprecation"),
     ("deprecation/use/TagUse.java", "removal"),
+    ("deprecation/use/Uses.java", "unchecked"),
     ("imports/b/User.java", "deprecation"),
     ("imports/b/User.java", "removal"),
     ("imports/b/User2.java", "deprecation"),
     ("imports/b/User2.java", "removal"),
     ("members/m/Patterns.java", "deprecation"),
     ("members/m/Patterns.java", "removal"),
+    ("members/m/Patterns.java", "unchecked"),
+    ("members/m/Use.java", "unchecked"),
+    ("raw/p/Basics.java", "unchecked"),
+    ("raw/p/ClassArguments.java", "unchecked"),
+    ("raw/p/Inner.java", "unchecked"),
+    ("raw/p/Places.java", "unchecked"),
+    ("raw/p/Supers.java", "unchecked"),
+    ("raw/q/References.java", "rawtypes"),
+    ("raw/q/References.java", "unchecked"),
     ("release8/b/User.java", "deprecation"),
     ("release8/b/User.java", "removal"),
     ("release8/b/User2.java", "deprecation"),
     ("release8/b/User2.java", "removal"),
+    ("unchecked/r/Handed.java", "cast"),
+    ("unchecked/r/Handed.java", "unchecked"),
+    ("unchecked/u/Handed.java", "cast"),
+    ("unchecked/u/Handed.java", "unchecked"),
 ];
 
 fn found_in(case: &Path, name: &str) -> (Vec<Row>, BTreeSet<(String, String)>) {
     let out = std::env::temp_dir().join(format!("nitpicker-engine-javac-lint-{name}-{}.json", std::process::id()));
-    let release = if name.starts_with("release8") { "8" } else { "21" };
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", release, "--out"]).arg(&out).status().expect("engine runs");
+    let digits: String = name.strip_prefix("release").unwrap_or_default().chars().take_while(char::is_ascii_digit).collect();
+    let release = if digits.is_empty() { "21".to_string() } else { digits };
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(case).args(["--rules", "_JavacLint", "--release", &release, "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);

@@ -73,6 +73,19 @@ export function majorOf(version: string | undefined): number | undefined {
   return major === null ? undefined : Number(major[0]);
 }
 
+export function lowestPeerMajor(projectRoot: string, name: string): number | undefined {
+  const manifest = readJson(path.join(projectRoot, 'package.json'));
+  const range = fieldsOf(fieldOf(manifest, 'peerDependencies'))[name];
+  if (fieldOf(manifest, 'private') === true || typeof range !== 'string') {
+    return undefined;
+  }
+  const majors = range
+    .split('||')
+    .map((alternative) => (/^\s*</u.test(alternative) ? undefined : majorOf(alternative)))
+    .filter((major) => major !== undefined);
+  return majors.length === 0 ? undefined : Math.min(...majors);
+}
+
 export function detectedMajor(projectRoot: string, name: string): number | undefined {
   return majorOf(detectedVersion(projectRoot, name)?.version);
 }

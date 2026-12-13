@@ -108,6 +108,15 @@ pub fn append(graph: &mut Graph, base: &mut Nfa, other: &Nfa) -> Result<(), Fail
     Ok(())
 }
 
+/// `NFA#union` with the default factory: normalize, then union a copy of `other`.
+pub fn union_copy(graph: &mut Graph, base: &mut Nfa, other: &Nfa) -> Result<(), Fail> {
+    let mut factory = Factory::new(10_000);
+    normalize(graph, &mut factory, base)?;
+    let copied = copy(graph, &mut factory, other)?;
+    union(graph, base, &copied);
+    Ok(())
+}
+
 /// `baseUnion`.
 pub fn union(graph: &mut Graph, base: &mut Nfa, alternative: &Nfa) {
     for last in &alternative.finals {

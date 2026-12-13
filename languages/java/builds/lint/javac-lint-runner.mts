@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
+import { engineLint } from './engine/engine-lint.mts';
 import { argumentFileToken } from './javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
@@ -184,7 +185,19 @@ function lintSourceSet(plan: LintPlan, { baselineRoot, files }: SourceSet): void
     writeReports(reports, kept);
     return;
   }
-  const result = lintSources(plan, { sources, modular: moduleInfo !== undefined });
+  const engine = moduleInfo === undefined ? engineLint(plan, sources) : undefined;
+  if (engine?.handed.length === 0) {
+    writeReports(reports, kept + engine.warnings);
+    return;
+  }
+  const modular = moduleInfo !== undefined;
+  const narrowed =
+    engine === undefined ? undefined : lintSources(plan, { sources: engine.handed, modular });
+  if (narrowed?.code === 0) {
+    writeReports(reports, kept + (engine?.warnings ?? '') + narrowed.log);
+    return;
+  }
+  const result = lintSources(plan, { sources, modular });
   if (result.code === 0) {
     writeReports(reports, kept + result.log);
   } else {

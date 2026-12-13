@@ -78,7 +78,7 @@ const testEnvironments = testEnvironmentsFromVariables(process.env);
 const security = securityFactsFor(analyzedProjectRoot(), (file) => layout.isSourceFile(file));
 const server = isServerProject(analyzedProjectRoot());
 const nest = isNestProject(analyzedProjectRoot());
-const { sourceGlobs, testGlobs, excludedGlobs, unitTestGlobs } = layout;
+const { sourceGlobs, testGlobs, unitTestGlobs } = layout;
 const parserOptions: ParserOptions = {
   project: './tsconfig.quality.json',
   tsconfigRootDir: import.meta.dirname,
@@ -105,7 +105,7 @@ const endToEndEntries: Entry[] =
 
 const presetConfig = defineConfig(
   {
-    ignores: [...excludedGlobs, '.stryker-tmp/**'],
+    ignores: [...layout.lintIgnoredGlobs, '.stryker-tmp/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

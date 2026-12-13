@@ -35,7 +35,7 @@ const readLayout: (environment: NodeJS.ProcessEnv) => { readonly entryPoints: re
   untypedReadLayout;
 
 const layoutFor: (policy?: {
-  layout?: { testRoots?: string[]; excludedGlobs?: string[] };
+  layout?: { sourceRoots?: string[]; testRoots?: string[]; excludedGlobs?: string[] };
   exclude?: string[];
   generatedFiles?: string[];
 }) => ReturnType<typeof resolveLayoutFor> = resolveLayoutFor;
@@ -95,6 +95,7 @@ describe('common layout', () => {
     expect([...new Set(testGlobs)].sort()).toEqual([
       '__tests__/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'src/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'src/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'test/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'tests/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
@@ -241,6 +242,7 @@ describe('repo-root test folders', () => {
       '__tests__/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'src/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'src/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
   });
 
@@ -254,6 +256,49 @@ describe('repo-root test folders', () => {
 
     expect(layout.isTestFile('e2e/checkout.spec.ts')).toBe(false);
     expect(layout.isTestFile('spec/panel.ts')).toBe(true);
+  });
+});
+
+describe('test sources a runner or a mock loader reads by name', () => {
+  it.each(['src/app.e2e-spec.ts', 'src/modules/users.controller.e2e-spec.ts'])(
+    'treats a NestJS end-to-end spec as a test file: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
+  it.each(['src/billing/__mocks__/client.ts', 'src/__mocks__/api.tsx'])(
+    'treats a manual mock as test support: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
+  it.each(['src/users.controller.ts', 'src/e2e-spec.ts', 'src/mocks/client.ts'])(
+    'keeps a production file with a similar name as source: %s',
+    (file) => {
+      expect([isTestFile(file), isSourceFile(file)]).toEqual([false, true]);
+    },
+  );
+});
+
+describe('a package that is a test folder of its repository', () => {
+  const layout = layoutFor({ layout: { sourceRoots: ['.'], testRoots: ['.'] } });
+
+  it.each(['regressions/index.jsx', 'utils/render.ts', 'setup.js'])(
+    'holds only test files: %s',
+    (file) => {
+      expect([layout.isTestFile(file), layout.isSourceFile(file)]).toEqual([true, false]);
+    },
+  );
+
+  it('keeps production code production in a package at the project root', () => {
+    const root = layoutFor({ layout: { sourceRoots: ['.'] } });
+
+    expect([root.isTestFile('utils/render.ts'), root.isSourceFile('utils/render.ts')]).toEqual([
+      false,
+      true,
+    ]);
   });
 });
 

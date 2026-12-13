@@ -49,21 +49,6 @@ fn groups(run: &mut Run, class: Id) -> Groups {
     groups
 }
 
-/// `mentionChar`: a character or range with its code points.
-fn mention_char(run: &mut Run, id: Id) -> String {
-    let node = run.pattern.node(id).clone();
-    let code = |value: u32| format!("U+{value:04x}");
-    let quoted = run.mention(id);
-    match node.kind {
-        Kind::Character => format!("{quoted} ({})", code(node.value)),
-        Kind::CharacterClassRange => {
-            let (low, high) = (run.pattern.node(node.children[0]).value, run.pattern.node(node.children[1]).value);
-            format!("{quoted} ({} - {})", code(low), code(high))
-        }
-        _ => quoted,
-    }
-}
-
 pub fn check(run: &mut Run) {
     if !run.wants(RULE) {
         return;
@@ -82,12 +67,12 @@ fn verify(run: &mut Run, class: Id) {
     let mut subsets: Vec<Id> = Vec::new();
     for (element, duplicate) in &groups.duplicates {
         let message = if run.raw(*duplicate) == run.raw(*element) {
-            format!("Unexpected duplicate {}.", mention_char(run, *duplicate))
+            format!("Unexpected duplicate {}.", run.mention_char(*duplicate))
         } else {
             format!(
                 "Unexpected duplicate. {} is a duplicate of {}.",
-                mention_char(run, *duplicate),
-                mention_char(run, *element)
+                run.mention_char(*duplicate),
+                run.mention_char(*element)
             )
         };
         run.report_node(RULE, *duplicate, message);
@@ -131,10 +116,10 @@ fn verify(run: &mut Run, class: Id) {
                 .copied()
                 .collect();
             let raws: String = holders.iter().map(|at| run.raw(*at)).collect();
-            let mentioned: Vec<String> = holders.iter().map(|at| mention_char(run, *at)).collect();
+            let mentioned: Vec<String> = holders.iter().map(|at| run.mention_char(*at)).collect();
             let message = format!(
                 "{} is already included by the elements '{raws}' ({}).",
-                mention_char(run, *element),
+                run.mention_char(*element),
                 mentioned.join(", ")
             );
             run.report_node(RULE, *element, message);
@@ -167,8 +152,8 @@ fn verify(run: &mut Run, class: Id) {
                 let overlap = source(&interest, run.flags);
                 let message = format!(
                     "Unexpected overlap of {} and {} was found '{overlap}'.",
-                    mention_char(run, *range),
-                    mention_char(run, *other)
+                    run.mention_char(*range),
+                    run.mention_char(*other)
                 );
                 run.report_node(RULE, *range, message);
                 break;
@@ -178,6 +163,6 @@ fn verify(run: &mut Run, class: Id) {
 }
 
 fn subset(run: &mut Run, element: Id, holder: Id) {
-    let message = format!("{} is already included in {}.", mention_char(run, element), mention_char(run, holder));
+    let message = format!("{} is already included in {}.", run.mention_char(element), run.mention_char(holder));
     run.report_node(RULE, element, message);
 }

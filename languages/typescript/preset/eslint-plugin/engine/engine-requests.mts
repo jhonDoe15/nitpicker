@@ -1,5 +1,6 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
+import { isTypedFunctionalRule } from '../type-identity/functional-engine.mts';
 
 export {
   ENGINE_REGEXP_RULES,
@@ -8,8 +9,13 @@ export {
 } from '../../eslint-config/regexp/regexp-engine.mts';
 export {
   ENGINE_FUNCTIONAL_RULES,
+  ENGINE_TYPED_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
+export {
+  ENGINE_JSX_A11Y_RULES,
+  isJsxA11yRuleOnEngine,
+} from '../../eslint-config/react/rules/accessibility-engine.mts';
 export {
   ENGINE_VITEST_RULES,
   vitestRulesOnEngine,
@@ -50,6 +56,8 @@ export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
   'react-dom/no-dangerously-set-innerhtml',
   'react-dom/no-missing-button-type',
   'react-dom/no-unsafe-target-blank',
+  'react-hooks/exhaustive-deps',
+  'react-hooks/rules-of-hooks',
   'react-x/immutability',
   'react-x/no-array-index-key',
   'react-x/no-missing-key',
@@ -122,6 +130,7 @@ export function engineRuleName(ruleId: string): string {
 export function isTypedOnEngine(ruleId: string): boolean {
   return (
     TYPED_REACT_X_RULES.has(ruleId) ||
+    isTypedFunctionalRule(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
 }

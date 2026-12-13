@@ -2,12 +2,14 @@
 //! class from outside it. The engine walks its own trees; symbols, types and signatures come from the compiler.
 use super::plan::{self, FilePlan, Place};
 use super::sources::{self, Sources};
+use crate::typescript::rules::typed::types::FileKind;
 use crate::typescript::types::nodes::parse_handle;
 use crate::typescript::types::server::Symbol;
 use crate::typescript::types::session::Session;
 use crate::typescript::types::tables::kind::{EXPORT_KEYWORD, INTERFACE_DECLARATION};
 use rayon::prelude::*;
 use serde::Serialize;
+use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -77,6 +79,21 @@ fn contract_declaration(session: &mut Session, sources: &Sources, own_root: &str
     Ok(table.children(index).any(|child| table.kind(child) == EXPORT_KEYWORD).then(|| declaration.clone()))
 }
 
+/// Whether a member is declared only in default library files or dependencies, where the project cannot drop it.
+fn is_library_member(session: &mut Session, declarations: &[String]) -> Result<bool, String> {
+    for declaration in declarations {
+        let Some((_, _, path)) = parse_handle(declaration) else { return Ok(false) };
+        if path.contains("/node_modules/") {
+            continue;
+        }
+        let kind: Option<FileKind> = session.ask("getSourceFileMetadata", json!({ "file": path }))?;
+        if !kind.is_some_and(|kind| kind.default_library) {
+            return Ok(false);
+        }
+    }
+    Ok(!declarations.is_empty())
+}
+
 fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[FilePlan]) -> Result<Found, String> {
     let mut found = Found::default();
     let mut contract_of: HashMap<String, usize> = HashMap::new();
@@ -108,6 +125,9 @@ fn collect(session: &mut Session, sources: &Sources, own_root: &str, plans: &[Fi
                     None => {
                         let mut own = Vec::new();
                         for member in session.server.properties_of(&session.project, kind.id)? {
+                            if is_library_member(session, &member.declarations)? {
+                                continue;
+                            }
                             let Some(member_type) = session.server.type_of_symbol_at(&session.project, member.id, &declaration)? else { continue };
                             if !session.server.signatures_of(&session.project, member_type.id, false)?.is_empty() {
                                 own.push(found.methods.len());

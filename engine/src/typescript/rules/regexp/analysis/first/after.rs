@@ -47,6 +47,23 @@ impl Analysis<'_> {
         self.first_char_after_in(id, backward, &mut Words::default())
     }
 
+    /// `getFirstCharAfter` with a cache of its own, as a caller that hands in plain flags gets it: nothing is read
+    /// from, or left in, the pattern's shared cache.
+    pub fn first_char_after_alone(&self, id: Id, backward: bool) -> FirstLook {
+        let kept = self.first.take();
+        let look = self.first_char_after(id, backward);
+        *self.first.borrow_mut() = kept;
+        look
+    }
+
+    /// `getFirstConsumedChar` with a cache of its own, as `first_char_after_alone`.
+    pub fn first_consumed_alone(&self, id: Id, backward: bool) -> FirstConsumed {
+        let kept = self.first.take();
+        let first = (*self.first_consumed(id, backward)).clone();
+        *self.first.borrow_mut() = kept;
+        first
+    }
+
     fn first_consumed_after_in(&self, id: Id, backward: bool, words: &mut Words) -> FirstConsumed {
         let mut ops = After { analysis: self, words };
         follow_after(self.pattern, id, FirstConsumed::empty_concat(self.env.max), &mut ops, backward)
