@@ -53,3 +53,8 @@ difference from that tool. The report filters live in
   deprecation text names its replacements with `{@link ...}`, which the type-aware lint leaves out
   of the message ("Use  and  instead"), the message is rebuilt from the `@deprecated` comment of a
   declaration in the same file or in a relatively imported one.
+- The `forEach` ban of `no-restricted-syntax` (#3858) skips a jscodeshift `Collection`, which has no
+  iterator, so `for...of` cannot replace its `forEach`. A call is skipped when it follows
+  `j(...)`, `findJSXElements`, `findJSXElementsByModuleName`, `findVariableDeclarators`, `closest`,
+  `closestScope`, or `find` with a node type (`root.find(j.Identifier)`), directly or through one
+  `filter`. This is the preset's own selector, and the engine's port of the rule runs the same one.
