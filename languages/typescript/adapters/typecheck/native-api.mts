@@ -1,4 +1,5 @@
 import type TypeScript from 'typescript';
+import path from 'node:path';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 
 type Awaitable<T> = T | Promise<T>;
@@ -131,4 +132,20 @@ export function isNonFatalConfigCode(code: number): boolean {
 
 export function configFailure(message: string): Error & { readonly configError: true } {
   return Object.assign(new Error(message), { configError: true as const });
+}
+
+export function withoutRootConfigLocation(
+  diagnostic: NativeDiagnostic,
+  configPath: string,
+): NativeDiagnostic {
+  return diagnostic.fileName !== undefined &&
+    path.resolve(diagnostic.fileName) === path.resolve(configPath)
+    ? { ...diagnostic, fileName: undefined, pos: -1, end: -1 }
+    : diagnostic;
+}
+
+export function withoutConfigLocation(diagnostic: NativeDiagnostic): NativeDiagnostic {
+  return diagnostic.fileName?.endsWith('.json') === true
+    ? { ...diagnostic, fileName: undefined, pos: -1, end: -1 }
+    : diagnostic;
 }
