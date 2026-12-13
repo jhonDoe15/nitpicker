@@ -1,0 +1,14 @@
+# Narrowed third-party rules
+
+Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
+
+The maintainers decided in #3900 that a rule which reports code that has no better form is narrowed,
+even where nitpicker then differs from the tool the rule comes from. Each entry below is a known
+difference from that tool. The report filters live in
+`languages/typescript/adapters/eslint/false-positives/` and run on the reports of every lint pass
+(oxlint, the engine and ESLint), so a rule keeps its id, its exceptions and its disable comments.
+
+- `@typescript-eslint/unbound-method` (#3787): in a test file, a method that is only the argument of
+  `expect(...)`, `expect.soft(...)`, `vi.mocked(...)`, `jest.mocked(...)` or `mocked(...)` is not
+  reported, because it is inspected or replaced, never called without its object. typescript-eslint
+  reports it; `jest/unbound-method` and `vitest/unbound-method` already skip `expect` arguments.
