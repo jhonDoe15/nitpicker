@@ -15,6 +15,7 @@ export type MemoryBroker = {
   readonly environment: Readonly<Record<string, string>>;
   readonly close: () => Promise<void>;
   readonly failure?: string;
+  readonly resident?: Semaphore;
 };
 
 type Lease = {
@@ -24,7 +25,16 @@ type Lease = {
   granting?: Promise<void>;
 };
 
-export type Ledger = { readonly semaphore: Semaphore; readonly capacity: number };
+/** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
+export type Ledger = {
+  readonly semaphore: Semaphore;
+  readonly capacity: number;
+  readonly resident?: { megabytes: number };
+};
+
+function admissible(ledger: Ledger): number {
+  return Math.max(0, ledger.capacity - (ledger.resident?.megabytes ?? 0));
+}
 
 export type LeaseSocket = { readonly destroyed: boolean; write(text: string): unknown };
 
@@ -50,7 +60,7 @@ async function admit(
   let release: Release;
   try {
     release = await ledger.semaphore.acquire(
-      Math.min(weight, ledger.capacity),
+      Math.min(weight, admissible(ledger)),
       lease.withdraw.signal,
     );
   } catch (error) {
@@ -111,11 +121,47 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-export function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
-  return serveLedger({
+/**
+ * Leases of a process that stays for the whole run. While one is held or asked for, every other
+ * request is capped at the rest of the ledger: a request for the whole ledger would otherwise
+ * wait for memory that is never given back.
+ */
+function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Semaphore {
+  return {
+    async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
+      resident.megabytes += weight;
+      let held = true;
+      const giveBack = (): void => {
+        if (held) {
+          held = false;
+          resident.megabytes -= weight;
+        }
+      };
+      try {
+        const release = await ledger.semaphore.acquire(weight, signal);
+        return () => {
+          giveBack();
+          release();
+        };
+      } catch (error) {
+        giveBack();
+        throw error;
+      }
+    },
+  };
+}
+
+export async function startMemoryBroker(capacityMegabytes: number): Promise<MemoryBroker> {
+  const resident = { megabytes: 0 };
+  const ledger: Ledger = {
     semaphore: createWeightedSemaphore(capacityMegabytes),
     capacity: capacityMegabytes,
-  });
+    resident,
+  };
+  const broker = await serveLedger(ledger);
+  return broker.failure === undefined
+    ? { ...broker, resident: residentSemaphore(ledger, resident) }
+    : broker;
 }
 
 /** Serves leases of `ledger` to other processes, which find it through `environment`. */
