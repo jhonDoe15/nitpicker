@@ -5,10 +5,10 @@ import { nitpickerRules } from '../../eslint-plugin/index.mts';
 import { errorWrappingPolicy } from './error-wrapping-policy.mts';
 import { applyMatchingRuleExceptions, readHeadPolicy, readLayout } from '../typed/policy-views.mts';
 
-const { sourceGlobs, testGlobs, excludedGlobs, unitTestGlobs } = readLayout();
+const { sourceGlobs, testGlobs, lintIgnoredGlobs, unitTestGlobs } = readLayout();
 
 const config = linterConfigs([
-  { ignores: excludedGlobs },
+  { ignores: lintIgnoredGlobs },
   {
     files: [...sourceGlobs, ...testGlobs],
     languageOptions: { parser: scriptTolerantParser },

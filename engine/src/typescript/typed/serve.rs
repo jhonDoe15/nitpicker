@@ -69,9 +69,12 @@ pub struct Kept {
 }
 
 impl Kept {
-    /// The server of a session that is done, for the next call.
+    /// The server of a session that is done, for the next call, without the symbols of the session's project.
     pub fn of(compiler: &Path, session: Session) -> Kept {
-        Kept { compiler: compiler.to_path_buf(), version: session.version.clone(), server: session.into_server() }
+        let version = session.version.clone();
+        let mut server = session.into_server();
+        server.references.forget();
+        Kept { compiler: compiler.to_path_buf(), version, server }
     }
 }
 
@@ -200,6 +203,8 @@ pub fn serve(input: impl BufRead, mut output: impl Write) -> std::io::Result<()>
         let answer = answer_line(&line?, &mut kept);
         writeln!(output, "{}", serde_json::to_string(&answer).expect("json"))?;
         output.flush()?;
+        drop(answer);
+        crate::release_freed_memory();
     }
     Ok(())
 }

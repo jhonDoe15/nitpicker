@@ -75,3 +75,34 @@ pub enum Boundary {
     End,
     Word { negate: bool },
 }
+
+impl Element {
+    /// The alternatives of a parent element (`Alternation`, `Quantifier`, `Assertion`).
+    pub fn alternatives(&self) -> Option<&Vec<Concat>> {
+        match self {
+            Element::Alternation { alternatives, .. }
+            | Element::Quantifier { alternatives, .. }
+            | Element::Assertion { alternatives, .. } => Some(alternatives),
+            Element::Class { .. } | Element::Unknown { .. } => None,
+        }
+    }
+
+    pub fn alternatives_mut(&mut self) -> Option<&mut Vec<Concat>> {
+        match self {
+            Element::Alternation { alternatives, .. }
+            | Element::Quantifier { alternatives, .. }
+            | Element::Assertion { alternatives, .. } => Some(alternatives),
+            Element::Class { .. } | Element::Unknown { .. } => None,
+        }
+    }
+
+    pub fn source(&self) -> Span {
+        match self {
+            Element::Alternation { source, .. }
+            | Element::Quantifier { source, .. }
+            | Element::Class { source, .. }
+            | Element::Assertion { source, .. }
+            | Element::Unknown { source, .. } => *source,
+        }
+    }
+}

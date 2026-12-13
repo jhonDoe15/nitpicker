@@ -20,6 +20,7 @@ export type EngineRequests = {
   readonly isRegexpRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly isFunctionalRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly regexpSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly isJsxA11yRuleOnEngine: (entry: readonly [string, unknown], settings: unknown) => boolean;
   readonly vitestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
   readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly isBrowserTestRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
@@ -40,6 +41,7 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'isRegexpRuleOnEngine',
     'isFunctionalRuleOnEngine',
     'regexpSettings',
+    'isJsxA11yRuleOnEngine',
     'vitestRulesOnEngine',
     'vitestSettings',
     'isBrowserTestRuleOnEngine',
@@ -82,12 +84,37 @@ export function regexpRulesOnEngine(
   return namespaceRulesOnEngine(groups, 'regexp/', isRegexpRuleOnEngine);
 }
 
-/** The functional rules every group gives in a form the engine runs. */
+const IMMUTABILITY_SETTING = 'immutability';
+const TYPE_RATING_RULES: ReadonlySet<string> = new Set(['functional/prefer-immutable-types']);
+
+/** The functional rules every group gives in a form the engine runs. The engine rates types with the default
+ * overrides only, so a group with immutability settings keeps the rules that rate types with the plugin. */
 export function functionalRulesOnEngine(
   groups: readonly PlanGroup[],
-  { isFunctionalRuleOnEngine }: EngineRequests,
+  { isFunctionalRuleOnEngine }: Pick<EngineRequests, 'isFunctionalRuleOnEngine'>,
 ): string[] {
-  return namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+  const onEngine = namespaceRulesOnEngine(groups, 'functional/', isFunctionalRuleOnEngine);
+  const tuned = groups.some((group) => fieldOf(group.settings, IMMUTABILITY_SETTING) !== undefined);
+  return tuned ? onEngine.filter((ruleId) => !TYPE_RATING_RULES.has(ruleId)) : onEngine;
+}
+
+/** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */
+export function jsxA11yRulesOnEngine(
+  groups: readonly PlanGroup[],
+  { isJsxA11yRuleOnEngine }: EngineRequests,
+): string[] {
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules)
+      .filter(([ruleId]) => ruleId.startsWith('jsx-a11y/'))
+      .map((entry) => ({
+        ruleId: entry[0],
+        onEngine: isJsxA11yRuleOnEngine(entry, group.settings),
+      })),
+  );
+  const javascript = new Set(
+    entries.filter(({ onEngine }) => !onEngine).map(({ ruleId }) => ruleId),
+  );
+  return [...new Set(entries.map(({ ruleId }) => ruleId))].filter((id) => !javascript.has(id));
 }
 
 const BROWSER_TEST_NAMESPACES = ['cypress/', 'playwright/'];
@@ -123,4 +150,18 @@ export function browserTestRulesOnEngine(
   return [...new Set(entries.map(({ entry: [ruleId] }) => ruleId))].filter(
     (ruleId) => !javascript.has(ruleId),
   );
+}
+
+/** The third-party plugin rules the engine runs, each family with its own option and settings gate. */
+export function thirdPartyRulesOnEngine(
+  groups: readonly PlanGroup[],
+  requests: EngineRequests,
+): string[] {
+  return [
+    ...regexpRulesOnEngine(groups, requests),
+    ...functionalRulesOnEngine(groups, requests),
+    ...jsxA11yRulesOnEngine(groups, requests),
+    ...requests.vitestRulesOnEngine(groups),
+    ...browserTestRulesOnEngine(groups, requests),
+  ];
 }

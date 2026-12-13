@@ -101,3 +101,14 @@ function later() {
   fetch('/ok');
   return ok + started;
 }
+
+function Tabs() { return null; }
+function TabItem() { return null; }
+declare const shared: { Item: () => null };
+declare function isTabs(value: unknown): boolean;
+Tabs.Item = TabItem;
+Tabs.Shared = shared.Item;
+Tabs.label = `Tabs`;
+Tabs.guard = isTabs as unknown;
+Tabs.prefetch = fetch('/data');
+Tabs.title = `Tabs ${Date.now()}`;

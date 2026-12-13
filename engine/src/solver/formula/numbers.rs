@@ -57,7 +57,7 @@ pub fn bounds_of(node: &Term) -> Option<Bounds> {
 }
 
 pub fn is_integral(node: &Term, children: &[bool]) -> bool {
-    if is_integer_literal(node) || node.integer || bounds_of(node).is_some_and(|bounds| bounds.whole) {
+    if is_integer_literal(node) || node.integer || node.bits.is_some() || bounds_of(node).is_some_and(|bounds| bounds.whole) {
         return true;
     }
     if node.kind == "conditional" {

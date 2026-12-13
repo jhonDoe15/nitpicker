@@ -39,9 +39,16 @@ two patterns that nitpicker's own PMD rules already report, so a violation would
 `SPRING_CSRF_PROTECTION_DISABLED` (it catches only `csrf().disable()` and flags stateless APIs;
 `pmd/SpringCsrfDisabled` catches every form and allows a stateless chain). Everything else the plugin has stays on, including detectors for
 frameworks a project may not use (Struts, Android, JSP): they find nothing without those APIs and
-cost nothing. Rules that can flag correct code stay on and carry the exception route; the two
-common cases are `PREDICTABLE_RANDOM` for `Random` or `ThreadLocalRandom` used for jitter or
-sampling, and `WEAK_MESSAGE_DIGEST_MD5` or `_SHA1` for an ETag or a legacy interface.
+cost nothing. Rules that can flag correct code stay on and carry the exception route; the
+common case is `WEAK_MESSAGE_DIGEST_MD5` or `_SHA1` for an ETag or a legacy interface.
+
+**Where the engine reports less than find-sec-bugs.** The maintainers decided in #3900 to drop
+false positives even where that departs from the plugin (see the engine README, "Known differences
+from SpotBugs"): `PREDICTABLE_RANDOM` is reported only where the generated numbers may become a
+secret (a token, password, key, salt, nonce, session, code, id and similar names), never for
+`new Random(seed)` with a literal or constant seed, so jitter, sampling, benchmarks and test data
+pass; `PATH_TRAVERSAL_IN` and `URLCONNECTION_SSRF_FD` are reported only for a value traced to
+request input, not for a directory or endpoint that comes from a parameter, a field or configuration.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the
 other Java e2e tests) runs the plugin through Gradle on the `gradle-project` fixture and expects

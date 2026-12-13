@@ -11,7 +11,9 @@
 //! - Tainted: what the servlet request methods listed in the table return, and parameters marked
 //!   `@RequestParam` or `@PathVariable`.
 //! - A string `+` that the compiler does not fold is unknown whatever its parts are: javac compiles it to one
-//!   `invokedynamic` call that the layer cannot see into, so a tainted part gives unknown too.
+//!   `invokedynamic` call that the layer cannot see into, so a tainted part gives unknown too. For release 8 and
+//!   older javac compiles it to `StringBuilder.append` calls instead, so it is as bad as its worst part and comes
+//!   from the parameters of every part.
 //! - Values are followed through locals, branches and loops (a merge keeps the worst), array elements, and the
 //!   contents of builders and collections: appending to a builder or adding to a collection held in a local
 //!   makes the local as bad as what was added, also through a chain of `append` calls. A copy of the local into

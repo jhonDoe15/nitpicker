@@ -121,7 +121,7 @@ export function strictSyntaxConfigFor(
 ): Linter.Config[] {
   const restrictedSyntax = restrictedSyntaxFor(options);
   return linterConfigs([
-    { ignores: layout.excludedGlobs },
+    { ignores: layout.lintIgnoredGlobs ?? layout.excludedGlobs },
     {
       files: layout.sourceGlobs,
       ...productionScope(layout),

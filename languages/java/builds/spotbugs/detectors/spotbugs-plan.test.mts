@@ -12,7 +12,7 @@ import { omittedDetectorNames } from './spotbugs-detectors.mts';
 import { detectorsLeft, SILENT_PASSES, SPOTBUGS_PLAN, SPOTBUGS_SARIF } from './spotbugs-plan.mts';
 import { ON_ENGINE } from '../spotbugs-patterns.mts';
 import { EXCLUDE_FILE, FILTERED_DETECTORS, spotbugsArgumentsFor } from './spotbugs-detectors.mts';
-import { DROPPED_DETECTORS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
+import { DROPPED_DETECTORS, DROPPED_PATTERNS, FILTERED_PATTERNS } from './spotbugs-dropped.mts';
 
 const projectWith = useTempProjects('nitpicker-spotbugs-plan-');
 const ENGINE = { NITPICKER_ENGINE: process.execPath };
@@ -163,6 +163,16 @@ describe('the detectors SpotBugs leaves out', () => {
     expect(FILTERED_PATTERNS).toStrictEqual(filtered);
   });
 
+  it('filters out the rows that suppressions of omitted detectors turn into', () => {
+    const { reportDir } = planIn();
+
+    spotbugsArgumentsFor(reportDir, ['PA_PUBLIC_PRIMITIVE_ATTRIBUTE']);
+    const filter = readFileSync(path.join(reportDir, EXCLUDE_FILE), 'utf8');
+
+    expect(filter).toContain('US_USELESS_SUPPRESSION_ON_FIELD');
+    expect(filter).toContain('US_USELESS_SUPPRESSION_ON_METHOD_PARAMETER');
+  });
+
   it('never runs the dropped detectors nor those whose every pattern the exclude filter drops', () => {
     const { reportDir } = planIn();
 
@@ -179,7 +189,7 @@ describe('the detectors SpotBugs leaves out', () => {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<FindBugsFilter>',
         '  <Match>',
-        '    <Bug pattern="UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>',
+        `    <Bug pattern="${DROPPED_PATTERNS.join(',')}"/>`,
         '  </Match>',
         '</FindBugsFilter>',
         '',

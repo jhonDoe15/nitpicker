@@ -299,6 +299,7 @@ describe('javascript analyzers with a customized policy', () => {
     expect(underLib('eslint-lint')).toEqual([
       'lib/**/*.{ts,mts,cts,js,mjs,cjs,jsx}',
       'lib/**/*.{test,spec}.{ts,mts,cts,js,mjs,cjs,jsx}',
+      'lib/**/*.e2e-spec.{ts,mts,cts,js,mjs,cjs,jsx}',
     ]);
     expect(underLib('prettier-format')).toEqual([
       'lib/**/*.{ts,mts,cts,js,mjs,cjs,jsx,json,yaml,yml}',

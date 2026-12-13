@@ -12,7 +12,8 @@ pub mod theory;
 
 use crate::typescript::rules::logic_terms::Term;
 use formula::encode::Encoding;
-use formula::lower::{Definition, Lowering, Nnf};
+use formula::lower::{Atom, Definition, Lowering, Nnf};
+use formula::vectors::derived::Values;
 use formula::{Bool, Refusal};
 use numbers::Rational;
 use search::Search;
@@ -23,11 +24,14 @@ use theory::{Constraint, Linear, Outcome};
 const STEP_BUDGET: u64 = 200_000;
 const PRODUCT_ROUNDS: usize = 12;
 const PRODUCT_BUDGET: u64 = 20_000;
+const UNKNOWNS_PER_STEP: usize = 16;
+const VECTOR_BUDGET: u64 = 20_000;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Options {
     pub same_calls: bool,
     pub integers: bool,
+    pub non_zero_divisors: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -103,9 +107,39 @@ fn standing(lowering: &mut Lowering, seen: &mut Seen) -> Vec<Nnf> {
     lemmas
 }
 
-/// What rules out the numbers just found for a product that is not the product of its factors.
-fn refined(lowering: &mut Lowering, definition: Definition, model: &[Rational], seen: &mut Seen) -> Vec<Nnf> {
+/// The least and most that the constraints on one unknown alone allow it, where they say.
+fn box_of(constraints: &[Constraint], unknown: usize) -> [Option<Rational>; 2] {
+    let mut found: [Option<Rational>; 2] = [None, None];
+    for constraint in constraints.iter().filter(|constraint| constraint.form.terms.len() == 1) {
+        let Some(weight) = constraint.form.terms.get(&unknown) else { continue };
+        let limit = constraint.form.constant.neg().div(weight);
+        let equal = constraint.relation == theory::Relation::Equal;
+        if equal || weight.is_negative() {
+            found[0] = Some(found[0].take().map_or(limit.clone(), |least| if least < limit { limit.clone() } else { least }));
+        }
+        if equal || weight.is_positive() {
+            found[1] = Some(found[1].take().map_or(limit.clone(), |most| if limit < most { limit.clone() } else { most }));
+        }
+    }
+    found
+}
+
+/// The planes through the corners of the box the factors are held in: a product of two bounded factors lies
+/// between them, which no single point's planes say.
+fn cornered(lowering: &mut Lowering, definition: Definition, constraints: &[Constraint], seen: &mut Seen) -> Vec<Nnf> {
+    let (left, right) = (box_of(constraints, definition.left), box_of(constraints, definition.right));
     let mut lemmas = Vec::new();
+    for first in left.iter().flatten() {
+        for second in right.iter().flatten() {
+            lemmas.extend(tangents(lowering, definition, (first.clone(), second.clone()), seen));
+        }
+    }
+    lemmas
+}
+
+/// What rules out the numbers just found for a product that is not the product of its factors.
+fn refined(lowering: &mut Lowering, definition: Definition, model: &[Rational], constraints: &[Constraint], seen: &mut Seen) -> Vec<Nnf> {
+    let mut lemmas = cornered(lowering, definition, constraints, seen);
     for (factor, other) in [(definition.left, definition.right), (definition.right, definition.left)] {
         if lowering.whole[factor] && model[factor].is_integer() {
             lemmas.push(lowering.value_lemma(definition.product, factor, other, &model[factor]));
@@ -115,6 +149,47 @@ fn refined(lowering: &mut Lowering, definition: Definition, model: &[Rational], 
     lemmas
 }
 
+fn evaluated(formula: &Nnf, truth: &dyn Fn(usize) -> bool) -> bool {
+    match formula {
+        Nnf::Constant(value) => *value,
+        Nnf::Fact(atom, holds) => truth(*atom) == *holds,
+        Nnf::All(parts) => parts.iter().all(|part| evaluated(part, truth)),
+        Nnf::Any(parts) => parts.iter().any(|part| evaluated(part, truth)),
+    }
+}
+
+/// Whether every formula holds once each unknown a fixed-width operation added, and each product, is recomputed
+/// from the values it comes from. Yes/no unknowns keep what the search gave them.
+fn holds_when_recomputed(encoding: &Encoding, lowering: &Lowering, mut model: Vec<Rational>, assigned: &[Option<bool>], roots: &[Nnf]) -> bool {
+    let flag = |flag: usize| lowering.flag_atom(flag).and_then(|atom| assigned[atom]).unwrap_or(false);
+    let mut values = Values { numbers: &mut model, flag: &flag };
+    if encoding.derived.iter().any(|derived| values.derive(derived).is_none()) {
+        return false;
+    }
+    for definition in &lowering.definitions {
+        model[definition.product] = model[definition.left].mul(&model[definition.right]);
+    }
+    let truth = |atom: usize| match &lowering.atoms[atom] {
+        Atom::Flag(_) => assigned[atom].unwrap_or(false),
+        Atom::Related(constraint) => {
+            let form = Linear { constant: constraint.form.value_at(&model), ..Linear::default() };
+            Constraint { form, relation: constraint.relation }.holds_for_constant()
+        }
+    };
+    roots.iter().all(|root| evaluated(root, &truth))
+}
+
+/// How many steps of a small question one step of this question costs: a search step solves the sums afresh, which
+/// takes about the square of the unknowns. Fixed-width questions grow large (bits, laps, quotients), so they start
+/// from a smaller budget and weigh their steps; questions without fixed widths keep the plain budget.
+fn step_weight(encoding: &Encoding) -> u64 {
+    if !encoding.has_vectors() {
+        return 1;
+    }
+    let size = u64::try_from(encoding.whole.len() / UNKNOWNS_PER_STEP).unwrap_or(u64::MAX);
+    size.saturating_mul(size).max(1)
+}
+
 fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Outcome, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole);
     let mut roots = Vec::new();
@@ -122,11 +197,13 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
         roots.push(lowering.lowered(fact, true)?);
     }
     roots.push(lowering.lowered(asked, holds)?);
-    let mut budget = Budget { left: STEP_BUDGET };
+    let weight = step_weight(encoding);
+    let base = if encoding.has_vectors() { VECTOR_BUDGET } else { STEP_BUDGET };
+    let mut budget = Budget { left: base / weight };
     let mut seen = HashSet::new();
     for round in 0..PRODUCT_ROUNDS {
         if round == 1 {
-            budget.left = budget.left.min(PRODUCT_BUDGET);
+            budget.left = budget.left.min(PRODUCT_BUDGET / weight);
         }
         let assigned = vec![None; lowering.atoms.len()];
         let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
@@ -139,11 +216,14 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
         if wrong.is_empty() || holds_with_true_products(&lowering.definitions, model.clone(), &constraints, &apart) {
             return Ok(Outcome::Satisfiable);
         }
+        if holds_when_recomputed(encoding, &lowering, model.clone(), &search.assigned, &roots) {
+            return Ok(Outcome::Satisfiable);
+        }
         if round == 0 {
             roots.extend(standing(&mut lowering, &mut seen));
         }
         for definition in wrong {
-            roots.extend(refined(&mut lowering, definition, &model, &mut seen));
+            roots.extend(refined(&mut lowering, definition, &model, &constraints, &mut seen));
         }
     }
     Ok(Outcome::Unknown)
@@ -173,3 +253,5 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
 mod replay;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod width_tests;

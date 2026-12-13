@@ -1,9 +1,10 @@
 //! `require-atomic-updates`: ESLint's core rule of 10.9.1 as it runs on the code path analysis, then our filter on
-//! its reports (`rules/wrapped/require-atomic-updates.mts`).
+//! its reports (`rules/wrapped/require-atomic-updates.mts`), and no report for restoring a saved value.
 mod filter;
 mod globals;
-mod patterns;
+pub(crate) mod patterns;
 mod references;
+mod restores;
 
 use crate::typescript::rules::Context;
 use crate::typescript::rules::support::code_path::segments::{Graph, SegmentId};
@@ -163,7 +164,7 @@ pub fn check(context: &mut Context) {
     let reports = std::mem::take(&mut rule.reports);
     for Report { node, var, whole } in reports {
         let plain = node.is("AssignmentExpression") && node.text("operator").as_deref() == Some("=");
-        if plain && !filter::reads_written_location(node, &references) {
+        if plain && (!filter::reads_written_location(node, &references) || restores::restores_saved_value(node, &references)) {
             continue;
         }
         let name = references.name(var);

@@ -64,7 +64,7 @@ fn wild(kind: &Type) -> bool {
 }
 
 /// Holds a class the engine could not name.
-fn unknown(kind: &Type) -> bool {
+pub(super) fn unknown(kind: &Type) -> bool {
     match kind {
         Type::Class(name, arguments) => name == "?" || name.contains('&') || arguments.iter().any(unknown),
         Type::Array(element) => unknown(element),
@@ -73,7 +73,7 @@ fn unknown(kind: &Type) -> bool {
 }
 
 /// Holds an inner class of a generic class, `Outer<T>.Inner`, whose outer type arguments the engine does not keep.
-fn generic_outer(lint: &Lint, kind: &Type) -> bool {
+pub(super) fn generic_outer(lint: &Lint, kind: &Type) -> bool {
     match kind {
         Type::Class(name, arguments) => {
             let mut current = name.as_str();

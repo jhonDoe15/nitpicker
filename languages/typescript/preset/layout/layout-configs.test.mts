@@ -48,6 +48,7 @@ describe('resolveLayout', () => {
     expect(customLayout.testGlobs).toEqual([
       'spec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
       'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
     ]);
     expect(customLayout.graphRoots).toEqual(['lib', 'spec']);
     expect(customLayout.graphIncludeOnly).toBe('^(lib|spec)(?:/|$)');
