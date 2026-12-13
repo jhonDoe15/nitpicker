@@ -26,7 +26,7 @@ function argumentHolding(node: Node): Node | undefined {
   const chain = [node, ...ancestorsOf(node)];
   return chain.find((candidate) => {
     const call = callTaking(candidate);
-    return call !== undefined && isMemberRead(candidate);
+    return call?.arguments[0] === candidate && isMemberRead(candidate);
   });
 }
 
