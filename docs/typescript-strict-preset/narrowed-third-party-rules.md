@@ -63,3 +63,7 @@ difference from that tool. The report filters live in
   `@storybook/*` dependency, or the `.storybook` folder, is looked for in the package and in every
   folder above it up to the repository root. Before, only the analyzed package was checked, so the
   documented exemption did not apply in a workspace package.
+- `@typescript-eslint/prefer-promise-reject-errors` (#3892) runs with `allowThrowingAny` and
+  `allowThrowingUnknown`, so `reject(error)` with a caught or emitted reason of type `unknown` or
+  `any` is not reported; a string, a template or a value known not to be an `Error` still is.
+  typescript-eslint reports `unknown` and `any` by default.
