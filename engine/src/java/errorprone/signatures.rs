@@ -80,7 +80,7 @@ fn uses(context: &Context, node: Node, found: &mut Vec<(usize, String)>) {
 pub fn exposed_private_type(context: &Context, node: Node) {
     let field = matches!(node.kind(), "field_declaration" | "constant_declaration");
     let class = TYPE_DECLARATIONS.contains(&node.kind());
-    if !(field || class || is_method(node)) || has_modifier(node, "private") || injected(context, node) {
+    if !(field || class || is_method(node)) || has_modifier(node, "private") || super::naming::enum_constructor(node) || injected(context, node) {
         return;
     }
     let scope = context.resolver.scope;

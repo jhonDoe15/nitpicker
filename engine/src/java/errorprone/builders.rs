@@ -102,7 +102,15 @@ fn rewritable(context: &Context, declarator: Node) -> bool {
     let Some(scope) = ancestor(declarator, &["method_declaration", "constructor_declaration", "lambda_expression", "static_initializer", "class_body"]) else { return false };
     let mut ok = true;
     walk(scope, |node| {
-        if !ok || node.kind() != "identifier" || context.text(node) != text || node.id() == name.id() || !super::values::value_name(node) {
+        if !ok || node.kind() != "identifier" || context.text(node) != text || node.id() == name.id() {
+            return;
+        }
+        let bound = parent(node).is_some_and(|holder| holder.kind() == "method_reference" && holder.named_child(0) == Some(node));
+        if bound && context.resolver.is_variable(node, text) {
+            ok = false;
+            return;
+        }
+        if !super::values::value_name(node) {
             return;
         }
         if !context.resolver.is_variable(node, text) {

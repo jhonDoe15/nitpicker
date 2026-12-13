@@ -143,6 +143,11 @@ fn renamed_class(name: &str) -> String {
     Case::LowerCamel.to(Case::UpperCamel, &name.replace('_', ""))
 }
 
+/// An enum's constructor, which javac makes private whether or not `private` is written.
+pub fn enum_constructor(node: Node) -> bool {
+    node.kind() == "constructor_declaration" && parent(node).is_some_and(|holder| holder.kind() == "enum_body_declarations")
+}
+
 /// Private, or inside something private, an anonymous class or a class declared in a method.
 pub fn effectively_private(node: Node) -> bool {
     let mut current = Some(node);
@@ -151,7 +156,7 @@ pub fn effectively_private(node: Node) -> bool {
         let hidden = match at.kind() {
             "class_body" => holder.is_some_and(|holder| matches!(holder.kind(), "object_creation_expression" | "enum_constant")),
             kind if TYPES.contains(&kind) => has_modifier(at, "private") || holder.is_some_and(|holder| !holder.kind().ends_with("_body") && holder.kind() != "program" && holder.kind() != "enum_body_declarations"),
-            "method_declaration" | "constructor_declaration" | "field_declaration" => has_modifier(at, "private"),
+            "method_declaration" | "constructor_declaration" | "field_declaration" => has_modifier(at, "private") || enum_constructor(at),
             _ => false,
         };
         if hidden {

@@ -183,6 +183,10 @@ enum Shape {
     /// and whether it can stand for a function without a result, and for one with a result.
     /// The last flag: the body is known to give a primitive value, which PMD does not box in the first phase.
     Function(Vec<usize>, bool, bool, bool),
+    /// A call of a generic method whose result is a type variable no parameter mentions (`any()`), with the
+    /// variable's bound: its target decides the type, which is a reference type, so a primitive parameter takes it
+    /// only once boxing is allowed.
+    Free(Type),
     Unknown,
 }
 
@@ -870,8 +874,11 @@ impl<'a> Resolver<'a> {
     fn fits(&self, shape: &Shape, formal: &Type, strict: bool) -> bool {
         match (shape, formal) {
             (Shape::Unknown, _) => true,
+            (Shape::Free(_), Type::Primitive(_)) => !strict,
+            (Shape::Free(bound), _) => bound.name() == OBJECT || self.assignable(formal, bound, false) || self.assignable(bound, formal, false),
             (Shape::Typed(kind), _) => self.assignable(kind, formal, strict),
-            (Shape::Function(..), Type::Class(name, _)) if name == "?" || name == OBJECT || !self.index.has(name) => true,
+            (Shape::Function(..), Type::Class(name, _)) if name == OBJECT => false,
+            (Shape::Function(..), Type::Class(name, _)) if name == "?" || !self.index.has(name) => true,
             (Shape::Function(arity, plain, valued, primitive), Type::Class(name, _)) => self.index.functional_method(name).is_some_and(|(_, method)| {
                 // A result that is a type variable (`Callable<T>`) takes the boxed value in the first phase too, so `submit(this::count)`
                 // with an `int` result picks `submit(Callable<T>)`; only a concrete boxed result (`Supplier<Integer>`) waits.
@@ -883,14 +890,38 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// Whether code in this file can see `method`: a package-private one only from its package, a protected one also
+    /// from a subclass.
+    fn visible(&self, class: &ClassInfo, method: &Method) -> bool {
+        if class.package == self.scope.package {
+            return true;
+        }
+        if method.package_private {
+            return false;
+        }
+        method.flags & crate::java::types::model::flag::PROTECTED == 0
+            || self.scope.names.values().any(|own| self.index.is_subtype(own, &class.name))
+    }
+
     /// The three phases of overload resolution: without boxing, with boxing, with variable arity.
     fn applicable(&self, method: &Method, formals: &[Type], shapes: &[Shape], phase: u8) -> bool {
         if phase < 2 {
-            return shapes.len() == formals.len() && shapes.iter().zip(formals).all(|(shape, formal)| self.fits(shape, formal, phase == 0));
+            return shapes.len() == formals.len()
+                && shapes.iter().zip(formals).enumerate().all(|(position, (shape, formal))| self.fits_at(method, position, shape, formal, phase == 0));
         }
         let Some((Type::Array(element), fixed)) = formals.split_last().filter(|_| method.varargs) else { return false };
         shapes.len() >= fixed.len()
-            && shapes.iter().enumerate().all(|(position, shape)| self.fits(shape, fixed.get(position).unwrap_or(element), false))
+            && shapes.iter().enumerate().all(|(position, shape)| self.fits_at(method, position, shape, fixed.get(position).unwrap_or(element), false))
+    }
+
+    /// A lambda never fits a parameter declared `Object`, but does fit one declared as a type variable that erases to it.
+    fn fits_at(&self, method: &Method, position: usize, shape: &Shape, formal: &Type, strict: bool) -> bool {
+        let variable = matches!(shape, Shape::Function(..))
+            && formal.name() == OBJECT
+            && method.generic_parameters.get(position.min(method.generic_parameters.len().saturating_sub(1))).is_some_and(|generic| {
+                matches!(generic, Type::Variable(_)) || matches!(generic, Type::Array(inner) if matches!(**inner, Type::Variable(_)))
+            });
+        variable || self.fits(shape, formal, strict)
     }
 
     pub fn assignable(&self, from: &Type, to: &Type, strict: bool) -> bool {
@@ -1000,15 +1031,22 @@ impl<'a> Resolver<'a> {
         let mut loose = Vec::new();
         for (argument, shape) in call_arguments(call).into_iter().zip(shapes) {
             let argument = unwrap(argument);
-            let free = matches!(shape, Shape::Typed(_))
+            let free = if matches!(shape, Shape::Typed(_))
                 && argument.kind() == "method_invocation"
                 && argument.child_by_field_name("type_arguments").is_none()
-                && self.resolve_call(argument).is_some_and(|inner| match &inner.method.generic_returns {
-                    Type::Variable(name) => inner.method.type_parameters.contains(name) && !inner.method.generic_parameters.iter().any(|kind| mentions(kind, name)),
-                    _ => false,
-                });
-            changed |= free;
-            loose.push(if free { Shape::Unknown } else { shape.clone() });
+            {
+                self.resolve_call(argument).and_then(|inner| match &inner.method.generic_returns {
+                    Type::Variable(name) if !inner.method.generic_parameters.iter().any(|kind| mentions(kind, name)) => {
+                        let at = inner.method.type_parameters.iter().position(|known| known == name)?;
+                        Some(inner.method.type_bounds.get(at).cloned().unwrap_or(Type::class(OBJECT)))
+                    }
+                    _ => None,
+                })
+            } else {
+                None
+            };
+            changed |= free.is_some();
+            loose.push(free.map_or_else(|| shape.clone(), Shape::Free));
         }
         changed.then_some(loose)
     }
@@ -1245,7 +1283,7 @@ impl<'a> Resolver<'a> {
             return None;
         }
         let visible: Vec<(&ClassInfo, &Method)> =
-            candidates.iter().filter(|(class, method)| !method.package_private || class.package == self.scope.package).copied().collect();
+            candidates.iter().filter(|(class, method)| self.visible(class, method)).copied().collect();
         for phase in 0..3 {
             let mut kept: Vec<(&ClassInfo, &Method)> = Vec::new();
             for (class, method) in visible.iter().copied() {
@@ -1337,7 +1375,7 @@ impl<'a> Resolver<'a> {
     fn select(&self, owner: Type, candidates: &[(&ClassInfo, &Method)], shapes: &[Shape]) -> Option<Call> {
         let visible: Vec<(&ClassInfo, &Method)> = candidates
             .iter()
-            .filter(|(class, method)| !method.package_private || class.package == self.scope.package)
+            .filter(|(class, method)| self.visible(class, method))
             .copied()
             .collect();
         let candidates = visible.as_slice();
