@@ -1,6 +1,15 @@
 import type TypeScript from 'typescript';
 import { typescriptApi } from '../../typed/typescript-program.mts';
-import { ancestorsOf, callTaking, calleeName, isFunctionNode, unwrapped } from './report-nodes.mts';
+import {
+  type Report,
+  ancestorsOf,
+  callTaking,
+  calleeName,
+  commentTexts,
+  enclosingCall,
+  isFunctionNode,
+  unwrapped,
+} from './report-nodes.mts';
 
 type Node = TypeScript.Node;
 
@@ -59,4 +68,19 @@ function isModuleFactory(node: Node): boolean {
 
 export function isRequireInModuleFactory(node: Node): boolean {
   return ancestorsOf(node).some(isModuleFactory);
+}
+
+const EXPECTED_ERROR = /^\/[/*]+\s*@ts-expect-error\b/u;
+
+function testCallbackOf(call: TypeScript.CallExpression): Node | undefined {
+  return [...call.arguments].reverse().find(isFunctionNode);
+}
+
+export function assertsByExpectedError(report: Report): boolean {
+  const call = enclosingCall(report.node);
+  const callback = call === undefined ? undefined : testCallbackOf(call);
+  return (
+    callback !== undefined &&
+    commentTexts(report.sourceFile, callback).some((comment) => EXPECTED_ERROR.test(comment))
+  );
 }

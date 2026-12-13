@@ -16,3 +16,7 @@ difference from that tool. The report filters live in
   `jest.mock`, `jest.doMock`, `jest.unstable_mockModule`, `vi.mock` or `vi.doMock`, or inside the
   callback of `jest.isolateModules`, is not reported. A factory cannot use the file's imports, so
   `require` is the only way to load a module there. typescript-eslint has no such exception.
+- `expect-expect` of every test runner (#3893): a test whose callback holds a `// @ts-expect-error`
+  comment is not reported as having no assertions, because the type check fails the run when the
+  expected error is missing. `expectTypeOf` and `assertType` already count as assertions. The
+  runner plugins ignore comments.

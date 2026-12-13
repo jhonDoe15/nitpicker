@@ -2,7 +2,11 @@ import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';
 import { type Report, reportOf } from './report-nodes.mts';
-import { isInspectedMethod, isRequireInModuleFactory } from './test-calls.mts';
+import {
+  assertsByExpectedError,
+  isInspectedMethod,
+  isRequireInModuleFactory,
+} from './test-calls.mts';
 
 export type ReportFilter = {
   readonly rules: (ruleId: string) => boolean;
@@ -27,6 +31,10 @@ const FILTERS: readonly ReportFilter[] = [
   {
     rules: ruleIs('@typescript-eslint/no-require-imports'),
     isFalsePositive: (report) => isRequireInModuleFactory(report.node),
+  },
+  {
+    rules: runnerRule('expect-expect'),
+    isFalsePositive: assertsByExpectedError,
   },
 ];
 

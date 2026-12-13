@@ -74,3 +74,28 @@ describe('x', () => { require('./inside'); });
     expect(keptNeedles('src/client.test.ts', source, RULE, reports)).toHaveLength(3);
   });
 });
+
+describe('expect-expect with expected type errors', () => {
+  it('drops a test whose callback asserts with @ts-expect-error', () => {
+    const source = `it('rejects unknown ids', () => {
+  const id = ref<string>('a');
+  // @ts-expect-error unknown field
+  id.nonexistent;
+});
+`;
+    expect(
+      keptNeedles('src/ref.test.ts', source, 'vitest/expect-expect', [{ needle: 'it' }]),
+    ).toStrictEqual([]);
+  });
+
+  it('keeps a test without assertions or with the text only in a string', () => {
+    const source = `it('does nothing', () => {
+  const text = '// @ts-expect-error not a comment';
+  run(text);
+});
+test('later', () => { run(); }); // @ts-expect-error after the callback
+`;
+    const reports = [{ needle: 'it' }, { needle: 'test' }];
+    expect(keptNeedles('src/ref.test.ts', source, 'jest/expect-expect', reports)).toHaveLength(2);
+  });
+});
