@@ -66,7 +66,9 @@ const FILTERS: readonly ReportFilter[] = [
   {
     rules: ruleIs('@typescript-eslint/ban-ts-comment'),
     isFalsePositive: (report, isTestFile) =>
-      report.text.includes('ts-expect-error') && isDescribedTypeTestDirective(report, isTestFile),
+      report.text.includes('ts-expect-error') &&
+      !report.text.includes('must match') &&
+      isDescribedTypeTestDirective(report, isTestFile),
   },
   {
     rules: ruleIs('@typescript-eslint/no-deprecated'),
