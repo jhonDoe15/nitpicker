@@ -741,6 +741,15 @@
   2
  ],
  [
+  "src/forwarding/type_named.ts",
+  "nitpicker/no-forwarding-wrapper",
+  32,
+  14,
+  "`viaMerged` only forwards its parameters to `lookupLocal` and has the same parameter and return types. Delete it and export `lookupLocal` in its place with `export { lookupLocal as viaMerged }`, or call `lookupLocal` directly.",
+  32,
+  63
+ ],
+ [
   "src/edges/globals.ts",
   "nitpicker/no-forwarding-method-alias",
   18,
