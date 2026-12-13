@@ -1,3 +1,4 @@
+use super::failure_signals::{is_boolean_failure_return, records_failure_state};
 use super::shapes::{in_catch_scope, last_name, log_level, property_name, unwrap};
 use crate::typescript::rules::support::view::{Node, Value};
 use regex::Regex;
@@ -86,8 +87,8 @@ pub fn handles_in_body(handler: Node) -> bool {
     let declared = declared_names(handler);
     scoped.into_iter().any(|node| match node.kind() {
         "ThrowStatement" => true,
-        "ReturnStatement" => is_failure_return(node),
-        "CallExpression" => is_error_response(node) || passes_new_error(node),
+        "ReturnStatement" => is_failure_return(node) || is_boolean_failure_return(node),
+        "CallExpression" => is_error_response(node) || passes_new_error(node) || records_failure_state(node),
         "AssignmentExpression" | "UpdateExpression" => records_outside(node, &declared),
         _ => false,
     })

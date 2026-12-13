@@ -138,6 +138,9 @@ public final class ErrorProneReport {
     }
     namesIn(checks, "enable").forEach(check -> flags.add("-Xep:" + check + ":WARN"));
     namesIn(checks, "disable").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
+    if (test) {
+      namesIn(checks, "testOff").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
+    }
     if (lombokUnsuppressed) {
       namesIn(checks, "lombokUnsuppressedOff").forEach(check -> flags.add("-Xep:" + check + ":OFF"));
     }

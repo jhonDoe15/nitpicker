@@ -1,6 +1,6 @@
 //! Project-wide type index: classes from the JDK, jars and class folders, and from the parsed sources.
 use super::classfile;
-use super::model::{ClassInfo, Field, Method, OBJECT, Type};
+use super::model::{ClassInfo, Field, Method, OBJECT, Type, flag};
 use super::wildcard_names::{ClassFileNames, WildcardNames};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -839,7 +839,7 @@ impl TypeIndex {
     }
 
     /// Whether a known class below `class`, from the run's sources or already read from the class path, declares
-    /// an instance method of that name and parameter count.
+    /// an instance method of that name and parameter count. A record declares `equals`, `hashCode` and `toString`.
     pub fn overridden_in_sources(&self, class: &str, name: &str, parameters: usize) -> bool {
         if !self.settled {
             let found = self.declaring_in_sources();
@@ -858,6 +858,12 @@ impl TypeIndex {
         for slot in self.classes.values() {
             let Slot::Ready(class) = slot else { continue };
             let mut seen = HashSet::new();
+            if class.flags & flag::RECORD != 0 {
+                for implicit in [("equals", 1), ("hashCode", 0), ("toString", 0)] {
+                    seen.insert(implicit);
+                    found.entry((implicit.0.to_string(), implicit.1)).or_default().push(class.name.clone());
+                }
+            }
             for method in class.methods.iter().filter(|method| !method.is_static) {
                 if seen.insert((method.name.as_str(), method.parameters.len())) {
                     found.entry((method.name.clone(), method.parameters.len())).or_default().push(class.name.clone());

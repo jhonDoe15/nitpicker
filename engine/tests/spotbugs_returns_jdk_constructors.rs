@@ -11,7 +11,7 @@ fn dropped_null_cipher_and_its_subclasses_are_reported() {
     let java = "import javax.crypto.NullCipher;\n\npublic class C {\n  void a() { new NullCipher(); }\n  static class N extends NullCipher {}\n  void b() { new N(); new NullCipher() {}; }\n}\n";
     std::fs::write(dir.join("C.java"), java).expect("write java");
     let out = dir.join("out.json");
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_dir_all(&dir);
