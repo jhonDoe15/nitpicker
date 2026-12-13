@@ -1,0 +1,149 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import type TypeScript from 'typescript';
+import type { Environment } from '../../../../../../shared/processes/environment.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { readLayout } from '../../../../preset/head-policy.mts';
+import { runTypedChecks } from '../../../typed-engine/typed-checks.mts';
+import { parentOf, typescriptApi } from '../../../typed/typescript-program.mts';
+import { validatedProjectFile } from '../../paths.mts';
+import { scriptKind } from '../../syntax.mts';
+import { isFieldRecord } from '../../typed/engine.mts';
+import { type Report, ancestorsOf, reportOf } from '../report-nodes.mts';
+
+type Node = TypeScript.Node;
+
+export type TypeQuestion = {
+  readonly file: string;
+  readonly start: number;
+  readonly end: number;
+  readonly ask: 'promise-context';
+  readonly member?: string;
+};
+
+type Asked = { readonly result: number; readonly message: number; readonly question: TypeQuestion };
+
+const ts = typescriptApi();
+const CHECK = 'report-types';
+const REQUIRE_AWAIT = '@typescript-eslint/require-await';
+
+type Asking = { readonly node: Node; readonly member?: string };
+
+function contextualFunction(node: Node): Asking | undefined {
+  const found = [node, ...ancestorsOf(node)].find((candidate) => ts.isFunctionLike(candidate));
+  if (found === undefined) {
+    return undefined;
+  }
+  if (ts.isArrowFunction(found) || ts.isFunctionExpression(found)) {
+    return { node: found };
+  }
+  const holder = parentOf(found);
+  return ts.isMethodDeclaration(found) &&
+    ts.isIdentifier(found.name) &&
+    holder !== undefined &&
+    ts.isObjectLiteralExpression(holder)
+    ? { node: holder, member: found.name.text }
+    : undefined;
+}
+
+export function typeQuestion(report: Report): TypeQuestion | undefined {
+  const asking = report.ruleId === REQUIRE_AWAIT ? contextualFunction(report.node) : undefined;
+  if (asking === undefined) {
+    return undefined;
+  }
+  return {
+    file: report.absolutePath,
+    start: asking.node.getStart(report.sourceFile),
+    end: asking.node.end,
+    ask: 'promise-context',
+    ...(asking.member === undefined ? {} : { member: asking.member }),
+  };
+}
+
+function isAsked(message: unknown): boolean {
+  return fieldOf(message, 'ruleId') === REQUIRE_AWAIT;
+}
+
+function questionsOf(results: readonly unknown[], projectRoot: string): Asked[] {
+  return results.flatMap((result, resultIndex) => {
+    const messages = fieldOf(result, 'messages');
+    const filePath = fieldOf(result, 'filePath');
+    if (!Array.isArray(messages) || typeof filePath !== 'string' || !messages.some(isAsked)) {
+      return [];
+    }
+    const file = validatedProjectFile(projectRoot, filePath);
+    const text = readFileSync(file.canonicalPath, 'utf8');
+    const sourceFile = ts.createSourceFile(
+      file.relativePath,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+      scriptKind(file.relativePath),
+    );
+    return messages.flatMap((message: unknown, messageIndex) => {
+      const report =
+        isFieldRecord(message) && isAsked(message)
+          ? reportOf(message, sourceFile, file)
+          : undefined;
+      const question = report === undefined ? undefined : typeQuestion(report);
+      return question === undefined
+        ? []
+        : [{ result: resultIndex, message: messageIndex, question }];
+    });
+  });
+}
+
+function projectConfig(projectRoot: string): string | undefined {
+  const config = path.join(projectRoot, readLayout().typescriptProject ?? 'tsconfig.json');
+  return existsSync(config) && statSync(config).isFile() ? config : undefined;
+}
+
+function droppedReports(
+  asked: readonly Asked[],
+  projectRoot: string,
+  environment: Environment,
+): Set<string> {
+  const project = projectConfig(projectRoot);
+  if (asked.length === 0 || project === undefined) {
+    return new Set();
+  }
+  const outcome = runTypedChecks({
+    project,
+    checks: [CHECK],
+    inputs: { [CHECK]: { questions: asked.map(({ question }) => question) } },
+    environment,
+  });
+  const answers = fieldOf(fieldOf(outcome.checks, CHECK), 'answers');
+  if (!Array.isArray(answers)) {
+    return new Set();
+  }
+  return new Set(
+    asked
+      .filter((_, index) => answers[index] === true)
+      .map(({ result, message }) => `${String(result)}:${String(message)}`),
+  );
+}
+
+export function withoutTypedFalsePositives(
+  value: unknown,
+  { projectRoot, environment }: { readonly projectRoot: string; readonly environment: Environment },
+): unknown {
+  if (!Array.isArray(value)) {
+    return value;
+  }
+  const dropped = droppedReports(questionsOf(value, projectRoot), projectRoot, environment);
+  if (dropped.size === 0) {
+    return value;
+  }
+  return value.map((result: unknown, resultIndex) => {
+    const messages = fieldOf(result, 'messages');
+    return isFieldRecord(result) && Array.isArray(messages)
+      ? {
+          ...result,
+          messages: messages.filter(
+            (_, messageIndex) => !dropped.has(`${String(resultIndex)}:${String(messageIndex)}`),
+          ),
+        }
+      : result;
+  });
+}

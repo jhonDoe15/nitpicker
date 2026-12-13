@@ -378,6 +378,7 @@ regexp/prefer-predefined-assertion	eslint/regexp/prefer-predefined-assertion	Pre
 regexp/simplify-set-operations	eslint/regexp/simplify-set-operations	Require simplify set operations.
 release-listeners-on-close	eslint/nitpicker/release-listeners-on-close	Require a close function to release the listeners and timers a long-lived scope registers.
 report-module-load-effects	eslint/nitpicker/report-module-load-effects	Report statements that execute observable work while a module is imported.
+report-types	own	Type questions about single lint reports of rules that cannot see types: whether an async function sits where a Promise-returning function is expected (needs the compiler's types).
 require-abort-signal-forwarding	eslint/nitpicker/require-abort-signal-forwarding	Report an awaited call that is not given the AbortSignal in scope, and an endless loop that never reads it.
 require-atomic-updates	eslint/nitpicker/require-atomic-updates	Disallow assignments that can lead to race conditions due to usage of `await` or `yield`.
 require-client-timeout	eslint/nitpicker/require-client-timeout	Require a timeout on database and AWS SDK clients.
