@@ -110,6 +110,15 @@ Licensed under the MIT License; a copy is in engine/licenses/ts-api-utils-MIT.tx
   engine/src/typescript/rules/typed/immutability/readonly.rs ports ts-api-utils 2.5.0's isPropertyReadonlyInType
   and the checks it uses, rewritten in Rust over the TypeScript compiler's answers.
 
+eslint-plugin-react-hooks (https://github.com/facebook/react/tree/main/packages/eslint-plugin-react-hooks)
+Copyright (c) Meta Platforms, Inc. and affiliates.
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-react-hooks-MIT.txt.
+
+  The rules in engine/src/typescript/rules/react_hooks/ are ports of the eslint-plugin-react-hooks 7.1.1 rules
+  rules-of-hooks and exhaustive-deps with their default options, and their messages and suggestions are those of
+  the plugin. The plugin's bundled copy of ESLint's code path analysis is followed by walk_bundled in
+  engine/src/typescript/rules/support/code_path/.
+
 eslint-react (https://github.com/Rel1cx/eslint-react): eslint-plugin-react-x, eslint-plugin-react-dom and the
 @eslint-react packages
 Copyright (c) 2023 Rel1cx and Other Contributors

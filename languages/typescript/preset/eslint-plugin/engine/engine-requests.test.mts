@@ -57,18 +57,20 @@ describe('requests for plugin rules on the engine', () => {
       ([, name]) => name ?? '',
     );
     const plainSource = [
-      'dom.rs',
-      'index_key.rs',
-      'missing_key/mod.rs',
-      'render/immutability/mod.rs',
-      'render/purity.rs',
-      'render/refs/mod.rs',
-      'render/per_render/set_state.rs',
-      'render/per_render/static_components.rs',
+      'react_x/dom.rs',
+      'react_x/index_key.rs',
+      'react_x/missing_key/mod.rs',
+      'react_x/render/immutability/mod.rs',
+      'react_x/render/purity.rs',
+      'react_x/render/refs/mod.rs',
+      'react_x/render/per_render/set_state.rs',
+      'react_x/render/per_render/static_components.rs',
+      'react_hooks/rules_of_hooks/mod.rs',
+      'react_hooks/exhaustive_deps/mod.rs',
     ]
-      .map((file) => readFileSync(new URL(`react_x/${file}`, rules), 'utf8'))
+      .map((file) => readFileSync(new URL(file, rules), 'utf8'))
       .join('\n');
-    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom)\/[^"]+)"/gu)].map(
+    const plainRules = [...plainSource.matchAll(/: &str = "(react-(?:x|dom|hooks)\/[^"]+)"/gu)].map(
       ([, name]) => name ?? '',
     );
 

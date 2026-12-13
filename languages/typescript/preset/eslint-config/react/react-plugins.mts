@@ -1,7 +1,6 @@
 import type { TSESLint } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import accessibility from 'eslint-plugin-jsx-a11y-x';
-import hooks from 'eslint-plugin-react-hooks';
 import reactDom from 'eslint-plugin-react-dom';
 import reactWebApi from 'eslint-plugin-react-web-api';
 import reactX from 'eslint-plugin-react-x';
@@ -22,6 +21,7 @@ import { untilReactUpgrade } from './rules/upgrade/until-upgrade.mts';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 import { ruleNamed, withHint, withoutFixes } from '../typed/rule-views.mts';
 import { createdByCallOnly } from './rules/static-components.mts';
+import { hooksRule } from './rules/hooks-engine.mts';
 import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
@@ -95,9 +95,9 @@ function versionGated(prefix: string, rules: RuleTable): RuleTable {
 export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }>> = {
   'react-hooks': {
     rules: {
-      'rules-of-hooks': ruleNamed(hooks.rules, 'rules-of-hooks'),
+      'rules-of-hooks': hooksRule('rules-of-hooks'),
       'exhaustive-deps': withHint(
-        ruleNamed(hooks.rules, 'exhaustive-deps'),
+        hooksRule('exhaustive-deps'),
         ' An exception fits only when a dependency is deliberately left out.',
       ),
     },

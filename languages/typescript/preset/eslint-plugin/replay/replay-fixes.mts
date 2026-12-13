@@ -57,11 +57,11 @@ export function offerOf({ fix, suggest }: Offered): Offer {
     ...(suggest.length === 0
       ? {}
       : {
-          suggest: suggest.map(({ messageId, edit, data }) => ({
-            messageId,
-            ...(data === undefined ? {} : { data }),
-            fix: replacing(edit),
-          })),
+          suggest: suggest.map(({ messageId, edit, data }) =>
+            messageId === '' && typeof data?.['desc'] === 'string'
+              ? { desc: data['desc'], fix: replacing(edit) }
+              : { messageId, ...(data === undefined ? {} : { data }), fix: replacing(edit) },
+          ),
         }),
   };
 }
