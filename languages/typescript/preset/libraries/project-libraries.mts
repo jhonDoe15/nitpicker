@@ -136,5 +136,8 @@ export function loggerShapes(libraries: Pick<ProjectLibraries, 'logger'> | undef
   const shapes = (libraries?.logger ?? [])
     .map((id) => LOGGER_LIBRARIES.find((library) => library.id === id)?.shape)
     .filter((shape) => shape !== undefined);
-  return shapes.length === 0 ? ['err-field'] : [...new Set(shapes)];
+  if (shapes.length > 0) {
+    return [...new Set(shapes)];
+  }
+  return libraries === undefined ? ['err-field'] : ['err-field', 'caught-value'];
 }

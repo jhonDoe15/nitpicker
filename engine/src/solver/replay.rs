@@ -29,6 +29,8 @@ fn term_of(json: &Value) -> Term {
     let mut term = Term::new(kind_of(json["kind"].as_str().unwrap_or("opaque")), json["value"].as_str(), children);
     term.integer = json["integer"] == Value::Bool(true);
     term.model = json["model"].as_str().map(model_of);
+    term.bits = json["bits"].as_u64().and_then(|bits| u32::try_from(bits).ok());
+    term.signed = json["signed"] == Value::Bool(true);
     term
 }
 
@@ -43,10 +45,6 @@ fn corpus_files() -> Vec<PathBuf> {
     files
 }
 
-fn uses_fixed_widths(json: &Value) -> bool {
-    json.get("bits").is_some() || json["children"].as_array().is_some_and(|children| children.iter().any(uses_fixed_widths))
-}
-
 #[test]
 fn recorded_questions_get_the_recorded_verdicts() {
     let mut differences = Vec::new();
@@ -56,12 +54,12 @@ fn recorded_questions_get_the_recorded_verdicts() {
         for (number, line) in text.lines().enumerate() {
             let row: Value = serde_json::from_str(line).expect("corpus line parses");
             let expected = row.get("z3").or_else(|| row.get("result")).and_then(Value::as_str).unwrap_or("open");
-            let fixed_widths = uses_fixed_widths(&row["query"]) || row["conditions"].as_array().is_some_and(|all| all.iter().any(uses_fixed_widths));
-            if row["explain"] == Value::Bool(true) || fixed_widths {
+            if row["explain"] == Value::Bool(true) {
                 continue;
             }
             let conditions: Vec<Term> = row["conditions"].as_array().map(|all| all.iter().map(term_of).collect()).unwrap_or_default();
-            let options = Options { same_calls: row["options"]["sameCalls"] == Value::Bool(true), integers: row["options"]["integers"] == Value::Bool(true) };
+            let flag = |name: &str| row["options"][name] == Value::Bool(true);
+            let options = Options { same_calls: flag("sameCalls"), integers: flag("integers"), non_zero_divisors: flag("nonZeroDivisors") };
             let verdict = decide(&conditions, &term_of(&row["query"]), options).name();
             *tally.entry(format!("{expected} -> {verdict}")).or_default() += 1;
             let query = term_of(&row["query"]);

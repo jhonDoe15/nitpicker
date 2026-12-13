@@ -12,7 +12,7 @@ fn spotbugs_switch_findings(source: &str, name: &str) -> Vec<(String, u64, Strin
     let out = dir.join("report.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");

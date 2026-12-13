@@ -13,7 +13,7 @@ fn run_spotbugs(name: &str, source: &str) -> BTreeSet<Row> {
     let out = dir.with_extension("json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).args(["--format", "legacy"])
         .arg(&dir)
-        .args(["--rules", "_SpotBugs", "--out"])
+        .args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"])
         .arg(&out)
         .status()
         .expect("engine runs");

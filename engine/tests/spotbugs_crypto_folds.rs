@@ -10,7 +10,7 @@ use std::process::Command;
 fn crypto_patterns_fold_known_strings() {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spotbugs-crypto-folds");
     let out = std::env::temp_dir().join(format!("nitpicker-engine-crypto-folds-{}.json", std::process::id()));
-    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&case).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&case).args(["--rules", "_SpotBugs", "--spotbugs-exact", "--out"]).arg(&out).status().expect("engine runs");
     assert!(status.success());
     let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);

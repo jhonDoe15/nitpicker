@@ -26,6 +26,7 @@ const PAGES: Record<string, string> = {
   checkstyle: 'java-checkstyle',
   spotbugs: 'java-spotbugs',
 };
+const SECOND_HALF: Record<string, string> = { spotbugs: 'java-spotbugs-m-z' };
 const PMD_WHY = [
   "PMD's errorprone, bestpractices, performance and multithreading categories, a broad-catch rule",
   'and the boolean simplification rules run on main and test sources. Each rule names one allowed',
@@ -187,7 +188,7 @@ function entryOf(
   return ruleEntry({
     tool,
     rule,
-    page: PAGES[tool],
+    page: tool in SECOND_HALF && rule >= 'M' ? SECOND_HALF[tool] : PAGES[tool],
     analyzers: JVM_ANALYZERS,
     builds: JVM_BUILDS,
     ...describe(rule, fields),
