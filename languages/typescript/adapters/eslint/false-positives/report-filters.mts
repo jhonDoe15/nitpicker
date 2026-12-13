@@ -5,6 +5,7 @@ import { type Report, type ReportedFile, reportOf } from './report-nodes.mts';
 import { isExpectInAliasedTest } from './test-blocks.mts';
 import { isTemplateLanguageText } from './strings.mts';
 import { isRandomOutsideSecrets } from './random-values.mts';
+import { isDescribedTypeTestDirective } from './type-tests.mts';
 import {
   assertsByExpectedError,
   isDescribeWithOptions,
@@ -57,6 +58,11 @@ const FILTERS: readonly ReportFilter[] = [
     rules: ruleIs('no-restricted-properties'),
     isFalsePositive: (report) =>
       report.text.includes('Math.random() is predictable') && isRandomOutsideSecrets(report),
+  },
+  {
+    rules: ruleIs('@typescript-eslint/ban-ts-comment'),
+    isFalsePositive: (report, isTestFile) =>
+      report.text.includes('ts-expect-error') && isDescribedTypeTestDirective(report, isTestFile),
   },
 ];
 

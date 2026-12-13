@@ -41,3 +41,9 @@ difference from that tool. The report filters live in
   Retry jitter, sampling (`Math.random() < 0.05`), picking an array element and display values are
   not reported. ESLint's `no-restricted-properties` bans the property wherever it is used. The
   `domain/` ban, which keeps all randomness out of domain code, is unchanged.
+- `@typescript-eslint/ban-ts-comment` (#3828): a `@ts-expect-error` with a description of at least
+  three characters is allowed in type test files, which are `*.test-d.*` and `*.spec-d.*` files and
+  test files without a runtime test call (`it`, `test`, `describe`, `suite`, `context`, `bench`).
+  There the directive is the assertion that a line must not compile. That is typescript-eslint's
+  default (`allow-with-description`); the preset bans it everywhere else, and `@ts-ignore` and
+  `@ts-nocheck` stay banned in every file.
