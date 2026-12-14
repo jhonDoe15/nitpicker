@@ -182,7 +182,10 @@ function parsedFacts(
 export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
   const owners = projectSourceFiles(projectRoot, options);
   const files = [...owners.keys()];
-  const fromEngine = engineJavaFiles(projectRoot, files.filter((file) => file.endsWith('.java')));
+  const fromEngine = engineJavaFiles(
+    projectRoot,
+    files.filter((file) => file.endsWith('.java')),
+  );
   return {
     ...parsedFacts(projectRoot, { ...options, owners }, fromEngine),
     nearDuplicateUnits: javaUnitFacts(projectRoot, files, fromEngine),
