@@ -8,7 +8,6 @@ import { withHookExemptions } from './hook-exemptions.mts';
 
 const upstream = ruleNamed(hooks.rules, 'rules-of-hooks');
 
-/** The upstream rule reporting each finding by position instead of by node, as a replayed report arrives. */
 const byLocation = withReportFilter(upstream, () => (descriptor) => {
   const loc = 'node' in descriptor ? descriptor.node.loc : descriptor.loc;
   return loc === null || loc === undefined || !('message' in descriptor)
@@ -39,6 +38,7 @@ function findings(rule: Rule.RuleModule, code: string, filename: string): string
 }
 
 const STORY = 'src/button.stories.tsx';
+const HOOK_REPORT = 'React Hook';
 const SOURCE = 'src/button.tsx';
 
 const exempt: [string, string, string][] = [
@@ -66,6 +66,16 @@ const exempt: [string, string, string][] = [
     'a hook returned by a story render function',
     STORY,
     'export const Story = { render: () => { return <A v={useX()} />; } };',
+  ],
+  [
+    'a hook in the condition of a story render function',
+    STORY,
+    'export const Story = { render: () => { if (useFlag()) { return <A />; } return <B />; } };',
+  ],
+  [
+    'a hook on the left of a fallback in a story render function',
+    STORY,
+    'export const Story = { render: () => <A v={useX() || 1} /> };',
   ],
   [
     'a hook behind a NODE_ENV guard',
@@ -99,6 +109,11 @@ const kept: [string, string, string][] = [
     'a conditional hook in a story render function',
     STORY,
     'export const Story = { render: (args: { flag: boolean }) => { if (args.flag) { useState(0); } return <A />; } };',
+  ],
+  [
+    'a hook in a try block of a story render function',
+    STORY,
+    'export const Story = { render: () => { try { useState(0); } catch { return null; } return <A />; } };',
   ],
   [
     'a hook in a top-level helper of a story file',
@@ -150,7 +165,8 @@ describe('react-hooks/rules-of-hooks exemptions', () => {
 
   it.each(kept)('keeps %s', (_name, filename, code) => {
     const reported = unfiltered(upstream, code, filename);
-    expect(reported.join('\n')).toContain('React Hook');
+    const starts = new Set(reported.map((message) => message.slice(0, HOOK_REPORT.length)));
+    expect(starts).toStrictEqual(new Set([HOOK_REPORT]));
     expect(findings(upstream, code, filename)).toStrictEqual(reported);
     expect(findings(byLocation, code, filename)).toStrictEqual(reported);
   });
@@ -172,6 +188,7 @@ describe('react-hooks/rules-of-hooks exemptions', () => {
   });
 
   it.each(exempt)('reports %s without the filter', (_name, filename, code) => {
-    expect(unfiltered(upstream, code, filename).join('\n')).toContain('React Hook');
+    const afterFilter = findings(upstream, code, filename);
+    expect(unfiltered(upstream, code, filename)).not.toStrictEqual(afterFilter);
   });
 });
