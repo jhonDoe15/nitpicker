@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineStart } from '../../../../shared/engine/engine-run.mts';
 import { ingestCheckstyle } from '../../ingest/formatting/checkstyle.mts';
+import { unformattedCheckstyle } from '../../adapters/tool-config/checkstyle/unformatted-checks.mts';
 import {
+  checkModules,
   nitpickerCheckstyleConfig,
   reportingCheckstyleConfig,
   withGuardChecks,
@@ -12,29 +14,62 @@ import {
 import {
   checkstyleEnginePlanOf,
   checkstyleOnEngine,
-  engineCoversConfig,
+  checkstyleShare,
 } from './checkstyle-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-checkstyle-engine-');
 
 const GOOGLE_CHECKS = [
   '<module name="Checker">',
+  '  <module name="FileTabCharacter"/>',
   '  <module name="TreeWalker">',
   '    <module name="GoogleNonConstantFieldName"/>',
   '    <module name="MethodName"><property name="format" value="^[a-z]$"/></module>',
   '    <module name="TodoComment"><property name="id" value="TodoFormat"/></module>',
+  '    <module name="WhitespaceAround"/>',
+  '    <module name="LeftCurly"/>',
+  '    <module name="LeftCurly"><property name="id" value="LeftCurlyNl"/></module>',
+  '    <module name="Indentation"><property name="basicOffset" value="2"/>' +
+    '<property name="braceAdjustment" value="2"/><property name="caseIndent" value="2"/>' +
+    '<property name="arrayInitIndent" value="2"/></module>',
   '  </module>',
   '</module>',
 ].join('\n');
 const PACKAGE = 'com.puppycrawl.tools.checkstyle.checks';
 const METHOD_NAME = `${PACKAGE}.naming.MethodNameCheck`;
 const MAGIC_NUMBER = `${PACKAGE}.coding.MagicNumberCheck`;
+const ALL = ['checkstyle-all.xml'];
+const LAYOUT = ['LeftCurly', 'LeftCurly', 'UnusedImports', 'WhitespaceAround'];
+const SPACED = ['FileTabCharacter', 'Indentation', ...LAYOUT];
+// The modules Checkstyle keeps for each indentation; tab-indented code drops Indentation and
+// FileTabCharacter altogether.
+const SPLITS: readonly (readonly [string, string | undefined, readonly string[]])[] = [
+  ['the bundled two spaces', undefined, SPACED],
+  ['four spaces', '4', SPACED],
+  ['tabs', 'tab', LAYOUT],
+];
 
 function covered(guards: readonly string[]): string {
   return withGuardChecks(
     reportingCheckstyleConfig(nitpickerCheckstyleConfig(GOOGLE_CHECKS), 'formatted'),
     guards,
   );
+}
+
+function unformatted(guards: readonly string[], indentation?: string): string {
+  return withGuardChecks(
+    reportingCheckstyleConfig(
+      unformattedCheckstyle(nitpickerCheckstyleConfig(GOOGLE_CHECKS), indentation),
+      'unformatted',
+    ),
+    guards,
+  );
+}
+
+function namesOf(config: string | undefined): string[] {
+  return checkModules(config ?? '')
+    .map((module) => /name="([^"]+)"/u.exec(module)?.[1] ?? '')
+    .toSorted();
 }
 
 function setup(guards: readonly string[], config = covered(guards)) {
@@ -55,6 +90,7 @@ function setup(guards: readonly string[], config = covered(guards)) {
       files: write('files.txt', sources.join('\n')),
       engineReport: path.join(root, 'checkstyle-engine.xml'),
       left: path.join(root, 'left.txt'),
+      leftConfig: path.join(root, 'checkstyle-left.xml'),
       version: '13.5.0',
     }),
     environment: { NITPICKER_ENGINE: binary },
@@ -76,12 +112,37 @@ function engineWriting(findings: readonly object[], syntaxErrorFiles: readonly s
   return { calls, lists, run };
 }
 
-describe('engineCoversConfig', () => {
-  it('covers the configuration a Java run writes for main and test sources', () => {
-    const all = ['checkstyle-all.xml'];
-    const main = [...all, 'checkstyle-main.xml'];
-    expect(engineCoversConfig(covered(all), GOOGLE_CHECKS, all)).toBe(true);
-    expect(engineCoversConfig(covered(main), GOOGLE_CHECKS, main)).toBe(true);
+describe('checkstyleShare', () => {
+  it('gives the engine the whole configuration a Java run writes for main and test sources', () => {
+    const main = [...ALL, 'checkstyle-main.xml'];
+    expect(checkstyleShare(covered(ALL), GOOGLE_CHECKS, ALL)).toEqual({
+      engine: covered(ALL),
+      checkstyle: undefined,
+    });
+    expect(checkstyleShare(covered(main), GOOGLE_CHECKS, main)?.checkstyle).toBeUndefined();
+  });
+
+  for (const [label, indentation, left] of SPLITS) {
+    it(`splits a javaStyle none configuration indented with ${label}: the engine takes the formatted checks`, () => {
+      const config = unformatted(ALL, indentation);
+      const share = checkstyleShare(config, GOOGLE_CHECKS, ALL);
+      expect(namesOf(share?.engine)).toEqual(namesOf(covered(ALL)));
+      expect(namesOf(share?.checkstyle)).toEqual(left.toSorted());
+      expect(namesOf(share?.engine).length + left.length).toBe(namesOf(config).length);
+      expect(share?.checkstyle).toContain('<module name="Checker">');
+      expect(share?.checkstyle).toContain('SuppressionXpathSingleFilter');
+    });
+  }
+
+  it('keeps the measured indentation in the configuration Checkstyle runs', () => {
+    expect(checkstyleShare(unformatted(ALL, '4'), GOOGLE_CHECKS, ALL)?.checkstyle).toContain(
+      '<property name="basicOffset" value="4"/>',
+    );
+  });
+
+  it('does not split a javaStyle none configuration a project changed', () => {
+    const changed = unformatted(ALL).replace('<module name="TreeWalker">', '$&<module name="X"/>');
+    expect(checkstyleShare(changed, GOOGLE_CHECKS, ALL)).toBeUndefined();
   });
 
   it('covers the configuration of a Spring Java Format project, which drops two Javadoc layout checks', () => {
@@ -95,14 +156,18 @@ describe('engineCoversConfig', () => {
       guards,
     );
     expect(spring).not.toContain('JavadocParagraph');
-    expect(engineCoversConfig(spring, google, guards)).toBe(true);
+    expect(checkstyleShare(spring, google, guards)).toEqual({
+      engine: spring,
+      checkstyle: undefined,
+    });
   });
 
   it('does not cover a configuration with any other module or property', () => {
     const guards = ['checkstyle-all.xml'];
     const changed = covered(guards).replace('<module name="TreeWalker">', '$&<module name="X"/>');
-    expect(engineCoversConfig(changed, GOOGLE_CHECKS, guards)).toBe(false);
-    expect(engineCoversConfig(covered(guards), GOOGLE_CHECKS, ['checkstyle-main.xml'])).toBe(false);
+    const main = ['checkstyle-main.xml'];
+    expect(checkstyleShare(changed, GOOGLE_CHECKS, guards)).toBeUndefined();
+    expect(checkstyleShare(covered(guards), GOOGLE_CHECKS, main)).toBeUndefined();
   });
 });
 
@@ -130,6 +195,7 @@ describe('checkstyleOnEngine', () => {
       ],
     ]);
     expect(readFileSync(plan.left, 'utf8')).toBe([b, c].join('\n'));
+    expect(existsSync(plan.leftConfig)).toBe(false);
     const xml = readFileSync(plan.engineReport, 'utf8');
     expect(ingestCheckstyle(xml, { root: path.dirname(a) }).findings).toEqual([
       {
@@ -250,5 +316,37 @@ describe('checkstyleOnEngine', () => {
     const missing = { ...plan, config: `${plan.config}.missing` };
     expect(checkstyleOnEngine(missing, environment, { run })).toBeUndefined();
     expect(calls).toEqual([]);
+  });
+
+  it('under javaStyle none reports the engine checks and leaves every file to Checkstyle with only the rest', () => {
+    const config = unformatted(ALL);
+    const { plan, environment, sources } = setup(ALL, config);
+    const [a = ''] = sources;
+    const { run } = engineWriting([
+      { file: a, rule: METHOD_NAME, line: 4, column: 3, message: 'm' },
+      { file: a, rule: `${PACKAGE}.indentation.IndentationCheck`, line: 2, message: 'indent' },
+    ]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual(sources);
+    expect(readFileSync(plan.left, 'utf8')).toBe(sources.join('\n'));
+    expect(readFileSync(plan.leftConfig, 'utf8')).toBe(
+      checkstyleShare(config, GOOGLE_CHECKS, ALL)?.checkstyle,
+    );
+    const xml = readFileSync(plan.engineReport, 'utf8');
+    const findings = ingestCheckstyle(xml, { root: path.dirname(a) }).findings;
+    expect(findings.map(({ rule }) => rule)).toEqual([METHOD_NAME]);
+  });
+
+  it('leaves a javaStyle none run to Checkstyle whole when the engine could not parse a file', () => {
+    const { plan, environment, sources } = setup(ALL, unformatted(ALL));
+    const [, b = ''] = sources;
+    const written: string[] = [];
+    const log = { write: (text: string) => written.push(text) };
+    const { run } = engineWriting([], [b]);
+    expect(checkstyleOnEngine(plan, environment, { run, log })).toBeUndefined();
+    expect(existsSync(plan.leftConfig)).toBe(false);
+    expect(existsSync(plan.engineReport)).toBe(false);
+    expect(written).toEqual([
+      `nitpicker: the engine did not run the Checkstyle checks, Checkstyle does: the engine could not parse ${b}\n`,
+    ]);
   });
 });
