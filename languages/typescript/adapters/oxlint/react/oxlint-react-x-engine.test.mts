@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { createProject, presetModule } from '../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedLines, writeStubEngine } from '../test-support/engine-stub.mts';
-
-const policy = [
-  `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
-  `import { resolveLayout } from ${presetModule('layout.mjs')};`,
-  'export default [',
-  "  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser } },",
-  '  ...(await reactScopeConfigFor(resolveLayout())),',
-  '];',
-].join('\n');
+import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
+import {
+  familyReport,
+  reactAppProject,
+  replayedOnce,
+  ruleIdsOf,
+} from './engine-replay/engine-replay.mts';
 
 const list = [
   'declare const items: string[];',
@@ -74,24 +69,17 @@ const legacy = [
   '}',
 ].join('\n');
 
-const root = createProject('nitpicker-oxlint-react-x-engine-', {
-  'policy.mjs': policy,
-  'package.json': JSON.stringify({ name: 'app', dependencies: { react: '19.0.0' } }),
-  'tsconfig.json': JSON.stringify({
-    compilerOptions: { types: [], lib: ['ES2022'], jsx: 'react-jsx' },
-  }),
-  'src/list.tsx': list,
-  'src/render.tsx': render,
-  'src/legacy.tsx': legacy,
+const compilerOptions = { types: [], lib: ['ES2022'], jsx: 'react-jsx' };
+
+const root = reactAppProject('nitpicker-oxlint-react-x-engine-', {
+  compilerOptions,
+  files: { 'src/list.tsx': list, 'src/render.tsx': render, 'src/legacy.tsx': legacy },
 });
 
-const before19 = createProject('nitpicker-oxlint-react-x-engine-18-', {
-  'policy.mjs': policy,
-  'package.json': JSON.stringify({ name: 'app', dependencies: { react: '18.3.1' } }),
-  'tsconfig.json': JSON.stringify({
-    compilerOptions: { types: [], lib: ['ES2022'], jsx: 'react-jsx' },
-  }),
-  'src/legacy.tsx': legacy,
+const before19 = reactAppProject('nitpicker-oxlint-react-x-engine-18-', {
+  react: '18.3.1',
+  compilerOptions,
+  files: { 'src/legacy.tsx': legacy },
 });
 
 const stub = writeStubEngine(root, [
@@ -101,42 +89,28 @@ const stub = writeStubEngine(root, [
 removedAfterAll(root);
 removedAfterAll(before19);
 
-function reported(engine: string, project = root): Promise<string[]> {
-  return reportedLines(
-    { root: project, patterns: ['src/**/*.tsx'], engine, environment: process.env },
-    (file, { ruleId, line, column, endLine, endColumn, message }) =>
-      ruleId?.startsWith('react-x/') === true || ruleId?.startsWith('react-dom/') === true
-        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-        : undefined,
-  );
-}
+const reported = familyReport(root, {
+  patterns: ['src/**/*.tsx'],
+  families: ['react-x/', 'react-dom/'],
+  environment: process.env,
+});
+const runs = replayedOnce(reported, { stub, environment: process.env, platform: process.platform });
 
 describe('react-x and react-dom rules handed to the engine', () => {
-  it.skipIf(process.platform === 'win32')(
-    'reports what the engine found, with the hint',
-    async () => {
-      const buttons = (await reported(stub)).filter((line) =>
-        line.includes('no-missing-button-type'),
-      );
+  it.skipIf(process.platform === 'win32')('reports what the engine found, with the hint', () => {
+    const buttons = runs.stubbed.filter((line) => line.includes('no-missing-button-type'));
 
-      expect(buttons).toEqual([
-        'list.tsx | 2 | 1 | 2 | 5 | react-dom/no-missing-button-type | reported by the stub engine.' +
-          ' Add `type="button"` (or `"submit"` for a form\'s submit button).',
-      ]);
-    },
-  );
+    expect(buttons).toEqual([
+      'list.tsx | 2 | 1 | 2 | 5 | react-dom/no-missing-button-type | reported by the stub engine.' +
+        ' Add `type="button"` (or `"submit"` for a form\'s submit button).',
+    ]);
+  });
 
   it.skipIf(findEngine(process.env) === undefined)(
     'gets the same report, hints included, from the engine as from the rules themselves',
-    async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        reported(String(findEngine(process.env))),
-        reported('off'),
-      ]);
-      const rules = new Set(fromEngine.map((line) => line.split(' | ')[5]));
-
-      expect(fromEngine).toEqual(fromRules);
-      expect([...rules].sort()).toEqual([
+    () => {
+      expect(runs.fromEngine).toEqual(runs.fromRules);
+      expect(ruleIdsOf(runs.fromEngine)).toEqual([
         'react-dom/no-dangerously-set-innerhtml',
         'react-dom/no-missing-button-type',
         'react-dom/no-script-url',
