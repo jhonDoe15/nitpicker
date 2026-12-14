@@ -262,7 +262,7 @@
       ]
     },
     "java-reuse": {
-      "description": "One line of `java-reuse`: the header, a hand-back, or the near-duplicate units of one file.",
+      "description": "One line of `java-reuse`: the header, a hand-back, or the near-duplicate units, definitions and imports of one file.",
       "oneOf": [
         {
           "type": "object",
@@ -286,7 +286,17 @@
         },
         {
           "type": "object",
-          "required": ["path", "nearDuplicateUnits"],
+          "required": [
+            "path",
+            "nearDuplicateUnits",
+            "packageName",
+            "imports",
+            "tokens",
+            "headerEnd",
+            "declaredTypes",
+            "memberNames",
+            "definitions"
+          ],
           "properties": {
             "path": {
               "type": "string"
@@ -295,6 +305,47 @@
               "type": "array",
               "items": {
                 "type": "object"
+              }
+            },
+            "packageName": {
+              "type": "string"
+            },
+            "imports": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["path", "wildcard", "static"]
+              }
+            },
+            "tokens": {
+              "description": "The tokens of the file, comments left out, as `{ text, kind, line }`.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["text", "kind", "line"]
+              }
+            },
+            "headerEnd": {
+              "description": "The index of the first token after the package and import declarations.",
+              "type": "integer"
+            },
+            "declaredTypes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "memberNames": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "definitions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "kind", "tokens", "text", "start", "end"]
               }
             }
           },

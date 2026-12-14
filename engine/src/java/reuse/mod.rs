@@ -1,6 +1,8 @@
-//! The near-duplicate units of Java files (`java-reuse`): each method, constructor and lambda field as a
-//! language-neutral tree, in the shape the Node analyzer builds from web-tree-sitter's tree of the same file.
+//! The reuse facts of Java files (`java-reuse`): the near-duplicate units (each method, constructor and lambda field
+//! as a language-neutral tree, in the shape the Node analyzer builds from web-tree-sitter's tree of the same file),
+//! and the definitions and imports the TypeScript scanner `readJvmDefinitions` reads.
 mod context;
+mod definitions;
 mod expressions;
 mod names;
 mod nodes;
@@ -19,6 +21,8 @@ use serde::Serialize;
 struct FileFacts {
     path: String,
     near_duplicate_units: Vec<Unit>,
+    #[serde(flatten)]
+    definitions: definitions::Definitions,
 }
 
 /// The units of Java source text, parsed as written: the TypeScript side parses the raw text too, so the lines and
@@ -44,7 +48,8 @@ pub fn write_facts(files: &[(String, String)], out: &mut dyn std::io::Write) -> 
                 let line = || {
                     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
                     let text = String::from_utf8_lossy(&bytes);
-                    let facts = FileFacts { path: display.clone(), near_duplicate_units: parse_units(&text, display)? };
+                    let near_duplicate_units = parse_units(&text, display)?;
+                    let facts = FileFacts { path: display.clone(), near_duplicate_units, definitions: definitions::read(&text) };
                     Ok::<String, String>(serde_json::to_string(&facts).expect("json"))
                 };
                 crate::engine::guard::file("java-reuse", display, line).and_then(|line| line).unwrap_or_else(|reason| {
