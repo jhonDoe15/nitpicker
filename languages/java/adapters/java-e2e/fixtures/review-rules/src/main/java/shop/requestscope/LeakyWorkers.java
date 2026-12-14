@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 
 public final class LeakyWorkers {
-    private static final ThreadLocal<String> TENANT = new ThreadLocal<>();
+    private static final ThreadLocal<String> TENANT = new ThreadLocal<>(); // violation: ThreadLocalNeverRemoved
 
     private LeakyWorkers() {
     }
