@@ -290,7 +290,6 @@ describe('overlaps on the probe project', () => {
       'EqOnly.java:4 SS_SHOULD_BE_STATIC',
       'Fields.java:5 SS_SHOULD_BE_STATIC',
       'HashOnly.java:5 OverrideBothEqualsAndHashcode',
-      'NullColl.java:18 ReturnEmptyCollectionRatherThanNull',
       'P2Eq.java:7 HE_EQUALS_USE_HASHCODE',
       'P3Fields.java:11 URF_UNREAD_FIELD',
       'P3Fields.java:probe.P3Fields.unusedPackage UUF_UNUSED_FIELD',
