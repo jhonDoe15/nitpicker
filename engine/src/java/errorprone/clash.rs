@@ -5,7 +5,7 @@ use super::Context;
 use crate::engine::source::children;
 use crate::java::types::index::TypeIndex;
 use crate::java::types::model::{ClassInfo, Method, Type};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use tree_sitter::Node;
 
 type Entry<'c> = (&'c ClassInfo, &'c Method);
@@ -169,9 +169,8 @@ pub fn functional_interface_clash(context: &Context, node: Node) {
         let own: Entry = (info, method);
         let mut clash = by_signature.remove(&signature_of(index, &own)).unwrap_or_default();
         clash.retain(|other| !same(other, &own));
-        let mut worklist = vec![own];
-        while !worklist.is_empty() {
-            let current = worklist.remove(0);
+        let mut worklist = VecDeque::from([own]);
+        while let Some(current) = worklist.pop_front() {
             let (overridden, rest): (Vec<Entry>, Vec<Entry>) = clash.into_iter().partition(|other| overrides(index, &current, other));
             worklist.extend(overridden);
             clash = rest;
