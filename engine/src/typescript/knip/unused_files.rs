@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 mod tests;
 
 /// The reasons a workspace goes back to knip.
-type Hand = Vec<String>;
+pub(super) type Hand = Vec<String>;
 
-fn hand<T>(reason: impl Into<String>) -> Result<T, Hand> {
+pub(super) fn hand<T>(reason: impl Into<String>) -> Result<T, Hand> {
     Err(vec![reason.into()])
 }
 
@@ -45,6 +45,10 @@ const COMPILER_PLUGINS: &[&str] = &[
     "unplugin-vue-markdown",
     "vue",
 ];
+
+/// The plugins whose `registerVisitors` add imports, scripts or registered exports while knip reads a file
+/// (`WorkspaceWorker.registerVisitors`); the glob visitors of vite, webpack and rspack are caught in the walk.
+const VISITOR_PLUGINS: &[&str] = &["catalyst", "execa", "fast", "knex", "lit", "nano-spawn", "pino", "zx"];
 
 /// The dependencies that switch on a built-in compiler of knip (`compilers/index.ts`), which adds file extensions.
 const COMPILER_DEPENDENCIES: &[&str] = &[
@@ -105,6 +109,29 @@ pub fn unused_files(dir: &Path, config: &Value, production: bool) -> Value {
 }
 
 fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Hand> {
+    let analysed = analysed(dir, config, production)?;
+    let hidden = ignore_matchers(&analysed.cwd, config, &["ignore", "ignoreFiles"])?;
+    let mut unused = Vec::new();
+    for file in analysed.project.iter().filter(|file| !analysed.reached.contains(Path::new(file.as_str()))) {
+        if !is_ignored(&hidden, file)? {
+            unused.push(paths::relative(&analysed.cwd, file));
+        }
+    }
+    Ok(unused)
+}
+
+/// What knip's `build` and `walkAndAnalyze` know about the workspace before the issues are collected, shared by the
+/// unused files and the unused exports: absolute paths, the entry files with those that skip the exports analysis
+/// (`skipExportsAnalysis`), the project files and the files the walk reached.
+pub(super) struct Analysed {
+    pub cwd: String,
+    pub entries: BTreeSet<String>,
+    pub skip_exports: BTreeSet<String>,
+    pub project: BTreeSet<String>,
+    pub reached: HashSet<PathBuf>,
+}
+
+pub(super) fn analysed(dir: &Path, config: &Value, production: bool) -> Result<Analysed, Hand> {
     if production {
         return hand("production");
     }
@@ -120,19 +147,16 @@ fn find(dir: &Path, config: &Value, production: bool) -> Result<Vec<String>, Han
     let enabled = names(&plugins["enabled"]);
     let (plugin_configs, plugin_project) = plugin_patterns(config, &enabled)?;
     let entries = entry_files(&tree, config, &manifest, &sorted, plugin_configs)?;
+    let mut skip_exports: BTreeSet<String> = sorted.files.iter().cloned().collect();
+    for patterns in sorted.skipped.values() {
+        skip_exports.extend(tree.glob(patterns, true)?.into_iter().filter(|file| accepted(file)));
+    }
     let mut project = entries.clone();
     let patterns = project_patterns(config, &sorted, plugin_project);
     project.extend(tree.glob(&patterns, true)?.into_iter().filter(|file| accepted(file)));
     declarations(&tree, dir, &project)?;
     let reached = walk(&entries)?;
-    let hidden = ignore_matchers(&tree.cwd, config)?;
-    let mut unused = Vec::new();
-    for file in project.iter().filter(|file| !reached.contains(Path::new(file.as_str()))) {
-        if !is_ignored(&hidden, file)? {
-            unused.push(paths::relative(&tree.cwd, file));
-        }
-    }
-    Ok(unused)
+    Ok(Analysed { cwd: tree.cwd, entries, skip_exports, project, reached })
 }
 
 /// The workspace folder as the globs see it, and its gitignore files.
@@ -185,6 +209,9 @@ fn unsupported(dir: &Path, config: &Value, manifest: &Value, plugins: &Value) ->
     }
     if let Some(name) = names(&plugins["enabled"]).iter().find(|name| COMPILER_PLUGINS.contains(&name.as_str())) {
         return hand(format!("compilers of {name}"));
+    }
+    if let Some(name) = names(&plugins["enabled"]).iter().find(|name| VISITOR_PLUGINS.contains(&name.as_str())) {
+        return hand(format!("visitors of {name}"));
     }
     if let Some(name) = dependency_names(manifest).find(|name| COMPILER_DEPENDENCIES.contains(&name.as_str())) {
         return hand(format!("compiler for {name}"));
@@ -520,8 +547,8 @@ fn walk(entries: &BTreeSet<String>) -> Result<HashSet<PathBuf>, Hand> {
         if !accepted(&file.to_string_lossy()) {
             continue;
         }
-        if names_by_glob(&file) {
-            return hand(format!("import glob in {}", file.display()));
+        if let Some(reason) = reads_more(&file) {
+            return hand(format!("{reason} in {}", file.display()));
         }
         let named = modules.sources(&file);
         for target in named.iter().filter_map(|specifier| modules.followed(specifier, &file)) {
@@ -536,15 +563,47 @@ fn walk(entries: &BTreeSet<String>) -> Result<HashSet<PathBuf>, Hand> {
     }
 }
 
-fn names_by_glob(file: &Path) -> bool {
-    let globs = ["import.meta.glob", "require.context"];
-    std::fs::read_to_string(file).is_ok_and(|text| globs.iter().any(|glob| text.contains(glob)))
+fn reads_more(file: &Path) -> Option<&'static str> {
+    std::fs::read_to_string(file).ok().and_then(|text| more_reads(&text))
 }
 
-/// The two matchers of knip's `IssueCollector`: files matching `ignore` or `ignoreFiles` are not reported.
-fn ignore_matchers(cwd: &str, config: &Value) -> Result<Vec<GlobSet>, Hand> {
+/// What makes knip read more from a file than the modules it names: files named by glob (`import.meta.glob`,
+/// `require.context`), the entries of `handleCallExpression` and `handleNewExpression` (`require.resolve`,
+/// `import.meta.resolve`, `new URL(.., import.meta.url)`, a `worker_threads` Worker, a `module` register, a
+/// `child_process` call) and the imports `extractImportsFromComments` reads from comments. Read from the text, so a
+/// file that only mentions one goes back to knip too.
+pub(super) fn more_reads(text: &str) -> Option<&'static str> {
+    let plain = [
+        ("import.meta.glob", "import glob"),
+        ("require.context", "import glob"),
+        ("require.resolve", "require.resolve"),
+        ("import.meta.resolve", "import.meta.resolve"),
+        ("child_process", "child_process"),
+        ("<reference", "reference comment"),
+        ("@jsxImportSource", "jsx import source comment"),
+        ("-environment", "test environment comment"),
+        ("@import", "import comment"),
+    ];
+    if let Some((_, reason)) = plain.iter().find(|(needle, _)| text.contains(needle)) {
+        return Some(reason);
+    }
+    let both = [
+        ("new URL(", "import.meta.url", "URL entry"),
+        ("Worker(", "worker_threads", "worker entry"),
+        ("register(", "module", "module register"),
+    ];
+    if let Some((_, _, reason)) = both.iter().find(|(call, module, _)| text.contains(call) && text.contains(module)) {
+        return Some(reason);
+    }
+    let comment = |line: &str| ["*", "/*", "//"].iter().any(|start| line.trim_start().starts_with(start));
+    text.lines().any(|line| line.contains("import(") && comment(line)).then_some("import type in a comment")
+}
+
+/// The matchers of knip's `IssueCollector`: files matching `ignore` or `ignoreFiles` are not reported as unused
+/// files, and no issue is reported in a file matching `ignore`.
+pub(super) fn ignore_matchers(cwd: &str, config: &Value, keys: &[&str]) -> Result<Vec<GlobSet>, Hand> {
     let mut matchers = Vec::new();
-    for key in ["ignore", "ignoreFiles"] {
+    for key in keys {
         let patterns = listed(config, key, Vec::new()).into_iter().map(|pattern| match pattern.strip_prefix('!') {
             Some(rest) => format!("!{}", paths::join(cwd, rest)),
             None => paths::join(cwd, &pattern),
@@ -571,7 +630,7 @@ fn matcher(patterns: Vec<String>) -> Result<Option<GlobSet>, Hand> {
     built.map(Some).ok_or_else(|| vec!["ignore pattern".to_string()])
 }
 
-fn is_ignored(matchers: &[GlobSet], file: &str) -> Result<bool, Hand> {
+pub(super) fn is_ignored(matchers: &[GlobSet], file: &str) -> Result<bool, Hand> {
     for matcher in matchers {
         match matcher.is_match(file) {
             Some(true) => return Ok(true),
