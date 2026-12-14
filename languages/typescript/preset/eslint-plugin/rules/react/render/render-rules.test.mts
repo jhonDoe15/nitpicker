@@ -144,6 +144,7 @@ tester.run('react-no-direct-dom', reactNoDirectDom, {
     inPanel('const window = frame; window.document.querySelector("a");'),
     inPanel('writer.write(html); stream.writeln(line);'),
     inPanel('Object.assign(target, { color });'),
+    inPanel("const apply = ({ elements }) => { elements.floating.style.maxHeight = '200px'; };"),
     "const target = document.getElementById('modal'); export const Modal = ({ children }) => createPortal(children, target);",
   ]
     .map(valid)
@@ -261,6 +262,10 @@ tester.run('react-no-effect-event-handling', reactNoEffectEventHandling, {
     inPanel('useEffect(() => { items[onSave](); }, [items]);'),
     inPanel('useEffect(() => { store.onSave(); }, [items]);'),
     inPanel('useEffect(() => { onSave; }, [items]);'),
+    inPanel(
+      'const ref = useRef(null); useEffect(() => { onSave(ref.current.offsetWidth); }, [items]);',
+    ),
+    'export function Panel({ onLoaded }) { const data = useQuery(); useEffect(() => { onLoaded(data); }, [data]); return <div />; }',
     inPanel('useCustom(() => { onSave(); }, [items]);'),
     'function useThing(load, id) { useEffect(() => { load(id); }, [id]); }',
     'export function Panel({ value }) { const latest = useRef(null); useEffect(() => { latest.current(value); }, [value]); return <div />; }',
