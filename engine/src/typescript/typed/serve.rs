@@ -37,7 +37,8 @@ pub struct Answer {
     /// The report, when the call named no file to write it to.
     #[serde(skip)]
     pub report: Option<String>,
-    /// The typed rules' findings of a served `typescript-lint` call.
+    /// What a served call other than `typescript-typed` sends back: the typed rules' findings of a `typescript-lint`
+    /// call, the diagnostics of a `typescript-typecheck` call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub findings: Option<serde_json::Value>,
 }
@@ -51,7 +52,8 @@ impl Answer {
 #[derive(Deserialize)]
 struct Job {
     args: Vec<String>,
-    /// `typescript-lint` for the typed rules of a lint call; a `typescript-typed` call names none.
+    /// `typescript-lint` for the typed rules of a lint call, `typescript-typecheck` for a type check; a
+    /// `typescript-typed` call names none.
     #[serde(default)]
     command: Option<String>,
     #[serde(default)]
@@ -69,6 +71,11 @@ pub struct Kept {
 }
 
 impl Kept {
+    /// A server that answered a call without a session, for the next call.
+    pub(crate) fn new(compiler: &Path, version: String, server: Server) -> Kept {
+        Kept { compiler: compiler.to_path_buf(), version, server }
+    }
+
     /// The server of a session that is done, for the next call, without the symbols of the session's project.
     pub fn of(compiler: &Path, session: Session) -> Kept {
         let version = session.version.clone();
@@ -158,16 +165,22 @@ pub fn answer(request: &Request, kept: &mut Option<Kept>) -> Answer {
     }
 }
 
-pub(crate) fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<Session, String> {
+/// The kept server when it is for the same compiler and still usable, else a new one started in the tsconfig's folder,
+/// with the compiler's version.
+pub(crate) fn server_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<(Server, String), String> {
     let reused = kept.take().filter(|kept| kept.compiler == compiler).and_then(|mut kept| kept.server.channel.is_usable().then_some(kept));
-    let (server, version) = match reused {
-        Some(Kept { server, version, .. }) => (server, version),
+    match reused {
+        Some(Kept { server, version, .. }) => Ok((server, version)),
         None => {
             let version = compiler::supported_version(compiler)?;
             let folder = Path::new(&absolute(project)).parent().map(Path::to_path_buf).ok_or("the tsconfig has no folder")?;
-            (Server::start(compiler, &folder)?, version)
+            Ok((Server::start(compiler, &folder)?, version))
         }
-    };
+    }
+}
+
+pub(crate) fn session_for(compiler: &Path, project: &str, kept: &mut Option<Kept>) -> Result<Session, String> {
+    let (server, version) = server_for(compiler, project, kept)?;
     Session::open_on(server, version.clone(), project).map_err(|(error, server)| {
         *kept = Some(Kept { compiler: compiler.to_path_buf(), version, server });
         error
@@ -182,6 +195,7 @@ fn answer_line(line: &str, kept: &mut Option<Kept>) -> Answer {
     };
     let answered: Box<dyn FnOnce(&mut Option<Kept>) -> Answer> = match job.command.as_deref() {
         Some(served::COMMAND) => Box::new(move |kept| served::answer(&job.args, (job.files, job.settings), kept)),
+        Some(super::typecheck::COMMAND) => Box::new(move |kept| super::typecheck::answer(&job.args, kept)),
         Some(other) => return Answer::failed(BAD_REQUEST, format!("unknown command {other}")),
         None => match parse(&job.args) {
             Ok(request) if request.server.is_none() && request.out.is_some() => Box::new(move |kept| answer(&request, kept)),

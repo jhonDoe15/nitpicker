@@ -38,11 +38,17 @@ let $tests := //MethodDeclaration[ModifierList/Annotation[@SimpleName = ('Test',
       exists($n/ancestor::*[self::IfStatement or self::ForeachStatement or self::ForStatement or self::WhileStatement
                             or self::LambdaExpression or self::SwitchStatement or self::SwitchExpression
                             or self::ConditionalExpression or self::CatchClause]) },
-    $fixed := function($n) {
+    $literal := function($n) {
       exists($n/self::MethodCall[@MethodName = ('of', 'asList')][ArgumentList[@Size >= 2 or (@Size = 1 and not(VariableAccess or FieldAccess or MethodCall))]]
                [*[1][self::TypeExpression/ClassType/@SimpleName = ('List', 'Set', 'Arrays', 'Stream', 'EnumSet')
                      or self::AmbiguousName/@Name = ('List', 'Set', 'Arrays', 'Stream', 'EnumSet')]]
-             | $n/self::ArrayAllocation/ArrayInitializer/*) },
+             | $n/self::ArrayAllocation/ArrayInitializer/* | $n/self::ArrayInitializer/*) },
+    $fixed := function($n) {
+      $literal($n)
+      or exists($n/self::VariableAccess[let $name := string(@Name), $scope := ancestor::MethodDeclaration[1],
+                                            $declared := $scope//VariableDeclarator[VariableId/@Name = $name]
+                                        return count($declared) = 1 and $literal($declared/*[2])
+                                          and empty($scope//AssignmentExpression/*[1][self::VariableAccess][@Name = $name])]) },
     $sized := function($loop, $n) {
       let $name := string($n/self::VariableAccess/@Name), $before := $loop/ancestor::MethodDeclaration[1]//MethodCall[. << $loop][not($conditional(.))]
       return $name != '' and (

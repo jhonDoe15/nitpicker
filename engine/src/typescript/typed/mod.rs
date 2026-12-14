@@ -7,6 +7,7 @@ pub mod replay;
 pub mod report_types;
 pub mod serve;
 pub mod sources;
+pub mod typecheck;
 pub mod unused_api;
 
 use crate::typescript::types::session::Session;
