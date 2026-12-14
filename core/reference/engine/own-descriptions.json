@@ -79,6 +79,10 @@
     "jest/no-conditional-expect": "Disallow calling `expect` conditionally",
     "jest/no-conditional-in-test": "Disallow conditional logic in tests",
     "jest/no-identical-title": "Disallow identical titles",
-    "jest/valid-expect": "Enforce valid `expect()` usage"
+    "jest/valid-expect": "Enforce valid `expect()` usage",
+    "jest/no-focused-tests": "Disallow focused tests",
+    "jest/no-disabled-tests": "Disallow disabled tests",
+    "jest/no-commented-out-tests": "Disallow commented out tests",
+    "jest/no-mocks-import": "Disallow manually importing from `__mocks__`"
   }
 }
