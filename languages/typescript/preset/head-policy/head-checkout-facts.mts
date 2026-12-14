@@ -15,6 +15,7 @@ const HEAD_CHECKOUT_FACTS = [
   'conventions',
   'conventionPins',
   'generatedFiles',
+  'playwrightFiles',
   'frameworks',
   'libraries',
   'spring',

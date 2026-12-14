@@ -1,8 +1,17 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, nodeChildren, variableNamed, type SourceCode } from '../typed/node-views.mts';
 import {
+  contains,
+  nameOf,
+  nodeChildren,
+  variableNamed,
+  type SourceCode,
+} from '../typed/node-views.mts';
+import {
+  calleeNameOf,
+  descendantsOf,
   enclosingFunction,
   hookName,
+  readsDom,
   isEffectCallback,
   type EffectCallback,
   type FunctionNode,
@@ -15,6 +24,20 @@ type OptionalNode = TSESTree.Node | undefined;
 const SETTER_INDEX = 1;
 const storageNames = new Set<string | undefined>(['localStorage', 'sessionStorage']);
 const globalObjects = new Set(['window', 'globalThis', 'self']);
+const sideEffects = new Set<string | undefined>([
+  'addEventListener',
+  'dispatch',
+  'fetch',
+  'observe',
+  'postMessage',
+  'requestAnimationFrame',
+  'setInterval',
+  'setTimeout',
+  'start',
+  'subscribe',
+]);
+const sideEffectVerb =
+  /^(?:connect|dispatch|fetch|load|observe|open|post|request|send|start|subscribe|track)[A-Z]/u;
 
 function runsOnce(effectCall: TSESTree.CallExpression): boolean {
   const dependencies = effectCall.arguments[1];
@@ -179,6 +202,32 @@ function messageIdFor(
   return hasDependencyList && isFixedValue(value) ? 'resetState' : 'derivedState';
 }
 
+function isSideEffect(sourceCode: SourceCode, call: TSESTree.CallExpression): boolean {
+  const name = calleeNameOf(call.callee);
+  return (
+    !isStateSetterCall(sourceCode, call) &&
+    (sideEffects.has(name) || sideEffectVerb.test(name ?? ''))
+  );
+}
+
+function syncsExternal(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  effect: EffectCallback,
+): boolean {
+  const [value] = call.arguments;
+  if (value !== undefined && readsDom(value)) {
+    return true;
+  }
+  return descendantsOf(effect).some(
+    (other) =>
+      other.type === AST_NODE_TYPES.CallExpression &&
+      other.range[0] < call.range[0] &&
+      !contains(other, call) &&
+      isSideEffect(sourceCode, other),
+  );
+}
+
 export const rule: TSESLint.RuleModule<MessageIds> = {
   meta: {
     type: 'problem',
@@ -205,7 +254,11 @@ export const rule: TSESLint.RuleModule<MessageIds> = {
         }
         const fn = enclosingFunction(node);
         const effect = fn === undefined ? undefined : owningEffect(sourceCode, fn);
-        if (effect !== undefined && !runsOnce(effect.parent)) {
+        if (
+          effect !== undefined &&
+          !runsOnce(effect.parent) &&
+          !syncsExternal(sourceCode, node, effect)
+        ) {
           context.report({ node, messageId: messageIdFor(sourceCode, node, effect.parent) });
         }
       },

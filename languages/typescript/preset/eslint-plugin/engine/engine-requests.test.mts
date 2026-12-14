@@ -78,9 +78,20 @@ describe('requests for plugin rules on the engine', () => {
       ([, name]) => name ?? '',
     );
 
-    expect([...ENGINE_REACT_X_RULES].sort()).toEqual([...typedRules, ...plainRules].sort());
+    const webApiSource = ['listeners.rs', 'timers.rs', 'observers.rs']
+      .map((file) => readFileSync(new URL(`react_web_api/${file}`, rules), 'utf8'))
+      .join('\n');
+    const webApiRules = [...webApiSource.matchAll(/: &str = "(react-web-api\/[^"]+)"/gu)].map(
+      ([, name]) => name ?? '',
+    );
+
+    expect([...ENGINE_REACT_X_RULES].sort()).toEqual(
+      [...typedRules, ...plainRules, ...webApiRules].sort(),
+    );
     expect(isReactXRuleOnEngine('react-x/no-missing-key')).toBe(true);
     expect(isReactXRuleOnEngine('react-x/purity')).toBe(true);
+    expect(isReactXRuleOnEngine('react-web-api/no-leaked-timeout')).toBe(true);
+    expect(isReactXRuleOnEngine('react-web-api/no-leaked-fetch')).toBe(false);
     expect(isReactXRuleOnEngine('react-x/no-unstable-context-value')).toBe(true);
     expect(isReactXRuleOnEngine('react-x/no-unused-state')).toBe(false);
     expect(isTypedOnEngine('react-x/no-leaked-conditional-rendering')).toBe(true);

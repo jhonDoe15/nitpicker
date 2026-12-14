@@ -41,6 +41,11 @@ let $typeOf := function($n) {
           $imports := $unit/ImportDeclaration[@Static = false()][@ImportOnDemand = false()][@ImportedSimpleName = $type],
           $owned := function($package) { $prefix != '' and ($package = $prefix or starts-with($package, concat($prefix, '.'))) }
       return $type != '' and not($type = ('System', 'Thread', 'Runtime'))
+        and not(matches(string($n/@MethodName), '^set(Field|FieldValue|ProtectedFieldValue|InternalState)$')
+                and matches($type, '(Utils|Reflection|Whitebox)$')
+                and exists($n/ArgumentList/*[1][self::ConstructorCall or self::ThisExpression
+                                                   or self::VariableAccess[matches(@Name, '^[a-z]')]
+                                                     [not(pmd-java:typeIs('java.lang.Class'))]]))
         and ($n/self::FieldAccess
              or (matches(string($n/@MethodName), '^set[A-Z]') and not(matches(string($n/@MethodName), '^setUp([A-Z]|$)'))
                  and $n/ArgumentList/@Size > 0))

@@ -97,6 +97,7 @@
         "languages/typescript/adapters/quality-areas/knip/package-entries.mts",
         "languages/typescript/preset/dependency-versions/detected-version.mts",
         "languages/typescript/preset/dependency-versions/lockfile-versions.mts",
+        "languages/typescript/preset/eslint-config/react/rules/engine/unstable-values.mts",
         "languages/typescript/preset/eslint-config/scope-support.mts",
         "languages/typescript/preset/unused-api/workspace/packages.mts"
       ],

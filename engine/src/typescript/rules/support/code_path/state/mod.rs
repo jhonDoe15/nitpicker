@@ -196,9 +196,9 @@ impl State {
                 }
                 if popped.forking {
                     let parent = self.choices.last_mut().expect("parent choice");
-                    graph.add_all(parent.yes, popped.yes);
-                    graph.add_all(parent.no, popped.no);
-                    graph.add_all(parent.nullish, popped.nullish);
+                    graph.move_all(parent.yes, popped.yes);
+                    graph.move_all(parent.no, popped.no);
+                    graph.move_all(parent.nullish, popped.nullish);
                     parent.processed = true;
                     return popped;
                 }
