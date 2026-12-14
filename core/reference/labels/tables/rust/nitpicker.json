@@ -6,5 +6,6 @@
   "rust-rules/no-shrinking-worklist-join": ["bug"],
   "rust-rules/no-skipped-pool-settings": ["reliability"],
   "rust-rules/no-unchecked-byte-slice": ["bug"],
-  "rust-rules/no-work-before-early-exit": ["performance"]
+  "rust-rules/no-work-before-early-exit": ["performance"],
+  "rust-rules/no-vec-front-shift-in-loop": ["performance"]
 }
