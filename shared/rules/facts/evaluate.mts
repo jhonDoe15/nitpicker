@@ -29,6 +29,7 @@ import { exportedNameCollisionFindings } from '../reuse/name-collisions.mts';
 import { uniqueFindings } from '../reuse/reuse-finding.mts';
 import { siblingCopyEditFindings } from '../reuse/sibling-copy-edits.mts';
 import { nearDuplicateFindings } from '../near-duplicates/near-duplicates.mts';
+import { proveSameLogicWith } from '../../near-duplicates/proof/prove.mts';
 import { decidedConditionFindings } from '../decided/decided-conditions.mts';
 import { resultSlipFindings } from '../slips/slip-findings.mts';
 import { integerSlipFindings } from '../decided/slips/integer-slips.mts';
@@ -100,7 +101,11 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
   'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(facts.nearDuplicateUnits ?? [], context),
+    nearDuplicateFindings(
+      facts.nearDuplicateUnits ?? [],
+      context,
+      proveSameLogicWith(solverAnswers()),
+    ),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => decidedConditionFindings(namedUnits(facts), context),
