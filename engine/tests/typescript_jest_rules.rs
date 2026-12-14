@@ -88,3 +88,47 @@ fn jest_block_rules_report_what_the_plugin_reports() {
     let (found, expected) = option_less_rows("typescript-jest-blocks", &BLOCK_RULES);
     assert_eq!(found, expected);
 }
+
+fn expected_rows(fixtures: &str) -> Vec<Row> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let text = std::fs::read_to_string(root.join("expected").join(format!("{fixtures}.json"))).expect("expected");
+    serde_json::from_str(&text).expect("json")
+}
+
+/// The preset's `node-test` and `mocha` namespaces run the structure rules on the same walk. On files that take the
+/// test functions from globals, which every runner resolves alike, they report the jest rows under their own names.
+#[test]
+fn node_test_and_mocha_report_what_jest_reports_on_global_tests() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let sets: [(&str, &[&str]); 2] = [("typescript-jest-tests", &TEST_RULES[..3]), ("typescript-jest-blocks", &BLOCK_RULES)];
+    for namespace in ["node-test", "mocha"] {
+        for (fixtures, rules) in sets {
+            let renamed = |rule: &str| rule.replacen("jest", namespace, 1);
+            let ids: Vec<String> = rules.iter().map(|rule| renamed(*rule)).collect();
+            let names: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let settings: Vec<String> = ids.iter().map(|rule| format!("{rule}.options=[]")).collect();
+            let found = engine_rows(&root.join("fixtures").join(fixtures), &names, &settings);
+            let expected: Vec<Row> = expected_rows(fixtures)
+                .into_iter()
+                .filter_map(|mut row| {
+                    let rule = row[1].as_str().filter(|rule| rules.contains(rule))?.to_string();
+                    row[1] = renamed(rule.as_str()).into();
+                    Some(row)
+                })
+                .collect();
+            assert!(!expected.is_empty());
+            assert_eq!(sorted(found), sorted(expected), "{namespace} on {fixtures}");
+        }
+    }
+}
+
+/// Each namespace takes its test functions from its own package: `@jest/globals`, `node:test` (also as a default
+/// import or a whole `require`, as the preset's `node-test` plugin presents them) and `mocha`.
+#[test]
+fn each_runner_resolves_imports_from_its_own_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let rules = ["jest/no-focused-tests", "node-test/no-focused-tests", "mocha/no-focused-tests"];
+    let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.options=[]")).collect();
+    let found = engine_rows(&root.join("fixtures").join("typescript-runner-imports"), &rules, &settings);
+    assert_eq!(sorted(found), sorted(expected_rows("typescript-runner-imports")));
+}

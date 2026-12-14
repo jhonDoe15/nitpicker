@@ -1,7 +1,8 @@
 //! `parseVitestFnCall` of @vitest/eslint-plugin 1.6.27 (MIT) and `parseJestFnCall` of eslint-plugin-jest 29.17.0 (MIT):
 //! what a call to the test API is, on the ESTree-shaped view. The two parsers differ in the names they know, the chains
 //! they accept, the `expect` chain grammar and the test context vitest passes to a callback, so one parser takes a
-//! `Dialect`.
+//! `Dialect`. Where the test API may be imported from is part of the `Runner` the parser is made for, so every rule
+//! that asks the parser resolves imports the same way.
 mod expect;
 mod resolve;
 
@@ -32,15 +33,25 @@ pub enum Dialect {
     Jest,
 }
 
-impl Dialect {
-    /// The package a test API import must come from.
-    pub fn source(self) -> &'static str {
-        match self {
-            Dialect::Vitest => "vitest",
-            Dialect::Jest => "@jest/globals",
-        }
-    }
+/// A test-runner plugin namespace: the parser it follows, and the package whose named imports are its test API. For
+/// eslint-plugin-jest that package is `settings.jest.globalPackage`, which nitpicker's preset sets to `node:test` for its
+/// `node-test` namespace and to `mocha` for `mocha`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Runner {
+    pub dialect: Dialect,
+    pub namespace: &'static str,
+    pub package: &'static str,
+    /// A default import or a whole `require` of the package is its `test` export, as the preset's `node-test` plugin
+    /// (`node-test-plugin.mts`) presents them to the jest rules.
+    pub default_is_test: bool,
+}
 
+pub const VITEST: Runner = Runner { dialect: Dialect::Vitest, namespace: "vitest", package: "vitest", default_is_test: false };
+pub const JEST: Runner = Runner { dialect: Dialect::Jest, namespace: "jest", package: "@jest/globals", default_is_test: false };
+pub const NODE_TEST: Runner = Runner { dialect: Dialect::Jest, namespace: "node-test", package: "node:test", default_is_test: true };
+pub const MOCHA: Runner = Runner { dialect: Dialect::Jest, namespace: "mocha", package: "mocha", default_is_test: false };
+
+impl Dialect {
     fn test_names(self) -> &'static [&'static str] {
         match self {
             Dialect::Vitest => &TEST_CASE_NAMES,
@@ -152,13 +163,14 @@ fn value(node: Node) -> String {
 /// The parses of one file, each call parsed once as the plugin caches them.
 pub struct Calls<'s, 'a, 'v> {
     scopes: &'s Scopes<'a, 'v>,
+    runner: Runner,
     dialect: Dialect,
     parsed: HashMap<u32, Option<Rc<Parsed<'v>>>>,
 }
 
 impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
-    pub fn new(scopes: &'s Scopes<'a, 'v>, dialect: Dialect) -> Self {
-        Calls { scopes, dialect, parsed: HashMap::new() }
+    pub fn new(scopes: &'s Scopes<'a, 'v>, runner: Runner) -> Self {
+        Calls { scopes, runner, dialect: runner.dialect, parsed: HashMap::new() }
     }
 
     pub fn scopes(&self) -> &'s Scopes<'a, 'v> {
@@ -189,7 +201,7 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
 
     /// `resolveScope(getScope(node), name)` is null: no scope of the file defines the name.
     pub fn is_global(&self, node: Node<'v>, name: &str) -> bool {
-        resolve::resolve_scope(self.scopes, node, name, self.dialect).is_none()
+        resolve::resolve_scope(self.scopes, node, name, self.runner).is_none()
     }
 
     /// `isTypeOfVitestFnCall`.
@@ -206,7 +218,7 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
         if last == "each" && !wrapped || callee.is("TaggedTemplateExpression") && last != "each" {
             return None;
         }
-        let Head { kind: head_kind, original, local } = resolve_head(self.scopes, node, &value(*first), self.dialect)?;
+        let Head { kind: head_kind, original, local } = resolve_head(self.scopes, node, &value(*first), self.runner)?;
         let name = original.unwrap_or(local);
         let links: Vec<String> = std::iter::once(name.clone()).chain(rest.iter().map(|member| value(*member))).collect();
         let api = self.dialect.is_api(&name);
