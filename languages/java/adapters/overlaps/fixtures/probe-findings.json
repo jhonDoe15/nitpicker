@@ -2176,12 +2176,6 @@
     },
     {
       "tool": "pmd",
-      "rule": "ReturnEmptyCollectionRatherThanNull",
-      "path": "src/main/java/probe/NullColl.java",
-      "line": 18
-    },
-    {
-      "tool": "pmd",
       "rule": "LooseCoupling",
       "path": "src/main/java/probe/Obsolete.java",
       "line": 10
@@ -3086,6 +3080,13 @@
     },
     {
       "tool": "spotbugs",
+      "rule": "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION",
+      "path": "src/main/java/probe/GuardOverlaps.java",
+      "line": 26,
+      "symbol": "probe.GuardOverlaps.fail()"
+    },
+    {
+      "tool": "spotbugs",
       "rule": "OBJECT_DESERIALIZATION",
       "path": "src/main/java/probe/GuardOverlaps.java",
       "line": 42,
@@ -3401,6 +3402,13 @@
       "rule": "STCAL_STATIC_SIMPLE_DATE_FORMAT_INSTANCE",
       "path": "src/main/java/probe/Shared.java",
       "symbol": "probe.Shared.DAY"
+    },
+    {
+      "tool": "spotbugs",
+      "rule": "ISC_INSTANTIATE_STATIC_CLASS",
+      "path": "src/main/java/probe/Single.java",
+      "line": 10,
+      "symbol": "probe.Single.get()"
     },
     {
       "tool": "spotbugs",

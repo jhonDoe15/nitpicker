@@ -53,6 +53,7 @@ export type HeadPolicyFile = {
   readonly conventions?: Readonly<Record<string, unknown>> | undefined;
   readonly conventionPins?: unknown;
   readonly generatedFiles?: readonly string[] | undefined;
+  readonly playwrightFiles?: readonly string[] | undefined;
   readonly libraries?: ProjectLibraries | undefined;
   readonly frameworks?: Partial<Frameworks> | undefined;
   readonly [field: string]: unknown;
@@ -72,6 +73,7 @@ export type HeadPolicy = {
   readonly testConsole: unknown;
   readonly conventionPins: unknown;
   readonly generatedFiles: readonly string[];
+  readonly playwrightFiles: readonly string[];
   readonly libraries: ProjectLibraries | undefined;
   readonly frameworks: Frameworks;
   readonly history: unknown;

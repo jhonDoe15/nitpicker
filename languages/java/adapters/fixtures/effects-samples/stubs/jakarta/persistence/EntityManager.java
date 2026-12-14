@@ -3,6 +3,8 @@ package jakarta.persistence;
 public interface EntityManager {
   void persist(Object entity);
 
+  void remove(Object entity);
+
   <T> T merge(T entity);
 
   void refresh(Object entity);

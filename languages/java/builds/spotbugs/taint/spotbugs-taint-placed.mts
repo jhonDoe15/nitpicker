@@ -17,6 +17,13 @@ export const INJECTIONS: readonly string[] = [
   'URLCONNECTION_SSRF_FD',
   'XSS_SERVLET',
   'HTTP_RESPONSE_SPLITTING',
+  'SQL_INJECTION',
+  'SQL_INJECTION_HIBERNATE',
+  'SQL_INJECTION_JDO',
+  'SQL_INJECTION_TURBINE',
+  'SQL_INJECTION_VERTX',
+  'SCALA_SQL_INJECTION_SLICK',
+  'SCALA_SQL_INJECTION_ANORM',
 ];
 
 export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
@@ -45,4 +52,17 @@ export const TAINT_PLACED: Readonly<Record<string, Placed>> = {
   },
   XSS_SERVLET: { text: 'Potential XSS in Servlet', levels: INJECTION_LEVELS },
   HTTP_RESPONSE_SPLITTING: { text: 'Potential HTTP Response Splitting', levels: INJECTION_LEVELS },
+  SQL_INJECTION: { text: 'Potential SQL Injection', levels: INJECTION_LEVELS },
+  SQL_INJECTION_HIBERNATE: {
+    text: 'Potential SQL/HQL Injection (Hibernate)',
+    levels: INJECTION_LEVELS,
+  },
+  SQL_INJECTION_JDO: { text: 'Potential SQL/JDOQL Injection (JDO)', levels: INJECTION_LEVELS },
+  SQL_INJECTION_TURBINE: { text: 'Potential SQL Injection with Turbine', levels: INJECTION_LEVELS },
+  SQL_INJECTION_VERTX: {
+    text: 'Potential SQL Injection with Vert.x Sql Client',
+    levels: INJECTION_LEVELS,
+  },
+  SCALA_SQL_INJECTION_SLICK: { text: 'Potential Scala Slick Injection', levels: INJECTION_LEVELS },
+  SCALA_SQL_INJECTION_ANORM: { text: 'Potential Scala Anorm Injection', levels: INJECTION_LEVELS },
 };

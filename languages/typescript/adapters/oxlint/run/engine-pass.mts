@@ -235,7 +235,7 @@ function runEngine(pass: EnginePass, rules: EngineRules, binary: string) {
       );
 }
 
-function engineLint(pass: EnginePass): EngineLint {
+async function engineLint(pass: EnginePass): Promise<EngineLint> {
   const unchanged = { environment: pass.environment, coverage: NO_COVERAGE };
   const rules = engineRulesOf(pass);
   const binary = findEngine(pass.environment);
@@ -246,14 +246,14 @@ function engineLint(pass: EnginePass): EngineLint {
   return run.status === 0 ? engineOutput(pass, rules, { files, out }) : unchanged;
 }
 
-function engineOutput(
+async function engineOutput(
   pass: EnginePass,
   rules: EngineRules,
   { files, out }: Pick<ReturnType<typeof runEngine>, 'files' | 'out'>,
-): EngineLint {
+): Promise<EngineLint> {
   const findings = readEngineFindings(out);
   const outside = answeredOutside(pass, findings);
-  const refused = refusedByEveryParser(pass.projectRoot, findings);
+  const refused = await refusedByEveryParser(pass.projectRoot, findings);
   const handedBack = findings.filter(({ file }) => !refused.has(file));
   traceLines(pass.trace, [...fallbackLines(handedBack, outside), ...[...refused].map(refusedLine)]);
   const typed = rules.ids.filter(pass.requests.isTypedOnEngine);

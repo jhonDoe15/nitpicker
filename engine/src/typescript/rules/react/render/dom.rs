@@ -149,8 +149,24 @@ fn is_page_node(scopes: &Scopes, node: Node) -> bool {
     })
 }
 
+/// An element handed in as a parameter (a ref callback's node, a transition callback's node, a floating-ui
+/// `apply({ elements })`) or read from one, which the code does not query or build from the page.
+fn is_owned_element(scopes: &Scopes, node: Node) -> bool {
+    let mut root = alias_target(scopes, node);
+    while root.is("MemberExpression") {
+        let Some(object) = root.node("object") else { return false };
+        root = unwrapped(object);
+    }
+    let parameter = root.is("Identifier")
+        && variable_of(scopes, root).is_some_and(|variable| scopes.defs(variable).iter().all(|definition| definition.kind == DefKind::Parameter))
+        && definition_count(scopes, root).is_some_and(|count| count > 0);
+    parameter && !is_page_node(scopes, node)
+}
+
 fn is_changeable(scopes: &Scopes, node: Node) -> bool {
-    one_of(&CHANGEABLE_PAGE_ELEMENTS, page_element_name(scopes, node).as_deref()) || is_ref_element(scopes, node)
+    one_of(&CHANGEABLE_PAGE_ELEMENTS, page_element_name(scopes, node).as_deref())
+        || is_ref_element(scopes, node)
+        || is_owned_element(scopes, node)
 }
 
 fn is_outside_style(scopes: &Scopes, node: Node) -> bool {

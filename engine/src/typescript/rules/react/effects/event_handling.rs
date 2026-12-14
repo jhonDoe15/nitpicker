@@ -1,6 +1,6 @@
 //! `react-no-effect-event-handling`: a prop callback (`onSave`, `props.onChange`, or one held in a `useRef`) called
 //! from an effect that reacts to a change.
-use super::{argument, dependencies::prefixed};
+use super::{argument, callee_name, dependencies::prefixed, reads_dom};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::{defs_of, hook_name, is_effect_callback, is_function, name_of, runs_once};
 use crate::typescript::rules::support::scope::{Def, DefKind, Scopes};
@@ -101,6 +101,89 @@ fn called_callback_name(scopes: &Scopes, callee: Node) -> Option<String> {
     }
 }
 
+const REGISTRATIONS: [&str; 3] = ["attach", "register", "subscribe"];
+/// React's own hooks: their results are not data that arrives from outside.
+const REACT_HOOKS: [&str; 12] = [
+    "useActionState", "useCallback", "useContext", "useDeferredValue", "useId", "useMemo", "useOptimistic", "useReducer", "useRef", "useState",
+    "useSyncExternalStore", "useTransition",
+];
+
+fn is_custom_hook_call(call: Node) -> bool {
+    let name = call.node("callee").filter(|_| call.is("CallExpression")).and_then(callee_name).unwrap_or_default();
+    let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+    hook && !REACT_HOOKS.contains(&name.as_str())
+}
+
+fn in_async_callback(node: Node) -> bool {
+    node.ancestors().filter(|ancestor| is_function(*ancestor)).any(|function| {
+        let then = function.parent().filter(|call| call.is("CallExpression")).and_then(|call| call.node("callee")).and_then(callee_name);
+        function.flag("async") || matches!(then.as_deref(), Some("then" | "catch" | "finally"))
+    })
+}
+
+/// State whose setter runs when a promise settles: data that arrives after a request.
+fn is_settled_state(scopes: &Scopes, definition: &Def) -> bool {
+    let Some(pattern) = definition.node.node("id").filter(|id| id.is("ArrayPattern")) else { return false };
+    let state = definition.node.node("init").filter(|init| callee_name_of(*init).as_deref() == Some("useState")).is_some();
+    let Some(setter) = pattern.list("elements").get(1).copied().flatten().filter(|_| state) else { return false };
+    let Some(symbol) = crate::typescript::rules::security_values::variable_of(scopes, setter) else { return false };
+    scopes.references(symbol).into_iter().any(|reference| reference.read && in_async_callback(reference.identifier))
+}
+
+fn callee_name_of(call: Node) -> Option<String> {
+    call.node("callee").filter(|_| call.is("CallExpression")).and_then(callee_name)
+}
+
+/// Data from a query-style hook or from state a request sets.
+fn is_arrived_data(scopes: &Scopes, identifier: Node) -> bool {
+    defs_of(scopes, identifier).unwrap_or_default().iter().any(|definition| {
+        definition.kind == DefKind::Variable
+            && (definition.node.node("init").is_some_and(is_custom_hook_call) || is_settled_state(scopes, definition))
+    })
+}
+
+/// `x` of `object.x`: a member name, not a variable.
+fn is_property_name(identifier: Node) -> bool {
+    identifier.parent().is_some_and(|parent| {
+        let member = parent.is("MemberExpression") && parent.node("property") == Some(identifier);
+        let key = parent.is("Property") && !parent.flag("shorthand") && parent.node("key") == Some(identifier);
+        (member || key) && !parent.flag("computed")
+    })
+}
+
+/// The conditions that guard the call inside the effect.
+fn guards<'s>(call: Node<'s>, effect: Node<'s>) -> Vec<Node<'s>> {
+    let mut found = Vec::new();
+    let mut child = call;
+    for ancestor in call.ancestors().take_while(|ancestor| *ancestor != effect) {
+        let test = match ancestor.kind() {
+            "IfStatement" | "ConditionalExpression" if ancestor.node("test") != Some(child) => ancestor.node("test"),
+            "LogicalExpression" if ancestor.node("right") == Some(child) => ancestor.node("left"),
+            _ => None,
+        };
+        found.extend(test);
+        child = ancestor;
+    }
+    found
+}
+
+/// Not in React's guidance as the rule first read it: a call that registers a handler with a parent, hands on a
+/// DOM measurement, or reports data that arrived from a request has no event handler to move into.
+fn syncs_external(scopes: &Scopes, call: Node, name: &str, effect: Node) -> bool {
+    if REGISTRATIONS.iter().any(|prefix| prefixed(name, prefix)) {
+        return true;
+    }
+    let arguments = call.nodes("arguments");
+    if arguments.iter().any(|argument| reads_dom(*argument)) {
+        return true;
+    }
+    let mut parts: Vec<Node> = arguments;
+    parts.extend(guards(call, effect));
+    parts.into_iter().flat_map(|part| std::iter::once(part).chain(part.descendants())).any(|part| {
+        part.is("Identifier") && !is_property_name(part) && is_arrived_data(scopes, part)
+    })
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
@@ -108,7 +191,7 @@ pub fn check(context: &mut Context) {
         let Some(name) = node.node("callee").and_then(|callee| called_callback_name(scopes, callee)) else { continue };
         let Some(enclosing) = node.ancestors().find(|ancestor| is_function(*ancestor)) else { continue };
         let reacts = is_effect_callback(scopes, enclosing) && enclosing.parent().is_some_and(|call| !runs_once(call));
-        if reacts {
+        if reacts && !syncs_external(scopes, node, &name, enclosing) {
             found.push((node, name));
         }
     }
