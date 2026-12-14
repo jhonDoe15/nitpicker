@@ -450,7 +450,10 @@
   },
   {
     "primary": ["errorprone/ThrowSpecificExceptions"],
-    "secondary": ["pmd/AvoidThrowingRawExceptionTypes"],
+    "secondary": [
+      "pmd/AvoidThrowingRawExceptionTypes",
+      "spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"
+    ],
     "scope": "line"
   },
   {
