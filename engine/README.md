@@ -1071,7 +1071,9 @@ With the build's class directories (`--classes`), the engine reads what Lombok w
 made (`src/java/types/compiled.rs`): the methods and fields marked `@lombok.Generated`, the member classes Lombok
 wrote whole (builders, with all their methods), the calls and field accesses in that code, and the modifiers it
 changed (`@UtilityClass` makes members static). The type index gets the written methods and classes
-(`src/java/types/compiled_members.rs`), so a call to a builder setter Lombok wrote resolves; Error Prone checks
+(`src/java/types/compiled_members.rs`) and the fields Lombok wrote, such as the logger of every Lombok log annotation
+(`@Log`, `@Log4j2`, `@CommonsLog`, ...), typed from the class file, so a call on `log` resolves, and a call to a
+builder setter Lombok wrote resolves; Error Prone checks
 count written members (`src/java/errorprone/compiled.rs`): a class whose only member is a Lombok logger is a
 utility class, a private method that only a generated `toString` or delegate calls is used, a member class
 `@UtilityClass` made static is not reported by `ClassCanBeStatic`, and a `this` inside a member class's
