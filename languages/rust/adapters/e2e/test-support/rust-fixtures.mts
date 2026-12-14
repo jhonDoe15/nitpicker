@@ -137,3 +137,15 @@ mod tests {
 export const MANIFEST_WITH_RISKY_DEPENDENCIES = `${MANIFEST}time = "=0.1.40"
 itoa = { git = "https://github.com/dtolnay/itoa", tag = "1.0.11" }
 `;
+
+export const SOURCE_ONLY_CRATE_FILES: Readonly<Record<string, string>> = {
+  ...CRATE_FILES,
+  'nitpicker.config.json': `${JSON.stringify({ preset: 'rust', disable: ['build'] })}\n`,
+};
+
+export const WIDE_FEES = `/// The price with every fee added, in cents.
+#[must_use]
+pub fn with_fees(cents: u64) -> u64 {
+    cents${[10, 20, 30, 40, 50, 60, 70].map((fee) => `.saturating_add(${String(fee)})`).join('')}
+}
+`;

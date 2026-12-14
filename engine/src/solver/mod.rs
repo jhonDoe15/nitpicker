@@ -3,11 +3,13 @@
 //! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
+pub mod cli;
 pub mod facts;
 pub mod formula;
 #[cfg_attr(not(test), allow(dead_code))]
 pub mod model;
 pub mod numbers;
+pub(crate) mod questions;
 mod search;
 pub mod table;
 pub mod theory;
@@ -30,6 +32,17 @@ const PRODUCT_BUDGET: u64 = 20_000;
 const UNKNOWNS_PER_STEP: usize = 16;
 const VECTOR_BUDGET: u64 = 20_000;
 
+/// How far one search for numbers may go. `decide` searches twice for every condition a rule checks; a counterexample
+/// is asked once per finding, so it may search longer before it gives up.
+#[derive(Clone, Copy)]
+struct Limits {
+    scale: u64,
+    rounds: usize,
+}
+
+const DECIDING: Limits = Limits { scale: 1, rounds: PRODUCT_ROUNDS };
+const EXPLAINING: Limits = Limits { scale: 10, rounds: 2 * PRODUCT_ROUNDS };
+
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Options {
     pub same_calls: bool,
@@ -46,7 +59,6 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn name(self) -> &'static str {
         match self {
             Verdict::True => "true",
@@ -207,7 +219,7 @@ fn step_weight(encoding: &Encoding) -> u64 {
 
 type Answer = (Outcome, Option<Model>);
 
-fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool) -> Result<Answer, Refusal> {
+fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds: bool, limits: Limits) -> Result<Answer, Refusal> {
     let mut lowering = Lowering::new(&encoding.whole);
     let mut roots = Vec::new();
     for fact in facts {
@@ -216,11 +228,11 @@ fn satisfiable(encoding: &Encoding, facts: &[Rc<Bool>], asked: &Rc<Bool>, holds:
     roots.push(lowering.lowered(asked, holds)?);
     let weight = step_weight(encoding);
     let base = if encoding.has_vectors() { VECTOR_BUDGET } else { STEP_BUDGET };
-    let mut budget = Budget { left: base / weight };
+    let mut budget = Budget { left: base.saturating_mul(limits.scale) / weight };
     let mut seen = HashSet::new();
-    for round in 0..PRODUCT_ROUNDS {
+    for round in 0..limits.rounds {
         if round == 1 {
-            budget.left = budget.left.min(PRODUCT_BUDGET / weight);
+            budget.left = budget.left.min(PRODUCT_BUDGET.saturating_mul(limits.scale) / weight);
         }
         let assigned = vec![None; lowering.atoms.len()];
         let (atoms, whole, all) = (&lowering.atoms, &lowering.whole, Rc::new(roots.clone()));
@@ -268,8 +280,8 @@ fn question(conditions: &[Term], query: &Term, options: Options) -> Result<Quest
 
 fn decided(conditions: &[Term], query: &Term, options: Options) -> Result<Verdict, Refusal> {
     let (encoding, facts, asked) = question(conditions, query, options)?;
-    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true)?;
-    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false)?;
+    let (can_hold, _) = satisfiable(&encoding, &facts, &asked, true, DECIDING)?;
+    let (can_fail, _) = satisfiable(&encoding, &facts, &asked, false, DECIDING)?;
     Ok(match (can_hold, can_fail) {
         (Outcome::Unsatisfiable, Outcome::Unsatisfiable) => Verdict::Unreachable,
         (_, Outcome::Unsatisfiable) => Verdict::True,
@@ -286,7 +298,7 @@ pub fn decide(conditions: &[Term], query: &Term, options: Options) -> Verdict {
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn counterexample(conditions: &[Term], query: &Term, options: Options) -> Option<String> {
     let (encoding, facts, asked) = question(conditions, query, options).ok()?;
-    let (_, model) = satisfiable(&encoding, &facts, &asked, false).ok()?;
+    let (_, model) = satisfiable(&encoding, &facts, &asked, false, EXPLAINING).ok()?;
     model::explained(&encoding, &facts, &asked, &model?)
 }
 

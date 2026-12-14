@@ -1,10 +1,9 @@
 //! `no-replacing-collection-merge` (#2209): a map whose values are collections, merged by `extend` or by an
 //! unguarded `insert` of the values of another map, so a key both hold loses the values it had.
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, named_children, parent, walk};
-use crate::rust::rules::support::{Origin, origin, arguments, bound, callee, calls, in_test, outer_function, reads, receiver, report};
+use crate::engine::source::SourceFile;
+use crate::rust::rules::support::{Origin, View, arguments, bound, callee, calls, in_test, origin, outer_function, reads, receiver, report};
 use std::collections::HashSet;
-use tree_sitter::Node;
 
 pub const ID: &str = "no-replacing-collection-merge";
 const MAPS: &[&str] = &["HashMap", "BTreeMap", "IndexMap", "FxHashMap", "AHashMap"];
@@ -13,108 +12,110 @@ const GUARDS: &[&str] = &["contains_key", "get", "get_mut", "entry"];
 
 pub struct ReplacingCollectionMerge;
 
-fn named_generic<'t>(file: &SourceFile, kind: Node<'t>, names: &[&str]) -> Option<Node<'t>> {
+fn named_generic(view: &View, kind: u32, names: &[&str]) -> Option<u32> {
     let mut at = kind;
-    while at.kind() == "reference_type" {
-        at = at.child_by_field_name("type")?;
+    while view.kind(at) == "reference_type" {
+        at = view.field(at, "type")?;
     }
-    let name = at.child_by_field_name("type").filter(|_| at.kind() == "generic_type")?;
-    let last = file.text_of(name).rsplit("::").next().unwrap_or_default();
+    let name = view.field(at, "type").filter(|_| view.kind(at) == "generic_type")?;
+    let last = view.text(name).rsplit("::").next().unwrap_or_default();
     names.contains(&last).then_some(at)
 }
 
 /// Whether a type is a map whose values are collections, like `HashMap<K, Vec<V>>`.
-fn collection_map(file: &SourceFile, kind: Node) -> bool {
-    let Some(map) = named_generic(file, kind, MAPS) else { return false };
-    let values = map.child_by_field_name("type_arguments").map(named_children).unwrap_or_default();
-    values.get(1).is_some_and(|value| named_generic(file, *value, COLLECTIONS).is_some())
+fn collection_map(view: &View, kind: u32) -> bool {
+    let Some(map) = named_generic(view, kind, MAPS) else { return false };
+    let values = view.field(map, "type_arguments").and_then(|list| view.children(list).get(1).copied());
+    values.is_some_and(|value| named_generic(view, value, COLLECTIONS).is_some())
 }
 
 /// The parameters, `let`s (in `function`) and struct fields (in the file) typed as maps of collections.
-fn typed_names(file: &SourceFile, root: Node, kinds: &[&str]) -> HashSet<String> {
+fn typed_names(view: &View, root: u32, kinds: &[&str]) -> HashSet<String> {
     let mut names = HashSet::new();
-    walk(root, |node| {
-        if kinds.contains(&node.kind()) && node.child_by_field_name("type").is_some_and(|kind| collection_map(file, kind)) {
-            if let Some(pattern) = node.child_by_field_name("pattern") {
-                names.extend(bound(file, pattern));
+    for node in view.below(root) {
+        if kinds.contains(&view.kind(node)) && view.field(node, "type").is_some_and(|kind| collection_map(view, kind)) {
+            if let Some(pattern) = view.field(node, "pattern") {
+                names.extend(bound(view, pattern));
             }
-            if let Some(name) = node.child_by_field_name("name") {
-                names.insert(file.text_of(name).to_string());
+            if let Some(name) = view.field(node, "name") {
+                names.insert(view.text(name).to_string());
             }
         }
-    });
+    }
     names
 }
 
-fn is_collection_map(file: &SourceFile, target: Node, fields: &HashSet<String>) -> bool {
-    match target.kind() {
-        "identifier" => outer_function(target).is_some_and(|function| typed_names(file, function, &["parameter", "let_declaration"]).contains(file.text_of(target))),
-        "field_expression" => target.child_by_field_name("field").is_some_and(|field| fields.contains(file.text_of(field))),
+fn is_collection_map(view: &View, target: u32, fields: &HashSet<String>) -> bool {
+    match view.kind(target) {
+        "identifier" => outer_function(view, target).is_some_and(|function| typed_names(view, function, &["parameter", "let_declaration"]).contains(view.text(target))),
+        "field_expression" => view.field(target, "field").is_some_and(|field| fields.contains(view.text(field))),
         _ => false,
     }
 }
 
 /// The value name of the `for (key, value) in ..` loop or `for_each(|(key, value)| ..)` callback around a call.
-fn entry_value<'t>(file: &SourceFile, call: Node<'t>) -> Option<(String, Node<'t>)> {
-    let mut at = parent(call);
+fn entry_value(view: &View, call: u32) -> Option<(String, u32)> {
+    let mut at = view.parent(call);
     while let Some(node) = at {
-        let pattern = match node.kind() {
-            "for_expression" => node.child_by_field_name("pattern"),
-            "closure_expression" => node.child_by_field_name("parameters").and_then(|list| list.named_child(0)),
+        let pattern = match view.kind(node) {
+            "for_expression" => view.field(node, "pattern"),
+            "closure_expression" => view.field(node, "parameters").and_then(|list| view.children(list).first().copied()),
             _ => None,
         };
-        if let Some(pattern) = pattern.filter(|pattern| pattern.kind() == "tuple_pattern") {
-            let names = bound(file, pattern);
-            return (names.len() == 2).then(|| (names[1].clone(), node.child_by_field_name("body").unwrap_or(node)));
+        if let Some(pattern) = pattern.filter(|pattern| view.kind(*pattern) == "tuple_pattern") {
+            let names = bound(view, pattern);
+            return (names.len() == 2).then(|| (names[1].clone(), view.field(node, "body").unwrap_or(node)));
         }
-        at = parent(node);
+        at = view.parent(node);
     }
     None
 }
 
-fn guarded(file: &SourceFile, body: Node, target: &str) -> bool {
-    calls(body).into_iter().any(|call| callee(file, call).is_some_and(|name| GUARDS.contains(&name)) && receiver(call).is_some_and(|on| file.text_of(on) == target))
+fn guarded(view: &View, body: u32, target: &str) -> bool {
+    calls(view, body).into_iter().any(|call| callee(view, call).is_some_and(|name| GUARDS.contains(&name)) && receiver(view, call).is_some_and(|on| view.text(on) == target))
 }
 
 /// Whether an `extend` fills a map just made empty (`HashMap::new()`, `default()`, `with_capacity(..)`) that nothing
 /// wrote to before, so there is nothing to replace.
-fn first_fill(file: &SourceFile, target: Node, call: Node) -> bool {
-    if target.kind() != "identifier" {
+fn first_fill(view: &View, target: u32, call: u32) -> bool {
+    if view.kind(target) != "identifier" {
         return false;
     }
-    let name = file.text_of(target);
-    let Origin::Value(value) = origin(file, target, name) else { return false };
-    let made = file.text_of(value);
+    let name = view.text(target);
+    let Origin::Value(value) = origin(view, target, name) else { return false };
+    let made = view.text(value);
     let empty = made.ends_with("::new()") || made.ends_with("::default()") || made.contains("::with_capacity(");
-    let written = outer_function(call).map(calls).unwrap_or_default().into_iter().any(|other| {
-        other.start_byte() > value.end_byte() && other.start_byte() < call.start_byte() && receiver(other).is_some_and(|on| file.text_of(on) == name)
+    let (after, before) = (view.nodes[value as usize].end, view.nodes[call as usize].start);
+    let written = outer_function(view, call).map(|function| calls(view, function)).unwrap_or_default().into_iter().any(|other| {
+        let start = view.nodes[other as usize].start;
+        start > after && start < before && receiver(view, other).is_some_and(|on| view.text(on) == name)
     });
     empty && !written
 }
 
-fn check_call(file: &SourceFile, call: Node, fields: &HashSet<String>, out: &mut Vec<Finding>) {
-    let Some(target) = receiver(call) else { return };
-    let name = callee(file, call).unwrap_or_default();
-    if !matches!(name, "extend" | "insert") || !is_collection_map(file, target, fields) || in_test(file, call) {
+fn check_call(view: &View, call: u32, fields: &HashSet<String>, out: &mut Vec<Finding>) {
+    let Some(target) = receiver(view, call) else { return };
+    let name = callee(view, call).unwrap_or_default();
+    if !matches!(name, "extend" | "insert") || !is_collection_map(view, target, fields) || in_test(view, call) {
         return;
     }
-    let shown = file.text_of(target);
-    if name == "extend" && first_fill(file, target, call) {
+    let shown = view.text(target);
+    if name == "extend" && first_fill(view, target, call) {
         return;
     }
     if name == "extend" {
-        let message = format!("`{}` replaces the collection of every key `{shown}` already holds, so the values it had for that key are lost: merge per key with `{shown}.entry(key).or_default().extend(values)`.", file.text_of(call));
-        report(file, call, ID, message, out);
+        let message = format!("`{}` replaces the collection of every key `{shown}` already holds, so the values it had for that key are lost: merge per key with `{shown}.entry(key).or_default().extend(values)`.", view.text(call));
+        report(view, call, ID, message, out);
         return;
     }
-    let used = parent(call).is_some_and(|holder| holder.kind() != "expression_statement");
-    let Some((value, body)) = entry_value(file, call) else { return };
-    let inserted = arguments(call).get(1).is_some_and(|argument| argument.kind() == "identifier" && file.text_of(*argument) == value);
-    if used || !inserted || guarded(file, body, shown) || !reads(file, call, &value) {
+    let used = view.parent(call).is_some_and(|holder| view.kind(holder) != "expression_statement");
+    let Some((value, body)) = entry_value(view, call) else { return };
+    let inserted = arguments(view, call).get(1).is_some_and(|argument| view.kind(*argument) == "identifier" && view.text(*argument) == value);
+    if used || !inserted || guarded(view, body, shown) || !reads(view, call, &value) {
         return;
     }
-    let message = format!("`{}` replaces the collection a key of `{shown}` already holds with the one from the other map: merge per key with `{shown}.entry(key).or_default().extend({value})`.", file.text_of(call));
-    report(file, call, ID, message, out);
+    let message = format!("`{}` replaces the collection a key of `{shown}` already holds with the one from the other map: merge per key with `{shown}.entry(key).or_default().extend({value})`.", view.text(call));
+    report(view, call, ID, message, out);
 }
 
 impl crate::engine::FileRule for ReplacingCollectionMerge {
@@ -122,9 +123,10 @@ impl crate::engine::FileRule for ReplacingCollectionMerge {
         ID
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        let fields = typed_names(file, file.tree.root_node(), &["field_declaration"]);
-        for call in calls(file.tree.root_node()) {
-            check_call(file, call, &fields, out);
+        let view = View::of(file);
+        let fields = typed_names(&view, 0, &["field_declaration"]);
+        for call in calls(&view, 0) {
+            check_call(&view, call, &fields, out);
         }
     }
 }

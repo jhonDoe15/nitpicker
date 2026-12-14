@@ -209,8 +209,10 @@ impl Parser<'_> {
 /// `removeLeadingLookbehinds` (`leading`) and `removeTrailingLookaheads`, then `removeDuplicateEmptyAlternative`.
 fn without_lookarounds(alternatives: &mut Vec<Concat>, leading: bool) {
     for alternative in alternatives.iter_mut() {
+        // Leading elements are counted and drained once after the scan: removing them one by one shifts the rest.
+        let mut dropped = 0;
         loop {
-            let next = if leading { alternative.elements.first_mut() } else { alternative.elements.last_mut() };
+            let next = if leading { alternative.elements.get_mut(dropped) } else { alternative.elements.last_mut() };
             let Some(element) = next else { break };
             let remove = match element {
                 Element::Assertion { behind, .. } => *behind == leading,
@@ -224,11 +226,12 @@ fn without_lookarounds(alternatives: &mut Vec<Concat>, leading: bool) {
                 break;
             }
             if leading {
-                alternative.elements.remove(0);
+                dropped += 1;
             } else {
                 alternative.elements.pop();
             }
         }
+        alternative.elements.drain(..dropped);
     }
     let mut seen_empty = false;
     alternatives.retain(|alternative| {

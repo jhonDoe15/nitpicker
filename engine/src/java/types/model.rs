@@ -300,6 +300,9 @@ pub struct Detail {
     /// From a class file: a nullness type annotation on a type parameter of the method, a bound of one, the result
     /// or a parameter type. javac reads those only from JDK 22 on.
     pub nullness_marks: bool,
+    /// Lombok wrote the method: re-derived from its annotations (`types/lombok.rs`) or read from a class file as
+    /// `@lombok.Generated` (`types/compiled_members.rs`), where the class file replaces what was re-derived.
+    pub generated: bool,
 }
 
 /// Stands in `Detail::annotations` for JSR-305 `@Nonnull(when = MAYBE | UNKNOWN | NEVER)` read from a source file.

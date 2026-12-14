@@ -28,7 +28,10 @@ package only.
 The project provides the toolchain: `cargo`, `cargo clippy` and `cargo fmt` must work in the
 project folder, so a `rust-toolchain.toml` picks the version as it does for your own builds. The
 preset installs nothing. A missing `cargo` or a missing component is a tool error that names the
-command to run, such as `rustup component add clippy`.
+command to run, such as `rustup component add clippy`. The file limits and nitpicker's own rules
+read only the files, so they still report when cargo is missing or cannot load the project; the
+tool error still fails the run. To check the files on purpose without a build, see
+[source-only runs](#source-only-runs).
 
 The tests, mutation and dependency checks also need these cargo tools (all MIT and/or
 Apache-2.0); a missing one is a tool error of its own analyzer that names its install command:
@@ -56,6 +59,25 @@ The preset has four analyzers, so a missing tool or a slow step holds up only it
 | `rust-dependencies` | cargo-deny and cargo-machete                            |
 
 Each can be turned off with `"disable": ["<analyzer>"]`, as in the other presets.
+
+### Source-only runs
+
+`"disable": ["build"]` checks a project nobody has built: a fresh clone, a large repository, or a
+machine without the toolchain or the project's native dependencies. It keeps all four analyzers but
+runs no cargo step. The `rust` analyzer still runs the file limits and nitpicker's own rules
+(`rust-rules/<rule>`, with the engine). In place of what needs cargo, each analyzer leaves a
+descriptive `<analyzer>/build-skipped` finding, listed under "Notices (not failing)" on every run,
+so a passing source-only run is never read as a full pass:
+
+| Analyzer            | Not run in a source-only run |
+| ------------------- | ---------------------------- |
+| `rust`              | rustc, clippy and rustfmt    |
+| `rust-tests`        | the tests, coverage and CRAP |
+| `mutation`          | mutation testing             |
+| `rust-dependencies` | cargo-deny and cargo-machete |
+
+A missing `cargo` does not fail a source-only run. Without `"build"` in `"disable"` the run is a
+full run, and a missing `cargo` is a tool error.
 
 For each snapshot (the merge base and head) the `rust` analyzer runs:
 
@@ -258,6 +280,7 @@ the others come from bugs fixed in nitpicker's own engine.
 | `no-unchecked-byte-slice`        | `&s[a..b]` on a string where an end is passed in, stored in a field, found in a different string, or moved by arithmetic (`i - 1`, `i + 2` after finding a one-byte character)                                 | `s.get(a..b)`, `char_indices` or `floor_char_boundary`                                          |
 | `no-skipped-pool-settings`       | Parallel work (`par_iter`, `rayon::join`) outside `pool.install(..)` of a pool built with `stack_size` or `num_threads`, or before `build_global()` with those settings                                        | Run the work inside `pool.install(..)`; build the global pool first                             |
 | `no-ignored-global-init`         | The result of `build_global`, `set_logger`, `set_boxed_logger`, `set_global_default` or `try_init` dropped by `let _ =`, `.ok()`, a default or `drop`                                                          | Handle or report the error                                                                      |
+| `no-vec-front-shift-in-loop`     | `v.remove(0)` or `v.insert(0, x)` inside a loop on a vector declared outside it (a work list drained from the front, leading items stripped); `VecDeque`, `SmallVec` and maps are left out                     | A `VecDeque` (`pop_front`), `drain(..k)` once, or push then `reverse()`                         |
 
 The rules run when the engine binary is there (the published package carries it for the common
 platforms). Without it, or with `NITPICKER_ENGINE=off`, they are skipped without a notice. A file

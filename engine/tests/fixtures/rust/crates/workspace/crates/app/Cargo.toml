@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+tokio = { workspace = true, features = ["rt"] }
+futures03 = { package = "futures", version = "0.3" }
+core-lib = { path = "../core-lib" }
+
+[dev-dependencies]
+rand = "0.8"

@@ -39,6 +39,10 @@ function toolError({ rule, message }: ToolFailure, part: string): FindingRow {
   };
 }
 
+/**
+ * Analyzes one snapshot. The findings of the steps that ran stay beside the tool errors of the
+ * steps that failed, so a project cargo cannot load still gets its source-only findings.
+ */
 export function analyzeRustSnapshot({
   projectRoot,
   policy = {},
@@ -54,9 +58,6 @@ export function analyzeRustSnapshot({
 }): { findings: FindingRow[] } {
   const context = createRustContext({ projectRoot, policy, environment, spawn });
   const { findings, failures } = runRustSteps(context, policy, part);
-  if (failures.length > 0) {
-    return { findings: failures.map((failure) => toolError(failure, part)) };
-  }
   const kept = applyFindingPolicy(findings, {
     exclude: policy.exclude ?? [],
     exceptions: policy.exceptions ?? [],
@@ -68,7 +69,12 @@ export function analyzeRustSnapshot({
     inventoryTool: part,
     routeRule: rustRouteRule,
   });
-  return { findings: kept.map((finding) => ({ ...finding })) };
+  return {
+    findings: [
+      ...kept.map((finding) => ({ ...finding })),
+      ...failures.map((failure) => toolError(failure, part)),
+    ],
+  };
 }
 
 function partOf(commandArguments: readonly string[]): { part: string; rest: string[] } {

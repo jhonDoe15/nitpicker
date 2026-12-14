@@ -12,6 +12,7 @@ import { formatFindings, unformattedFiles } from './format/rustfmt-check.mts';
 import { readRustSources } from './structure/rust-sources.mts';
 import { rustStructureFindings } from './structure/rust-structure.mts';
 import { rustRuleFindings } from './rules/engine-rules.mts';
+import { buildSkipped } from './source-only/build-skipped.mts';
 import { textOf, fieldOf } from '../../../shared/values/readers.mts';
 import { containedPath } from '../../../shared/paths/contained-path.mts';
 import type { Environment } from '../../../shared/processes/environment.mts';
@@ -21,6 +22,7 @@ import type {
   FindingRow,
   RustContext,
   RustPolicy,
+  RustSource,
   Spawn,
   ToolFailure,
 } from './rust-types.mts';
@@ -99,47 +101,79 @@ function attempt<T>(step: () => T, failures: ToolFailure[]): T | undefined {
   }
 }
 
-function snapshotFindings(
+type Steps = {
+  readonly sources: readonly RustSource[];
+  readonly policy: RustPolicy;
+  readonly failures: ToolFailure[];
+};
+
+function cargoFindings(
   context: RustContext,
   workspace: CargoWorkspace,
-  { policy, failures }: { policy: RustPolicy; failures: ToolFailure[] },
+  { sources, failures }: Steps,
 ): FindingRow[] {
   const unformatted = attempt(() => unformattedFiles(context, workspace), failures) ?? [];
   const diagnostics: Diagnostic[] = attempt(() => clippy(context, workspace), failures) ?? [];
-  const sources = readRustSources(context.projectRoot);
   return [
     ...formatFindings(unformatted),
     ...lintFindings(diagnostics, {
       projectRoot: context.projectRoot,
       sources: new Map(sources.map((source) => [source.path, source])),
     }),
+  ];
+}
+
+function sourceFindings(context: RustContext, { sources, policy, failures }: Steps): FindingRow[] {
+  return [
     ...rustStructureFindings(sources, policy),
     ...(attempt(() => rustRuleFindings(context, sources), failures) ?? []),
   ];
 }
 
+function snapshotFindings(
+  context: RustContext,
+  workspace: CargoWorkspace | undefined,
+  steps: Steps,
+): FindingRow[] {
+  return [
+    ...(workspace === undefined ? [] : cargoFindings(context, workspace, steps)),
+    ...sourceFindings(context, steps),
+  ];
+}
+
+function sourceOnly(context: RustContext, policy: RustPolicy, part: string): Outcome {
+  const failures: ToolFailure[] = [];
+  const steps = { sources: readRustSources(context.projectRoot), policy, failures };
+  const findings = part === RUST_ANALYZER_NAME ? sourceFindings(context, steps) : [];
+  return { findings: [buildSkipped(part), ...findings], failures };
+}
+
 /**
  * Runs one part of the Rust analysis on one snapshot: the build, format, lint and file-limit steps
- * (`rust`), or one of the test, mutation and dependency parts. A failed step is a tool error and
- * its findings are left out.
+ * (`rust`), or one of the test, mutation and dependency parts. A failed step is a tool error; the
+ * steps that read only the files (the file limits and the Rust rules) run even when cargo cannot
+ * load the project. With `"disable": ["build"]` no cargo step runs and each part leaves a note.
  */
 export function runRustSteps(
   context: RustContext,
   policy: RustPolicy = {},
   part = RUST_ANALYZER_NAME,
 ): Outcome {
+  const run = RUST_PARTS[part];
+  if (run === undefined && part !== RUST_ANALYZER_NAME) {
+    throw new Error(`No Rust analyzer part is named ${part}`);
+  }
+  if (policy['buildOff'] === true) {
+    return sourceOnly(context, policy, part);
+  }
   const failures: ToolFailure[] = [];
   const workspace = attempt(() => readWorkspace(context), failures);
+  if (run === undefined) {
+    const steps = { sources: readRustSources(context.projectRoot), policy, failures };
+    return { findings: snapshotFindings(context, workspace, steps), failures };
+  }
   if (workspace === undefined) {
     return { findings: [], failures };
   }
-  if (part === RUST_ANALYZER_NAME) {
-    return { findings: snapshotFindings(context, workspace, { policy, failures }), failures };
-  }
-  const run = RUST_PARTS[part];
-  if (run === undefined) {
-    throw new Error(`No Rust analyzer part is named ${part}`);
-  }
-  const findings = attempt(() => run(context, workspace, policy), failures) ?? [];
-  return { findings, failures };
+  return { findings: attempt(() => run(context, workspace, policy), failures) ?? [], failures };
 }
