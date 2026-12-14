@@ -1,5 +1,11 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import { nameOf, nodeChildren, variableNamed, type SourceCode } from '../typed/node-views.mts';
+import {
+  contains,
+  nameOf,
+  nodeChildren,
+  variableNamed,
+  type SourceCode,
+} from '../typed/node-views.mts';
 import {
   calleeNameOf,
   descendantsOf,
@@ -202,10 +208,6 @@ function isSideEffect(sourceCode: SourceCode, call: TSESTree.CallExpression): bo
     !isStateSetterCall(sourceCode, call) &&
     (sideEffects.has(name) || sideEffectVerb.test(name ?? ''))
   );
-}
-
-function contains(outer: TSESTree.Node, inner: TSESTree.Node): boolean {
-  return outer.range[0] <= inner.range[0] && inner.range[1] <= outer.range[1];
 }
 
 function syncsExternal(

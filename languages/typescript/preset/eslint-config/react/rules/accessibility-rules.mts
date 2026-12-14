@@ -8,7 +8,17 @@ export const extraAccessibilityRuleNames = [
 export const accessibilityOptionOverrides = {
   'control-has-associated-label': [
     {
-      ignoreElements: ['audio', 'canvas', 'embed', 'input', 'select', 'td', 'textarea', 'tr', 'video'],
+      ignoreElements: [
+        'audio',
+        'canvas',
+        'embed',
+        'input',
+        'select',
+        'td',
+        'textarea',
+        'tr',
+        'video',
+      ],
       ignoreRoles: [
         'grid',
         'listbox',

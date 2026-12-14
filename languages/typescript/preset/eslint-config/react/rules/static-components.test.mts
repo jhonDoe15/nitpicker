@@ -37,6 +37,10 @@ describe('components created during render', () => {
       'const open = useOpen(); const Tag = useMemo(() => (open ? Card : Row), [open]); return <Tag />;',
     ],
     [
+      'a useMemo pick with a fallback',
+      'const custom = useCustom(); const Tag = useMemo(() => custom ?? Card, [custom]); return <Tag />;',
+    ],
+    [
       'a useMemo pick behind a type assertion',
       'const open = useOpen(); const Tag = useMemo(() => (open ? Card : Row) as typeof Card, [open]); return <Tag />;',
     ],

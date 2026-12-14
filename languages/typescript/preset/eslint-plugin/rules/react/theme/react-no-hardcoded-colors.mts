@@ -3,6 +3,7 @@ import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts
 import { chainRootName } from '../../typed/syntax-views.mts';
 import { stringValue } from '../../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../../analysis/test-code-analysis.mts';
+import { elementName } from '../jsx.mts';
 import { findColor, namedColor } from './color-text.mts';
 
 type Verdict = 'pass' | 'yes' | 'no';
@@ -150,14 +151,10 @@ function valueOwner(node: TSESTree.Node): {
 
 const ARTWORK_ATTRIBUTES = new Set(['fill', 'stroke', 'stopColor', 'floodColor', 'lightingColor']);
 
-function elementName(opening: TSESTree.JSXOpeningElement): string | undefined {
-  return opening.name.type === AST_NODE_TYPES.JSXIdentifier ? opening.name.name : undefined;
-}
-
 function isArtworkAttribute(attribute: TSESTree.JSXAttribute, name: string | undefined): boolean {
   const opening = attribute.parent;
-  const tag = opening.type === AST_NODE_TYPES.JSXOpeningElement ? elementName(opening) : undefined;
-  if (tag === undefined || opening.type !== AST_NODE_TYPES.JSXOpeningElement) {
+  const tag = elementName(opening);
+  if (tag === undefined) {
     return false;
   }
   if (name === 'content') {
