@@ -31,22 +31,22 @@ class CallbacksTest {
   }
 
   @Test
-  void dropsAHelperCheck() { // violation: pmd/UnitTestShouldIncludeAssert
+  void dropsAHelperCheck() {
     hasLength(3); // violation: pmd/DroppedCallbackInTest
   }
 
   @Test
-  void dropsTheCheckInALambda() { // violation: pmd/UnitTestShouldIncludeAssert
+  void dropsTheCheckInALambda() {
     run(name -> hasLength(3)); // violation: pmd/DroppedCallbackInTest
   }
 
   @Test
-  void dropsAConsumer() { // violation: pmd/UnitTestShouldIncludeAssert
+  void dropsAConsumer() {
     isUpper(); // violation: pmd/DroppedCallbackInTest
   }
 
   @Test
-  void runsTheCheck() { // violation: pmd/UnitTestShouldIncludeAssert
+  void runsTheCheck() {
     run(hasLength(3));
     isUpper().accept(name());
     hasLength(3).on(name());
