@@ -50,6 +50,7 @@ describe('accessibility rules beyond the plugin recommendation', () => {
     ['a submit input', '<input type="submit" value="go" />'],
     ['a wrapping label with a custom control', '<label>Name <TextField /></label>'],
     ['a wrapping label with an input', '<label>Name <input type="text" /></label>'],
+    ['an empty table cell', '<table><tbody><tr><td /></tr></tbody></table>'],
   ])('lets %s through', (_name, markup) => {
     expect(ruleIdsFor(markup)).toEqual([]);
   });

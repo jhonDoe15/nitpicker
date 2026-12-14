@@ -2,6 +2,7 @@
 //! `hasAnyProp`, `elementType`, `getPropValue` and `getLiteralPropValue`, over the ESTree view. Names compare
 //! without case, and only `getProp` looks into an object literal spread into the element.
 pub mod extract;
+pub mod inert;
 mod nonnull;
 pub mod value;
 

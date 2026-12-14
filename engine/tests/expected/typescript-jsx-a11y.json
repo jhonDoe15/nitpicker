@@ -2961,6 +2961,249 @@
   45
  ],
  [
+  "differences-cells.tsx",
+  "jsx-a11y/control-has-associated-label",
+  3,
+  1,
+  "A control must be associated with a text label.",
+  3,
+  23
+ ],
+ [
+  "differences-cells.tsx",
+  "jsx-a11y/control-has-associated-label",
+  4,
+  1,
+  "A control must be associated with a text label.",
+  4,
+  7
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  10,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  10,
+  27
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  12,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  12,
+  29
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  13,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  13,
+  64
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  14,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  14,
+  75
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  15,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  15,
+  80
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  8,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  8,
+  51
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/click-events-have-key-events",
+  9,
+  1,
+  "Visible, non-interactive elements with click handlers must have at least one keyboard listener.",
+  9,
+  48
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  10,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  10,
+  27
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  11,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  11,
+  38
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  12,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  12,
+  29
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  13,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  13,
+  64
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  14,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  14,
+  75
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  15,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  15,
+  80
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  8,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  8,
+  51
+ ],
+ [
+  "differences-handlers.tsx",
+  "jsx-a11y/no-static-element-interactions",
+  9,
+  1,
+  "Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.",
+  9,
+  48
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  1,
+  1,
+  "A form label must have accessible text.",
+  1,
+  27
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  2,
+  1,
+  "A form label must have accessible text.",
+  2,
+  24
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  3,
+  1,
+  "A form label must have accessible text.",
+  3,
+  20
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  4,
+  1,
+  "A form label must have accessible text.",
+  4,
+  20
+ ],
+ [
+  "differences-labels.tsx",
+  "jsx-a11y/label-has-associated-control",
+  5,
+  1,
+  "A form label must have accessible text.",
+  5,
+  20
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  2,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  2,
+  19
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  3,
+  1,
+  "Use <h1>, <h2>, <h3>, <h4>, <h5>, or <h6> instead of the \"heading\" role to ensure accessibility across all devices.",
+  3,
+  30
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  5,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  5,
+  18
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  6,
+  1,
+  "Use <img alt=...>, or <img alt=...> instead of the \"img\" role to ensure accessibility across all devices.",
+  6,
+  35
+ ],
+ [
+  "differences-roles.tsx",
+  "jsx-a11y/prefer-tag-over-role",
+  7,
+  1,
+  "Use <menu>, <ol>, or <ul> instead of the \"list\" role to ensure accessibility across all devices.",
+  7,
+  22
+ ],
+ [
   "forms.tsx",
   "jsx-a11y/autocomplete-valid",
   23,
@@ -4459,15 +4702,6 @@
   1,
   "A control must be associated with a text label.",
   114,
-  23
- ],
- [
-  "interactions.tsx",
-  "jsx-a11y/control-has-associated-label",
-  120,
-  1,
-  "A control must be associated with a text label.",
-  120,
   23
  ],
  [

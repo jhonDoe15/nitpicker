@@ -202,7 +202,20 @@ fn format_tag((name, attributes): &(String, Option<Vec<(String, Option<String>)>
     Ok(format!("<{name} {attribute}={value}>"))
 }
 
+/// A `role` written as an expression that is not a literal: the value is decided at run time.
+fn computed_role(tag: &Tag) -> Result<bool, Unsure> {
+    let expression = get_prop(&tag.attributes, "role")?.and_then(|prop| prop.container_expression());
+    Ok(expression.is_some_and(|expression| {
+        !expression.is("Literal") && !(expression.is("TemplateLiteral") && expression.nodes("expressions").is_empty())
+    }))
+}
+
+/// Not in eslint-plugin-jsx-a11y-x: only a DOM element with a literal role is reported; a component passes the role
+/// on to whatever element it renders, so the advice to use another tag cannot be followed at its call site.
 fn tag_over_role(run: &mut Run, tag: &Tag) -> Checked {
+    if !tag.is_dom()? || computed_role(tag)? {
+        return Ok(());
+    }
     let Some(role) = last_role(tag)? else { return Ok(()) };
     let Some(tags) = tables().role_elements.get(&role) else { return Ok(()) };
     let kind = tag.kind()?;

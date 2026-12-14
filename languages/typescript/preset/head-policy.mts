@@ -187,6 +187,7 @@ function listDefaults(policy: HeadPolicyFile) {
     exclude: policy.exclude ?? [],
     exceptions: policy.exceptions ?? [],
     generatedFiles: policy.generatedFiles ?? [],
+    playwrightFiles: policy.playwrightFiles ?? [],
   };
 }
 

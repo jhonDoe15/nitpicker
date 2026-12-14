@@ -27,6 +27,7 @@ import { perPolicy } from '../../head-policy.mts';
 import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
+import { withHookExemptions } from './rules/filters/hooks/hook-exemptions.mts';
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
@@ -98,7 +99,7 @@ function versionGated(prefix: string, rules: RuleTable): RuleTable {
 export const reactPlugins: Readonly<Record<string, { readonly rules: RuleTable }>> = {
   'react-hooks': {
     rules: {
-      'rules-of-hooks': hooksRule('rules-of-hooks'),
+      'rules-of-hooks': withHookExemptions(hooksRule('rules-of-hooks')),
       'exhaustive-deps': withHint(
         hooksRule('exhaustive-deps'),
         ' An exception fits only when a dependency is deliberately left out.',
