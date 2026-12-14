@@ -172,10 +172,28 @@ function checkClass(name: string): string {
   return simple.endsWith('Check') ? simple : `${simple}Check`;
 }
 
+// Keeps the check modules `keep` accepts; filters and holders always stay, so a config cut down
+// this way still suppresses what the whole config suppresses.
+export function withCheckModules(
+  config: string,
+  keep: (module: string, name: string) => boolean,
+): string {
+  return config.replaceAll(LEAF_MODULE, (module: string, name: string) =>
+    KEPT_MODULE.test(name) || keep(module, name) ? module : '',
+  );
+}
+
+// The check modules of a config, each as its element text, filters and holders left out.
+export function checkModules(config: string): string[] {
+  return [...config.matchAll(LEAF_MODULE)]
+    .filter(([, name]) => !KEPT_MODULE.test(String(name)))
+    .map(([module]) => module);
+}
+
 export function withoutSuppressedChecks(config: string, suppressions: string): string {
   const checks = alwaysSuppressed(suppressions);
-  return config.replaceAll(LEAF_MODULE, (module: string, name: string) =>
-    !KEPT_MODULE.test(name) && checks.some((check) => check.test(checkClass(name))) ? '' : module,
+  return withCheckModules(config, (_module, name) =>
+    checks.every((check) => !check.test(checkClass(name))),
   );
 }
 
