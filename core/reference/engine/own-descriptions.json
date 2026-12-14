@@ -109,6 +109,19 @@
     "mocha/no-standalone-expect": "Disallow using `expect` outside of `it` or `test` blocks",
     "mocha/valid-describe-callback": "Enforce valid `describe()` callback",
     "mocha/valid-expect-in-promise": "Require promises that have expectations in their chain to be valid",
-    "mocha/valid-title": "Enforce valid titles"
+    "mocha/valid-title": "Enforce valid titles",
+    "formatjs/enforce-default-message": "Enforce defaultMessage in message descriptor",
+    "formatjs/enforce-description": "Enforce description in message descriptor",
+    "formatjs/enforce-placeholders": "Enforce that all messages with placeholders have enough passed-in values",
+    "formatjs/no-complex-selectors": "Make sure a sentence is not too complex.",
+    "formatjs/no-invalid-icu": "Make sure ICU messages are formatted correctly with no bad select statements, plurals, etc.",
+    "formatjs/no-literal-string-in-jsx": "Disallow untranslated literal strings without translation.",
+    "formatjs/no-missing-icu-plural-one-placeholders": "We use `one {# item}` instead of `one {1 item}` in ICU messages as some locales use the `one` formatting for other similar numbers.",
+    "formatjs/no-multiple-plurals": "Disallow multiple plural rules in the same message",
+    "formatjs/no-multiple-whitespaces": "Prevents usage of multiple consecutive whitespaces in message",
+    "formatjs/no-offset": "Disallow offset in plural rules",
+    "formatjs/no-useless-message": "Disallow unnecessary formatted message",
+    "formatjs/prefer-full-sentence": "Detects messages with leading/trailing whitespace, which suggests string concatenation instead of full sentences",
+    "formatjs/prefer-pound-in-plural": "Prefer using # to reference the count in the plural argument."
   }
 }

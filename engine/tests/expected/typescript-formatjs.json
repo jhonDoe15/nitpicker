@@ -1,0 +1,369 @@
+[
+ [
+  "descriptors.tsx",
+  "formatjs/enforce-default-message",
+  8,
+  12,
+  "`defaultMessage` has to be specified in message descriptor. Write the text as a literal, as in `defaultMessage: 'Save changes'`, so extraction can collect it.",
+  8,
+  57
+ ],
+ [
+  "descriptors.tsx",
+  "formatjs/enforce-default-message",
+  9,
+  45,
+  "`defaultMessage` has to be a non-empty string literal, or a template literal without variables. Write the text as a literal, as in `defaultMessage: 'Save changes'`, so extraction can collect it.",
+  9,
+  53
+ ],
+ [
+  "descriptors.tsx",
+  "formatjs/enforce-description",
+  10,
+  9,
+  "`description` has to be specified in message descriptor. Say where the message appears, as in `description: 'Button that saves the profile form'`.",
+  10,
+  56
+ ],
+ [
+  "descriptors.tsx",
+  "formatjs/enforce-description",
+  11,
+  63,
+  "`description` has to be a non-empty string literal. Say where the message appears, as in `description: 'Button that saves the profile form'`.",
+  11,
+  65
+ ],
+ [
+  "descriptors.tsx",
+  "formatjs/enforce-default-message",
+  22,
+  10,
+  "`defaultMessage` has to be specified in message descriptor. Write the text as a literal, as in `defaultMessage: 'Save changes'`, so extraction can collect it.",
+  22,
+  69
+ ],
+ [
+  "handback.tsx",
+  "_HandBack",
+  1,
+  1,
+  "formatjs/enforce-default-message,formatjs/enforce-description,formatjs/enforce-placeholders,formatjs/no-complex-selectors,formatjs/no-missing-icu-plural-one-placeholders,formatjs/no-multiple-plurals,formatjs/no-multiple-whitespaces,formatjs/no-offset,formatjs/no-useless-message,formatjs/prefer-full-sentence,formatjs/prefer-pound-in-plural"
+ ],
+ [
+  "handback.tsx",
+  "formatjs/no-invalid-icu",
+  5,
+  23,
+  "Failed to parse message string Tagged template expression must be no substitution. Close every `{`, and give each `plural` and `select` an `other` branch.",
+  5,
+  108
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-complex-selectors",
+  14,
+  21,
+  "Message complexity is too high (24 vs limit at 20). Split the message so it flattens to at most 20 sentences.",
+  14,
+  116
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-multiple-plurals",
+  20,
+  24,
+  "Multiple plural rules in the same message. Split it into one message per count.",
+  23,
+  2
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-offset",
+  26,
+  21,
+  "offset is not allowed. Write each case out, as in `=0 {none} one {# item} other {# items}`.",
+  26,
+  75
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-useless-message",
+  30,
+  60,
+  "Unnecessary formatted message: just use FormattedNumber or intl.formatNumber. Use `<FormattedNumber>`, `<FormattedDate>`, `<FormattedTime>` or the matching `intl.format*` call.",
+  30,
+  77
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-useless-message",
+  31,
+  62,
+  "Unnecessary formatted message. Use `<FormattedNumber>`, `<FormattedDate>`, `<FormattedTime>` or the matching `intl.format*` call.",
+  31,
+  70
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-multiple-whitespaces",
+  33,
+  60,
+  "Multiple consecutive whitespaces are not allowed. Use single spaces; layout spacing belongs in the markup.",
+  33,
+  74
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-multiple-whitespaces",
+  35,
+  59,
+  "Multiple consecutive whitespaces are not allowed. Use single spaces; layout spacing belongs in the markup.",
+  35,
+  63
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-missing-icu-plural-one-placeholders",
+  38,
+  21,
+  "Use `one {# item}` instead of `one {1 item}` in ICU messages. Write `#` for the count, as in `one {# item}`.",
+  38,
+  64
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-multiple-whitespaces",
+  42,
+  51,
+  "Multiple consecutive whitespaces are not allowed. Use single spaces; layout spacing belongs in the markup.",
+  42,
+  65
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-pound-in-plural",
+  45,
+  21,
+  "Prefer using # to reference the count in the plural argument instead of repeating the argument. Write `#` for the count, as in `one {# item}`.",
+  45,
+  64
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-pound-in-plural",
+  49,
+  21,
+  "Prefer using # to reference the count in the plural argument instead of repeating the argument. Write `#` for the count, as in `one {# item}`.",
+  49,
+  68
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-full-sentence",
+  53,
+  61,
+  "Messages should be full sentences — leading whitespace suggests string concatenation. Write the whole sentence in one message, and format a unit as `{size, number, ::unit/megabyte}`.",
+  53,
+  76
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-full-sentence",
+  54,
+  62,
+  "Messages should be full sentences — trailing whitespace suggests string concatenation. Write the whole sentence in one message, and format a unit as `{size, number, ::unit/megabyte}`.",
+  54,
+  78
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-full-sentence",
+  55,
+  58,
+  "Placeholders should not be joined directly to words or units — use ICU syntax or an Intl formatter. Write the whole sentence in one message, and format a unit as `{size, number, ::unit/megabyte}`.",
+  55,
+  68
+ ],
+ [
+  "icu.tsx",
+  "formatjs/prefer-full-sentence",
+  56,
+  58,
+  "Messages should be full sentences — leading whitespace suggests string concatenation. Write the whole sentence in one message, and format a unit as `{size, number, ::unit/megabyte}`.",
+  56,
+  66
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-invalid-icu",
+  60,
+  21,
+  "Failed to parse message string MISSING_OTHER_CLAUSE. Close every `{`, and give each `plural` and `select` an `other` branch.",
+  60,
+  47
+ ],
+ [
+  "icu.tsx",
+  "formatjs/no-invalid-icu",
+  64,
+  29,
+  "Failed to parse message string EXPECT_ARGUMENT_CLOSING_BRACE. Close every `{`, and give each `plural` and `select` an `other` branch.",
+  64,
+  36
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  8,
+  11,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  8,
+  31
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  9,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  9,
+  37
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  9,
+  38,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  9,
+  42
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  10,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  10,
+  37
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  12,
+  12,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  12,
+  31
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  13,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  13,
+  27
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  14,
+  22,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  14,
+  29
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  15,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  15,
+  29
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  16,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  16,
+  22
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  17,
+  23,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  17,
+  33
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  22,
+  20,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  22,
+  29
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  23,
+  14,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  23,
+  26
+ ],
+ [
+  "jsx.tsx",
+  "formatjs/no-literal-string-in-jsx",
+  24,
+  13,
+  "Cannot have untranslated text in JSX. Wrap the text in `<FormattedMessage defaultMessage=\"Save\" description=\"Form button\" />`.",
+  24,
+  24
+ ],
+ [
+  "placeholders.tsx",
+  "formatjs/enforce-placeholders",
+  9,
+  21,
+  "Missing value(s) for the following placeholder(s): count. Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values.",
+  9,
+  56
+ ],
+ [
+  "placeholders.tsx",
+  "formatjs/enforce-placeholders",
+  12,
+  108,
+  "Value not used by the message. Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values.",
+  12,
+  116
+ ],
+ [
+  "placeholders.tsx",
+  "formatjs/enforce-placeholders",
+  25,
+  40,
+  "Missing value(s) for the following placeholder(s): user. Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values.",
+  25,
+  54
+ ],
+ [
+  "placeholders.tsx",
+  "formatjs/enforce-placeholders",
+  27,
+  105,
+  "Value not used by the message. Pass every placeholder a value, as in `formatMessage(descriptor, { name })`, and drop unused values.",
+  27,
+  113
+ ]
+]
