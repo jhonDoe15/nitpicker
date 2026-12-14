@@ -2,9 +2,8 @@
 //! where the stored state is replaced by one predecessor's output, or joined while the transfer removes facts it
 //! holds. The loop stops on "nothing changed", so a later, smaller contribution can overwrite a larger one.
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, named_children, parent, walk};
-use crate::rust::rules::support::{arguments, bound, callee, calls, collection, in_test, origin, Origin, reads, receiver, report};
-use tree_sitter::Node;
+use crate::engine::source::SourceFile;
+use crate::rust::rules::support::{Origin, View, arguments, bound, callee, calls, collection, in_test, origin, reads, receiver, report};
 
 pub const ID: &str = "no-shrinking-worklist-join";
 const POPS: &[&str] = &["pop", "pop_front", "pop_back", "pop_first", "pop_last"];
@@ -15,132 +14,110 @@ const REMOVES: &[&str] = &["remove", "remove_entry", "swap_remove", "take"];
 
 pub struct ShrinkingWorklistJoin;
 
-struct Worklist<'t> {
-    body: Node<'t>,
+struct Worklist {
+    body: u32,
     list: String,
     node: Vec<String>,
 }
 
-fn worklist<'t>(file: &SourceFile, loop_node: Node<'t>) -> Option<Worklist<'t>> {
-    let condition = loop_node.child_by_field_name("condition").filter(|condition| condition.kind() == "let_condition")?;
-    let pop = condition.child_by_field_name("value").filter(|value| value.kind() == "call_expression" && callee(file, *value).is_some_and(|name| POPS.contains(&name)))?;
-    let list = collection(file, receiver(pop)?).to_string();
-    Some(Worklist { body: loop_node.child_by_field_name("body")?, list, node: bound(file, condition.child_by_field_name("pattern")?) })
+fn worklist(view: &View, loop_node: u32) -> Option<Worklist> {
+    let condition = view.field(loop_node, "condition").filter(|condition| view.kind(*condition) == "let_condition")?;
+    let pop = view.field(condition, "value").filter(|value| view.kind(*value) == "call_expression" && callee(view, *value).is_some_and(|name| POPS.contains(&name)))?;
+    let list = collection(view, receiver(view, pop)?).to_string();
+    Some(Worklist { body: view.field(loop_node, "body")?, list, node: bound(view, view.field(condition, "pattern")?) })
 }
 
-fn first_name<'f>(file: &'f SourceFile, node: Node) -> Option<&'f str> {
-    let mut found = None;
-    walk(node, |inner| {
-        if found.is_none() && matches!(inner.kind(), "identifier" | "self") {
-            found = Some(file.text_of(inner));
-        }
-    });
-    found
+fn first_name<'f>(view: &View<'f>, node: u32) -> Option<&'f str> {
+    view.below(node).find(|inner| matches!(view.kind(*inner), "identifier" | "self")).map(|inner| view.text(inner))
 }
 
 /// Whether a condition asks if the stored state changed: a `!=` with a side that reads the state. Ordered tests (a
 /// min or max update), first visits (`!visited[s]`, `is_none()`, `!contains_key`) and sentinels are not that.
-fn changed(file: &SourceFile, condition: Node, state: &str) -> bool {
-    let mut found = false;
-    walk(condition, |node| {
-        let unequal = node.kind() == "binary_expression" && node.child_by_field_name("operator").is_some_and(|operator| file.text_of(operator) == "!=");
-        found |= unequal && reads(file, node, state);
-    });
-    found
+fn changed(view: &View, condition: u32, state: &str) -> bool {
+    view.below(condition).any(|node| view.kind(node) == "binary_expression" && view.marks(node) == "!=" && reads(view, node, state))
 }
 
 /// Whether a value reads the stored state, directly or through a `let` that reads the state at the same key.
-fn reads_state(file: &SourceFile, value: Node, state: &str, key: &str) -> bool {
-    if reads(file, value, state) {
-        return true;
-    }
-    let mut through = false;
-    walk(value, |node| {
-        if node.kind() == "identifier" {
-            through |= matches!(origin(file, node, file.text_of(node)), Origin::Value(source) if reads(file, source, state) && reads(file, source, key));
-        }
-    });
-    through
+fn reads_state(view: &View, value: u32, state: &str, key: &str) -> bool {
+    let through = |node: u32| view.kind(node) == "identifier" && matches!(origin(view, node, view.text(node)), Origin::Value(source) if reads(view, source, state) && reads(view, source, key));
+    reads(view, value, state) || view.below(value).any(through)
 }
 
 /// A store of a successor's state that does not read the stored value: `state.insert(next, out)`,
 /// `state[next] = out`, keyed by something other than the popped node, with the state's name.
-fn replacing_store<'t, 'f>(file: &'f SourceFile, scope: Node<'t>, work: &Worklist) -> Option<(Node<'t>, &'f str)> {
-    let mut found = None;
-    walk(scope, |node| {
-        let (state, key, value) = match node.kind() {
-            "call_expression" if callee(file, node) == Some("insert") => {
-                let given = arguments(node);
-                (receiver(node), given.first().copied(), given.get(1).copied())
+fn replacing_store<'f>(view: &View<'f>, scope: u32, work: &Worklist) -> Option<(u32, &'f str)> {
+    for node in view.below(scope) {
+        let (state, key, value) = match view.kind(node) {
+            "call_expression" if callee(view, node) == Some("insert") => {
+                let given = arguments(view, node);
+                (receiver(view, node), given.first().copied(), given.get(1).copied())
             }
             "assignment_expression" => {
-                let left = node.child_by_field_name("left");
-                let index = left.filter(|left| left.kind() == "index_expression").map(named_children).unwrap_or_default();
-                (index.first().copied(), index.get(1).copied(), node.child_by_field_name("right"))
+                let left = view.field(node, "left").filter(|left| view.kind(*left) == "index_expression");
+                let index = left.map(|left| view.children(left)).unwrap_or_default();
+                (index.first().copied(), index.get(1).copied(), view.field(node, "right"))
             }
             _ => (None, None, None),
         };
-        let (Some(state), Some(key), Some(value)) = (state, key, value) else { return };
-        let Some(name) = first_name(file, state) else { return };
-        let popped = work.node.iter().any(|node_name| reads(file, key, node_name));
-        let key_name = first_name(file, key).unwrap_or_default();
-        if found.is_none() && name != work.list && !popped && !reads_state(file, value, name, key_name) {
-            found = Some((node, name));
+        let (Some(state), Some(key), Some(value)) = (state, key, value) else { continue };
+        let Some(name) = first_name(view, state) else { continue };
+        let popped = work.node.iter().any(|node_name| reads(view, key, node_name));
+        let key_name = first_name(view, key).unwrap_or_default();
+        if name != work.list && !popped && !reads_state(view, value, name, key_name) {
+            return Some((node, name));
         }
-    });
-    found
+    }
+    None
 }
 
 /// Whether the loop body removes facts from a copy of the state depending on the facts it holds.
-fn kills(file: &SourceFile, body: Node, state: &str) -> bool {
+fn kills(view: &View, body: u32, state: &str) -> bool {
     let mut copies = Vec::new();
-    walk(body, |node| {
-        if node.kind() != "let_declaration" {
-            return;
+    for node in view.below(body).filter(|node| view.kind(*node) == "let_declaration") {
+        let (Some(pattern), Some(value)) = (view.field(node, "pattern"), view.field(node, "value")) else { continue };
+        let copied = calls(view, value).into_iter().any(|call| callee(view, call).is_some_and(|name| COPIES.contains(&name)));
+        if copied && reads(view, value, state) {
+            copies.extend(bound(view, pattern));
         }
-        let (Some(pattern), Some(value)) = (node.child_by_field_name("pattern"), node.child_by_field_name("value")) else { return };
-        let copied = calls(value).into_iter().any(|call| callee(file, call).is_some_and(|name| COPIES.contains(&name)));
-        if copied && reads(file, value, state) {
-            copies.extend(bound(file, pattern));
-        }
-    });
-    calls(body).into_iter().any(|call| {
-        let Some(on) = receiver(call).filter(|on| on.kind() == "identifier" && copies.iter().any(|copy| copy == file.text_of(*on))) else { return false };
-        let copy = file.text_of(on);
-        let given = arguments(call);
-        let depends = |argument: &Node| {
-            reads(file, *argument, copy) || reads(file, *argument, state) || argument.kind() == "identifier" && matches!(origin(file, *argument, file.text_of(*argument)), Origin::Value(value) if reads(file, value, copy) || reads(file, value, state))
+    }
+    calls(view, body).into_iter().any(|call| {
+        let Some(on) = receiver(view, call).filter(|on| view.kind(*on) == "identifier" && copies.iter().any(|copy| copy == view.text(*on))) else { return false };
+        let copy = view.text(on);
+        let given = arguments(view, call);
+        let depends = |argument: &u32| {
+            let argument = *argument;
+            reads(view, argument, copy) || reads(view, argument, state) || view.kind(argument) == "identifier" && matches!(origin(view, argument, view.text(argument)), Origin::Value(value) if reads(view, value, copy) || reads(view, value, state))
         };
-        match callee(file, call).unwrap_or_default() {
+        match callee(view, call).unwrap_or_default() {
             "clear" => true,
-            "retain" | "retain_mut" => given.iter().any(|test| test.child_by_field_name("body").is_some_and(|body| reads(file, body, copy) || reads(file, body, state))),
+            "retain" | "retain_mut" => given.iter().any(|test| view.field(*test, "body").is_some_and(|body| reads(view, body, copy) || reads(view, body, state))),
             name if REMOVES.contains(&name) => given.iter().any(depends),
             _ => false,
         }
     })
 }
 
-fn check_push(file: &SourceFile, work: &Worklist, push: Node, out: &mut Vec<Finding>) {
-    let mut at = parent(push);
-    while let Some(node) = at.filter(|node| node.id() != work.body.id()) {
-        if node.kind() == "if_expression" {
-            let condition = node.child_by_field_name("condition");
-            if let Some(join) = condition.and_then(|condition| calls(condition).into_iter().find(|call| callee(file, *call).is_some_and(|name| JOINS.contains(&name)))) {
-                let state = receiver(join).and_then(|on| first_name(file, on)).unwrap_or_default();
-                if kills(file, work.body, state) {
-                    let message = format!("`{}` joins into the stored state, but the transfer removes facts from a copy of that state depending on what it holds, and a join cannot take back what an earlier pass sent: keep the last output per edge and recompute the input from all of them.", file.text_of(join));
-                    report(file, join, ID, message, out);
+fn check_push(view: &View, work: &Worklist, push: u32, out: &mut Vec<Finding>) {
+    let mut at = view.parent(push);
+    while let Some(node) = at.filter(|node| *node != work.body) {
+        if view.kind(node) == "if_expression" {
+            let condition = view.field(node, "condition");
+            if let Some(join) = condition.and_then(|condition| calls(view, condition).into_iter().find(|call| callee(view, *call).is_some_and(|name| JOINS.contains(&name)))) {
+                let state = receiver(view, join).and_then(|on| first_name(view, on)).unwrap_or_default();
+                if kills(view, work.body, state) {
+                    let message = format!("`{}` joins into the stored state, but the transfer removes facts from a copy of that state depending on what it holds, and a join cannot take back what an earlier pass sent: keep the last output per edge and recompute the input from all of them.", view.text(join));
+                    report(view, join, ID, message, out);
                 }
                 return;
             }
-            let store = replacing_store(file, node, work).filter(|(_, state)| condition.is_some_and(|condition| changed(file, condition, state)));
+            let store = replacing_store(view, node, work).filter(|(_, state)| condition.is_some_and(|condition| changed(view, condition, state)));
             if let Some((store, _)) = store {
-                let message = format!("`{}` replaces the stored state of a successor with this node's output, and the loop queues it again only when that changed, so a later, smaller contribution overwrites a larger one from another predecessor: join it with the stored state.", file.text_of(store));
-                report(file, store, ID, message, out);
+                let message = format!("`{}` replaces the stored state of a successor with this node's output, and the loop queues it again only when that changed, so a later, smaller contribution overwrites a larger one from another predecessor: join it with the stored state.", view.text(store));
+                report(view, store, ID, message, out);
                 return;
             }
         }
-        at = parent(node);
+        at = view.parent(node);
     }
 }
 
@@ -149,20 +126,15 @@ impl crate::engine::FileRule for ShrinkingWorklistJoin {
         ID
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        let mut loops = Vec::new();
-        walk(file.tree.root_node(), |node| {
-            if node.kind() == "while_expression" && !in_test(file, node) {
-                if let Some(found) = worklist(file, node) {
-                    loops.push(found);
-                }
-            }
-        });
+        let view = View::of(file);
+        let loops: Vec<Worklist> = view.all().filter(|node| view.kind(*node) == "while_expression" && !in_test(&view, *node)).filter_map(|node| worklist(&view, node)).collect();
         let mut seen = std::collections::HashSet::new();
         for work in loops {
-            let pushes: Vec<Node> = calls(work.body).into_iter().filter(|call| callee(file, *call).is_some_and(|name| PUSHES.contains(&name)) && receiver(*call).is_some_and(|on| collection(file, on) == work.list)).collect();
+            let queued = |call: &u32| callee(&view, *call).is_some_and(|name| PUSHES.contains(&name)) && receiver(&view, *call).is_some_and(|on| collection(&view, on) == work.list);
+            let pushes: Vec<u32> = calls(&view, work.body).into_iter().filter(queued).collect();
             let mut found = Vec::new();
             for push in pushes {
-                check_push(file, &work, push, &mut found);
+                check_push(&view, &work, push, &mut found);
             }
             out.extend(found.into_iter().filter(|finding| seen.insert((finding.line, finding.column))));
         }
