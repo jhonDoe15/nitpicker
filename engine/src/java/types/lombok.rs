@@ -1,5 +1,7 @@
 //! What Lombok adds to source classes when javac runs it: the getters and setters it writes, and the types of `val` and
-//! `var` locals. Used only for runs over code compiled with Lombok (`Options::lombok`).
+//! `var` locals. Used only for runs over code compiled with Lombok (`Options::lombok`). With the build's class files
+//! (`--classes`), `compiled_members::add_written` replaces the re-derived methods of a class that has one with what
+//! the class file holds and drops those it does not, so the re-derivation only stands in for runs without class files.
 use super::model::{ClassInfo, Detail, Field, Method, Type, flag};
 use super::scope::Resolver;
 use crate::engine::source::children;
@@ -52,7 +54,7 @@ fn accessor(name: &str, parameters: Vec<Type>, returns: Type, generic: Type, acc
         flags: flags | if is_static { flag::STATIC } else { 0 },
         throws: Vec::new(),
         names: Vec::new(),
-        detail: Detail { access, ..Detail::default() },
+        detail: Detail { access, generated: true, ..Detail::default() },
         contract: String::new(),
         starts: false,
     }
@@ -189,7 +191,8 @@ impl Resolver<'_> {
         });
     }
 
-    /// Adds the getters and setters Lombok writes for `declaration` to `info`, which already holds its own members.
+    /// Adds the getters and setters Lombok writes for `declaration` to `info`, which already holds its own members,
+    /// marked `Detail::generated` so that a class file can replace them.
     pub fn lombok_members(&self, declaration: Node, info: &mut ClassInfo) {
         if !self.index.lombok || !matches!(declaration.kind(), "class_declaration" | "enum_declaration") {
             return;

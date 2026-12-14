@@ -1,0 +1,29 @@
+{
+  "modules": [
+    {"file": "src/main/java/kin/AbstractRes.java", "role": "production"},
+    {"file": "src/main/java/kin/Labeled.java", "role": "production"},
+    {"file": "src/main/java/kin/Level.java", "role": "production"},
+    {"file": "src/main/java/kin/Named.java", "role": "production"},
+    {"file": "src/main/java/kin/Point.java", "role": "production"},
+    {"file": "src/main/java/kin/Pool.java", "role": "production"},
+    {"file": "src/main/java/kin/call/Overloads.java", "role": "production"},
+    {"file": "src/main/java/kin/call/Users.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/kin/AbstractRes.java#AbstractRes", "file": "src/main/java/kin/AbstractRes.java", "name": "AbstractRes", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/Labeled.java#Labeled", "file": "src/main/java/kin/Labeled.java", "name": "Labeled", "line": 5, "kind": "interface", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/Named.java#Named"]},
+    {"id": "src/main/java/kin/Level.java#Level", "file": "src/main/java/kin/Level.java", "name": "Level", "line": 3, "kind": "enum", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/Labeled.java#Labeled"], "cases": ["LOW", "HIGH"]},
+    {"id": "src/main/java/kin/Named.java#Named", "file": "src/main/java/kin/Named.java", "name": "Named", "line": 3, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/Point.java#Point", "file": "src/main/java/kin/Point.java", "name": "Point", "line": 3, "kind": "data", "exported": true, "fields": [{"name": "name", "private": true}, {"name": "x", "private": true}], "supertypes": ["src/main/java/kin/Named.java#Named"]},
+    {"id": "src/main/java/kin/Pool.java#Pool", "file": "src/main/java/kin/Pool.java", "name": "Pool", "line": 3, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/AbstractRes.java#AbstractRes", "src/main/java/kin/Named.java#Named"]},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads", "file": "src/main/java/kin/call/Overloads.java", "name": "Overloads", "line": 8, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.Finder", "file": "src/main/java/kin/call/Overloads.java", "name": "Finder", "line": 9, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.Store", "file": "src/main/java/kin/call/Overloads.java", "name": "Store", "line": 13, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/call/Overloads.java#Overloads.Finder"]},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.Visitor", "file": "src/main/java/kin/call/Overloads.java", "name": "Visitor", "line": 24, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.Printer", "file": "src/main/java/kin/call/Overloads.java", "name": "Printer", "line": 30, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/call/Overloads.java#Overloads.Visitor"]},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.Handler", "file": "src/main/java/kin/call/Overloads.java", "name": "Handler", "line": 38, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.TextHandler", "file": "src/main/java/kin/call/Overloads.java", "name": "TextHandler", "line": 42, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/call/Overloads.java#Overloads.Handler"]},
+    {"id": "src/main/java/kin/call/Overloads.java#Overloads.CountHandler", "file": "src/main/java/kin/call/Overloads.java", "name": "CountHandler", "line": 59, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/kin/call/Overloads.java#Overloads.Handler"]},
+    {"id": "src/main/java/kin/call/Users.java#Users", "file": "src/main/java/kin/call/Users.java", "name": "Users", "line": 5, "kind": "class", "exported": true, "fields": []}
+  ]
+}

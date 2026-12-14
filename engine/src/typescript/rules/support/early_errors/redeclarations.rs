@@ -5,7 +5,7 @@ use oxc_semantic::{NodeId, Semantic, SymbolFlags, SymbolId};
 use std::collections::HashSet;
 
 /// The (first, again) declaration pairs of every symbol whose declarations ESLint's scope manager also binds as one
-/// variable: each a value declaration bound in the scope that holds the symbol.
+/// variable: each a value declaration or an import binding bound in the scope that holds the symbol.
 pub fn shared_redeclarations(semantic: &Semantic) -> HashSet<(u32, u32)> {
     let scoping = semantic.scoping();
     let mut allowed = HashSet::new();
@@ -26,6 +26,7 @@ fn shared(semantic: &Semantic, symbol: SymbolId, (flags, declaration): (SymbolFl
         AstKind::VariableDeclarator(_) => flags.contains(SymbolFlags::FunctionScopedVariable),
         AstKind::Function(function) if function.is_declaration() && function.body.is_some() => false,
         AstKind::FormalParameter(_) | AstKind::FormalParameterRest(_) | AstKind::CatchParameter(_) => false,
+        AstKind::ImportSpecifier(_) | AstKind::ImportDefaultSpecifier(_) | AstKind::ImportNamespaceSpecifier(_) | AstKind::TSImportEqualsDeclaration(_) => false,
         _ => return false,
     };
     let scoping = semantic.scoping();

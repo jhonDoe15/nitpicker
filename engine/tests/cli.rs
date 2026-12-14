@@ -24,10 +24,15 @@ fn argument_errors_are_a_message_and_exit_2() {
     assert!(refused(&["typescript-reuse", "--files", "nope.txt"]).contains("cannot read"));
     assert!(refused(&["typescript-typed", "--project", "x"]).contains("--compiler is required"));
     assert!(refused(&["near-duplicate-search", "--in"]).contains("--in needs a value"));
+    assert!(refused(&["logic-decide", "--in"]).contains("--in needs a value"));
+    assert!(refused(&["logic-decide", "--in", "x"]).contains("--out is required"));
     assert!(refused(&["typescript-gather-sources", "--out", "x"]).contains("--request is required"));
     assert!(refused(&["typescript-knip-plugins", "--production"]).contains("--dir is required"));
+    assert!(refused(&["typescript-knip-unused-files", "--production"]).contains("--dir is required"));
+    assert!(refused(&["typescript-knip-unused-exports", "--config"]).contains("--config needs a value"));
     assert!(refused(&["cpd", "--tokens", "many", "--report", "x"]).contains("--tokens needs a number"));
     assert!(refused(&["java-structure", "--structure", "a"]).contains("--classes is required"));
+    assert!(refused(&["java-design-facts", "--out", "a"]).contains("--project is required"));
     assert!(refused(&["spring-arch", "--roles"]).contains("--roles needs a value"));
     assert!(refused(&["tree", "--language", "cobol", "x.ts"]).contains("unknown language cobol"));
     assert!(refused(&["java", "--duplicates"]).contains("--duplicates needs a value"));

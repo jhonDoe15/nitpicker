@@ -1,0 +1,119 @@
+[
+ [
+  "tests.test.ts",
+  "jest/no-mocks-import",
+  1,
+  1,
+  "Mocks should not be manually imported from a __mocks__ directory. Instead use `jest.mock` and import from the original module path",
+  1,
+  45
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-mocks-import",
+  2,
+  24,
+  "Mocks should not be manually imported from a __mocks__ directory. Instead use `jest.mock` and import from the original module path",
+  2,
+  43
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-commented-out-tests",
+  4,
+  1,
+  "Do not comment out tests",
+  4,
+  34
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-commented-out-tests",
+  5,
+  1,
+  "Do not comment out tests",
+  8,
+  3
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-focused-tests",
+  11,
+  6,
+  "Unexpected focused test",
+  11,
+  10
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-focused-tests",
+  14,
+  3,
+  "Unexpected focused test",
+  14,
+  6
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-disabled-tests",
+  17,
+  3,
+  "Tests should not be skipped",
+  19,
+  5
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-disabled-tests",
+  20,
+  3,
+  "Tests should not be skipped",
+  22,
+  5
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-disabled-tests",
+  23,
+  3,
+  "Test is missing function argument",
+  23,
+  25
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-mocks-import",
+  26,
+  11,
+  "Mocks should not be manually imported from a __mocks__ directory. Instead use `jest.mock` and import from the original module path",
+  26,
+  37
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-disabled-tests",
+  27,
+  5,
+  "Tests should not be skipped",
+  27,
+  14
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-focused-tests",
+  30,
+  1,
+  "Unexpected focused test",
+  30,
+  10
+ ],
+ [
+  "tests.test.ts",
+  "jest/no-disabled-tests",
+  31,
+  1,
+  "Tests should not be skipped",
+  31,
+  37
+ ]
+]

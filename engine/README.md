@@ -49,7 +49,7 @@ What changes the findings of a run is a flag that every command takes (`src/engi
 `nitpicker-engine --help`): `--xpath-rules`, `--suppress-marker`, `--jdk`, `--slow-files`, `--nullaway-packages`, `--checkreturnvalue-packages`,
 `--errorprone-may-report`, `--errorprone-quiet-generated`, `--errorprone-context-roots`,
 `--errorprone-audit-classes`, `--spotbugs-context-roots`, `--spotbugs-audit-classes`, `--spotbugs-low-priority`, `--spotbugs-exact`,
-`--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
+`--main-roots`, `--deeply-nested-max-depth`, `--errorprone-only`, `--spotbugs-only` and `--xpath-only`. Path lists are split like a class path (`:`, `;` on Windows); a flag given twice
 adds to the list. Debug and tracing switches go under one flag, `--debug <name>[=<value>],...` (`trace`,
 `xpath-stats`, `slow-xpath`, `resolver`, `steps`, `tree-out`, `cpd-tokens`, `errorprone-profile`, `nullness`,
 `custom-stats`, `test-panic` and more; a part that names no switch belongs to the value before it).
@@ -315,6 +315,11 @@ generated rulesets. The engine reads the same source folders and class path file
 on (`--jdk`), and takes PMD's `--suppress-marker` as its own `--suppress-marker`. Its findings are written
 as `pmd-engine.sarif` next to `pmd.sarif` and join PMD's findings when the reports are read.
 
+- `ThreadLocalNeverRemoved`, an engine rule with no PMD counterpart, runs in the same engine call when the plan
+  lists the module's main source folders (`mainSources`): `--rules _XPath,ThreadLocalNeverRemoved` and
+  `--main-roots`. It reads every main file of the module before it reports a private or package-private
+  `ThreadLocal` field that is set and never removed, and its rows print as `pmd/ThreadLocalNeverRemoved`. When the
+  engine run falls back to PMD, the rule does not run: PMD has no implementation of it.
 - Vouched rules: an entry of the rule list may carry `vouch: true`. The engine then answers it only while it stays
   inside `src/java/pmd/xpath/vouched.txt`, which records every XPath function (name/arity), element name,
   (node, attribute) pair and `{0}` message node type the parity-tested rules use. A rule that uses anything outside
@@ -719,6 +724,9 @@ with clippy. A walk of folders leaves out `target`, `node_modules` and hidden fo
   `block`, `if`, `foreach`, `while` for `while` and `loop`, `call`, `member`, `name` bound or free...), so
   `near-duplicate-search` compares Rust functions with the same rules. `match` is a `statement` with `case`
   children; a block's last expression is a `return` in a function body.
+- `logic-decide --in <jsonl> --out <jsonl>`: answers `shared/logic` decide questions (`conditions`, `query`, `options`
+  per line) with the engine solver, one `{"result": ...}` line each in input order. `open` means the engine did not
+  settle it; `shared/logic` then asks Z3.
 
 On the engine's own source (2,221 files, 318k lines) `rust-structure` takes about 1.2 s and `rust
 --duplicates 100` about 1.7 s (release build, 4 cores).
@@ -883,7 +891,7 @@ These definitions hold for every operand, so their facts hold globally. When the
 products are wrong, each added unknown is worked out again from the values it comes from (`vectors/derived.rs`)
 before any further rules are added. A product of two bounded factors also gets the planes through the corners
 of its bounds. A search step over many unknowns costs more, so fixed-width questions weigh their steps by the
-square of their size over 16 unknowns, from a budget of 20,000 steps.
+square of their size over 16 unknowns, from a budget of 20,000 steps. A counterexample is searched for once per finding rather than once per condition, so its search gets ten times the steps and twice the product rounds before it ends as unknown.
 
 ### Compared with Z3
 
@@ -1071,7 +1079,9 @@ With the build's class directories (`--classes`), the engine reads what Lombok w
 made (`src/java/types/compiled.rs`): the methods and fields marked `@lombok.Generated`, the member classes Lombok
 wrote whole (builders, with all their methods), the calls and field accesses in that code, and the modifiers it
 changed (`@UtilityClass` makes members static). The type index gets the written methods and classes
-(`src/java/types/compiled_members.rs`), so a call to a builder setter Lombok wrote resolves; Error Prone checks
+(`src/java/types/compiled_members.rs`) and the fields Lombok wrote, such as the logger of every Lombok log annotation
+(`@Log`, `@Log4j2`, `@CommonsLog`, ...), typed from the class file, so a call on `log` resolves, and a call to a
+builder setter Lombok wrote resolves; Error Prone checks
 count written members (`src/java/errorprone/compiled.rs`): a class whose only member is a Lombok logger is a
 utility class, a private method that only a generated `toString` or delegate calls is used, a member class
 `@UtilityClass` made static is not reported by `ClassCanBeStatic`, and a `this` inside a member class's
@@ -1305,6 +1315,16 @@ declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `Dont
 `FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
+The same list holds the detectors #3041 drops because they cannot fire on what nitpicker analyses: precompiled
+JSP classes (`JspSpringEvalDetector`, `JstlExpressionWhiteLister`, `JstlOutDetector`, `XslTransformJspDetector`),
+JUnit test classes (`DontAssertInstanceofInTests`, `InvalidJUnitTest`), Scala and Play code
+(`PlayUnvalidatedRedirectDetector`, `ScalaSensitiveDataExposureDetector`, `XssTwirlDetector`), identifiers javac
+rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionDetector`), Struts 1 and Wicket
+forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
+Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
+`TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
+else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
+`XssServletDetector`.
 `DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
 `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
 `US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
@@ -2613,6 +2633,11 @@ also knows what Lombok writes that the lock and map-iterator patterns need (#240
   `prefix` (a field without one of the prefixes gets none); a `lombok.config` that changes accessor names
   (`lombok.accessors.fluent`, `prefix`, `capitalization`, `lombok.getter.noIsPrefix`) runs SpotBugs alone.
 - `val` and `var` from Lombok take the type of their value, like Java's `var`.
+
+With `--classes`, a source class that has a class file takes the getters, setters, `equals` and `hashCode` from it
+instead (`src/java/types/compiled_members.rs`): what the class file does not hold goes, so `lombok.config` and the
+Lombok version count as javac saw them; a private accessor, which the type index does not read from class files,
+stays as re-derived.
 
 With `--lombok --classes <class directories>` (real runs pass the build's class directories of the module), the
 engine reads the class files javac wrote for the sources (`src/java/types/compiled.rs`) and takes from them what

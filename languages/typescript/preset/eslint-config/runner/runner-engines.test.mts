@@ -52,6 +52,8 @@ const FILES = {
     "it('b', () => { expect(1).toBe(1); });",
     `it('c', async () => { ${SLEEP} expect(1).toBe(1); });`,
     "it('d', () => { setInterval(() => {}, 5); expect(1).toBe(1); });",
+    "it('e', () => { expect(run()).toMatchInlineSnapshot(`${run()}`); });",
+    "it('f', async () => { await expect(async () => { await run(); }).rejects.toThrow('x'); });",
   ],
   'node/sample.test.mjs': [
     ...NODE_HEAD,
@@ -198,6 +200,8 @@ describe('the test file rules report the same on both lint engines', () => {
         'jest/no-identical-title@3:4',
         'nitpicker/no-fixed-sleep-synchronization@4:23',
         'nitpicker/no-interval-polling-in-tests@5:17',
+        'jest/no-interpolation-in-snapshots@6:53',
+        'jest/no-unneeded-async-expect-function@7:36',
       ],
       'node/sample.test.mjs': [
         'node-test/expect-expect@3:1',

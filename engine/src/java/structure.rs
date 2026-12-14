@@ -125,7 +125,7 @@ fn is_class_like(node: Node) -> bool {
 }
 
 /// The text of a name made of tokens (`a.b.C`), without the blanks and comments between them.
-fn compact(file: &SourceFile, node: Node) -> String {
+pub(super) fn compact(file: &SourceFile, node: Node) -> String {
     if node.child_count() == 0 {
         return file.text_of(node).to_string();
     }

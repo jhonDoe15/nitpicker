@@ -7,6 +7,7 @@ on:
       - 'engine/**'
       - 'docs/custom-rules/**'
       - 'scripts/rule-plugins/**'
+      - 'languages/java/adapters/design/fixtures/**'
       - 'languages/typescript/adapters/typed-engine/**'
       - 'languages/typescript/preset/architecture/**'
       - 'languages/typescript/preset/coding-standards/**'
@@ -16,6 +17,10 @@ on:
       - 'shared/engine/**'
       - 'shared/near-duplicates/**'
       - 'shared/rules/near-duplicates/**'
+      - 'shared/logic/**'
+      - 'shared/rules/decided/**'
+      - 'shared/rules/shorter/**'
+      - 'shared/rules/facts/**'
       - 'core/tooling/**'
       - 'package-lock.json'
       - 'scripts/ci/**'
@@ -102,6 +107,10 @@ jobs:
         run: npx vitest run --config vitest.config.mts shared/near-duplicates shared/rules/near-duplicates
         env:
           NITPICKER_NEAR_DUPLICATE_ENGINE: required
+      - name: Fact-rule solver questions through the engine
+        run: npx vitest run --config vitest.config.mts shared/logic/sync shared/rules/decided shared/rules/shorter shared/rules/facts
+        env:
+          NITPICKER_SOLVER_ENGINE: required
 
   # Rebuilds the committed WebAssembly rule plugins (the examples in docs/custom-rules/plugins and the
   # engine's test fixtures) from their source, and fails when a rebuild differs from what is committed.

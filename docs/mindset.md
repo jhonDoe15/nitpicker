@@ -86,6 +86,22 @@ function over another branch in an old one.
 - The skill teaches agents the allowed way before they write code; the gate is the backstop, not
   the teacher.
 
+## A rule gets it for free, or it gets forgotten
+
+The same idea shapes how nitpicker itself is built. When every rule of a kind needs the same thing
+to be right (see inside macro arguments, skip generated code, follow a renamed import, shift an
+offset), put it in the tree, fact or runner all of those rules already go through, so a new rule
+has it without asking. Do not hand rules a helper each one must remember to call: the rule that
+forgets still passes its own tests, and is wrong where nobody looks.
+
+- Choose this even when the existing callers must be rewritten first. That cost is paid once and
+  is smallest today; every rule added on the other design raises it.
+- This is not a reason to add an abstraction. It applies when a missed step is silent (a wrong or
+  missing finding, no failing test) and several callers share the step. One caller, or a miss that
+  fails loudly, stays local.
+- When the step cannot be made automatic, make forgetting loud: one test that walks every rule
+  and fails for the one that skipped it.
+
 ## Our own code, and other people's
 
 - Code we write is under the MIT License; code we copy or port is under a permissive license. A

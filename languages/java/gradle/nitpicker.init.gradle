@@ -708,6 +708,8 @@ allprojects {
                     def list = new File(directory, 'files.txt')
                     list.setText(sources.collect { it.path }.join('\n'), 'UTF-8')
                     def left = new File(directory, 'left.txt')
+                    // Written when Checkstyle runs only the modules the engine does not answer (javaStyle none).
+                    def leftConfig = new File(directory, 'checkstyle-left.xml')
                     def enginePlan = new File(directory, 'engine-plan.json')
                     enginePlan.text = groovy.json.JsonOutput.toJson([
                         config: output.absolutePath,
@@ -716,6 +718,7 @@ allprojects {
                         files: list.absolutePath,
                         engineReport: engineReport.absolutePath,
                         left: left.absolutePath,
+                        leftConfig: leftConfig.absolutePath,
                         version: pinned.checkstyle,
                     ])
                     writeRules('checkstyle-engine', enginePlan)
@@ -723,9 +726,12 @@ allprojects {
                         engineReport = null
                         return
                     }
-                    def unparsed = left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
-                    onEngine.addAll(sources.findAll { !unparsed.contains(it) })
-                    if (unparsed.isEmpty()) {
+                    if (leftConfig.isFile()) {
+                        configFile = leftConfig
+                    }
+                    def leftFiles = left.readLines('UTF-8').findAll { it }.collect { new File(it) } as Set
+                    onEngine.addAll(sources.findAll { !leftFiles.contains(it) })
+                    if (leftFiles.isEmpty()) {
                         def report = task.reports.xml.outputLocation.get().asFile
                         report.parentFile.mkdirs()
                         java.nio.file.Files.copy(engineReport.toPath(), report.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
@@ -876,6 +882,8 @@ allprojects {
                         overlaid: (nitpickerArgument('nitpicker.pmd.overlaidRules') ?: '').tokenize(','),
                         pmdClasspath: configurations.nitpickerPmd.files*.absolutePath,
                         sources: lintedSources().collect { it.toString() },
+                        // ThreadLocalNeverRemoved reads the main sources only, all of them in one run.
+                        mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
                         auxClasspath: auxClasspath.absolutePath,
                         pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
                         javaHome: (javaLauncher.orNull?.metadata?.installationPath?.asFile

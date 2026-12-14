@@ -17,6 +17,16 @@ export {
   isJsxA11yRuleOnEngine,
 } from '../../eslint-config/react/rules/accessibility-engine.mts';
 export {
+  ENGINE_JEST_RULES,
+  jestRulesOnEngine,
+  jestSettings,
+} from '../../eslint-config/test-runner-engine/jest-engine.mts';
+export {
+  ENGINE_FORMATJS_RULES,
+  formatjsRulesOnEngine,
+  formatjsSettings,
+} from '../../eslint-config/i18n/i18n-engine.mts';
+export {
   ENGINE_VITEST_RULES,
   vitestRulesOnEngine,
   vitestSettings,

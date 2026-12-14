@@ -7,6 +7,7 @@
   "rust-rules/no-skipped-pool-settings": ["reliability"],
   "rust-rules/no-unchecked-byte-slice": ["bug"],
   "rust-rules/no-work-before-early-exit": ["performance"],
+  "rust-rules/no-vec-front-shift-in-loop": ["performance"],
   "rust-rules/no-shadowed-untagged-variant": ["bug"],
   "rust-rules/no-unreadable-skipped-field": ["bug"]
 }
