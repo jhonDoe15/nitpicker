@@ -13,9 +13,9 @@ import { useTempProjects } from '../../../../shared/test-support/temp-projects.m
 import { spawnResult } from '../../adapters/test-support/spawn-result.mts';
 import type { JavaSpawn } from '../../adapters/typed/java-values.mts';
 import { mavenEffectsOnEngine } from './maven-effects-engine.mts';
-import { effectsJava, runEffects } from './maven-effects.mts';
+import { effectsJava } from './maven-effects.mts';
 
-type Call = { readonly command: string; readonly args: readonly string[]; readonly input: string };
+type Call = { readonly command: string; readonly args: readonly string[] };
 
 const projectWith = useTempProjects('nitpicker-maven-effects-');
 const ENGINE_LOG = 'NITPICKER_TEST_ENGINE_LOG';
@@ -45,15 +45,16 @@ function javaSpawn(feature: number, calls: Call[] = []): JavaSpawn {
     const argumentFile =
       args[0]?.startsWith('@') === true ? readFileSync(args[0].slice(1), 'utf8') : '';
     const lines = argumentFile.split('\n').map((line) => line.replaceAll('"', ''));
-    const input = argumentFile.includes('nitpicker.effects.Effects')
-      ? readFileSync(lines.at(-1) ?? '', 'utf8')
-      : '';
-    calls.push({ command, args: lines, input });
+    calls.push({ command, args: lines });
     return spawnResult({
       status: 0,
       stderr: `java.vendor = Test\njava.version = ${String(feature)}.0.1\nopenjdk version "${String(feature)}.0.1"`,
     });
   };
+}
+
+function unavailableOf(output: string): unknown {
+  return JSON.parse(readFileSync(output, 'utf8')).unavailable;
 }
 
 function analyzedIn(root: string) {
@@ -94,14 +95,14 @@ afterEach(() => {
 });
 
 describe('mavenEffectsOnEngine', () => {
-  it('runs every module in one engine run and names the modules the engine analysed', () => {
+  it('runs every module in one engine run', () => {
     const root = projectWith({});
     const { module, classpaths, library } = analyzedIn(root);
     const home = jdkIn(root);
     const { log, environment } = engineIn(root, 0);
     vi.stubEnv('JAVA_HOME', home);
 
-    const done = mavenEffectsOnEngine({
+    mavenEffectsOnEngine({
       projectRoot: root,
       environment,
       spawn: javaSpawn(21),
@@ -109,7 +110,9 @@ describe('mavenEffectsOnEngine', () => {
       effectsOptions: ['flag=1', `skipped=2@${path.join(root, 'other')}`],
     });
 
-    expect([...done]).toEqual([module.basedir]);
+    expect(
+      readFileSync(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'), 'utf8'),
+    ).toBe('{}\n');
     expect(JSON.parse(readFileSync(log, 'utf8'))).toEqual({
       jdk: home,
       request: {
@@ -128,30 +131,23 @@ describe('mavenEffectsOnEngine', () => {
     });
   });
 
-  it('names no module when the engine fails, and ignores options that are no list', () => {
+  it('reports the rules as not run when the engine fails, and ignores options that are no list', () => {
     const root = projectWith({});
     const { module, classpaths, library } = analyzedIn(root);
     const home = jdkIn(root);
     const { log, environment } = engineIn(root, 3);
     vi.stubEnv('JAVA_HOME', '');
-    const notes: string[] = [];
 
-    const done = mavenEffectsOnEngine({
+    mavenEffectsOnEngine({
       projectRoot: root,
       environment: { ...environment, JAVA_HOME: home },
       spawn: javaSpawn(21),
       analyzed: [{ module, classpaths }],
-      log: {
-        write: (text: string) => {
-          notes.push(text);
-        },
-      },
     });
 
-    expect([...done]).toEqual([]);
-    expect(notes).toEqual([
-      'nitpicker: the engine did not run the effects rules, the ASM pass runs them: exit status 3\n',
-    ]);
+    expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
+      'The effects rules did not run: the engine failed: exit status 3',
+    );
     expect(JSON.parse(readFileSync(log, 'utf8'))).toEqual({
       jdk: home,
       request: {
@@ -170,99 +166,41 @@ describe('mavenEffectsOnEngine', () => {
     });
   });
 
-  it('runs nothing without a module to analyse or a JDK for the rules', () => {
+  it('runs nothing without a module, and reports the rules as not run without a JDK for them', () => {
     const root = projectWith({});
     const { module, classpaths } = analyzedIn(root);
     const { log, environment } = engineIn(root, 0);
     vi.stubEnv('JAVA_HOME', '');
 
-    const none = mavenEffectsOnEngine({
-      projectRoot: root,
-      environment,
-      spawn: javaSpawn(21),
-      analyzed: [],
-    });
-    const old = mavenEffectsOnEngine({
+    mavenEffectsOnEngine({ projectRoot: root, environment, spawn: javaSpawn(21), analyzed: [] });
+    mavenEffectsOnEngine({
       projectRoot: root,
       environment,
       spawn: javaSpawn(8),
       analyzed: [{ module, classpaths }],
     });
 
-    expect([...none, ...old]).toEqual([]);
     expect(existsSync(log)).toBe(false);
+    expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toBe(
+      `The effects rules did not run: ${JAVA_8_NOTE}`,
+    );
   });
-});
 
-describe('runEffects', () => {
-  function context(root: string, overrides: object) {
+  it('reports the rules as not run, with no Java fallback, when the engine is off', () => {
+    const root = projectWith({});
     const { module, classpaths } = analyzedIn(root);
-    const tools = { effects: [path.join(root, 'missing.jar')] };
-    return {
-      module,
-      reportDir: path.join(module.basedir, 'target', 'nitpicker'),
-      tools,
-      pinned: { asm: '9.9' },
-      classpaths,
-      environment: { XDG_CACHE_HOME: path.join(root, 'cache') },
-      ...overrides,
-    };
-  }
+    const home = jdkIn(root);
+    vi.stubEnv('JAVA_HOME', home);
 
-  it('writes the rules as unavailable when no JDK fits', () => {
-    const root = projectWith({});
-    const run = context(root, { spawn: javaSpawn(8) });
-    vi.stubEnv('JAVA_HOME', '');
+    mavenEffectsOnEngine({
+      projectRoot: root,
+      environment: { NITPICKER_ENGINE: 'off' },
+      spawn: javaSpawn(21),
+      analyzed: [{ module, classpaths }],
+    });
 
-    runEffects(run);
-
-    expect(readFileSync(path.join(run.reportDir, 'effects.json'), 'utf8')).toBe(
-      `${JSON.stringify({ unavailable: `${JAVA_8_NOTE}; its rules did not run` })}\n`,
-    );
-  });
-
-  it('runs the ASM pass over the module with the options it is given', () => {
-    const root = projectWith({});
-    const calls: Call[] = [];
-    const run = context(root, { spawn: javaSpawn(21, calls), options: ['flag=1'] });
-    vi.stubEnv('JAVA_HOME', '');
-
-    const [library = ''] = run.classpaths.mainCompile;
-
-    runEffects(run);
-
-    const pass = calls.at(-1);
-    expect(pass?.command).toBe('java');
-    expect(pass?.args.at(-3)).toBe('nitpicker.effects.Effects');
-    expect(pass?.args.at(-2)).toBe(path.join(run.reportDir, 'effects.json'));
-    expect(pass?.input).toBe(
-      [
-        `main ${run.module.outputDirectory}`,
-        `classpath ${library}`,
-        `dependency ${library}`,
-        'option flag=1',
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('runs the ASM pass with no options when none are given', () => {
-    const root = projectWith({});
-    const calls: Call[] = [];
-    const run = context(root, { spawn: javaSpawn(21, calls) });
-    vi.stubEnv('JAVA_HOME', '');
-
-    const [library = ''] = run.classpaths.mainCompile;
-
-    runEffects(run);
-
-    expect(calls.at(-1)?.input).toBe(
-      [
-        `main ${run.module.outputDirectory}`,
-        `classpath ${library}`,
-        `dependency ${library}`,
-        '',
-      ].join('\n'),
+    expect(unavailableOf(path.join(module.basedir, 'target', 'nitpicker', 'effects.json'))).toMatch(
+      /^The effects rules did not run: they run on the nitpicker engine, and it is off/u,
     );
   });
 });

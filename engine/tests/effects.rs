@@ -1,7 +1,7 @@
-//! The effects analysis against the Java pass. The expected files are what `parity/effects/Subset.java` (the Java
-//! pass limited to the rules the engine has) writes for the same inputs: its report, and its dump of the flow
-//! facts (loops, function objects, summaries, operand producers). `parity/effects/compare.py` runs both sides on
-//! any module. `fixtures/effects/classes` is `fixtures/effects/src` compiled with
+//! The effects analysis against what the Java pass gave before it was removed (#3160). The expected files are its
+//! report and its dump of the flow facts (loops, function objects, summaries, operand producers) for the same
+//! inputs, written when the two were compared; a deliberate change to the analysis now updates them by hand.
+//! `fixtures/effects/classes` is `fixtures/effects/src` compiled with
 //! `javac -g -proc:none --release 21`, one folder at a time: `stubs`, then `library`, then `module`.
 use serde_json::Value;
 use std::path::{Path, PathBuf};

@@ -35,16 +35,10 @@ const JAVA_TOOLS = [
   'com.google.googlejavaformat.java.Main',
   'CpdReport',
   'StructureMetrics',
-  'nitpicker.effects.Effects',
   'javac',
   'jdeps',
 ];
-const ENGINE_TOOLS = [
-  'net.sourceforge.pmd.cli.PmdCli',
-  'CpdReport',
-  'StructureMetrics',
-  'nitpicker.effects.Effects',
-];
+const ENGINE_TOOLS = ['net.sourceforge.pmd.cli.PmdCli', 'CpdReport', 'StructureMetrics'];
 const engineOn = findEngine(process.env) !== undefined;
 const JAVA_STARTED = engineOn
   ? JAVA_TOOLS.filter((tool) => !ENGINE_TOOLS.includes(tool))

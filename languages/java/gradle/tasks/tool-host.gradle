@@ -30,7 +30,7 @@ def ask = { String command, Map job ->
 def prepared = { project ->
     synchronized (session) {
         if (session.prepared == null) {
-            def libraries = project.configurations.findByName('nitpickerEffects')
+            def libraries = project.configurations.findByName('nitpickerToolHost')
             if (hostsDirectory == null || jobScript == null || project.rootProject.allprojects.size() < minimumProjects) {
                 session.prepared = false
             } else if (libraries != null) {

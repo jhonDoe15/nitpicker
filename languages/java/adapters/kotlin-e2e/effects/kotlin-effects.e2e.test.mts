@@ -19,10 +19,14 @@ import { collectJavaFindings } from '../test-support/views/kotlin-e2e-views.mts'
 import type { Finding } from '../../../../../shared/values/findings.mts';
 import { fieldOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 
 await loadLanguages(['java']);
 
-const enabled = process.env['NITPICKER_KOTLIN_E2E'] === '1';
+// The rules run only on the engine, which the e2e jobs may not carry.
+const enabled =
+  process.env['NITPICKER_KOTLIN_E2E'] === '1' && findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const LOOPS = 'src/main/kotlin/shop/reports/LoopImports.kt';
 const HELD = 'src/main/kotlin/shop/held/HeldScopes.kt';
@@ -55,6 +59,9 @@ describe.skipIf(!enabled)('the effects engine on a Kotlin project', () => {
     if (result.status !== 0) {
       throw new Error(`Gradle failed: ${result.stderr}`);
     }
+    finishGradleEffects([path.join(projectRoot, 'build', 'nitpicker')], {
+      environment: process.env,
+    });
   }, 180_000);
 
   afterAll(() => {

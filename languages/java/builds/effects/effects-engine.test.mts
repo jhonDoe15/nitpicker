@@ -7,8 +7,6 @@ import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/re
 import { effectsOnEngine, effectsRequest } from './effects-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-engine-');
-const FALLBACK_NOTE =
-  'nitpicker: the engine did not run the effects rules, the ASM pass runs them: ';
 
 type Call = { readonly argumentList: readonly string[]; readonly environment: unknown };
 
@@ -45,13 +43,14 @@ function writing(calls: Call[], written: (request: unknown) => string = () => '{
   };
 }
 
-function logged(): { readonly lines: string[]; write(text: string): void } {
-  const lines: string[] = [];
-  return { lines, write: (text: string) => lines.push(text) };
+function unavailableTexts(modules: readonly { readonly output: string }[]): unknown[] {
+  return modules.map(({ output }) =>
+    fieldOf(parseJson(readFileSync(output, 'utf8')), 'unavailable'),
+  );
 }
 
 describe('effectsRequest', () => {
-  it('turns the input lines of the ASM pass into one engine module each', () => {
+  it('turns the input lines of a module into one engine module each', () => {
     const request = effectsRequest([
       {
         id: 'm',
@@ -91,7 +90,7 @@ describe('effectsOnEngine', () => {
     const { modules, context } = setup();
     const calls: Call[] = [];
 
-    expect(effectsOnEngine(modules, context, { run: writing(calls) })).toBe(true);
+    effectsOnEngine(modules, context, { run: writing(calls) });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.argumentList[0]).toBe('effects');
     expect(calls[0]?.argumentList.slice(2)).toEqual(['--jdk', context.javaHome]);
@@ -100,24 +99,37 @@ describe('effectsOnEngine', () => {
     expect(existsSync(calls[0]?.argumentList[1] ?? '')).toBe(false);
   });
 
-  it('leaves the modules to the ASM pass when the engine is off', () => {
+  it('reports the rules as not run, in one line per module, when the engine is off', () => {
     const { modules, context } = setup();
     const calls: Call[] = [];
     const environment = { NITPICKER_ENGINE: 'off' };
 
-    expect(effectsOnEngine(modules, { ...context, environment }, { run: writing(calls) })).toBe(
-      false,
-    );
+    effectsOnEngine(modules, { ...context, environment }, { run: writing(calls) });
     expect(calls).toEqual([]);
+    expect(unavailableTexts(modules)).toEqual([
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+      'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+    ]);
   });
 
-  it('leaves the modules to the ASM pass when the engine cannot read the JDK classes', () => {
+  it('reports the rules as not run when there is no engine binary', () => {
+    const { root, modules, context } = setup();
+    const environment = { NITPICKER_ENGINE: path.join(root, 'missing-engine') };
+
+    effectsOnEngine(modules, { ...context, environment }, { run: writing([]) });
+    expect(unavailableTexts(modules)[0]).toMatch(/has no binary for this platform$/u);
+  });
+
+  it('reports the rules as not run when the engine cannot read the JDK classes', () => {
     const { root, modules, context } = setup();
     const calls: Call[] = [];
     const javaHome = path.join(root, 'jre');
 
-    expect(effectsOnEngine(modules, { ...context, javaHome }, { run: writing(calls) })).toBe(false);
+    effectsOnEngine(modules, { ...context, javaHome }, { run: writing(calls) });
     expect(calls).toEqual([]);
+    expect(unavailableTexts(modules)[1]).toBe(
+      `The effects rules did not run: the engine cannot read the classes of the JDK at ${javaHome}`,
+    );
   });
 
   it('starts the engine binary itself when no runner is given', () => {
@@ -131,49 +143,48 @@ describe('effectsOnEngine', () => {
     writeFileSync(context.environment.NITPICKER_ENGINE, script);
     chmodSync(context.environment.NITPICKER_ENGINE, 0o755);
 
-    expect(effectsOnEngine(modules, context)).toBe(true);
+    effectsOnEngine(modules, context);
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
   });
 
   it('says so when the engine fails without a message', () => {
     const { modules, context } = setup();
-    const log = logged();
     const silent = (): EngineRun => ({ status: 3, stdout: '', stderr: '' });
 
-    expect(effectsOnEngine(modules, context, { run: silent, log })).toBe(false);
-    expect(log.lines).toEqual([`${FALLBACK_NOTE}exit status 3\n`]);
-  });
-
-  it('falls back when the engine succeeds but writes no report', () => {
-    const { modules, context } = setup();
-    const log = logged();
-    const idle = (): EngineRun => ({ status: 0, stdout: '', stderr: '' });
-
-    expect(effectsOnEngine(modules, context, { run: idle, log })).toBe(false);
-    expect(log.lines).toEqual([
-      `${FALLBACK_NOTE}it wrote no report to ${modules[0]?.output ?? ''}\n`,
+    effectsOnEngine(modules, context, { run: silent });
+    expect(unavailableTexts(modules)).toEqual([
+      'The effects rules did not run: the engine failed: exit status 3',
+      'The effects rules did not run: the engine failed: exit status 3',
     ]);
   });
 
-  it('removes what a failed engine run wrote and says why the ASM pass runs', () => {
+  it('reports the rules as not run when the engine succeeds but writes no report', () => {
     const { modules, context } = setup();
-    const log = logged();
+    const idle = (): EngineRun => ({ status: 0, stdout: '', stderr: '' });
+
+    effectsOnEngine(modules, context, { run: idle });
+    expect(unavailableTexts(modules)[0]).toBe(
+      `The effects rules did not run: the engine failed: it wrote no report to ${modules[0]?.output ?? ''}`,
+    );
+  });
+
+  it('replaces what a failed engine run wrote with the reason', () => {
+    const { modules, context } = setup();
     writeFileSync(modules[0]?.output ?? '', 'stale');
     const failing = (): EngineRun => {
       writeFileSync(modules[1]?.output ?? '', '{');
       return { status: 2, stdout: '', stderr: 'nitpicker-engine effects: boom\n' };
     };
 
-    expect(effectsOnEngine(modules, context, { run: failing, log })).toBe(false);
-    expect(modules.map(({ output }) => existsSync(output))).toEqual([false, false]);
-    expect(log.lines).toEqual([
-      'nitpicker: the engine did not run the effects rules, the ASM pass runs them: nitpicker-engine effects: boom\n',
+    effectsOnEngine(modules, context, { run: failing });
+    expect(unavailableTexts(modules)).toEqual([
+      'The effects rules did not run: the engine failed: nitpicker-engine effects: boom',
+      'The effects rules did not run: the engine failed: nitpicker-engine effects: boom',
     ]);
   });
 
-  it('falls back when the engine leaves a module without a readable report', () => {
+  it('reports every module as not run when the engine leaves one without a readable report', () => {
     const { modules, context } = setup();
-    const log = logged();
     const calls: Call[] = [];
     const partial = (
       argumentList: readonly string[],
@@ -184,8 +195,9 @@ describe('effectsOnEngine', () => {
       return result;
     };
 
-    expect(effectsOnEngine(modules, context, { run: partial, log })).toBe(false);
-    expect(modules.map(({ output }) => existsSync(output))).toEqual([false, false]);
-    expect(log.lines).toHaveLength(1);
+    effectsOnEngine(modules, context, { run: partial });
+    expect(unavailableTexts(modules).every((text) => String(text).includes('engine failed'))).toBe(
+      true,
+    );
   });
 });

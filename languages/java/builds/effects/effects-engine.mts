@@ -68,6 +68,24 @@ function removeReports(modules: readonly EffectsModuleRun[]): void {
   }
 }
 
+/** Writes the report that the effects reader turns into the one `effects/effects-unavailable` notice. */
+export function writeUnavailable(output: string, reason: string): void {
+  rmSync(output, { force: true });
+  writeFileSync(
+    output,
+    `${JSON.stringify({ unavailable: `The effects rules did not run: ${reason}` })}\n`,
+  );
+}
+
+function notRun(modules: readonly EffectsModuleRun[], reason: string): void {
+  for (const { output } of modules) {
+    writeUnavailable(output, reason);
+  }
+}
+
+const NO_ENGINE =
+  'they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform';
+
 function analysed(
   modules: readonly EffectsModuleRun[],
   { binary, javaHome, environment, run }: Call,
@@ -98,10 +116,10 @@ type Call = {
 
 /**
  * Runs the effects rules of every module of a build in one engine process, each class file read
- * once, and writes each module's `effects.json` as the ASM pass would. `javaHome` is the JDK the
- * ASM pass would run on: the engine looks up the classes a module's class path lacks in it.
- * Returns false, with no report left behind, when the engine is off, has no binary for the
- * platform, cannot read that JDK's classes or fails, so the caller runs the ASM pass instead.
+ * once, and writes each module's `effects.json`. `javaHome` is the JDK whose classes the engine
+ * looks up when a module's class path lacks them. When the engine is off, has no binary for the
+ * platform, cannot read that JDK's classes or fails, every module gets an `unavailable` report
+ * saying why, so the rules show as not run rather than silently passing.
  */
 export function effectsOnEngine(
   modules: readonly EffectsModuleRun[],
@@ -109,25 +127,24 @@ export function effectsOnEngine(
   {
     run = (argumentList, options) =>
       runEngineSync(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS }),
-    log,
-  }: {
-    readonly run?: EngineHooks['run'] | undefined;
-    readonly log?: EngineHooks['log'] | undefined;
-  } = {},
-): boolean {
+  }: { readonly run?: EngineHooks['run'] | undefined } = {},
+): void {
   removeReports(modules);
+  if (modules.length === 0) {
+    return;
+  }
   const binary = findEngine(environment);
-  if (modules.length === 0 || binary === undefined || !engineReadsJdk(javaHome)) {
-    return false;
+  if (binary === undefined) {
+    notRun(modules, NO_ENGINE);
+    return;
+  }
+  if (!engineReadsJdk(javaHome)) {
+    notRun(modules, `the engine cannot read the classes of the JDK at ${javaHome}`);
+    return;
   }
   try {
     analysed(modules, { binary, javaHome, environment, run });
-    return true;
   } catch (error) {
-    removeReports(modules);
-    log?.write(
-      `nitpicker: the engine did not run the effects rules, the ASM pass runs them: ${messageOf(error)}\n`,
-    );
-    return false;
+    notRun(modules, `the engine failed: ${messageOf(error)}`);
   }
 }

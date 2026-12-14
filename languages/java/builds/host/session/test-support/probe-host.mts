@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readPinnedTools } from '../../../../catalog/java-build.mts';
 import { javaCommand } from '../../../../maven/programs/java-command.mts';
-import { effectsTool, resolveTools } from '../../../../maven/maven-tools.mts';
+import { hostAsmTool, resolveTools } from '../../../../maven/maven-tools.mts';
 import { PLAIN_TOOL, type HostedTool } from '../../config/host-config.mts';
 import { hostedRun, type HostedRun } from '../../client/host-client.mts';
 import { startJavaToolHosts } from '../../../../maven/programs/tool-host-program.mts';
@@ -100,7 +100,7 @@ export function startProbeHost(maven: string | undefined): ProbeHost {
     pinned,
     quick: true,
     launcherVersions: [],
-    extraTools: effectsTool(pinned),
+    extraTools: hostAsmTool(pinned),
     spawn: undefined,
     timeoutMs: undefined,
   });
