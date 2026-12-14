@@ -1,5 +1,5 @@
-//! `parseExpectCallExpression` and `parseExpectTypeOfCallExpression`: the members of an `expect` chain sorted into
-//! modifiers, the matcher and what follows it.
+//! `parseExpectCallExpression` and `parseExpectTypeOfCallExpression` of the vitest plugin, and `parseJestExpectCall` of
+//! the jest plugin: the members of an `expect` chain sorted into modifiers, the matcher and what follows it.
 use super::super::super::support::view::Node;
 use super::{FnCall, Parsed, value};
 
@@ -140,5 +140,43 @@ pub fn parse_expect_type_of<'v>(node: Node<'v>, top: Node<'v>, mut call: FnCall<
     call.matcher = Some(call.members[at]);
     call.expect_call = head_call(&call);
     call.modifiers = modifiers;
+    Some(Parsed::Call(call))
+}
+
+/// `parseJestExpectCall` with `parseJestFnCallWithReasonInner`'s handling of its reasons: the first member that is
+/// called is the matcher, and the members before it are at most one of `not`, `resolves` and `rejects`, or
+/// `resolves`/`rejects` and then `not`.
+pub fn parse_jest_expect<'v>(node: Node<'v>, top: Node<'v>, mut call: FnCall<'v>) -> Option<Parsed<'v>> {
+    let mut modifiers: Vec<Node<'v>> = Vec::new();
+    let mut matcher = None;
+    let mut reason = "matcher-not-found";
+    for (index, member) in call.members.iter().enumerate() {
+        if member.parent().and_then(|parent| parent.parent()).is_some_and(|grand| grand.is("CallExpression")) {
+            matcher = Some(index);
+            break;
+        }
+        let name = value(*member);
+        let allowed = match modifiers.as_slice() {
+            [] => EXPECT_MODIFIERS.contains(&name.as_str()),
+            [first] => name == "not" && PROMISE_MODIFIERS.contains(&value(*first).as_str()),
+            _ => false,
+        };
+        if !allowed {
+            reason = "modifier-unknown";
+            break;
+        }
+        modifiers.push(*member);
+    }
+    let Some(at) = matcher else {
+        if top != node {
+            return None;
+        }
+        let called_on = node.parent().is_some_and(|parent| parent.is("MemberExpression"));
+        return Some(Parsed::Reason(if reason == "matcher-not-found" && called_on { "matcher-not-called" } else { reason }));
+    };
+    call.matcher = Some(call.members[at]);
+    call.expect_call = head_call(&call);
+    call.modifiers = modifiers;
+    call.members.truncate(at + 1);
     Some(Parsed::Call(call))
 }
