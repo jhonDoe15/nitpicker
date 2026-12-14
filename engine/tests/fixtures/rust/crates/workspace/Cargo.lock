@@ -1,0 +1,17 @@
+version = 4
+
+[[package]]
+name = "futures"
+version = "0.3.31"
+
+[[package]]
+name = "rand"
+version = "0.7.3"
+
+[[package]]
+name = "rand"
+version = "0.8.5"
+
+[[package]]
+name = "tokio"
+version = "1.40.0"
