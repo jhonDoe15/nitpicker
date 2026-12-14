@@ -98,17 +98,16 @@ function annotationRanges(tokens: readonly Token[]): Set<number> {
   );
 }
 
-function isTestName(tokens: readonly Token[], index: number, kotlin: boolean): boolean {
-  const before = tokens[index - 1];
+function opensSpecBody(tokens: readonly Token[], index: number): boolean {
   const after = tokens[index + 1];
+  const bodyNext = tokens[index + 2]?.text === '{';
+  return after?.text === '{' || (bodyNext && (after?.text === '-' || after?.kind === IDENTIFIER));
+}
+
+function isTestName(tokens: readonly Token[], index: number, kotlin: boolean): boolean {
   const isFirstArgument =
-    before?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text ?? '');
-  const isSpecName =
-    kotlin &&
-    (after?.text === '{' ||
-      (after?.text === '-' && tokens[index + 2]?.text === '{') ||
-      (after?.kind === IDENTIFIER && tokens[index + 2]?.text === '{'));
-  return isFirstArgument || isSpecName;
+    tokens[index - 1]?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text ?? '');
+  return isFirstArgument || (kotlin && opensSpecBody(tokens, index));
 }
 
 function isNegation(tokens: readonly Token[], index: number): boolean {

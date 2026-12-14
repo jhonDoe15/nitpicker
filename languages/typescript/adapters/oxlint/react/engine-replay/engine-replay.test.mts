@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayRuns, ruleIdsOf } from './engine-replay.mts';
+import { familyLine, replayRuns, ruleIdsOf } from './engine-replay.mts';
 
 const calls: string[] = [];
 
@@ -50,6 +50,25 @@ describe('engine replay runs', () => {
 
     expect(runs).toEqual({ stubbed: ['from stub.sh'], fromEngine: [], fromRules: [] });
     expect(calls).toEqual(['stub.sh']);
+  });
+});
+
+describe('family report lines', () => {
+  it('writes the line of a rule in a listed family and leaves out other rules', () => {
+    const line = familyLine(['react-web-api/']);
+    const message = {
+      ruleId: 'react-web-api/no-leaked-timeout',
+      message: 'leak',
+      severity: 2,
+      line: 2,
+      column: 3,
+      endLine: 2,
+      endColumn: 9,
+    };
+
+    expect([line('a.tsx', message), line('a.tsx', { ...message, ruleId: 'react-x/refs' })]).toEqual(
+      ['a.tsx | 2 | 3 | 2 | 9 | react-web-api/no-leaked-timeout | leak', undefined],
+    );
   });
 });
 

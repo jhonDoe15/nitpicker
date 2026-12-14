@@ -57,11 +57,17 @@ export function familyReport(
   { patterns, families, environment }: FamilyReport,
 ): (engine: string, project?: string) => Promise<string[]> {
   return (engine, project = root) =>
-    reportedLines({ root: project, patterns, engine, environment }, (file, message) =>
-      families.some((family) => String(message.ruleId).startsWith(family))
-        ? ruleLine(file, message)
-        : undefined,
-    );
+    reportedLines({ root: project, patterns, engine, environment }, familyLine(families));
+}
+
+/** The report line of a message whose rule id starts with one of `families`; undefined for other rules. */
+export function familyLine(
+  families: readonly string[],
+): (file: string, message: LintMessage) => string | undefined {
+  return (file, message) =>
+    families.some((family) => String(message.ruleId).startsWith(family))
+      ? ruleLine(file, message)
+      : undefined;
 }
 
 type ReplayRuns = { stubbed: string[]; fromEngine: string[]; fromRules: string[] };
