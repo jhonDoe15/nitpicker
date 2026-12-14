@@ -24,6 +24,8 @@ fn argument_errors_are_a_message_and_exit_2() {
     assert!(refused(&["typescript-reuse", "--files", "nope.txt"]).contains("cannot read"));
     assert!(refused(&["typescript-typed", "--project", "x"]).contains("--compiler is required"));
     assert!(refused(&["near-duplicate-search", "--in"]).contains("--in needs a value"));
+    assert!(refused(&["logic-decide", "--in"]).contains("--in needs a value"));
+    assert!(refused(&["logic-decide", "--in", "x"]).contains("--out is required"));
     assert!(refused(&["typescript-gather-sources", "--out", "x"]).contains("--request is required"));
     assert!(refused(&["typescript-knip-plugins", "--production"]).contains("--dir is required"));
     assert!(refused(&["cpd", "--tokens", "many", "--report", "x"]).contains("--tokens needs a number"));

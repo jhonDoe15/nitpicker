@@ -3,11 +3,13 @@
 //! It answers what the JavaScript checks ask their solver through `decide`: numbers that are real or whole, sums,
 //! products, comparisons, equalities, choices and yes/no unknowns. Every answer is exact: "true" and "false" are
 //! proofs, and "open" means a counterexample exists or the step budget ran out.
+pub mod cli;
 pub mod facts;
 pub mod formula;
 #[cfg_attr(not(test), allow(dead_code))]
 pub mod model;
 pub mod numbers;
+pub(crate) mod questions;
 mod search;
 pub mod table;
 pub mod theory;
@@ -57,7 +59,6 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn name(self) -> &'static str {
         match self {
             Verdict::True => "true",
