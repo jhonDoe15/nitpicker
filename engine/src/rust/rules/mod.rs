@@ -17,6 +17,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::pairing::FilteredPositionalPairing),
         Box::new(state::merge::ReplacingCollectionMerge),
         Box::new(state::worklist::ShrinkingWorklistJoin),
+        Box::new(loops::front_shift::VecFrontShift),
     ]
 }
 
@@ -25,25 +26,31 @@ pub fn ids() -> Vec<&'static str> {
     all().iter().map(|rule| rule.id()).collect()
 }
 
-/// The lines a rule reports in a source, with the file named `path`, for tests.
+/// The findings a rule reports in a source, with the file named `path`, in the order of their places, for tests.
 #[cfg(test)]
-pub fn lines(rule: &dyn FileRule, path: &str, text: &str) -> Vec<usize> {
+fn found(rule: &dyn FileRule, path: &str, text: &str) -> Vec<crate::engine::finding::Finding> {
     let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
     let file = crate::engine::source::SourceFile { path: path.into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
     let mut out = Vec::new();
     rule.check(&file, &mut out);
-    let mut found: Vec<usize> = out.iter().map(|found| found.line).collect();
-    found.sort_unstable();
-    found
+    out.sort_by_key(|found| (found.line, found.column));
+    out
+}
+
+/// The lines a rule reports in a source, with the file named `path`, for tests.
+#[cfg(test)]
+pub fn lines(rule: &dyn FileRule, path: &str, text: &str) -> Vec<usize> {
+    found(rule, path, text).iter().map(|found| found.line).collect()
 }
 
 /// The messages a rule reports in a source, for tests.
 #[cfg(test)]
 pub fn messages(rule: &dyn FileRule, text: &str) -> Vec<String> {
-    let tree = crate::engine::runner::parse_text(text, &crate::rust::Rust).expect("tree");
-    let file = crate::engine::source::SourceFile { path: "src/a.rs".into(), text: text.to_string(), tree, names: Default::default(), lone_returns: Vec::new() };
-    let mut out = Vec::new();
-    rule.check(&file, &mut out);
-    out.sort_by_key(|found| (found.line, found.column));
-    out.into_iter().map(|found| found.message).collect()
+    found(rule, "src/a.rs", text).into_iter().map(|found| found.message).collect()
+}
+
+/// The line and column of each finding a rule reports in a source, for tests that pin where a finding points.
+#[cfg(test)]
+pub fn places(rule: &dyn FileRule, text: &str) -> Vec<(usize, usize)> {
+    found(rule, "src/a.rs", text).iter().map(|found| (found.line, found.column)).collect()
 }

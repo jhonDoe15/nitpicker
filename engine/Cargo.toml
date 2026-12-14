@@ -16,6 +16,7 @@ encoding_rs = "0.8.35"
 sha2 = "0.10"
 fancy-regex = "0.14"
 walkdir = "2"
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
 zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
 oxc_allocator = "0.159.0"
 oxc_parser = "0.159.0"

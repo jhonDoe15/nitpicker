@@ -135,7 +135,7 @@ pub fn check(context: &mut Context) {
 /// ESLint.
 fn verify(context: &mut Context, regexp: Node, source: &Source, flags: &str) -> Result<Option<ast::Pattern>, ()> {
     let flags = Flags::of(flags);
-    if nesting(&source.value) > MAX_NESTING {
+    if nesting(&source.value, flags.unicode_sets) > MAX_NESTING {
         return Err(());
     }
     let Some(pattern) = ast::parse(&source.value, flags.unicode, flags.unicode_sets) else {
@@ -158,18 +158,29 @@ fn negated_strings(source: &str, flags: Flags) -> bool {
     flags.unicode_sets && !flags.unicode && source.contains("[^") && source.contains("\\q{")
 }
 
-/// How deep groups and classes nest, read from the text before the parser recurses through them.
-pub fn nesting(source: &str) -> usize {
-    let (mut depth, mut deepest, mut escaped) = (0usize, 0, false);
+/// How deep groups and classes nest, read from the text before the parser recurses through them. Inside a class
+/// parentheses are literal; only a `v` pattern nests classes, elsewhere `[` in a class is literal and the first
+/// `]` closes it.
+pub fn nesting(source: &str, unicode_sets: bool) -> usize {
+    let (mut depth, mut deepest, mut escaped, mut classes) = (0usize, 0, false, 0usize);
     for character in source.chars() {
         match character {
             _ if escaped => escaped = false,
             '\\' => escaped = true,
-            '(' | '[' => {
+            '[' if classes == 0 || unicode_sets => {
+                classes += 1;
                 depth += 1;
                 deepest = deepest.max(depth);
             }
-            ')' | ']' => depth = depth.saturating_sub(1),
+            ']' if classes > 0 => {
+                classes -= 1;
+                depth = depth.saturating_sub(1);
+            }
+            '(' if classes == 0 => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            ')' if classes == 0 => depth = depth.saturating_sub(1),
             _ => {}
         }
     }
@@ -193,9 +204,22 @@ fn refuse(context: &mut Context) {
 mod tests {
     #[test]
     fn deep_nesting_and_counts_past_the_parser_are_left_to_eslint() {
-        assert_eq!(super::nesting(r"(\((a)[)]\[)"), 2);
-        assert!(super::nesting(&"(".repeat(300)) > super::MAX_NESTING);
+        assert_eq!(super::nesting(r"(\((a)[)]\[)", false), 2);
+        assert!(super::nesting(&"(".repeat(300), false) > super::MAX_NESTING);
         assert!(super::huge_count("a{9007199254740993}"));
         assert!(!super::huge_count("a{0009007199254740}"));
+    }
+
+    #[test]
+    fn brackets_inside_a_class_do_not_hide_group_depth() {
+        // The case from the ticket: each `)` closes inside a class, so the groups really nest 40,000 deep.
+        let hidden = format!("{}[{}]", "(".repeat(200), ")".repeat(200)).repeat(200);
+        assert!(super::nesting(&hidden, false) > super::MAX_NESTING);
+        assert!(super::nesting(&hidden, true) > super::MAX_NESTING);
+        assert_eq!(super::nesting("([)]", false), 2);
+        assert_eq!(super::nesting(r"[\]((]", false), 1);
+        assert_eq!(super::nesting("[[[a]]]", false), 1);
+        assert_eq!(super::nesting("[[[a]]]", true), 3);
+        assert_eq!(super::nesting("a]]](b)", false), 1);
     }
 }

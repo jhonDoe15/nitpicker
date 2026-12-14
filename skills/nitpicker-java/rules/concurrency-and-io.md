@@ -141,6 +141,10 @@ Part of the [nitpicker-java](../SKILL.md) skill. Write these forms from the star
   `@Async` method, or `Runnable`/`Callable` sets: call `remove()` or `MDC.remove(key)` in a `finally` around the
   work (`chain.doFilter`, the task body), or use `MDC.putCloseable`, because pooled threads carry the value into
   the next request or task (`pmd/RequestThreadLocalNotCleared`).
+- A private or package-private `ThreadLocal`, `InheritableThreadLocal` or Netty `FastThreadLocal` field that main
+  code sets is also removed somewhere in main code: `remove()` in a `finally` around the work, or in
+  `afterCompletion` of the interceptor that set it. A per-thread cache is `ThreadLocal.withInitial` with no `set`
+  (`pmd/ThreadLocalNeverRemoved`).
 - Wrap the body of a task given to `scheduleAtFixedRate` or `scheduleWithFixedDelay` in a try that catches and logs
   `RuntimeException`, because one failed database or remote call otherwise cancels every later run without a log
   line (`pmd/ScheduledTaskStopsOnFailure`).

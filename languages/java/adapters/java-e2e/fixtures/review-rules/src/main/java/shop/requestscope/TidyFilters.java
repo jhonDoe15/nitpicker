@@ -118,7 +118,7 @@ public final class TidyFilters {
     }
 
     public static class PlainFilter implements Filter {
-        private final ThreadLocal<String> scratch = new ThreadLocal<>();
+        private final ThreadLocal<String> scratch = new ThreadLocal<>(); // violation: ThreadLocalNeverRemoved
 
         public void remember(String value) {
             scratch.set(value);

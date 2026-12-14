@@ -1,0 +1,14 @@
+{
+  "modules": [
+    {"file": "src/main/java/sale/Basket.java", "role": "production"},
+    {"file": "src/main/java/sale/Label.java", "role": "production"},
+    {"file": "src/main/java/sale/Receipt.java", "role": "production"},
+    {"file": "src/main/java/sale/Till.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/sale/Basket.java#Basket", "file": "src/main/java/sale/Basket.java", "name": "Basket", "line": 9, "kind": "class", "exported": true, "fields": [{"name": "lines", "mutable": true, "private": true}, {"name": "hidden", "mutable": true, "private": true}, {"name": "open", "private": true}, {"name": "sealed", "private": true}, {"name": "notes", "private": true}]},
+    {"id": "src/main/java/sale/Label.java#Label", "file": "src/main/java/sale/Label.java", "name": "Label", "line": 5, "kind": "class", "exported": true, "fields": [{"name": "text", "private": true}, {"name": "size", "private": true}]},
+    {"id": "src/main/java/sale/Receipt.java#Receipt", "file": "src/main/java/sale/Receipt.java", "name": "Receipt", "line": 7, "kind": "data", "exported": true, "fields": [{"name": "number", "private": true}, {"name": "entries", "mutable": true, "private": true}]},
+    {"id": "src/main/java/sale/Till.java#Till", "file": "src/main/java/sale/Till.java", "name": "Till", "line": 5, "kind": "class", "exported": true, "fields": []}
+  ]
+}

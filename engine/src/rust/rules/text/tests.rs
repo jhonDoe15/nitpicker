@@ -1,6 +1,6 @@
 use super::byte_slice::UncheckedByteSlice;
 use super::pools::{IgnoredGlobalInit, SkippedPoolSettings};
-use crate::rust::rules::{lines, messages};
+use crate::rust::rules::{lines, messages, places};
 
 const SLICES: &str = r#"
 struct Cursor { text: String, at: usize }
@@ -112,4 +112,25 @@ fn dropped_results_of_one_shot_initialisers_are_reported() {
     assert_eq!(lines(&IgnoredGlobalInit, "src/a.rs", INITS), [3, 4, 5, 6, 7]);
     assert!(messages(&IgnoredGlobalInit, INITS)[1].contains("`.ok()` drops that error"));
     assert!(lines(&IgnoredGlobalInit, "src/start_test.rs", INITS).is_empty());
+}
+
+const IN_MACROS: &str = r#"
+fn cut(line: &str, start: usize) {
+    println!("{}", &line[start..]);
+    println!("{}", format!("{}", &line[..start - 1]));
+}
+fn local(items: &[u32]) {
+    let pool = rayon::ThreadPoolBuilder::new().stack_size(1 << 20).build().unwrap();
+    assert_eq!(items.par_iter().count(), 3);
+}
+fn start() {
+    println!("{:?}", drop(env_logger::try_init()));
+}
+"#;
+
+#[test]
+fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
+    assert_eq!(places(&UncheckedByteSlice, IN_MACROS), [(3, 21), (4, 35)]);
+    assert_eq!(places(&SkippedPoolSettings, IN_MACROS), [(8, 16)]);
+    assert_eq!(places(&IgnoredGlobalInit, IN_MACROS), [(11, 27)]);
 }

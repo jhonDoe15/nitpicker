@@ -57,6 +57,19 @@ const OWN_RULESETS: OwnRuleset[] = [
   { file: 'rules/guards-ruleset.xml', scope: 'Main sources only.' },
   { file: 'rules/test-honesty-ruleset.xml', scope: 'Test sources only.' },
 ];
+/**
+ * Own rules with no XPath ruleset: the engine runs them in the PMD stand-in call (pmd-engine.mts),
+ * so they print under `pmd/`. Name and message mirror engine/src/java/thread_locals.rs.
+ */
+const ENGINE_OWN_RULES: OwnPmdRule[] = [
+  {
+    rule: 'ThreadLocalNeverRemoved',
+    scope: 'Main sources only, every main file of a module read together.',
+    spring: false,
+    message:
+      "Remove the value when the work that set it ends: call remove() in a finally block around that work, or in the afterCompletion callback of the interceptor that set it. The project sets this ThreadLocal and never removes it, so a pooled thread keeps the value for the next request or task, and the value's class loader cannot be unloaded. A per-thread cache belongs in ThreadLocal.withInitial with no set. An exception fits a value meant to live as long as a thread the project starts and ends itself.",
+  },
+];
 const CATEGORY_BLOCK = /<rule\s+ref="category\/java\/\w+\.xml">([\s\S]*?)<\/rule>/gu;
 const EXCLUDED_RULE = /<exclude\s+name="(\w+)"/gu;
 const NAMED_REFERENCE = /<rule\s+ref="category\/java\/\w+\.xml\/(\w+)"/gu;
@@ -101,14 +114,17 @@ export function leftOutPmdRules(): string[] {
 }
 
 export function ownPmdRules(): OwnPmdRule[] {
-  return OWN_RULESETS.flatMap(({ file, scope, spring }) =>
-    matchesOf(OWN_RULE, readRuleset(file)).map(([, rule, message]) => ({
-      rule: rule ?? '',
-      scope,
-      spring: spring === true,
-      message: messageText(message ?? ''),
-    })),
-  );
+  return [
+    ...OWN_RULESETS.flatMap(({ file, scope, spring }) =>
+      matchesOf(OWN_RULE, readRuleset(file)).map(([, rule, message]) => ({
+        rule: rule ?? '',
+        scope,
+        spring: spring === true,
+        message: messageText(message ?? ''),
+      })),
+    ),
+    ...ENGINE_OWN_RULES,
+  ];
 }
 
 export function ownPmdEntry({ rule, scope, spring, message }: OwnPmdRule): RuleEntry {

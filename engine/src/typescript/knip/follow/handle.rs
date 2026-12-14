@@ -111,7 +111,7 @@ fn dirname(path: &str) -> String {
 }
 
 /// `getPackageNameFromModuleSpecifier` of knip.
-fn package_name(specifier: &str) -> Option<&str> {
+pub fn package_name(specifier: &str) -> Option<&str> {
     let bytes = specifier.as_bytes();
     let name_start = |byte: u8| byte.is_ascii_alphanumeric();
     let starts_like = match bytes.first() {
@@ -147,7 +147,7 @@ const OBJECT_KEYS: [&str; 12] = [
     "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
 ];
 
-fn is_listed(manifest: &Value, name: &str) -> bool {
+pub fn is_listed(manifest: &Value, name: &str) -> bool {
     let fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
     let listed =
         |field: &&str| manifest.get(*field).and_then(Value::as_object).is_some_and(|names| names.contains_key(name));
@@ -166,7 +166,7 @@ fn truthy(value: &Value) -> bool {
 }
 
 /// knip's `_resolveModuleSync`: oxc-resolver with its options, then its fallback options on an error.
-fn resolve(file_path: &str, base_path: &str) -> Option<String> {
+pub fn resolve(file_path: &str, base_path: &str) -> Option<String> {
     static RESOLVERS: OnceLock<(Resolver, Resolver)> = OnceLock::new();
     let (main, fallback) = RESOLVERS.get_or_init(|| {
         let options = |conditions: &[&str], tsconfig: bool| ResolveOptions {

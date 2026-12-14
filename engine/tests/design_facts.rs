@@ -1,0 +1,120 @@
+//! Runs `java-design-facts` on each design fixture of the Java adapter (`languages/java/adapters/design/fixtures`) and
+//! compares `modules` and `types` with what the JVM program `languages/java/gradle/design` writes for it
+//! (`fixtures/design-facts/<fixture>.json`, written from the expectations of the adapter's own tests). The JSON is
+//! compared as parsed values, so key order and spacing do not matter. The file list is what the adapter's
+//! `designSourceFiles` makes: the `.java` files under each source root but `module-info.java` and `package-info.java`,
+//! relative to the fixture and sorted by text.
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const FIXTURES: &str = "../languages/java/adapters/design/fixtures";
+const SOURCE_ROOT: &str = "src/main/java";
+const SKIPPED: [&str; 2] = ["module-info.java", "package-info.java"];
+
+/// Each fixture and its source roots.
+const CASES: &[(&str, &[&str])] = &[
+    ("contract", &[SOURCE_ROOT]),
+    ("decisions", &[SOURCE_ROOT]),
+    ("entries", &[SOURCE_ROOT]),
+    ("escape", &[SOURCE_ROOT]),
+    ("forwarding", &[SOURCE_ROOT]),
+    ("hierarchy", &[SOURCE_ROOT]),
+    ("lifecycle", &[SOURCE_ROOT]),
+    ("lombok", &[SOURCE_ROOT]),
+    ("member-types", &[SOURCE_ROOT]),
+    ("modules", &["app/src/main/java", "core/src/main/java"]),
+    ("mutators", &[SOURCE_ROOT]),
+    ("references", &[SOURCE_ROOT]),
+    ("resolution", &[SOURCE_ROOT]),
+    ("syntax", &[SOURCE_ROOT]),
+];
+
+fn engine(project: &Path, list: &Path, out: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .args(["java-design-facts", "--out"])
+        .arg(out)
+        .arg("--project")
+        .arg(project)
+        .arg("--files")
+        .arg(list)
+        .output()
+        .expect("engine runs")
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("nitpicker-engine-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    folder
+}
+
+fn json(path: &Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(path).expect("file")).expect("json")
+}
+
+/// The `.java` files under `folder`, named by `prefix` and what is below it.
+fn collect(folder: &Path, prefix: &str, found: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries {
+        let path = entry.expect("entry").path();
+        let name = format!("{prefix}/{}", path.file_name().expect("name").to_string_lossy());
+        if path.is_dir() {
+            collect(&path, &name, found);
+        } else if name.ends_with(".java") && !SKIPPED.iter().any(|skipped| name.ends_with(&format!("/{skipped}"))) {
+            found.push(name);
+        }
+    }
+}
+
+#[test]
+fn types_and_modules_match_the_jvm_program_on_every_design_fixture() {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURES);
+    let out = scratch("design-facts");
+    let mut failures = Vec::new();
+    for (name, roots) in CASES {
+        let project = fixtures.join(name);
+        let mut files = Vec::new();
+        for root in *roots {
+            collect(&project.join(root), root, &mut files);
+        }
+        files.sort();
+        let list = out.join(format!("{name}.txt"));
+        std::fs::write(&list, files.join("\n")).expect("list");
+        let facts = out.join(format!("{name}.json"));
+        let run = engine(&project, &list, &facts);
+        if !run.status.success() {
+            failures.push(format!("{name}: {}", String::from_utf8_lossy(&run.stderr)));
+            continue;
+        }
+        let (got, expected) = (json(&facts), json(&tests.join(format!("fixtures/design-facts/{name}.json"))));
+        let header = (&got["schemaVersion"], &got["command"], &got["handBacks"]);
+        if header != (&Value::from(1), &Value::from("java-design-facts"), &Value::Array(Vec::new())) {
+            failures.push(format!("{name}: header {header:?}"));
+        }
+        for key in ["modules", "types"] {
+            if got[key] != expected[key] {
+                failures.push(format!("{name} {key}:\n got      {}\n expected {}", got[key], expected[key]));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(out);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A file the grammar rejects leaves the project to the JVM program: status 3, the reason on stderr, no facts.
+#[test]
+fn a_syntax_error_leaves_the_project_to_the_jvm_program() {
+    let project = scratch("design-facts-broken");
+    std::fs::create_dir_all(project.join("src")).expect("folder");
+    std::fs::write(project.join("src/Broken.java"), "class Broken {\n  void run( {\n}\n").expect("source");
+    std::fs::write(project.join("src/Fine.java"), "class Fine {}\n").expect("source");
+    let list = project.join("files.txt");
+    std::fs::write(&list, "src/Broken.java\nsrc/Fine.java\n").expect("list");
+    let facts = project.join("facts.json");
+    let run = engine(&project, &list, &facts);
+    assert_eq!(run.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&run.stderr).contains("src/Broken.java: syntax error"));
+    assert!(!facts.exists());
+    let _ = std::fs::remove_dir_all(project);
+}

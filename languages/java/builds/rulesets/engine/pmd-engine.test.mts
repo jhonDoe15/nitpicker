@@ -137,6 +137,35 @@ describe('pmdRulesetsWithEngine', () => {
     );
   });
 
+  it('runs ThreadLocalNeverRemoved over the main sources in the same engine call', () => {
+    const { plan, environment } = setup();
+    const root = path.dirname(plan.reportDir);
+    const file = path.join(root, 'src/main/Holder.java');
+    const mainSources = [path.join(root, 'src/main'), path.join(root, 'src/generated')];
+    const started: Started[] = [];
+
+    pmdRulesetsWithEngine({ ...plan, mainSources }, environment, {
+      run: engineWriting(
+        {
+          findings: [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }],
+          syntaxErrorFiles: [],
+        },
+        started,
+      ),
+      loadCheck: loadsFine,
+    });
+
+    const argumentList = started[0]?.argumentList ?? [];
+    expect(argumentList.slice(plan.sources.length, plan.sources.length + 4)).toEqual([
+      ...['--rules', '_XPath,ThreadLocalNeverRemoved'],
+      ...['--main-roots', mainSources.join(path.delimiter)],
+    ]);
+    const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
+    expect(sarif).toMatchObject({
+      runs: [{ results: [{ ruleId: 'ThreadLocalNeverRemoved', level: 'warning' }] }],
+    });
+  });
+
   it('hands a file the engine could not parse back to PMD, with the rules that cover it', () => {
     const { plan, environment } = setup();
     const root = path.dirname(plan.reportDir);
@@ -416,6 +445,7 @@ describe('enginePlanOf', () => {
           pmdJar: '/pmd-java.jar',
           javaHome: '/jdk',
           suppressMarker: 'X',
+          mainSources: ['/src/main'],
         },
         '/report',
         ['/guards.xml'],
@@ -431,6 +461,7 @@ describe('enginePlanOf', () => {
       pmdJar: '/pmd-java.jar',
       javaHome: '/jdk',
       suppressMarker: 'X',
+      mainSources: ['/src/main'],
     });
   });
 });
