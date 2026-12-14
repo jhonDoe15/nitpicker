@@ -1,0 +1,10 @@
+{
+  "modules": [
+    {"file": "src/main/java/route/Handlers.java", "role": "production"},
+    {"file": "src/main/java/route/Router.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/route/Handlers.java#Handlers", "file": "src/main/java/route/Handlers.java", "name": "Handlers", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/route/Router.java#Router", "file": "src/main/java/route/Router.java", "name": "Router", "line": 10, "kind": "class", "exported": true, "fields": [{"name": "prefix", "private": true}]}
+  ]
+}

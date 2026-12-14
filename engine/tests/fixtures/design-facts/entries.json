@@ -1,0 +1,18 @@
+{
+  "modules": [
+    {"file": "src/main/java/app/Controller.java", "role": "production", "entry": true},
+    {"file": "src/main/java/app/Marker.java", "role": "production"},
+    {"file": "src/main/java/app/MemoryRepo.java", "role": "production"},
+    {"file": "src/main/java/app/Point.java", "role": "production"},
+    {"file": "src/main/java/app/Ranked.java", "role": "production"},
+    {"file": "src/main/java/app/Repo.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/app/Controller.java#Controller", "file": "src/main/java/app/Controller.java", "name": "Controller", "line": 7, "kind": "class", "exported": true, "fields": [{"name": "repo", "private": true}]},
+    {"id": "src/main/java/app/Marker.java#Marker", "file": "src/main/java/app/Marker.java", "name": "Marker", "line": 3, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/app/MemoryRepo.java#MemoryRepo", "file": "src/main/java/app/MemoryRepo.java", "name": "MemoryRepo", "line": 3, "kind": "class", "exported": true, "fields": [], "supertypes": ["src/main/java/app/Repo.java#Repo"]},
+    {"id": "src/main/java/app/Point.java#Point", "file": "src/main/java/app/Point.java", "name": "Point", "line": 3, "kind": "data", "exported": false, "fields": [{"name": "x", "private": true}, {"name": "y", "private": true}]},
+    {"id": "src/main/java/app/Ranked.java#Ranked", "file": "src/main/java/app/Ranked.java", "name": "Ranked", "line": 3, "kind": "class", "exported": true, "fields": [{"name": "rank", "private": true}]},
+    {"id": "src/main/java/app/Repo.java#Repo", "file": "src/main/java/app/Repo.java", "name": "Repo", "line": 3, "kind": "interface", "exported": true, "fields": []}
+  ]
+}
