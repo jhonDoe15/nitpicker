@@ -97,6 +97,8 @@ nitpicker-engine spring-arch <output.json> <main class folders> <unit test class
   --classpath <file or list>  --roles <file>"),
     internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
+    internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
+nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
     internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),

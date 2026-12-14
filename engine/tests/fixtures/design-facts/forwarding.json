@@ -1,0 +1,12 @@
+{
+  "modules": [
+    {"file": "src/main/java/fwd/Backend.java", "role": "production"},
+    {"file": "src/main/java/fwd/Context.java", "role": "production"},
+    {"file": "src/main/java/fwd/Gateway.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/fwd/Backend.java#Backend", "file": "src/main/java/fwd/Backend.java", "name": "Backend", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/fwd/Context.java#Context", "file": "src/main/java/fwd/Context.java", "name": "Context", "line": 3, "kind": "data", "exported": true, "fields": [{"name": "name", "private": true}, {"name": "depth", "private": true}, {"name": "region", "private": true}, {"name": "user", "private": true}, {"name": "debug", "private": true}]},
+    {"id": "src/main/java/fwd/Gateway.java#Gateway", "file": "src/main/java/fwd/Gateway.java", "name": "Gateway", "line": 3, "kind": "class", "exported": true, "fields": [{"name": "backend", "private": true}]}
+  ]
+}
