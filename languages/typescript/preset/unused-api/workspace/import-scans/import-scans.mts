@@ -1,7 +1,7 @@
 import { readEngineLinesSync } from '../../../../../../shared/engine/engine-rows.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import { fieldOf, optionalText, parseJson } from '../../../../../../shared/values/readers.mts';
-import { engineOutput, isListable } from '../../../structure/engine/engine-files.mts';
+import { engineOutput, isListable } from '../../../../../../shared/engine/engine-files.mts';
 import { type Scanned, scannedText, textOf } from './scanned-text.mts';
 import {
   IMPORT_SCANS_VARIABLE,

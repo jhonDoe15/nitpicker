@@ -4,6 +4,7 @@ pub mod checkstyle;
 pub mod cpd;
 pub mod effects;
 pub mod spring_arch;
+pub mod reuse;
 pub mod design_facts;
 pub mod structure;
 pub(crate) mod spotbugs;

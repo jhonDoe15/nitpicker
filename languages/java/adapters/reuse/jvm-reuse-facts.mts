@@ -18,7 +18,7 @@ import {
   pathInside as untypedPathInside,
   projectSourceFiles as untypedProjectSourceFiles,
 } from '../review-rules/java-sources.mts';
-import { readJvmUnits as untypedReadJvmUnits } from '../near-duplicates/jvm-trees.mts';
+import { javaUnitFacts } from './units/java-units.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { definitionKey } from './jvm-definition-keys.mts';
@@ -48,10 +48,6 @@ const baselinePathsOf: (options: {
   baselineMovesFile: unknown;
 }) => Map<string, string> = untypedBaselinePathsOf;
 const pathInside: (root: string, file: string) => string = untypedPathInside;
-const readJvmUnits: (
-  projectRoot: string,
-  files: readonly string[],
-) => Readonly<Record<string, unknown>>[] = untypedReadJvmUnits;
 
 const REUSE_TOOL = 'structure';
 const COUPLING_TOOL = 'coupling';
@@ -171,26 +167,11 @@ export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): 
   const facts = parsedFacts(projectRoot, options);
   return {
     ...facts,
-    nearDuplicateUnits: unitFacts(
+    nearDuplicateUnits: javaUnitFacts(
       projectRoot,
       facts.modules.map(({ file }) => file),
     ),
   };
-}
-
-function unitFacts(projectRoot: string, files: readonly string[]) {
-  const sources = files.filter((file) => /\.(?:java|kt)$/u.test(file));
-  return readJvmUnits(projectRoot, sources).map(
-    ({ file, name, start, end, tokens, final, tree }) => ({
-      file,
-      name,
-      start,
-      end,
-      tokens,
-      final,
-      tree,
-    }),
-  );
 }
 
 function baselineReader(

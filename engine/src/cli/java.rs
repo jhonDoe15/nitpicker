@@ -165,3 +165,15 @@ fn java_report(result: &engine::runner::RunResult, call_audit: Option<serde_json
     }
     report::report("java", findings, hand_backs.list(), extra)
 }
+
+/// `java-reuse --files <list> [--out <file>]`: the header line, then one JSON line per file with its near-duplicate
+/// units, or with `handBack` when the engine cannot read it.
+pub fn reuse(rest: &[String]) {
+    let started = Instant::now();
+    let (files, out) = super::typescript::listed_files("java-reuse", rest);
+    let mut sink = args::sink(out.as_deref());
+    super::typescript::write_header(&mut sink, "java-reuse");
+    java::reuse::write_facts(&files, &mut sink).unwrap_or_else(|problem| args::fail(&format!("cannot write: {problem}")));
+    drop(sink);
+    eprintln!("{} files; {:.0} ms", files.len(), started.elapsed().as_secs_f64() * 1e3);
+}
