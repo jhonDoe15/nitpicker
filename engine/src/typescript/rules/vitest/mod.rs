@@ -1,6 +1,7 @@
 //! The @vitest/eslint-plugin 1.6.27 rules (MIT) the preset enables whose oxlint ports report differently, ported:
 //! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect. The same five rules
-//! of eslint-plugin-jest 29.17.0 (MIT) run on the same walk with the jest call parser (`Dialect::Jest`). One walk with
+//! of eslint-plugin-jest 29.17.0 (MIT) run on the same walk with the jest call parser (`Dialect::Jest`), and so do four
+//! jest rules whose oxlint ports word their messages differently (`jest_tests`). One walk with
 //! ESLint's enter and exit order serves all of them. Options come per file as the JSON setting `<plugin>/<rule>.options`
 //! (`vitest/expect-expect.options`, `jest/expect-expect.options`), the rule's options array; a file without it does not
 //! run the rule. The plugins' `vitest` and `jest` settings are not read: a configuration that sets them keeps the rules
@@ -8,6 +9,7 @@
 mod calls;
 mod conditional;
 mod expect_expect;
+mod jest_tests;
 mod titles;
 mod valid_expect;
 
@@ -16,6 +18,7 @@ use super::support::view::Node;
 use calls::{Calls, Dialect, Kind};
 use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
 use expect_expect::ExpectExpect;
+use jest_tests::JestTests;
 use serde_json::Value as Json;
 use titles::IdenticalTitle;
 use valid_expect::ValidExpect;
@@ -28,12 +31,17 @@ pub const RULES: [&str; 5] = [
     "vitest/valid-expect",
 ];
 
-pub const JEST_RULES: [&str; 5] = [
+/// The five parity rules in the order of `RULES`, then the jest-only rules of `jest_tests`.
+pub const JEST_RULES: [&str; 9] = [
     "jest/expect-expect",
     "jest/no-conditional-expect",
     "jest/no-conditional-in-test",
     "jest/no-identical-title",
     "jest/valid-expect",
+    "jest/no-focused-tests",
+    "jest/no-disabled-tests",
+    "jest/no-commented-out-tests",
+    "jest/no-mocks-import",
 ];
 
 /// Where a finding goes: a node's range, or a place the rule works out from columns.
@@ -100,6 +108,7 @@ struct Walk<'c, 's, 'a, 'v> {
     jest_in_test: Option<JestConditionalInTest>,
     titles: Option<IdenticalTitle>,
     valid: Option<ValidExpect<'v>>,
+    jest_tests: Option<JestTests>,
 }
 
 impl<'v> Walk<'_, '_, '_, 'v> {
@@ -120,6 +129,14 @@ impl<'v> Walk<'_, '_, '_, 'v> {
                 }
                 if let Some(rule) = &mut self.valid {
                     rule.call(node, &mut self.calls, self.found);
+                }
+                if let Some(rule) = &self.jest_tests {
+                    rule.call(node, &mut self.calls, self.found);
+                }
+            }
+            "ImportDeclaration" | "ImportExpression" => {
+                if let Some(rule) = &self.jest_tests {
+                    rule.import(node, self.found);
                 }
             }
             "FunctionDeclaration" => {
@@ -178,10 +195,11 @@ pub fn check(context: &mut Context) {
 /// One walk for the selected rules of one plugin.
 fn run(context: &mut Context, dialect: Dialect) {
     let Some((view, scopes)) = context.estree else { return };
-    let rules = if dialect == Dialect::Jest { &JEST_RULES } else { &RULES };
+    let rules: &[&'static str] = if dialect == Dialect::Jest { &JEST_RULES } else { &RULES };
     let on = |rule: &str| context.selected.contains(&rule);
     let given = |rule: &'static str| if on(rule) { options(context, rule) } else { None };
     let jest = dialect == Dialect::Jest;
+    let jest_only: Vec<&str> = if jest { JEST_RULES[5..].iter().copied().filter(|rule| given(*rule).is_some()).collect() } else { Vec::new() };
     let mut found = Found::new();
     let mut walk = Walk {
         calls: Calls::new(scopes, dialect),
@@ -192,8 +210,10 @@ fn run(context: &mut Context, dialect: Dialect) {
         jest_in_test: given(rules[2]).filter(|_| jest).map(|list| JestConditionalInTest::new(&list, rules[2])),
         titles: given(rules[3]).map(|_| IdenticalTitle::new(dialect, rules[3])),
         valid: given(rules[4]).map(|list| ValidExpect::new(&list, dialect, rules[4])),
+        jest_tests: JestTests::new(&jest_only),
     };
-    if walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none() && walk.titles.is_none() && walk.valid.is_none() {
+    let commented = jest_only.contains(&jest_tests::COMMENTED);
+    if walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none() && walk.titles.is_none() && walk.valid.is_none() && walk.jest_tests.is_none() && !commented {
         return;
     }
     walk.visit(view.program());
@@ -202,6 +222,11 @@ fn run(context: &mut Context, dialect: Dialect) {
     }
     if let Some(rule) = &walk.valid {
         rule.exit_program(walk.found);
+    }
+    if commented {
+        for comment in context.file.program.comments.iter().filter(|comment| jest_tests::has_tests(context.text(comment.content_span()))) {
+            found.push((jest_tests::COMMENTED, Place::Range(comment.span.start, comment.span.end), "Do not comment out tests".to_string()));
+        }
     }
     for (rule, place, message) in found {
         match place {
