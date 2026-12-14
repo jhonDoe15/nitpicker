@@ -8,7 +8,7 @@ import { readJvmUnits } from '../../near-duplicates/jvm-trees.mts';
 import { JAVA_COPIES, JAVA_FORMS } from '../../near-duplicates/tree/test-support/java-sources.mts';
 import { jvmReuseFacts } from '../jvm-reuse-facts.mts';
 import { createReuseProjects, JAVA_ROOT, SINGLE_PROJECT } from '../test-support/reuse-projects.mts';
-import { engineJavaUnits } from './engine-units.mts';
+import { engineJavaFiles } from './engine-units.mts';
 
 const { project } = createReuseProjects();
 
@@ -175,10 +175,10 @@ describe.runIf(engineBuilt)('Java units from the engine', () => {
   it.each(SOURCE_SETS)('match the web-tree-sitter units of %s', (_name, files) => {
     const root = project(files);
     const names = Object.keys(files);
-    const fromEngine = engineJavaUnits(root, names);
+    const fromEngine = engineJavaFiles(root, names);
 
     expect(fromEngine).toBeInstanceOf(Map);
-    const units = names.flatMap((file) => fromEngine?.get(file) ?? []);
+    const units = names.flatMap((file) => fromEngine?.get(file)?.units ?? []);
     expect(projected(units)).toEqual(projected(readJvmUnits(root, names)));
   });
 });
@@ -191,6 +191,15 @@ describe('Java units without a working engine', () => {
     [`${JAVA_ROOT}/p/B.java`]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
   };
   const NAMES = ['A.get()', 'B.put()'];
+  const NO_DEFINITIONS = {
+    packageName: 'p',
+    imports: [],
+    tokens: [],
+    headerEnd: 0,
+    declaredTypes: [],
+    memberNames: [],
+    definitions: [],
+  };
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -222,7 +231,7 @@ describe('Java units without a working engine', () => {
     const [first = '', second = ''] = Object.keys(files);
     const lines = [
       { schemaVersion: 1, engine: 'stub', command: 'java-reuse' },
-      { path: first, nearDuplicateUnits: units },
+      { path: first, nearDuplicateUnits: units, ...NO_DEFINITIONS },
       { path: second, handBack: 'unparsed' },
     ];
     const out = JSON.stringify(lines.map((line) => JSON.stringify(line)).join('\n'));
@@ -252,7 +261,7 @@ describe('Java units without a working engine', () => {
     const root = project(files);
     vi.stubEnv('NITPICKER_ENGINE', failingEngine());
 
-    expect(engineJavaUnits(root, Object.keys(files))).toBeUndefined();
+    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(true);
     expect(unitNames(root)).toEqual(NAMES);
   });
@@ -261,7 +270,7 @@ describe('Java units without a working engine', () => {
     const root = project(files);
     vi.stubEnv('NITPICKER_ENGINE', 'off');
 
-    expect(engineJavaUnits(root, Object.keys(files))).toBeUndefined();
+    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(unitNames(root)).toEqual(NAMES);
   });
 
@@ -270,7 +279,7 @@ describe('Java units without a working engine', () => {
     vi.stubEnv('NITPICKER_ENGINE', failingEngine());
     vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
 
-    expect(engineJavaUnits(root, Object.keys(files))).toBeUndefined();
+    expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(false);
     expect(unitNames(root)).toEqual(NAMES);
   });
@@ -281,7 +290,7 @@ describe('Java units without a working engine', () => {
     const unit = { file: first, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };
     vi.stubEnv('NITPICKER_ENGINE', answeringEngine([unit]));
 
-    expect(engineJavaUnits(root, Object.keys(files))).toEqual(new Map([[first, [unit]]]));
+    expect(engineJavaFiles(root, Object.keys(files))?.get(first)?.units).toEqual([unit]);
     expect(unitNames(root)).toEqual(['FromEngine', NAMES[1]]);
   });
 });
