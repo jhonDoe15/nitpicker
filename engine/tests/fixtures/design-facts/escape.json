@@ -1,0 +1,12 @@
+{
+  "modules": [
+    {"file": "src/main/java/shop/model/Cart.java", "role": "production"},
+    {"file": "src/main/java/shop/model/Item.java", "role": "production"},
+    {"file": "src/main/java/shop/service/Checkout.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/shop/model/Cart.java#Cart", "file": "src/main/java/shop/model/Cart.java", "name": "Cart", "line": 7, "kind": "class", "exported": true, "fields": [{"name": "items", "mutable": true, "private": true}, {"name": "pending", "mutable": true, "private": true}, {"name": "owner", "private": true}]},
+    {"id": "src/main/java/shop/model/Item.java#Item", "file": "src/main/java/shop/model/Item.java", "name": "Item", "line": 3, "kind": "data", "exported": true, "fields": [{"name": "name", "private": true}, {"name": "price", "private": true}]},
+    {"id": "src/main/java/shop/service/Checkout.java#Checkout", "file": "src/main/java/shop/service/Checkout.java", "name": "Checkout", "line": 7, "kind": "class", "exported": true, "fields": []}
+  ]
+}

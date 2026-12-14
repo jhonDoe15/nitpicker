@@ -1,0 +1,13 @@
+{
+  "modules": [
+    {"file": "src/main/java/mix/Syntax.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/mix/Syntax.java#Syntax", "file": "src/main/java/mix/Syntax.java", "name": "Syntax", "line": 7, "kind": "class", "exported": true, "fields": [{"name": "names", "mutable": true, "private": true}, {"name": "counts", "mutable": true, "private": true}, {"name": "title", "private": true}]},
+    {"id": "src/main/java/mix/Syntax.java#Syntax.Node", "file": "src/main/java/mix/Syntax.java", "name": "Node", "line": 16, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/mix/Syntax.java#Syntax.Leaf", "file": "src/main/java/mix/Syntax.java", "name": "Leaf", "line": 18, "kind": "data", "exported": true, "fields": [{"name": "value", "private": true}], "supertypes": ["src/main/java/mix/Syntax.java#Syntax.Node"]},
+    {"id": "src/main/java/mix/Syntax.java#Syntax.Branch", "file": "src/main/java/mix/Syntax.java", "name": "Branch", "line": 26, "kind": "data", "exported": true, "fields": [{"name": "left", "private": true}, {"name": "right", "private": true}], "supertypes": ["src/main/java/mix/Syntax.java#Syntax.Node"]},
+    {"id": "src/main/java/mix/Syntax.java#Syntax.Mode", "file": "src/main/java/mix/Syntax.java", "name": "Mode", "line": 28, "kind": "enum", "exported": true, "fields": [], "cases": ["FAST", "SLOW"]},
+    {"id": "src/main/java/mix/Syntax.java#Syntax.Visitor", "file": "src/main/java/mix/Syntax.java", "name": "Visitor", "line": 45, "kind": "interface", "exported": true, "fields": []}
+  ]
+}

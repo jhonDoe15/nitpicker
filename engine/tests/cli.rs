@@ -28,6 +28,7 @@ fn argument_errors_are_a_message_and_exit_2() {
     assert!(refused(&["typescript-knip-plugins", "--production"]).contains("--dir is required"));
     assert!(refused(&["cpd", "--tokens", "many", "--report", "x"]).contains("--tokens needs a number"));
     assert!(refused(&["java-structure", "--structure", "a"]).contains("--classes is required"));
+    assert!(refused(&["java-design-facts", "--out", "a"]).contains("--project is required"));
     assert!(refused(&["spring-arch", "--roles"]).contains("--roles needs a value"));
     assert!(refused(&["tree", "--language", "cobol", "x.ts"]).contains("unknown language cobol"));
     assert!(refused(&["java", "--duplicates"]).contains("--duplicates needs a value"));

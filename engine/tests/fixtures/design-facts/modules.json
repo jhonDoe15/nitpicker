@@ -1,0 +1,12 @@
+{
+  "modules": [
+    {"file": "app/src/main/java/app/Hidden.java", "role": "production"},
+    {"file": "app/src/main/java/app/Report.java", "role": "production"},
+    {"file": "core/src/main/java/core/Ledger.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "app/src/main/java/app/Hidden.java#Hidden", "file": "app/src/main/java/app/Hidden.java", "name": "Hidden", "line": 5, "kind": "class", "exported": true, "fields": []},
+    {"id": "app/src/main/java/app/Report.java#Report", "file": "app/src/main/java/app/Report.java", "name": "Report", "line": 5, "kind": "class", "exported": true, "fields": []},
+    {"id": "core/src/main/java/core/Ledger.java#Ledger", "file": "core/src/main/java/core/Ledger.java", "name": "Ledger", "line": 6, "kind": "data", "exported": true, "fields": [{"name": "entries", "mutable": true, "private": true}]}
+  ]
+}

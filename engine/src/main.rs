@@ -68,6 +68,7 @@ fn run(command: &str, rest: &[String]) {
         "typescript-typed-serve" => cli::typescript::typed_serve(rest),
         "cpd" => java::cpd::run(rest),
         "java-structure" => java::structure::run(rest),
+        "java-design-facts" => java::design_facts::run(rest),
         "effects" => java::effects::run(rest),
         "spring-arch" => java::spring_arch::run(rest),
         "typescript-estree" => cli::typescript::estree(rest),
