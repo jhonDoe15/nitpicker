@@ -40,6 +40,33 @@ fn a_claim_the_conditions_settle_has_no_counterexample() {
     assert_eq!(counterexample(&conditions, &binary(">", name("x"), leaf("literal", "3")), whole_numbers()), None);
 }
 
+fn octet(value: &str, signed: bool) -> Term {
+    sized(name(value), 8, signed)
+}
+
+fn octet_literal(value: &str, signed: bool) -> Term {
+    sized(leaf("literal", value), 8, signed)
+}
+
+#[test]
+fn small_fixed_width_bitwise_and_product_claims_are_refuted() {
+    for signed in [true, false] {
+        let (a, b) = (octet("a8", signed), octet("b8", signed));
+        let common = sized(binary("&", a.clone(), b.clone()), 8, signed);
+        let times = sized(binary("*", a.clone(), b), 8, signed);
+        let claims = [
+            binary("!==", common.clone(), octet_literal("5", signed)),
+            binary("!==", times, octet_literal("3", signed)),
+        ];
+        for claim in &claims {
+            assert!(counterexample(&[], claim, Options::default()).is_some(), "signed {signed}");
+        }
+        let conditions = [binary("===", common, octet_literal("5", signed))];
+        let claim = binary("===", a, octet_literal("1", signed));
+        assert!(counterexample(&conditions, &claim, Options::default()).is_some(), "signed {signed}");
+    }
+}
+
 #[test]
 fn yes_no_names_are_shown_and_their_unread_numbers_are_not() {
     let either = Term::new("logical", Some("||"), vec![name("a"), name("b")]);
