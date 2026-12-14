@@ -1,4 +1,4 @@
-import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 
 type Group = {
   readonly rules: Readonly<Record<string, unknown>>;
@@ -40,7 +40,7 @@ type SettingParts = {
 };
 
 function settingParts(setting: unknown): SettingParts {
-  const [severity, ...options]: readonly unknown[] = Array.isArray(setting) ? setting : [setting];
+  const [severity, ...options] = Array.isArray(setting) ? listOf(setting) : [setting];
   return { severity, options };
 }
 
