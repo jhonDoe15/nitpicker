@@ -1,10 +1,12 @@
 import { rmSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runEngineOnSamples, type EngineReport } from '../test-support/views/effects-views.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 
-// The samples run on the engine, which the e2e jobs may not carry.
-const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && findEngine(process.env) !== undefined;
+const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+// The samples run on the engine, which the e2e jobs may not carry. The cases skip at run time so
+// the suite flag still lists them.
+const engineOn = findEngine(process.env) !== undefined;
 
 function linesOf(report: EngineReport, rule: string, fileName: string): (number | string)[] {
   return report.violations
@@ -25,12 +27,24 @@ function methodsOf(report: EngineReport, rule: string): string[] {
 describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
   let run: ReturnType<typeof runEngineOnSamples>;
 
+  beforeEach((context) => {
+    context.skip(
+      !engineOn,
+      'the effects rules run only on the engine, and this job has no engine binary',
+    );
+  });
+
   beforeAll(() => {
+    if (!engineOn) {
+      return;
+    }
     run = runEngineOnSamples();
   }, 120_000);
 
   afterAll(() => {
-    rmSync(run.work, { recursive: true, force: true });
+    if (engineOn) {
+      rmSync(run.work, { recursive: true, force: true });
+    }
   });
 
   it('reads every sample class', () => {
