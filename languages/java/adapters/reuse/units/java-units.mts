@@ -21,7 +21,7 @@ function readUnits(projectRoot: string, files: readonly string[]): Map<unknown, 
  * web-tree-sitter for Kotlin, for a Java file the engine hands back, and for every file when the
  * engine is off or fails.
  */
-export function javaUnitFacts(projectRoot: string, files: readonly string[]) {
+export function javaUnitFacts(projectRoot: string, files: readonly string[]): UnitRecord[] {
   const sources = files.filter((file) => /\.(?:java|kt)$/u.test(file));
   const fromEngine = engineJavaUnits(
     projectRoot,
