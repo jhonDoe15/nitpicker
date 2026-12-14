@@ -11,9 +11,13 @@ The findings have tool `structure` and are lifted with the top-level `exceptions
 - **Producer.** `adapters/reuse/jvm-reuse-facts.mts` reads every `.java` file (and `.kt` file with
   `preset: "kotlin"`) under the main source roots the build reports for each module, leaving out
   roots under `build/` and files matched by `exclude`. One tokenizer
-  (`adapters/reuse/source/jvm-tokens.mjs`) serves both languages: each string, text block, raw string
+  (`adapters/reuse/source/tokens/jvm-tokens.mts`) serves both languages: each string, text block, raw string
   or character literal is one token, comments are dropped, Kotlin block comments nest and Kotlin
-  string templates are read for the names they use. A source file is a module and a Gradle or Maven
+  string templates are read for the names they use. The engine's `java-reuse` command reads the
+  definitions and imports of `.java` files from a port of the same tokenizer and definition reader
+  (`engine/src/java/reuse/definitions/`), in the same run that gives their near-duplicate units;
+  Kotlin files, `.java` files the engine hands back, base-snapshot text and every file when the
+  engine is off or fails go through the TypeScript scanner. A source file is a module and a Gradle or Maven
   module is a package, so copies are compared within one build module.
 - **Definitions.** Top-level types (Java `class` and `record` as `class`, `interface`, `enum`,
   `@interface` as `type`; Kotlin classes and `object`s as `class`, `interface`, `enum class`,

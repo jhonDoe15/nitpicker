@@ -697,8 +697,11 @@ whose path holds a tab or a line break, with the JavaScript analyzer. `NITPICKER
 file that way; `NITPICKER_STRUCTURE_ENGINE=required` fails instead when the engine is missing or stops.
 
 `java-reuse` writes the near-duplicate units of each listed Java file (`nearDuplicateUnits`: methods, constructors and
-lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter). Nitpicker reads
-Kotlin files, files the engine hands back and every file when the engine is off or fails with web-tree-sitter as before.
+lambda fields as language-neutral trees, in the shape the Java analyzer builds with web-tree-sitter), and its reuse
+definitions and imports (`packageName`, `imports`, `tokens`, `headerEnd`, `declaredTypes`, `memberNames`,
+`definitions`: what `readJvmDefinitions` returns for Java, from a port of its tokenizer, in `src/java/reuse/definitions/`).
+Nitpicker reads Kotlin files, files the engine hands back and every file when the engine is off or fails with
+web-tree-sitter and the TypeScript scanner as before.
 
 ## Rust
 
