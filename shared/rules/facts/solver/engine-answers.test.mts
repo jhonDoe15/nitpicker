@@ -8,6 +8,9 @@ import { decidedAhead } from '../../../logic/sync/ahead/decided-ahead.mts';
 import { decideSync } from '../../../logic/sync/decide-sync.mts';
 import { countQuestions } from '../../../logic/test-support/build.mts';
 import type { DecisionQuestion } from '../../../logic/typed/solver-types.mts';
+import { findNearDuplicates } from '../../../near-duplicates/engine.mts';
+import { proveSameLogicWith } from '../../../near-duplicates/proof/prove.mts';
+import { javascriptUnits } from '../../../near-duplicates/test-support/javascript.mts';
 import { solverAnswers } from './engine-answers.mts';
 
 function requestsOf(label: string, explained = 0): [string, DecisionQuestion][] {
@@ -18,6 +21,44 @@ function requestsOf(label: string, explained = 0): [string, DecisionQuestion][] 
 }
 
 const withEngine = findEngine(process.env) !== undefined;
+const REORDERED_GUARDS = `
+function shippingCost(express, member, weight, limit) {
+  if (weight <= 0) {
+    throw new RangeError('weight must be positive');
+  }
+  if (express && member) {
+    return quote('express-member', weight, limit);
+  }
+  if (express) {
+    return quote('express', weight, limit);
+  }
+  return weight > limit ? quote('freight', weight, limit) : quote('parcel', weight, limit);
+}
+function deliveryCost(isExpress, isMember, kilos, max) {
+  if (kilos <= 0) {
+    throw new RangeError('weight must be positive');
+  }
+  if (isExpress && !isMember) {
+    return quote('express', kilos, max);
+  }
+  if (isExpress) {
+    return quote('express-member', kilos, max);
+  }
+  return kilos > max ? quote('freight', kilos, max) : quote('parcel', kilos, max);
+}
+function swappedCost(isExpress, isMember, kilos, max) {
+  if (kilos <= 0) {
+    throw new RangeError('weight must be positive');
+  }
+  if (isExpress) {
+    return quote('express', kilos, max);
+  }
+  if (isExpress && isMember) {
+    return quote('express-member', kilos, max);
+  }
+  return kilos > max ? quote('freight', kilos, max) : quote('parcel', kilos, max);
+}
+`;
 const MISSING = '/nonexistent/nitpicker-engine';
 const REQUIRED = { NITPICKER_SOLVER_ENGINE: 'required' };
 
@@ -78,6 +119,13 @@ describe('solverAnswers', () => {
     expect(decidedAhead(run, { decisionWorkers: 2, answerFirst })).toEqual(
       decidedAhead(run, { decisionWorkers: 2 }),
     );
+  });
+
+  it.skipIf(!withEngine)('proves and refutes the same near-duplicates as Z3 alone', () => {
+    const units = javascriptUnits(REORDERED_GUARDS);
+    const proveLogic = proveSameLogicWith(solverAnswers(process.env));
+
+    expect(findNearDuplicates(units, { proveLogic })).toEqual(findNearDuplicates(units));
   });
 
   it('fails when a required engine cannot run, and is not there when it is optional', () => {
