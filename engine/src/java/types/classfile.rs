@@ -1179,6 +1179,7 @@ pub fn parse(data: &[u8]) -> Option<ClassInfo> {
                     result_marks: Vec::new(),
                     immutable_type_parameters,
                     nullness_marks: false,
+                    generated: false,
                 },
                 shown: show_parameters(written.unwrap_or(descriptor), flags & ACC_VARARGS != 0).unwrap_or_default(),
                 nullable_parameters: {
