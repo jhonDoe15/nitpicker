@@ -19,6 +19,7 @@ mod naming;
 mod pmd_sample;
 mod statements;
 pub(crate) mod pmd;
+mod thread_locals;
 mod typed_rules;
 pub(crate) mod types;
 mod visibility;
@@ -43,6 +44,7 @@ impl Java {
         rules.extend(statements::rules());
         rules.extend(pmd_sample::rules());
         rules.extend(typed_rules::rules());
+        rules.push(Box::new(thread_locals::ThreadLocalNeverRemoved::default()));
         rules.push(Box::new(errorprone::ErrorProne));
         rules.push(Box::new(errorprone::call_audit::CallAudit));
         rules.push(Box::new(spotbugs::SpotBugs::default()));
