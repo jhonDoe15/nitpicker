@@ -1,11 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { type Server, createServer } from 'node:net';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { type Server, type Socket, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PACKAGE_ROOT } from '../../../../../core/tooling/tool-resolution.mts';
 import { TYPED_SERVER_VARIABLE } from '../../../../../shared/engine/typed-server/typed-server.mts';
 import { fieldOf, parseJson } from '../../../../../shared/values/readers.mts';
-import { collectedFrom, servedCollected } from './served-diagnostics.mts';
+import { loadTypeScript, preEmitResult } from '../typescript-program.mts';
+import { TYPECHECK_COMMAND, collectedFrom, servedCollected } from './served-diagnostics.mts';
 
 const CONFIG = '/work/app/tsconfig.json';
 
@@ -30,47 +32,61 @@ const ANSWERED = {
   },
 };
 
-const cleanups: (() => void)[] = [];
+// What the stand-in server does with a job line: send an answer, hang up, or stay silent until the caller gives up.
+const HANG_UP = Symbol('hang up');
+const SILENT = Symbol('silent');
+type Reply = string | typeof HANG_UP | typeof SILENT;
 
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0)) {
-    cleanup();
+// One stand-in compiler server for the file: each test sets its reply and reads the jobs it was sent.
+let folder: string;
+let address: string;
+let server: Server;
+let reply: (line: string) => Reply;
+const jobs: string[] = [];
+
+function answered(socket: Socket, line: string): void {
+  jobs.push(line);
+  const answer = reply(line);
+  if (answer === HANG_UP) {
+    socket.destroy();
+  } else if (answer !== SILENT) {
+    socket.end(`${answer}\n`);
   }
-});
+}
 
-function listening(
-  answer: (line: string) => string | undefined,
-): Promise<{ address: string; jobs: string[] }> {
-  const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-served-typecheck-'));
-  const address = path.join(folder, 'typed.sock');
-  const jobs: string[] = [];
-  const server: Server = createServer((socket) => {
+beforeAll(async () => {
+  folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-served-typecheck-'));
+  address = path.join(folder, 'typed.sock');
+  server = createServer((socket) => {
     let received = '';
     socket.setEncoding('utf8');
     socket.on('data', (chunk: string) => {
       received += chunk;
       const end = received.indexOf('\n');
-      if (end < 0) {
-        return;
-      }
-      const line = received.slice(0, end);
-      jobs.push(line);
-      const reply = answer(line);
-      if (reply === undefined) {
-        socket.destroy();
-      } else {
-        socket.end(`${reply}\n`);
+      if (end >= 0) {
+        answered(socket, received.slice(0, end));
       }
     });
   });
-  cleanups.push(() => {
-    server.close();
-    rmSync(folder, { recursive: true, force: true });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(address, resolve);
   });
-  return new Promise((resolve) => {
-    server.listen(address, () => resolve({ address, jobs }));
+});
+
+afterAll(async () => {
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve();
+    });
   });
-}
+  rmSync(folder, { recursive: true, force: true });
+});
+
+beforeEach(() => {
+  jobs.splice(0);
+  reply = () => HANG_UP;
+});
 
 describe('collectedFrom', () => {
   it('collects what the shared server sent as a compiler of the check own would', () => {
@@ -114,11 +130,11 @@ describe('servedCollected', () => {
   });
 
   it('asks the run server to type check the tsconfig with the run compiler', async () => {
-    const { address, jobs } = await listening(() => JSON.stringify(ANSWERED));
+    reply = () => JSON.stringify(ANSWERED);
     const collected = await servedCollected(request({ [TYPED_SERVER_VARIABLE]: address }));
     expect(collected?.diagnostics).toHaveLength(2);
     const job = parseJson(jobs[0] ?? '');
-    expect(fieldOf(job, 'command')).toBe('typescript-typecheck');
+    expect(fieldOf(job, 'command')).toBe(TYPECHECK_COMMAND);
     expect(fieldOf(job, 'args')).toEqual([
       '--compiler',
       expect.stringMatching(/tsc(?:\.exe)?$/u),
@@ -129,27 +145,64 @@ describe('servedCollected', () => {
     ]);
   });
 
+  it('names no scoped tsconfig when the check has none', async () => {
+    reply = () => JSON.stringify(ANSWERED);
+    await servedCollected({
+      ...request({ [TYPED_SERVER_VARIABLE]: address }),
+      scopedConfigPath: undefined,
+    });
+    expect(fieldOf(parseJson(jobs[0] ?? ''), 'args')).toEqual([
+      '--compiler',
+      expect.stringMatching(/tsc(?:\.exe)?$/u),
+      '--project',
+      CONFIG,
+    ]);
+  });
+
   it('leaves the check to its own compiler when no server answers', async () => {
     expect(await servedCollected(request({}))).toBeUndefined();
-    const { address } = await listening(() => undefined);
     expect(await servedCollected(request({ [TYPED_SERVER_VARIABLE]: address }))).toBeUndefined();
     const missing = path.join(tmpdir(), `nitpicker-no-typecheck-server-${String(process.pid)}`);
     expect(await servedCollected(request({ [TYPED_SERVER_VARIABLE]: missing }))).toBeUndefined();
   });
 
   it('gives up on a server that does not answer in time', async () => {
-    const slow = createServer(() => undefined);
-    const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-slow-typecheck-'));
-    const slowAddress = path.join(folder, 'slow.sock');
-    await new Promise<void>((resolve) => slow.listen(slowAddress, resolve));
-    cleanups.push(() => {
-      slow.close();
-      rmSync(folder, { recursive: true, force: true });
-    });
+    reply = () => SILENT;
     const answer = await servedCollected({
-      ...request({ [TYPED_SERVER_VARIABLE]: slowAddress }),
+      ...request({ [TYPED_SERVER_VARIABLE]: address }),
       limitMs: 50,
     });
     expect(answer).toBeUndefined();
+  });
+});
+
+describe('preEmitResult on the native engine', () => {
+  it('takes the diagnostics the run server answered instead of opening its own compiler', async () => {
+    const configPath = path.join(folder, 'tsconfig.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({ compilerOptions: { strict: true, types: [], lib: ['ES2022'] } }),
+    );
+    const findings = {
+      ...ANSWERED.findings,
+      configErrors: [],
+      program: [],
+      diagnostics: [diagnostic(undefined, 2322)],
+    };
+    reply = () => JSON.stringify({ ...ANSWERED, findings });
+    const result = await preEmitResult({
+      ts: loadTypeScript(PACKAGE_ROOT),
+      engine: 'native',
+      configPath,
+      configName: 'tsconfig.json',
+      projectRoot: folder,
+      projectNative: undefined,
+      environment: { [TYPED_SERVER_VARIABLE]: address },
+    });
+    expect(result.diagnostics.map(({ code, messageText }) => [code, messageText])).toEqual([
+      [2322, 'problem 2322'],
+    ]);
+    expect(result.files).toEqual(ANSWERED.findings.files);
+    expect(jobs).toHaveLength(1);
   });
 });
