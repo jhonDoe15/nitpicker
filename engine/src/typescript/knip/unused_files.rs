@@ -438,7 +438,7 @@ fn manifest_specifiers(manifest: &Value) -> BTreeSet<String> {
         }
     }
     if let Some(imports) = manifest.get("imports").and_then(Value::as_object) {
-        for (key, value) in imports.iter().filter(|(key, _)| key.starts_with('#')) {
+        for value in imports.iter().filter(|(key, _)| key.starts_with('#')).map(|(_, value)| value) {
             let items = export_targets(value);
             found.extend(items.into_iter().filter(|item| item.starts_with('.') && !item.contains('*')));
         }
