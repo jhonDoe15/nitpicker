@@ -17,6 +17,48 @@ fn index_position(method: &str) -> Option<usize> {
     }
 }
 
+/// `Array(n)`, `new Array(n)`, `Array.from({ length: n })` or `[...Array(n)]`, maybe filled: a list with no data, whose
+/// index is its only possible key.
+fn is_placeholder_list(scopes: &Scopes, node: Node, depth: usize) -> bool {
+    let node = unwrap(node);
+    let is_array = |callee: Option<Node>| callee.is_some_and(|callee| callee.is("Identifier") && callee.name().as_deref() == Some("Array"));
+    match node.kind() {
+        "CallExpression" | "NewExpression" if is_array(node.node("callee").map(unwrap)) => node.list("arguments").len() == 1,
+        "CallExpression" => {
+            let Some(callee) = node.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression") && !callee.flag("computed")) else { return false };
+            let method = callee.node("property").and_then(|property| property.name());
+            let object = callee.node("object");
+            match method.as_deref() {
+                Some("fill" | "keys") => object.is_some_and(|object| is_placeholder_list(scopes, object, depth)),
+                Some("from") => is_array(object.map(unwrap)) && node.list("arguments").first().copied().flatten().is_some_and(is_length_object),
+                _ => false,
+            }
+        }
+        "ArrayExpression" => match node.list("elements").as_slice() {
+            [Some(spread)] => spread.is("SpreadElement") && spread.node("argument").is_some_and(|inner| is_placeholder_list(scopes, inner, depth)),
+            _ => false,
+        },
+        "Identifier" if depth < 4 => {
+            let definitions = defs(scopes, node);
+            let [definition] = definitions.as_slice() else { return false };
+            let constant = definition.node.parent().and_then(|declaration| declaration.text("kind")).as_deref() == Some("const");
+            definition.kind == DefKind::Variable
+                && constant
+                && definition.node.node("init").is_some_and(|init| is_placeholder_list(scopes, init, depth + 1))
+        }
+        _ => false,
+    }
+}
+
+/// `{ length: n }` and nothing else.
+fn is_length_object(node: Node) -> bool {
+    let node = unwrap(node);
+    let properties = node.nodes("properties");
+    node.is("ObjectExpression")
+        && properties.len() == 1
+        && properties[0].node("key").and_then(|key| key.name()).as_deref() == Some("length")
+}
+
 /// `isArrayIndexReference`.
 fn is_index(context: &Context, scopes: &Scopes, node: Node) -> bool {
     if !node.is("Identifier") {
@@ -38,6 +80,9 @@ fn is_index(context: &Context, scopes: &Scopes, node: Node) -> bool {
     let Some(callee) = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression")) else { return false };
     let Some(property) = callee.node("property").filter(|property| property.is("Identifier")) else { return false };
     let Some(position) = property.name().and_then(|name| index_position(&name)) else { return false };
+    if callee.node("object").is_some_and(|object| is_placeholder_list(scopes, object, 0)) {
+        return false;
+    }
     let children = is_api(context, callee, "Children.map") || is_api(context, callee, "Children.forEach");
     if call.list("arguments").get(usize::from(children)).copied().flatten() != Some(argument) {
         return false;

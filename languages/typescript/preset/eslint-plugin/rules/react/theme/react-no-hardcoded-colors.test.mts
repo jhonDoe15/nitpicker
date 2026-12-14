@@ -236,6 +236,7 @@ tester.run('react-no-hardcoded-colors', reactNoHardcodedColors, {
         ['#fff', '#336699', 'rgb(0 0 0)'],
       ],
       ['const rule = css`color: #fff; background: #000;`;', '#fff'],
+      ["const icon = <Icons.Star fill='#333' />;", '#333'],
     ]),
   ],
 });

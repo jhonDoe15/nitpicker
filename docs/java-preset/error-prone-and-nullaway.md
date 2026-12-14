@@ -748,7 +748,7 @@ The pairs:
 - line: `errorprone/SystemOut` over `pmd/SystemPrintln`
 - line: `errorprone/StreamResourceLeak` over `pmd/StreamResourceNotClosed`
 - line: `errorprone/PatternMatchingInstanceof` over `pmd/InstanceofThenCast`
-- line: `errorprone/ThrowSpecificExceptions` over `pmd/AvoidThrowingRawExceptionTypes`
+- line: `errorprone/ThrowSpecificExceptions` over `pmd/AvoidThrowingRawExceptionTypes`, `spotbugs/THROWS_METHOD_THROWS_RUNTIMEEXCEPTION`
 - line: `forbiddenapis/legacy-date-time` over `errorprone/JavaUtilDate`
 - line: `forbiddenapis/clock-now` over `errorprone/JavaTimeDefaultTimeZone`
 - line: `forbiddenapis/thread-sleep` over `errorprone/PreferJavaTimeOverload`

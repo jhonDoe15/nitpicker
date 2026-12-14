@@ -59,6 +59,23 @@ return .[
       </property>
     </properties>
   </rule>
+  <rule ref="category/java/errorprone.xml/DetachedTestCase">
+    <properties>
+      <!-- A JUnit 3 class runs its public testXxx methods by name, and a public helper that a method of the
+           class calls is a helper, not a test that lost its annotation. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+.[starts-with(@Name, 'test')]
+  [ancestor::ClassDeclaration[1][pmd-java:typeIs('junit.framework.TestCase')
+                                 or ExtendsList/ClassType[@SimpleName = 'TestCase']]]
+| .[let $name := string(@Name), $method := .
+    return exists(ancestor::ClassBody[1]//MethodCall[@MethodName = $name]
+                    [*[1][self::ArgumentList[@Size = 0] or self::ThisExpression]][ArgumentList/@Size = 0]
+                    [not(ancestor::MethodDeclaration[1] is $method)])]
+]]></value>
+      </property>
+    </properties>
+  </rule>
   <rule ref="category/java/errorprone.xml/AvoidFieldNameMatchingMethodName"
         message="Field {0} has the same name as a method. Rename one of them; a method named exactly like its field with at most one parameter (an accessor, a fluent setter or builder step) is allowed.">
     <properties>
@@ -145,6 +162,8 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
   </rule>
   <rule ref="category/java/bestpractices.xml">
     <exclude name="AbstractClassWithoutAbstractMethod"/>
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
+    <exclude name="AvoidUsingHardCodedIP"/>
     <exclude name="GuardLogStatement"/>
     <!-- A single-method port or use-case interface that classes implement is a common, valid design, and
          @FunctionalInterface on it would misstate that lambdas are intended. -->
@@ -303,6 +322,10 @@ return .[$name != '']
     or ModifierList/Annotation[@SimpleName = 'TestMethodProviders']
     or ModifierList/Annotation[@SimpleName = 'RunWith']
          //ClassLiteral/ClassType[@SimpleName = ('RandomizedRunner', 'JUnit38ClassRunner', 'AllTests')]]]
+| .[ModifierList/Annotation[not(@SimpleName = ('Override', 'SuppressWarnings', 'Deprecated', 'Timeout', 'DisplayName', 'Tag',
+                                              'Order', 'Disabled', 'Ignore', 'SafeVarargs', 'Execution')
+                               or starts-with(@SimpleName, 'Enabled') or starts-with(@SimpleName, 'Disabled'))]
+   or FormalParameters/@Size > 0 or not(VoidType)]
 ]]></value>
       </property>
     </properties>
@@ -328,6 +351,17 @@ return .[$name != '']
       and (some $type in ($classes/ModifierList/Annotation[@SimpleName = 'ExtendWith']//ClassLiteral/ClassType,
                           $classes/ClassBody/FieldDeclaration[ModifierList/Annotation/@SimpleName = 'RegisterExtension']/ClassType)
            satisfies $callback($type))]
+| .[.//AssertStatement]
+| .[let $test := .,
+        $methods := ancestor::ClassBody[1]/MethodDeclaration except $test,
+        $called := function($n) {
+          $methods[some $call in $n//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]
+                   satisfies (@Name = $call/@MethodName and FormalParameters/@Size = $call/ArgumentList/@Size)] },
+        $first := $called($test),
+        $second := $called($first),
+        $third := $called($second)
+    return exists(($first | $second | $third)//(AssertStatement | MethodCall[matches(@MethodName,
+      '^(assert.*|fail|verify.*|andExpect(All)?|should(HaveNo.*)?|expect(Status|Body|Header|Next.*|Complete|Error.*))$')]))]
 ]]></value>
       </property>
     </properties>

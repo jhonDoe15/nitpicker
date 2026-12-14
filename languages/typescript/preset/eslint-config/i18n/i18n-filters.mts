@@ -77,6 +77,7 @@ const SPACELESS_SCRIPT = new RegExp(
   'u',
 );
 const MAX_CODE_POINT = 0x10ffff;
+const CODE_ELEMENTS = new Set(['code', 'pre', 'kbd', 'samp']);
 
 function decodeEntity(match: string, { decimal, hexadecimal, name }: Groups): string {
   if (name !== undefined) {
@@ -172,6 +173,20 @@ export function dropTextWithoutLetters(context: Rule.RuleContext): Filter {
     LETTER.test(decodeEntities(textOf(nodeOf(descriptor), context.sourceCode)))
       ? descriptor
       : undefined;
+}
+
+function isElementOrAttribute(
+  node: TSESTree.Node,
+): node is TSESTree.JSXElement | TSESTree.JSXAttribute {
+  return hasKind(node, 'JSXElement') || hasKind(node, JSX_ATTRIBUTE);
+}
+
+export function dropCodeSamples(): Filter {
+  return (descriptor) => {
+    const element = ancestorOfType(nodeOf(descriptor), isElementOrAttribute);
+    const name = hasKind(element, 'JSXElement') ? element.openingElement.name : undefined;
+    return hasKind(name, 'JSXIdentifier') && CODE_ELEMENTS.has(name.name) ? undefined : descriptor;
+  };
 }
 
 export function dropStaticJsxValues(): Filter {

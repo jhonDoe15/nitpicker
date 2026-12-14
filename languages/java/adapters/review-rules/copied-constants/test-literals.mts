@@ -176,6 +176,87 @@ function statementNames(tokens: readonly Token[], index: number, kotlin: boolean
   return new Set(statement.filter(({ kind }) => kind === 'identifier').map(({ text }) => text));
 }
 
+const HEADER_TOKENS = new Set(['.', ',', '<', '>', '?', '[', ']', 'throws']);
+const DECLARATION_WORDS = new Set(['class', 'interface', 'enum', 'record', 'object', 'new']);
+
+const HEADER_ENDS = new Set([';', '{', '}']);
+
+function declaresType(tokens: readonly Token[], close: number): boolean {
+  let depth = 0;
+  for (const at of indexes(Math.max(0, close - STATEMENT_WINDOW), close + 1).toReversed()) {
+    const text = tokens[at]?.text ?? '';
+    depth += DEPTH_STEP.get(text) ?? 0;
+    if (depth === 0 && HEADER_ENDS.has(text)) {
+      return false;
+    }
+    if (depth === 0 && DECLARATION_WORDS.has(text)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function opensBody(tokens: readonly Token[], open: number): boolean {
+  for (const at of indexes(Math.max(0, open - NAME_WINDOW), open).toReversed()) {
+    const token = tokens[at];
+    if (token?.text === ')') {
+      return !declaresType(tokens, at);
+    }
+    const header =
+      HEADER_TOKENS.has(token?.text ?? '') ||
+      (token?.kind === 'identifier' && !DECLARATION_WORDS.has(token.text));
+    if (!header) {
+      return false;
+    }
+  }
+  return false;
+}
+
+function methodScopes(tokens: readonly Token[]): (index: number) => Set<string> {
+  const owners = new Int32Array(tokens.length).fill(-1);
+  const ends = new Map<number, number>();
+  let depth = 0;
+  let method = -1;
+  let methodDepth = 0;
+  for (const [index, token] of tokens.entries()) {
+    if (token.text === '{') {
+      if (method < 0 && opensBody(tokens, index)) {
+        method = index;
+        methodDepth = depth;
+      }
+      depth += 1;
+    }
+    owners[index] = method;
+    if (token.text === '}') {
+      depth = Math.max(0, depth - 1);
+      if (method >= 0 && depth === methodDepth) {
+        ends.set(method, index);
+        method = -1;
+      }
+    }
+  }
+  const scopes = new Map<number, Set<string>>();
+  const outside = new Set(
+    tokens
+      .filter((token, index) => owners[index] === -1 && token.kind === 'identifier')
+      .map(({ text }) => text),
+  );
+  return (index) => {
+    const open = owners[index] ?? -1;
+    if (open < 0) {
+      return outside;
+    }
+    const known = scopes.get(open);
+    if (known !== undefined) {
+      return known;
+    }
+    const body = tokens.slice(open, (ends.get(open) ?? tokens.length - 1) + 1);
+    const names = new Set(body.filter(({ kind }) => kind === 'identifier').map(({ text }) => text));
+    scopes.set(open, names);
+    return names;
+  };
+}
+
 function literalAt(tokens: readonly Token[], index: number, kotlin: boolean): Literal | undefined {
   const token = tokens[index];
   if (token === undefined || (token.kind !== 'string' && token.kind !== 'number')) {
@@ -189,6 +270,7 @@ function literalAt(tokens: readonly Token[], index: number, kotlin: boolean): Li
 export function testLiterals(parsed: Parsed, { kotlin }: { kotlin: boolean }): TestLiteral[] {
   const { tokens, headerEnd } = parsed;
   const skipped = annotationRanges(tokens);
+  const scopeOf = methodScopes(tokens);
   return indexes(headerEnd, tokens.length).flatMap((index) => {
     const value = skipped.has(index) ? undefined : literalAt(tokens, index, kotlin);
     return value === undefined || isTestName(tokens, index, kotlin)
@@ -198,6 +280,7 @@ export function testLiterals(parsed: Parsed, { kotlin }: { kotlin: boolean }): T
             value,
             line: tokens[index]?.line ?? 0,
             names: () => statementNames(tokens, index, kotlin),
+            scope: () => scopeOf(index),
           },
         ];
   });

@@ -18,6 +18,7 @@ import type {
   JvmSource,
   Literal,
   MentionedConstant,
+  TestLiteral,
 } from './constant-types.mts';
 import { mainConstants } from './jvm-constants.mts';
 import { testLiterals } from './test-literals.mts';
@@ -159,6 +160,22 @@ function displayName(constant: Constant): string {
   return constant.owner === undefined ? constant.name : `${constant.owner}.${constant.name}`;
 }
 
+function namedNearby(
+  test: JvmSource,
+  literal: TestLiteral,
+  copied: readonly MentionedConstant[],
+): MentionedConstant[] {
+  if (literal.value.kind !== 'number') {
+    return [...copied];
+  }
+  const scope = literal.scope();
+  return copied.filter(
+    (constant) =>
+      constant.mentions.some((name) => scope.has(name)) ||
+      ownerNames(test, constant).some((name) => scope.has(name)),
+  );
+}
+
 function testFindings(test: JvmSource, constants: readonly Constant[]): ReviewFinding[] {
   const finding = findingFactory();
   const byValue = visibleConstants(test, constants);
@@ -166,8 +183,8 @@ function testFindings(test: JvmSource, constants: readonly Constant[]): ReviewFi
     return [];
   }
   return testLiterals(test.parsed, { kotlin: test.kotlin }).flatMap((literal) => {
-    const copied = byValue.get(valueKey(literal.value));
-    if (copied === undefined) {
+    const copied = namedNearby(test, literal, byValue.get(valueKey(literal.value)) ?? []);
+    if (copied.length === 0) {
       return [];
     }
     const names = literal.names();

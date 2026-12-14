@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseForESLint } from '@typescript-eslint/parser';
+import type { parseForESLint } from '@typescript-eslint/parser';
 import {
   type EngineFinding,
   isParseFailure,
@@ -20,26 +20,38 @@ function sourceOf(filename: string, read: ReadSource): string | undefined {
   }
 }
 
-function parserRefuses(filename: string, read: ReadSource): boolean {
+type Parse = typeof parseForESLint;
+
+function parserRefuses(parse: Parse, filename: string, read: ReadSource): boolean {
   const source = sourceOf(filename, read);
   if (source === undefined) {
     return false;
   }
   try {
-    parseForESLint(source, { filePath: filename });
+    parse(source, { filePath: filename });
     return false;
   } catch {
     return true;
   }
 }
 
-export function refusedByEveryParser(
+/**
+ * The files the engine refused that the typescript-eslint parser refuses too. The parser is imported only when the
+ * engine refused a file: the ESLint runner imports this module and must load no ESLint package up front.
+ */
+export async function refusedByEveryParser(
   projectRoot: string,
   findings: readonly EngineFinding[],
   read: ReadSource = readSource,
-): ReadonlySet<string> {
+): Promise<ReadonlySet<string>> {
   const unparsed = new Set(findings.filter(isParseFailure).map(({ file }) => file));
-  return new Set([...unparsed].filter((file) => parserRefuses(path.join(projectRoot, file), read)));
+  if (unparsed.size === 0) {
+    return unparsed;
+  }
+  const { parseForESLint: parse } = await import('@typescript-eslint/parser');
+  return new Set(
+    [...unparsed].filter((file) => parserRefuses(parse, path.join(projectRoot, file), read)),
+  );
 }
 
 export function refusedLine(file: string): string {

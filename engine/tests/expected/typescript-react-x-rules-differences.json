@@ -1,0 +1,110 @@
+[
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  2,
+  61,
+  "Do not use item index in the array as its key.",
+  2,
+  66
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  3,
+  64,
+  "Do not use item index in the array as its key.",
+  3,
+  69
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  4,
+  63,
+  "Do not use item index in the array as its key.",
+  4,
+  68
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  5,
+  69,
+  "Do not use item index in the array as its key.",
+  5,
+  74
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  7,
+  51,
+  "Do not use item index in the array as its key.",
+  7,
+  56
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  6,
+  13,
+  "This function may (indirectly) reassign or modify 'api' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  6,
+  36
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  6,
+  25,
+  "This modifies 'api'.",
+  6,
+  36
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  8,
+  5,
+  "This modifies 'timer'.",
+  8,
+  18
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  15,
+  46,
+  "This function may (indirectly) reassign or modify 'timer' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  15,
+  53
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  20,
+  29,
+  "Passing a ref to a function may read its value during render.",
+  20,
+  40
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  21,
+  30,
+  "Passing a ref to a function may read its value during render.",
+  21,
+  42
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  23,
+  31,
+  "Passing a ref to a function may read its value during render.",
+  23,
+  38
+ ]
+]
