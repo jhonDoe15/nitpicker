@@ -3,6 +3,7 @@
 //! arguments of `println!(..)`, `vec![..]` or `assert!(..)` without asking for it.
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
+use crate::rust::bindings::Bindings;
 use crate::rust::tree::RustTree;
 use std::rc::Rc;
 
@@ -31,6 +32,13 @@ impl<'f> View<'f> {
     /// Every node of the file, in document order.
     pub fn all(&self) -> std::ops::RangeInclusive<u32> {
         self.below(0)
+    }
+
+    /// The binding facts of the file: declared-type hints, where `let` values are alive, guard
+    /// temporaries, the body that runs a node and the loop around it. Built once per file and
+    /// shared by every rule that checks it, like the tree.
+    pub fn bindings(&self) -> Rc<Bindings> {
+        Bindings::shared(self, &self.tree)
     }
 }
 

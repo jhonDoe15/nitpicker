@@ -1,5 +1,6 @@
 //! Rust on the engine: tree-sitter-rust, the structure facts of each `fn`, token duplicates, near-duplicate units
 //! and custom rules with `language: rust`. Types stay with clippy.
+pub mod bindings;
 pub mod cli;
 /// Read by the rules for popular crates as they move off callee text; until the first one does, only its tests use it.
 #[cfg_attr(not(test), allow(dead_code))]
