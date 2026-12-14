@@ -466,6 +466,10 @@ jest/no-conditional-expect	own	Disallow calling `expect` conditionally
 jest/no-conditional-in-test	own	Disallow conditional logic in tests
 jest/no-identical-title	own	Disallow identical titles
 jest/valid-expect	own	Enforce valid `expect()` usage
+jest/no-focused-tests	own	Disallow focused tests
+jest/no-disabled-tests	own	Disallow disabled tests
+jest/no-commented-out-tests	own	Disallow commented out tests
+jest/no-mocks-import	own	Disallow manually importing from `__mocks__`
 react-web-api/no-leaked-event-listener	eslint/react-web-api/no-leaked-event-listener	Enforces that every 'addEventListener' in a component or custom hook has a corresponding 'removeEventListener'.
 react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-intersection-observer	Enforces that every 'IntersectionObserver' created in a component or custom hook has a corresponding 'IntersectionObserver.disconnect()'.
 react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.

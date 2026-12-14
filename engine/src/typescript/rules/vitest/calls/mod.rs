@@ -186,6 +186,11 @@ impl<'s, 'a, 'v> Calls<'s, 'a, 'v> {
         }
     }
 
+    /// `resolveScope(getScope(node), name)` is null: no scope of the file defines the name.
+    pub fn is_global(&self, node: Node<'v>, name: &str) -> bool {
+        resolve::resolve_scope(self.scopes, node, name, self.dialect).is_none()
+    }
+
     /// `isTypeOfVitestFnCall`.
     pub fn is(&mut self, node: Node<'v>, kinds: &[Kind]) -> bool {
         self.kind(node).is_some_and(|kind| kinds.contains(&kind))

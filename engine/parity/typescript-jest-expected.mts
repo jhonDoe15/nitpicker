@@ -1,6 +1,7 @@
-// Writes what eslint-plugin-jest reports for the files of a folder with the five rules the engine ports, given the
-// options nitpicker's preset gives them, for comparison with `nitpicker-engine typescript-lint` on the same files.
-// Usage: node engine/parity/typescript-jest-expected.mts <fixture folder> <out.json>
+// Writes what eslint-plugin-jest reports for the files of a folder with one set of the rules the engine ports, given
+// the options nitpicker's preset gives them, for comparison with `nitpicker-engine typescript-lint` on the same files:
+// `parity` (the default) for the five parity rules, `tests` for the option-less test rules.
+// Usage: node engine/parity/typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests]
 // Rows are [file, rule, line, column, message, endLine, endColumn] with ESLint's one-based columns in UTF-16 units.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,10 +18,18 @@ const JEST_OPTIONS: Record<string, unknown[]> = {
   'jest/valid-expect': [],
 };
 
-const [folder, out] = process.argv.slice(2);
-if (folder === undefined || out === undefined) {
-  throw new Error('usage: typescript-jest-expected.mts <fixture folder> <out.json>');
+const TEST_OPTIONS: Record<string, unknown[]> = {
+  'jest/no-commented-out-tests': [],
+  'jest/no-disabled-tests': [],
+  'jest/no-focused-tests': [],
+  'jest/no-mocks-import': [],
+};
+
+const [folder, out, set = 'parity'] = process.argv.slice(2);
+if (folder === undefined || out === undefined || (set !== 'parity' && set !== 'tests')) {
+  throw new Error('usage: typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests]');
 }
+const options = set === 'tests' ? TEST_OPTIONS : JEST_OPTIONS;
 const linter = new Linter({ cwd: path.resolve(folder) });
 const rows: unknown[][] = [];
 for (const name of readdirSync(folder).toSorted()) {
@@ -37,7 +46,7 @@ for (const name of readdirSync(folder).toSorted()) {
         linterOptions: { noInlineConfig: true },
         plugins: { jest },
         rules: Object.fromEntries(
-          Object.entries(JEST_OPTIONS).map(([rule, options]) => [rule, ['error', ...options]]),
+          Object.entries(options).map(([rule, options]) => [rule, ['error', ...options]]),
         ),
       },
     ],
