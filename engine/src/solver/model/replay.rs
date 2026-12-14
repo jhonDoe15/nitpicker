@@ -1,5 +1,6 @@
 use crate::solver::counterexample;
-use crate::solver::replay::{corpus_files, options_of, term_of};
+use crate::solver::questions::{options_of, term_of};
+use crate::solver::replay::corpus_files;
 use crate::typescript::rules::logic_terms::Term;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
