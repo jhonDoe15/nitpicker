@@ -68,6 +68,7 @@ function policyWithDefaults(overrides: object = {}) {
     duplicates: {},
     testConsole: {},
     generatedFiles: [],
+    playwrightFiles: [],
     frameworks: { defaultExports: [], entryPoints: [] },
     history: {},
     ...overrides,

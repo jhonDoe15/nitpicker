@@ -754,7 +754,12 @@ several packages' programs hold is parsed once. `typescript-typed --server <addr
 --server <address>` hand their calls to it and wait for the answer; when nothing answers there, the call runs
 alone. `typescript-lint` runs its untyped rules itself and hands only the files its typed rules run on, and gets
 their findings back in the answer, so it starts no compiler of its own. It sends each distinct list of file settings
-once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone.
+once (`settings`), and each file names its list by index. A lint call with custom rules always runs alone. The diff
+type check sends the server a `{"command": "typescript-typecheck", "args": ["--compiler", <tsc>, "--project",
+<tsconfig>, "--scoped", <tsconfig>]}` line (`--scoped` optional); the server opens the tsconfig, answers with the
+compiler's own diagnostics (`configErrors`, `program`, `diagnostics`, `rootFiles`, and the program's and the scoped
+tsconfig's `files`), and nitpicker turns them into findings as it does with a compiler of the check's own, which it
+opens when no answer comes.
 
 Exit status 3 with `types unavailable: <reason>` on standard error means the compiler cannot answer here (no
 binary, a version the engine's tables were not generated from, a project that does not load, a compiler option
@@ -2234,7 +2239,8 @@ pattern and message on one line of a method are one.
 ### Injection patterns (FindSecBugs)
 
 `PATH_TRAVERSAL_IN`, `PATH_TRAVERSAL_OUT`, `SQL_INJECTION_JDBC`, `SQL_INJECTION_SPRING_JDBC`, `SQL_INJECTION_JPA`,
-`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528) run on the taint layer (`src/java/spotbugs/taint/`, model in its
+`COMMAND_INJECTION`, `LDAP_INJECTION`, `SCALA_PATH_TRAVERSAL_IN` and `SCALA_COMMAND_INJECTION` (#2528), and the SQL
+patterns of other libraries (#3912, below), run on the taint layer (`src/java/spotbugs/taint/`, model in its
 `mod.rs`). FindSecBugs 1.14.0 is LGPL and its configuration files were not read: the sinks in
 `taint/injection-sinks.tsv` were found by calling every public method and constructor of the JDK, servlet, JPA,
 Spring JDBC and Spring LDAP classes with a parameter value and keeping those it reported, together with the sink
@@ -2259,15 +2265,48 @@ files nitpicker hands FindSecBugs (a test checks that each of their rows is in t
   `Process$.apply` (String or Seq command, and the Seq arguments or environment, not the directory) and the
   `package$` conversions `stringToProcess` and `stringSeqToProcess` are `SCALA_COMMAND_INJECTION`. `fromFile(File, ...)`,
   `fromURI`, `fromURL`, the `Process.apply(File|URL|ProcessBuilder)` overloads and the `!`, `!!`, `run` and
-  `lazyLines` methods report nothing. The engine reads Java sources and does not resolve a call on a class named
-  `package$`, so those two rows have no fixture.
+  `lazyLines` methods report nothing. A lower-case qualifier such as `scala.sys.process.package$` resolves to a class
+  when one by that name exists and no variable takes the name.
 - `CommandInjectionDetector` and `LdapInjectionDetector` are left out of SpotBugs (#2961). `PathTraversalDetector`
   is left out too (#3911). For class files of release 8 or older, javac builds a `+` of strings with a
   `StringBuilder`, and FindSecBugs then merges the taint of both sides (a constant and a parameter give priority 3,
   hidden); from release 9 the concatenation is `invokedynamic` and unknown (priority 2). The engine takes the
   release from `--release` or `--source` (`tests/fixtures/spotbugs/taint_release8`).
-  `SqlInjectionDetector` still runs for its patterns that are not on the engine (Hibernate, JDO, Turbine, Vert.x,
-  Slick, Anorm and the generic `SQL_INJECTION`; #3912).
+  `SqlInjectionDetector` is left out too (#3912): all ten of its patterns are on the engine.
+- A sink row may name the method's erased return type; a call matches it only when the method it names returns
+  that type, since FindSecBugs looks up the whole JVM descriptor. Hibernate 5 and 6 `Session` and OpenJPA's
+  `OpenJPAEntityManager` narrow `createQuery(String)` and `createNativeQuery` to their own query types, so those
+  calls are no `SQL_INJECTION_JPA`; `createQuery(String, Class)` of OpenJPA returns `TypedQuery` and is one.
+
+#### Hibernate, JDO, Turbine, Vert.x, Slick and Anorm (#3912)
+
+`SQL_INJECTION_HIBERNATE`, `SQL_INJECTION_JDO`, `SQL_INJECTION_TURBINE`, `SQL_INJECTION_VERTX`,
+`SCALA_SQL_INJECTION_SLICK`, `SCALA_SQL_INJECTION_ANORM` and the generic `SQL_INJECTION` use the same layer and
+rules. Labs called every public method and constructor of the release jars (Hibernate 3.6, 4.3, 5.6 and 6.6, JDO
+3.1, Turbine 2.1 and 2.3, Torque 3.3 and 5.1, Vert.x SQL client 4.5 and SQL common 3.9, Slick 3.3 and 3.5, Anorm
+2.5 and 2.7) with an unknown value, then each sink with a constant and a request parameter. Fixtures
+`taint_sql_hibernate`, `taint_sql_hibernate3`, `taint_sql_libraries` and `taint_sql_scala` hold stubs with the
+jars' descriptors. What was measured:
+
+- Hibernate: `Session.createQuery(String)` returning `org.hibernate.Query` (3, 4) or `org.hibernate.query.Query`
+  (5, 6), `createSQLQuery(String)` only where it returns `SQLQuery` (3, 4), and the three
+  `Restrictions.sqlRestriction` overloads (position 0; `Expression` inherits them).
+- JDO: the five `PersistenceManager.newQuery` overloads that take a query or filter string (the string's
+  position), `Query.setFilter` and `Query.setGrouping`.
+- Turbine: the six `org.apache.turbine.om.peer.BasePeer.executeQuery` overloads of Turbine 2.1 (position 0, also
+  through a peer subclass). Torque's own `BasePeer` and Turbine 2.3 or later report nothing of this pattern.
+- Vert.x: `SqlClient.query` and `preparedQuery`, and `SqlConnection.prepare(String)` and
+  `prepare(String, Handler)` of the 4.x client (pools and connections through their interfaces). The 3.x
+  `SQLConnection` reports nothing.
+- Slick: the `SQLActionBuilder(Seq, SetParameter)` constructor of Slick 3.3 (position 0); Slick 3.5 changed it and
+  reports nothing. `Seq$.apply` and `Predef$.wrapRefArray` keep the taint of what they are handed; `List$.apply`
+  gives an unknown value.
+- Anorm: the receiver of `SimpleSql.as`, `execute`, `executeInsert`, `executeQuery` and `executeUpdate`, and
+  position 0 of `BatchSql$.apply(String, Seq, Seq)` (2.5 only). `package$.SQL(String)` and `sqlToSimple` keep the
+  taint of the statement, so a constant statement reports nothing; `SimpleSql.on` gives an unknown value.
+- Generic `SQL_INJECTION`: no API of these libraries or of Hibernate 2, R2DBC, Commons DbUtils, Jdbi, Sql2o,
+  MyBatis, Spring R2DBC, jOOQ, Ebean, Querydsl SQL, Cayenne, iBATIS 2, the DataStax driver and OpenJPA reports it;
+  the message was read from a run with a sink file that names the pattern.
 
 #### Redirects and outgoing requests (#2529)
 

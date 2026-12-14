@@ -31,7 +31,7 @@ const QUALIFIED: [&str; 10] =
 
 /// The controls `label-has-associated-control` looks for, with the preset's `[A-Z]*`.
 const CONTROLS: [&str; 7] = ["input", "meter", "output", "progress", "select", "textarea", "[A-Z]*"];
-const IGNORED_ELEMENTS: [&str; 9] = ["audio", "canvas", "embed", "input", "select", "textarea", "tr", "video", "link"];
+const IGNORED_ELEMENTS: [&str; 10] = ["audio", "canvas", "embed", "input", "select", "td", "textarea", "tr", "video", "link"];
 const IGNORED_ROLES: [&str; 10] = ["grid", "listbox", "menu", "menubar", "radiogroup", "row", "tablist", "toolbar", "tree", "treegrid"];
 
 pub fn opening(run: &mut Run, tag: &Tag) {
