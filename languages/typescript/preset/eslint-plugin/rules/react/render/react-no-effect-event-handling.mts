@@ -6,13 +6,25 @@ import {
   variableNamed,
   type SourceCode,
 } from '../../typed/node-views.mts';
-import { hookName, isEffectCallback, isFunctionNode } from '../react-effects.mts';
+import {
+  calleeNameOf,
+  descendantsOf,
+  guardsOf,
+  hookName,
+  inAsyncCallback,
+  isCustomHookCall,
+  isEffectCallback,
+  isFunctionNode,
+  isPropertyName,
+  readsDom,
+} from '../react-effects.mts';
 
 type Definition = TSESLint.Scope.Definition;
 const { DefinitionType } = TSESLint.Scope;
 
 const callbackName = /^on[A-Z]/u;
 const hookFunctionName = /^use[A-Z0-9]/u;
+const registration = /^(?:attach|register|subscribe)[A-Z]/u;
 
 function isParameter(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
   return (
@@ -154,6 +166,55 @@ function runsOnlyOnMount(effectCall: TSESTree.CallExpression): boolean {
   );
 }
 
+function isSettledState(sourceCode: SourceCode, definition: Definition): boolean {
+  const declarator = definition.node;
+  if (
+    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
+    declarator.id.type !== AST_NODE_TYPES.ArrayPattern ||
+    declarator.init?.type !== AST_NODE_TYPES.CallExpression ||
+    calleeNameOf(declarator.init.callee) !== 'useState'
+  ) {
+    return false;
+  }
+  const setter = declarator.id.elements[1];
+  const references =
+    setter?.type === AST_NODE_TYPES.Identifier
+      ? (variableNamed(sourceCode, setter)?.references ?? [])
+      : [];
+  return references.some(
+    (reference) => reference.isRead() && inAsyncCallback(reference.identifier),
+  );
+}
+
+function isArrivedData(sourceCode: SourceCode, identifier: TSESTree.Identifier): boolean {
+  return (
+    variableNamed(sourceCode, identifier)?.defs.some(
+      (definition) =>
+        definition.type === DefinitionType.Variable &&
+        (isCustomHookCall(definition.node.init) || isSettledState(sourceCode, definition)),
+    ) ?? false
+  );
+}
+
+function syncsExternal(
+  sourceCode: SourceCode,
+  call: TSESTree.CallExpression,
+  name: string,
+  effect: TSESTree.Node,
+): boolean {
+  if (registration.test(name) || call.arguments.some(readsDom)) {
+    return true;
+  }
+  return [...call.arguments, ...guardsOf(call, effect)]
+    .flatMap((part) => [part, ...descendantsOf(part)])
+    .some(
+      (part) =>
+        part.type === AST_NODE_TYPES.Identifier &&
+        !isPropertyName(part) &&
+        isArrivedData(sourceCode, part),
+    );
+}
+
 export const rule: TSESLint.RuleModule<'effectEvent'> = {
   meta: {
     type: 'problem',
@@ -176,7 +237,8 @@ export const rule: TSESLint.RuleModule<'effectEvent'> = {
           name !== undefined &&
           enclosing !== undefined &&
           isEffectCallback(sourceCode, enclosing) &&
-          !runsOnlyOnMount(enclosing.parent)
+          !runsOnlyOnMount(enclosing.parent) &&
+          !syncsExternal(sourceCode, node, name, enclosing)
         ) {
           context.report({ node, messageId: 'effectEvent', data: { name } });
         }

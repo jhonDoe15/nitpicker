@@ -10,6 +10,7 @@ mod traits;
 
 use super::Context;
 use super::support::fixes::Fixes;
+use super::support::scope::Scopes;
 use super::support::view::Node;
 use crate::engine::finding::Finding;
 use props::value::Unsure;
@@ -68,6 +69,11 @@ impl Run<'_, '_, '_> {
         if self.context.selected.contains(&rule) && !self.refused.contains(&rule) && check(self).is_err() {
             self.refused.push(rule);
         }
+    }
+
+    /// The file's scopes, for the exceptions that follow a handler to its declaration.
+    pub fn scopes(&self) -> Option<&Scopes<'_, '_>> {
+        self.context.estree.map(|(_, scopes)| scopes)
     }
 
     pub fn report(&mut self, rule: &str, node: Node, message: String) {
