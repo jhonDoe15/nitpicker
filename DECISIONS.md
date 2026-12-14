@@ -2,21 +2,21 @@
 
 Why things at the root of this repository are the way they are. Read the entry before changing what it covers, and argue with that entry. Change an entry's status instead of deleting it.
 
-## Split docs/internals.md by directory
+## AGENTS.md distils the core rules; the detail stays where it is
 
-- **Status:** Proposed, 2026-12-10.
-- **Decision:** Move each per-directory section of `docs/internals.md` into the directory it describes, and link each from the map.
-- **Why:** The file is about 800 KB, and each section is about one directory, so nobody needs all of it at once. It also has two headings twice: "JavaScript preset" with the same text, and "Java preset" with different text. The alternative is the current state: one file, with a map line per section.
-- **Source:** `docs/internals.md`.
-- **Revisit if:** the maintainer accepts or rejects it.
+- **Status:** Adopted, 2026-12-15.
+- **Decision:** `AGENTS.md` states each core rule in one line. The reasons, exceptions and commands stay in `docs/mindset.md` and `CONTRIBUTING.md`.
+- **Why:** `AGENTS.md` is the file an agent is sure to read, and the other two are seldom opened unprompted. The alternative, leaving the rules only in those two files, relies on an agent opening them.
+- **Source:** `docs/mindset.md`; `CONTRIBUTING.md`.
+- **Revisit if:** a line in `AGENTS.md` and the doc it came from disagree. The doc is right, and the line gets fixed.
 
-## engine/ has its own map; no other directory does
+## A map of every doc in AGENTS.md
 
-- **Status:** Adopted, 2026-12-10.
-- **Decision:** `engine/AGENTS.md` maps the sections of `engine/README.md`. Docs in every other directory are linked straight from the root map.
-- **Why:** `engine/README.md` has 14 sections that are read one at a time, and listing them at the root would crowd the root map. The other directories have one or two docs each and no rules of their own.
-- **Source:** `engine/README.md`; `AGENTS.md`.
-- **Revisit if:** another directory gains rules of its own, or more docs than fit in a line or two.
+- **Status:** Rejected, 2026-12-15.
+- **Decision:** `AGENTS.md` does not list the repository's docs or their sections. It names a doc only where a rule cannot be followed without it, or where the doc must be read before work starts.
+- **Why:** A full list ran to 76 lines and repeated what the folder listing and each doc's own headings already show, and every agent would load it on every task.
+- **Source:** `AGENTS.md`.
+- **Revisit if:** agents keep missing a doc that they needed and that no rule names.
 
 ## No CONTEXT.md or TESTING.md at the root
 
@@ -26,10 +26,10 @@ Why things at the root of this repository are the way they are. Read the entry b
 - **Source:** `CONTRIBUTING.md`.
 - **Revisit if:** `CONTRIBUTING.md` is split up.
 
-## AGENTS.md holds the map and no rules of its own
+## Split docs/internals.md by directory
 
-- **Status:** Adopted, 2026-12-10.
-- **Decision:** The root `AGENTS.md` says where to read. The rules for changing this repository stay in `CONTRIBUTING.md` and `docs/mindset.md`.
-- **Why:** Each rule is then written in one place. The alternative, copying the main rules into `AGENTS.md` so they load for every agent, would let the two copies drift apart.
-- **Source:** `CONTRIBUTING.md`; `docs/mindset.md`.
-- **Revisit if:** agents keep making a mistake that those two files already warn about.
+- **Status:** Proposed, 2026-12-10.
+- **Decision:** Move each per-directory section of `docs/internals.md` into the directory it describes.
+- **Why:** The file is about 800 KB, and each section is about one directory, so nobody needs all of it at once. It also has two headings twice: "JavaScript preset" with the same text, and "Java preset" with different text. The alternative is the current state: one file.
+- **Source:** `docs/internals.md`.
+- **Revisit if:** the maintainer accepts or rejects it.
