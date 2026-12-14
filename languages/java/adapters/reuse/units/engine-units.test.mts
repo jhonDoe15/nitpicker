@@ -188,6 +188,17 @@ describe('Java units without a working engine', () => {
   const marker = path.join(folder, 'called');
   const files = {
     [`${JAVA_ROOT}/p/A.java`]: 'package p;\n\npublic class A {\n  int get() { return 1; }\n}\n',
+    [`${JAVA_ROOT}/p/B.java`]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
+  };
+  const NAMES = ['A.get()', 'B.put()'];
+  const NO_DEFINITIONS = {
+    packageName: 'p',
+    imports: [],
+    tokens: [],
+    headerEnd: 0,
+    declaredTypes: [],
+    memberNames: [],
+    definitions: [],
   };
 
   afterEach(() => {
@@ -214,6 +225,29 @@ describe('Java units without a working engine', () => {
     return binary;
   }
 
+  /** An engine that writes a header, the units of the first file and a hand-back for the second. */
+  function answeringEngine(units: readonly Readonly<Record<string, unknown>>[]): string {
+    const binary = path.join(mkdtempSync(path.join(folder, 'engine-')), 'engine');
+    const [first = '', second = ''] = Object.keys(files);
+    const lines = [
+      { schemaVersion: 1, engine: 'stub', command: 'java-reuse' },
+      { path: first, nearDuplicateUnits: units, ...NO_DEFINITIONS },
+      { path: second, handBack: 'unparsed' },
+    ];
+    const out = JSON.stringify(lines.map((line) => JSON.stringify(line)).join('\n'));
+    writeFileSync(
+      binary,
+      [
+        `#!${process.execPath}`,
+        'const args = process.argv.slice(2);',
+        `require('node:fs').writeFileSync(args[args.indexOf('--out') + 1], ${out});`,
+        '',
+      ].join('\n'),
+    );
+    chmodSync(binary, 0o755);
+    return binary;
+  }
+
   function unitNames(root: string): string[] {
     const facts = jvmReuseFacts(root, {
       projects: SINGLE_PROJECT,
@@ -229,7 +263,7 @@ describe('Java units without a working engine', () => {
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(true);
-    expect(unitNames(root)).toEqual(['A.get()']);
+    expect(unitNames(root)).toEqual(NAMES);
   });
 
   it('makes no engine call when the engine is off', () => {
@@ -237,7 +271,7 @@ describe('Java units without a working engine', () => {
     vi.stubEnv('NITPICKER_ENGINE', 'off');
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
-    expect(unitNames(root)).toEqual(['A.get()']);
+    expect(unitNames(root)).toEqual(NAMES);
   });
 
   it('makes no engine call when the structure engine is off', () => {
@@ -247,6 +281,16 @@ describe('Java units without a working engine', () => {
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(false);
-    expect(unitNames(root)).toEqual(['A.get()']);
+    expect(unitNames(root)).toEqual(NAMES);
+  });
+
+  it("takes the engine's units, and web-tree-sitter for a file it hands back", () => {
+    const root = project(files);
+    const [first = ''] = Object.keys(files);
+    const unit = { file: first, name: 'FromEngine', start: 1, end: 1, tokens: 1, final: false };
+    vi.stubEnv('NITPICKER_ENGINE', answeringEngine([unit]));
+
+    expect(engineJavaFiles(root, Object.keys(files))?.get(first)?.units).toEqual([unit]);
+    expect(unitNames(root)).toEqual(['FromEngine', NAMES[1]]);
   });
 });
