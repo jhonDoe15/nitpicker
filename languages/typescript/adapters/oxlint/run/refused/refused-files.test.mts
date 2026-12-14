@@ -20,7 +20,7 @@ function row(file: string, rule: string) {
 }
 
 describe('files no parser accepts', () => {
-  it('answers files ESLint could not parse either, and hands back the ones it parses or cannot read', () => {
+  it('answers files ESLint could not parse either, and hands back the ones it parses or cannot read', async () => {
     const findings = [
       row('map.sourcemap.js', '!parse'),
       row('decorated.ts', '!parse'),
@@ -28,17 +28,19 @@ describe('files no parser accepts', () => {
       row('missing.ts', '!parse'),
     ];
 
-    expect([...refusedByEveryParser('/project', findings, read)]).toEqual(['map.sourcemap.js']);
+    expect([...(await refusedByEveryParser('/project', findings, read))]).toEqual([
+      'map.sourcemap.js',
+    ]);
   });
 
-  it('reads no file when the engine parsed every file', () => {
+  it('reads no file when the engine parsed every file', async () => {
     const findings = [row('fine.ts', '!types')];
 
-    expect(
-      refusedByEveryParser('/project', findings, () => {
-        throw new Error('read a file');
-      }).size,
-    ).toBe(0);
+    const refused = await refusedByEveryParser('/project', findings, () => {
+      throw new Error('read a file');
+    });
+
+    expect(refused.size).toBe(0);
   });
 
   it('says why no rule that needs types runs on the file', () => {

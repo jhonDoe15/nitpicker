@@ -1,6 +1,8 @@
 //! The react-x and react-dom rules on the engine against what the React preset's ESLint-plugin rules report for the
 //! same files, without the preset's hints. Every rule runs on every fixture folder. The expected rows come from
-//! `parity/react-x-rules-expected.mts <list> <out> <rules>`.
+//! `parity/react-x-rules-expected.mts <list> <out> <rules>`. `typescript-react-x-rules-differences.json` lists the
+//! plugin's rows the engine leaves out on purpose: the known differences of `docs/typescript-strict-preset/react.md`,
+//! each with a `differences.tsx` fixture in the rule's folder that keeps the reported twin.
 use std::path::Path;
 use std::process::Command;
 
@@ -36,6 +38,17 @@ fn listed(fixtures: &Path) -> Vec<String> {
     lines
 }
 
+fn read(root: &Path, name: &str) -> Vec<Row> {
+    serde_json::from_str(&std::fs::read_to_string(root.join("expected").join(name)).expect("expected")).expect("json")
+}
+
+#[test]
+fn every_left_out_row_is_one_the_plugin_reports() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let plugin = read(&root, "typescript-react-x-rules.json");
+    assert!(read(&root, "typescript-react-x-rules-differences.json").iter().all(|row| plugin.contains(row)));
+}
+
 #[test]
 fn react_x_rules_report_what_the_eslint_rules_report() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
@@ -46,7 +59,8 @@ fn react_x_rules_report_what_the_eslint_rules_report() {
     let _ = std::fs::remove_file(&list);
     assert!(output.status.success());
     let found: Vec<Row> = serde_json::from_slice(&output.stdout).expect("json");
-    let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(root.join("expected").join("typescript-react-x-rules.json")).expect("expected")).expect("json");
+    let left_out = read(&root, "typescript-react-x-rules-differences.json");
+    let expected: Vec<Row> = read(&root, "typescript-react-x-rules.json").into_iter().filter(|row| !left_out.contains(row)).collect();
     let reporting: std::collections::BTreeSet<String> = expected.iter().filter_map(|row| row[1].as_str()).map(str::to_string).collect();
     assert_eq!(sorted(found), sorted(expected));
     assert_eq!(reporting.len(), RULES.len(), "every rule reports in the fixtures");

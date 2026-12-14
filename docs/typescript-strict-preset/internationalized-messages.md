@@ -43,7 +43,10 @@ allowed form is clear:
   flagged on any element, and so are attributes: `aria-label`, `aria-description`, `aria-details`
   and `aria-errormessage` on every tag, `placeholder` and `title` on lowercase intrinsic tags
   (`<input>`, not `<Field>`), and `alt` on `<img>`. Text with no letter in it (a space written
-  `{' '}`, `-`, `/`, a number, `&nbsp;` and other symbol entities) is not flagged. It is the
+  `{' '}`, `-`, `/`, a number, `&nbsp;` and other symbol entities) is not flagged, and neither is
+  text inside `<code>`, `<pre>`, `<kbd>` or `<samp>` (`<code>{'**bold**'}</code>` in a help page
+  shows syntax that must stay verbatim): a known difference from eslint-plugin-formatjs, which the
+  maintainers decided in #3900. An attribute of those elements is still flagged. It is the
   largest adoption step, since an existing screen is full of literals, but the gate fails only the
   literals a change adds (an existing one stays baselined), so a codebase moves screen by screen.
   Text that is not translated (a brand name, code) needs an exception for the rule, or the scope
