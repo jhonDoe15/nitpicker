@@ -1,9 +1,8 @@
 //! `no-repeated-keyed-scan` (#2210): inside a loop over one collection, a scan of another collection that looks for
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, parent, walk};
-use crate::rust::rules::support::{LOOPS, PER_ELEMENT, arguments, bound, callee, calls, collection, in_test, origin, Origin, reads, receiver, report};
-use tree_sitter::Node;
+use crate::engine::source::SourceFile;
+use crate::rust::rules::support::{LOOPS, Origin, PER_ELEMENT, View, arguments, bound, callee, calls, collection, in_test, origin, reads, receiver, report};
 
 pub const ID: &str = "no-repeated-keyed-scan";
 const SCANS: &[&str] = &["find", "position", "rposition", "any", "all", "filter", "find_map", "filter_map"];
@@ -13,8 +12,8 @@ const ADAPTERS: &[&str] = &["iter", "iter_mut", "into_iter", "copied", "cloned",
 pub struct RepeatedKeyedScan;
 
 /// A loop or per-element callback: its body, the names it binds per element, and the collection it walks.
-struct Pass<'t> {
-    body: Node<'t>,
+struct Pass {
+    body: u32,
     element: Vec<String>,
     walked: String,
     /// Whether the pass walks a constant or a literal list, whose few elements make the scans cheap.
@@ -23,98 +22,97 @@ struct Pass<'t> {
 
 /// Whether a collection is a constant (`NAMES`, `kinds::ALL`), a literal list, a slice of a list, or made by a call
 /// per use (`take(2)` included).
-fn fixed(file: &SourceFile, collection: Node) -> bool {
+fn fixed(view: &View, collection: u32) -> bool {
     let mut at = collection;
-    while matches!(at.kind(), "reference_expression" | "parenthesized_expression") {
-        match at.named_child(at.named_child_count().saturating_sub(1) as u32) {
-            Some(inner) => at = inner,
+    while matches!(view.kind(at), "reference_expression" | "parenthesized_expression") {
+        match view.children(at).last() {
+            Some(inner) => at = *inner,
             None => break,
         }
     }
-    let last = file.text_of(at).rsplit("::").next().unwrap_or_default();
-    let constant = matches!(at.kind(), "identifier" | "scoped_identifier") && last.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
-    constant || matches!(at.kind(), "array_expression" | "call_expression" | "macro_invocation" | "index_expression")
+    let last = view.text(at).rsplit("::").next().unwrap_or_default();
+    let constant = matches!(view.kind(at), "identifier" | "scoped_identifier") && last.chars().all(|letter| letter.is_ascii_uppercase() || letter.is_ascii_digit() || letter == '_');
+    constant || matches!(view.kind(at), "array_expression" | "call_expression" | "macro_invocation" | "index_expression")
 }
 
 /// The collection under a chain of iterator calls: `xs` of `xs.iter().filter(..).enumerate()`.
-fn walked_source<'t>(file: &SourceFile, value: Node<'t>) -> Option<Node<'t>> {
+fn walked_source(view: &View, value: u32) -> u32 {
     let mut at = value;
-    while at.kind() == "call_expression" {
-        let Some(inner) = receiver(at) else { break };
-        if !callee(file, at).is_some_and(|name| ADAPTERS.contains(&name)) {
+    while view.kind(at) == "call_expression" {
+        let Some(inner) = receiver(view, at) else { break };
+        if !callee(view, at).is_some_and(|name| ADAPTERS.contains(&name)) {
             break;
         }
         at = inner;
     }
-    Some(at)
+    at
 }
 
-fn pass<'t>(file: &SourceFile, node: Node<'t>) -> Option<Pass<'t>> {
-    if node.kind() == "for_expression" {
-        let element = bound(file, node.child_by_field_name("pattern")?);
-        let value = node.child_by_field_name("value")?;
-        let walked = collection(file, value).to_string();
-        let source = walked_source(file, value);
-        return Some(Pass { body: node.child_by_field_name("body")?, element, walked, fixed: source.is_some_and(|source| fixed(file, source)) });
+fn pass(view: &View, node: u32) -> Option<Pass> {
+    if view.kind(node) == "for_expression" {
+        let element = bound(view, view.field(node, "pattern")?);
+        let value = view.field(node, "value")?;
+        let walked = collection(view, value).to_string();
+        return Some(Pass { body: view.field(node, "body")?, element, walked, fixed: fixed(view, walked_source(view, value)) });
     }
-    if node.kind() != "closure_expression" {
+    if view.kind(node) != "closure_expression" {
         return None;
     }
-    let call = parent(node).filter(|list| list.kind() == "arguments").and_then(parent)?;
-    callee(file, call).filter(|name| PER_ELEMENT.contains(name))?;
-    let element = bound(file, node.child_by_field_name("parameters")?);
-    let on = receiver(call)?;
-    let walked = collection(file, on).to_string();
-    let source = walked_source(file, on);
-    Some(Pass { body: node.child_by_field_name("body")?, element, walked, fixed: source.is_some_and(|source| fixed(file, source)) })
+    let call = view.parent(node).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list))?;
+    callee(view, call).filter(|name| PER_ELEMENT.contains(name))?;
+    let element = bound(view, view.field(node, "parameters")?);
+    let on = receiver(view, call)?;
+    let walked = collection(view, on).to_string();
+    Some(Pass { body: view.field(node, "body")?, element, walked, fixed: fixed(view, walked_source(view, on)) })
 }
 
 /// Whether one side of `==` is a key of the scan's parameter (a field or method of it) and the other reads only the
 /// element.
-fn keyed(file: &SourceFile, test: Node, scanned: &[String], element: &[String]) -> bool {
-    let mut found = false;
-    walk(test, |node| {
-        if node.kind() != "binary_expression" || node.child_by_field_name("operator").is_none_or(|operator| file.text_of(operator) != "==") {
-            return;
+fn keyed(view: &View, test: u32, scanned: &[String], element: &[String]) -> bool {
+    let side = |side: u32, own: &[String], other: &[String]| own.iter().any(|name| reads(view, side, name)) && !other.iter().any(|name| reads(view, side, name));
+    let key = |side: u32| matches!(view.kind(side), "field_expression" | "call_expression");
+    view.below(test).any(|node| {
+        if view.kind(node) != "binary_expression" || view.marks(node) != "==" {
+            return false;
         }
-        let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return };
-        let side = |side: Node, own: &[String], other: &[String]| own.iter().any(|name| reads(file, side, name)) && !other.iter().any(|name| reads(file, side, name));
-        let key = |side: Node| matches!(side.kind(), "field_expression" | "call_expression");
-        found |= side(left, scanned, element) && key(left) && side(right, element, scanned) || side(right, scanned, element) && key(right) && side(left, element, scanned);
-    });
-    found
+        let (Some(left), Some(right)) = (view.field(node, "left"), view.field(node, "right")) else { return false };
+        side(left, scanned, element) && key(left) && side(right, element, scanned) || side(right, scanned, element) && key(right) && side(left, element, scanned)
+    })
 }
 
 /// Whether a name is bound inside the pass, so it may change per element.
-fn bound_inside(file: &SourceFile, pass: &Pass, at: Node, name: &str) -> bool {
-    match origin(file, at, name) {
-        Origin::Value(value) => value.start_byte() >= pass.body.start_byte() && value.end_byte() <= pass.body.end_byte(),
+fn bound_inside(view: &View, pass: &Pass, at: u32, name: &str) -> bool {
+    match origin(view, at, name) {
+        Origin::Value(value) => {
+            let (body, value) = (&view.nodes[pass.body as usize], &view.nodes[value as usize]);
+            value.start >= body.start && value.end <= body.end
+        }
         _ => false,
     }
 }
 
-fn check_pass(file: &SourceFile, pass: &Pass, out: &mut Vec<Finding>) {
-    for scan in calls(pass.body) {
-        if !callee(file, scan).is_some_and(|name| SCANS.contains(&name)) {
+fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
+    for scan in calls(view, pass.body) {
+        if !callee(view, scan).is_some_and(|name| SCANS.contains(&name)) {
             continue;
         }
-        let Some(walk_call) = receiver(scan).filter(|on| on.kind() == "call_expression" && callee(file, *on).is_some_and(|name| WALKS.contains(&name))) else { continue };
-        let Some(source) = receiver(walk_call) else { continue };
-        let scanned_name = collection(file, source);
-        if scanned_name == pass.walked || fixed(file, source) || pass.fixed || pass.element.iter().any(|name| reads(file, source, name)) || source.kind() == "identifier" && bound_inside(file, pass, source, scanned_name) {
+        let Some(walk_call) = receiver(view, scan).filter(|on| view.kind(*on) == "call_expression" && callee(view, *on).is_some_and(|name| WALKS.contains(&name))) else { continue };
+        let Some(source) = receiver(view, walk_call) else { continue };
+        let scanned_name = collection(view, source);
+        if scanned_name == pass.walked || fixed(view, source) || pass.fixed || pass.element.iter().any(|name| reads(view, source, name)) || view.kind(source) == "identifier" && bound_inside(view, pass, source, scanned_name) {
             continue;
         }
-        let Some(test) = arguments(scan).into_iter().next().filter(|test| test.kind() == "closure_expression") else { continue };
-        let Some(parameters) = test.child_by_field_name("parameters") else { continue };
-        let scanned = bound(file, parameters);
-        if !test.child_by_field_name("body").is_some_and(|body| keyed(file, body, &scanned, &pass.element)) {
+        let Some(test) = arguments(view, scan).into_iter().next().filter(|test| view.kind(*test) == "closure_expression") else { continue };
+        let Some(parameters) = view.field(test, "parameters") else { continue };
+        let scanned = bound(view, parameters);
+        if !view.field(test, "body").is_some_and(|body| keyed(view, body, &scanned, &pass.element)) {
             continue;
         }
         let message = format!(
             "`{scanned_name}` is scanned for every element of `{}` by a key of the element: build a `HashMap` from that key once before the loop and look it up.",
             pass.walked
         );
-        report(file, scan, ID, message, out);
+        report(view, scan, ID, message, out);
     }
 }
 
@@ -123,18 +121,13 @@ impl crate::engine::FileRule for RepeatedKeyedScan {
         ID
     }
     fn check(&self, file: &SourceFile, out: &mut Vec<Finding>) {
-        let mut passes = Vec::new();
-        walk(file.tree.root_node(), |node| {
-            if (LOOPS.contains(&node.kind()) || node.kind() == "closure_expression") && !in_test(file, node) {
-                if let Some(found) = pass(file, node) {
-                    passes.push(found);
-                }
-            }
-        });
+        let view = View::of(file);
+        let opens = |node: &u32| (LOOPS.contains(&view.kind(*node)) || view.kind(*node) == "closure_expression") && !in_test(&view, *node);
+        let passes: Vec<Pass> = view.all().filter(opens).filter_map(|node| pass(&view, node)).collect();
         let mut seen = std::collections::HashSet::new();
         for found in passes {
             let mut each = Vec::new();
-            check_pass(file, &found, &mut each);
+            check_pass(&view, &found, &mut each);
             out.extend(each.into_iter().filter(|finding| seen.insert((finding.line, finding.column))));
         }
     }

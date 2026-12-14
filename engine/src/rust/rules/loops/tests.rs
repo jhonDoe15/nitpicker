@@ -1,7 +1,7 @@
 use super::early_exit::WorkBeforeEarlyExit;
 use super::keyed_scan::RepeatedKeyedScan;
 use super::pairing::FilteredPositionalPairing;
-use crate::rust::rules::{lines, messages};
+use crate::rust::rules::{lines, messages, places};
 
 const EXITS: &str = r#"
 fn sizes(paths: &[PathBuf]) -> Vec<usize> {
@@ -142,4 +142,30 @@ fn bounded(files: &[File], people: &[Person]) {
 #[test]
 fn scans_in_short_loops_are_left_alone() {
     assert!(lines(&RepeatedKeyedScan, "src/a.rs", BOUNDED).is_empty());
+}
+
+const IN_MACROS: &str = r#"
+fn sizes(paths: &[PathBuf]) {
+    println!("{}", paths.iter().filter_map(|path| {
+        let parsed = parse_file(path)?;
+        if path.starts_with("target") { return None; }
+        Some(parsed)
+    }).count());
+}
+fn owners(files: &[File], people: &[Person]) {
+    for file in files {
+        println!("{:?}", people.iter().find(|person| person.id == file.owner));
+    }
+}
+fn pairs(names: Vec<String>, sizes: Vec<u64>) {
+    let kept: Vec<&String> = names.iter().filter(|name| !name.is_empty()).collect();
+    println!("{:?}", kept.iter().zip(sizes.iter()).collect::<Vec<_>>());
+}
+"#;
+
+#[test]
+fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
+    assert_eq!(places(&WorkBeforeEarlyExit, IN_MACROS), [(4, 22)]);
+    assert_eq!(places(&RepeatedKeyedScan, IN_MACROS), [(11, 26)]);
+    assert_eq!(places(&FilteredPositionalPairing, IN_MACROS), [(16, 22)]);
 }
