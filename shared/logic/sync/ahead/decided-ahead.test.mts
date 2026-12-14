@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decide } from '../../decide.mts';
-import { binary, name, not, number } from '../../test-support/build.mts';
+import { countQuestions } from '../../test-support/build.mts';
 import type { Term } from '../../typed/term-types.mts';
 import { required } from '../../typed/term-parts.mts';
 import type { Finding } from '../../../values/findings.mts';
@@ -8,16 +8,6 @@ import { solverBudget } from '../budget.mts';
 import { decideSync, noteQuestions, settledAhead } from '../decide-sync.mts';
 import { decideAll } from './decide-pool.mts';
 import { decidedAhead } from './decided-ahead.mts';
-
-function questions(label: string): [Term[], Term][] {
-  const count = name(`${label}Count`);
-  return [
-    [[not(binary('>', count, number('10')))], binary('>', count, number('20'))],
-    [[binary('>', count, number('20'))], binary('>', count, number('10'))],
-    [[binary('>', count, number('10'))], binary('>', count, number('20'))],
-    [[binary('<', count, number('0'))], binary('>', count, number('5'))],
-  ];
-}
 
 function found(identity: string): Finding {
   return {
@@ -40,7 +30,7 @@ function expectedOf(asked: [Term[], Term][]): Promise<string[]> {
 
 describe('decideAll', () => {
   it('answers a batch in the order asked, like decide', async () => {
-    const asked = questions('batch');
+    const asked = countQuestions('batch');
     const requests = asked.map(([conditions, query]) => ({
       explain: false,
       conditions,
@@ -54,7 +44,7 @@ describe('decideAll', () => {
 
 describe('decidedAhead', () => {
   it('notes the questions of a dry run as open without asking the solver', () => {
-    const [conditions, query] = required(questions('noted')[0], 'question');
+    const [conditions, query] = required(countQuestions('noted')[0], 'question');
     const answers: string[] = [];
 
     const noted = noteQuestions(() => answers.push(decideSync(conditions, query)), {
@@ -66,14 +56,14 @@ describe('decidedAhead', () => {
   });
 
   it('gives the run the answers the solver gives, found on several threads', async () => {
-    const asked = questions('ahead');
+    const asked = countQuestions('ahead');
     const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
 
     expect(decidedAhead(run, { decisionWorkers: 3 })).toEqual(await expectedOf(asked));
   });
 
   it('still counts each answer found ahead against the budget of the run', () => {
-    const asked = questions('budget');
+    const asked = countQuestions('budget');
     const run = () => {
       const budget = solverBudget(2);
       return asked.map(([conditions, query]) => decideSync(conditions, query, { budget }));
@@ -83,7 +73,7 @@ describe('decidedAhead', () => {
   });
 
   it('does not repeat a part of the run that asked the solver nothing in the dry run', () => {
-    const [conditions, query] = required(questions('settled')[0], 'question');
+    const [conditions, query] = required(countQuestions('settled')[0], 'question');
     const parts = { quiet: {}, asking: {} };
     const runs: string[] = [];
     function run(): Finding[][] {
@@ -132,7 +122,7 @@ describe('decidedAhead', () => {
   });
 
   it('asks Z3 only what answerFirst leaves out', async () => {
-    const asked = questions('first');
+    const asked = countQuestions('first');
     const expected = await expectedOf(asked);
     const run = () => asked.map(([conditions, query]) => decideSync(conditions, query));
     const handed: number[] = [];

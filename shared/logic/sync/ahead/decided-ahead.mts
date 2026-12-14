@@ -4,10 +4,12 @@ import type { DecisionQuestion } from '../../typed/solver-types.mts';
 
 type Questions = readonly [string, DecisionQuestion][];
 
+/** Answers questions before Z3 does and returns only the ones it settled (the engine solver). */
+export type AnswerFirst = (questions: Questions) => [string, unknown][];
+
 export type DecidedAheadOptions = {
   readonly decisionWorkers?: number;
-  /** Answers questions before Z3 does and returns only the ones it settled (the engine solver). */
-  readonly answerFirst?: (questions: Questions) => [string, unknown][];
+  readonly answerFirst?: AnswerFirst | undefined;
 };
 
 function answeredAhead(questions: Questions, workers: number): [string, unknown][] {
