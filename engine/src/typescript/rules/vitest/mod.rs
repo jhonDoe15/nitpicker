@@ -2,14 +2,19 @@
 //! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect. The same five rules
 //! of eslint-plugin-jest 29.17.0 (MIT) run on the same walk with the jest call parser (`Dialect::Jest`), and so do four
 //! jest rules whose oxlint ports word their messages differently (`jest_tests`). One walk with
-//! ESLint's enter and exit order serves all of them. Options come per file as the JSON setting `<plugin>/<rule>.options`
+//! ESLint's enter and exit order serves all of them, and four more jest rules that oxlint words differently too:
+//! valid-title and valid-describe-callback (`jest_calls`), no-standalone-expect (`standalone`) and
+//! valid-expect-in-promise (`floating`). Options come per file as the JSON setting `<plugin>/<rule>.options`
 //! (`vitest/expect-expect.options`, `jest/expect-expect.options`), the rule's options array; a file without it does not
 //! run the rule. The plugins' `vitest` and `jest` settings are not read: a configuration that sets them keeps the rules
 //! on the plugin.
 mod calls;
 mod conditional;
 mod expect_expect;
+mod floating;
+mod jest_calls;
 mod jest_tests;
+mod standalone;
 mod titles;
 mod valid_expect;
 
@@ -18,7 +23,11 @@ use super::support::view::Node;
 use calls::{Calls, Dialect, Kind};
 use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
 use expect_expect::ExpectExpect;
+use floating::FloatingPromise;
+use jest_calls::JestCalls;
 use jest_tests::JestTests;
+use standalone::Standalone;
+use super::support::fixes::{Edit, Fixes};
 use serde_json::Value as Json;
 use titles::IdenticalTitle;
 use valid_expect::ValidExpect;
@@ -32,7 +41,7 @@ pub const RULES: [&str; 5] = [
 ];
 
 /// The five parity rules in the order of `RULES`, then the jest-only rules of `jest_tests`.
-pub const JEST_RULES: [&str; 9] = [
+pub const JEST_RULES: [&str; 13] = [
     "jest/expect-expect",
     "jest/no-conditional-expect",
     "jest/no-conditional-in-test",
@@ -42,6 +51,10 @@ pub const JEST_RULES: [&str; 9] = [
     "jest/no-disabled-tests",
     "jest/no-commented-out-tests",
     "jest/no-mocks-import",
+    "jest/valid-title",
+    "jest/valid-describe-callback",
+    "jest/no-standalone-expect",
+    "jest/valid-expect-in-promise",
 ];
 
 /// Where a finding goes: a node's range, or a place the rule works out from columns.
@@ -51,6 +64,8 @@ pub enum Place {
     AfterCallee(u32, u32),
     /// From the start of one argument to the end of another, less one column for jest and plus one for vitest.
     PastEnd(u32, u32),
+    /// A node's range, with the text the rule's fix puts in its place.
+    Fix(u32, u32, String),
 }
 
 pub type Found = Vec<(&'static str, Place, String)>;
@@ -102,6 +117,7 @@ fn options(context: &Context, rule: &str) -> Option<Vec<Json>> {
 struct Walk<'c, 's, 'a, 'v> {
     calls: Calls<'s, 'a, 'v>,
     found: &'c mut Found,
+    source: &'c str,
     expect_expect: Option<ExpectExpect<'v>>,
     conditional: Option<ConditionalExpect>,
     in_test: bool,
@@ -109,6 +125,9 @@ struct Walk<'c, 's, 'a, 'v> {
     titles: Option<IdenticalTitle>,
     valid: Option<ValidExpect<'v>>,
     jest_tests: Option<JestTests>,
+    jest_calls: Option<JestCalls>,
+    standalone: Option<Standalone>,
+    floating: Option<FloatingPromise>,
 }
 
 impl<'v> Walk<'_, '_, '_, 'v> {
@@ -132,6 +151,25 @@ impl<'v> Walk<'_, '_, '_, 'v> {
                 }
                 if let Some(rule) = &self.jest_tests {
                     rule.call(node, &mut self.calls, self.found);
+                }
+                if let Some(rule) = &self.jest_calls {
+                    rule.call(node, &mut self.calls, self.source, self.found);
+                }
+                if let Some(rule) = &mut self.standalone {
+                    rule.call(node, &mut self.calls, self.found);
+                }
+                if let Some(rule) = &mut self.floating {
+                    rule.call(node, &mut self.calls);
+                }
+            }
+            "BlockStatement" => {
+                if let Some(rule) = &mut self.standalone {
+                    rule.block(node, &mut self.calls);
+                }
+            }
+            "ArrowFunctionExpression" => {
+                if let Some(rule) = &mut self.standalone {
+                    rule.arrow(node);
                 }
             }
             "ImportDeclaration" | "ImportExpression" => {
@@ -167,6 +205,19 @@ impl<'v> Walk<'_, '_, '_, 'v> {
             }
             if let Some(rule) = &mut self.jest_in_test {
                 rule.exit_call(node, &mut self.calls);
+            }
+            if let Some(rule) = &mut self.standalone {
+                rule.exit_call(node, &mut self.calls);
+            }
+            if let Some(rule) = &mut self.floating {
+                rule.exit_call(node, &mut self.calls, self.found);
+            }
+        }
+        if let Some(rule) = &mut self.standalone {
+            match node.kind() {
+                "BlockStatement" => rule.exit_block(node, &mut self.calls),
+                "ArrowFunctionExpression" => rule.exit_arrow(),
+                _ => {}
             }
         }
         if CONDITIONALS.contains(&node.kind()) && let Some(rule) = &mut self.conditional {
@@ -204,6 +255,7 @@ fn run(context: &mut Context, dialect: Dialect) {
     let mut walk = Walk {
         calls: Calls::new(scopes, dialect),
         found: &mut found,
+        source: context.file.text,
         expect_expect: given(rules[0]).and_then(|list| ExpectExpect::new(&list, dialect, rules[0])),
         conditional: given(rules[1]).map(|list| ConditionalExpect::new(&list, dialect, rules[1])),
         in_test: !jest && given(rules[2]).is_some(),
@@ -211,9 +263,13 @@ fn run(context: &mut Context, dialect: Dialect) {
         titles: given(rules[3]).map(|_| IdenticalTitle::new(dialect, rules[3])),
         valid: given(rules[4]).map(|list| ValidExpect::new(&list, dialect, rules[4])),
         jest_tests: JestTests::new(&jest_only),
+        jest_calls: JestCalls::new(&jest_only),
+        standalone: jest_only.contains(&standalone::RULE).then(Standalone::default),
+        floating: jest_only.contains(&floating::RULE).then(FloatingPromise::default),
     };
     let commented = jest_only.contains(&jest_tests::COMMENTED);
-    if walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none() && walk.titles.is_none() && walk.valid.is_none() && walk.jest_tests.is_none() && !commented {
+    let parity_idle = walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none();
+    if parity_idle && walk.titles.is_none() && walk.valid.is_none() && jest_only.is_empty() {
         return;
     }
     walk.visit(view.program());
@@ -235,6 +291,9 @@ fn run(context: &mut Context, dialect: Dialect) {
                 let (line, _) = context.place(expect);
                 let (_, column) = context.place(callee);
                 context.report_between(rule, (line, column), (line, column + 1), message);
+            }
+            Place::Fix(start, end, text) => {
+                context.report_fixing(rule, (start, Some(end)), message, &Fixes::fix(vec![Edit::replace(start, end, text)]));
             }
             Place::PastEnd(start, end) => {
                 let (line, column) = context.place(end);
