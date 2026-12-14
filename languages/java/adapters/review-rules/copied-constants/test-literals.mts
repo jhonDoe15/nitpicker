@@ -41,7 +41,7 @@ const CONTINUES_AFTER = new Set([
   '>=',
 ]);
 const CONTINUES_BEFORE = new Set(['.', '?.', '?:', '&&', '||', ')', ']']);
-const TEST_NAME_CALLS = new Set([
+const TEST_NAME_CALLS: ReadonlySet<string | undefined> = new Set([
   'test',
   'it',
   'xit',
@@ -106,7 +106,7 @@ function opensSpecBody(tokens: readonly Token[], index: number): boolean {
 
 function isTestName(tokens: readonly Token[], index: number, kotlin: boolean): boolean {
   const isFirstArgument =
-    tokens[index - 1]?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text ?? '');
+    tokens[index - 1]?.text === '(' && TEST_NAME_CALLS.has(tokens[index - 2]?.text);
   return isFirstArgument || (kotlin && opensSpecBody(tokens, index));
 }
 
