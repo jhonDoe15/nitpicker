@@ -1,0 +1,47 @@
+//! The crate model Rust rules read instead of callee text, built from files alone (no cargo, no toolchain, no
+//! build): the package and workspace of a file from `Cargo.toml` (edition, dependencies with renames, features and
+//! `workspace = true`, versions from `Cargo.lock`), the module tree from `mod` declarations (`#[path]` and inline
+//! modules included), and the names each scope brings in with `use` and `extern crate`.
+//!
+//! A rule makes one `Model` per file and asks it what a path means:
+//!
+//! ```ignore
+//! let model = crate::rust::crates::Model::of(file);
+//! if model.resolve(call).as_deref() == Some("std::thread::sleep") { .. }
+//! let tokio = model.dependency("tokio").and_then(|found| found.version.as_deref());
+//! ```
+//!
+//! A name the model cannot place resolves to `None`, and a rule treats that as "do not report", never as a guess.
+//! Every `Cargo.toml` and `Cargo.lock` is read once per run, every package is built once, and module files are
+//! parsed only when a lookup walks into them.
+mod manifest;
+mod modules;
+mod resolve;
+mod scope;
+#[cfg(test)]
+mod tests;
+
+pub use manifest::{Dependency, Package};
+pub use resolve::Model;
+
+use std::path::{Component, Path, PathBuf};
+
+/// How many lookups deep a resolution may go before it gives up as unknown: re-exports of re-exports, globs of globs.
+const DEPTH: usize = 32;
+
+/// The absolute form of a path with `.` and `..` taken out by their text, so the same file has one key however
+/// it was reached (`#[path = "../x.rs"]`, a relative run root).
+fn normal(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut clean = PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            Component::ParentDir => {
+                clean.pop();
+            }
+            Component::CurDir => {}
+            other => clean.push(other),
+        }
+    }
+    clean
+}
