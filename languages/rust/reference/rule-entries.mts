@@ -69,6 +69,20 @@ const RULES: readonly RuleText[] = [
     allowed:
       'Join each contribution with the stored state, or keep the last output per edge and recompute the input of a node from all of them.',
   },
+  {
+    rule: 'no-shadowed-untagged-variant',
+    summary:
+      'A variant of a `#[serde(untagged)]` enum that an earlier variant always wins: every object it reads also reads as the earlier one, or the earlier one wraps a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`).',
+    why: 'Serde tries the variants of an untagged enum in order and keeps the first that reads the input, so the later variant is never produced and its extra fields are silently lost.',
+    allowed: 'Put the more specific variant first, and a catch-all last.',
+  },
+  {
+    rule: 'no-unreadable-skipped-field',
+    summary:
+      'A field of a type that derives both `Serialize` and `Deserialize`, left out by `skip_serializing_if` with no `default`, that is not an `Option`.',
+    why: 'When the field is skipped the output omits it, and reading that output back fails with "missing field".',
+    allowed: '`#[serde(default, skip_serializing_if = "..")]`, or a type-wide `default`.',
+  },
 ];
 
 export const RUST_RULE_IDS: readonly string[] = RULES.map(({ rule }) => rule);
