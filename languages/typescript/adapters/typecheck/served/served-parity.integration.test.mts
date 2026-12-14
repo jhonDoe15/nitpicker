@@ -71,19 +71,21 @@ afterAll(async () => {
 type Seen = readonly (string | number | undefined)[];
 
 async function seen(config: string, environment: Record<string, string>): Promise<unknown> {
-  const result = await preEmitResult({
-    ts,
-    engine: 'native',
-    configPath: path.join(root, config),
-    configName: config,
-    projectRoot: root,
-    projectNative: undefined,
-    scopedConfigPath:
-      config === 'tsconfig.json' ? path.join(root, 'tsconfig.scoped.json') : undefined,
-    environment,
-  }).catch((error: unknown) => ({ error: String(error) }));
-  if ('error' in result) {
-    return result;
+  let result: Awaited<ReturnType<typeof preEmitResult>>;
+  try {
+    result = await preEmitResult({
+      ts,
+      engine: 'native',
+      configPath: path.join(root, config),
+      configName: config,
+      projectRoot: root,
+      projectNative: undefined,
+      scopedConfigPath:
+        config === 'tsconfig.json' ? path.join(root, 'tsconfig.scoped.json') : undefined,
+      environment,
+    });
+  } catch (error) {
+    return { error: String(error) };
   }
   const rows: Seen[] = result.diagnostics.map((diagnostic) => [
     diagnostic.file?.fileName,
@@ -109,7 +111,7 @@ describe.runIf(runnable)('the type check on the run shared compiler server', () 
       compiler: 'tsgo',
       environment,
     });
-    expect(answered).toBeDefined();
+    expect(answered?.hasRootFiles).toBe(config !== 'tsconfig.empty.json');
   });
 
   it('takes the program files of a scoped type check from the shared server', async () => {
@@ -122,7 +124,18 @@ describe.runIf(runnable)('the type check on the run shared compiler server', () 
     expect(answered?.files?.scoped).toContain(path.join(root, 'src/assign.ts'));
     expect(answered?.files?.scoped).not.toContain(path.join(root, 'src/chain.ts'));
     expect(answered?.files?.complete).toContain(path.join(root, 'lib/helper.ts'));
-    expect(answered?.diagnostics.length).toBeGreaterThan(0);
+    const reported = answered?.diagnostics.map(({ fileName, code }) => [
+      path.relative(root, fileName ?? ''),
+      code,
+    ]);
+    expect(reported).toEqual([
+      ['src/syntax.ts', 1109],
+      ['lib/helper.ts', 2322],
+      ['src/assign.ts', 2322],
+      ['src/assign.ts', 2322],
+      ['src/chain.ts', 2322],
+      ['src/module.ts', 2307],
+    ]);
   });
 
   it('reports the same again after a file changed between calls', async () => {
