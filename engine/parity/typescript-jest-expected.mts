@@ -1,7 +1,8 @@
 // Writes what eslint-plugin-jest reports for the files of a folder with one set of the rules the engine ports, given
 // the options nitpicker's preset gives them, for comparison with `nitpicker-engine typescript-lint` on the same files:
-// `parity` (the default) for the five parity rules, `tests` for the option-less test rules.
-// Usage: node engine/parity/typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests]
+// `parity` (the default) for the five parity rules, `tests` for the option-less test rules, `blocks` for the
+// test-structure rules.
+// Usage: node engine/parity/typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests|blocks]
 // Rows are [file, rule, line, column, message, endLine, endColumn] with ESLint's one-based columns in UTF-16 units.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,11 +26,24 @@ const TEST_OPTIONS: Record<string, unknown[]> = {
   'jest/no-mocks-import': [],
 };
 
+const BLOCK_OPTIONS: Record<string, unknown[]> = {
+  'jest/no-standalone-expect': [],
+  'jest/valid-describe-callback': [],
+  'jest/valid-expect-in-promise': [],
+  'jest/valid-title': [],
+};
+
+const SETS: Record<string, Record<string, unknown[]>> = {
+  parity: JEST_OPTIONS,
+  tests: TEST_OPTIONS,
+  blocks: BLOCK_OPTIONS,
+};
+
 const [folder, out, set = 'parity'] = process.argv.slice(2);
-if (folder === undefined || out === undefined || (set !== 'parity' && set !== 'tests')) {
-  throw new Error('usage: typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests]');
+const options = SETS[set];
+if (folder === undefined || out === undefined || options === undefined) {
+  throw new Error('usage: typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests|blocks]');
 }
-const options = set === 'tests' ? TEST_OPTIONS : JEST_OPTIONS;
 const linter = new Linter({ cwd: path.resolve(folder) });
 const rows: unknown[][] = [];
 for (const name of readdirSync(folder).toSorted()) {

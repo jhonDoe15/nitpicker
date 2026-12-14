@@ -8,6 +8,7 @@ mod resolve;
 use super::super::support::scope::Scopes;
 use super::super::support::view::Node;
 use super::super::testing_library::nodes::accessor;
+pub use expect::top_most_call;
 use resolve::{Head, HeadKind, resolve_head};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
