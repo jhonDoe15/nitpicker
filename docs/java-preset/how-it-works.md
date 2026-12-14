@@ -156,7 +156,7 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   used to scan the sources of every subproject again: on a 436-subproject build that was about 68%
   of all PMD time.
 - **Memory.** Gradle runs size the tool JVMs from the machine's memory, as Maven runs do: every JVM
-  that sets no heap of its own (PMD, SpotBugs, Error Prone, the structure and effects programs)
+  that sets no heap of its own (PMD, SpotBugs, Error Prone, the structure program)
   gets `-XX:MaxRAMPercentage` of 75% divided by the tool slots, through `JDK_JAVA_OPTIONS`
   (a heap the user already set there is kept), and `-XX:GCTimeRatio=4`, so each JVM collects
   before it grows its heap toward that ceiling. When memory allows fewer slots than there are

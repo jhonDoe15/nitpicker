@@ -104,18 +104,9 @@ export function archunitTool(
     : [];
 }
 
-export function effectsTool(pinned: unknown): ToolEntry[] {
-  const asm = pin(pinned, 'asm');
-  return [
-    {
-      name: 'effects',
-      coordinates: [
-        `org.ow2.asm:asm:${asm}`,
-        `org.ow2.asm:asm-tree:${asm}`,
-        `org.ow2.asm:asm-analysis:${asm}`,
-      ],
-    },
-  ];
+/** ASM for the shared tool JVM, whose `ExitRewriter` rewrites `System.exit` in the tools it hosts. */
+export function hostAsmTool(pinned: unknown): ToolEntry[] {
+  return [{ name: 'asm', coordinates: [`org.ow2.asm:asm:${pin(pinned, 'asm')}`] }];
 }
 
 function extraToolEntry(tool: unknown): [string, ToolDependencies[string]] {

@@ -6,13 +6,15 @@ The `effects` tool reads the compiled main classes of every module, with the mod
 classpath for supertypes, and reports what source patterns cannot see: I/O reached through the
 project's own helpers (#435). It runs on
 Gradle (`nitpickerEffects`) and Maven alike, and in the Kotlin preset on the Kotlin classes too ([Kotlin effects rules](../kotlin-preset/effects-rules.md)).
-The engine (`languages/java/gradle/effects/`, built on ASM, BSD-3-Clause) is compiled with
-`--release 17` by a JDK 17 or newer: the JVM that runs Gradle when it is new enough, else a JDK 17
-toolchain (the same lookup as the Checkstyle launcher); on Maven the project's JDK (`JAVA_HOME` or
-the `java` on the `PATH`) when it is new enough, else a JDK 17 or newer found in the versioned
-`JAVA_HOME_<N>_X64` variables, `~/.m2/toolchains.xml`, SDKMAN or the system JDK directories. When
-there is none, the run does not fail: the engine writes `{ "unavailable": ... }` and nitpicker
-prints an `effects/effects-unavailable` notice saying its rules did not run. Class files the engine cannot read (newer than its ASM release) are counted
+The rules run on the nitpicker engine (`engine/src/java/effects/`), once for the whole build after
+the build tool has compiled it. The engine reads the class files itself and looks up JDK classes in a
+JDK 17 or newer: the JVM that runs Gradle when it is new enough, else a JDK 17 toolchain (the same
+lookup as the Checkstyle launcher); on Maven the project's JDK (`JAVA_HOME` or the `java` on the
+`PATH`) when it is new enough, else a JDK 17 or newer found in the versioned `JAVA_HOME_<N>_X64`
+variables, `~/.m2/toolchains.xml`, SDKMAN or the system JDK directories. When there is no such JDK,
+no engine (no binary for the platform, or `NITPICKER_ENGINE=off`), or the engine fails, the run does
+not fail and nothing falls back: each module's report says `{ "unavailable": ... }` and nitpicker
+prints an `effects/effects-unavailable` notice saying the rules did not run and why. Class files the engine cannot read (newer than it supports) are counted
 in `effects.json` (`skipped` for the module's classes, `unreadableLibraries` for the classpath) and
 named in an `effects/effects-skipped-classes` notice; a module whose classes it could read none of
 fails the run. A method with more than 30,000 instructions or 64 loops is not analyzed (its loops

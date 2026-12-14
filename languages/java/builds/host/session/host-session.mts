@@ -47,7 +47,7 @@ export function compiledHost({
 }: Omit<HostRequest, 'modules' | 'warn'>): {
   classpath: string;
 } {
-  const libraries = textsOf(fieldOf(tools, 'effects')).filter((entry) => existsSync(entry));
+  const libraries = textsOf(fieldOf(tools, 'asm')).filter((entry) => existsSync(entry));
   const classes = program.compile({
     tool: 'The shared tool JVM',
     name: 'tool-host',

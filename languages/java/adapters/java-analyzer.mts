@@ -57,7 +57,6 @@ const ENTRY_FILES = [
 const ARCHUNIT_DIRECTORY = 'languages/java/gradle/archunit';
 const KOTLIN_PSI_DIRECTORY = 'languages/java/gradle/kotlin-psi';
 const DESIGN_DIRECTORY = 'languages/java/gradle/design';
-const EFFECTS_DIRECTORY = 'languages/java/gradle/effects';
 const HOST_DIRECTORY = 'languages/java/gradle/host';
 const RESOURCE_FILES = [
   'languages/java/adapters/gradle-wrapper/gradle-supervisor.mjs',
@@ -137,10 +136,6 @@ function configurationContents(): Map<string, string> {
     recursive: true,
     encoding: 'utf8',
   });
-  const effects = readdirSync(path.join(packageRoot, EFFECTS_DIRECTORY), {
-    recursive: true,
-    encoding: 'utf8',
-  });
   const host = readdirSync(path.join(packageRoot, HOST_DIRECTORY), {
     recursive: true,
     encoding: 'utf8',
@@ -152,7 +147,6 @@ function configurationContents(): Map<string, string> {
       ...javaSources(KOTLIN_PSI_DIRECTORY, kotlinPsi),
       ...javaSources(ARCHUNIT_DIRECTORY, archunit),
       ...javaSources(DESIGN_DIRECTORY, design),
-      ...javaSources(EFFECTS_DIRECTORY, effects),
       ...javaSources(HOST_DIRECTORY, host),
     ],
     packageRoot,

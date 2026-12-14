@@ -18,7 +18,7 @@ function request(modules: number): Parameters<typeof startToolHosts>[0] {
   return {
     work,
     modules,
-    tools: { effects: ['/asm.jar'] },
+    tools: { asm: ['/asm.jar'] },
     pinned: { asm: '9.9' },
     warn: { write: warnings },
     program: { compile, root: '/host', sources: () => [] },

@@ -11,7 +11,7 @@ import {
   javaFormatterFlags,
   javaFormatterSettings,
 } from '../adapters/style/java-style.mts';
-import { archunitTool, effectsTool, formatTool, resolveTools } from './maven-tools.mts';
+import { archunitTool, formatTool, hostAsmTool, resolveTools } from './maven-tools.mts';
 import { buildRunsArchRules } from './spring/arch-rules-gate.mts';
 import { writeSpringRoles } from '../catalog/settings/spring-roles.mts';
 import { writeSpringRuleset } from '../adapters/spring/proxies/proxy-ruleset.mts';
@@ -108,15 +108,7 @@ function readModules(
   return { modules, built, scope, effectivePom };
 }
 
-function analyzeAll({
-  analyzed,
-  policy,
-  kotlin,
-  work,
-  effectsOptions: moduleEffects,
-  effectsDone,
-  ...shared
-}: AnalyzeRequest): unknown[] {
+function analyzeAll({ analyzed, policy, kotlin, work, ...shared }: AnalyzeRequest): unknown[] {
   const indentation: unknown = checkstyleIndentation(policy.conventions);
   const formatterFlags: unknown = javaFormatterFlags(policy.conventions);
   const style = { javaStyle: policy.javaStyle, indentation, formatterFlags };
@@ -137,8 +129,6 @@ function analyzeAll({
         springRoles,
         springRules,
         mutationScope: policy['mutationScope'],
-        effectsOptions: moduleEffects,
-        effectsOnEngine: effectsDone.has(module.basedir),
       }),
     )
     .filter((failure) => failure !== undefined);
@@ -158,7 +148,7 @@ function extraTools({ modules, analyzed, policy, pinned, kotlin }: ToolsRequest)
     ...listOf(
       callUntyped(archunitTool, pinned, { runsRules: buildRunsArchRules(policy, analyzed) }),
     ),
-    ...listOf(callUntyped(effectsTool, pinned)),
+    ...listOf(callUntyped(hostAsmTool, pinned)),
   ];
 }
 
@@ -260,9 +250,9 @@ function presetInWork(
   const engine = { ...run, ...prepared, environment, effectsOptions: effectsOptions(projectRoot) };
   let testsFailures: unknown[];
   try {
+    mavenEffectsOnEngine(engine);
     testsFailures = analyzeAll({
       ...engine,
-      effectsDone: mavenEffectsOnEngine({ ...engine, log: options.warn }),
       testsSkipped: timedOut.length > 0,
       pitDeadline,
       configs,

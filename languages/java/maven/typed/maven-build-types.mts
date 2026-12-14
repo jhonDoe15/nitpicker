@@ -27,8 +27,6 @@ export type AnalyzeRequest = MavenRun & {
   readonly since: number;
   readonly project: unknown;
   readonly testsSkipped: boolean;
-  readonly effectsOptions: unknown;
-  readonly effectsDone: ReadonlySet<string>;
   readonly environment: JavaEnvironment;
 };
 export type ToolsRequest = {

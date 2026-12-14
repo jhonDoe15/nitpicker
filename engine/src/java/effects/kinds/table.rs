@@ -1,6 +1,6 @@
 //! `kinds/KindTable.java`: which owner types and method names are database, remote or message I/O. The rows are
-//! data (`kinds.json`, written by `parity/effects/KindRows.java` from the Java table) and keep the table's order:
-//! the first row that matches wins.
+//! data (`kinds.json`, first written from the Java table, which left with the Java pass in #3160; edit the file
+//! itself now) and keep the table's order: the first row that matches wins.
 use fancy_regex::Regex;
 use serde::Deserialize;
 use std::sync::OnceLock;

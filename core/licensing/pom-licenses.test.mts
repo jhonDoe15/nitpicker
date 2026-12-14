@@ -136,6 +136,7 @@ describe('the tool jars to read', () => {
     expect(names).toEqual([
       'format',
       'format-palantir',
+      'asm',
       'archunit',
       'asm-analysis',
       'kotlin-compiler-embeddable',

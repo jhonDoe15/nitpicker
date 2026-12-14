@@ -47,7 +47,6 @@ describe('hostedTool', () => {
       'de.thetaphi.forbiddenapis.cli.CliMain',
       'io.gitlab.arturbosch.detekt.cli.Main',
       'net.sourceforge.pmd.cli.PmdCli',
-      'nitpicker.effects.Effects',
       'nitpicker.kotlinpsi.KotlinPsi',
     ]);
   });
@@ -73,7 +72,7 @@ describe('hostCap', () => {
   const GIB = 1024 ** 3;
 
   it('keeps the idle memory of the hosts within a share of the machine', () => {
-    expect(hostCap(16 * GIB)).toBe(14);
+    expect(hostCap(16 * GIB)).toBe(13);
     expect(hostCap(8 * GIB)).toBe(8);
   });
 

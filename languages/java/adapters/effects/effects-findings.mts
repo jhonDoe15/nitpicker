@@ -80,8 +80,8 @@ function skippedNotice({ skipped, unreadableLibraries }: EffectsReport): Finding
     [
       `The effects engine could not read ${String(skipped)} class files of this module and`,
       `${String(unreadableLibraries)} library classes, so its rules did not check that code; class files`,
-      "newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise",
-      'the pinned ASM version.',
+      'of a newer Java release than the engine reads are the usual cause: compile for an older release, or',
+      'upgrade nitpicker.',
     ].join(' '),
   );
 }
@@ -128,7 +128,7 @@ function noticesOf(report: EffectsReport): Finding[] {
 function requireReadableClasses({ classes, skipped }: EffectsReport): void {
   if (classes === 0 && skipped > 0) {
     throw new Error(
-      `The effects engine could not read any of the ${String(skipped)} class files of the module, so it checked nothing; class files newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise the pinned ASM version`,
+      `The effects engine could not read any of the ${String(skipped)} class files of the module, so it checked nothing; class files of a newer Java release than the engine reads are the usual cause: compile for an older release, or upgrade nitpicker`,
     );
   }
 }

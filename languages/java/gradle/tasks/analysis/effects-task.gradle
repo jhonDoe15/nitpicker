@@ -1,6 +1,4 @@
 def reportDir = project.ext.nitpickerReportDir
-def pinned = project.ext.nitpickerPinned
-def effectsDirectory = new File(buildscript.sourceFile.parentFile, '../../effects').canonicalFile
 def moduleDir = rootDir.toPath().relativize(projectDir.toPath()).toString().replace(File.separator, '/') ?: '.'
 def effectsOptions = { ->
     (gradle.startParameter.projectProperties['nitpicker.effects.options'] ?: '').toString().split(',')*.trim()
@@ -9,35 +7,14 @@ def effectsOptions = { ->
         .collect { it.contains('@') ? it.substring(0, it.lastIndexOf('@')) : it }
 }
 
-configurations {
-    nitpickerEffects { canBeConsumed = false }
-}
-dependencies {
-    nitpickerEffects "org.ow2.asm:asm:${pinned.asm}"
-    nitpickerEffects "org.ow2.asm:asm-tree:${pinned.asm}"
-    nitpickerEffects "org.ow2.asm:asm-analysis:${pinned.asm}"
-}
-configurations.nitpickerEffects.incoming.beforeResolve {
-    configurations.nitpickerEffects.resolutionStrategy.eachDependency { details ->
-        if (details.requested.group == 'org.ow2.asm') {
-            details.useVersion(pinned.asm)
-        }
-    }
-}
-
-def engineRequested = { ->
-    gradle.startParameter.projectProperties['nitpicker.effects.engine'] == 'true'
-}
-
 def toolchains = project.extensions.getByType(JavaToolchainService)
+// The JDK whose classes the engine reads where a module's class path lacks them.
 def engineJdk = { ->
     if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
-        return [home: new File(System.getProperty('java.home')),
-                id: "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}"]
+        return new File(System.getProperty('java.home'))
     }
     try {
-        def metadata = toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }.get().metadata
-        return [home: metadata.installationPath.asFile, id: "${metadata.vendor}|${metadata.jvmVersion}"]
+        return toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }.get().metadata.installationPath.asFile
     } catch (Exception unavailable) {
         return null
     }
@@ -46,12 +23,9 @@ def engineJdk = { ->
 tasks.register('nitpickerEffects') {
     group = 'nitpicker'
     dependsOn tasks.named('classes')
-    inputs.files(fileTree(effectsDirectory) { include '**/*.java' }).withPropertyName('engine')
     inputs.files(sourceSets.main.output.classesDirs, sourceSets.main.compileClasspath).withPropertyName('classes')
     inputs.files(sourceSets.main.resources).withPropertyName('resources')
-    inputs.files(configurations.nitpickerEffects).withPropertyName('asm')
     inputs.property('options', providers.provider { effectsOptions().join(',') })
-    inputs.property('engine', providers.provider { engineRequested() })
     inputs.property('jdk', "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}")
     outputs.file(reportDir.map { it.file('effects.json') }).withPropertyName('report')
     outputs.file(reportDir.map { it.file('effects-engine.json') }).withPropertyName('engineRequest')
@@ -75,14 +49,12 @@ tasks.register('nitpickerEffects') {
         new File(directory, 'effects-engine.json').delete()
         def jdk = engineJdk()
         if (jdk == null) {
-            output.text = groovy.json.JsonOutput.toJson([unavailable: "The effects engine needs JDK 17 or newer, " +
-                "but Gradle runs on Java ${JavaVersion.current()} and no JDK 17 toolchain was found, so its rules " +
-                "did not run; run Gradle with JDK 17 or newer (JAVA_HOME or org.gradle.java.home) or install a " +
-                "JDK 17 toolchain"]) + '\n'
+            output.text = groovy.json.JsonOutput.toJson([unavailable: "The effects rules did not run: " +
+                "the engine reads the JDK's classes from JDK 17 or newer, but Gradle runs on Java " +
+                "${JavaVersion.current()} and no JDK 17 toolchain was found; run Gradle with JDK 17 or newer " +
+                "(JAVA_HOME or org.gradle.java.home) or install a JDK 17 toolchain"]) + '\n'
             return
         }
-        def libraries = configurations.nitpickerEffects.files.findAll { it.exists() }.sort { it.name }
-        def bin = { String name -> new File(jdk.home, "bin/${name}").absolutePath }
         def mainClasses = sourceSets.main.output.classesDirs.files.findAll { it.exists() }
         def ownBuild = buildDir.absolutePath + File.separator
         def inBuild = { File entry ->
@@ -98,64 +70,14 @@ tasks.register('nitpickerEffects') {
             compileFiles.findAll(inBuild).collect { "dependency ${it.absolutePath}" } +
             effectsOptions().collect { "option ${it}" })
             .collect { it + '\n' }.join('')
-        def engineReadsJdk = new File(jdk.home, 'jmods').isDirectory() || new File(jdk.home, 'lib/modules').isFile()
-        if (engineRequested() && engineReadsJdk) {
-            def deferred = new File(directory, 'effects-engine-input.txt')
-            deferred.text = inputText
-            new File(directory, 'effects-engine.json').text = groovy.json.JsonOutput.toJson([
-                input    : deferred.absolutePath,
-                output   : output.absolutePath,
-                java     : bin('java'),
-                javaHome : jdk.home.absolutePath,
-                libraries: libraries*.absolutePath,
-                asm      : pinned.asm,
-                cwd      : projectDir.absolutePath,
-            ]) + '\n'
-            return
-        }
-        def sources = fileTree(effectsDirectory) { include '**/*.java' }.files.sort { it.absolutePath }
-        def digest = java.security.MessageDigest.getInstance('SHA-256')
-        sources.each { digest.update((effectsDirectory.toPath().relativize(it.toPath()).toString() + '\u0000').bytes) }
-        sources.each { digest.update(it.bytes) }
-        digest.update("${pinned.asm}|${jdk.id}|17".bytes)
-        def cacheRoot = new File(gradle.gradleUserHomeDir, 'caches/nitpicker/effects')
-        def classes = new File(cacheRoot, digest.digest().encodeHex().toString())
-        def run = { List<String> command ->
-            def process = new ProcessBuilder(command).directory(projectDir).redirectErrorStream(true).start()
-            def log = process.inputStream.getText('UTF-8')
-            if (process.waitFor() != 0) {
-                throw new GradleException("The effects engine failed: ${log.trim()}")
-            }
-        }
-        def classpath = libraries*.absolutePath.join(File.pathSeparator)
-        if (!classes.isDirectory()) {
-            def staging = new File(cacheRoot, "${classes.name}.${UUID.randomUUID()}")
-            staging.mkdirs()
-            run([bin('javac'), '-proc:none', '-nowarn', '--release', '17', '-d', staging.absolutePath,
-                 '-cp', classpath] + sources*.absolutePath)
-            try {
-                java.nio.file.Files.move(staging.toPath(), classes.toPath(),
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-            } catch (java.nio.file.FileSystemException raced) {
-                staging.deleteDir()
-                if (!classes.isDirectory()) {
-                    throw raced
-                }
-            }
-        }
-        def input = new File(temporaryDir, 'effects-input.txt')
-        input.text = inputText
-        def result = project.ext.nitpickerToolHost.java(project, [
-            java     : bin('java'),
-            jvmArgs  : [],
-            classpath: [classes.absolutePath] + libraries*.absolutePath,
-            mainClass: 'nitpicker.effects.Effects',
-            args     : [output.absolutePath, input.absolutePath],
-            cwd      : projectDir.absolutePath,
-        ])
-        if (result.status != 0) {
-            throw new GradleException("The effects engine failed: ${(result.stdout + result.stderr).trim()}")
-        }
+        // The engine runs once for the whole build after Gradle (builds/effects/gradle-effects.mts).
+        def deferred = new File(directory, 'effects-engine-input.txt')
+        deferred.text = inputText
+        new File(directory, 'effects-engine.json').text = groovy.json.JsonOutput.toJson([
+            input   : deferred.absolutePath,
+            output  : output.absolutePath,
+            javaHome: jdk.absolutePath,
+        ]) + '\n'
     }
 }
 tasks.named('nitpickerJava') { dependsOn 'nitpickerEffects' }
