@@ -2616,6 +2616,11 @@ also knows what Lombok writes that the lock and map-iterator patterns need (#240
   (`lombok.accessors.fluent`, `prefix`, `capitalization`, `lombok.getter.noIsPrefix`) runs SpotBugs alone.
 - `val` and `var` from Lombok take the type of their value, like Java's `var`.
 
+With `--classes`, a source class that has a class file takes the getters, setters, `equals` and `hashCode` from it
+instead (`src/java/types/compiled_members.rs`): what the class file does not hold goes, so `lombok.config` and the
+Lombok version count as javac saw them; a private accessor, which the type index does not read from class files,
+stays as re-derived.
+
 With `--lombok --classes <class directories>` (real runs pass the build's class directories of the module), the
 engine reads the class files javac wrote for the sources (`src/java/types/compiled.rs`) and takes from them what
 Lombok wrote, the way SpotBugs sees it (#2536, fixtures `lombok_compiled_*`, their class files in
