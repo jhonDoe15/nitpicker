@@ -35,7 +35,7 @@ import type {
 import { appendAll, largest } from '../../../../shared/lists/lists.mts';
 import { blockingParseDiagnostics } from '../syntax/diagnostics/legacy-scripts.mts';
 import { engineMetrics } from './engine/engine-metrics.mts';
-import type { Environment } from './engine/engine-files.mts';
+import type { Environment } from '../../../../shared/engine/engine-files.mts';
 
 const ts = typescriptApi();
 

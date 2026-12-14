@@ -26,10 +26,13 @@ pub struct TreeNode {
     pub binding: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Set by the Java trees on a name or member that a `volatile` field can change between reads.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unstable: Option<bool>,
 }
 
-const SNIPPET_LENGTH: usize = 60;
-const SNIPPET_KINDS: &[&str] = &["call", "new", "member", "index", "binary", "unary", "update", "assign", "conditional", "lambda", "expression"];
+pub const SNIPPET_LENGTH: usize = 60;
+pub const SNIPPET_KINDS: &[&str] = &["call", "new", "member", "index", "binary", "unary", "update", "assign", "conditional", "lambda", "expression"];
 
 pub fn flat(text: &str) -> String {
     let mut out = String::with_capacity(text.len());

@@ -111,10 +111,13 @@ object`. Instance methods are left to the duplicates check, as class methods are
   every arm of a complete `if` chain or `when` starts or ends with, when moving them before or after
   it keeps behaviour (pure conditions over locals that the moved statements do not write; a tail
   that reads no local declared earlier in the arm).
-- **`near-duplicate`.** `adapters/near-duplicates/jvm-trees.mts` parses the same `.java` and
-  `.kt` files with tree-sitter (`web-tree-sitter` and the vendored `tree-sitter-java` and
-  `tree-sitter-kotlin` grammars, in a child process) into one tree per method, constructor,
-  accessor and field lambda, and the shared engine (`shared/near-duplicates/`) proves which pairs are copies,
+- **`near-duplicate`.** The engine's `java-reuse` command reads the `.java` files with
+  tree-sitter-java into one tree per method, constructor, accessor and field lambda;
+  `adapters/near-duplicates/jvm-trees.mts` does the same for `.kt` files, for `.java` files the
+  engine hands back, and for every file when the engine is off or fails, with tree-sitter
+  (`web-tree-sitter` and the vendored `tree-sitter-java` and `tree-sitter-kotlin` grammars, in a
+  child process; the `--fix` modes always use it). The shared engine (`shared/near-duplicates/`)
+  proves which pairs of those trees are copies,
   also when one copy is a loop and the other its stream call, one calls a `private`, `static` or
   `final` helper of the same file that the other spells out, or a solver proves their guards and
   locals equal (reordered guards; arithmetic is an opaque value, since `int` and `long` overflow). Each pair is reported

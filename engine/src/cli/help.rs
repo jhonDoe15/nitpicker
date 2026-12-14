@@ -90,6 +90,8 @@ nitpicker-engine typescript-typed --compiler <tsc> --project <tsconfig.json> --c
 nitpicker-engine cpd <folder>... --report <file> [--tokens <n>]"),
     public("java-structure", "Java structure facts", "\
 nitpicker-engine java-structure --structure <out> --classes <out> --project <folder> <folder>..."),
+    public("java-reuse", "near-duplicate units per listed Java file, as JSON lines", "\
+nitpicker-engine java-reuse --files <list> [--out <file>]"),
     public("effects", "what Java methods do, from class files", "\
 nitpicker-engine effects <request.json> | effects --input <input.txt> --output <effects.json> [--dump <file>]"),
     public("spring-arch", "Spring architecture rules on class files", "\
