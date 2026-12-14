@@ -36,7 +36,6 @@ export const HOSTED_TOOLS: Readonly<Record<string, HostedTool>> = {
   CpdReport: PLAIN_TOOL,
   GeneratedClasses: PLAIN_TOOL,
   StructureMetrics: RESOLVING_TOOL,
-  'nitpicker.effects.Effects': PLAIN_TOOL,
   'io.gitlab.arturbosch.detekt.cli.Main': PLAIN_TOOL,
   'nitpicker.kotlinpsi.KotlinPsi': RESOLVING_TOOL,
 };

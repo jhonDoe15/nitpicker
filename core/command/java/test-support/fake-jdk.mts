@@ -92,18 +92,6 @@ const HANDLERS: Readonly<Record<string, (context: ToolContext) => void>> = {
   },
   'com.google.googlejavaformat.java.Main'() {},
   'de.thetaphi.forbiddenapis.cli.CliMain'() {},
-  'nitpicker.effects.Effects'({ after }) {
-    put(
-      after('nitpicker.effects.Effects'),
-      JSON.stringify({
-        classes: 0,
-        skipped: 0,
-        unreadableLibraries: 0,
-        covered: [],
-        violations: [],
-      }),
-    );
-  },
   'nitpicker.designfacts.DesignFacts'({ after }) {
     put(
       after('nitpicker.designfacts.DesignFacts'),

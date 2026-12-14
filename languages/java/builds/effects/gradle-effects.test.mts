@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import type { AsmPassRun } from './asm-pass.mts';
 import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-effects-');
@@ -18,11 +17,7 @@ function deferredModule(root: string, name: string, javaHome: string): string {
     JSON.stringify({
       input,
       output: path.join(reportRoot, 'effects.json'),
-      java: `${javaHome}/bin/java`,
       javaHome,
-      libraries: ['/asm.jar'],
-      asm: '9.9',
-      cwd: path.join(root, name),
     }),
   );
   return reportRoot;
@@ -71,13 +66,8 @@ describe('finishGradleEffects', () => {
   it('runs the deferred modules in one engine run per JDK and cleans up the requests', () => {
     const { root, roots, environment } = setup();
     const started: Started[] = [];
-    const passes: AsmPassRun[] = [];
 
-    finishGradleEffects(roots, {
-      environment,
-      run: engine(started),
-      asmPass: (run) => passes.push(run),
-    });
+    finishGradleEffects(roots, { environment, run: engine(started) });
 
     expect(started).toEqual([
       {
@@ -86,7 +76,6 @@ describe('finishGradleEffects', () => {
       },
       { modules: [path.join(root, 'reports', 'c', 'effects.json')], jdk: path.join(root, 'old') },
     ]);
-    expect(passes).toEqual([]);
     expect(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8')).toBe(
       '{"engine":true}\n',
     );
@@ -100,64 +89,41 @@ describe('finishGradleEffects', () => {
     ).toEqual([]);
   });
 
-  it('runs the ASM pass for each module of a failed engine run, as the Gradle task would', () => {
-    const { root, roots, environment } = setup();
-    const passes: AsmPassRun[] = [];
-    const lines: string[] = [];
-    const log = { write: (text: string) => lines.push(text) };
+  it('reports every module of a failed engine run as not run, with the reason', () => {
+    const { roots, environment } = setup();
 
-    finishGradleEffects(roots.slice(0, 2), {
-      environment,
-      log,
-      run: engine([], 2),
-      asmPass: (run) => {
-        passes.push(run);
-        writeFileSync(run.output, '{"asm":true}\n');
-      },
-    });
+    finishGradleEffects(roots.slice(0, 2), { environment, run: engine([], 2) });
 
     expect(
-      passes.map(({ lines, output, java, libraries, asm, cwd }) => ({
-        lines,
-        output,
-        java,
-        libraries,
-        asm,
-        cwd,
-      })),
-    ).toEqual(
-      ['a', 'b'].map((name) => ({
-        lines: [`main ${root}/${name}/classes`, 'classpath /lib.jar'],
-        output: path.join(root, 'reports', name, 'effects.json'),
-        java: `${root}/jdk/bin/java`,
-        libraries: ['/asm.jar'],
-        asm: '9.9',
-        cwd: path.join(root, name),
-      })),
-    );
-    expect(lines).toEqual([
-      'nitpicker: the engine did not run the effects rules, the ASM pass runs them: failed\n',
+      roots
+        .slice(0, 2)
+        .map((reportRoot) =>
+          fieldOf(
+            parseJson(readFileSync(path.join(reportRoot, 'effects.json'), 'utf8')),
+            'unavailable',
+          ),
+        ),
+    ).toEqual([
+      'The effects rules did not run: the engine failed: failed',
+      'The effects rules did not run: the engine failed: failed',
     ]);
-    expect(readFileSync(path.join(roots[1] ?? '', 'effects.json'), 'utf8')).toBe('{"asm":true}\n');
   });
 
-  it('runs the ASM pass when the engine is off, and reports an ASM failure as unavailable rules', () => {
+  it('reports the rules as not run when the engine is off, with no Java fallback', () => {
     const { roots } = setup();
     const started: Started[] = [];
 
     finishGradleEffects(roots.slice(0, 1), {
       environment: { NITPICKER_ENGINE: 'off' },
       run: engine(started),
-      asmPass: () => {
-        throw new Error('The effects engine failed with exit code 1: out of memory');
-      },
     });
 
     expect(started).toEqual([]);
     expect(parseJson(readFileSync(path.join(roots[0] ?? '', 'effects.json'), 'utf8'))).toEqual({
       unavailable:
-        'The effects engine failed with exit code 1: out of memory; its rules did not run',
+        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
     });
+    expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
   });
 
   it('reports a module whose engine request cannot be read as unavailable and goes on', () => {
@@ -176,7 +142,9 @@ describe('finishGradleEffects', () => {
           'unavailable',
         ),
       ),
-    ).toBe(`ENOENT: no such file or directory, open '${missing}'; its rules did not run`);
+    ).toBe(
+      `The effects rules did not run: its Gradle request could not be read: ENOENT: no such file or directory, open '${missing}'`,
+    );
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
   });
 });

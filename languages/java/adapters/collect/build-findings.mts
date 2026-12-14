@@ -121,7 +121,6 @@ function runJavaPreset(
         testsFailedModules,
         testsSkipped,
         budget,
-        environment,
       });
       const checkTests = testsFailedModules.length === 0 && !testsSkipped;
       const run = { gradle, budget, reportBase, policy, spawn, environment, failedTools };
@@ -159,7 +158,7 @@ function finishEffects(
 ): void {
   finishGradleEffects(
     modules.map((module) => module.reportRoot),
-    { environment: options.environment ?? {}, log: options.warn },
+    { environment: options.environment ?? {} },
   );
 }
 

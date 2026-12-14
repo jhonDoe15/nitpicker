@@ -14,6 +14,8 @@ import type { JavaFinding } from '../../typed/java-values.mts';
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+// The e2e jobs carry no engine binary; the rules are then only checked to report themselves as not run.
+const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 
 function runIn(work: string, environment: Readonly<Record<string, string | undefined>>) {
@@ -34,7 +36,7 @@ function reportIn(work: string): unknown {
   return parseJson(readFileSync(path.join(work, 'reports', 'root', 'effects.json'), 'utf8'));
 }
 
-describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
+describe.skipIf(!enabled)('the effects rules on a Gradle Java project', () => {
   let work: string;
   let off: string;
   let findings: readonly JavaFinding[];
@@ -55,7 +57,7 @@ describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
     rmSync(off, { recursive: true, force: true });
   });
 
-  it.skipIf(findEngine(process.env) === undefined)(
+  it.skipIf(!engineOn)(
     'runs the rules on the engine once for the build and leaves no engine request behind',
     () => {
       expect(warnings.filter((text) => text.includes('effects'))).toEqual([]);
@@ -63,27 +65,37 @@ describe.skipIf(!enabled)('the effects engine on a Gradle Java project', () => {
     },
   );
 
-  it('writes the same report with the engine off, where the ASM pass runs in the Gradle task', () => {
-    expect(reportIn(off)).toEqual(reportIn(work));
+  it('reports the rules as not run, in one notice and with no Java fallback, with the engine off', () => {
+    expect(reportIn(off)).toEqual({
+      unavailable:
+        'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
+    });
+    expect(existsSync(path.join(off, 'reports', 'root', 'effects-engine.json'))).toBe(false);
   });
 
-  it('reports helper calls per item and accumulator copies, and leaves the allowed forms alone', () => {
-    const report = reportIn(work);
+  it.skipIf(!engineOn)(
+    'reports helper calls per item and accumulator copies, and leaves the allowed forms alone',
+    () => {
+      const report = reportIn(work);
 
-    expect(effectsSummary({ violations: listOf(fieldOf(report, 'violations')) })).toEqual(
-      JAVA_EFFECTS,
-    );
-  });
+      expect(effectsSummary({ violations: listOf(fieldOf(report, 'violations')) })).toEqual(
+        JAVA_EFFECTS,
+      );
+    },
+  );
 
-  it('keeps one finding per line where PMD reports the direct call, and names the exception route', () => {
-    const { loops, allowed } = JAVA_LOOP_LINES;
-    const effects = findings.filter((finding) => finding.tool === 'effects');
+  it.skipIf(!engineOn)(
+    'keeps one finding per line where PMD reports the direct call, and names the exception route',
+    () => {
+      const { loops, allowed } = JAVA_LOOP_LINES;
+      const effects = findings.filter((finding) => finding.tool === 'effects');
 
-    expect(loopLines(findings, 'pmd', loops)).toEqual(JAVA_LOOP_LINES.pmd);
-    expect(loopLines(findings, 'effects', loops)).toEqual(JAVA_LOOP_LINES.effects);
-    expect(loopLines(findings, 'pmd', allowed)).toEqual([]);
-    expect(
-      effects.every((finding) => textOf(finding.message).includes(`"effects/${finding.rule}"`)),
-    ).toBe(true);
-  });
+      expect(loopLines(findings, 'pmd', loops)).toEqual(JAVA_LOOP_LINES.pmd);
+      expect(loopLines(findings, 'effects', loops)).toEqual(JAVA_LOOP_LINES.effects);
+      expect(loopLines(findings, 'pmd', allowed)).toEqual([]);
+      expect(
+        effects.every((finding) => textOf(finding.message).includes(`"effects/${finding.rule}"`)),
+      ).toBe(true);
+    },
+  );
 });
