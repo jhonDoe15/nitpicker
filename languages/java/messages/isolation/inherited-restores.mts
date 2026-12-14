@@ -6,6 +6,8 @@ import {
   pathInside,
   readJavaSource,
 } from '../../adapters/review-rules/java-sources.mts';
+import { escapeRegExp } from '../../adapters/typed/regex-escape.mts';
+import { dropClearedPmdFindings } from './cleared-findings.mts';
 
 type RestoreFinding = {
   readonly tool: string;
@@ -17,6 +19,7 @@ type Change = { readonly type: string; readonly member: string };
 type Source = { readonly file: string; readonly text: string };
 type Body = { readonly body: string; readonly source: Source };
 type Locate = (fqcn: string) => string | undefined;
+type Restored = { readonly restored: boolean } | { readonly kind: 'unreadable' };
 
 const GLOBAL_STATE_RULE = 'GlobalStateLeakInTest';
 
@@ -24,9 +27,11 @@ const MAX_ANCESTORS = 5;
 const HELPER_DEPTH = 2;
 const CALL = /\b([A-Z]\w*)\s*\.\s*([a-z]\w*)\s*\(/u;
 const FIELD_WRITE = /\b([A-Z]\w*)\s*\.\s*(\w+)\s*=[^=]/u;
-const EXTENDS = /\bclass\s+[A-Z]\w*\s*(?:<[^{]*?>)?\s*extends\s+([\w.]+)/u;
-const AFTER_HOOK =
-  /@(?:AfterEach|AfterAll|After|AfterClass|AfterMethod)\b(?:\([^)]{0,200}\))?[^;{]{0,300}?\b(\w+)\s*\([^)]{0,300}\)[^{;]{0,200}\{/gu;
+const EXTENDS = /\bclass\s+[A-Z]\w*\s*(?:<[^{]*?>\s*)?extends\s+([\w.]+)/u;
+const AFTER_ANNOTATION =
+  /@(?:AfterEach|AfterAll|After|AfterClass|AfterMethod)\b(?:\([^)]{0,200}\))?/u;
+const HOOK_DECLARATION = /[^;{]{0,300}?\b(\w+)\s*\([^)]{0,300}\)[^{;]{0,200}\{/u;
+const AFTER_HOOK = new RegExp(AFTER_ANNOTATION.source + HOOK_DECLARATION.source, 'gu');
 const NAMED_HOOK =
   /\bvoid\s+(tearDown|afterEach|afterAll|afterTestExecution|cleanUp|cleanup)\s*\([^)]*\)[^{;]*\{/gu;
 const PLAIN_CALL = /(?<![.\w])([a-z]\w*)\s*\(/gu;
@@ -36,28 +41,28 @@ const SYSTEM_PROPERTY = new Set(['setProperty', 'clearProperty', 'setProperties'
 
 function changeAt(text: string, line: number): Change | undefined {
   const written = text.split('\n')[line - 1] ?? '';
-  const call = CALL.exec(written);
-  if (call !== null) {
-    return { type: call[1] ?? '', member: call[2] ?? '' };
-  }
-  const field = FIELD_WRITE.exec(written);
-  return field === null ? undefined : { type: field[1] ?? '', member: field[2] ?? '' };
+  const [, type, member] = CALL.exec(written) ?? FIELD_WRITE.exec(written) ?? [];
+  return type === undefined || member === undefined ? undefined : { type, member };
 }
 
 function bodyFrom(text: string, open: number): string {
   let depth = 0;
-  for (let at = open; at < text.length; at += 1) {
-    depth += text[at] === '{' ? 1 : 0;
-    depth -= text[at] === '}' ? 1 : 0;
+  let end = open;
+  for (const character of text.slice(open)) {
+    depth += character === '{' ? 1 : 0;
+    depth -= character === '}' ? 1 : 0;
+    end += character.length;
     if (depth === 0) {
-      return text.slice(open, at + 1);
+      return text.slice(open, end);
     }
   }
   return text.slice(open);
 }
 
 function methodBody(text: string, name: string): string | undefined {
-  const declared = new RegExp(String.raw`\b${name}\s*\([^)]*\)[^{;()]*\{`, 'u').exec(text);
+  const declared = new RegExp(String.raw`\b${escapeRegExp(name)}\s*\([^)]*\)[^{;()]*\{`, 'u').exec(
+    text,
+  );
   return declared === null ? undefined : bodyFrom(text, declared.index + declared[0].length - 1);
 }
 
@@ -69,45 +74,54 @@ function hookBodies(source: Source): Body[] {
   }));
 }
 
-function withHelpers(bodies: readonly Body[], chain: readonly Source[]): Body[] {
-  const seen = new Set<string>();
-  let level = [...bodies];
-  const all = [...bodies];
-  for (let depth = 0; depth < HELPER_DEPTH; depth += 1) {
-    const names = level.flatMap(({ body }) =>
-      [...body.matchAll(PLAIN_CALL)].map((match) => match[1] ?? ''),
-    );
-    level = [...new Set(names)]
-      .filter((name) => !seen.has(name))
-      .flatMap((name) => {
-        seen.add(name);
-        return chain.flatMap((source) => {
-          const body = methodBody(source.text, name);
-          return body === undefined ? [] : [{ body, source }];
-        });
+function calledHelpers(
+  bodies: readonly Body[],
+  chain: readonly Source[],
+  seen: Set<string>,
+): Body[] {
+  const names = bodies.flatMap(({ body }) =>
+    [...body.matchAll(PLAIN_CALL)].map(([, name = '']) => name),
+  );
+  return [...new Set(names)]
+    .filter((name) => !seen.has(name))
+    .flatMap((name) => {
+      seen.add(name);
+      return chain.flatMap((source) => {
+        const body = methodBody(source.text, name);
+        return body === undefined ? [] : [{ body, source }];
       });
-    all.push(...level);
+    });
+}
+
+function withHelpers(hooks: readonly Body[], chain: readonly Source[]): Body[] {
+  const seen = new Set<string>();
+  const levels: Body[][] = [[...hooks]];
+  for (const level of levels) {
+    if (levels.length <= HELPER_DEPTH) {
+      levels.push(calledHelpers(level, chain, seen));
+    }
   }
-  return all;
+  return levels.flat();
 }
 
 function setsAgain(body: string, { type, member }: Change): boolean {
   const members =
     type === 'System' && SYSTEM_PROPERTY.has(member) ? [...SYSTEM_PROPERTY] : [member];
+  const owner = escapeRegExp(type);
   const same = members.some((name) =>
-    new RegExp(String.raw`\b${type}\s*\.\s*${name}\s*(?:\(|=[^=])`, 'u').test(body),
+    new RegExp(String.raw`\b${owner}\s*\.\s*${escapeRegExp(name)}\s*(?:\(|=[^=])`, 'u').test(body),
   );
   const reset =
     type !== 'System' &&
-    new RegExp(String.raw`\b${type}\s*\.\s*(?:reset|restore|clear)\w*\s*\(`, 'u').test(body);
+    new RegExp(String.raw`\b${owner}\s*\.\s*(?:reset|restore|clear)\w*\s*\(`, 'u').test(body);
   return same || reset;
 }
 
 function calledBodies({ body, source }: Body, locate: Locate): string[] {
-  return [...body.matchAll(STATIC_CALL)].flatMap((match) => {
-    const file = classFile(source, match[1] ?? '', locate);
+  return [...body.matchAll(STATIC_CALL)].flatMap(([, owner = '', method = '']) => {
+    const file = classFile(source, owner, locate);
     const text = file === undefined ? undefined : readJavaSource(file);
-    const called = text === undefined ? undefined : methodBody(text, match[2] ?? '');
+    const called = text === undefined ? undefined : methodBody(text, method);
     return called === undefined ? [] : [called];
   });
 }
@@ -124,7 +138,7 @@ function classFile(source: Source, name: string, locate: Locate): string | undef
   const imports = importsOf(source.text);
   const owners = [
     ...imports.filter((written) => written.endsWith(`.${first}`)),
-    ...[...source.text.matchAll(WILDCARD_IMPORT)].map((match) => `${match[1] ?? ''}.${first}`),
+    ...[...source.text.matchAll(WILDCARD_IMPORT)].map(([, owner = '']) => `${owner}.${first}`),
     [packageOf(source.text), first].filter(Boolean).join('.'),
     first,
   ];
@@ -134,20 +148,22 @@ function classFile(source: Source, name: string, locate: Locate): string | undef
     .find((file) => file !== undefined);
 }
 
+function parentOf(source: Source, locate: Locate): Source | undefined {
+  const parent = EXTENDS.exec(source.text)?.[1];
+  const file = parent === undefined ? undefined : classFile(source, parent, locate);
+  const text = file === undefined ? undefined : readJavaSource(file);
+  return file === undefined || text === undefined ? undefined : { file, text };
+}
+
 function ancestors(source: Source, locate: Locate): Source[] {
-  const chain: Source[] = [];
-  let current: Source | undefined = source;
-  while (current !== undefined && chain.length < MAX_ANCESTORS) {
-    const parent: string | undefined = EXTENDS.exec(current.text)?.[1];
-    const file: string | undefined =
-      parent === undefined ? undefined : classFile(current, parent, locate);
-    const text: string | undefined = file === undefined ? undefined : readJavaSource(file);
-    current = file === undefined || text === undefined ? undefined : { file, text };
-    if (current !== undefined) {
-      chain.push(current);
+  const chain = [source];
+  for (const current of chain) {
+    const parent = chain.length > MAX_ANCESTORS ? undefined : parentOf(current, locate);
+    if (parent !== undefined) {
+      chain.push(parent);
     }
   }
-  return chain;
+  return chain.slice(1);
 }
 
 function locator(
@@ -162,12 +178,21 @@ function locator(
       .find((candidate) => existsSync(candidate));
 }
 
-function safelyRestored(finding: RestoreFinding, projectRoot: string, locate: Locate): boolean {
+function restoredOrUnreadable(
+  finding: RestoreFinding,
+  projectRoot: string,
+  locate: Locate,
+): Restored {
   try {
-    return restoredInherited(finding, projectRoot, locate);
+    return { restored: restoredInherited(finding, projectRoot, locate) };
   } catch {
-    return false;
+    return { kind: 'unreadable' };
   }
+}
+
+function safelyRestored(finding: RestoreFinding, projectRoot: string, locate: Locate): boolean {
+  const verdict = restoredOrUnreadable(finding, projectRoot, locate);
+  return 'restored' in verdict && verdict.restored;
 }
 
 function restoredInherited(finding: RestoreFinding, projectRoot: string, locate: Locate): boolean {
@@ -186,17 +211,12 @@ export function dropRestoredBySuperclass<Finding extends RestoreFinding>(
   findings: Finding[],
   { projectRoot, roots = [] }: { projectRoot: string | undefined; roots?: readonly string[] },
 ): Finding[] {
-  if (
-    projectRoot === undefined ||
-    !findings.some((finding) => finding.rule === GLOBAL_STATE_RULE)
-  ) {
-    return findings;
-  }
-  const locate = locator(projectRoot, roots);
-  return findings.filter(
-    (finding) =>
-      finding.tool !== 'pmd' ||
-      finding.rule !== GLOBAL_STATE_RULE ||
-      !safelyRestored(finding, projectRoot, locate),
-  );
+  return dropClearedPmdFindings(findings, {
+    rule: GLOBAL_STATE_RULE,
+    projectRoot,
+    clearedIn: (root) => {
+      const locate = locator(root, roots);
+      return (finding) => safelyRestored(finding, root, locate);
+    },
+  });
 }
