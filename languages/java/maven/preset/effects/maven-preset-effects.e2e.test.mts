@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { fieldOf, fieldsOf, listOf, parseJson } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../../adapters/java-diff.mts';
 import { INIT_SCRIPT } from '../../../catalog/java-build.mts';
@@ -16,8 +16,10 @@ import {
 import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 import { finishGradleEffects } from '../../../builds/effects/gradle-effects.mts';
 
-// The rules run only on the engine, which the e2e jobs may not carry.
-const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && findEngine(process.env) !== undefined;
+const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+// The rules run only on the engine, which the e2e jobs may not carry. The cases skip at run time so
+// the suite flag still lists them.
+const engineOn = findEngine(process.env) !== undefined;
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const maven = process.env['NITPICKER_MAVEN'];
 const POM = path.resolve(import.meta.dirname, '../../fixtures/effects');
@@ -41,6 +43,13 @@ function readReport(root: string, directory: string) {
 }
 
 describe.skipIf(!enabled)('the effects engine on Maven builds', () => {
+  beforeEach((context) => {
+    context.skip(
+      !engineOn,
+      'the effects rules run only on the engine, and this job has no engine binary',
+    );
+  });
+
   afterAll(() => {
     for (const root of roots.splice(0)) {
       rmSync(root, { recursive: true, force: true });
