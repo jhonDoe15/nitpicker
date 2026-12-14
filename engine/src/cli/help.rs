@@ -104,6 +104,8 @@ nitpicker-engine java-design-facts --out <file> --project <folder> --files <list
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
     internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
 nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
+nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
