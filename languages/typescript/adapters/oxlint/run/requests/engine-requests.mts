@@ -25,6 +25,8 @@ export type EngineRequests = {
   readonly vitestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly jestRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
   readonly jestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
+  readonly formatjsRulesOnEngine: (groups: readonly PlanGroup[]) => string[];
+  readonly formatjsSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
   readonly isBrowserTestRuleOnEngine: (entry: readonly [string, unknown]) => boolean;
   readonly browserTestSettings: (group: PlanGroup, chosen: ReadonlySet<string>) => string[];
 };
@@ -48,6 +50,8 @@ function isEngineRequests(value: unknown): value is EngineRequests {
     'vitestSettings',
     'jestRulesOnEngine',
     'jestSettings',
+    'formatjsRulesOnEngine',
+    'formatjsSettings',
     'isBrowserTestRuleOnEngine',
     'browserTestSettings',
   ].every((name) => typeof fieldOf(value, name) === 'function');
@@ -167,6 +171,7 @@ export function thirdPartyRulesOnEngine(
     ...jsxA11yRulesOnEngine(groups, requests),
     ...requests.vitestRulesOnEngine(groups),
     ...requests.jestRulesOnEngine(groups),
+    ...requests.formatjsRulesOnEngine(groups),
     ...browserTestRulesOnEngine(groups, requests),
   ];
 }
