@@ -209,6 +209,24 @@ describe('copied constants in JVM tests', () => {
     ]);
   });
 
+  it('skips Kotest container names written with a dash or a keyword before the block', () => {
+    const found = findings({
+      'src/main/kotlin/shop/Config.kt': [
+        'package shop',
+        'const val HOME_REGION = "us-east-2"',
+      ].join('\n'),
+      'src/test/kotlin/shop/ConfigTest.kt': [
+        'package shop',
+        'class ConfigTest : FreeSpec({',
+        '  "us-east-2" - { }',
+        '  "us-east-2" When { region() shouldBe "us-east-2" }',
+        '})',
+      ].join('\n'),
+    });
+
+    expect(linesOf(found)).toEqual(['4 This literal copies HOME_REGION']);
+  });
+
   it('reads Kotlin constants and Kotlin tests, with Kotest names skipped', () => {
     const found = findings({
       'src/main/kotlin/shop/Config.kt': [
