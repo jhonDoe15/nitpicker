@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
-import { createProject, presetModule } from '../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedLines, writeStubEngine } from '../test-support/engine-stub.mts';
+import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
+import {
+  removedAfterAll,
+  reportedLines,
+  writeStubEngine,
+} from '../../test-support/engine-stub.mts';
+import { reactAppProject, replayedOnce } from './engine-replay.mts';
 
 const STUB_MESSAGE = 'reported by the stub engine';
-
-const policy = [
-  `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
-  `import { reactScopeConfigFor } from ${presetModule('eslint-config/react/react-scope.mjs')};`,
-  `import { resolveLayout } from ${presetModule('layout.mjs')};`,
-  'export default [',
-  "  { files: ['**/*.{ts,tsx}'], languageOptions: { parser: tseslint.parser } },",
-  '  ...(await reactScopeConfigFor(resolveLayout())),',
-  '];',
-].join('\n');
 
 const queries = [
   "import { render, screen } from '@testing-library/react';",
@@ -27,12 +21,9 @@ const queries = [
   '});',
 ].join('\n');
 
-const root = createProject('nitpicker-oxlint-engine-', {
-  'policy.mjs': policy,
-  'package.json': JSON.stringify({ name: 'app', dependencies: { react: '19.0.0' } }),
-  'tsconfig.json': JSON.stringify({ compilerOptions: { types: [], lib: ['ES2022'] } }),
-  'test/ui/queries.test.tsx': queries,
-  'test/ui/second.test.tsx': queries,
+const root = reactAppProject('nitpicker-oxlint-engine-', {
+  compilerOptions: { types: [], lib: ['ES2022'] },
+  files: { 'test/ui/queries.test.tsx': queries, 'test/ui/second.test.tsx': queries },
 });
 
 const stub = writeStubEngine(root, [
@@ -53,6 +44,8 @@ function reported(engine: string): Promise<string[]> {
   );
 }
 
+const runs = replayedOnce(reported, { stub, environment: process.env, platform: process.platform });
+
 function placeOf(line: string): string[] {
   return line.split(' | ').slice(0, 5);
 }
@@ -64,8 +57,8 @@ function hintOf(line: string): boolean {
 describe('testing-library rules handed to the engine', () => {
   it.skipIf(process.platform === 'win32')(
     'reports what the engine found, honours disable comments, and leaves unparsed files to the rules',
-    async () => {
-      const lines = await reported(stub);
+    () => {
+      const lines = runs.stubbed;
       const replayed = lines.filter((line) => line.includes(STUB_MESSAGE));
       const own = lines.filter(
         (line) => line.includes('no-test-id-queries') && !replayed.includes(line),
@@ -86,11 +79,8 @@ describe('testing-library rules handed to the engine', () => {
 
   it.skipIf(findEngine(process.env) === undefined)(
     'gets the same report from the engine as from the rules themselves',
-    async () => {
-      const [fromEngine, fromRules] = await Promise.all([
-        reported(String(findEngine(process.env))),
-        reported('off'),
-      ]);
+    () => {
+      const { fromEngine, fromRules } = runs;
 
       expect(fromEngine).toEqual(fromRules);
       expect(fromEngine.filter((line) => line.includes('no-test-id-queries'))).toHaveLength(2);

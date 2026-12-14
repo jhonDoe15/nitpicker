@@ -331,6 +331,18 @@ describe('copied constants in JVM tests', () => {
     ]);
   });
 
+  it('keeps a method body that the source never closes as one scope to the end', () => {
+    const found = findings({
+      'src/test/java/shop/LimitsTest.java': [
+        'package shop;',
+        'class LimitsTest {',
+        '  void cut() { Limits.of(); wait(50);',
+      ].join('\n'),
+    });
+
+    expect(linesOf(found)).toEqual(['3 This literal copies Limits.MAX_ITEMS']);
+  });
+
   it('skips test sources outside the Kotlin preset and excluded files', () => {
     const files = {
       'src/main/kotlin/shop/Config.kt': 'package shop\nconst val PORT = 8080',
