@@ -34,6 +34,7 @@ const UNWRAPPED_RULE_PREFIXES = [
   'mocha/',
   'cypress/',
   'playwright/',
+  'formatjs/',
 ];
 
 function isCoreRule(ruleId: string): boolean {
