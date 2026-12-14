@@ -148,6 +148,28 @@ function valueOwner(node: TSESTree.Node): {
   return { owner: undefined, child };
 }
 
+const ARTWORK_ATTRIBUTES = new Set(['fill', 'stroke', 'stopColor', 'floodColor', 'lightingColor']);
+
+function elementName(opening: TSESTree.JSXOpeningElement): string | undefined {
+  return opening.name.type === AST_NODE_TYPES.JSXIdentifier ? opening.name.name : undefined;
+}
+
+function isArtworkAttribute(attribute: TSESTree.JSXAttribute, name: string | undefined): boolean {
+  const opening = attribute.parent;
+  const tag = opening.type === AST_NODE_TYPES.JSXOpeningElement ? elementName(opening) : undefined;
+  if (tag === undefined || opening.type !== AST_NODE_TYPES.JSXOpeningElement) {
+    return false;
+  }
+  if (name === 'content') {
+    return tag === 'meta';
+  }
+  const inSvg = ancestorsOf(opening.parent).some(
+    (ancestor) =>
+      ancestor.type === AST_NODE_TYPES.JSXElement && elementName(ancestor.openingElement) === 'svg',
+  );
+  return ARTWORK_ATTRIBUTES.has(name ?? '') && /^[a-z]/u.test(tag) && inSvg;
+}
+
 function positionOf(sourceCode: SourceCode, node: TSESTree.Node): Position {
   const { owner, child } = valueOwner(node);
   if (owner?.type === AST_NODE_TYPES.JSXAttribute) {
@@ -156,7 +178,7 @@ function positionOf(sourceCode: SourceCode, node: TSESTree.Node): Position {
       colorPosition: COLOR_PROPERTIES.has(name),
       colorAttribute: COLOR_PROPERTIES.has(name),
       style: STYLE_ATTRIBUTES.has(name),
-      skipped: NON_COLOR_ATTRIBUTES.test(name ?? ''),
+      skipped: NON_COLOR_ATTRIBUTES.test(name ?? '') || isArtworkAttribute(owner, name),
     };
   }
   if (owner?.type === AST_NODE_TYPES.Property) {
