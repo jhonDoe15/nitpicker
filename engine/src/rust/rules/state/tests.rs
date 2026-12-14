@@ -1,6 +1,6 @@
 use super::merge::ReplacingCollectionMerge;
 use super::worklist::ShrinkingWorklistJoin;
-use crate::rust::rules::{lines, messages};
+use crate::rust::rules::{lines, messages, places};
 
 const MERGES: &str = r#"
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -119,4 +119,27 @@ fn fresh(other: HashMap<String, Vec<u32>>) -> HashMap<String, Vec<u32>> {
 fn first_visits_and_first_fills_are_left_alone() {
     assert!(lines(&ShrinkingWorklistJoin, "src/a.rs", VISITS).is_empty());
     assert!(lines(&ReplacingCollectionMerge, "src/a.rs", VISITS).is_empty());
+}
+
+const IN_MACROS: &str = r#"
+fn merge(mut into: HashMap<String, Vec<u32>>, from: HashMap<String, Vec<u32>>) {
+    dbg!(into.extend(from));
+}
+fn flow(graph: &Graph) {
+    while let Some(node) = work.pop() {
+        let out = transfer(node);
+        for next in graph.successors(node) {
+            if state.get(&next) != Some(&out) {
+                trace!("{:?}", state.insert(next, out.clone()));
+                work.push(next);
+            }
+        }
+    }
+}
+"#;
+
+#[test]
+fn findings_inside_macro_arguments_point_at_their_place_in_the_file() {
+    assert_eq!(places(&ReplacingCollectionMerge, IN_MACROS), [(3, 10)]);
+    assert_eq!(places(&ShrinkingWorklistJoin, IN_MACROS), [(10, 32)]);
 }

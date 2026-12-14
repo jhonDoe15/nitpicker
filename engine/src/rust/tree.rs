@@ -1,8 +1,10 @@
-//! The tree custom Rust rules match against: tree-sitter-rust's named nodes without comments and empty statements, kept in document
-//! order with their parents, children and fields. The arguments of a macro called with `(..)` or `[..]` are read
-//! as expressions when they parse as a list of them (`format!("{}", x)`, `vec![0; n]`); other macro arguments stay
-//! tokens, and nothing inside a `macro_rules!` definition is kept.
+//! The tree every Rust rule reads, built-in and custom: tree-sitter-rust's named nodes without comments and empty
+//! statements, kept in document order with their parents, children and fields. The arguments of a macro called with
+//! `(..)` or `[..]` are read as expressions when they parse as a list of them (`format!("{}", x)`, `vec![0; n]`), at
+//! their offsets in the file; other macro arguments stay tokens, and nothing inside a `macro_rules!` definition is kept.
 use crate::engine::source::SourceFile;
+use std::cell::RefCell;
+use std::rc::Rc;
 use tree_sitter::Node as TsNode;
 
 pub const ROOT: u32 = u32::MAX;
@@ -151,4 +153,51 @@ impl RustTree {
         let node = &self.nodes[id as usize];
         text.get(node.start..node.end.max(node.start)).unwrap_or_default()
     }
+
+    /// The tree of a file, built once for every rule that checks it: the runner checks one file at a time on a
+    /// thread, so the built-in rules and the custom ones reuse the tree the first of them built.
+    pub fn shared(file: &SourceFile) -> Rc<RustTree> {
+        LAST.with(|last| {
+            let mut last = last.borrow_mut();
+            if let Some((_, tree)) = last.as_ref().filter(|(text, _)| *text == file.text) {
+                return tree.clone();
+            }
+            let tree = Rc::new(RustTree::of(file));
+            *last = Some((file.text.clone(), tree.clone()));
+            tree
+        })
+    }
+
+    pub fn kind(&self, id: u32) -> &'static str {
+        self.nodes[id as usize].kind
+    }
+
+    pub fn parent(&self, id: u32) -> Option<u32> {
+        let parent = self.nodes[id as usize].parent;
+        (parent != ROOT).then_some(parent)
+    }
+
+    pub fn children(&self, id: u32) -> &[u32] {
+        &self.nodes[id as usize].children
+    }
+
+    /// The first child in the field `name`, as tree-sitter's `child_by_field_name` gives it.
+    pub fn field(&self, id: u32, name: &str) -> Option<u32> {
+        self.children(id).iter().copied().find(|child| self.nodes[*child as usize].field == Some(name))
+    }
+
+    /// The operator or keyword tokens of a node: the `==` of a comparison, the `+=` of a compound assignment.
+    pub fn marks(&self, id: u32) -> &str {
+        &self.nodes[id as usize].marks
+    }
+
+    /// A node and everything below it, in document order.
+    pub fn below(&self, id: u32) -> std::ops::RangeInclusive<u32> {
+        id..=self.last[id as usize]
+    }
+}
+
+thread_local! {
+    /// The text of the file whose tree was built last on this thread, with that tree.
+    static LAST: RefCell<Option<(String, Rc<RustTree>)>> = const { RefCell::new(None) };
 }
