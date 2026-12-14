@@ -1,15 +1,16 @@
 //! The effects analysis of compiled classes: which methods reach database, remote or message I/O, and the rules
-//! built on that. A port of the Java pass in `languages/java/gradle/effects`, file for file, onto the node lists
-//! and frames of `java::bytecode`, so that the two give the same `effects.json` for the same module.
+//! built on that. A port, file for file, of the Java pass that ran on ASM (`languages/java/gradle/effects`, removed
+//! in #3160 once this was the only path) onto the node lists and frames of `java::bytecode`; it gave the same
+//! `effects.json` for the same module.
 //!
 //! `nitpicker-engine effects <request.json>` analyses every module of a build in one process; each class file is
 //! decoded and its frames are computed once, whatever number of modules see it. `effects --input <input.txt>
-//! --output <effects.json> [--dump <file>]` runs one module from an input file of the Java pass.
+//! --output <effects.json> [--dump <file>]` runs one module from an input file (lines `main`, `classpath`, ...).
 //!
 //! A run of one module is the Java pass's: the classes of a dependency are classified with the class path of the
 //! module that is being analysed. In a run of a whole build each class is summarised once, in the view of the
 //! module that compiled it, and the modules that depend on it read that (`build`); `--debug effects-view=consumer`
-//! analyses every module on its own as the Java pass does, for comparing the two. A dependency that no module of
+//! analyses every module on its own as the Java pass did, for comparing the two. A dependency that no module of
 //! the request compiled (a run of some modules of a build, or modules on another JDK, which get a run of their
 //! own) is analysed in the view of the module that uses it, as before.
 //!

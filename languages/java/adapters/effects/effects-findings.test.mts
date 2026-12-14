@@ -42,8 +42,8 @@ const LOOPS_FINE =
 const BATCH_ENDPOINT =
   "Use the service's batch endpoint for all items, or, when it has none, bound the concurrency with";
 
-const ASM_ADVICE =
-  "class files newer than the engine's ASM release are the usual cause: build with a JDK that ASM reads, or raise the pinned ASM version";
+const READ_ADVICE =
+  'class files of a newer Java release than the engine reads are the usual cause: compile for an older release, or upgrade nitpicker';
 
 describe('readEffectsFindings', () => {
   it('turns a violation into a finding with the call path, the allowed form and the exception', () => {
@@ -341,7 +341,7 @@ describe('readEffectsReport', () => {
         path: '.',
         identity: 'effects-skipped-classes',
         classification: 'descriptive',
-        message: `The effects engine could not read 2 class files of this module and 1 library classes, so its rules did not check that code; ${ASM_ADVICE}.`,
+        message: `The effects engine could not read 2 class files of this module and 1 library classes, so its rules did not check that code; ${READ_ADVICE}.`,
       },
     ]);
   });
@@ -385,7 +385,7 @@ describe('readEffectsReport', () => {
 
     expect(() => readEffectsReport(root, { resolvePath })).toThrow(
       new Error(
-        `The effects engine could not read any of the 4 class files of the module, so it checked nothing; ${ASM_ADVICE}`,
+        `The effects engine could not read any of the 4 class files of the module, so it checked nothing; ${READ_ADVICE}`,
       ),
     );
   });

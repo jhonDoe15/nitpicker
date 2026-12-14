@@ -1,8 +1,10 @@
 import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runEngineOnSamples, type EngineReport } from '../test-support/views/effects-views.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 
-const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
+// The samples run on the engine, which the e2e jobs may not carry.
+const enabled = process.env['NITPICKER_JAVA_E2E'] === '1' && findEngine(process.env) !== undefined;
 
 function linesOf(report: EngineReport, rule: string, fileName: string): (number | string)[] {
   return report.violations
@@ -24,7 +26,7 @@ describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
   let run: ReturnType<typeof runEngineOnSamples>;
 
   beforeAll(() => {
-    run = runEngineOnSamples({ maven: process.env['NITPICKER_MAVEN'] });
+    run = runEngineOnSamples();
   }, 120_000);
 
   afterAll(() => {

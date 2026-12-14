@@ -94,7 +94,7 @@ export function prepareGradleHosts({ directory, libraries, java }: Preparation):
   }
   const { classpath } = compiledHost({
     work: directory,
-    tools: { effects: libraries },
+    tools: { asm: libraries },
     pinned: readPinnedTools(),
     program: HOST_PROGRAM,
     java,

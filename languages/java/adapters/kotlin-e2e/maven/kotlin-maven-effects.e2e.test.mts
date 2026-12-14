@@ -12,6 +12,7 @@ import type { Finding } from '../../../../../shared/values/findings.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
 import { effectsSummary } from '../effects/test-support/kotlin-effects-views.mts';
 import { loadLanguages } from '../../../../../core/languages/language-table.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
 
 await loadLanguages(['java']);
 
@@ -41,47 +42,53 @@ const KOTLIN_FILES = [
   'api/AccountController.kt',
 ];
 
-describe.skipIf(!kotlinE2eEnabled)('the effects engine on a Kotlin Maven project', () => {
-  let root: string;
-  let findings: Finding[];
+// The rules run only on the engine, which the e2e jobs may not carry.
+const engineOn = findEngine(process.env) !== undefined;
 
-  beforeAll(() => {
-    root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-maven-effects-'));
-    mkdirSync(path.join(root, KOTLIN_SOURCES), { recursive: true });
-    cpSync(path.join(KOTLIN_EFFECTS_FIXTURE, KOTLIN_SOURCES), path.join(root, KOTLIN_SOURCES), {
-      recursive: true,
+describe.skipIf(!kotlinE2eEnabled || !engineOn)(
+  'the effects engine on a Kotlin Maven project',
+  () => {
+    let root: string;
+    let findings: Finding[];
+
+    beforeAll(() => {
+      root = mkdtempSync(path.join(tmpdir(), 'nitpicker-kotlin-maven-effects-'));
+      mkdirSync(path.join(root, KOTLIN_SOURCES), { recursive: true });
+      cpSync(path.join(KOTLIN_EFFECTS_FIXTURE, KOTLIN_SOURCES), path.join(root, KOTLIN_SOURCES), {
+        recursive: true,
+      });
+      cpSync(path.join(KOTLIN_EFFECTS_FIXTURE, RESOURCES), path.join(root, RESOURCES), {
+        recursive: true,
+      });
+      cpSync(POM, path.join(root, 'pom.xml'));
+      findings = collectJavaFindings(root, { maven, policy: kotlinPolicy });
+    }, 180_000);
+
+    afterAll(() => {
+      if (typeof root === 'string') {
+        rmSync(root, { recursive: true, force: true });
+      }
     });
-    cpSync(path.join(KOTLIN_EFFECTS_FIXTURE, RESOURCES), path.join(root, RESOURCES), {
-      recursive: true,
+
+    it('reports what Gradle reports for the same Kotlin sources', () => {
+      const report = parseJson(
+        readFileSync(path.join(root, 'target', 'nitpicker', 'effects.json'), 'utf8'),
+      );
+
+      expect(effectsSummary(report)).toEqual(
+        KOTLIN_EFFECTS.filter((entry) => !entry.includes(JAVA_ONLY)),
+      );
     });
-    cpSync(POM, path.join(root, 'pom.xml'));
-    findings = collectJavaFindings(root, { maven, policy: kotlinPolicy });
-  }, 180_000);
 
-  afterAll(() => {
-    if (typeof root === 'string') {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
+    it('resolves the findings to the Kotlin files with the effects exception route', () => {
+      const effects = findings.filter((finding) => finding.tool === 'effects');
 
-  it('reports what Gradle reports for the same Kotlin sources', () => {
-    const report = parseJson(
-      readFileSync(path.join(root, 'target', 'nitpicker', 'effects.json'), 'utf8'),
-    );
-
-    expect(effectsSummary(report)).toEqual(
-      KOTLIN_EFFECTS.filter((entry) => !entry.includes(JAVA_ONLY)),
-    );
-  });
-
-  it('resolves the findings to the Kotlin files with the effects exception route', () => {
-    const effects = findings.filter((finding) => finding.tool === 'effects');
-
-    expect(new Set(effects.map((finding) => finding.path))).toEqual(
-      new Set(KOTLIN_FILES.map((file) => `${KOTLIN_SOURCES}/shop/${file}`)),
-    );
-    expect(effects.every((finding) => finding.message.includes(`"effects/${finding.rule}"`))).toBe(
-      true,
-    );
-  });
-});
+      expect(new Set(effects.map((finding) => finding.path))).toEqual(
+        new Set(KOTLIN_FILES.map((file) => `${KOTLIN_SOURCES}/shop/${file}`)),
+      );
+      expect(
+        effects.every((finding) => finding.message.includes(`"effects/${finding.rule}"`)),
+      ).toBe(true);
+    });
+  },
+);
