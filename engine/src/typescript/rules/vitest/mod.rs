@@ -6,8 +6,10 @@
 //! valid-title and valid-describe-callback (`jest_calls`), no-standalone-expect (`standalone`) and
 //! valid-expect-in-promise (`floating`). Options come per file as the JSON setting `<plugin>/<rule>.options`
 //! (`vitest/expect-expect.options`, `jest/expect-expect.options`), the rule's options array; a file without it does not
-//! run the rule. The plugins' `vitest` and `jest` settings are not read: a configuration that sets them keeps the rules
-//! on the plugin.
+//! run the rule. The preset's `node-test` and `mocha` namespaces run eslint-plugin-jest's structure rules with
+//! `settings.jest.globalPackage` set to `node:test` and `mocha`; the same walk runs them for those namespaces with the
+//! matching `Runner` (`calls::NODE_TEST`, `calls::MOCHA`), whose package the call parser resolves imports against. No
+//! other value of the plugins' settings is read: a configuration that sets one keeps the rules on the plugin.
 mod calls;
 mod conditional;
 mod expect_expect;
@@ -20,7 +22,7 @@ mod valid_expect;
 
 use super::Context;
 use super::support::view::Node;
-use calls::{Calls, Dialect, Kind};
+use calls::{Calls, Dialect, Kind, Runner};
 use conditional::{CONDITIONALS, ConditionalExpect, JestConditionalInTest};
 use expect_expect::ExpectExpect;
 use floating::FloatingPromise;
@@ -56,6 +58,58 @@ pub const JEST_RULES: [&str; 13] = [
     "jest/no-standalone-expect",
     "jest/valid-expect-in-promise",
 ];
+
+/// The rules of `JEST_RULES` the preset runs in its `node-test` and `mocha` namespaces (`STRUCTURE_RULES` of
+/// `runner-rules.mts`), under the jest names the walk knows them by.
+const STRUCTURE_RULES: [&str; 11] = [
+    "jest/expect-expect",
+    "jest/no-commented-out-tests",
+    "jest/no-conditional-expect",
+    "jest/no-conditional-in-test",
+    "jest/no-disabled-tests",
+    "jest/no-focused-tests",
+    "jest/no-identical-title",
+    "jest/no-standalone-expect",
+    "jest/valid-describe-callback",
+    "jest/valid-expect-in-promise",
+    "jest/valid-title",
+];
+
+pub const NODE_TEST_RULES: [&str; 11] = [
+    "node-test/expect-expect",
+    "node-test/no-commented-out-tests",
+    "node-test/no-conditional-expect",
+    "node-test/no-conditional-in-test",
+    "node-test/no-disabled-tests",
+    "node-test/no-focused-tests",
+    "node-test/no-identical-title",
+    "node-test/no-standalone-expect",
+    "node-test/valid-describe-callback",
+    "node-test/valid-expect-in-promise",
+    "node-test/valid-title",
+];
+
+pub const MOCHA_RULES: [&str; 11] = [
+    "mocha/expect-expect",
+    "mocha/no-commented-out-tests",
+    "mocha/no-conditional-expect",
+    "mocha/no-conditional-in-test",
+    "mocha/no-disabled-tests",
+    "mocha/no-focused-tests",
+    "mocha/no-identical-title",
+    "mocha/no-standalone-expect",
+    "mocha/valid-describe-callback",
+    "mocha/valid-expect-in-promise",
+    "mocha/valid-title",
+];
+
+/// The id a rule of the walk has in the runner's namespace: `jest/valid-title` is `node-test/valid-title` there.
+fn rule_id(runner: Runner, rule: &str) -> String {
+    match rule.split_once('/') {
+        Some((_, name)) => format!("{}/{name}", runner.namespace),
+        None => rule.to_string(),
+    }
+}
 
 /// Where a finding goes: a node's range, or a place the rule works out from columns.
 pub enum Place {
@@ -239,21 +293,27 @@ impl<'v> Walk<'_, '_, '_, 'v> {
 }
 
 pub fn check(context: &mut Context) {
-    run(context, Dialect::Vitest);
-    run(context, Dialect::Jest);
+    for runner in [calls::VITEST, calls::JEST, calls::NODE_TEST, calls::MOCHA] {
+        run(context, runner);
+    }
 }
 
-/// One walk for the selected rules of one plugin.
-fn run(context: &mut Context, dialect: Dialect) {
+/// One walk for the selected rules of one plugin namespace. Rules go by their `vitest/` and `jest/` names inside the
+/// walk and by the namespace's ids in the selection, the options and the reports. The `node-test` and `mocha`
+/// namespaces have only the structure rules.
+fn run(context: &mut Context, runner: Runner) {
     let Some((view, scopes)) = context.estree else { return };
+    let dialect = runner.dialect;
     let rules: &[&'static str] = if dialect == Dialect::Jest { &JEST_RULES } else { &RULES };
-    let on = |rule: &str| context.selected.contains(&rule);
-    let given = |rule: &'static str| if on(rule) { options(context, rule) } else { None };
+    let structure_only = runner != calls::JEST && dialect == Dialect::Jest;
+    let on = |rule: &str| context.selected.contains(&rule_id(runner, rule).as_str());
+    let known = |rule: &str| !structure_only || STRUCTURE_RULES.contains(&rule);
+    let given = |rule: &'static str| if known(rule) && on(rule) { options(context, &rule_id(runner, rule)) } else { None };
     let jest = dialect == Dialect::Jest;
     let jest_only: Vec<&str> = if jest { JEST_RULES[5..].iter().copied().filter(|rule| given(*rule).is_some()).collect() } else { Vec::new() };
     let mut found = Found::new();
     let mut walk = Walk {
-        calls: Calls::new(scopes, dialect),
+        calls: Calls::new(scopes, runner),
         found: &mut found,
         source: context.file.text,
         expect_expect: given(rules[0]).and_then(|list| ExpectExpect::new(&list, dialect, rules[0])),
@@ -285,6 +345,7 @@ fn run(context: &mut Context, dialect: Dialect) {
         }
     }
     for (rule, place, message) in found {
+        let rule = &rule_id(runner, rule);
         match place {
             Place::Range(start, end) => context.report_range(rule, start, Some(end), message),
             Place::AfterCallee(expect, callee) => {

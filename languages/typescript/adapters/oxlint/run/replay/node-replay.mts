@@ -30,6 +30,8 @@ const UNWRAPPED_RULE_PREFIXES = [
   'regexp/',
   'vitest/',
   'jest/',
+  'node-test/',
+  'mocha/',
   'cypress/',
   'playwright/',
 ];

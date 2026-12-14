@@ -474,6 +474,28 @@ jest/valid-title	own	Enforce valid titles
 jest/valid-describe-callback	own	Enforce valid `describe()` callback
 jest/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
 jest/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+node-test/expect-expect	own	Enforce assertion to be made in a test body
+node-test/no-commented-out-tests	own	Disallow commented out tests
+node-test/no-conditional-expect	own	Disallow calling `expect` conditionally
+node-test/no-conditional-in-test	own	Disallow conditional logic in tests
+node-test/no-disabled-tests	own	Disallow disabled tests
+node-test/no-focused-tests	own	Disallow focused tests
+node-test/no-identical-title	own	Disallow identical titles
+node-test/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
+node-test/valid-describe-callback	own	Enforce valid `describe()` callback
+node-test/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+node-test/valid-title	own	Enforce valid titles
+mocha/expect-expect	own	Enforce assertion to be made in a test body
+mocha/no-commented-out-tests	own	Disallow commented out tests
+mocha/no-conditional-expect	own	Disallow calling `expect` conditionally
+mocha/no-conditional-in-test	own	Disallow conditional logic in tests
+mocha/no-disabled-tests	own	Disallow disabled tests
+mocha/no-focused-tests	own	Disallow focused tests
+mocha/no-identical-title	own	Disallow identical titles
+mocha/no-standalone-expect	own	Disallow using `expect` outside of `it` or `test` blocks
+mocha/valid-describe-callback	own	Enforce valid `describe()` callback
+mocha/valid-expect-in-promise	own	Require promises that have expectations in their chain to be valid
+mocha/valid-title	own	Enforce valid titles
 react-web-api/no-leaked-event-listener	eslint/react-web-api/no-leaked-event-listener	Enforces that every 'addEventListener' in a component or custom hook has a corresponding 'removeEventListener'.
 react-web-api/no-leaked-intersection-observer	eslint/react-web-api/no-leaked-intersection-observer	Enforces that every 'IntersectionObserver' created in a component or custom hook has a corresponding 'IntersectionObserver.disconnect()'.
 react-web-api/no-leaked-interval	eslint/react-web-api/no-leaked-interval	Enforces that every 'setInterval' in a component or custom hook has a corresponding 'clearInterval'.

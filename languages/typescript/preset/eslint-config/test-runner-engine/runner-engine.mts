@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
 
-type Group = {
+export type Group = {
   readonly rules: Readonly<Record<string, unknown>>;
   readonly settings?: unknown;
 };
@@ -9,12 +10,14 @@ type Group = {
 export type OptionCheck = (value: unknown) => boolean;
 
 /**
- * A test-runner ESLint plugin whose rules the engine ports: its rule ids, the key of its shared
- * `settings`, which the port does not read, and the option checks of each rule that takes options.
+ * A test-runner ESLint plugin namespace whose rules the engine ports: its rule ids, the key of its
+ * shared `settings` with the one value of it the port reads (none when left out), and the option
+ * checks of each rule that takes options.
  */
 export type RunnerEngine = {
   readonly rules: ReadonlySet<string>;
   readonly settingsKey: string;
+  readonly settings?: unknown;
   readonly optionChecks: ReadonlyMap<string, Readonly<Record<string, OptionCheck>>>;
 };
 
@@ -64,7 +67,7 @@ function onEngineIn(engine: RunnerEngine, group: Group, ruleId: string): boolean
   const { severity, options } = settingParts(group.rules[ruleId]);
   return (
     OFF.has(severity) ||
-    (fieldOf(group.settings, engine.settingsKey) === undefined &&
+    (isDeepStrictEqual(fieldOf(group.settings, engine.settingsKey), engine.settings) &&
       supportsOptions(engine, ruleId, options))
   );
 }
@@ -89,9 +92,10 @@ function settingsOf(engine: RunnerEngine, group: Group, chosen: ReadonlySet<stri
 }
 
 /**
- * The engine side of one runner plugin. `rulesOnEngine` gives the rules every group gives in a form
- * the engine runs: no plugin settings and options the port reads. `settings` gives the options of
- * each chosen rule a group turns on; a file without the line does not run the rule.
+ * The engine side of one runner plugin namespace. `rulesOnEngine` gives the rules every group gives
+ * in a form the engine runs: the plugin settings the port reads and options it reads. `settings`
+ * gives the options of each chosen rule a group turns on; a file without the line does not run the
+ * rule.
  */
 export function runnerEngine(engine: RunnerEngine): {
   readonly rulesOnEngine: (groups: readonly Group[]) => string[];

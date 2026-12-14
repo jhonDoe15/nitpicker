@@ -1,20 +1,28 @@
 import { readFileSync } from 'node:fs';
 import jest from 'eslint-plugin-jest';
 import { describe, expect, it } from 'vitest';
+import { testRunnerLintConfig } from '../runner/runner-rules.mts';
 import { ENGINE_JEST_RULES, jestRulesOnEngine, jestSettings } from './jest-engine.mts';
 
 const EXPECT_EXPECT = 'jest/expect-expect';
 const VALID_EXPECT = 'jest/valid-expect';
 const TITLES = 'jest/no-identical-title';
+const NODE_FOCUSED = 'node-test/no-focused-tests';
+
+/** The rule ids of one list of the engine's runner rules (`vitest/mod.rs`). */
+function engineList(name: string): string[] {
+  const source = readFileSync(
+    new URL('../../../../../engine/src/typescript/rules/vitest/mod.rs', import.meta.url),
+    'utf8',
+  );
+  const pattern = new RegExp(`pub const ${name}: \\[&str; \\d+\\] = \\[([^\\]]*)\\]`, 'u');
+  const listed = pattern.exec(source)?.[1] ?? '';
+  return [...listed.matchAll(/"([^"]+)"/gu)].map(([, ruleId]) => ruleId ?? '');
+}
 
 describe('the jest rules on the engine', () => {
   it('knows the jest rules the engine has, each one a rule of the plugin', () => {
-    const source = readFileSync(
-      new URL('../../../../../engine/src/typescript/rules/vitest/mod.rs', import.meta.url),
-      'utf8',
-    );
-    const listed = /pub const JEST_RULES: \[&str; \d+\] = \[([^\]]*)\]/u.exec(source)?.[1] ?? '';
-    const engineRules = [...listed.matchAll(/"([^"]+)"/gu)].map(([, name]) => name ?? '');
+    const engineRules = engineList('JEST_RULES');
 
     expect([...ENGINE_JEST_RULES]).toEqual(engineRules);
     const pluginRules = Object.keys(jest.rules).map((name) => `jest/${name}`);
@@ -72,6 +80,31 @@ describe('the jest rules on the engine', () => {
     const odd = { rules: { [TITLES]: ['error', { any: 1 }] } };
     expect(jestRulesOnEngine([odd])).toEqual([]);
     expect(jestRulesOnEngine([{ rules: { [TITLES]: 'error' } }, odd])).toEqual([]);
+  });
+
+  it.each([
+    ['node', 'NODE_TEST_RULES'],
+    ['mocha', 'MOCHA_RULES'],
+  ])('runs every rule the %s runner config gives on the engine', (runner, list) => {
+    const { rules, settings } = testRunnerLintConfig(runner);
+    const engineRules = engineList(list);
+
+    expect(engineRules).toHaveLength(11);
+    expect(jestRulesOnEngine([{ rules, settings }]).toSorted()).toEqual(
+      engineRules.toSorted(),
+    );
+  });
+
+  it('runs a node:test or mocha rule on the engine only with the global package it reads', () => {
+    const rules = { [NODE_FOCUSED]: 'error', 'node-test/expect-expect': ['error', {}] };
+    const group = { rules, settings: { jest: { globalPackage: 'node:test' } } };
+
+    expect(jestRulesOnEngine([group])).toEqual([NODE_FOCUSED, 'node-test/expect-expect']);
+    expect(jestSettings(group, new Set([NODE_FOCUSED]))).toEqual([`${NODE_FOCUSED}.options=[]`]);
+    expect(jestRulesOnEngine([{ rules, settings: { jest: { globalPackage: 'mocha' } } }])).toEqual(
+      [],
+    );
+    expect(jestRulesOnEngine([{ rules }])).toEqual([]);
   });
 
   it('leaves the rules to the plugin in a group that sets the plugin settings', () => {

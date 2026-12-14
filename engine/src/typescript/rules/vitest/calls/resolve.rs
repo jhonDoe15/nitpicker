@@ -1,8 +1,8 @@
 //! `resolveVitestFn` and `resolveScope`: where the first name of a call comes from, as the plugin finds it in ESLint's scopes.
 use super::super::super::support::scope::{Def, DefKind, Scopes};
 use super::super::super::support::view::Node;
-use super::super::super::testing_library::nodes::{accessor, identifier, identifier_name, is_named, string_node};
-use super::{Dialect, TEST_CASE_NAMES};
+use super::super::super::testing_library::nodes::{accessor, identifier, identifier_name, is_named, string_literal, string_node};
+use super::{Dialect, Runner, TEST_CASE_NAMES};
 
 pub enum Resolved {
     /// A variable of the file that is not an import of the test API.
@@ -29,23 +29,36 @@ fn is_function(node: Node) -> bool {
     node.is("FunctionExpression") || node.is("ArrowFunctionExpression")
 }
 
-/// `describeImportDefAsImport` and `describeVariableDefAsImport`.
-fn import_details(definition: &Def) -> Option<(String, String, String)> {
+/// The name the preset's `node-test` plugin gives a default import or a whole `require` of `node:test`.
+const DEFAULT_EXPORT: &str = "test";
+
+/// `describeImportDefAsImport` and `describeVariableDefAsImport`, through the `node-test` plugin's view of a default
+/// import or a whole `require` of the package as its `test` export when the runner has one.
+fn import_details(definition: &Def, runner: Runner) -> Option<(String, String, String)> {
     match definition.kind {
         DefKind::ImportBinding => {
             let declaration = definition.node.parent()?;
-            if declaration.is("TSImportEqualsDeclaration") || !definition.node.is("ImportSpecifier") {
+            let source = declaration.node("source").and_then(|source| source.text("value")).map(|value| value.into_owned()).unwrap_or_default();
+            let default_test = runner.default_is_test && definition.node.is("ImportDefaultSpecifier") && source == runner.package;
+            if declaration.is("TSImportEqualsDeclaration") || (!definition.node.is("ImportSpecifier") && !default_test) {
                 return None;
             }
-            let imported = identifier_name(definition.node.node("imported"))?;
+            let imported = if default_test { DEFAULT_EXPORT.to_string() } else { identifier_name(definition.node.node("imported"))? };
             if declaration.text("importKind").as_deref() == Some("type") {
                 return None;
             }
-            let source = declaration.node("source").and_then(|source| source.text("value")).map(|value| value.into_owned()).unwrap_or_default();
             Some((source, imported, identifier_name(definition.node.node("local"))?))
         }
         DefKind::Variable => {
             let init = definition.node.node("init")?;
+            let whole_require = runner.default_is_test
+                && identifier(definition.node.node("id")).is_some()
+                && init.is("CallExpression")
+                && is_named(init.node("callee"), "require")
+                && string_literal(init.nodes("arguments").first().copied()).as_deref() == Some(runner.package);
+            if whole_require {
+                return Some((runner.package.to_string(), DEFAULT_EXPORT.to_string(), definition.name.name()?.into_owned()));
+            }
             let source = match init.kind() {
                 "AwaitExpression" => init.node("argument").filter(|argument| argument.is("ImportExpression")).and_then(|import| import.node("source")),
                 "CallExpression" if is_named(init.node("callee"), "require") => init.nodes("arguments").first().copied(),
@@ -86,7 +99,8 @@ fn named_parameter_of_test(definition: &Def) -> bool {
 
 /// `resolveScope(getScope(at), name)`: `None` when no scope declares the name. Jest's `resolveScope` skips a name with no
 /// definition (a configured global) and goes on up to the global scope; vitest's has the test context and `.extend`.
-pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) -> Option<Resolved> {
+pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str, runner: Runner) -> Option<Resolved> {
+    let dialect = runner.dialect;
     let symbol = scopes.find_by_name(name, at)?;
     let definitions = scopes.defs(symbol);
     let Some(definition) = definitions.last() else { return if dialect == Dialect::Jest { None } else { Some(Resolved::Local) } };
@@ -97,7 +111,7 @@ pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) ->
     if vitest
         && let Some(root) = extended_root(definition).filter(|root| root != name)
         && let Some((_, block)) = scopes.scope_of(symbol)
-        && let Some(Resolved::Import { source, imported, .. }) = resolve_scope(scopes, block, &root, dialect)
+        && let Some(Resolved::Import { source, imported, .. }) = resolve_scope(scopes, block, &root, runner)
         && TEST_CASE_NAMES.contains(&imported.as_str())
     {
         return Some(Resolved::Import { source, imported, local: name.to_string() });
@@ -105,19 +119,19 @@ pub fn resolve_scope(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) ->
     if vitest && is_function(definition.node) && named_parameter_of_test(definition) {
         return Some(Resolved::TestContext);
     }
-    match import_details(definition) {
+    match import_details(definition, runner) {
         Some((source, imported, local)) if local == name => Some(Resolved::Import { source, imported, local }),
         _ => Some(Resolved::Local),
     }
 }
 
-/// `resolveVitestFn` with no `vitestImports` or `globalAliases` setting, and `resolveToJestFn` with no `globalPackage` or `globalAliases`
-/// setting.
-pub fn resolve_head(scopes: &Scopes, at: Node, name: &str, dialect: Dialect) -> Option<Head> {
-    match resolve_scope(scopes, at, name, dialect) {
+/// `resolveVitestFn` with no `vitestImports` or `globalAliases` setting, and `resolveToJestFn` with the runner's package
+/// as `globalPackage` and no `globalAliases` setting.
+pub fn resolve_head(scopes: &Scopes, at: Node, name: &str, runner: Runner) -> Option<Head> {
+    match resolve_scope(scopes, at, name, runner) {
         Some(Resolved::Local) => None,
         Some(Resolved::TestContext) => Some(Head { kind: HeadKind::TestContext, original: None, local: name.to_string() }),
-        Some(Resolved::Import { source, imported, local }) => (source == dialect.source()).then_some(Head { kind: HeadKind::Import, original: Some(imported), local }),
+        Some(Resolved::Import { source, imported, local }) => (source == runner.package).then_some(Head { kind: HeadKind::Import, original: Some(imported), local }),
         None => Some(Head { kind: HeadKind::Global, original: None, local: name.to_string() }),
     }
 }
