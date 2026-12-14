@@ -8,11 +8,7 @@ import { inlinedTrees } from './inline.mts';
 import { proveSameLogicWith } from './prove.mts';
 import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
 
-function found(
-  source: string,
-  overridable: readonly string[] = [],
-  proveLogic?: ProveLogic,
-) {
+function found(source: string, overridable: readonly string[] = [], proveLogic?: ProveLogic) {
   const refuted: Refutation[] = [];
   const units = javascriptUnits(source).map((unit) =>
     overridable.includes(unit.name) ? { ...unit, final: false } : unit,
