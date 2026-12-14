@@ -1,6 +1,8 @@
 import { foldTerm, isBooleanValued, term } from '../../logic/terms.mts';
 import type { Term } from '../../logic/typed/term-types.mts';
 import { counterexampleSync, decideSync } from '../../logic/sync/decide-sync.mts';
+import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
+import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
 import { THRESHOLDS } from '../thresholds/thresholds.mts';
 import { KEY_MODES, keyOf } from '../tree/keys.mts';
 import { isOneOf, pairOf, present, sizeOf } from '../tree/nodes.mts';
@@ -165,6 +167,29 @@ function optionsOf(query: Term): { timeoutMs: number; integers: boolean } {
   return { timeoutMs: SOLVER_TIMEOUT_MS, integers: isIntegerQuery(query) };
 }
 
+function checkQuestion({ query }: Check, index: number): [string, DecisionQuestion] {
+  const { integers } = optionsOf(query);
+  return [String(index), { explain: false, conditions: [], query, options: { integers } }];
+}
+
+function settledFirst(
+  checks: readonly Check[],
+  answerFirst: AnswerFirst | undefined,
+): ReadonlyMap<string, unknown> {
+  return new Map(answerFirst === undefined ? [] : answerFirst(checks.map(checkQuestion)));
+}
+
+function firstFailed(
+  checks: readonly Check[],
+  answerFirst: AnswerFirst | undefined,
+): Check | undefined {
+  const settled = settledFirst(checks, answerFirst);
+  return checks.find(
+    ({ query }, index) =>
+      (settled.get(String(index)) ?? decideSync([], query, optionsOf(query))) !== 'true',
+  );
+}
+
 function parameterNamer(
   names: readonly (string | undefined)[],
 ): (atom: string, index: string) => string {
@@ -187,7 +212,10 @@ function readable(counterexample: unknown, { tree }: ProofSide): string | undefi
     : undefined;
 }
 
-export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | undefined {
+function provedWith(
+  sides: readonly [ProofSide, ProofSide],
+  answerFirst: AnswerFirst | undefined,
+): Proof | undefined {
   if (!(sides.every(isLargeEnough) && isSameSignature(sides))) {
     return undefined;
   }
@@ -195,7 +223,7 @@ export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | 
   if (checks === undefined || checks.length === 0) {
     return undefined;
   }
-  const failed = checks.find(({ query }) => decideSync([], query, optionsOf(query)) !== 'true');
+  const failed = firstFailed(checks, answerFirst);
   if (failed === undefined) {
     return { proved: true };
   }
@@ -205,4 +233,19 @@ export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | 
     subject: failed.subject,
     counterexample: readable(counterexample, sides[0]),
   };
+}
+
+export function proveSameLogic(sides: readonly [ProofSide, ProofSide]): Proof | undefined {
+  return provedWith(sides, undefined);
+}
+
+/**
+ * `proveSameLogic` that hands a pair's checks to `answerFirst` (the engine solver) in one batch and
+ * asks Z3 only the checks it leaves open, in order, so the proof is the one Z3 alone would give.
+ * The counterexample of a failed check stays Z3's.
+ */
+export function proveSameLogicWith(
+  answerFirst: AnswerFirst | undefined,
+): (sides: readonly [ProofSide, ProofSide]) => Proof | undefined {
+  return (sides) => provedWith(sides, answerFirst);
 }
