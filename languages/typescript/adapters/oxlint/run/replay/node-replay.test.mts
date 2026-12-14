@@ -14,6 +14,8 @@ const REGEXP = 'regexp/no-empty-group';
 const CORE = 'no-restricted-syntax';
 const VITEST = 'vitest/valid-expect';
 const JEST = 'jest/valid-expect';
+const NODE_TEST = 'node-test/valid-title';
+const MOCHA = 'mocha/valid-title';
 const CYPRESS = 'cypress/no-pause';
 const PLAYWRIGHT = 'playwright/no-page-pause';
 
@@ -104,11 +106,11 @@ describe('rules Node replays', () => {
     }
   });
 
-  it('take the engine rows of regexp, vitest, jest and ESLint core rules, but not of rules a host wrapper changes', () => {
+  it('take the engine rows of regexp, test-runner and ESLint core rules, but not of rules a host wrapper changes', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
     try {
       const found = { file: 'a.ts', line: 1, column: 1 };
-      const rules = [REGEXP, CORE, VITEST, JEST, OTHER, PLAIN];
+      const rules = [REGEXP, CORE, VITEST, JEST, NODE_TEST, MOCHA, OTHER, PLAIN];
       const replay = writtenReplay(
         path.join(folder, 'replay.jsonl'),
         {
@@ -131,10 +133,12 @@ describe('rules Node replays', () => {
         CORE,
         VITEST,
         JEST,
+        NODE_TEST,
+        MOCHA,
         PLAIN,
       ]);
       expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
-        [['a.ts'], [REGEXP, CORE, VITEST, JEST, PLAIN]],
+        [['a.ts'], [REGEXP, CORE, VITEST, JEST, NODE_TEST, MOCHA, PLAIN]],
         [['b.ts', 'c.ts'], undefined],
       ]);
     } finally {
