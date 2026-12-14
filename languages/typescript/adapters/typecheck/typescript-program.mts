@@ -8,8 +8,16 @@ import { escapeRegExp, isToolInstalled, resolveTool } from '../typed/tooling.mts
 import { packageHasJavaScriptApi } from '../../typescript-api/api-redirect.mts';
 import { chainOf, isTypeScriptApi, parentOf, typescriptApi } from '../typed/typescript-program.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
-import { nativeDiagnostics, ownNativeDiagnostics } from './native-diagnostics.mts';
-import { withTypescript7Options } from './removed-options/typescript7-config.mts';
+import {
+  nativeDiagnostics,
+  ownNativeDiagnostics,
+  settledDiagnostics,
+} from './native-diagnostics.mts';
+import { servedCollected } from './served/served-diagnostics.mts';
+import {
+  typescript7Overrides,
+  withTypescript7Options,
+} from './removed-options/typescript7-config.mts';
 import { type ProgramFiles, configFailure, isNonFatalConfigCode } from './native-api.mts';
 import {
   nativeCompilerPath,
@@ -96,7 +104,14 @@ async function engineDiagnostics({
 }: PreEmitRequest): Promise<PreEmitResult> {
   if (engine === 'native') {
     const tsserverPath = compilerServer(compiler, environment);
-    function bundled(): ReturnType<typeof nativeDiagnostics> {
+    const rewritten = projectNative === undefined && typescript7Overrides(configPath) !== undefined;
+    async function bundled(): ReturnType<typeof nativeDiagnostics> {
+      const served = rewritten
+        ? undefined
+        : await servedCollected({ configPath, scopedConfigPath, compiler, environment });
+      if (served !== undefined) {
+        return settledDiagnostics(ts, served);
+      }
       return nativeDiagnostics({
         ts,
         configPath,
