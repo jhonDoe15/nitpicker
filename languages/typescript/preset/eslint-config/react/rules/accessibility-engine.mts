@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { fieldOf, fieldsOf } from '../../../../../../shared/values/readers.mts';
+import { accessibilityOptionOverrides } from './accessibility-rules.mts';
 
 const SETTINGS_KEY = 'jsx-a11y-x';
 const RULE_PREFIX = 'jsx-a11y/';
@@ -7,33 +8,9 @@ const NO_OPTIONS: readonly unknown[] = [];
 const LIST_ROLES = ['listbox', 'menu', 'menubar', 'radiogroup', 'tablist', 'tree', 'treegrid'];
 
 const PRESET_OPTIONS: Readonly<Record<string, readonly unknown[]>> = {
-  'control-has-associated-label': [
-    {
-      ignoreElements: ['audio', 'canvas', 'embed', 'input', 'select', 'td', 'textarea', 'tr', 'video'],
-      ignoreRoles: [
-        'grid',
-        'listbox',
-        'menu',
-        'menubar',
-        'radiogroup',
-        'row',
-        'tablist',
-        'toolbar',
-        'tree',
-        'treegrid',
-      ],
-      includeRoles: ['alert', 'dialog'],
-    },
-  ],
+  ...accessibilityOptionOverrides,
   'interactive-supports-focus': [
     { tabbable: ['button', 'checkbox', 'link', 'searchbox', 'spinbutton', 'switch', 'textbox'] },
-  ],
-  'label-has-associated-control': [{ controlComponents: ['[A-Z]*'] }],
-  'mouse-events-have-key-events': [
-    {
-      hoverInHandlers: ['onMouseOver', 'onMouseEnter'],
-      hoverOutHandlers: ['onMouseOut', 'onMouseLeave'],
-    },
   ],
   'no-interactive-element-to-noninteractive-role': [
     { tr: ['none', 'presentation'], canvas: ['img'] },

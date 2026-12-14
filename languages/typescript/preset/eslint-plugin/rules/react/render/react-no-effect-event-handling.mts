@@ -191,7 +191,8 @@ function isArrivedData(sourceCode: SourceCode, identifier: TSESTree.Identifier):
     variableNamed(sourceCode, identifier)?.defs.some(
       (definition) =>
         definition.type === DefinitionType.Variable &&
-        (isCustomHookCall(definition.node.init) || isSettledState(sourceCode, definition)),
+        ((definition.node.init !== null && isCustomHookCall(definition.node.init)) ||
+          isSettledState(sourceCode, definition)),
     ) ?? false
   );
 }
@@ -199,10 +200,9 @@ function isArrivedData(sourceCode: SourceCode, identifier: TSESTree.Identifier):
 function syncsExternal(
   sourceCode: SourceCode,
   call: TSESTree.CallExpression,
-  name: string,
   effect: TSESTree.Node,
 ): boolean {
-  if (registration.test(name) || call.arguments.some(readsDom)) {
+  if (call.arguments.some(readsDom)) {
     return true;
   }
   return [...call.arguments, ...guardsOf(call, effect)]
@@ -238,7 +238,8 @@ export const rule: TSESLint.RuleModule<'effectEvent'> = {
           enclosing !== undefined &&
           isEffectCallback(sourceCode, enclosing) &&
           !runsOnlyOnMount(enclosing.parent) &&
-          !syncsExternal(sourceCode, node, name, enclosing)
+          !registration.test(name) &&
+          !syncsExternal(sourceCode, node, enclosing)
         ) {
           context.report({ node, messageId: 'effectEvent', data: { name } });
         }

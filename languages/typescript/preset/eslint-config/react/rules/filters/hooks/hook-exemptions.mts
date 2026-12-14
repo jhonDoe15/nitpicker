@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import { withReportFilter } from '../../../../typed/rule-views.mts';
+import { nodesOutsideNestedFunctions } from '../../../../../eslint-plugin/rules/react/react-effects.mts';
 import { ancestorsOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
 
 type Node = TSESTree.Node;
@@ -8,6 +9,8 @@ type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionDeclaration | TSESTree.FunctionExpression;
 type HookScope = { readonly hook: Node; readonly fn: FunctionNode; readonly filename: string };
 type Exemption = (scope: HookScope) => boolean;
+/** A branch on the way to a hook: its condition, or `untested` when the branch has none to read (a loop, a `catch`). */
+type Guard = Node | 'untested';
 
 const STORY_FILE = /\.stories\.[cm]?[jt]sx?$/u;
 const HOOK_NAME = /^use(?:[A-Z0-9].*)?$/u;
@@ -94,20 +97,21 @@ const BRANCHING = new Set<string>([
   AST_NODE_TYPES.AssignmentPattern,
 ]);
 
-function branchTest(child: Node, parent: Node): Node | null | undefined {
-  switch (parent.type) {
-    case AST_NODE_TYPES.IfStatement:
-    case AST_NODE_TYPES.ConditionalExpression:
-      return parent.test === child ? undefined : parent.test;
-    case AST_NODE_TYPES.LogicalExpression:
-      return parent.right === child && parent.operator !== '??' ? parent.left : undefined;
-    default:
-      return BRANCHING.has(parent.type) ? null : undefined;
+function branchTest(child: Node, parent: Node): Guard | undefined {
+  if (
+    parent.type === AST_NODE_TYPES.IfStatement ||
+    parent.type === AST_NODE_TYPES.ConditionalExpression
+  ) {
+    return parent.test === child ? undefined : parent.test;
   }
+  if (parent.type === AST_NODE_TYPES.LogicalExpression) {
+    return parent.right === child && parent.operator !== '??' ? parent.left : undefined;
+  }
+  return BRANCHING.has(parent.type) ? 'untested' : undefined;
 }
 
-function guardsUpTo(hook: Node, fn: FunctionNode): (Node | null)[] {
-  const tests: (Node | null)[] = [];
+function guardsUpTo(hook: Node, fn: FunctionNode): Guard[] {
+  const tests: Guard[] = [];
   let child = hook;
   for (const parent of ancestorsOf(hook)) {
     if (parent === fn) {
@@ -122,25 +126,12 @@ function guardsUpTo(hook: Node, fn: FunctionNode): (Node | null)[] {
   return tests;
 }
 
+/** Whether a `return` or `throw` of the function itself, not of a function nested in it, ends before the hook starts. */
 function exitsBefore(hook: Node, fn: FunctionNode): boolean {
-  const pending: Node[] = [fn.body];
-  for (const node of pending) {
-    if (node.range[0] >= hook.range[0]) {
-      continue;
-    }
-    if (EXITS.has(node.type) && node.range[1] <= hook.range[0]) {
-      return true;
-    }
-    for (const value of Object.values(node)) {
-      const children: unknown[] = Array.isArray(value) ? value : [value];
-      for (const item of children) {
-        if (isNode(item) && item !== node.parent && !isFunction(item)) {
-          pending.push(item);
-        }
-      }
-    }
-  }
-  return false;
+  const [hookStart] = hook.range;
+  return nodesOutsideNestedFunctions(fn.body).some(
+    (node) => EXITS.has(node.type) && node.range[1] <= hookStart,
+  );
 }
 
 function isStoryFunction({ hook, fn, filename }: HookScope): boolean {
@@ -157,7 +148,7 @@ function isBuildGuarded({ hook, fn }: HookScope): boolean {
   const tests = guardsUpTo(hook, fn);
   return (
     tests.length > 0 &&
-    tests.every((test) => test !== null && isBuildGuard(test)) &&
+    tests.every((test) => test !== 'untested' && isBuildGuard(test)) &&
     !exitsBefore(hook, fn)
   );
 }
@@ -179,11 +170,10 @@ function reportedNode(context: Rule.RuleContext, descriptor: Rule.ReportDescript
   const { loc } = descriptor;
   const start = 'start' in loc ? loc.start : loc;
   const { sourceCode } = context;
-  try {
-    return sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc(start));
-  } catch {
-    return undefined;
-  }
+  // A replayed report can carry a position outside this file, which `getIndexFromLoc` throws on.
+  const line = start.line < 1 ? undefined : sourceCode.lines.at(start.line - 1);
+  const isInside = line !== undefined && start.column >= 0 && start.column <= line.length;
+  return isInside ? sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc(start)) : undefined;
 }
 
 function hookCallee(node: Node): Node | undefined {

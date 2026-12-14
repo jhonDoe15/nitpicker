@@ -1,6 +1,11 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { memberName } from '../analysis/test-code-analysis.mts';
-import { isFunction as isFunctionNode, type FunctionNode } from '../typed/syntax-views.mts';
+import {
+  calleeNameOf,
+  isFunction as isFunctionNode,
+  type FunctionNode,
+} from '../typed/syntax-views.mts';
+import { appendAll } from '../../../../../../shared/lists/lists.mts';
 import {
   ancestorsOf,
   nameOf,
@@ -10,7 +15,7 @@ import {
   type SourceCode,
 } from '../typed/node-views.mts';
 
-export { isFunctionNode, type FunctionNode };
+export { calleeNameOf, isFunctionNode, type FunctionNode };
 export type EffectCallback = (TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression) & {
   readonly parent: TSESTree.CallExpression;
 };
@@ -129,18 +134,9 @@ const domReads = new Set<string | undefined>([
 export function descendantsOf(root: TSESTree.Node): TSESTree.Node[] {
   const found = [root];
   for (const node of found) {
-    found.push(...nodeChildren(node));
+    appendAll(found, nodeChildren(node));
   }
   return found.slice(1);
-}
-
-export function calleeNameOf(callee: TSESTree.Node): string | undefined {
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return callee.name;
-  }
-  return callee.type === AST_NODE_TYPES.MemberExpression && !callee.computed
-    ? nameOf(callee.property)
-    : undefined;
 }
 
 export function readsDom(root: TSESTree.Node): boolean {
@@ -168,8 +164,8 @@ const reactHooks = new Set([
   'useTransition',
 ]);
 
-export function isCustomHookCall(node: TSESTree.Node | null | undefined): boolean {
-  const name = node?.type === AST_NODE_TYPES.CallExpression ? calleeNameOf(node.callee) : undefined;
+export function isCustomHookCall(node: TSESTree.Node): boolean {
+  const name = node.type === AST_NODE_TYPES.CallExpression ? calleeNameOf(node.callee) : undefined;
   return name !== undefined && customHookName.test(name) && !reactHooks.has(name);
 }
 
