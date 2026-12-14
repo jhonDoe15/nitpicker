@@ -129,6 +129,11 @@ Licensed under the MIT License; a copy is in engine/licenses/eslint-react-MIT.tx
   in engine/src/typescript/rules/react_x/render/components/ follows @eslint-react/core 5.21.0, and the tree and
   variable helpers they read through follow @eslint-react/ast, @eslint-react/var and @eslint-react/jsx 5.21.0.
 
+  The rules in engine/src/typescript/rules/react_web_api/ are ports of the eslint-plugin-react-web-api 5.21.0
+  rules no-leaked-event-listener, no-leaked-interval, no-leaked-timeout, no-leaked-resize-observer and
+  no-leaked-intersection-observer, with their messages; the effect callback checks follow @eslint-react/core
+  5.21.0, and the value helpers follow @eslint-react/ast and @eslint-react/var 5.21.0.
+
 string-ts (https://github.com/gustavoguichard/string-ts)
 Copyright (c) 2023 Gustavo Guichard
 Licensed under the MIT License; a copy is in engine/licenses/string-ts-MIT.txt.

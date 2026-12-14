@@ -4,7 +4,7 @@ mod facts;
 mod guards;
 mod resolver;
 
-use super::components::{components, hint, hooks, is_hook_call};
+use super::components::{components, hint, hooks, is_hook_call, rets};
 use super::{find_parent, is_function, is_identifier};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react_x::{callee_name, unwrap};
@@ -147,6 +147,15 @@ fn pass_callee_name(callee: Node) -> Option<String> {
     property.name().map(|name| name.into_owned())
 }
 
+/// Not in eslint-react: a function of the file that returns a function, which reads the ref when it runs, not
+/// while render calls the outer one.
+fn returns_function(function: Option<Node>) -> bool {
+    function.is_some_and(|function| {
+        let returned = rets(function);
+        !returned.is_empty() && returned.into_iter().all(|value| is_function(unwrap(value)))
+    })
+}
+
 /// `inferRefPassViolations`.
 fn pass_violations<'v>(facts: &Facts<'v>, boundaries: &Boundaries<'v>, resolver: &Resolver<'_, 'v>, found: &mut Vec<(Node<'v>, &'static str)>) {
     for site in &facts.passes {
@@ -174,7 +183,7 @@ fn pass_violations<'v>(facts: &Facts<'v>, boundaries: &Boundaries<'v>, resolver:
                 continue;
             }
             let held = resolver.variable(value).and_then(|symbol| resolver.resolve_ref(symbol, i64::from(value.start()), &mut Vec::new()));
-            if held.is_some() {
+            if held.is_some_and(|held| !resolver.is_token(held)) && !returns_function(resolver.callable(callee, position)) {
                 found.push((value, PASS));
             }
         }
