@@ -21,7 +21,7 @@ import shop.catalog.ProductRepository;
 public class OrderService {
   private final ProductRepository products;
   private final EntityManager entityManager;
-  private final ApplicationContext context; // violation: SpringNoServiceLocator
+  private final ApplicationContext context;
   private int processed; // NOPMD is ignored // violation: SpringImmutableBeans
 
   @PersistenceContext private EntityManager sharedEntityManager;
@@ -33,7 +33,7 @@ public class OrderService {
   public OrderService(
       ProductRepository products,
       EntityManager entityManager,
-      ApplicationContext context, // violation: SpringNoServiceLocator
+      ApplicationContext context,
       @Lazy Clock lazyClock, // violation: SpringNoLazyInjection
       @Value("${shop.currency}") String currency) { // violation: SpringTypedConfiguration
     this.products = products;

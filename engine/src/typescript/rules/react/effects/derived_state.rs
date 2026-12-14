@@ -1,6 +1,7 @@
 //! `react-no-effect-derived-state`: a `useState` setter called from an effect body (or a function the effect calls
 //! right away), which mirrors props or state, resets state, or copies browser storage.
-use super::{argument, called_by};
+use super::dependencies::prefixed;
+use super::{argument, called_by, reads_dom};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react::{catching_clause, defs_of, enclosing_function, hook_name, is_effect_callback, name_of, references_of, runs_once};
 use crate::typescript::rules::security_values::variable_of;
@@ -111,12 +112,36 @@ fn message(scopes: &Scopes, call: Node, effect_call: Node) -> &'static str {
     if listed && is_fixed_value(value) { RESET } else { DERIVED }
 }
 
+const SIDE_EFFECTS: [&str; 10] =
+    ["addEventListener", "dispatch", "fetch", "observe", "postMessage", "requestAnimationFrame", "setInterval", "setTimeout", "start", "subscribe"];
+const SIDE_EFFECT_VERBS: [&str; 12] = ["connect", "dispatch", "fetch", "load", "observe", "open", "post", "request", "send", "start", "subscribe", "track"];
+
+/// A call that starts work outside React before the setter: a request, a timer, a subscription, a dispatch.
+fn is_side_effect(scopes: &Scopes, call: Node) -> bool {
+    let name = call.node("callee").and_then(super::callee_name).unwrap_or_default();
+    !is_state_setter_call(scopes, call) && (SIDE_EFFECTS.contains(&name.as_str()) || SIDE_EFFECT_VERBS.iter().any(|verb| prefixed(&name, verb)))
+}
+
+/// Not in React's guidance as the rule first read it: a setter fed a DOM measurement, or one that runs after the
+/// effect started a request, timer or subscription, follows an external system.
+fn syncs_external(scopes: &Scopes, call: Node, effect: Node) -> bool {
+    if argument(call, 0).is_some_and(reads_dom) {
+        return true;
+    }
+    effect.descendants().into_iter().any(|other| {
+        other.is("CallExpression") && other.start() < call.start() && !other.contains(call) && is_side_effect(scopes, other)
+    })
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut found = Vec::new();
     for node in view.nodes().filter(|node| node.is("CallExpression") && is_state_setter_call(scopes, *node)) {
         let effect = enclosing_function(node).and_then(|function| owning_effect(scopes, function));
         let Some(effect_call) = effect.and_then(|effect| effect.parent()).filter(|call| !runs_once(*call)) else { continue };
+        if effect.is_some_and(|effect| syncs_external(scopes, node, effect)) {
+            continue;
+        }
         found.push((node, message(scopes, node, effect_call)));
     }
     for (node, text) in found {

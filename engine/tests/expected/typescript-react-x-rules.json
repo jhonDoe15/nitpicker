@@ -378,6 +378,69 @@
   70
  ],
  [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  2,
+  61,
+  "Do not use item index in the array as its key.",
+  2,
+  66
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  3,
+  64,
+  "Do not use item index in the array as its key.",
+  3,
+  69
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  4,
+  63,
+  "Do not use item index in the array as its key.",
+  4,
+  68
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  5,
+  69,
+  "Do not use item index in the array as its key.",
+  5,
+  74
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  7,
+  51,
+  "Do not use item index in the array as its key.",
+  7,
+  56
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  8,
+  52,
+  "Do not use item index in the array as its key.",
+  8,
+  57
+ ],
+ [
+  "no-array-index-key/differences.tsx",
+  "react-x/no-array-index-key",
+  9,
+  65,
+  "Do not use item index in the array as its key.",
+  9,
+  70
+ ],
+ [
   "no-missing-key/01.tsx",
   "react-x/no-missing-key",
   3,
@@ -801,6 +864,69 @@
   14
  ],
  [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  6,
+  13,
+  "This function may (indirectly) reassign or modify 'api' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  6,
+  36
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  6,
+  25,
+  "This modifies 'api'.",
+  6,
+  36
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  8,
+  5,
+  "This modifies 'timer'.",
+  8,
+  18
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  13,
+  5,
+  "This modifies 'items'.",
+  13,
+  20
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  15,
+  46,
+  "This function may (indirectly) reassign or modify 'timer' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  15,
+  53
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  15,
+  69,
+  "This function may (indirectly) reassign or modify 'items' after render, which can cause inconsistent behavior on subsequent renders. Consider using state instead.",
+  15,
+  76
+ ],
+ [
+  "immutability/differences.tsx",
+  "react-x/immutability",
+  19,
+  3,
+  "Do not mutate 'items' directly. It is a prop of this component and must be treated as immutable..",
+  19,
+  18
+ ],
+ [
   "purity/01.tsx",
   "react-x/purity",
   8,
@@ -1152,6 +1278,60 @@
   18
  ],
  [
+  "refs/differences.tsx",
+  "react-x/refs",
+  20,
+  29,
+  "Passing a ref to a function may read its value during render.",
+  20,
+  40
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  21,
+  30,
+  "Passing a ref to a function may read its value during render.",
+  21,
+  42
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  23,
+  31,
+  "Passing a ref to a function may read its value during render.",
+  23,
+  38
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  24,
+  25,
+  "Passing a ref to a function may read its value during render.",
+  24,
+  32
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  29,
+  24,
+  "Passing a ref to a function may read its value during render.",
+  29,
+  27
+ ],
+ [
+  "refs/differences.tsx",
+  "react-x/refs",
+  34,
+  29,
+  "Passing a ref to a function may read its value during render.",
+  34,
+  37
+ ],
+ [
   "set-state-in-render/01.tsx",
   "react-x/set-state-in-render",
   5,
@@ -1284,6 +1464,24 @@
   13,
   "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
   44,
+  14
+ ],
+ [
+  "static-components/differences.tsx",
+  "react-x/static-components",
+  21,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  21,
+  13
+ ],
+ [
+  "static-components/differences.tsx",
+  "react-x/static-components",
+  22,
+  8,
+  "Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render.",
+  22,
   14
  ]
 ]

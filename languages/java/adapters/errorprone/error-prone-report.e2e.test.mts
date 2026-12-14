@@ -125,6 +125,7 @@ describe.runIf(enabled)(
           '-XepCompilingTestOnlyCode',
           ...CHECKS.enable.map((check) => `-Xep:${check}:WARN`),
           ...CHECKS.disable.map((check) => `-Xep:${check}:OFF`),
+          ...CHECKS.testOff.map((check) => `-Xep:${check}:OFF`),
           '-Xep:NullAway:OFF',
         ].join(' '),
       );

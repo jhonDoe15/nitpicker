@@ -540,15 +540,6 @@
   38
  ],
  [
-  "react-effect-needs-dependencies/24-panel.tsx",
-  "nitpicker/react-no-effect-derived-state",
-  6,
-  27,
-  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
-  6,
-  61
- ],
- [
   "react-effect-needs-dependencies/27-panel.tsx",
   "nitpicker/react-effect-needs-dependencies",
   6,
@@ -1242,6 +1233,51 @@
   119
  ],
  [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  12,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  12,
+  35
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  12,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  12,
+  58
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  13,
+  17,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  13,
+  45
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  14,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  14,
+  29
+ ],
+ [
+  "react-no-direct-dom/owned-elements.tsx",
+  "nitpicker/react-no-direct-dom",
+  33,
+  3,
+  "Do not query or change the page DOM directly: render the value from state or props, render into another node with `createPortal`, and reach an element through a ref (`ref.current.style`, focus, measuring); `document.documentElement` and `document.body` may change their class, style and attributes. An exception fits only for a third-party widget or a file download.",
+  33,
+  25
+ ],
+ [
   "react-no-direct-dom/use-page.ts",
   "nitpicker/react-no-direct-dom",
   2,
@@ -1827,6 +1863,42 @@
   44
  ],
  [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  23,
+  5,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  23,
+  19
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  26,
+  5,
+  "Do not reset state from an effect when a prop changes: render the component with that prop as its `key` (`<Form key={userId} />`), so React starts it with fresh state. An exception fits only when this effect synchronizes with an external system.",
+  26,
+  19
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  29,
+  5,
+  "Do not copy browser storage into state from an effect: read it during render with `useSyncExternalStore(subscribe, () => localStorage.getItem(key))`, which also follows changes from other tabs. An exception fits only when this effect synchronizes with an external system.",
+  29,
+  55
+ ],
+ [
+  "react-no-effect-derived-state/external-systems.tsx",
+  "nitpicker/react-no-effect-derived-state",
+  33,
+  5,
+  "Do not set state from an effect to mirror props or state. Compute the value during render (`const total = price * quantity;`). An exception fits only when this effect synchronizes with an external system.",
+  33,
+  26
+ ],
+ [
   "react-no-effect-event-handling/24-panel.tsx",
   "nitpicker/react-no-effect-event-handling",
   1,
@@ -1978,6 +2050,33 @@
   "Do not call `onChange` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
   1,
   124
+ ],
+ [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-data-fetching",
+  19,
+  5,
+  "Do not fetch data in `useEffect`: it races and caches nothing. Use `useQuery` or a route loader. An exception fits only when this request is not data for rendering (an analytics beacon).",
+  19,
+  14
+ ],
+ [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  34,
+  20,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  34,
+  32
+ ],
+ [
+  "react-no-effect-event-handling/external-systems.tsx",
+  "nitpicker/react-no-effect-event-handling",
+  37,
+  5,
+  "Do not call `onSave` from an effect to react to a change: call it in the event handler that causes the change (`onSubmit` calls `onSave(value)`). An exception fits only when this effect synchronizes with an external system.",
+  37,
+  25
  ],
  [
   "react-no-hardcoded-colors/100-panel.tsx",
@@ -3238,6 +3337,60 @@
   "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
   1,
   40
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  14,
+  47,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ff0000. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  14,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  15,
+  39,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #ff0000. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  15,
+  48
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  15,
+  54,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #00ff00. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  15,
+  63
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  3,
+  47,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #123456. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  3,
+  56
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-no-hardcoded-colors",
+  8,
+  19,
+  "Take the color from the theme or design-system palette (a theme token, a CSS variable, or currentColor) instead of the literal #abcdef. A file that defines the palette, or a theme or palette folder, takes one glob exception (for example `src/theme/**`).",
+  8,
+  28
+ ],
+ [
+  "react-no-hardcoded-colors/artwork.tsx",
+  "nitpicker/react-single-styling-approach",
+  14,
+  31,
+  "Style with `className` with CSS Modules or utility classes, not an inline `style` object of fixed values: put them in a class and pass `className={styles.title}`. A `style` object stays for values computed at runtime, such as `{ width: progress }`. An exception fits only for a one-off.",
+  14,
+  59
  ],
  [
   "react-no-leaked-effect-resource/33-panel.tsx",
