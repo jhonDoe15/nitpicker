@@ -24,6 +24,7 @@ function runnerOptions(
     kotlin: config.kotlin,
     java: config.java,
     mutationOff: (config.disable ?? []).includes('mutation'),
+    buildOff: (config.disable ?? []).includes('build'),
     tools: config.tools,
     testConsole: config.testConsole,
     styleFiles: styleFiles?.(analyzerName),

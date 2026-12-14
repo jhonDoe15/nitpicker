@@ -45,6 +45,7 @@ export type RunnerConfig = {
   readonly java?:
     { readonly buildTool?: string; readonly analyzeGeneratedSources: boolean } | undefined;
   readonly mutationOff?: true | false;
+  readonly buildOff?: true | false;
   readonly duplicates?: { readonly skippedFolders?: unknown } | undefined;
   readonly tools?: ToolSettings | undefined;
   readonly testConsole?: { readonly allow?: unknown } | undefined;
