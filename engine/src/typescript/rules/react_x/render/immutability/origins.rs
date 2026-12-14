@@ -80,6 +80,31 @@ pub fn is_router_call(context: &Context, scopes: &Scopes, call: Node) -> bool {
     })
 }
 
+/// The methods of an imperative handle (a timer, a request, a subscription) that act on it, not on a value
+/// rendering reads.
+const HANDLE_METHODS: [&str; 7] = ["abort", "cancel", "clear", "dispose", "reset", "start", "stop"];
+/// React's own hooks, whose results are values that rendering reads, not handles.
+const REACT_HOOKS: [&str; 13] = [
+    "useActionState", "useCallback", "useContext", "useDeferredValue", "useId", "useMemo", "useOptimistic", "useReducer", "useRef",
+    "useState", "useSyncExternalStore", "useTransition", "use",
+];
+
+fn is_custom_hook_call(init: Node) -> bool {
+    callee_name(init).is_some_and(|name| {
+        let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+        hook && !REACT_HOOKS.contains(&name.as_str())
+    })
+}
+
+/// Not in eslint-react: `timer.clear()` or `api.abort()` on what a custom hook returns acts on a handle, not on
+/// a value rendering reads.
+pub fn is_handle_call(scopes: &Scopes, call: Node) -> bool {
+    let Some(callee) = call.node("callee").map(unwrap).filter(|callee| callee.is("MemberExpression")) else { return false };
+    let Some(method) = callee_name(call) else { return false };
+    let Some(object) = callee.node("object") else { return false };
+    HANDLE_METHODS.contains(&method.as_str()) && initialized_from_call(scopes, object, is_custom_hook_call)
+}
+
 /// `isRefLikeChain`: a ref-like name along the chain, or a base `useRef` initializes.
 pub fn is_ref_chain(scopes: &Scopes, node: Node) -> bool {
     let unwrapped = unwrap(node);

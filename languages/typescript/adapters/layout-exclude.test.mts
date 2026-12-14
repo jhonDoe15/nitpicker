@@ -283,6 +283,7 @@ describe('applyLayout', () => {
         'eslint-lint',
         'languages/typescript/preset/defaults/eslint.config.mjs',
         'languages/typescript/preset/defaults/tsconfig.quality.json',
+        'lib/**/*.e2e-spec.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'lib/**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'lib/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
         'spec/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',

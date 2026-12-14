@@ -209,6 +209,9 @@ describe('the false positives the wrapper removes', () => {
     ['a numeric symbol entity', 'export const a = () => <p>&#8594;</p>;'],
     ['a symbol in an expression', "export const a = () => <p>{'\u2192'}</p>;"],
     ['a title that is a symbol', "export const a = () => <button title='×' />;"],
+    ['markdown inside code', "export const a = () => <td><code>{'**bold**'}</code></td>;"],
+    ['a command inside kbd', 'export const a = () => <p><kbd>Ctrl</kbd></p>;'],
+    ['a sample inside pre', 'export const a = () => <pre>## Large Heading</pre>;'],
   ])('does not flag %s in JSX', (_name, code) => {
     expect(ruleIds(code)).toEqual([]);
   });
@@ -220,6 +223,8 @@ describe('the false positives the wrapper removes', () => {
     ['text with a number', 'export const a = () => <p>3 items</p>;'],
     ['a literal in an expression', "export const a = () => <p>{'Save'}</p>;"],
     ['a title', "export const a = () => <button title='Close' />;"],
+    ['text in a paragraph', "export const a = () => <p>{'Save your changes'}</p>;"],
+    ['a title on code', "export const a = () => <code title='Example'>x</code>;"],
   ])('still flags %s in JSX', (_name, code) => {
     expect(ruleIds(code)).toEqual(['formatjs/no-literal-string-in-jsx']);
   });

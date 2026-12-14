@@ -21,6 +21,9 @@
     or ModifierList/Annotation[@SimpleName = 'RunWith']
          //ClassLiteral/ClassType[@SimpleName = ('RandomizedRunner', 'JUnit38ClassRunner', 'AllTests')]]
    [.//MethodDeclaration[@Visibility = 'public'][starts-with(@Name, 'test')]]]
+| .[ancestor::ClassBody or ancestor::EnumBody or ancestor::RecordBody][not(ModifierList/Annotation[@SimpleName = 'Nested'])]
+| .[ClassBody/MethodDeclaration/ModifierList/Annotation[matches(@SimpleName, '(Test|Tests)$') or @SimpleName = ('TestTemplate', 'TestFactory')]
+                                                        [not(matches(@SimpleName, '^(Before|After)'))]]
 ]]></value>
       </property>
     </properties>

@@ -3,11 +3,14 @@ import path from 'node:path';
 import type { Rule } from 'eslint';
 import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
 import { replayedByEngine } from '../../../../eslint-plugin/replay/engine-replay.mts';
+import { isReactXRuleOnEngine } from '../../../../eslint-plugin/engine/engine-requests.mts';
 
 type Conditions = readonly (readonly [string, string])[];
+type ReactLine = 'from-19' | 'before-19' | 'unread';
 
 const REACT_19 = 'react-major-at-least';
 const DETECTED_FALLBACK = '19.3.0';
+const MAJOR_19 = 19;
 const VERSION = /^(\d+)(?:\.(\d+)(?:\.(\d+)(-[\da-z-]+(?:\.[\da-z-]+)*)?)?)?$/iu;
 const gatedRules = new Set([
   'react-x/no-unstable-context-value',
@@ -24,8 +27,6 @@ function detectedReactVersion(): string {
   }
 }
 
-/** The version the plugin reads, when its settings hold nothing but a version string: other settings, or a value of
- * the wrong type, the plugin validates and may answer differently, so the ESLint rule answers for them. */
 function settingsVersion(settings: Rule.RuleContext['settings']): string | undefined {
   const own: unknown = settings['react-x'];
   if (own === undefined) {
@@ -45,16 +46,17 @@ function settingsVersion(settings: Rule.RuleContext['settings']): string | undef
   return typeof version === 'string' ? version : undefined;
 }
 
-function fromReact19(version: string | undefined): boolean | undefined {
+function reactLine(version: string | undefined): ReactLine {
   const parts = VERSION.exec(version ?? '');
   if (parts === null) {
-    return undefined;
+    return 'unread';
   }
   const [major, minor, patch] = [parts[1], parts[2], parts[3]].map((part) => Number(part ?? 0));
-  if (major !== 19) {
-    return Number(major) > 19;
-  }
-  return Number(minor) > 0 || Number(patch) > 0 || parts[4] === undefined;
+  const from19 =
+    major === MAJOR_19
+      ? Number(minor) > 0 || Number(patch) > 0 || parts[4] === undefined
+      : Number(major) > MAJOR_19;
+  return from19 ? 'from-19' : 'before-19';
 }
 
 function noSafeDefaults(options: readonly unknown[]): boolean {
@@ -66,21 +68,25 @@ function holdsFor(react19: boolean) {
     conditions.every(([kind, value]) => kind === REACT_19 && value === '19' && react19);
 }
 
-/** Replays the engine's `no-unstable-context-value` and `no-unstable-default-props` where the engine answers as the
- * ESLint rule would: `react-x` settings that set at most the version (so no React Compiler mode), no
- * `safeDefaultProps`, and a plain version, which decides whether a provider named as a context counts. Elsewhere
- * the ESLint rule runs. */
-export function unstableValuesReplayed(ruleId: string, rule: Rule.RuleModule): Rule.RuleModule {
+/** The rule a react-x rule runs as: the engine's replay for the rules the engine answers, the ESLint rule otherwise.
+ * `no-unstable-context-value` and `no-unstable-default-props` are replayed only where the engine answers as the
+ * ESLint rule would: `react-x` settings that hold nothing but a version string (so no React Compiler mode; other
+ * settings, or a value of the wrong type, the plugin validates and may answer differently), no `safeDefaultProps`,
+ * and a plain version, which decides whether a provider named as a context counts. Elsewhere the ESLint rule runs. */
+export function reactXRuleSource(ruleId: string, rule: Rule.RuleModule): Rule.RuleModule {
+  if (!isReactXRuleOnEngine(ruleId)) {
+    return rule;
+  }
   if (!gatedRules.has(ruleId)) {
     return replayedByEngine(ruleId, rule);
   }
   return {
     ...rule,
     create(context) {
-      const react19 = fromReact19(settingsVersion(context.settings));
-      const answered = react19 !== undefined && noSafeDefaults(context.options);
+      const line = reactLine(settingsVersion(context.settings));
+      const answered = line !== 'unread' && noSafeDefaults(context.options);
       return answered
-        ? replayedByEngine(ruleId, rule, holdsFor(react19)).create(context)
+        ? replayedByEngine(ruleId, rule, holdsFor(line === 'from-19')).create(context)
         : rule.create(context);
     },
   };
