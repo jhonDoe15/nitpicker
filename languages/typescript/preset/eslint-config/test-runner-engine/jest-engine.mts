@@ -8,6 +8,10 @@ export const ENGINE_JEST_RULES: ReadonlySet<string> = new Set([
   'jest/no-conditional-in-test',
   'jest/no-identical-title',
   'jest/valid-expect',
+  'jest/no-focused-tests',
+  'jest/no-disabled-tests',
+  'jest/no-commented-out-tests',
+  'jest/no-mocks-import',
 ]);
 
 const JEST = runnerEngine({
