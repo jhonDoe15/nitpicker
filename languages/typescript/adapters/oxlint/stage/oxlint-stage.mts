@@ -282,7 +282,7 @@ function stageConfig(
     'nursery',
   ];
   return {
-    plugins: ['typescript', 'vitest'],
+    plugins: ['typescript', 'vitest', 'jest'],
     jsPlugins,
     categories: Object.fromEntries(categories.map((category) => [category, 'off'])),
     settings,

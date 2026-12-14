@@ -74,6 +74,26 @@ describe('translateRule', () => {
     expect(translated.plugin).toEqual({ namespace, alias });
   });
 
+  it.each([
+    'jest/no-interpolation-in-snapshots',
+    'jest/no-restricted-matchers',
+    'jest/no-unneeded-async-expect-function',
+    'jest/prefer-called-with',
+    'jest/require-to-throw-message',
+  ])('runs %s on its oxlint port, which reports what the plugin does', (ruleId) => {
+    const rule = ruleId.slice(ruleId.indexOf('/') + 1);
+    const withPort = nativeRuleIndex([{ scope: 'jest', value: rule, type_aware: false }]);
+
+    expect(translateRule(ruleId, { nativeRules: withPort })).toEqual({
+      name: ruleId,
+      typeAware: false,
+    });
+    expect(translateRule(ruleId, { nativeRules }).plugin).toEqual({
+      namespace: 'jest',
+      alias: 'js-jest',
+    });
+  });
+
   it('loads a rule from its ESLint plugin when asked to, even if oxlint has a port', () => {
     const bridgedRules = new Set(['vitest/expect-expect']);
     expect(translateRule('vitest/expect-expect', { nativeRules, bridgedRules }).name).toBe(
