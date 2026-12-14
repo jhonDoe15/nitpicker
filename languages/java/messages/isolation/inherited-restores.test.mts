@@ -14,7 +14,7 @@ function finding(file: string, line: number, rule = RULE) {
 function kept(files: Record<string, string>, findings: ReturnType<typeof finding>[]): string[] {
   const projectRoot = projectWith(files);
   return dropRestoredBySuperclass(findings, { projectRoot, roots: ROOTS }).map(
-    ({ path: file, location }) => `${file}:${location.line}`,
+    ({ path: file, location }) => `${file}:${String(location.line)}`,
   );
 }
 
@@ -128,6 +128,63 @@ describe('dropRestoredBySuperclass', () => {
       kept(withBase('    @AfterEach void after() { Mockito.reset(service); }'), [finding(file, 8)]),
     ).toEqual([`${file}:8`]);
     expect(kept({ [file]: TEST }, [finding(file, 8)])).toEqual([`${file}:8`]);
+  });
+
+  it('drops a static field write that an after-hook writes back', () => {
+    const file = 'src/test/java/shop/FooTest.java';
+    const files = {
+      [file]: TEST.replace('Registry.setMode("x");', 'Registry.mode = "x";'),
+      'src/test/java/shop/BaseTest.java': [
+        'package shop;',
+        '',
+        'abstract class BaseTest {',
+        '    @AfterEach',
+        '    void after() {',
+        '        Registry.mode = null;',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    };
+
+    expect(kept(files, [finding(file, 8), finding(file, 10)])).toEqual([`${file}:10`]);
+  });
+
+  it('stops following a superclass cycle', () => {
+    const file = 'src/test/java/shop/FooTest.java';
+    const files = {
+      [file]: TEST,
+      'src/test/java/shop/BaseTest.java':
+        'package shop;\n\nabstract class BaseTest extends Loop {}\n',
+      'src/test/java/shop/Loop.java': 'package shop;\n\nabstract class Loop extends BaseTest {}\n',
+    };
+
+    expect(kept(files, [finding(file, 8)])).toEqual([`${file}:8`]);
+  });
+
+  it('keeps findings it cannot trace to a static change in a readable project source', () => {
+    const file = 'src/test/java/shop/FooTest.java';
+    const files = {
+      [file]: TEST,
+      'src/test/java/shop/BaseTest.java': [
+        'package shop;',
+        '',
+        'abstract class BaseTest {',
+        '    @AfterEach void after() { Registry.setMode(null); }',
+        '}',
+        '',
+      ].join('\n'),
+    };
+    const projectRoot = projectWith(files);
+    const findings = [
+      { tool: 'pmd', rule: RULE, path: file },
+      finding(file, 99),
+      finding(file, 6),
+      finding('src/test/java/shop/MissingTest.java', 8),
+      finding('../outside/FooTest.java', 8),
+    ];
+
+    expect(dropRestoredBySuperclass(findings, { projectRoot, roots: ROOTS })).toEqual(findings);
   });
 
   it('leaves other rules alone', () => {
