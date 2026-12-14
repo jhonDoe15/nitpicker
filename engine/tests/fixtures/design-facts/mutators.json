@@ -1,0 +1,12 @@
+{
+  "modules": [
+    {"file": "src/main/java/store/Basket.java", "role": "production"},
+    {"file": "src/main/java/store/Shelf.java", "role": "production"},
+    {"file": "src/main/java/store/Sorting.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/store/Basket.java#Basket", "file": "src/main/java/store/Basket.java", "name": "Basket", "line": 6, "kind": "class", "exported": true, "fields": [{"name": "lines", "mutable": true, "private": true}, {"name": "codes", "mutable": true, "private": true}]},
+    {"id": "src/main/java/store/Shelf.java#Shelf", "file": "src/main/java/store/Shelf.java", "name": "Shelf", "line": 6, "kind": "class", "exported": true, "fields": [{"name": "items", "mutable": true, "private": true}, {"name": "spare", "mutable": true, "private": true}]},
+    {"id": "src/main/java/store/Sorting.java#Sorting", "file": "src/main/java/store/Sorting.java", "name": "Sorting", "line": 8, "kind": "class", "exported": true, "fields": []}
+  ]
+}

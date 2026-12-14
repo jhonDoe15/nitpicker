@@ -1,0 +1,24 @@
+{
+  "modules": [
+    {"file": "src/main/java/a/Base.java", "role": "production"},
+    {"file": "src/main/java/a/Circle.java", "role": "production"},
+    {"file": "src/main/java/a/Outer.java", "role": "production"},
+    {"file": "src/main/java/a/Same.java", "role": "production"},
+    {"file": "src/main/java/a/Shape.java", "role": "production"},
+    {"file": "src/main/java/a/Util.java", "role": "production"},
+    {"file": "src/main/java/b/Util.java", "role": "production"},
+    {"file": "src/main/java/c/Client.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/a/Base.java#Base", "file": "src/main/java/a/Base.java", "name": "Base", "line": 3, "kind": "class", "exported": true, "fields": [{"name": "label", "private": true}]},
+    {"id": "src/main/java/a/Circle.java#Circle", "file": "src/main/java/a/Circle.java", "name": "Circle", "line": 3, "kind": "class", "exported": true, "fields": [{"name": "radius", "private": true}], "supertypes": ["src/main/java/a/Base.java#Base", "src/main/java/a/Shape.java#Shape"]},
+    {"id": "src/main/java/a/Outer.java#Outer", "file": "src/main/java/a/Outer.java", "name": "Outer", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/a/Outer.java#Outer.Inner", "file": "src/main/java/a/Outer.java", "name": "Inner", "line": 4, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/a/Outer.java#Outer.Weird", "file": "src/main/java/a/Outer.java", "name": "Weird", "line": 23, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/a/Same.java#Same", "file": "src/main/java/a/Same.java", "name": "Same", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/a/Shape.java#Shape", "file": "src/main/java/a/Shape.java", "name": "Shape", "line": 3, "kind": "interface", "exported": true, "fields": []},
+    {"id": "src/main/java/a/Util.java#Util", "file": "src/main/java/a/Util.java", "name": "Util", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/b/Util.java#Util", "file": "src/main/java/b/Util.java", "name": "Util", "line": 3, "kind": "class", "exported": true, "fields": []},
+    {"id": "src/main/java/c/Client.java#Client", "file": "src/main/java/c/Client.java", "name": "Client", "line": 10, "kind": "class", "exported": true, "fields": [{"name": "circle", "private": true}, {"name": "shapes", "mutable": true, "private": true}]}
+  ]
+}
