@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { removedAfterAll, writeStubEngine } from '../../test-support/engine-stub.mts';
-import { familyReport, reactAppProject, replayedOnce, ruleIdsOf } from './engine-replay.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { removedAfterAll, writeStubEngine } from '../test-support/engine-stub.mts';
+import {
+  familyReport,
+  reactAppProject,
+  replayedOnce,
+  ruleIdsOf,
+} from './engine-replay/engine-replay.mts';
 
 const list = [
   'declare const items: string[];',

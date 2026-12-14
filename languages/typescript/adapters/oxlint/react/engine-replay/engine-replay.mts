@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import type { Environment } from '../../../../../../shared/processes/environment.mts';
 import type { LintMessage } from '../../plan/oxlint-shapes.mts';
@@ -119,40 +119,66 @@ export function ruleIdsOf(lines: readonly string[]): string[] {
   return [...new Set(ids)].toSorted((left, right) => left.localeCompare(right));
 }
 
-type ReplaySuite = FamilyReport & {
-  readonly title: string;
-  readonly prefix: string;
-  readonly compilerOptions: ReactApp['compilerOptions'];
-  readonly files: ReactApp['files'];
-  readonly stubRow: readonly unknown[];
-  readonly stubbedMatch: string;
-  readonly stubbedExpected: readonly string[];
-  readonly expectedRules: readonly string[];
-  readonly platform: string;
+type ReplaySuite = {
+  readonly file: string;
+  readonly source: readonly string[];
+  readonly stub: readonly [
+    ruleId: string,
+    line: number,
+    column: number,
+    endLine: number,
+    endColumn: number,
+  ];
 };
 
-/** Two tests for one rule family: the stub engine's line gets its hint, and the engine matches the rules. */
-export function describeEngineReplay(suite: ReplaySuite): void {
-  const { title, prefix, compilerOptions, files, environment, platform } = suite;
-  const root = reactAppProject(prefix, { compilerOptions, files });
-  const stub = writeStubEngine(root, [suite.stubRow]);
-  removedAfterAll(root);
-  const report = familyReport(root, suite);
-  const runs = replayedOnce(report, { stub, environment, platform });
+type EngineReplay = {
+  readonly stubbed: readonly string[];
+  readonly fromEngine: readonly string[];
+  readonly fromRules: readonly string[];
+  readonly ruleIds: readonly string[];
+  readonly withoutShell: boolean;
+  readonly withoutEngine: boolean;
+};
 
-  describe(title, () => {
-    it.skipIf(platform === 'win32')('reports what the engine found, with the hint', () => {
-      const stubbed = runs.stubbed.filter((line) => line.includes(suite.stubbedMatch));
+const STUB_MESSAGE = 'reported by the stub engine';
 
-      expect(stubbed).toEqual(suite.stubbedExpected);
-    });
-
-    it.skipIf(findEngine(environment) === undefined)(
-      'gets the same report, hints included, from the engine as from the rules themselves',
-      () => {
-        expect(runs.fromEngine).toEqual(runs.fromRules);
-        expect(ruleIdsOf(runs.fromEngine)).toEqual(suite.expectedRules);
-      },
-    );
+/**
+ * One rule family's project (one source file, given as lines, under the shared React policy), a stub
+ * engine that reports `stub` in it, and the lint runs, filled once in beforeAll. The family is the
+ * stubbed rule id's prefix, `stubbed` keeps only that rule's lines, and `environment` is where the
+ * engine is looked up. The family's test file declares its own tests and asserts on these runs.
+ */
+export function engineReplay(
+  { file, source, stub: stubbed }: ReplaySuite,
+  environment: Environment,
+): EngineReplay {
+  const [ruleId, line, column, endLine, endColumn] = stubbed;
+  const family = ruleId.slice(0, ruleId.indexOf('/'));
+  const { platform } = process;
+  const root = reactAppProject(`nitpicker-oxlint-${family}-engine-`, {
+    compilerOptions: { types: [], lib: ['ES2022', 'DOM'], jsx: 'react-jsx' },
+    files: { [file]: source.join('\n') },
   });
+  const stub = writeStubEngine(root, [
+    [file, ruleId, line, column, STUB_MESSAGE, endLine, endColumn],
+  ]);
+  removedAfterAll(root);
+  const report = familyReport(root, { patterns: [file], families: [`${family}/`], environment });
+  const runs = replayedOnce(report, { stub, environment, platform });
+  return {
+    get stubbed() {
+      return runs.stubbed.filter((reported) => reported.includes(ruleId));
+    },
+    get fromEngine() {
+      return runs.fromEngine;
+    },
+    get fromRules() {
+      return runs.fromRules;
+    },
+    get ruleIds() {
+      return ruleIdsOf(runs.fromEngine);
+    },
+    withoutShell: platform === 'win32',
+    withoutEngine: findEngine(environment) === undefined,
+  };
 }

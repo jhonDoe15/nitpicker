@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import {
-  removedAfterAll,
-  reportedLines,
-  writeStubEngine,
-} from '../../test-support/engine-stub.mts';
-import { reactAppProject, replayedOnce } from './engine-replay.mts';
+import { findEngine } from '../../../../../shared/engine/engine-binary.mts';
+import { removedAfterAll, reportedLines, writeStubEngine } from '../test-support/engine-stub.mts';
+import { reactAppProject, replayedOnce } from './engine-replay/engine-replay.mts';
 
 const STUB_MESSAGE = 'reported by the stub engine';
 
