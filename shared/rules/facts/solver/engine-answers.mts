@@ -1,12 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findEngine } from '../../engine/engine-binary.mts';
-import { engineEnvironment } from '../../engine/engine-environment.config.mts';
-import { readEngineLinesSync } from '../../engine/engine-rows.mts';
-import { runEngineSync } from '../../engine/engine-run.mts';
-import { requiredSwitchCheck, type Environment } from '../../processes/environment.mts';
-import type { DecisionQuestion } from '../../logic/typed/solver-types.mts';
+import { findEngine } from '../../../engine/engine-binary.mts';
+import { engineEnvironment } from '../../../engine/engine-environment.config.mts';
+import { readEngineLinesSync } from '../../../engine/engine-rows.mts';
+import { runEngineSync } from '../../../engine/engine-run.mts';
+import { requiredSwitchCheck, type Environment } from '../../../processes/environment.mts';
+import type { AnswerFirst } from '../../../logic/sync/ahead/decided-ahead.mts';
+import type { DecisionQuestion } from '../../../logic/typed/solver-types.mts';
 
 const SOLVER_SWITCH = 'NITPICKER_SOLVER_ENGINE';
 const TIME_LIMIT_MS = 10 * 60 * 1000;
@@ -22,8 +23,7 @@ function questionLine([, { conditions, query, options }]: Questions[number]): st
   return JSON.stringify({ conditions, query, options });
 }
 
-/** Answer line N belongs to question N; only the settled answers are kept. */
-function settledAnswers(file: string, asked: Questions): [string, unknown][] {
+function settledAnswersInOrder(file: string, asked: Questions): [string, unknown][] {
   const answers: [string, unknown][] = [];
   for (const [index, { result }] of [...readEngineLinesSync(file, parseLine)].entries()) {
     const id = asked[index]?.[0];
@@ -34,11 +34,7 @@ function settledAnswers(file: string, asked: Questions): [string, unknown][] {
   return answers;
 }
 
-/**
- * Asks the engine solver the questions that want a verdict (not a counterexample, whose text
- * stays Z3's). Returns only the answers the engine settled: `open` is left for Z3.
- */
-function engineAnswers(
+function verdictsFromEngine(
   questions: Questions,
   binary: string,
   environment: Environment,
@@ -60,19 +56,21 @@ function engineAnswers(
       checkOptional(environment, `logic-decide ended with ${String(status)}: ${stderr}`);
       return [];
     }
-    return settledAnswers(out, asked);
+    return settledAnswersInOrder(out, asked);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
 /**
- * The engine solver as `decidedAhead`'s `answerFirst`, or undefined when
- * `NITPICKER_SOLVER_ENGINE=off` or no engine is found (which fails when the switch is `required`).
+ * The engine solver as `decidedAhead`'s `answerFirst`: it answers the questions that want a verdict
+ * (a counterexample's text stays Z3's) and returns only the ones it settled, leaving `open` to Z3.
+ * Undefined when `NITPICKER_SOLVER_ENGINE=off` or no engine is found (which fails when the switch
+ * is `required`).
  */
 export function solverAnswers(
   environment: Environment = engineEnvironment(),
-): ((questions: Questions) => [string, unknown][]) | undefined {
+): AnswerFirst | undefined {
   if (environment[SOLVER_SWITCH] === 'off') {
     return undefined;
   }
@@ -81,5 +79,5 @@ export function solverAnswers(
     checkOptional(environment, 'it cannot run');
     return undefined;
   }
-  return (questions) => engineAnswers(questions, binary, environment);
+  return (questions) => verdictsFromEngine(questions, binary, environment);
 }
