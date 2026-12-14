@@ -18,6 +18,7 @@ import {
   pathInside as untypedPathInside,
   projectSourceFiles as untypedProjectSourceFiles,
 } from '../review-rules/java-sources.mts';
+import { engineJavaFiles, type EngineJavaFile } from './units/engine-units.mts';
 import { javaUnitFacts } from './units/java-units.mts';
 import { isGeneratedJvm } from '../generated/generated-sources.mts';
 import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
@@ -124,15 +125,25 @@ function neutralDefinition(
   return { file, ...rest, key: definitionKey(definition, context) };
 }
 
+/** A file's definitions and imports: as the engine read them, or from the TypeScript scanner. */
+function parsedOf(
+  projectRoot: string,
+  file: string,
+  fromEngine: ReadonlyMap<string, EngineJavaFile> | undefined,
+): Parsed {
+  const read = fromEngine?.get(file)?.parsed;
+  return read ?? parse(readFileSync(pathInside(projectRoot, file), 'utf8'), file);
+}
+
 function parsedFacts(
   projectRoot: string,
-  options: ReuseFactsOptions,
+  options: ReuseFactsOptions & { owners: Map<string, ReuseProject> },
+  fromEngine: ReadonlyMap<string, EngineJavaFile> | undefined,
 ): Omit<ReuseFacts, 'nearDuplicateUnits'> {
-  const owners = projectSourceFiles(projectRoot, options);
-  const files = [...owners].map(([file, project]) => ({
+  const files = [...options.owners].map(([file, project]) => ({
     file,
     module: project.qualifier ?? '',
-    parsed: parse(readFileSync(pathInside(projectRoot, file), 'utf8'), file),
+    parsed: parsedOf(projectRoot, file, fromEngine),
   }));
   const index = projectIndex(files);
   const bound = files.map((entry) => ({
@@ -163,17 +174,26 @@ function parsedFacts(
   };
 }
 
+/**
+ * The reuse facts of the project's Java and Kotlin files. The engine reads the Java files once, for
+ * their definitions, imports and near-duplicate units; the TypeScript scanner and web-tree-sitter
+ * read Kotlin, a Java file the engine hands back, and every file when the engine is off or fails.
+ */
 export function jvmReuseFacts(projectRoot: string, options: ReuseFactsOptions): ReuseFacts {
-  const facts = parsedFacts(projectRoot, options);
+  const owners = projectSourceFiles(projectRoot, options);
+  const files = [...owners.keys()];
+  const fromEngine = engineJavaFiles(projectRoot, files.filter((file) => file.endsWith('.java')));
   return {
-    ...facts,
-    nearDuplicateUnits: javaUnitFacts(
-      projectRoot,
-      facts.modules.map(({ file }) => file),
-    ),
+    ...parsedFacts(projectRoot, { ...options, owners }, fromEngine),
+    nearDuplicateUnits: javaUnitFacts(projectRoot, files, fromEngine),
   };
 }
 
+/**
+ * The base-snapshot definitions of one file, asked for only when a finding needs them. Base text
+ * stays on the TypeScript scanner: one engine run per asked file would cost more than the scan, and
+ * the engine's Java definitions match the scanner's (`units/engine-definitions.test.mts`).
+ */
 function baselineReader(
   projectRoot: string,
   { baselineRoot, baselineMovesFile }: BaselinePolicy,
