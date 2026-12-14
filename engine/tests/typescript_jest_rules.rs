@@ -1,6 +1,7 @@
 //! The eslint-plugin-jest rules the engine ports against what the plugin reports with the options nitpicker's preset
-//! gives them: the five parity rules on `typescript-jest`, the four option-less test rules on `typescript-jest-tests`.
-//! The expected rows come from `parity/typescript-jest-expected.mts tests/fixtures/<fixtures> <out> [parity|tests]`.
+//! gives them: the five parity rules on `typescript-jest`, the four option-less test rules on `typescript-jest-tests`,
+//! and the four test-structure rules on `typescript-jest-blocks`. The expected rows come from
+//! `parity/typescript-jest-expected.mts tests/fixtures/<fixtures> <out> [parity|tests|blocks]`.
 use std::path::Path;
 use std::process::Command;
 
@@ -20,6 +21,8 @@ fn sorted(mut rows: Vec<Row>) -> Vec<Row> {
 }
 
 const TEST_RULES: [&str; 4] = ["jest/no-commented-out-tests", "jest/no-disabled-tests", "jest/no-focused-tests", "jest/no-mocks-import"];
+
+const BLOCK_RULES: [&str; 4] = ["jest/no-standalone-expect", "jest/valid-describe-callback", "jest/valid-expect-in-promise", "jest/valid-title"];
 
 fn engine_rows(fixtures: &Path, rules: &[&str], settings: &[String]) -> Vec<Row> {
     let mut names: Vec<String> =
@@ -62,12 +65,22 @@ fn a_file_without_a_rules_options_does_not_run_it() {
     assert!(found.iter().all(|row| row[1] == OPTIONS[3].0));
 }
 
+fn option_less_rows(fixtures: &str, rules: &[&str]) -> (Vec<Row>, Vec<Row>) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let settings: Vec<String> = rules.iter().map(|rule| format!("{rule}.options=[]")).collect();
+    let found = engine_rows(&root.join("fixtures").join(fixtures), rules, &settings);
+    let text = std::fs::read_to_string(root.join("expected").join(format!("{fixtures}.json"))).expect("expected");
+    (sorted(found), sorted(serde_json::from_str(&text).expect("json")))
+}
+
 #[test]
 fn jest_test_rules_report_what_the_plugin_reports() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let settings: Vec<String> = TEST_RULES.iter().map(|rule| format!("{rule}.options=[]")).collect();
-    let found = engine_rows(&root.join("fixtures").join("typescript-jest-tests"), &TEST_RULES, &settings);
-    let text = std::fs::read_to_string(root.join("expected").join("typescript-jest-tests.json")).expect("expected");
-    let expected: Vec<Row> = serde_json::from_str(&text).expect("json");
-    assert_eq!(sorted(found), sorted(expected));
+    let (found, expected) = option_less_rows("typescript-jest-tests", &TEST_RULES);
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn jest_block_rules_report_what_the_plugin_reports() {
+    let (found, expected) = option_less_rows("typescript-jest-blocks", &BLOCK_RULES);
+    assert_eq!(found, expected);
 }

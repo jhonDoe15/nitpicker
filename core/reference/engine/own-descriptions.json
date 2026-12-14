@@ -83,6 +83,10 @@
     "jest/no-focused-tests": "Disallow focused tests",
     "jest/no-disabled-tests": "Disallow disabled tests",
     "jest/no-commented-out-tests": "Disallow commented out tests",
-    "jest/no-mocks-import": "Disallow manually importing from `__mocks__`"
+    "jest/no-mocks-import": "Disallow manually importing from `__mocks__`",
+    "jest/valid-title": "Enforce valid titles",
+    "jest/valid-describe-callback": "Enforce valid `describe()` callback",
+    "jest/no-standalone-expect": "Disallow using `expect` outside of `it` or `test` blocks",
+    "jest/valid-expect-in-promise": "Require promises that have expectations in their chain to be valid"
   }
 }

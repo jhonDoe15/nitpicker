@@ -12,6 +12,10 @@ export const ENGINE_JEST_RULES: ReadonlySet<string> = new Set([
   'jest/no-disabled-tests',
   'jest/no-commented-out-tests',
   'jest/no-mocks-import',
+  'jest/valid-title',
+  'jest/valid-describe-callback',
+  'jest/no-standalone-expect',
+  'jest/valid-expect-in-promise',
 ]);
 
 const JEST = runnerEngine({

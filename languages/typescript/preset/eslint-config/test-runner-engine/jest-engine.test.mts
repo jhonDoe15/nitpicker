@@ -27,7 +27,7 @@ describe('the jest rules on the engine', () => {
         [EXPECT_EXPECT]: ['error', { assertFunctionNames: ['expect', 'assert', 'expectTypeOf'] }],
         [VALID_EXPECT]: ['error', { maxArgs: 2 }],
         [TITLES]: 'error',
-        'jest/valid-title': 'error',
+        'jest/no-interpolation-in-snapshots': 'error',
       },
     };
     expect(jestRulesOnEngine([preset])).toEqual([EXPECT_EXPECT, VALID_EXPECT, TITLES]);

@@ -1,0 +1,155 @@
+[
+ [
+  "blocks.test.ts",
+  "jest/no-standalone-expect",
+  1,
+  1,
+  "Expect must be inside of a test block",
+  1,
+  18
+ ],
+ [
+  "blocks.test.ts",
+  "jest/no-standalone-expect",
+  4,
+  3,
+  "Expect must be inside of a test block",
+  4,
+  20
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  54,
+  10,
+  "Describe requires name and callback arguments",
+  54,
+  23
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  55,
+  10,
+  "Second argument must be function",
+  55,
+  29
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  56,
+  19,
+  "No async describe callback",
+  56,
+  33
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  57,
+  21,
+  "Unexpected argument(s) in describe callback",
+  57,
+  22
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  59,
+  3,
+  "Unexpected return statement in describe callback",
+  59,
+  10
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  61,
+  24,
+  "Unexpected return statement in describe callback",
+  61,
+  47
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-describe-callback",
+  62,
+  1,
+  "Describe requires name and callback arguments",
+  62,
+  11
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-expect-in-promise",
+  11,
+  5,
+  "This promise should either be returned or awaited to ensure the expects in its chain are called",
+  13,
+  8
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-expect-in-promise",
+  27,
+  11,
+  "This promise should either be returned or awaited to ensure the expects in its chain are called",
+  29,
+  7
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-expect-in-promise",
+  33,
+  5,
+  "This promise should either be returned or awaited to ensure the expects in its chain are called",
+  35,
+  7
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-title",
+  47,
+  1,
+  "describe should not have an empty title",
+  47,
+  23
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-title",
+  48,
+  10,
+  "should not have leading or trailing spaces",
+  48,
+  19
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-title",
+  49,
+  4,
+  "should not have duplicate prefix",
+  49,
+  14
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-title",
+  50,
+  6,
+  "Title must be a string",
+  50,
+  10
+ ],
+ [
+  "blocks.test.ts",
+  "jest/valid-title",
+  53,
+  20,
+  "\"%x\" is not a valid format specifier",
+  53,
+  29
+ ]
+]
