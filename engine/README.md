@@ -1310,6 +1310,16 @@ declarations and style (`CheckImmutableAnnotation`, `CheckTypeQualifiers`, `Dont
 `FindFinalizeInvocations`, `FindMaskedFields`, `FindRoughConstants`, `FindUncalledPrivateMethods`,
 `OverridingMethodsMustInvokeSuperDetector`, `SerializableIdiom`, `SuspiciousThreadInterrupted`,
 `UncallableMethodOfAnonymousClass`, `UnnecessaryEnvUsage`, `UselessSuppressionDetector`, `XMLFactoryBypass`).
+The same list holds the detectors #3041 drops because they cannot fire on what nitpicker analyses: precompiled
+JSP classes (`JspSpringEvalDetector`, `JstlExpressionWhiteLister`, `JstlOutDetector`, `XslTransformJspDetector`),
+JUnit test classes (`DontAssertInstanceofInTests`, `InvalidJUnitTest`), Scala and Play code
+(`PlayUnvalidatedRedirectDetector`, `ScalaSensitiveDataExposureDetector`, `XssTwirlDetector`), identifiers javac
+rejects (`DontUseEnum`), a sink config nitpicker never passes (`CustomInjectionDetector`), Struts 1 and Wicket
+forms and components (`StrutsValidatorFormDetector`, `WicketXssComponentDetector`), and the Struts 1, Tapestry and
+Wicket endpoint markers, whose documented patterns `exclude.xml` already hides (`Struts1EndpointDetector`,
+`TapestryEndpointDetector`, `WicketEndpointDetector`; no single-detector run has confirmed they report nothing
+else). `XssJspDetector` keeps running until the 11 `XSS_SERVLET` rows #3041 names are traced to it or to
+`XssServletDetector`.
 `DROPPED_PATTERNS` are filtered out of every run and count as covered: `UUF_UNUSED_FIELD` and
 `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` belong to `UnreadFields`, which stays, and the five
 `US_USELESS_SUPPRESSION_ON_*` patterns are what SpotBugs reports for a `@SuppressFBWarnings` that matched no row,
