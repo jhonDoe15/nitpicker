@@ -12,7 +12,6 @@
   "XPathInjectionDetector",
   "Struts1EndpointDetector",
   "CustomInjectionDetector",
-  "SqlInjectionDetector",
   "TDesUsageDetector",
   "GoogleApiKeyDetector",
   "KotlinHardcodedPasswordEqualsDetector",

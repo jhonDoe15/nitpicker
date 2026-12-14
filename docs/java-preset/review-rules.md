@@ -342,9 +342,15 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
 - `GlobalStateLeakInTest` treats a class as the project's when it has no import (the same package) or is imported
   from a package under the test's package root: the first two segments for a root such as `com`, `org`, `io` or a
   country code (`com.acme`), three under `io.github` and the other code hosts, otherwise the first segment (`shop`). A
-  library's statics (`RestAssured.baseURI = ...`) and a class declared in the test file are not checked. The JDK forms
-  match by resolved type. A restore in a superclass, in another class or through a static import is not followed: give
-  the test class its own `@AfterEach`, or add an exception. In a class without a test method (a helper or an
+  library's statics (`RestAssured.baseURI = ...`) and a class declared in the test file are not checked, nor a reflection
+  helper that sets a field of an object the test holds (`ReflectionTestUtils.setField(foo, ...)`, `FieldUtils.setFieldValue`,
+  `Whitebox.setInternalState` with a new object, `this` or a lower-case local or parameter that is not a `Class` as the
+  target; a class literal, a field or a call such as `Registry.getInstance()` as the target still counts). The JDK forms match by resolved type. A restore in an after-hook of
+  a superclass declared in the project (found by import or package under the source roots, up to five levels, with the
+  methods of those classes the hook calls up to two levels) counts when it sets the same state again (any of `setProperty`, `clearProperty` and
+  `setProperties` for system properties), calls `reset...`, `restore...` or `clear...` on the changed class, or calls a
+  static method of a project class whose body does one of these (`Main.reset(saved)` that calls `System.setProperties`). A restore in another class or through a static import is not followed: give the
+  test class its own `@AfterEach`, or add an exception. In a class without a test method (a helper or an
   extension), a restore anywhere in the class counts. The Kotlin preset has the same rule id, and the TypeScript
   (`nitpicker/fake-timers-require-restore`) and Python (`global-state-leak-in-test`) presets the same check for their
   globals.
@@ -353,7 +359,11 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   is not checked, and a local variable of the same name in the method hides the field. The collection, map and
   atomic forms match by resolved type. A method counts as called only through an unqualified or `this.` call, so a write in a method that nothing
   calls is not reported. A project-wide `junit.jupiter.testinstance.lifecycle.default = per_class`
-  in `junit-platform.properties` is not read: annotate the class. The Kotlin preset has the same rule id, and the
+  in `junit-platform.properties` is not read: annotate the class. A write in a per-test hook (`@BeforeEach`, `@Before`,
+  `@BeforeMethod`), or in a method named `reset...`, `clear...`, `init...` or `setUp...` that is not a test and that such a
+  hook or every test of the class calls, is not reported when it stores
+  only literals or upper-case constants (an assignment, an element write, or `put`, `set`, `lazySet` or `setProperty`):
+  it leaves the same state whatever ran before. The Kotlin preset has the same rule id, and the
   TypeScript (`nitpicker/no-shared-test-state`) and Python (`shared-test-state`) presets the same check.
 - `RealClockInTest`, `RandomInTest` and `NetworkInTest` keep the real clock, unseeded randomness and the network out of
   tests, like the TypeScript preset's `nitpicker/no-real-time-random-or-network` and the Python preset's
@@ -362,7 +372,10 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   subtraction of another time (`System.currentTimeMillis() - start`, not `- 60_000`), an argument of `Duration.between`
   or `ChronoUnit.X.between`, a receiver or argument of `isBefore`, `isAfter` or `compareTo`, or of `until` on a time,
   a loop condition, and a local that is only used in those places (a start time, or a deadline such as
-  `Instant.now().plusSeconds(5)`). A start time converted inline with `TimeUnit` (`toNanos`, `toMicros`, `toMillis`,
+  `Instant.now().plusSeconds(5)`). A read shifted by an amount is allowed too, since a value relative to now gives the
+  same result whenever the test runs, unless it is an argument of an assertion (`assert...`, `isEqualTo`, `equals`): `System.currentTimeMillis() + 60_000`, `new Date(System.currentTimeMillis() - 1000L)`,
+  `new Date().getTime() - DAY`, `LocalDate.now().plusDays(1)`, a name made unique with `"junit-" + System.currentTimeMillis()`,
+  and a local only used that way. A start time converted inline with `TimeUnit` (`toNanos`, `toMicros`, `toMillis`,
   `toSeconds`, `toMinutes`, `toHours`, `toDays`) and then subtracted or compared counts as measuring too. Every other read counts: the rule does not follow the value into an assertion or
   the subject, so a timestamp the test only stores is reported too; pass a fixed `Instant` there. `UUID.randomUUID()`
   for an id that no assertion compares is allowed, and `SecureRandom` is left alone (keys and salts are meant to
@@ -377,7 +390,9 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
   `@TestInstance(PER_CLASS)` (JUnit makes one instance per test), or a field that an `@AfterEach`,
   `@After` or `@AfterMethod` stops (`stop`, `close`, `shutdown`). A `start()` on a static field,
   or on an instance field of a `PER_CLASS` class, is left alone, since these starts do nothing
-  once the server or container runs. `SpringApplication.run`, `ProcessBuilder.start`,
+  once the server or container runs. A `SpringApplication.run` or `SpringApplicationBuilder.run` in a method that
+  sets `WebApplicationType.NONE` (or the `web-application-type=none` property) starts no server and is not counted.
+  `SpringApplication.run`, `ProcessBuilder.start`,
   `Runtime.exec`, `startClientAndServer` and an `EmbeddedKafkaBroker` start something new on
   every call. A container is also found through a raw or `var` local, a field, or a builder chain
   on a new container (`new GenericContainer<>(...).withEnv(...).start()`). A start in a helper
