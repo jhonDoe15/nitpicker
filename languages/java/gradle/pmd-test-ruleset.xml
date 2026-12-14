@@ -21,6 +21,9 @@
     or ModifierList/Annotation[@SimpleName = 'RunWith']
          //ClassLiteral/ClassType[@SimpleName = ('RandomizedRunner', 'JUnit38ClassRunner', 'AllTests')]]
    [.//MethodDeclaration[@Visibility = 'public'][starts-with(@Name, 'test')]]]
+| .[ancestor::ClassBody or ancestor::EnumBody or ancestor::RecordBody][not(ModifierList/Annotation[@SimpleName = 'Nested'])]
+| .[ClassBody/MethodDeclaration/ModifierList/Annotation[matches(@SimpleName, '(Test|Tests)$') or @SimpleName = ('TestTemplate', 'TestFactory')]
+                                                        [not(matches(@SimpleName, '^(Before|After)'))]]
 ]]></value>
       </property>
     </properties>
@@ -265,6 +268,11 @@ let $typeOf := function($n) {
           $imports := $unit/ImportDeclaration[@Static = false()][@ImportOnDemand = false()][@ImportedSimpleName = $type],
           $owned := function($package) { $prefix != '' and ($package = $prefix or starts-with($package, concat($prefix, '.'))) }
       return $type != '' and not($type = ('System', 'Thread', 'Runtime'))
+        and not(matches(string($n/@MethodName), '^set(Field|FieldValue|ProtectedFieldValue|InternalState)$')
+                and matches($type, '(Utils|Reflection|Whitebox)$')
+                and exists($n/ArgumentList/*[1][self::ConstructorCall or self::ThisExpression
+                                                   or self::VariableAccess[matches(@Name, '^[a-z]')]
+                                                     [not(pmd-java:typeIs('java.lang.Class'))]]))
         and ($n/self::FieldAccess
              or (matches(string($n/@MethodName), '^set[A-Z]') and not(matches(string($n/@MethodName), '^setUp([A-Z]|$)'))
                  and $n/ArgumentList/@Size > 0))
@@ -601,7 +609,7 @@ return
     </properties>
   </rule>
   <rule name="RealClockInTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This test reads the real clock, so its result depends on when it runs. Pass a fixed time in: a Clock.fixed(...) the subject takes, now(clock) with that clock, or a fixed Instant. An Instant that only marks presence (setDeletedAt(Instant.now())), bases relative values or feeds Clock.fixed is allowed, and so is measuring elapsed time or a polling deadline: System.nanoTime(), a start time subtracted later, or now() compared in a loop.">
+        message="This test reads the real clock, so its result depends on when it runs. Pass a fixed time in: a Clock.fixed(...) the subject takes, now(clock) with that clock, or a fixed Instant. An Instant that only marks presence (setDeletedAt(Instant.now())), bases relative values or feeds Clock.fixed is allowed, so is a read shifted by an amount (System.currentTimeMillis() + 60_000, now().plusDays(1)) or joined into a unique name, and so is measuring elapsed time or a polling deadline: System.nanoTime(), a start time subtracted later, or now() compared in a loop.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -656,7 +664,21 @@ let $mockedStaticTypes := //MethodCall[@MethodName = 'mockStatic']/ArgumentList/
           $uses := $scope//VariableAccess[@Name = $name]
       return $marker($t)
         or ($name != '' and exists($uses)
-            and (every $use in $uses satisfies ($measured($use) or $marker($relativeTop($use))))) }
+            and (every $use in $uses satisfies ($measured($use) or $marker($relativeTop($use))))) },
+    $shifted := function($n) {
+      let $value := $n/ancestor-or-self::*[not(parent::MethodCall[@MethodName = ('getTime', 'toEpochMilli')]
+                                               and not(preceding-sibling::*))][1]
+      return not($n/ancestor::MethodCall[matches(@MethodName, '^(assert.*|isEqualTo|isEqualByComparingTo|isSameAs|equals)$')])
+        and (not($relativeTop($n) is $n)
+        or exists($value/parent::InfixExpression[@Operator = ('+', '-')]
+                    [not(*[not(. is $value)]/descendant-or-self::MethodCall[@MethodName = ('now', 'currentTimeMillis',
+                                                                                         'nanoTime', 'millis', 'instant')])])) },
+    $shiftedLocal := function($n) {
+      let $declarator := $n/parent::VariableDeclarator[parent::LocalVariableDeclaration],
+          $name := string($declarator/VariableId/@Name),
+          $scope := $declarator/ancestor::*[self::Block or self::LambdaExpression][1],
+          $uses := $scope//VariableAccess[@Name = $name]
+      return $name != '' and exists($uses) and (every $use in $uses satisfies ($measured($use) or $shifted($use))) }
 return
 (
   //MethodCall[pmd-java:matchesSig('java.time.Instant#now()')
@@ -679,7 +701,7 @@ return
     or pmd-java:matchesSig('java.time.InstantSource#system()')]
   | //ConstructorCall[pmd-java:typeIsExactly('java.util.Date')][ArgumentList/@Size = 0]
 )
-  [not($measured(.) or $local(.))]
+  [not($measured(.) or $local(.) or $shifted(.) or $shiftedLocal(.))]
   [not(self::MethodCall[pmd-java:matchesSig('java.time.Instant#now()')][$presence(.)])]
   [not($mockedStaticTypes = $timeTypes)]
 ]]></value>
@@ -705,7 +727,7 @@ return
     </properties>
   </rule>
   <rule name="ServerOrContainerPerTest" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Do not start a container, server or process for each test: a non-static @Container field, a @Rule or an instance @RegisterExtension of one, a start in @BeforeEach, @Before or @BeforeMethod (or a method of the class it calls) on an object made for each test, or the same start in two or more tests of a class. Start it once (a static @Container, a @ClassRule, a static @RegisterExtension or @BeforeAll) and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh instance.">
+        message="Do not start a container, server or process for each test: a non-static @Container field, a @Rule or an instance @RegisterExtension of one, a start in @BeforeEach, @Before or @BeforeMethod (or a method of the class it calls) on an object made for each test, or the same start in two or more tests of a class. Start it once (a static @Container, a @ClassRule, a static @RegisterExtension or @BeforeAll) and reset its state between tests, or test the logic against an in-memory implementation and keep the real transport for transport tests. An exception fits only when each test needs a fresh instance. A Spring application that the same method starts with WebApplicationType.NONE (or web-application-type=none) starts no server and is not reported.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -724,9 +746,19 @@ let $perClass := function($type) {
       or pmd-java:hasAnnotation('org.junit.Test')
       or pmd-java:hasAnnotation('org.testng.annotations.Test')
       or pmd-java:hasAnnotation('org.junit.jupiter.params.ParameterizedTest')],
+    $webless := function($call) {
+      exists($call/ancestor::MethodDeclaration[1]//(
+          FieldAccess[@Name = 'NONE'][*[1][self::TypeExpression/ClassType/@SimpleName = 'WebApplicationType'
+                                           or self::AmbiguousName/@Name = 'WebApplicationType']]
+        | VariableAccess[@Name = 'NONE'][ancestor::CompilationUnit/ImportDeclaration[@Static = true()]
+                                           [ends-with(@ImportedName, 'WebApplicationType.NONE')
+                                            or (@ImportOnDemand = true() and ends-with(@ImportedName, 'WebApplicationType'))]]
+        | StringLiteral[matches(lower-case(@Image), 'web-application-type\s*[=:]\s*none')]))
+    },
     $alwaysNew := //MethodCall[
-      pmd-java:matchesSig('org.springframework.boot.SpringApplication#run(_*)')
-      or pmd-java:matchesSig('org.springframework.boot.builder.SpringApplicationBuilder#run(_*)')
+      ((pmd-java:matchesSig('org.springframework.boot.SpringApplication#run(_*)')
+        or pmd-java:matchesSig('org.springframework.boot.builder.SpringApplicationBuilder#run(_*)'))
+       and not($webless(.)))
       or pmd-java:matchesSig('java.lang.ProcessBuilder#start()')
       or pmd-java:matchesSig('java.lang.Runtime#exec(_*)')
       or pmd-java:matchesSig('org.mockserver.integration.ClientAndServer#startClientAndServer(_*)')
@@ -953,7 +985,7 @@ return //*[$isCandidate(.)]
     </properties>
   </rule>
   <rule name="SharedTestState" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="All tests of this class share this field, and this test changes it, so a test passes or fails depending on the tests that ran before it. Shared fields are static ones, and every field of a class with @TestInstance(PER_CLASS) or of a TestNG class (one instance runs all its tests). Create the state in the test, or assign it (or clear() it) in @BeforeEach, @Before or @BeforeMethod so every test starts from the same value. State built once in @BeforeAll that the tests only read is fine.">
+        message="All tests of this class share this field, and this test changes it, so a test passes or fails depending on the tests that ran before it. Shared fields are static ones, and every field of a class with @TestInstance(PER_CLASS) or of a TestNG class (one instance runs all its tests). Create the state in the test, or assign it (or clear() it) in @BeforeEach, @Before or @BeforeMethod so every test starts from the same value. State built once in @BeforeAll that the tests only read is fine, and so is a hook or reset helper (reset*, clear*, init*, setUp*) that stores the same constants every time.">
     <priority>2</priority>
     <properties>
       <property name="xpath">
@@ -992,6 +1024,28 @@ let $testMarks := ('Test', 'ParameterizedTest', 'RepeatedTest', 'TestFactory', '
               or self::TypeExpression[ClassType/@SimpleName = $ref/ancestor::ClassDeclaration/@SimpleName]])) then ()
         else if ($ref/self::VariableAccess and exists($member//VariableId[@Name = $name][@Field = false()])) then ()
         else ($ref/ancestor::ClassBody/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name])[last()] },
+    $constant := function($values) {
+      every $value in $values satisfies exists($value[self::NumericLiteral or self::StringLiteral or self::CharLiteral
+        or self::BooleanLiteral or self::NullLiteral
+        or self::UnaryExpression[@Operator = '-'][NumericLiteral]
+        or self::VariableAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]
+        or self::FieldAccess[matches(@Name, '^[A-Z][A-Z0-9_]*$')]]) },
+    $idempotent := function($ref) {
+      let $site := $ref/ancestor::MethodDeclaration[last()],
+          $class := $site/ancestor::ClassBody[1],
+          $tests := $class/MethodDeclaration[$marked(., $testMarks)],
+          $callsSite := function($method) {
+            exists($method//MethodCall[@MethodName = $site/@Name][*[1][self::ArgumentList or self::ThisExpression]]) }
+      return ($marked($site, ('BeforeEach', 'Before', 'BeforeMethod'))
+              or (matches(string($site/@Name), '^(reset|clear|init|setUp)([A-Z_]|$)')
+                  and not($marked($site, ($testMarks, $onceMarks)))
+                  and (some $hook in $class/MethodDeclaration[$marked(., ('BeforeEach', 'Before', 'BeforeMethod'))]
+                         satisfies $callsSite($hook)
+                       or (exists($tests) and (every $test in $tests satisfies $callsSite($test))))))
+        and (exists($ref/parent::AssignmentExpression[@Operator = '='][$constant(*[2])])
+             or exists($ref/parent::ArrayAccess/parent::AssignmentExpression[@Operator = '='][$constant(*[2])])
+             or exists($ref/parent::MethodCall[@MethodName = ('put', 'set', 'lazySet', 'setProperty')]
+                         [ArgumentList/@Size > 0][$constant(ArgumentList/*)])) },
     $writes := (
       //AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess],
       //UnaryExpression[@Operator = ('++', '--')]/*[1][self::VariableAccess or self::FieldAccess],
@@ -1002,6 +1056,7 @@ $writes
   [let $ref := ., $field := $fieldOf(.), $class := $field/../..,
        $direct := exists(parent::AssignmentExpression | parent::UnaryExpression)
    return exists($field)
+     and not($idempotent($ref))
      and not($field/ModifierList/Annotation)
      and (if ($direct) then not($field/VariableDeclarator/VariableId/@Final = true())
           else if (parent::ArrayAccess) then exists($field/ArrayType)

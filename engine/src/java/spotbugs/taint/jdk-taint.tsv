@@ -5,6 +5,9 @@
 # The rows of encoding libraries (OWASP Encoder, ESAPI, Commons Lang and Text, Spring, Guava) were measured by lab runs
 # that hand a tainted value to each public String method of theirs and read what an SQL, an XSS and a header sink
 # report; methods all three report as unknown have no row.
+# The Anorm and Scala rows were measured by lab runs on Anorm 2.5 and 2.7 and Scala 2.12 and 2.13 that hand a constant,
+# an unknown and a tainted query through them to an Anorm or Slick sink (List$.apply, Option and the other query
+# builders give unknown values).
 # Methods not listed return unknown values and make mutable arguments unknown.
 java.lang.String	toString		this	
 java.lang.String	valueOf	long	safe	
@@ -270,3 +273,7 @@ org.springframework.web.util.HtmlUtils	htmlEscapeHex	java.lang.String,java.lang.
 org.springframework.web.util.HtmlUtils	htmlUnescape	java.lang.String	arg0	
 org.springframework.web.util.JavaScriptUtils	javaScriptEscape	java.lang.String	arg0	xss
 com.google.common.escape.Escaper	escape	java.lang.String	arg0	xss,crlf
+anorm.package$	SQL	java.lang.String	arg0	
+anorm.package$	sqlToSimple	anorm.SqlQuery	arg0	
+scala.collection.Seq$	apply	scala.collection.Seq	arg0	
+scala.Predef$	wrapRefArray	java.lang.Object[]	arg0	
