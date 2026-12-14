@@ -49,7 +49,7 @@ const SOURCES = {
   'src/barrel/index.ts': "export * from './constants';\nexport * from './colors';",
   'src/barrel/constants.ts': 'export const MAX_ZOOM = 30;\nexport const SCROLL_TIMEOUT = 100;',
   'src/barrel/colors.ts':
-    "export const PALETTE_SIZE = 7;\nexport const rgbToHex = (r: number) => String(r);\nexport { MAX_ZOOM as ZOOM } from './constants';",
+    "export const PALETTE_SIZE = 70;\nexport const rgbToHex = (r: number) => String(r);\nexport { MAX_ZOOM as ZOOM } from './constants';",
   'test/helpers/values.ts': 'export const HELPER_LIMIT = 123;',
 };
 
@@ -281,7 +281,7 @@ describe('no-copied-constant', () => {
         "import { rgbToHex } from '../src/barrel';",
         'expect(rgbToHex(30)).toBe("30");',
         'expect(rgbToHex(100)).toBe("100");',
-        'expect(rgbToHex(7)).toBe("7");',
+        'expect(rgbToHex(70)).toBe("70");',
       ].join('\n'),
     );
 

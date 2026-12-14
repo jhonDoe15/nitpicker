@@ -219,6 +219,8 @@ SA_LOCAL_SELF_COMPUTATION	spotbugs/SA_LOCAL_SELF_COMPUTATION	Nonsensical self co
 SBSC_USE_STRINGBUFFER_CONCATENATION	spotbugs/SBSC_USE_STRINGBUFFER_CONCATENATION	Method concatenates strings using in a loop
 SCALA_COMMAND_INJECTION	own	A Scala process command built from a value the code does not control.
 SCALA_PATH_TRAVERSAL_IN	own	A Scala source read from a path built from a value the code does not control.
+SCALA_SQL_INJECTION_ANORM	own	An Anorm query built from a value the code does not control.
+SCALA_SQL_INJECTION_SLICK	own	A Slick query built from a value the code does not control.
 SC_START_IN_CTOR	spotbugs/SC_START_IN_CTOR	Constructor invokes thread start
 SE_BAD_FIELD	spotbugs/SE_BAD_FIELD	Non transient non serializable instance field in serializable class
 SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	spotbugs/SE_COMPARATOR_SHOULD_BE_SERIALIZABLE	Comparator doesn't implement serializable
@@ -233,9 +235,14 @@ SING_SINGLETON_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONEABLE
 SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	spotbugs/SING_SINGLETON_IMPLEMENTS_CLONE_METHOD	Class using singleton design pattern implements clone method without being an unconditional clonenotsupportedexception thrower
 SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	spotbugs/SING_SINGLETON_IMPLEMENTS_SERIALIZABLE	Class using singleton design pattern directly or indirectly implements serializable interface
 SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	spotbugs/SING_SINGLETON_INDIRECTLY_IMPLEMENTS_CLONEABLE	Class using singleton design pattern indirectly implements cloneable interface
+SQL_INJECTION	own	An SQL query built from a value the code does not control.
+SQL_INJECTION_HIBERNATE	own	A Hibernate HQL or SQL query built from a value the code does not control.
 SQL_INJECTION_JDBC	own	A JDBC query built from a value the code does not control.
+SQL_INJECTION_JDO	own	A JDO query built from a value the code does not control.
 SQL_INJECTION_JPA	own	A JPA query built from a value the code does not control.
 SQL_INJECTION_SPRING_JDBC	own	A Spring JDBC query built from a value the code does not control.
+SQL_INJECTION_TURBINE	own	A Turbine peer query built from a value the code does not control.
+SQL_INJECTION_VERTX	own	A Vert.x SQL client query built from a value the code does not control.
 SR_NOT_CHECKED	spotbugs/SR_NOT_CHECKED	Method ignores results of inputstream skip
 SSL_CONTEXT	own	An SSLContext asked for SSL instead of TLS.
 SS_SHOULD_BE_STATIC	spotbugs/SS_SHOULD_BE_STATIC	Unread field should this field be static

@@ -3,6 +3,7 @@ import { ancestorsOf, nameOf, type SourceCode } from '../../typed/node-views.mts
 import { chainRootName } from '../../typed/syntax-views.mts';
 import { stringValue } from '../../analysis/constant-resolution.mts';
 import { propertyKeyName } from '../../analysis/test-code-analysis.mts';
+import { elementName } from '../jsx.mts';
 import { findColor, namedColor } from './color-text.mts';
 
 type Verdict = 'pass' | 'yes' | 'no';
@@ -148,6 +149,24 @@ function valueOwner(node: TSESTree.Node): {
   return { owner: undefined, child };
 }
 
+const ARTWORK_ATTRIBUTES = new Set(['fill', 'stroke', 'stopColor', 'floodColor', 'lightingColor']);
+
+function isArtworkAttribute(attribute: TSESTree.JSXAttribute, name: string | undefined): boolean {
+  const opening = attribute.parent;
+  const tag = elementName(opening);
+  if (tag === undefined) {
+    return false;
+  }
+  if (name === 'content') {
+    return tag === 'meta';
+  }
+  const inSvg = ancestorsOf(opening.parent).some(
+    (ancestor) =>
+      ancestor.type === AST_NODE_TYPES.JSXElement && elementName(ancestor.openingElement) === 'svg',
+  );
+  return ARTWORK_ATTRIBUTES.has(name ?? '') && /^[a-z]/u.test(tag) && inSvg;
+}
+
 function positionOf(sourceCode: SourceCode, node: TSESTree.Node): Position {
   const { owner, child } = valueOwner(node);
   if (owner?.type === AST_NODE_TYPES.JSXAttribute) {
@@ -156,7 +175,7 @@ function positionOf(sourceCode: SourceCode, node: TSESTree.Node): Position {
       colorPosition: COLOR_PROPERTIES.has(name),
       colorAttribute: COLOR_PROPERTIES.has(name),
       style: STYLE_ATTRIBUTES.has(name),
-      skipped: NON_COLOR_ATTRIBUTES.test(name ?? ''),
+      skipped: NON_COLOR_ATTRIBUTES.test(name ?? '') || isArtworkAttribute(owner, name),
     };
   }
   if (owner?.type === AST_NODE_TYPES.Property) {
