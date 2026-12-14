@@ -4,11 +4,13 @@ import { nitpickerRules } from '../index.mts';
 import * as regexp from '../../eslint-config/regexp/regexp-engine.mts';
 import * as accessibility from '../../eslint-config/react/rules/accessibility-engine.mts';
 import { domainTypeAwareFunctionalRules } from '../../eslint-config/strict/strict-domain.mts';
+import * as jest from '../../eslint-config/test-runner-engine/jest-engine.mts';
 import * as vitest from '../../eslint-config/vitest/vitest-engine.mts';
 import {
   ENGINE_CORE_RULES,
   ENGINE_FIX_RULES,
   ENGINE_FUNCTIONAL_RULES,
+  ENGINE_JEST_RULES,
   ENGINE_JSX_A11Y_RULES,
   ENGINE_REACT_X_RULES,
   ENGINE_REGEXP_RULES,
@@ -24,6 +26,8 @@ import {
   isRegexpRuleOnEngine,
   isTestingLibraryRuleOnEngine,
   isTypedOnEngine,
+  jestRulesOnEngine,
+  jestSettings,
   regexpSettings,
   runsOnEngine,
   vitestRulesOnEngine,
@@ -279,5 +283,11 @@ describe('requests for plugin rules on the engine', () => {
     expect(ENGINE_VITEST_RULES).toBe(vitest.ENGINE_VITEST_RULES);
     expect(vitestRulesOnEngine).toBe(vitest.vitestRulesOnEngine);
     expect(vitestSettings).toBe(vitest.vitestSettings);
+  });
+
+  it('hands the lint bridge the jest rule requests of the runner config', () => {
+    expect(ENGINE_JEST_RULES).toBe(jest.ENGINE_JEST_RULES);
+    expect(jestRulesOnEngine).toBe(jest.jestRulesOnEngine);
+    expect(jestSettings).toBe(jest.jestSettings);
   });
 });
