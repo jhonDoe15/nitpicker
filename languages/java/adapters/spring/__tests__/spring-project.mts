@@ -257,6 +257,7 @@ const REVIEW_RULES = new Set([
   'BigDecimalExactDivide',
   'ScheduledTaskStopsOnFailure',
   'RequestThreadLocalNotCleared',
+  'ThreadLocalNeverRemoved',
   'FutureJoinedWhereStarted',
   'LocalExecutorNeverShutDown',
   'ParallelStreamBlockingIo',
