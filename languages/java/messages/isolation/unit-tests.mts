@@ -10,6 +10,7 @@ import {
   isIntegrationTest as untypedIsIntegrationTest,
   isSpringBootTest as untypedIsSpringBootTest,
 } from '../../adapters/test-times/integration-tests.mts';
+import { dropClearedPmdFindings } from './cleared-findings.mts';
 
 type Locate = (directory: string, fileName: string) => string | undefined;
 type IsolationFinding = { readonly tool: string; readonly rule: string; readonly path: string };
@@ -93,12 +94,12 @@ export function dropNetworkInIntegrationTests<Finding extends IsolationFinding>(
     testRoots = [],
   }: { projectRoot: string | undefined; testRoots?: readonly string[] },
 ): Finding[] {
-  if (projectRoot === undefined || !findings.some((finding) => finding.rule === NETWORK_RULE)) {
-    return findings;
-  }
-  const isIntegration = integrationTestFiles(projectRoot, testRoots);
-  return findings.filter(
-    (finding) =>
-      finding.tool !== 'pmd' || finding.rule !== NETWORK_RULE || !isIntegration(finding.path),
-  );
+  return dropClearedPmdFindings(findings, {
+    rule: NETWORK_RULE,
+    projectRoot,
+    clearedIn: (root) => {
+      const isIntegration = integrationTestFiles(root, testRoots);
+      return (finding) => isIntegration(finding.path);
+    },
+  });
 }
