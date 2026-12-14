@@ -1,13 +1,45 @@
-//! What the built-in Rust rules share: where test code starts, calls by name, names a node reads, and findings.
+//! What the built-in Rust rules share: the file's `RustTree` with its text, where test code starts, calls by name,
+//! names a node reads, and findings. The rules read the tree, not tree-sitter's nodes, so each of them sees into the
+//! arguments of `println!(..)`, `vec![..]` or `assert!(..)` without asking for it.
 use crate::engine::finding::Finding;
-use crate::engine::source::{SourceFile, named_children, parent, walk};
-use tree_sitter::Node;
+use crate::engine::source::SourceFile;
+use crate::rust::tree::RustTree;
+use std::rc::Rc;
 
 /// Kinds that open a loop body or an iteration callback.
 pub const LOOPS: &[&str] = &["for_expression", "while_expression", "loop_expression"];
 
 /// Iterator adapters whose closure runs once per element.
 pub const PER_ELEMENT: &[&str] = &["for_each", "map", "filter", "filter_map", "flat_map", "find", "find_map", "any", "all", "position", "try_for_each", "fold", "inspect", "take_while", "skip_while", "map_while", "partition", "retain"];
+
+/// A file with its tree, shared with the other rules that check the file. It derefs to the tree, so a rule asks it
+/// for `kind`, `parent`, `children`, `field` and `below` of a node id, and for the node's `text`.
+pub struct View<'f> {
+    pub file: &'f SourceFile,
+    tree: Rc<RustTree>,
+}
+
+impl<'f> View<'f> {
+    pub fn of(file: &'f SourceFile) -> View<'f> {
+        View { file, tree: RustTree::shared(file) }
+    }
+
+    pub fn text(&self, id: u32) -> &'f str {
+        self.tree.source(&self.file.text, id)
+    }
+
+    /// Every node of the file, in document order.
+    pub fn all(&self) -> std::ops::RangeInclusive<u32> {
+        self.below(0)
+    }
+}
+
+impl std::ops::Deref for View<'_> {
+    type Target = RustTree;
+    fn deref(&self) -> &RustTree {
+        &self.tree
+    }
+}
 
 /// Whether the file is test code by its name: `tests.rs`, `test.rs`, `*_test.rs` or `*_tests.rs`. Folders are not
 /// read, since the path may lie under any folder; callers leave out `tests/` and `benches/` themselves.
@@ -16,165 +48,160 @@ fn test_path(path: &str) -> bool {
     matches!(name, "tests.rs" | "test.rs") || name.ends_with("_test.rs") || name.ends_with("_tests.rs")
 }
 
+/// The text of the attributes written right before an item; the tree holds no comments to skip between them.
+fn attributes<'f>(view: &View<'f>, item: u32) -> Vec<&'f str> {
+    let Some(holder) = view.parent(item) else { return Vec::new() };
+    let siblings = view.children(holder);
+    let at = siblings.iter().position(|sibling| *sibling == item).unwrap_or_default();
+    siblings[..at].iter().rev().take_while(|sibling| view.kind(**sibling) == "attribute_item").map(|sibling| view.text(*sibling)).collect()
+}
+
 /// Whether the node sits in test code: a test file, or an item marked `#[test]` or `#[cfg(test)]`.
-pub fn in_test(file: &SourceFile, node: Node) -> bool {
-    if test_path(&file.path) {
+pub fn in_test(view: &View, node: u32) -> bool {
+    if test_path(&view.file.path) {
         return true;
     }
     let mut at = Some(node);
     while let Some(item) = at {
-        if matches!(item.kind(), "function_item" | "mod_item" | "impl_item") && crate::rust::is_test(&crate::rust::attributes(file, item)) {
+        if matches!(view.kind(item), "function_item" | "mod_item" | "impl_item") && crate::rust::is_test(&attributes(view, item)) {
             return true;
         }
-        at = parent(item);
+        at = view.parent(item);
     }
     false
 }
 
 /// The name a call calls: the method of `a.b(..)`, the last part of `a::b(..)` or the function of `b(..)`.
-pub fn callee<'f>(file: &'f SourceFile, call: Node) -> Option<&'f str> {
-    let function = call.child_by_field_name("function")?;
-    match function.kind() {
-        "field_expression" => function.child_by_field_name("field").map(|field| file.text_of(field)),
-        "scoped_identifier" => function.child_by_field_name("name").map(|name| file.text_of(name)),
-        "identifier" => Some(file.text_of(function)),
-        "generic_function" => function.child_by_field_name("function").and_then(|inner| match inner.kind() {
-            "field_expression" => inner.child_by_field_name("field").map(|field| file.text_of(field)),
-            "scoped_identifier" => inner.child_by_field_name("name").map(|name| file.text_of(name)),
-            _ => Some(file.text_of(inner)),
-        }),
+pub fn callee<'f>(view: &View<'f>, call: u32) -> Option<&'f str> {
+    let function = view.field(call, "function")?;
+    let named = |inner: u32| match view.kind(inner) {
+        "field_expression" => view.field(inner, "field").map(|field| view.text(field)),
+        "scoped_identifier" => view.field(inner, "name").map(|name| view.text(name)),
+        _ => Some(view.text(inner)),
+    };
+    match view.kind(function) {
+        "field_expression" | "scoped_identifier" | "identifier" => named(function),
+        "generic_function" => view.field(function, "function").and_then(named),
         _ => None,
     }
 }
 
 /// The receiver of a method call `a.b(..)`.
-pub fn receiver(call: Node) -> Option<Node> {
-    let function = call.child_by_field_name("function")?;
-    let function = if function.kind() == "generic_function" { function.child_by_field_name("function")? } else { function };
-    (function.kind() == "field_expression").then(|| function.child_by_field_name("value")).flatten()
+pub fn receiver(view: &View, call: u32) -> Option<u32> {
+    let function = view.field(call, "function")?;
+    let function = if view.kind(function) == "generic_function" { view.field(function, "function")? } else { function };
+    (view.kind(function) == "field_expression").then(|| view.field(function, "value")).flatten()
 }
 
 /// The argument expressions of a call.
-pub fn arguments(call: Node) -> Vec<Node> {
-    call.child_by_field_name("arguments").map(named_children).unwrap_or_default()
+pub fn arguments(view: &View, call: u32) -> Vec<u32> {
+    view.field(call, "arguments").map(|list| view.children(list).to_vec()).unwrap_or_default()
 }
 
 /// Whether a node reads a name: an identifier with that text anywhere in it, macro arguments included.
-pub fn reads(file: &SourceFile, node: Node, name: &str) -> bool {
-    let mut found = false;
-    walk(node, |inner| found |= inner.kind() == "identifier" && file.text_of(inner) == name);
-    found
+pub fn reads(view: &View, node: u32, name: &str) -> bool {
+    view.below(node).any(|inner| view.kind(inner) == "identifier" && view.text(inner) == name)
 }
 
 /// The names a pattern binds.
-pub fn bound(file: &SourceFile, pattern: Node) -> Vec<String> {
+pub fn bound(view: &View, pattern: u32) -> Vec<String> {
     let mut names = Vec::new();
-    walk(pattern, |inner| {
-        let field = parent(inner).and_then(|outer| (outer.kind() == "field_pattern").then_some(outer));
-        if inner.kind() == "identifier" && field.is_none_or(|outer| outer.child_by_field_name("name") != Some(inner) || outer.named_child_count() == 1) {
-            names.push(file.text_of(inner).to_string());
+    for inner in view.below(pattern) {
+        let field = view.parent(inner).filter(|outer| view.kind(*outer) == "field_pattern");
+        if view.kind(inner) == "identifier" && field.is_none_or(|outer| view.field(outer, "name") != Some(inner) || view.children(outer).len() == 1) {
+            names.push(view.text(inner).to_string());
         }
-        if inner.kind() == "shorthand_field_identifier" {
-            names.push(file.text_of(inner).to_string());
+        if view.kind(inner) == "shorthand_field_identifier" {
+            names.push(view.text(inner).to_string());
         }
-    });
+    }
     names
 }
 
 /// The text of a node with a leading `&`, `&mut` or `*` and `.iter()`-like calls taken off: the collection a
 /// scan or loop walks.
-pub fn collection<'f>(file: &'f SourceFile, node: Node) -> &'f str {
+pub fn collection<'f>(view: &View<'f>, node: u32) -> &'f str {
     let mut at = node;
     loop {
-        match at.kind() {
-            "reference_expression" | "unary_expression" | "parenthesized_expression" => match at.named_child(at.named_child_count().saturating_sub(1) as u32) {
-                Some(inner) => at = inner,
+        match view.kind(at) {
+            "reference_expression" | "unary_expression" | "parenthesized_expression" => match view.children(at).last() {
+                Some(inner) => at = *inner,
                 None => break,
             },
-            "call_expression" if matches!(callee(file, at), Some("iter" | "iter_mut" | "into_iter" | "values" | "keys" | "clone")) && arguments(at).is_empty() => match receiver(at) {
+            "call_expression" if matches!(callee(view, at), Some("iter" | "iter_mut" | "into_iter" | "values" | "keys" | "clone")) && arguments(view, at).is_empty() => match receiver(view, at) {
                 Some(inner) => at = inner,
                 None => break,
             },
             _ => break,
         }
     }
-    file.text_of(at)
+    view.text(at)
 }
 
 /// Every call in a node, itself included, in document order.
-pub fn calls(node: Node) -> Vec<Node> {
-    let mut found = Vec::new();
-    walk(node, |inner| {
-        if inner.kind() == "call_expression" {
-            found.push(inner);
-        }
-    });
-    found
+pub fn calls(view: &View, node: u32) -> Vec<u32> {
+    view.below(node).filter(|inner| view.kind(*inner) == "call_expression").collect()
 }
 
-pub fn report(file: &SourceFile, node: Node, rule: &str, message: String, out: &mut Vec<Finding>) {
-    let start = node.start_byte();
-    let line_start = file.text[..start].rfind('\n').map_or(0, |at| at + 1);
-    let column = file.text.get(line_start..start).unwrap_or_default().encode_utf16().count() + 1;
-    out.push(Finding { file: file.path.clone(), line: file.line(node), column, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None });
+/// Reports a finding at the start of a node: its offset is the file's, inside a macro argument too.
+pub fn report(view: &View, node: u32, rule: &str, message: String, out: &mut Vec<Finding>) {
+    let (line, column) = view.place(&view.file.text, view.nodes[node as usize].start);
+    out.push(Finding { file: view.file.path.clone(), line, column, rule: rule.to_string(), message, symbol: None, priority: None, arguments: None, end: None });
 }
 
 /// Where a name a node reads comes from.
-pub enum Origin<'t> {
+pub enum Origin {
     /// A parameter of the function.
     Parameter,
     /// A `let`, `if let`, `while let`, `for`, `match` or closure parameter, with the value it was taken from (for a
     /// closure parameter: what the closure's method is called on).
-    Value(Node<'t>),
+    Value(u32),
     Unknown,
 }
 
 /// The function item around a node, closures passed over.
-pub fn outer_function(node: Node) -> Option<Node> {
+pub fn outer_function(view: &View, node: u32) -> Option<u32> {
     let mut at = Some(node);
     while let Some(item) = at {
-        if item.kind() == "function_item" {
+        if view.kind(item) == "function_item" {
             return Some(item);
         }
-        at = parent(item);
+        at = view.parent(item);
     }
     None
 }
 
-fn holder_value<'t>(holder: Node<'t>) -> Option<Node<'t>> {
-    match holder.kind() {
-        "let_declaration" | "let_condition" => holder.child_by_field_name("value"),
-        "for_expression" => holder.child_by_field_name("value"),
-        "match_arm" => parent(holder).and_then(parent).and_then(|outer| outer.child_by_field_name("value")),
-        "closure_parameters" => parent(holder).and_then(parent).and_then(|list| (list.kind() == "arguments").then(|| parent(list)).flatten()).and_then(receiver),
+fn holder_value(view: &View, holder: u32) -> Option<u32> {
+    let grandparent = |node: u32| view.parent(node).and_then(|outer| view.parent(outer));
+    match view.kind(holder) {
+        "let_declaration" | "let_condition" | "for_expression" => view.field(holder, "value"),
+        "match_arm" => grandparent(holder).and_then(|outer| view.field(outer, "value")),
+        "closure_parameters" => grandparent(holder).filter(|list| view.kind(*list) == "arguments").and_then(|list| view.parent(list)).and_then(|call| receiver(view, call)),
         _ => None,
     }
 }
 
 /// The last binding of `name` in the function around `used` that starts before it.
-pub fn origin<'t>(file: &SourceFile, used: Node<'t>, name: &str) -> Origin<'t> {
-    let Some(function) = outer_function(used) else { return Origin::Unknown };
-    let mut found: Option<(Node<'t>, bool)> = None;
-    walk(function, |node| {
-        if node.start_byte() >= used.start_byte() {
-            return;
-        }
-        let pattern = match node.kind() {
-            "parameter" if parent(node).and_then(parent) == Some(function) => node.child_by_field_name("pattern").map(|pattern| (pattern, true)),
-            "let_declaration" | "let_condition" | "for_expression" => node.child_by_field_name("pattern").map(|pattern| (pattern, false)),
-            "match_arm" => node.child_by_field_name("pattern").map(|pattern| (pattern, false)),
+pub fn origin(view: &View, used: u32, name: &str) -> Origin {
+    let Some(function) = outer_function(view, used) else { return Origin::Unknown };
+    let before = view.nodes[used as usize].start;
+    let mut found: Option<(u32, bool)> = None;
+    for node in view.below(function).filter(|node| view.nodes[*node as usize].start < before) {
+        let pattern = match view.kind(node) {
+            "parameter" if view.parent(node).and_then(|list| view.parent(list)) == Some(function) => view.field(node, "pattern").map(|pattern| (pattern, true)),
+            "let_declaration" | "let_condition" | "for_expression" | "match_arm" => view.field(node, "pattern").map(|pattern| (pattern, false)),
             "closure_parameters" => Some((node, false)),
             _ => None,
         };
         if let Some((pattern, parameter)) = pattern {
-            if bound(file, pattern).iter().any(|bound| bound == name) {
+            if bound(view, pattern).iter().any(|bound| bound == name) {
                 found = Some((if parameter { pattern } else { node }, parameter));
             }
         }
-    });
+    }
     match found {
         Some((_, true)) => Origin::Parameter,
-        Some((holder, false)) => holder_value(holder).map_or(Origin::Unknown, Origin::Value),
+        Some((holder, false)) => holder_value(view, holder).map_or(Origin::Unknown, Origin::Value),
         None => Origin::Unknown,
     }
 }

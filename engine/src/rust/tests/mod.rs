@@ -38,6 +38,14 @@ fn macro_arguments_read_as_expressions_and_macro_rules_bodies_are_left_out() {
 }
 
 #[test]
+fn a_tree_is_built_once_for_every_rule_that_checks_the_same_text() {
+    let text = "fn f() { g(); }\n";
+    let built = RustTree::shared(&file(text));
+    assert!(std::rc::Rc::ptr_eq(&built, &RustTree::shared(&file(text))));
+    assert!(!std::rc::Rc::ptr_eq(&built, &RustTree::shared(&file("fn h() {}\n"))));
+}
+
+#[test]
 fn test_modules_declared_elsewhere_cover_their_files() {
     let root = std::env::temp_dir().join(format!("nitpicker-rust-test-modules-{}", std::process::id()));
     std::fs::create_dir_all(root.join("parts")).expect("folder");
