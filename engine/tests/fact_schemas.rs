@@ -66,6 +66,11 @@ fn outputs(folder: &Path) -> Vec<(&'static str, bool, String)> {
     engine(&["java-structure", "--structure", path(&structure), "--classes", path(&classes), "--project", "tests/fixtures/java-structure", "."]);
     found.push(("java-structure", false, read(&structure)));
     found.push(("java-structure-classes", false, read(&classes)));
+    let design = folder.join("design.json");
+    let design_files = folder.join("design-files.txt");
+    std::fs::write(&design_files, "src/main/java/sale/Basket.java\nsrc/main/java/sale/Label.java\nsrc/main/java/sale/Receipt.java\nsrc/main/java/sale/Till.java\n").expect("list");
+    engine(&["java-design-facts", "--out", path(&design), "--project", "../languages/java/adapters/design/fixtures/lombok", "--files", path(&design_files)]);
+    found.push(("java-design-facts", false, read(&design)));
     let effects_classes = Path::new(ROOT).join("tests/fixtures/effects/classes");
     let input = folder.join("effects-input.txt");
     let unreadable = folder.join("unreadable");

@@ -1,14 +1,14 @@
 //! expect-expect: a test with no assertion in it, reported at the end of the file.
-use super::calls::{Calls, Kind, node_name};
+use super::calls::{Calls, Dialect, Kind, node_name};
 use super::{Found, Place, test_calls_of_function};
 use crate::typescript::js_regex::JsRegex;
 use crate::typescript::rules::support::view::Node;
 use crate::typescript::rules::testing_library::nodes::{accessor, is_named};
 use serde_json::Value as Json;
 
-const RULE: &str = "vitest/expect-expect";
-
 pub struct ExpectExpect<'v> {
+    rule: &'static str,
+    dialect: Dialect,
     assertions: Vec<JsRegex>,
     extra_blocks: Vec<String>,
     unchecked: Vec<Node<'v>>,
@@ -25,13 +25,15 @@ fn pattern(name: &str) -> Option<JsRegex> {
 }
 
 impl<'v> ExpectExpect<'v> {
-    /// `None` when a pattern is no regular expression, where ESLint's rule throws.
-    pub fn new(options: &[Json]) -> Option<Self> {
+    /// `None` when a pattern is no regular expression, where ESLint's rule throws. The default assertion names are
+    /// `expect` and `assert` for vitest and `expect` for jest.
+    pub fn new(options: &[Json], dialect: Dialect, rule: &'static str) -> Option<Self> {
         let given = options.first();
-        let names = strings(given.and_then(|given| given.get("assertFunctionNames"))).unwrap_or_else(|| vec!["expect".to_string(), "assert".to_string()]);
+        let default: &[&str] = if dialect == Dialect::Jest { &["expect"] } else { &["expect", "assert"] };
+        let names = strings(given.and_then(|given| given.get("assertFunctionNames"))).unwrap_or_else(|| default.iter().map(|name| name.to_string()).collect());
         let assertions = names.iter().map(|name| pattern(name)).collect::<Option<Vec<_>>>()?;
         let extra_blocks = strings(given.and_then(|given| given.get("additionalTestBlockFunctions"))).unwrap_or_default();
-        Some(ExpectExpect { assertions, extra_blocks, unchecked: Vec::new() })
+        Some(ExpectExpect { rule, dialect, assertions, extra_blocks, unchecked: Vec::new() })
     }
 
     /// `checkCallExpression`: the outermost unchecked test around an assertion is checked.
@@ -51,12 +53,14 @@ impl<'v> ExpectExpect<'v> {
 
     pub fn call(&mut self, node: Node<'v>, calls: &mut Calls<'_, '_, 'v>) {
         let Some(callee) = node.node("callee") else { return };
-        if is_named(Some(callee), "bench") {
-            return;
-        }
-        let property = callee.node("property").filter(|property| callee.is("MemberExpression") && property.is("Identifier"));
-        if property.and_then(|property| property.name()).is_some_and(|name| matches!(name.as_ref(), "skip" | "extend" | "scoped")) {
-            return;
+        if self.dialect == Dialect::Vitest {
+            if is_named(Some(callee), "bench") {
+                return;
+            }
+            let property = callee.node("property").filter(|property| callee.is("MemberExpression") && property.is("Identifier"));
+            if property.and_then(|property| property.name()).is_some_and(|name| matches!(name.as_ref(), "skip" | "extend" | "scoped")) {
+                return;
+            }
         }
         let name = node_name(node).unwrap_or_default();
         if calls.is(node, &[Kind::Test]) || self.extra_blocks.contains(&name) {
@@ -77,7 +81,7 @@ impl<'v> ExpectExpect<'v> {
     pub fn exit_program(&self, found: &mut Found) {
         for call in &self.unchecked {
             if let Some(callee) = call.node("callee") {
-                found.push((RULE, Place::Range(callee.start(), callee.end()), "Test has no assertions".to_string()));
+                found.push((self.rule, Place::Range(callee.start(), callee.end()), "Test has no assertions".to_string()));
             }
         }
     }

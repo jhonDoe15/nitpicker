@@ -43,6 +43,18 @@ const NATIVE_PREFIXES = new Map<string, readonly string[]>([
   ['@typescript-eslint', ['typescript', 'eslint']],
   ['vitest', ['vitest']],
 ]);
+/**
+ * eslint-plugin-jest rules whose oxlint port (shared with the vitest rules mapped above) reports the
+ * same places, and whose final message is the same: the plugin's text equals oxlint's, or the test
+ * runner hints replace both with one text. The other jest rules stay with the plugin or the engine.
+ */
+const NATIVE_JEST_RULES: ReadonlySet<string> = new Set([
+  'jest/no-interpolation-in-snapshots',
+  'jest/no-restricted-matchers',
+  'jest/no-unneeded-async-expect-function',
+  'jest/prefer-called-with',
+  'jest/require-to-throw-message',
+]);
 export const PARITY_BRIDGED_RULES = new Set([
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
@@ -91,14 +103,19 @@ function pluginAlias(namespace: string): string {
   return `js-${sanitized.length === 0 ? 'eslint-core' : sanitized}`;
 }
 
+function nativeCandidates(ruleId: string, namespace: string, rule: string): string[] {
+  if (NATIVE_JEST_RULES.has(ruleId)) {
+    return [ruleId];
+  }
+  return (NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`);
+}
+
 export function translateRule(
   ruleId: string,
   { nativeRules, bridgedRules = new Set() }: RuleContext,
 ): TranslatedRule {
   const { namespace, rule } = splitRuleId(ruleId);
-  const candidates = bridgedRules.has(ruleId)
-    ? []
-    : [...(NATIVE_PREFIXES.get(namespace) ?? []).map((scope) => `${scope}/${rule}`)];
+  const candidates = bridgedRules.has(ruleId) ? [] : nativeCandidates(ruleId, namespace, rule);
   const nativeName = candidates.find((candidate) => nativeRules.has(candidate));
   const native = nativeName === undefined ? undefined : nativeRules.get(nativeName);
   if (nativeName !== undefined && native !== undefined) {

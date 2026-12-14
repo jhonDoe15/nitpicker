@@ -1,0 +1,47 @@
+[
+ [
+  "imports.test.ts",
+  "jest/no-focused-tests",
+  11,
+  8,
+  "Unexpected focused test",
+  11,
+  12
+ ],
+ [
+  "imports.test.ts",
+  "mocha/no-focused-tests",
+  10,
+  4,
+  "Unexpected focused test",
+  10,
+  8
+ ],
+ [
+  "imports.test.ts",
+  "node-test/no-focused-tests",
+  7,
+  6,
+  "Unexpected focused test",
+  7,
+  10
+ ],
+ [
+  "imports.test.ts",
+  "node-test/no-focused-tests",
+  8,
+  7,
+  "Unexpected focused test",
+  8,
+  11
+ ],
+ [
+  "imports.test.ts",
+  "node-test/no-focused-tests",
+  9,
+  10,
+  "Unexpected focused test",
+  9,
+  14
+ ]
+]

@@ -99,11 +99,17 @@ nitpicker-engine spring-arch <output.json> <main class folders> <unit test class
   --classpath <file or list>  --roles <file>"),
     internal("run-plugin", "run a WebAssembly rule plugin on files (spike)", "\
 nitpicker-engine run-plugin --plugin <file.wasm> --kind <kind,...> [--capture NAME] [--fresh] [--stats] <file>..."),
+    internal("java-design-facts", "the modules and types of the Java design rules' facts", "\
+nitpicker-engine java-design-facts --out <file> --project <folder> --files <list>"),
     internal("typescript-estree", "the ESTree JSON of one file", "nitpicker-engine typescript-estree <file>"),
     internal("typescript-gather-sources", "walk folders for nitpicker's TypeScript file list", "\
 nitpicker-engine typescript-gather-sources --request <file> --out <file>"),
     internal("typescript-knip-plugins", "knip's plugin inputs of a workspace", "\
 nitpicker-engine typescript-knip-plugins --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-unused-files", "knip's unused files of a workspace", "\
+nitpicker-engine typescript-knip-unused-files --dir <workspace> [--config <file>] [--production]"),
+    internal("typescript-knip-unused-exports", "knip's unused exports, types and duplicates of a workspace", "\
+nitpicker-engine typescript-knip-unused-exports --dir <workspace> [--config <file>]"),
     internal("typescript-knip-script-inputs", "knip's inputs of manifest scripts, one request per stdin line", "\
 nitpicker-engine typescript-knip-script-inputs < requests"),
     internal("typescript-knip-load", "knip's load of config files, one path per stdin line", "\
@@ -118,6 +124,8 @@ nitpicker-engine typescript-typed-serve < calls"),
 nitpicker-engine typescript-type-replay --compiler <tsc> --project <tsconfig.json> --questions <jsonl> --kinds <json> [--out <jsonl>]"),
     internal("near-duplicate-search", "nitpicker's near-duplicate search", "\
 nitpicker-engine near-duplicate-search --in <file> --out <file>"),
+    internal("logic-decide", "answer shared/logic decide questions with the engine solver, one JSON line each", "\
+nitpicker-engine logic-decide --in <jsonl> --out <jsonl>"),
     internal("checkstyle-javadoc-trees", "Checkstyle's Javadoc trees of listed files", "\
 nitpicker-engine checkstyle-javadoc-trees --files <list> --out <file>"),
     internal("bytecode-dump", "class files as ASM's tree API shows them", "\

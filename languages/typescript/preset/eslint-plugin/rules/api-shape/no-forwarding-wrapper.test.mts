@@ -142,6 +142,9 @@ tester.run('no-forwarding-wrapper', rule, {
     'export function loadUser(id: string, retry?: number) { return fetchRetry(id, retry); }',
     'export function loadUser(id: string, retry: number | undefined) { return fetchWith(id, retry); }',
     'export function over(id: string): User;\nexport function over(id: number): User;\nexport function over(id: string | number): User { return overloaded(id); }',
+    'export type cached = { id: string };\nexport const viaType = (id: string) => cached(id);',
+    'export function merged(id: string): User { return fetchUser(id); }\nexport interface merged { readonly cached: boolean }',
+    'export interface early { readonly cached: boolean }\nexport function early(id: string): User { return fetchUser(id); }',
   ].map((code) => typed(`${imports}${code}`)),
   invalid: [
     typed(
@@ -219,6 +222,10 @@ tester.run('no-forwarding-wrapper', rule, {
     typed(
       'function lookup(id: string) { return { id }; }\nexport const find = (id: string) => lookup(id);',
       wrapper('find', 'lookup'),
+    ),
+    typed(
+      `${imports}function lookupLocal(id: string): User { return { id }; }\ninterface lookupLocal { readonly cached: boolean }\nexport const viaMerged = (id: string): User => lookupLocal(id);`,
+      wrapper('viaMerged', 'lookupLocal'),
     ),
   ],
 });

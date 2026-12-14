@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { findNearDuplicates } from '../engine.mts';
-import type { Refutation, SkippedPair } from '../engine.mts';
+import type { ProveLogic, Refutation, SkippedPair } from '../engine.mts';
 import { present, tripleOf } from '../tree/nodes.mts';
 import type { TreeNode } from '../tree/tree-types.mts';
 import { javascriptUnits } from '../test-support/javascript.mts';
 import { inlinedTrees } from './inline.mts';
+import { proveSameLogicWith } from './prove.mts';
+import type { AnswerFirst } from '../../logic/sync/ahead/decided-ahead.mts';
 
-function found(source: string, overridable: readonly string[] = []) {
+function found(source: string, overridable: readonly string[] = [], proveLogic?: ProveLogic) {
   const refuted: Refutation[] = [];
   const units = javascriptUnits(source).map((unit) =>
     overridable.includes(unit.name) ? { ...unit, final: false } : unit,
   );
-  const findings = findNearDuplicates(units, { refuted }).map(({ verdict, proof, units }) => ({
+  const searched = findNearDuplicates(units, { refuted, proveLogic });
+  const findings = searched.map(({ verdict, proof, units }) => ({
     verdict,
     proof,
     units: units.map((id) => id.replace('sample.js#', '')),
@@ -174,6 +177,39 @@ describe('copies proved equal by the solver', () => {
         { units: ['swappedMode', 'pickMode'], subject: 'outcome 2', counterexample },
       ],
     });
+  });
+});
+
+describe('copies proved with the engine solver answering first', () => {
+  it('takes the checks the engine settles and asks Z3 nothing about them', () => {
+    const everyCheckHolds: AnswerFirst = (questions) =>
+      questions.map(([id]): [string, unknown] => [id, 'true']);
+    const proved = found(MODES, [], proveSameLogicWith(everyCheckHolds));
+
+    expect(proved).toEqual({
+      findings: [
+        { verdict: 'same', proof: 'logic', units: ['pickMode', 'chooseMode'] },
+        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'chooseMode'] },
+        { verdict: 'same', proof: 'logic', units: ['swappedMode', 'pickMode'] },
+      ],
+      refusals: [],
+    });
+  });
+
+  it('asks Z3 what the engine leaves open, so the proof is the one Z3 gives alone', () => {
+    const conditionalOrExplained: boolean[] = [];
+    const settlesNothing: AnswerFirst = (questions) => {
+      for (const [, { explain, conditions }] of questions) {
+        conditionalOrExplained.push(explain || conditions.length > 0);
+      }
+      return [];
+    };
+
+    expect(found(MODES, [], proveSameLogicWith(settlesNothing))).toEqual(found(MODES));
+    expect([conditionalOrExplained.length > 0, conditionalOrExplained.includes(true)]).toEqual([
+      true,
+      false,
+    ]);
   });
 });
 

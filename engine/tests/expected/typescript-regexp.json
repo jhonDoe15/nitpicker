@@ -1313,6 +1313,15 @@
  ],
  [
   "sets.js",
+  "regexp/no-useless-set-operand",
+  8,
+  3,
+  "'\\p{L}' and '\\u{10940}' are disjoint, so the result of the intersection is always going to be the empty set.",
+  8,
+  19
+ ],
+ [
+  "sets.js",
   "regexp/no-useless-string-literal",
   6,
   6,

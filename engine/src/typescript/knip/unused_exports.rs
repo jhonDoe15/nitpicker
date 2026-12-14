@@ -1,0 +1,204 @@
+//! knip's `exports`, `types` and `duplicates` issues for one workspace, from the engine's import graph: the facts
+//! `getImportsAndExports` collects per project file (`collect`), the module graph's `importedBy` maps, and the
+//! export loop of `analyze` (`graph/analyze.ts`) over knip's graph explorer (`explore`). Whatever this port does not
+//! follow exactly hands the workspace back to knip.
+mod collect;
+mod explore;
+mod refs;
+
+#[cfg(test)]
+mod tests;
+
+use super::files::paths;
+use super::unused_files::{Hand, analysed, hand, ignore_matchers, is_ignored};
+use crate::typescript::resolve::Modules;
+use collect::{Facts, Kind, Maps, Spot};
+use explore::{Graph, has_strictly_ns_references, is_referenced};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// The tags `isAlwaysIgnored` (`util/tag.ts`) skips an export for.
+const ALWAYS_IGNORED: [&str; 3] = ["@public", "@beta", "@alias"];
+
+/// The issue types this command answers.
+const TYPES: [&str; 3] = ["exports", "types", "duplicates"];
+
+/// `typescript-knip-unused-exports --dir <workspace> [--config <knip config JSON file>]`: one JSON object,
+/// `{"issues": [{"file", "exports", "types", "duplicates"}], "handBack": null}` with knip's issues per
+/// workspace-relative file, as its JSON reporter writes them, or `{"handBack": [reasons]}` when knip has to answer.
+pub fn run(args: &[String]) {
+    let mut arguments = crate::cli::Args::new("typescript-knip-unused-exports", args);
+    let mut dir = None;
+    let mut config = Value::Object(Default::default());
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--dir" => dir = Some(arguments.value("--dir")),
+            "--config" => {
+                let file = arguments.value("--config");
+                config = serde_json::from_str(&crate::cli::args::read(&file)).unwrap_or_else(|problem| {
+                    crate::cli::fail(&format!("typescript-knip-unused-exports: {file} is not JSON: {problem}"))
+                });
+            }
+            other => arguments.unknown(other),
+        }
+    }
+    let dir = arguments.required(dir, "--dir");
+    println!("{}", unused_exports(Path::new(&dir), &config));
+}
+
+/// knip's export issues for the workspace `dir` (knip's only workspace) with the knip `config`, or the reasons it
+/// cannot say.
+pub fn unused_exports(dir: &Path, config: &Value) -> Value {
+    match find(dir, config) {
+        Ok(issues) => json!({ "issues": issues, "handBack": null }),
+        Err(reasons) => json!({ "handBack": reasons }),
+    }
+}
+
+/// One issue as the JSON reporter writes it.
+fn issue(spot: &Spot) -> Value {
+    json!({ "name": spot.name, "line": spot.line, "col": spot.col, "pos": spot.pos })
+}
+
+fn find(dir: &Path, config: &Value) -> Result<Vec<Value>, Hand> {
+    for key in ["ignoreExportsUsedInFile", "include", "exclude", "tags", "ignoreMembers"] {
+        if config.get(key).is_some() {
+            return hand(format!("config {key}"));
+        }
+    }
+    let include_entry = config.get("includeEntryExports").and_then(Value::as_bool).unwrap_or(false);
+    let analysed = analysed(dir, config, false)?;
+    let modules = Modules::shared();
+    let mut facts: BTreeMap<PathBuf, Facts> = BTreeMap::new();
+    for file in &analysed.project {
+        let path = PathBuf::from(file);
+        if analysed.reached.contains(&path) {
+            let skip = analysed.skip_exports.contains(file);
+            facts.insert(path.clone(), collect::facts(&path, skip, modules).map_err(|reason| vec![reason])?);
+        }
+    }
+    let mut imported_by: HashMap<PathBuf, Maps> = HashMap::new();
+    for found in facts.values() {
+        for (target, maps) in &found.internal {
+            imported_by.entry(target.clone()).or_default().merge(maps);
+        }
+    }
+    let exports: HashMap<PathBuf, BTreeSet<String>> =
+        facts.iter().map(|(path, found)| (path.clone(), names(found))).collect();
+    let entries: HashSet<PathBuf> = analysed.entries.iter().map(PathBuf::from).collect();
+    let graph = Graph { imported_by: &imported_by, exports: &exports, entries: &entries };
+    let hidden = ignore_matchers(&analysed.cwd, config, &["ignore"])?;
+    let off: Vec<&str> = TYPES.into_iter().filter(|kind| config["rules"][*kind] == "off").collect();
+    let mut issues = Vec::new();
+    for (path, found) in &facts {
+        let file = path.to_string_lossy();
+        if is_ignored(&hidden, &file)? {
+            continue;
+        }
+        let mut by_type: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+        if include_entry || !entries.contains(path) {
+            for item in unused_in(&graph, &facts, path, found, include_entry)? {
+                let kind = if item.kind.is_type() { "types" } else { "exports" };
+                by_type.entry(kind).or_default().push(issue(&item.spot));
+            }
+        }
+        let duplicates = found.duplicates.iter().filter(|spots| spots.len() > 1);
+        let duplicates: Vec<Value> = duplicates.map(|spots| Value::Array(spots.iter().map(issue).collect())).collect();
+        if !duplicates.is_empty() {
+            by_type.insert("duplicates", duplicates);
+        }
+        by_type.retain(|kind, _| !off.contains(kind));
+        if by_type.is_empty() {
+            continue;
+        }
+        let mut entry = json!({ "file": paths::relative(&analysed.cwd, &file) });
+        for kind in TYPES {
+            entry[kind] = Value::Array(by_type.remove(kind).unwrap_or_default());
+        }
+        issues.push(entry);
+    }
+    Ok(issues)
+}
+
+/// The names a file exports, for the loader check of `isReferenced`.
+fn names(found: &Facts) -> BTreeSet<String> {
+    found.exports.iter().map(|item| item.spot.name.clone()).collect()
+}
+
+fn always_ignored(tags: &BTreeSet<String>) -> bool {
+    ALWAYS_IGNORED.iter().any(|tag| tags.contains(*tag))
+}
+
+/// The export loop of `analyzeGraph` for one file that is no entry (or `includeEntryExports` is on): the exports no
+/// other file uses, with knip's default issue types (`nsExports` and `nsTypes` off, `enumMembers` on).
+fn unused_in<'f>(
+    graph: &Graph,
+    facts: &BTreeMap<PathBuf, Facts>,
+    path: &Path,
+    found: &'f Facts,
+    include_entry: bool,
+) -> Result<Vec<&'f collect::Export>, Hand> {
+    let mut unused = Vec::new();
+    let imports = graph.imported_by.get(path);
+    for item in &found.exports {
+        let name = item.spot.name.as_str();
+        if always_ignored(&item.tags) {
+            continue;
+        }
+        if let Some(imports) = imports {
+            let (referenced, entry) = is_referenced(graph, path, name, include_entry);
+            if let Some(entry) = entry {
+                if !include_entry {
+                    continue;
+                }
+                let tagged = facts.get(&entry).and_then(|other| other.export(name)).map(|other| &other.tags);
+                if !referenced && tagged.is_some_and(always_ignored) {
+                    continue;
+                }
+            }
+            if referenced {
+                if item.kind == Kind::Enum && item.members && !imports.refs.contains(name) {
+                    return hand(format!("members of enum {name} in {}", path.display()));
+                }
+                continue;
+            }
+        }
+        let (strictly_ns, _) = has_strictly_ns_references(graph, path, name);
+        if item.refs_in_file || strictly_ns || used_in_used_export(graph, path, found, item, include_entry, &mut None) {
+            continue;
+        }
+        unused.push(item);
+    }
+    Ok(unused)
+}
+
+/// `isReferencedInUsedExport` without `ignoreExportsUsedInFile`: an export another used export of the file refers
+/// to is used; refs from types, interfaces and enums do not count.
+fn used_in_used_export(
+    graph: &Graph,
+    path: &Path,
+    found: &Facts,
+    item: &collect::Export,
+    include_entry: bool,
+    visited: &mut Option<HashSet<String>>,
+) -> bool {
+    for containing in &item.referenced_in {
+        let Some(outer) = found.export(containing) else { continue };
+        if outer.kind.is_type() {
+            continue;
+        }
+        if outer.refs_in_file || is_referenced(graph, path, containing, include_entry).0 {
+            return true;
+        }
+        if outer.referenced_in.is_empty() {
+            continue;
+        }
+        if visited.get_or_insert_with(HashSet::new).insert(containing.clone())
+            && used_in_used_export(graph, path, found, outer, include_entry, visited)
+        {
+            return true;
+        }
+    }
+    false
+}

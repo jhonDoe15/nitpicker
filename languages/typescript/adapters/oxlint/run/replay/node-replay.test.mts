@@ -13,8 +13,12 @@ const OTHER = 'react-x/no-leaked-render';
 const REGEXP = 'regexp/no-empty-group';
 const CORE = 'no-restricted-syntax';
 const VITEST = 'vitest/valid-expect';
+const JEST = 'jest/valid-expect';
+const NODE_TEST = 'node-test/valid-title';
+const MOCHA = 'mocha/valid-title';
 const CYPRESS = 'cypress/no-pause';
 const PLAYWRIGHT = 'playwright/no-page-pause';
+const FORMATJS = 'formatjs/no-offset';
 
 function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
   return {
@@ -103,11 +107,11 @@ describe('rules Node replays', () => {
     }
   });
 
-  it('take the engine rows of regexp, vitest and ESLint core rules, but not of rules a host wrapper changes', () => {
+  it('take the engine rows of regexp, test-runner, formatjs and ESLint core rules, but not of rules a host wrapper changes', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
     try {
       const found = { file: 'a.ts', line: 1, column: 1 };
-      const rules = [REGEXP, CORE, VITEST, OTHER, PLAIN];
+      const rules = [REGEXP, CORE, VITEST, JEST, NODE_TEST, MOCHA, FORMATJS, OTHER, PLAIN];
       const replay = writtenReplay(
         path.join(folder, 'replay.jsonl'),
         {
@@ -129,10 +133,14 @@ describe('rules Node replays', () => {
         REGEXP,
         CORE,
         VITEST,
+        JEST,
+        NODE_TEST,
+        MOCHA,
+        FORMATJS,
         PLAIN,
       ]);
       expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
-        [['a.ts'], [REGEXP, CORE, VITEST, PLAIN]],
+        [['a.ts'], [REGEXP, CORE, VITEST, JEST, NODE_TEST, MOCHA, FORMATJS, PLAIN]],
         [['b.ts', 'c.ts'], undefined],
       ]);
     } finally {
