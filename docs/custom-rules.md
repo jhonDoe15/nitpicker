@@ -119,7 +119,13 @@ rule designer shows; Java nodes have no named fields, so use `has` with `kind`. 
 tree-sitter-rust's tree (kinds such as `call_expression`, fields such as `function`), without
 comments. The arguments of a macro called with `(..)` or `[..]`, such as `format!` or `vec!`,
 are read as expressions when they parse as a list of them, so patterns and `has` see the calls
-inside; other macro arguments stay tokens, and rules do not look inside `macro_rules!`. A Rust
+inside. Some macros get a shape of their own: `tokio::select!` holds a `select_branch` per
+branch (fields `pattern`, `future`, `condition`, `value`; an `else` branch is marked `else`); the
+arguments of format and `log`/`tracing` macros, and the options of `#[instrument(..)]`, hold a
+`macro_field` for each `name = value`, `?value`, `%value` or `target: value` (its `name` is a
+`field_identifier`, its `value` an expression); and a format string's `{name}` holds an
+`identifier` in the field `capture`. Other macro arguments stay tokens, and rules do not look
+inside `macro_rules!`. A Rust
 pattern may leave out visibility, `async`/`unsafe`, generic parameters, a `where` clause, a return
 type and a `let` type. Rust rules have no `type`, `imports` or `xpath`.
 
