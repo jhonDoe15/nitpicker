@@ -49,7 +49,7 @@ fn test_path(path: &str) -> bool {
 }
 
 /// The text of the attributes written right before an item; the tree holds no comments to skip between them.
-fn attributes<'f>(view: &View<'f>, item: u32) -> Vec<&'f str> {
+pub fn attributes<'f>(view: &View<'f>, item: u32) -> Vec<&'f str> {
     let Some(holder) = view.parent(item) else { return Vec::new() };
     let siblings = view.children(holder);
     let at = siblings.iter().position(|sibling| *sibling == item).unwrap_or_default();
