@@ -1,0 +1,10 @@
+{
+  "modules": [
+    {"file": "src/main/java/life/Client.java", "role": "production"},
+    {"file": "src/main/java/life/Session.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/life/Client.java#Client", "file": "src/main/java/life/Client.java", "name": "Client", "line": 3, "kind": "class", "exported": true, "fields": [{"name": "shared", "private": true}]},
+    {"id": "src/main/java/life/Session.java#Session", "file": "src/main/java/life/Session.java", "name": "Session", "line": 3, "kind": "class", "exported": true, "fields": []}
+  ]
+}

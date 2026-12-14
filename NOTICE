@@ -30,7 +30,9 @@ Licensed under the ISC License; a copy with its copyright notice is in engine/li
 
   engine/src/typescript/knip/plugins.json is generated from the plugins of knip 6.32.3 by
   scripts/knip-plugins/write-plugin-table.mts, and the plugin enabling and entry rules in
-  engine/src/typescript/knip/ follow knip's plugins and its WorkspaceWorker, rewritten in Rust.
+  engine/src/typescript/knip/ follow knip's plugins and its WorkspaceWorker, rewritten in Rust; unused_files.rs
+  follows its graph build, ProjectPrincipal and IssueCollector the same way, and unused_exports.rs its
+  getImportsAndExports, graph explorer and analyze.
 
 ASM (https://asm.ow2.io)
 Copyright (c) 2000-2011 INRIA, France Telecom. All rights reserved.
@@ -171,6 +173,15 @@ Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugi
   The rules in engine/src/typescript/rules/vitest/ are ports of the @vitest/eslint-plugin 1.6.27 rules
   expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
   messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
+  plugin's list of valid call chains.
+
+eslint-plugin-jest (https://github.com/jest-community/eslint-plugin-jest)
+Copyright (c) 2018 Jonathan Kim
+Licensed under the MIT License; a copy is in engine/licenses/eslint-plugin-jest-MIT.txt.
+
+  The jest rules in engine/src/typescript/rules/vitest/ are ports of the eslint-plugin-jest 29.17.0 rules
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
+  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/jest-chains.txt is the
   plugin's list of valid call chains.
 
 Unicode Character Database

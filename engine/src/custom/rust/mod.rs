@@ -129,7 +129,7 @@ pub fn run(file: &SourceFile, out: &mut Vec<Finding>) {
     if wanted.is_empty() {
         return;
     }
-    let tree = RustTree::of(file);
+    let tree = RustTree::shared(file);
     for rule in wanted {
         let eval = eval::Eval { rule, tree: &tree, text: &file.text };
         for (id, node) in tree.nodes.iter().enumerate() {

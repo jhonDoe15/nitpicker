@@ -1,38 +1,13 @@
 //! Replays questions the JavaScript solver answered: every line of `tests/fixtures/solver/*.jsonl`, and of the files
 //! named in `NITPICKER_SOLVER_CORPUS`, must get the same verdict here.
 use super::facts::{needs_values, solve_facts};
+use super::questions::{options_of, term_of};
 use super::table::decide_by_truth_table;
-use super::{decide, Options};
-use crate::typescript::rules::logic_terms::{Term, ValueModel};
+use super::decide;
+use crate::typescript::rules::logic_terms::Term;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-
-const KINDS: [&str; 12] = ["literal", "name", "this", "unary", "binary", "logical", "conditional", "member", "index", "call", "opaque", "cast"];
-
-fn kind_of(text: &str) -> &'static str {
-    KINDS.iter().find(|kind| **kind == text).copied().unwrap_or_else(|| Box::leak(text.to_string().into_boxed_str()))
-}
-
-fn model_of(text: &str) -> ValueModel {
-    match text {
-        "size" => ValueModel::Size,
-        "index" => ValueModel::Index,
-        "absolute" => ValueModel::Absolute,
-        "random" => ValueModel::Random,
-        _ => ValueModel::Stable,
-    }
-}
-
-pub(super) fn term_of(json: &Value) -> Term {
-    let children = json["children"].as_array().map(|children| children.iter().map(term_of).collect()).unwrap_or_default();
-    let mut term = Term::new(kind_of(json["kind"].as_str().unwrap_or("opaque")), json["value"].as_str(), children);
-    term.integer = json["integer"] == Value::Bool(true);
-    term.model = json["model"].as_str().map(model_of);
-    term.bits = json["bits"].as_u64().and_then(|bits| u32::try_from(bits).ok());
-    term.signed = json["signed"] == Value::Bool(true);
-    term
-}
 
 pub(super) fn corpus_files() -> Vec<PathBuf> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/solver");
@@ -43,11 +18,6 @@ pub(super) fn corpus_files() -> Vec<PathBuf> {
     files.retain(|file| file.extension().is_some_and(|extension| extension == "jsonl"));
     files.sort();
     files
-}
-
-pub(super) fn options_of(row: &Value) -> Options {
-    let flag = |name: &str| row["options"][name] == Value::Bool(true);
-    Options { same_calls: flag("sameCalls"), integers: flag("integers"), non_zero_divisors: flag("nonZeroDivisors") }
 }
 
 #[test]

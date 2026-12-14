@@ -1,0 +1,10 @@
+{
+  "modules": [
+    {"file": "src/main/java/kin/Replication.java", "role": "production"}
+  ],
+  "types": [
+    {"id": "src/main/java/kin/Replication.java#Replication", "file": "src/main/java/kin/Replication.java", "name": "Replication", "line": 3, "kind": "data", "exported": true, "fields": []},
+    {"id": "src/main/java/kin/Replication.java#Replication.Reference", "file": "src/main/java/kin/Replication.java", "name": "Reference", "line": 4, "kind": "data", "exported": true, "fields": [{"name": "request"}]},
+    {"id": "src/main/java/kin/Replication.java#Replication.Helper", "file": "src/main/java/kin/Replication.java", "name": "Helper", "line": 8, "kind": "class", "exported": true, "fields": [{"name": "held"}]}
+  ]
+}

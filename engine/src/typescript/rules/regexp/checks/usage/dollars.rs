@@ -167,7 +167,7 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
             return Err(());
         }
         return match parse(&source, flags.contains('u'), flags.contains('v')) {
-            Some(pattern) if nesting(&source) <= MAX_NESTING && !node.view.halves.any(&source) => Ok(Some(pattern)),
+            Some(pattern) if nesting(&source, flags.contains('v')) <= MAX_NESTING && !node.view.halves.any(&source) => Ok(Some(pattern)),
             _ => Err(()),
         };
     } else {
@@ -178,7 +178,7 @@ fn pattern_of(scopes: &Scopes, node: Node) -> Result<Option<Pattern>, ()> {
         }
         (source.to_string(), flags.to_string())
     };
-    if nesting(&source) > MAX_NESTING || node.view.halves.any(&source) {
+    if nesting(&source, flags.contains('v')) > MAX_NESTING || node.view.halves.any(&source) {
         return Err(());
     }
     match parse(&source, flags.contains('u'), flags.contains('v')) {

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 /// The Java passes the callers run, in one process.
 const JAVA_PASSES: &str = "Checkstyle,MagicNumber,VisibilityModifier,_XPath,_PmdTree,_JavacLint,_JavacNames,_ErrorProne,_SpotBugs";
 
-/// Exit status with which `cpd` and `java-structure` leave a project to the old tool.
+/// Exit status with which `cpd`, `java-structure` and `java-design-facts` leave a project to the old tool.
 const LEAVE_TO_JVM: i32 = 3;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -33,6 +33,7 @@ pub const SUBCOMMANDS: &[Subcommand] = &[
     Subcommand { name: "typescript-imports", language: Language::TypeScript, output: Output::JsonLines, may_leave: false },
     Subcommand { name: "java", language: Language::Java, output: Output::Json, may_leave: false },
     Subcommand { name: "java-structure", language: Language::Java, output: Output::Json, may_leave: true },
+    Subcommand { name: "java-design-facts", language: Language::Java, output: Output::Json, may_leave: true },
     Subcommand { name: "cpd", language: Language::Java, output: Output::Xml, may_leave: true },
 ];
 
@@ -83,6 +84,11 @@ impl Workspace {
         match subcommand.name {
             "java" => command.arg(&input).args(["--rules", JAVA_PASSES, "--out"]).arg(&out),
             "java-structure" => command.args(["java-structure", "--structure"]).arg(&out).arg("--classes").arg(self.root.join("classes")).arg("--project").arg(&self.root).arg("src"),
+            "java-design-facts" => {
+                let list = self.root.join("files.txt");
+                std::fs::write(&list, "src/A.java\nsrc/Ok.java\n").expect("list");
+                command.args(["java-design-facts", "--out"]).arg(&out).arg("--project").arg(&self.root).arg("--files").arg(&list)
+            }
             "cpd" => command.args(["cpd", "--report"]).arg(&out).arg(&input),
             name => command.args([name, "--files"]).arg(&input).arg("--out").arg(&out),
         };
@@ -143,7 +149,7 @@ pub fn handed_back(subcommand: &Subcommand, ran: &Ran) -> bool {
         "typescript-reuse" | "typescript-import-extract" => handed_back_line(ran, "d.ts"),
         "typescript-imports" => ran.output.lines().any(|line| line.contains("\"d.ts\"")),
         "java" => unparsed_java(ran, "A.java"),
-        "java-structure" => ran.status == Some(LEAVE_TO_JVM),
+        "java-structure" | "java-design-facts" => ran.status == Some(LEAVE_TO_JVM),
         _ => true,
     }
 }
