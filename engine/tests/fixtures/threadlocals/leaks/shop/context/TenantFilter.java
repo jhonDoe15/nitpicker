@@ -1,6 +1,4 @@
-package shop.web;
-
-import shop.context.RequestContext;
+package shop.context;
 
 /** Sets RequestContext.TENANT and removes it in a finally block: TENANT is not reported. */
 public class TenantFilter {

@@ -3,11 +3,15 @@
 //!
 //! A single file cannot tell a leak from a per-thread cache (#2009: the single-file prototype matched caches), so
 //! every file adds what it does with such fields, and `finish` reports at the field once the whole run is read.
-//! The rule stays quiet whenever the code could clear the value where it cannot see: the field is passed, returned
-//! or stored somewhere, Lombok writes a getter for it, its type is a subclass, or it has an initial value (a cache).
+//! The rule stays quiet whenever the code could clear the value where it cannot see: the field is public or
+//! protected, passed, returned or stored somewhere, Lombok writes a getter for it, its type is a subclass, or it has
+//! an initial value (a cache). The Java preset runs it once per module over the module's main sources
+//! (`--main-roots`), in the engine run that stands in for PMD, and prints it as `pmd/ThreadLocalNeverRemoved`.
 use super::helpers::{annotation_names, declarators};
 use super::types::expr::{Binding, Receiver, unwrap};
+use super::helpers::under_any;
 use super::types::index::TypeIndex;
+use super::types::model::flag;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, enclosing_types};
 use crate::engine::source::{SourceFile, parent, walk};
@@ -87,6 +91,11 @@ impl FileRule for ThreadLocalNeverRemoved {
     fn check(&self, _file: &SourceFile, _out: &mut Vec<Finding>) {}
     fn check_in(&self, file: &SourceFile, project: &Project, _out: &mut Vec<Finding>) {
         let Some(project) = project.downcast_ref::<JavaProject>() else { return };
+        // With `--main-roots`, only main code counts: a test's set or remove says nothing about a pooled thread.
+        let roots = crate::engine::settings::paths("--main-roots");
+        if !roots.is_empty() && !under_any(&file.path, &roots) {
+            return;
+        }
         let names = self.names.get_or_init(|| field_names(project));
         if !file.text.contains("removeAll") && !names.iter().any(|name| file.text.contains(name.as_str())) {
             return;
@@ -160,7 +169,10 @@ fn declaration(file: &SourceFile, scope: &FileScope, index: &TypeIndex, node: No
                 || value.named_children(&mut value.walk()).any(|part| part.kind() == "class_body"),
             _ => false,
         });
-        if initial || class_getter || lombok(node) {
+        // A public or protected field (an interface's included) is open to code outside the run: another module of
+        // the build, which has a run of its own, or a library's users.
+        let open = owner.is_interface || field.flags & (flag::PUBLIC | flag::PROTECTED) != 0;
+        if initial || class_getter || lombok(node) || open {
             facts.unknown.insert(key.clone());
         }
         facts.declared.push(Declared { key, file: file.path.clone(), line: file.line(name), column: file.column(name), fast: kind == FAST });
