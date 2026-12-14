@@ -25,6 +25,7 @@ export type TestLiteral = {
   readonly value: Literal;
   readonly line: number;
   readonly names: () => Set<string>;
+  readonly scope: () => Set<string>;
 };
 
 export type ConstantProject = SourceProject;

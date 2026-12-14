@@ -147,6 +147,27 @@ fn is_non_color_attribute(name: &str) -> bool {
     matches!(name, "href" | "to" | "id" | "htmlFor" | "xlinkHref" | "src" | "name" | "key") || name.starts_with("aria-")
 }
 
+const ARTWORK_ATTRIBUTES: [&str; 5] = ["fill", "stroke", "stopColor", "floodColor", "lightingColor"];
+
+fn element_name(opening: Node) -> Option<String> {
+    opening.node("name").filter(|name| name.is("JSXIdentifier")).and_then(|name| name.name()).map(|name| name.into_owned())
+}
+
+/// Not in the rule as first written: a paint attribute of an element inside `<svg>` is part of the drawing
+/// (an illustration, a logo, a gradient stop), and `<meta content>` needs a literal.
+fn is_artwork_attribute(attribute: Node, name: Option<&str>) -> bool {
+    let Some(opening) = attribute.parent().filter(|parent| parent.is("JSXOpeningElement")) else { return false };
+    let Some(tag) = element_name(opening) else { return false };
+    if name == Some("content") {
+        return tag == "meta";
+    }
+    let intrinsic = tag.starts_with(|first: char| first.is_ascii_lowercase());
+    let in_svg = opening.ancestors().skip(1).any(|ancestor| {
+        ancestor.is("JSXElement") && ancestor.node("openingElement").and_then(element_name).as_deref() == Some("svg")
+    });
+    name.is_some_and(|name| ARTWORK_ATTRIBUTES.contains(&name)) && intrinsic && in_svg
+}
+
 /// `positionOf`.
 pub fn position_of(source: &str, node: Node) -> Position {
     let (owner, child) = value_owner(node);
@@ -158,7 +179,7 @@ pub fn position_of(source: &str, node: Node) -> Position {
             color_position: colored,
             color_attribute: colored,
             style: name.as_deref().is_some_and(|name| STYLE_ATTRIBUTES.contains(&name)),
-            skipped: name.as_deref().is_some_and(is_non_color_attribute),
+            skipped: name.as_deref().is_some_and(is_non_color_attribute) || is_artwork_attribute(owner, name.as_deref()),
         };
     }
     if owner.is("Property") {

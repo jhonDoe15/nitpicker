@@ -1,0 +1,227 @@
+[
+ [
+  "no-leaked-event-listener/01.tsx",
+  "react-web-api/no-leaked-event-listener",
+  9,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  9,
+  48
+ ],
+ [
+  "no-leaked-event-listener/01.tsx",
+  "react-web-api/no-leaked-event-listener",
+  9,
+  39,
+  "A/an 'addEventListener' should not have an inline listener function.",
+  9,
+  47
+ ],
+ [
+  "no-leaked-event-listener/01.tsx",
+  "react-web-api/no-leaked-event-listener",
+  10,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  10,
+  70
+ ],
+ [
+  "no-leaked-event-listener/01.tsx",
+  "react-web-api/no-leaked-event-listener",
+  23,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  23,
+  57
+ ],
+ [
+  "no-leaked-event-listener/02.tsx",
+  "react-web-api/no-leaked-event-listener",
+  11,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  11,
+  51
+ ],
+ [
+  "no-leaked-event-listener/02.tsx",
+  "react-web-api/no-leaked-event-listener",
+  12,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  12,
+  33
+ ],
+ [
+  "no-leaked-event-listener/03.tsx",
+  "react-web-api/no-leaked-event-listener",
+  13,
+  5,
+  "An 'addEventListener' in 'useEffect' should have a corresponding 'removeEventListener' in its cleanup function.",
+  13,
+  60
+ ],
+ [
+  "no-leaked-intersection-observer/01.tsx",
+  "react-web-api/no-leaked-intersection-observer",
+  20,
+  5,
+  "An 'IntersectionObserver' instance created in component or custom hook must be assigned to a variable for proper cleanup.",
+  20,
+  39
+ ],
+ [
+  "no-leaked-intersection-observer/02.tsx",
+  "react-web-api/no-leaked-intersection-observer",
+  5,
+  21,
+  "Dynamically added 'IntersectionObserver.observe' should be cleared all at once using 'IntersectionObserver.disconnect' in the cleanup function.",
+  5,
+  65
+ ],
+ [
+  "no-leaked-intersection-observer/02.tsx",
+  "react-web-api/no-leaked-intersection-observer",
+  18,
+  5,
+  "An 'IntersectionObserver' instance created in 'useEffect' must be disconnected in the cleanup function.",
+  18,
+  24
+ ],
+ [
+  "no-leaked-interval/01.tsx",
+  "react-web-api/no-leaked-interval",
+  7,
+  5,
+  "A 'setInterval' must be assigned to a variable for proper cleanup.",
+  7,
+  32
+ ],
+ [
+  "no-leaked-interval/01.tsx",
+  "react-web-api/no-leaked-interval",
+  9,
+  19,
+  "A 'setInterval' created in 'useEffect' must be cleared with 'clearInterval' in the cleanup function.",
+  9,
+  43
+ ],
+ [
+  "no-leaked-interval/01.tsx",
+  "react-web-api/no-leaked-interval",
+  18,
+  25,
+  "A 'setInterval' must be assigned to a variable for proper cleanup.",
+  18,
+  49
+ ],
+ [
+  "no-leaked-interval/01.tsx",
+  "react-web-api/no-leaked-interval",
+  21,
+  21,
+  "A 'setInterval' created in 'useEffect' must be cleared with 'clearInterval' in the cleanup function.",
+  21,
+  45
+ ],
+ [
+  "no-leaked-interval/02.tsx",
+  "react-web-api/no-leaked-interval",
+  7,
+  19,
+  "A 'setInterval' created in 'useEffect' must be cleared with 'clearInterval' in the cleanup function.",
+  7,
+  53
+ ],
+ [
+  "no-leaked-interval/02.tsx",
+  "react-web-api/no-leaked-interval",
+  8,
+  23,
+  "A 'setInterval' created in 'useEffect' must be cleared with 'clearInterval' in the cleanup function.",
+  8,
+  57
+ ],
+ [
+  "no-leaked-resize-observer/01.tsx",
+  "react-web-api/no-leaked-resize-observer",
+  17,
+  5,
+  "A 'ResizeObserver' instance created in component or custom hook must be assigned to a variable for proper cleanup.",
+  17,
+  33
+ ],
+ [
+  "no-leaked-resize-observer/02.tsx",
+  "react-web-api/no-leaked-resize-observer",
+  8,
+  5,
+  "A 'ResizeObserver' instance created in 'useEffect' must be disconnected in the cleanup function.",
+  8,
+  32
+ ],
+ [
+  "no-leaked-resize-observer/02.tsx",
+  "react-web-api/no-leaked-resize-observer",
+  12,
+  20,
+  "Dynamically added 'ResizeObserver.observe' should be cleared all at once using 'ResizeObserver.disconnect' in the cleanup function.",
+  12,
+  48
+ ],
+ [
+  "no-leaked-resize-observer/02.tsx",
+  "react-web-api/no-leaked-resize-observer",
+  22,
+  5,
+  "A 'ResizeObserver' instance created in 'useEffect' must be disconnected in the cleanup function.",
+  22,
+  32
+ ],
+ [
+  "no-leaked-resize-observer/02.tsx",
+  "react-web-api/no-leaked-resize-observer",
+  26,
+  5,
+  "A 'ResizeObserver' instance created in 'useEffect' must be disconnected in the cleanup function.",
+  26,
+  44
+ ],
+ [
+  "no-leaked-timeout/01.tsx",
+  "react-web-api/no-leaked-timeout",
+  6,
+  5,
+  "A 'setTimeout' must be assigned to a variable for proper cleanup.",
+  6,
+  31
+ ],
+ [
+  "no-leaked-timeout/01.tsx",
+  "react-web-api/no-leaked-timeout",
+  10,
+  22,
+  "A 'setTimeout' created in 'useEffect' must be cleared with 'clearTimeout' in the cleanup function.",
+  10,
+  45
+ ],
+ [
+  "no-leaked-timeout/01.tsx",
+  "react-web-api/no-leaked-timeout",
+  12,
+  17,
+  "A 'setTimeout' created in 'useEffect' must be cleared with 'clearTimeout' in the cleanup function.",
+  12,
+  42
+ ],
+ [
+  "no-leaked-timeout/02.tsx",
+  "react-web-api/no-leaked-timeout",
+  8,
+  27,
+  "A 'setTimeout' created in 'useEffect' must be cleared with 'clearTimeout' in the cleanup function.",
+  8,
+  50
+ ]
+]

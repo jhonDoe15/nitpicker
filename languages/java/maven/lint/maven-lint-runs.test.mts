@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runSpotbugs } from '../maven-lint.mts';
 import { parseJson, textsOf } from '../../../../shared/values/readers.mts';
 import { fakeJava, sourceModule } from '../__tests__/maven-lint-support.mts';
+import { LOW_PRIORITY_FILTER } from '../../adapters/tool-config/declared/spotbugs-declared.mts';
 
 const roots: string[] = [];
 
@@ -37,7 +38,12 @@ describe.skipIf(process.platform === 'win32')('runSpotbugs', () => {
   }
 
   it("runs nitpicker's effort and threshold, or the layered settings the project opted into", () => {
-    expect(spotbugsArguments({})).toEqual(['-effort:default', '-medium']);
+    expect(spotbugsArguments({})).toEqual([
+      '-effort:default',
+      '-low',
+      '-exclude',
+      LOW_PRIORITY_FILTER,
+    ]);
     expect(
       spotbugsArguments({ spotbugs: { arguments: ['-effort:max', '-low', '-exclude', '/x.xml'] } }),
     ).toEqual(['-effort:max', '-low', '-exclude', '/x.xml']);

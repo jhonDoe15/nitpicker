@@ -91,6 +91,48 @@ impl<'v> Render<'v> {
     }
 }
 
+/// A value that only picks between existing components: an identifier, a member lookup, or a choice of them.
+fn is_pick(node: Node) -> bool {
+    let node = unwrap(node);
+    match node.kind() {
+        "Identifier" | "MemberExpression" => true,
+        "ConditionalExpression" => ["consequent", "alternate"].iter().all(|key| node.node(key).is_some_and(is_pick)),
+        "LogicalExpression" => ["left", "right"].iter().all(|key| node.node(key).is_some_and(is_pick)),
+        _ => false,
+    }
+}
+
+fn returns_picks(function: Node) -> bool {
+    let Some(body) = function.node("body") else { return false };
+    if !body.is("BlockStatement") {
+        return is_pick(body);
+    }
+    let returns: Vec<Node> = body.subtree().filter(|node| node.is("ReturnStatement")).collect();
+    !returns.is_empty()
+        && returns.iter().all(|statement| {
+            find_parent(*statement, is_function) == Some(function) && statement.node("argument").is_some_and(is_pick)
+        })
+}
+
+/// Not in eslint-react: a hook call keeps its result across renders, so a component it returns is not a new type
+/// each render. `useMemo` counts only when its callback picks an existing component, and `useCallback` never does,
+/// since its callback is the component.
+fn is_stable_hook_call(call: Node) -> bool {
+    let Some(callee) = call.node("callee").map(unwrap) else { return false };
+    let name = match callee.kind() {
+        "Identifier" => callee.name(),
+        "MemberExpression" => callee.node("property").and_then(|property| property.name()),
+        _ => None,
+    };
+    let Some(name) = name else { return false };
+    let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+    match name.as_ref() {
+        "useCallback" => false,
+        "useMemo" => call.list("arguments").first().copied().flatten().is_some_and(|callback| is_function(callback) && returns_picks(callback)),
+        _ => hook,
+    }
+}
+
 pub fn check(context: &mut Context) {
     let Some((view, scopes)) = context.estree else { return };
     let mut renders = components(context, HINT);
@@ -108,7 +150,7 @@ pub fn check(context: &mut Context) {
             continue;
         }
         let created = render.source(scopes, symbol, &mut Vec::new());
-        if created.is_some_and(|node| node.is("CallExpression") || node.is("NewExpression")) {
+        if created.is_some_and(|node| (node.is("CallExpression") && !is_stable_hook_call(node)) || node.is("NewExpression")) {
             found.push(name);
         }
     }

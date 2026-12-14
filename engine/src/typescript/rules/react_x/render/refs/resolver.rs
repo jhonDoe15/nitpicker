@@ -4,7 +4,7 @@ use super::super::{defs_of, is_identifier, is_ref_name, variable};
 use super::facts::{Binding, Facts};
 use crate::typescript::rules::Context;
 use crate::typescript::rules::react_x::{callee_name, is_api, unwrap};
-use crate::typescript::rules::support::scope::Scopes;
+use crate::typescript::rules::support::scope::{DefKind, Scopes};
 use crate::typescript::rules::support::view::Node;
 use oxc_semantic::SymbolId;
 use std::collections::HashMap;
@@ -112,6 +112,20 @@ impl<'a, 's> Resolver<'a, 's> {
             Bound::Variable(source) => self.resolve_ref(source, event.position, seen),
             _ => None,
         }
+    }
+
+    /// Not in eslint-react: a name that only looks like a ref, as its value comes from somewhere else: an import,
+    /// or a call that is neither `useRef`/`createRef` nor a hook (`createApiRef({ id })`, a route reference).
+    pub fn is_token(&self, symbol: SymbolId) -> bool {
+        defs_of(self.scopes, symbol).into_iter().any(|definition| {
+            if definition.kind == DefKind::ImportBinding {
+                return true;
+            }
+            let Some(init) = definition.node.node("init").filter(|_| definition.kind == DefKind::Variable).map(unwrap) else { return false };
+            let name = callee_name(init).filter(|_| init.is("CallExpression") || init.is("NewExpression")).unwrap_or_default();
+            let hook = name.strip_prefix("use").is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_uppercase()));
+            (init.is("CallExpression") || init.is("NewExpression")) && !hook && name != "createRef"
+        })
     }
 
     /// `resolveFunction`.

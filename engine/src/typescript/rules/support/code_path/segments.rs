@@ -292,6 +292,19 @@ impl Graph {
         self.forks[fork as usize].list.extend(copied);
     }
 
+    /// `addAll` from a fork context nothing reads again: its lists move instead of being copied. A chain of `&&` or
+    /// `||` hands each operand's lists up to the enclosing operator, so copying them would cost the square of the
+    /// chain's length; moving into the still empty lists of the enclosing operator costs nothing.
+    pub fn move_all(&mut self, fork: ForkId, other: ForkId) {
+        let moved = std::mem::take(&mut self.forks[other as usize].list);
+        let list = &mut self.forks[fork as usize].list;
+        if list.is_empty() {
+            *list = moved;
+        } else {
+            list.extend(moved);
+        }
+    }
+
     pub fn clear(&mut self, fork: ForkId) {
         self.forks[fork as usize].list.clear();
     }

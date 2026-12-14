@@ -12,7 +12,7 @@ import scala.sys.process.Process$;
 import scala.sys.process.ProcessBuilder;
 
 // Scala's Source, Process and string-to-process conversions, called the way scalac compiles them: through the
-// MODULE$ of the companion class. The package object is named in full because the engine does not
+// MODULE$ of the companion class or of the package object.
 public class Sc {
     BufferedSource read(HttpServletRequest request, Codec codec) {
         Source$.MODULE$.fromFile(request.getParameter("a"), "UTF-8");
@@ -52,5 +52,11 @@ public class Sc {
 
     ProcessBuilder runConstant() {
         return Process$.MODULE$.apply("ls");
+    }
+
+    ProcessBuilder converted(HttpServletRequest request, Seq<String> command, java.lang.ProcessBuilder builder) {
+        scala.sys.process.package$.MODULE$.stringSeqToProcess(command);
+        scala.sys.process.package$.MODULE$.builderToProcess(builder);
+        return scala.sys.process.package$.MODULE$.stringToProcess(request.getParameter("c"));
     }
 }
