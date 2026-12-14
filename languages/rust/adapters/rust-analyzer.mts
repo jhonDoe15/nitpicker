@@ -9,6 +9,7 @@ import { importClosure } from '../../../shared/import-closure.mts';
 import {
   RUST_ANALYZER_COMMAND,
   RUST_ANALYZER_NAME,
+  RUST_BUILD_PART,
   RUST_DEPENDENCIES_ANALYZER_NAME,
   RUST_DEPENDENCY_TOOLS,
   RUST_MUTATION_ANALYZER_NAME,
@@ -27,6 +28,7 @@ export type RustAnalyzer = {
   readonly configurationHash: string;
   readonly exclusions: string[];
   readonly reportedTools: readonly string[];
+  readonly switchableParts: readonly string[];
   readonly dependencies?: readonly string[];
   readonly toleratedDependencyErrors?: readonly string[];
   readonly shardWeight?: number;
@@ -92,6 +94,7 @@ function rustAnalyzer(
     configurationHash: hashConfigurationFiles(packageRoot, { part: name }, configurationFiles()),
     exclusions: [],
     reportedTools,
+    switchableParts: [RUST_BUILD_PART],
     timeoutMs,
     createInvocation: ({ projectRoot, toolRoot }) => ({
       command: process.execPath,
@@ -110,7 +113,8 @@ function rustAnalyzer(
 /**
  * The Rust analyzers: the build, format, lint and file-limit checks; the tests under coverage;
  * mutation testing of the change, after the tests; and the dependency checks. Each runs on its own,
- * so a missing tool fails only its own part.
+ * so a missing tool fails only its own part. `"disable": ["build"]` keeps them all but turns their
+ * cargo steps off: a source-only run.
  */
 export function createRustAnalyzers(): RustAnalyzer[] {
   return [
