@@ -4,6 +4,10 @@
 //! `parity/typescript-jest-expected.mts tests/fixtures/<fixtures> <out> [parity|tests|blocks]`.
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Numbers the file lists of one test process: the tests run in parallel threads and each writes its own list.
+static LISTS: AtomicUsize = AtomicUsize::new(0);
 
 type Row = Vec<serde_json::Value>;
 
@@ -29,7 +33,7 @@ fn engine_rows(fixtures: &Path, rules: &[&str], settings: &[String]) -> Vec<Row>
         std::fs::read_dir(fixtures).expect("fixtures").map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     let lines: Vec<String> = names.iter().map(|name| format!("{}\t{name}\t{}", fixtures.join(name).display(), settings.join("\t"))).collect();
-    let list = std::env::temp_dir().join(format!("nitpicker-engine-jest-{}-{}.tsv", std::process::id(), settings.len()));
+    let list = std::env::temp_dir().join(format!("nitpicker-engine-jest-{}-{}.tsv", std::process::id(), LISTS.fetch_add(1, Ordering::Relaxed)));
     std::fs::write(&list, lines.join("\n")).expect("list");
     let output = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["typescript-lint", "--format", "legacy", "--rules", &rules.join(","), "--files"])
