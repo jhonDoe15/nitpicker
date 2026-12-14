@@ -96,11 +96,12 @@ function pmdRulesets(
 }
 
 function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[] }): string[] {
-  const { reportDir, tools, environment } = options;
+  const { module, configs, reportDir, tools, environment } = options;
   const { rulesets, project, overlaid } = pmdRulesets(options);
   if (environment === undefined) {
     return rulesets;
   }
+  const main = handWrittenRoots(module, module.sourceRoots, configs);
   const pmd = tools['pmd'] ?? [];
   return pmdRulesetsWithEngine(
     {
@@ -114,6 +115,7 @@ function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[]
       pmdJar: pmd.find((entry) => PMD_JAVA_JAR.test(entry)) ?? '',
       javaHome: jdkHome(environment),
       suppressMarker: SUPPRESS_MARKER,
+      mainSources: main.filter((root) => existsSync(root)),
     },
     environment,
   );

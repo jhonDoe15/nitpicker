@@ -3,8 +3,8 @@ package shop.context;
 /** Holders of per-request values; each field shows one shape of ThreadLocalNeverRemoved. */
 public final class RequestContext {
     /** Set and removed by TenantFilter, another file: not reported. */
-    public static final ThreadLocal<String> TENANT = new ThreadLocal<>();
-    /** Set by LocaleHandler and never removed anywhere: reported. */
+    static final ThreadLocal<String> TENANT = new ThreadLocal<>();
+    /** Set by LocaleHandler and removed only by test code (test/shop/context): reported when the run reads main code only. */
     static final ThreadLocal<String> LOCALE = new ThreadLocal<>();
     /** An inheritable value set here and never removed: reported. */
     private static final InheritableThreadLocal<String> USER = new InheritableThreadLocal<>();
@@ -23,12 +23,15 @@ public final class RequestContext {
             return "none";
         }
     };
+    /** Public, so code outside the run (another module, a library's users) may clear it: not reported. */
+    public static final ThreadLocal<String> REGION = new ThreadLocal<>();
 
     private RequestContext() {
     }
 
     public static void user(String name) {
         USER.set(name);
+        REGION.set(name);
     }
 
     public static void trace(String id) {

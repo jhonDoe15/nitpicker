@@ -2,7 +2,7 @@
   "java": {
     "Checkstyle": "The checks of nitpicker's Checkstyle configuration, run on the engine; a file it cannot read as Checkstyle does is handed back.",
     "PlainTextRegexLocal": "String.replaceAll with a pattern that has no regex metacharacters, found with file-local type lookup (a sample of the local-rule API).",
-    "ThreadLocalNeverRemoved": "A ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field the project sets and never removes anywhere, read across every file of the run.",
+    "ThreadLocalNeverRemoved": "A private or package-private ThreadLocal, InheritableThreadLocal or Netty FastThreadLocal field that main code sets and never removes, read across every main file of the module.",
     "RequireExplicitNullMarking": "A top-level class with neither @NullMarked nor @NullUnmarked on it, its package or its module (NullAway).",
     "JSpecifyUnrecognizedAnnotationLocation": "A JSpecify @Nullable or @NonNull in a place where JSpecify gives it no meaning (NullAway).",
     "BAD_HEXA_CONVERSION": "Hash bytes turned into hex with Integer.toHexString, which drops leading zeros and makes different hashes collide.",
