@@ -18,6 +18,7 @@ pub fn all() -> Vec<Box<dyn FileRule>> {
         Box::new(loops::pairing::FilteredPositionalPairing),
         Box::new(state::merge::ReplacingCollectionMerge),
         Box::new(state::worklist::ShrinkingWorklistJoin),
+        Box::new(loops::front_shift::VecFrontShift),
         Box::new(self::serde::untagged::ShadowedUntaggedVariant),
         Box::new(self::serde::skipped::UnreadableSkippedField),
     ]

@@ -17,7 +17,7 @@ public final class LeakyFilters {
     }
 
     public static class TenantFilter implements Filter {
-        private final ThreadLocal<String> tenant = new ThreadLocal<>();
+        private final ThreadLocal<String> tenant = new ThreadLocal<>(); // violation: ThreadLocalNeverRemoved
 
         @Override
         public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -29,7 +29,7 @@ public final class LeakyFilters {
     }
 
     public static class LocaleFilter extends OncePerRequestFilter {
-        private static final InheritableThreadLocal<String> LOCALE = new InheritableThreadLocal<>();
+        private static final InheritableThreadLocal<String> LOCALE = new InheritableThreadLocal<>(); // violation: ThreadLocalNeverRemoved
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

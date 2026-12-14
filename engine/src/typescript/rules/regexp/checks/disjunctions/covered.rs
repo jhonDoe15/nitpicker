@@ -116,13 +116,15 @@ impl<'a, 'r> Covered<'a, 'r> {
     }
 
     fn alt_nodes_unbounded(&mut self, left: &[Rc<Norm>], right: &[Rc<Norm>]) -> Result<bool, Fail> {
-        let (mut left, mut right) = (self.omit_ends(left), self.omit_ends(right));
+        let (left_nodes, right_nodes) = (self.omit_ends(left), self.omit_ends(right));
+        let (mut left, mut right) = (left_nodes.as_slice(), right_nodes.as_slice());
         let with = |first: Rc<Norm>, rest: &[Rc<Norm>]| -> Vec<Rc<Norm>> {
             std::iter::once(first).chain(rest.iter().cloned()).collect()
         };
-        while !left.is_empty() && !right.is_empty() {
-            let le = left.remove(0);
-            let re = right.remove(0);
+        // Both lists are walked from the front by narrowing slices: removing the first element shifts the rest.
+        while let (Some((le, left_rest)), Some((re, right_rest))) = (left.split_first(), right.split_first()) {
+            let (le, re) = (le.clone(), re.clone());
+            (left, right) = (left_rest, right_rest);
             if let Norm::Optional(right_id, right_max) = *re {
                 let right_element = self.element(right_id)?;
                 if let Norm::Optional(left_id, left_max) = *le {

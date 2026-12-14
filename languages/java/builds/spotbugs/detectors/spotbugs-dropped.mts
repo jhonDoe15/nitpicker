@@ -48,12 +48,45 @@ const STYLE_AND_DECLARATIONS: readonly string[] = [
 ];
 
 /**
- * Detectors a default run no longer starts on SpotBugs, by the maintainers' decision in #3024:
- * Android, legacy or niche frameworks, serialization declarations and style checks are dropped,
- * not ported. An entry with no patterns is omitted whenever the engine runs.
+ * Detectors that cannot fire on what nitpicker analyses (#3041): precompiled JSP classes, JUnit
+ * test classes, Scala and Play code, identifiers javac rejects, a sink config nitpicker never
+ * passes, or Struts 1, Tapestry and Wicket code whose endpoint patterns exclude.xml already hides.
+ * `XssJspDetector` waits until the `XSS_SERVLET` rows #3041 names are traced to their detector.
+ */
+const OUTSIDE_ANALYSED_CODE: readonly string[] = [
+  'CustomInjectionDetector',
+  'DontAssertInstanceofInTests',
+  'DontUseEnum',
+  'InvalidJUnitTest',
+  'JspSpringEvalDetector',
+  'JstlExpressionWhiteLister',
+  'JstlOutDetector',
+  'PlayUnvalidatedRedirectDetector',
+  'ScalaSensitiveDataExposureDetector',
+  'Struts1EndpointDetector',
+  'StrutsValidatorFormDetector',
+  'TapestryEndpointDetector',
+  'WicketEndpointDetector',
+  'WicketXssComponentDetector',
+  'XslTransformJspDetector',
+  'XssTwirlDetector',
+];
+
+const DROPPED_NAMES: readonly string[] = [
+  ...ANDROID,
+  ...LEGACY_AND_NICHE,
+  ...STYLE_AND_DECLARATIONS,
+  ...OUTSIDE_ANALYSED_CODE,
+];
+
+/**
+ * Detectors a default run no longer starts on SpotBugs, by the maintainers' decisions in #3024
+ * (Android, legacy or niche frameworks, serialization declarations and style checks are dropped,
+ * not ported) and #3041 (detectors that cannot fire on analysed code). An entry with no patterns
+ * is omitted whenever the engine runs.
  */
 export const DROPPED_DETECTORS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...ANDROID, ...LEGACY_AND_NICHE, ...STYLE_AND_DECLARATIONS].map((name) => [name, []]),
+  DROPPED_NAMES.map((name) => [name, []]),
 );
 
 /**

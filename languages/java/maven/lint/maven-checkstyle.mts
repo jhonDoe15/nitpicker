@@ -170,7 +170,7 @@ function checkstyleReport(options: ReportRequest): void {
     mainClass: 'com.puppycrawl.tools.checkstyle.Main',
     args: [
       '-c',
-      setup.config,
+      existsSync(leftConfigOf(setup)) ? leftConfigOf(setup) : setup.config,
       '-p',
       setup.properties,
       '-f',
@@ -193,6 +193,11 @@ function engineReportOf(setup: EngineSetup): string {
   return path.join(path.dirname(setup.config), 'checkstyle-engine.xml');
 }
 
+// Written by checkstyleOnEngine when Checkstyle runs only the modules the engine does not answer.
+function leftConfigOf(setup: EngineSetup): string {
+  return path.join(path.dirname(setup.config), 'checkstyle-left.xml');
+}
+
 function leftByEngine(
   { module, setup, pinned, environment }: ReportRequest,
   files: readonly string[],
@@ -209,6 +214,7 @@ function leftByEngine(
       files: list,
       engineReport: engineReportOf(setup),
       left: path.join(directory, 'left.txt'),
+      leftConfig: leftConfigOf(setup),
       version: pinned.checkstyle,
     },
     environment,

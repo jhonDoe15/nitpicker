@@ -812,3 +812,31 @@ var x: any, a: any; for (let;;);
 declare const a: string | undefined, x: string; export const b = a && x ?? "y";
 === linted-or-before-coalesce.ts
 declare const a: string, b: string; export const c = a || b ?? 'x';
+=== linted-import-default-twice.ts
+import x from "a";
+import x from "b";
+throw new Error("e");
+export {};
+=== linted-import-named-twice.ts
+import { x } from "a";
+import { y as x } from "b";
+x;
+=== linted-import-repeated-specifier.ts
+import { x, y as x } from "a";
+x;
+=== linted-import-namespace-twice.ts
+import * as x from "a";
+import * as x from "b";
+x;
+=== linted-import-type-twice.ts
+import type x from "a";
+import type { x } from "b";
+export type T = x;
+=== linted-import-type-and-value.ts
+import type { x } from "a";
+import x from "b";
+x;
+=== linted-import-equals-twice.ts
+import x = require("a");
+import x = require("b");
+x;

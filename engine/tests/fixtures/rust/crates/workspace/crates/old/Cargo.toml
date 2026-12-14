@@ -1,0 +1,6 @@
+[package]
+name = "old"
+version = "0.1.0"
+
+[dependencies]
+serde = "1"

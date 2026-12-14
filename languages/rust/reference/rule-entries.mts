@@ -70,6 +70,14 @@ const RULES: readonly RuleText[] = [
       'Join each contribution with the stored state, or keep the last output per edge and recompute the input of a node from all of them.',
   },
   {
+    rule: 'no-vec-front-shift-in-loop',
+    summary:
+      '`v.remove(0)` or `v.insert(0, x)` inside a loop on a vector declared outside it: a work list drained from the front, or leading items stripped or prepended one at a time.',
+    why: 'Each call shifts every element of the vector, so a loop of n passes costs O(n^2). clippy only covers `pop()` from the back.',
+    allowed:
+      'A `VecDeque` with `pop_front` or `push_front`, `drain(..k)` once after the loop, or push and `reverse()` once.',
+  },
+  {
     rule: 'no-shadowed-untagged-variant',
     summary:
       'A variant of a `#[serde(untagged)]` enum that an earlier variant always wins: every object it reads also reads as the earlier one, or the earlier one wraps a catch-all (`serde_json::Value`, `toml::Value`, `IgnoredAny`).',

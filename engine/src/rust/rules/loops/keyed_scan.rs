@@ -2,7 +2,7 @@
 //! the entry whose key equals a key of the element: one map lookup after an index is built once.
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
-use crate::rust::rules::support::{LOOPS, Origin, PER_ELEMENT, View, arguments, bound, callee, calls, collection, in_test, origin, reads, receiver, report};
+use crate::rust::rules::support::{LOOPS, PER_ELEMENT, View, arguments, bound, bound_within, callee, calls, collection, in_test, reads, receiver, report};
 
 pub const ID: &str = "no-repeated-keyed-scan";
 const SCANS: &[&str] = &["find", "position", "rposition", "any", "all", "filter", "find_map", "filter_map"];
@@ -80,17 +80,6 @@ fn keyed(view: &View, test: u32, scanned: &[String], element: &[String]) -> bool
     })
 }
 
-/// Whether a name is bound inside the pass, so it may change per element.
-fn bound_inside(view: &View, pass: &Pass, at: u32, name: &str) -> bool {
-    match origin(view, at, name) {
-        Origin::Value(value) => {
-            let (body, value) = (&view.nodes[pass.body as usize], &view.nodes[value as usize]);
-            value.start >= body.start && value.end <= body.end
-        }
-        _ => false,
-    }
-}
-
 fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
     for scan in calls(view, pass.body) {
         if !callee(view, scan).is_some_and(|name| SCANS.contains(&name)) {
@@ -99,7 +88,7 @@ fn check_pass(view: &View, pass: &Pass, out: &mut Vec<Finding>) {
         let Some(walk_call) = receiver(view, scan).filter(|on| view.kind(*on) == "call_expression" && callee(view, *on).is_some_and(|name| WALKS.contains(&name))) else { continue };
         let Some(source) = receiver(view, walk_call) else { continue };
         let scanned_name = collection(view, source);
-        if scanned_name == pass.walked || fixed(view, source) || pass.fixed || pass.element.iter().any(|name| reads(view, source, name)) || view.kind(source) == "identifier" && bound_inside(view, pass, source, scanned_name) {
+        if scanned_name == pass.walked || fixed(view, source) || pass.fixed || pass.element.iter().any(|name| reads(view, source, name)) || view.kind(source) == "identifier" && bound_within(view, pass.body, source, scanned_name) {
             continue;
         }
         let Some(test) = arguments(view, scan).into_iter().next().filter(|test| view.kind(*test) == "closure_expression") else { continue };

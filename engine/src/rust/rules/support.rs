@@ -3,6 +3,7 @@
 //! arguments of `println!(..)`, `vec![..]` or `assert!(..)` without asking for it.
 use crate::engine::finding::Finding;
 use crate::engine::source::SourceFile;
+use crate::rust::bindings::Bindings;
 use crate::rust::tree::RustTree;
 use std::rc::Rc;
 
@@ -31,6 +32,13 @@ impl<'f> View<'f> {
     /// Every node of the file, in document order.
     pub fn all(&self) -> std::ops::RangeInclusive<u32> {
         self.below(0)
+    }
+
+    /// The binding facts of the file: declared-type hints, where `let` values are alive, guard
+    /// temporaries, the body that runs a node and the loop around it. Built once per file and
+    /// shared by every rule that checks it, like the tree.
+    pub fn bindings(&self) -> Rc<Bindings> {
+        Bindings::shared(self, &self.tree)
     }
 }
 
@@ -181,27 +189,40 @@ fn holder_value(view: &View, holder: u32) -> Option<u32> {
     }
 }
 
-/// The last binding of `name` in the function around `used` that starts before it.
-pub fn origin(view: &View, used: u32, name: &str) -> Origin {
-    let Some(function) = outer_function(view, used) else { return Origin::Unknown };
+/// The node that last binds `name` in the function around `used` before it: the function's `parameter`, or the
+/// `let`, `if let`, `while let`, `for`, `match` arm or closure parameters whose pattern binds it. Rules read the
+/// declared type from it; `origin` reads the value.
+pub fn declaration(view: &View, used: u32, name: &str) -> Option<u32> {
+    let function = outer_function(view, used)?;
     let before = view.nodes[used as usize].start;
-    let mut found: Option<(u32, bool)> = None;
+    let mut found = None;
     for node in view.below(function).filter(|node| view.nodes[*node as usize].start < before) {
         let pattern = match view.kind(node) {
-            "parameter" if view.parent(node).and_then(|list| view.parent(list)) == Some(function) => view.field(node, "pattern").map(|pattern| (pattern, true)),
-            "let_declaration" | "let_condition" | "for_expression" | "match_arm" => view.field(node, "pattern").map(|pattern| (pattern, false)),
-            "closure_parameters" => Some((node, false)),
+            "parameter" if view.parent(node).and_then(|list| view.parent(list)) == Some(function) => view.field(node, "pattern"),
+            "let_declaration" | "let_condition" | "for_expression" | "match_arm" => view.field(node, "pattern"),
+            "closure_parameters" => Some(node),
             _ => None,
         };
-        if let Some((pattern, parameter)) = pattern {
-            if bound(view, pattern).iter().any(|bound| bound == name) {
-                found = Some((if parameter { pattern } else { node }, parameter));
-            }
+        if pattern.is_some_and(|pattern| bound(view, pattern).iter().any(|bound| bound == name)) {
+            found = Some(node);
         }
     }
-    match found {
-        Some((_, true)) => Origin::Parameter,
-        Some((holder, false)) => holder_value(view, holder).map_or(Origin::Unknown, Origin::Value),
+    found
+}
+
+/// The last binding of `name` in the function around `used` that starts before it.
+pub fn origin(view: &View, used: u32, name: &str) -> Origin {
+    match declaration(view, used, name) {
+        Some(holder) if view.kind(holder) == "parameter" => Origin::Parameter,
+        Some(holder) => holder_value(view, holder).map_or(Origin::Unknown, Origin::Value),
         None => Origin::Unknown,
     }
+}
+
+/// Whether the name `at` reads is bound to a value taken inside `scope`, so a loop whose body or node is `scope`
+/// gets a new one on each pass; a parameter or a binding before the loop is the same on every pass.
+pub fn bound_within(view: &View, scope: u32, at: u32, name: &str) -> bool {
+    let Origin::Value(value) = origin(view, at, name) else { return false };
+    let (scope, value) = (&view.nodes[scope as usize], &view.nodes[value as usize]);
+    value.start >= scope.start && value.end <= scope.end
 }

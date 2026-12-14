@@ -92,6 +92,8 @@ function listedLine(
     ...reactSettings(group, projectRoot, chosen),
     ...requests.regexpSettings(group, chosen),
     ...requests.vitestSettings(group, chosen),
+    ...requests.jestSettings(group, chosen),
+    ...requests.formatjsSettings(group, chosen),
     ...requests.browserTestSettings(group, chosen),
   ].join('\t');
 }
