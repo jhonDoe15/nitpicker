@@ -9,7 +9,7 @@ const LIST_ROLES = ['listbox', 'menu', 'menubar', 'radiogroup', 'tablist', 'tree
 const PRESET_OPTIONS: Readonly<Record<string, readonly unknown[]>> = {
   'control-has-associated-label': [
     {
-      ignoreElements: ['audio', 'canvas', 'embed', 'input', 'select', 'textarea', 'tr', 'video'],
+      ignoreElements: ['audio', 'canvas', 'embed', 'input', 'select', 'td', 'textarea', 'tr', 'video'],
       ignoreRoles: [
         'grid',
         'listbox',

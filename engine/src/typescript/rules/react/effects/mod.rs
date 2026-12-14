@@ -53,3 +53,20 @@ fn hoisted(scopes: &Scopes, identifier: Node) -> Option<SymbolId> {
 pub fn called_by(identifier: Node) -> Option<Node> {
     identifier.parent().filter(|parent| parent.is("CallExpression") && parent.node("callee") == Some(identifier))
 }
+
+const MEASURES: [&str; 12] = [
+    "clientHeight", "clientWidth", "innerHeight", "innerWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetWidth", "scrollHeight",
+    "scrollLeft", "scrollTop", "scrollWidth",
+];
+const DOM_READS: [&str; 4] = ["getBoundingClientRect", "getClientRects", "getComputedStyle", "matchMedia"];
+
+/// Not in React's guidance: a value measured from the DOM (`ref.current.offsetHeight`, `getBoundingClientRect()`),
+/// which only exists after layout, so an effect that hands it on synchronizes with an external system.
+pub fn reads_dom(node: Node) -> bool {
+    std::iter::once(node).chain(node.descendants()).any(|part| {
+        if part.is("MemberExpression") && !part.flag("computed") {
+            return super::name_of(part.node("property")).is_some_and(|name| MEASURES.contains(&name.as_str()));
+        }
+        part.is("CallExpression") && part.node("callee").and_then(callee_name).is_some_and(|name| DOM_READS.contains(&name.as_str()))
+    })
+}

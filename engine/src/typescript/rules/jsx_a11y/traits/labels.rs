@@ -6,6 +6,9 @@ use crate::typescript::rules::jsx_a11y::props::value::{Unsure, V};
 use crate::typescript::rules::jsx_a11y::props::{Prop, element_type, get_prop, has_any_prop, literal_prop_value, prop_name, prop_value};
 use crate::typescript::rules::support::view::Node;
 
+/// The message components of react-intl and react-i18next, which render translated text. Not in
+/// eslint-plugin-jsx-a11y-x, which takes them for controls under the preset's `[A-Z]*` control pattern.
+const MESSAGE_COMPONENTS: [&str; 3] = ["FormattedMessage", "FormattedHTMLMessage", "Trans"];
 const PUNCTUATION: [char; 9] = [',', '.', '?', '¿', '!', '‽', '¡', ';', ':'];
 
 /// `\s` of a JavaScript regular expression, which `trim` removes too.
@@ -132,7 +135,7 @@ fn is_component_name(name: &str) -> bool {
     name.chars().next().is_some_and(|first| first.len_utf16() > 1 || first.to_uppercase().eq(std::iter::once(first)))
 }
 
-/// `mayHaveAccessibleLabel`, with no extra labelling props.
+/// `mayHaveAccessibleLabel`, with no extra labelling props, and a message component taken for text.
 pub fn may_have_label(node: Node, depth: usize, max_depth: usize, controls: &[&str]) -> Result<bool, Unsure> {
     if depth > max_depth {
         return Ok(false);
@@ -148,7 +151,8 @@ pub fn may_have_label(node: Node, depth: usize, max_depth: usize, controls: &[&s
         }
         if node.is("JSXElement") && node.nodes("children").is_empty() {
             let name = element_type(opening)?;
-            if is_component_name(&name) && !controls.iter().any(|control| matches_pattern(&name, control)) {
+            let control = controls.iter().any(|control| matches_pattern(&name, control));
+            if is_component_name(&name) && (!control || MESSAGE_COMPONENTS.contains(&name.as_str())) {
                 return Ok(true);
             }
         }
