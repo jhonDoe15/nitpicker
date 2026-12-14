@@ -1,101 +1,77 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
-import type { TSESTree } from '@typescript-eslint/utils';
 import { withReportFilter } from '../../typed/rule-views.mts';
-
-const callCreations = new Set(['CallExpression', 'NewExpression']);
-const hookName = /^use[A-Z]/u;
-const picks = new Set(['Identifier', 'MemberExpression']);
-const functionTypes = new Set([
-  'ArrowFunctionExpression',
-  'FunctionExpression',
-  'FunctionDeclaration',
-]);
+import { nodesOutsideNestedFunctions } from '../../../eslint-plugin/rules/react/react-effects.mts';
+import { isNode } from '../../../eslint-plugin/rules/typed/node-views.mts';
+import {
+  calleeNameOf,
+  isCallback,
+  unwrapOf,
+} from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
 
-const wrappers = new Set([
-  'TSAsExpression',
-  'TSTypeAssertion',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSInstantiationExpression',
-  'ChainExpression',
+const CALL_CREATIONS = new Set<string>([
+  AST_NODE_TYPES.CallExpression,
+  AST_NODE_TYPES.NewExpression,
 ]);
+const HOOK_NAME = /^use[A-Z]/u;
+const PICKS = new Set<string>([AST_NODE_TYPES.Identifier, AST_NODE_TYPES.MemberExpression]);
+const WRAPPERS = [
+  AST_NODE_TYPES.TSAsExpression,
+  AST_NODE_TYPES.TSTypeAssertion,
+  AST_NODE_TYPES.TSNonNullExpression,
+  AST_NODE_TYPES.TSSatisfiesExpression,
+  AST_NODE_TYPES.TSInstantiationExpression,
+  AST_NODE_TYPES.ChainExpression,
+];
 
-function unwrapped(node: Node): Node {
-  let current = node;
-  while (wrappers.has(current.type) && 'expression' in current) {
-    current = current.expression;
+/** Whether every value the expression can produce is a name or a member read, through `?:`, `&&`, `||` and `??`. */
+function isPick(expression: Node): boolean {
+  const pending = [expression];
+  for (const wrapped of pending) {
+    const node = unwrapOf(wrapped, WRAPPERS);
+    if (node.type === AST_NODE_TYPES.ConditionalExpression) {
+      pending.push(node.consequent, node.alternate);
+    } else if (node.type === AST_NODE_TYPES.LogicalExpression) {
+      pending.push(node.left, node.right);
+    } else if (!PICKS.has(node.type)) {
+      return false;
+    }
   }
-  return current;
-}
-
-function isPick(wrapped: Node | null | undefined): boolean {
-  if (wrapped === null || wrapped === undefined) {
-    return false;
-  }
-  const node = unwrapped(wrapped);
-  if (node.type === 'ConditionalExpression') {
-    return isPick(node.consequent) && isPick(node.alternate);
-  }
-  if (node.type === 'LogicalExpression') {
-    return isPick(node.left) && isPick(node.right);
-  }
-  return picks.has(node.type);
-}
-
-function isFunction(
-  node: Node | undefined,
-): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
-  return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
-}
-
-function returnsOf(node: Node): TSESTree.ReturnStatement[] {
-  if (node.type === 'ReturnStatement') {
-    return [node];
-  }
-  if (functionTypes.has(node.type)) {
-    return [];
-  }
-  return Object.entries(node)
-    .filter(([key]) => key !== 'parent')
-    .flatMap(([, value]: [string, unknown]) => (Array.isArray(value) ? value : [value]))
-    .filter(
-      (value): value is Node => typeof value === 'object' && value !== null && 'type' in value,
-    )
-    .flatMap(returnsOf);
+  return true;
 }
 
 function returnsPicks(callback: Node | undefined): boolean {
-  if (!isFunction(callback)) {
+  if (!isCallback(callback)) {
     return false;
   }
   const { body } = callback;
-  if (body.type !== 'BlockStatement') {
+  if (body.type !== AST_NODE_TYPES.BlockStatement) {
     return isPick(body);
   }
-  const returns = returnsOf(body);
-  return returns.length > 0 && returns.every((statement) => isPick(statement.argument));
-}
-
-function calleeName(callee: Node): string | undefined {
-  if (callee.type === 'Identifier') {
-    return callee.name;
-  }
-  return callee.type === 'MemberExpression' && callee.property.type === 'Identifier'
-    ? callee.property.name
-    : undefined;
+  const returns = nodesOutsideNestedFunctions(body).filter(
+    (node): node is TSESTree.ReturnStatement => node.type === AST_NODE_TYPES.ReturnStatement,
+  );
+  return (
+    returns.length > 0 && returns.every(({ argument }) => argument !== null && isPick(argument))
+  );
 }
 
 function isStableHookCall(node: Node): boolean {
-  if (node.type !== 'CallExpression') {
+  if (node.type !== AST_NODE_TYPES.CallExpression) {
     return false;
   }
-  const name = calleeName(node.callee) ?? '';
+  const name = calleeNameOf(node.callee) ?? '';
   if (name === 'useMemo') {
     return returnsPicks(node.arguments[0]);
   }
-  return name !== 'useCallback' && hookName.test(name);
+  return name !== 'useCallback' && HOOK_NAME.test(name);
+}
+
+function createdNode(descriptor: Rule.ReportDescriptor): Node | undefined {
+  const node: unknown = 'node' in descriptor ? descriptor.node : undefined;
+  return isNode(node) ? node : undefined;
 }
 
 export function createdByCallOnly(rule: Rule.RuleModule): Rule.RuleModule {
@@ -108,10 +84,10 @@ export function createdByCallOnly(rule: Rule.RuleModule): Rule.RuleModule {
       }
       const use = pending.get('use');
       pending.delete('use');
-      const created = 'node' in descriptor ? (descriptor.node as Node) : undefined;
+      const created = createdNode(descriptor);
       return use !== undefined &&
         created !== undefined &&
-        callCreations.has(created.type) &&
+        CALL_CREATIONS.has(created.type) &&
         !isStableHookCall(created)
         ? use
         : undefined;

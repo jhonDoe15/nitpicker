@@ -3,30 +3,20 @@ import { Linter } from 'eslint';
 import hooks from 'eslint-plugin-react-hooks';
 import parser from '@typescript-eslint/parser';
 import { describe, expect, it } from 'vitest';
-import { ruleNamed } from '../../../../typed/rule-views.mts';
+import { ruleNamed, withReportFilter } from '../../../../typed/rule-views.mts';
 import { withHookExemptions } from './hook-exemptions.mts';
 
 const upstream = ruleNamed(hooks.rules, 'rules-of-hooks');
 
-const byLocation: Rule.RuleModule = {
-  ...upstream,
-  create(context) {
-    const located: unknown = Object.create(context, {
-      report: {
-        value: (descriptor: Rule.ReportDescriptor) => {
-          const loc = 'node' in descriptor ? descriptor.node.loc : descriptor.loc;
-          if (loc === null || loc === undefined || !('message' in descriptor)) {
-            return;
-          }
-          context.report({ loc, message: descriptor.message });
-        },
-      },
-    });
-    return upstream.create(located as Rule.RuleContext);
-  },
-};
+/** The upstream rule reporting each finding by position instead of by node, as a replayed report arrives. */
+const byLocation = withReportFilter(upstream, () => (descriptor) => {
+  const loc = 'node' in descriptor ? descriptor.node.loc : descriptor.loc;
+  return loc === null || loc === undefined || !('message' in descriptor)
+    ? undefined
+    : { loc, message: descriptor.message };
+});
 
-function findings(rule: Rule.RuleModule, code: string, filename: string): string[] {
+function unfiltered(rule: Rule.RuleModule, code: string, filename: string): string[] {
   const linter = new Linter();
   return linter
     .verify(
@@ -35,13 +25,17 @@ function findings(rule: Rule.RuleModule, code: string, filename: string): string
         {
           files: ['**/*.ts', '**/*.tsx'],
           languageOptions: { parser },
-          plugins: { hooks: { rules: { 'rules-of-hooks': withHookExemptions(rule) } } },
+          plugins: { hooks: { rules: { 'rules-of-hooks': rule } } },
           rules: { 'hooks/rules-of-hooks': 'error' },
         },
       ],
       filename,
     )
     .map(({ message }) => message);
+}
+
+function findings(rule: Rule.RuleModule, code: string, filename: string): string[] {
+  return unfiltered(withHookExemptions(rule), code, filename);
 }
 
 const STORY = 'src/button.stories.tsx';
@@ -155,8 +149,10 @@ describe('react-hooks/rules-of-hooks exemptions', () => {
   });
 
   it.each(kept)('keeps %s', (_name, filename, code) => {
-    expect(findings(upstream, code, filename)).not.toStrictEqual([]);
-    expect(findings(byLocation, code, filename)).not.toStrictEqual([]);
+    const reported = unfiltered(upstream, code, filename);
+    expect(reported.join('\n')).toContain('React Hook');
+    expect(findings(upstream, code, filename)).toStrictEqual(reported);
+    expect(findings(byLocation, code, filename)).toStrictEqual(reported);
   });
 
   it('keeps a replayed report whose position lies outside the file', () => {
@@ -175,22 +171,7 @@ describe('react-hooks/rules-of-hooks exemptions', () => {
     expect(findings(outside, 'export {};', SOURCE)).toHaveLength(1);
   });
 
-  it('reports every exempt case without the filter', () => {
-    const linter = new Linter();
-    for (const [, filename, code] of exempt) {
-      const messages = linter.verify(
-        code,
-        [
-          {
-            files: ['**/*.ts', '**/*.tsx'],
-            languageOptions: { parser },
-            plugins: { hooks: { rules: { 'rules-of-hooks': upstream } } },
-            rules: { 'hooks/rules-of-hooks': 'error' },
-          },
-        ],
-        filename,
-      );
-      expect(messages).not.toStrictEqual([]);
-    }
+  it.each(exempt)('reports %s without the filter', (_name, filename, code) => {
+    expect(unfiltered(upstream, code, filename).join('\n')).toContain('React Hook');
   });
 });
