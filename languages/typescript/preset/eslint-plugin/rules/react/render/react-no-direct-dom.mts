@@ -1,7 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { followedChain } from '../../analysis/globals/value-chain.mts';
 import { chainOf, nameOf, variableNamed, type SourceCode } from '../../typed/node-views.mts';
-import { lastOf } from '../../../../../../../shared/lists/lists.mts';
 import { unwrapped } from '../../typed/syntax-views.mts';
 
 type NameSet = ReadonlySet<string | undefined>;
@@ -156,18 +155,13 @@ function isPageNode(sourceCode: SourceCode, node: TSESTree.Node): boolean {
   );
 }
 
-function rootOf(node: TSESTree.Node): TSESTree.Node {
-  const start = unwrapped(node);
-  const receivers = chainOf(start, (target) =>
+function isOwnedElement(sourceCode: SourceCode, node: TSESTree.Node): boolean {
+  const receivers = chainOf(unwrapped(aliasTarget(sourceCode, node)), (target) =>
     target.type === AST_NODE_TYPES.MemberExpression ? unwrapped(target.object) : undefined,
   );
-  return lastOf(receivers, start);
-}
-
-function isOwnedElement(sourceCode: SourceCode, node: TSESTree.Node): boolean {
-  const root = rootOf(aliasTarget(sourceCode, node));
+  const root = receivers.at(-1);
   const definitions =
-    root.type === AST_NODE_TYPES.Identifier ? (variableNamed(sourceCode, root)?.defs ?? []) : [];
+    root?.type === AST_NODE_TYPES.Identifier ? (variableNamed(sourceCode, root)?.defs ?? []) : [];
   return (
     definitions.length > 0 &&
     definitions.every(({ type }) => type === TSESLint.Scope.DefinitionType.Parameter) &&

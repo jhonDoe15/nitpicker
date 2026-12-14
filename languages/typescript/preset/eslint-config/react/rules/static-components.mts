@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
 import { withReportFilter } from '../../typed/rule-views.mts';
 import { nodesOutsideNestedFunctions } from '../../../eslint-plugin/rules/react/react-effects.mts';
 import { isNode } from '../../../eslint-plugin/rules/typed/node-views.mts';
@@ -7,6 +8,7 @@ import {
   calleeNameOf,
   isCallback,
   unwrapOf,
+  type Callback,
 } from '../../../eslint-plugin/rules/typed/syntax-views.mts';
 
 type Node = TSESTree.Node;
@@ -26,7 +28,6 @@ const WRAPPERS = [
   AST_NODE_TYPES.ChainExpression,
 ];
 
-/** Whether every value the expression can produce is a name or a member read, through `?:`, `&&`, `||` and `??`. */
 function isPick(expression: Node): boolean {
   const pending = [expression];
   for (const wrapped of pending) {
@@ -42,10 +43,7 @@ function isPick(expression: Node): boolean {
   return true;
 }
 
-function returnsPicks(callback: Node | undefined): boolean {
-  if (!isCallback(callback)) {
-    return false;
-  }
+function returnsPicks(callback: Callback): boolean {
   const { body } = callback;
   if (body.type !== AST_NODE_TYPES.BlockStatement) {
     return isPick(body);
@@ -58,20 +56,21 @@ function returnsPicks(callback: Node | undefined): boolean {
   );
 }
 
-function isStableHookCall(node: Node): boolean {
-  if (node.type !== AST_NODE_TYPES.CallExpression) {
-    return false;
-  }
-  const name = calleeNameOf(node.callee) ?? '';
+function isStableHookCall(call: TSESTree.CallExpression): boolean {
+  const name = calleeNameOf(call.callee);
   if (name === 'useMemo') {
-    return returnsPicks(node.arguments[0]);
+    const [factory] = call.arguments;
+    return isCallback(factory) && returnsPicks(factory);
   }
-  return name !== 'useCallback' && HOOK_NAME.test(name);
+  return name !== undefined && name !== 'useCallback' && HOOK_NAME.test(name);
 }
 
-function createdNode(descriptor: Rule.ReportDescriptor): Node | undefined {
-  const node: unknown = 'node' in descriptor ? descriptor.node : undefined;
-  return isNode(node) ? node : undefined;
+function isUnstableCreation(created: unknown): boolean {
+  return (
+    isNode(created) &&
+    CALL_CREATIONS.has(created.type) &&
+    !(created.type === AST_NODE_TYPES.CallExpression && isStableHookCall(created))
+  );
 }
 
 export function createdByCallOnly(rule: Rule.RuleModule): Rule.RuleModule {
@@ -84,13 +83,7 @@ export function createdByCallOnly(rule: Rule.RuleModule): Rule.RuleModule {
       }
       const use = pending.get('use');
       pending.delete('use');
-      const created = createdNode(descriptor);
-      return use !== undefined &&
-        created !== undefined &&
-        CALL_CREATIONS.has(created.type) &&
-        !isStableHookCall(created)
-        ? use
-        : undefined;
+      return use !== undefined && isUnstableCreation(fieldOf(descriptor, 'node')) ? use : undefined;
     };
   });
 }

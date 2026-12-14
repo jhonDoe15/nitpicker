@@ -9,7 +9,6 @@ type FunctionNode =
   TSESTree.ArrowFunctionExpression | TSESTree.FunctionDeclaration | TSESTree.FunctionExpression;
 type HookScope = { readonly hook: Node; readonly fn: FunctionNode; readonly filename: string };
 type Exemption = (scope: HookScope) => boolean;
-/** A branch on the way to a hook: its condition, or `untested` when the branch has none to read (a loop, a `catch`). */
 type Guard = Node | 'untested';
 
 const STORY_FILE = /\.stories\.[cm]?[jt]sx?$/u;
@@ -126,7 +125,6 @@ function guardsUpTo(hook: Node, fn: FunctionNode): Guard[] {
   return tests;
 }
 
-/** Whether a `return` or `throw` of the function itself, not of a function nested in it, ends before the hook starts. */
 function exitsBefore(hook: Node, fn: FunctionNode): boolean {
   const [hookStart] = hook.range;
   return nodesOutsideNestedFunctions(fn.body).some(
@@ -170,10 +168,9 @@ function reportedNode(context: Rule.RuleContext, descriptor: Rule.ReportDescript
   const { loc } = descriptor;
   const start = 'start' in loc ? loc.start : loc;
   const { sourceCode } = context;
-  // A replayed report can carry a position outside this file, which `getIndexFromLoc` throws on.
-  const line = start.line < 1 ? undefined : sourceCode.lines.at(start.line - 1);
-  const isInside = line !== undefined && start.column >= 0 && start.column <= line.length;
-  return isInside ? sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc(start)) : undefined;
+  const line = sourceCode.lines[start.line - 1];
+  const isInFile = line !== undefined && start.column >= 0 && start.column <= line.length;
+  return isInFile ? sourceCode.getNodeByRangeIndex(sourceCode.getIndexFromLoc(start)) : undefined;
 }
 
 function hookCallee(node: Node): Node | undefined {
