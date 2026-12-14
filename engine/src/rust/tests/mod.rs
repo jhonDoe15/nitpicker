@@ -1,3 +1,5 @@
+mod macros;
+
 use crate::engine::source::SourceFile;
 use crate::rust::tree::RustTree;
 
