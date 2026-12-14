@@ -81,8 +81,12 @@ export function collectedFrom(answer: unknown, configPath: string): Collected | 
   };
 }
 
-function exchanged(address: string, line: string, limitMs: number): Promise<string | undefined> {
-  return new Promise((resolve) => {
+function firstAnswerLine(
+  address: string,
+  line: string,
+  limitMs: number,
+): Promise<string | undefined> {
+  return new Promise((resolve, reject) => {
     let received = '';
     const socket = connect(address);
     const timer = setTimeout(() => {
@@ -90,7 +94,10 @@ function exchanged(address: string, line: string, limitMs: number): Promise<stri
     }, limitMs);
     timer.unref();
     socket.setEncoding('utf8');
-    socket.on('error', () => undefined);
+    socket.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     socket.on('data', (chunk: string) => {
       received += chunk;
     });
@@ -111,7 +118,8 @@ function jobLine(compiler: string, { configPath, scopedConfigPath }: ServedReque
 
 /**
  * The type check's diagnostics from the run's shared compiler server, as a compiler of the check's own would
- * collect them. Undefined when the run has no shared server or it gives no answer: the check then opens its own.
+ * collect them. Undefined when the run has no shared server, the connection fails or it gives no answer: the check
+ * then opens its own.
  */
 export async function servedCollected(request: ServedRequest): Promise<Collected | undefined> {
   const { environment } = request;
@@ -121,7 +129,10 @@ export async function servedCollected(request: ServedRequest): Promise<Collected
     return undefined;
   }
   const line = jobLine(compiler, request);
-  const answer = await exchanged(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS);
+  const [exchange] = await Promise.allSettled([
+    firstAnswerLine(address, line, request.limitMs ?? QUEUED_CALL_LIMIT_MS),
+  ]);
+  const answer = exchange.status === 'fulfilled' ? exchange.value : undefined;
   return answer === undefined
     ? undefined
     : collectedFrom(
