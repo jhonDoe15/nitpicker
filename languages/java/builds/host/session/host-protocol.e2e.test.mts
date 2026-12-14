@@ -5,16 +5,24 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { javaCommand } from '../../../maven/programs/java-command.mts';
 import { hostedToolSpawn } from '../client/host-tools.mts';
 import { READY, BUSY, hostPid, isAlive, hostFile } from '../config/host-files.mts';
-import { startProbeHost } from './test-support/probe-host.mts';
+import { startProbeHost, type ProbeHost } from './test-support/probe-host.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
-const probe = enabled ? startProbeHost(process.env['NITPICKER_MAVEN']) : undefined;
+// Resolving the pinned tools can download from Maven Central, so the host starts in a hook:
+// `vitest list` (the e2e shard-plan check) imports this file and must not touch the network.
+const START_TIMEOUT_MS = 300_000;
 const WAIT_MS = 30_000;
 const HOSTS_AFTER_TOOLS = 4;
 const EXPECTED_ERROR =
   '<sources>/B.java:1: Fehler: Symbol nicht gefunden\nclass B { A a; int y = "text"; }\n          ^\n  Symbol: Klasse A\n  Ort: Klasse B\n<sources>/B.java:1: Fehler: Inkompatible Typen: String kann nicht in int konvertiert werden\nclass B { A a; int y = "text"; }\n                       ^\n2 Fehler\n';
 const EXPECTED_EDGES =
   '<output> -> java.base\n   A                                                  -> java.lang.Object                                   java.base\n';
+
+let probe: ProbeHost | undefined;
+
+beforeAll(() => {
+  probe = enabled ? startProbeHost(process.env['NITPICKER_MAVEN']) : undefined;
+}, START_TIMEOUT_MS);
 
 afterAll(() => {
   probe?.dispose();
