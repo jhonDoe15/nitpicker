@@ -106,8 +106,13 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
   const skipped = skippedSet(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
+  const everyRoot = [...new Set([...sources.sourceRoots, ...textsOf(context['allSourceRoots'])])];
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources, textsOf(context['neverReturns']));
+    const neverReturns = textsOf(context['neverReturns']);
+    return withoutSourceBackedSpotbugs(log, sources, neverReturns, {
+      projectRoot,
+      sourceRoots: everyRoot,
+    });
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {

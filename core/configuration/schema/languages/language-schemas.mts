@@ -88,7 +88,8 @@ export const java = scope('Java and Kotlin build settings (java and kotlin prese
       'Methods that never return normally (they always throw), as "<binary class name>.<method name>", ' +
       'such as "com.example.web.Responses.fail"; a nested class may be written with $ or a dot. A call ' +
       'statement to one ends the path: unqualified from a class that extends that class, or qualified ' +
-      "by that class's name. An entry wins over what the body of a project method shows. Added to the " +
+      "by that class's name. An entry wins over what the body of a project method shows, and it is " +
+      'needed for a helper a subclass inherits or may override, and for super calls. Added to the ' +
       'built-in Play 1.x list (play.mvc.Controller methods such as renderJSON, notFound, forbidden, ' +
       'redirect). NP_NULL_ON_SOME_PATH, NP_NULL_ON_SOME_PATH_EXCEPTION, NP_NULL_PARAM_DEREF, ' +
       'NP_NULL_PARAM_DEREF_NONVIRTUAL, NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS and the review rule ' +

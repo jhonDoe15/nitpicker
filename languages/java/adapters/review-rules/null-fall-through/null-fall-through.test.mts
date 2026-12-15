@@ -324,14 +324,13 @@ class Orders extends Base {
   it.each([
     ['a Play render call', 'renderJSON("not found");'],
     ['notFound', 'notFound();'],
-    ['a helper of the base class that renders', 'fail("not found");'],
     ['a helper that only throws', 'reject("not found");'],
     ['a lambda held in a local variable that renders', 'onError.accept("not found");'],
   ])('does not report a null branch that ends in %s', (_, branch) => {
     const extra =
       'static void reject(String why) { log.error(why); throw new IllegalStateException(why); }';
     const lambda = branch.startsWith('onError')
-      ? 'java.util.function.Consumer<String> onError = message -> renderJSON(message);'
+      ? 'java.util.function.Consumer<String> onError = message -> { renderJSON(message); };'
       : '';
     const body = orders(`${branch}`, extra).replace(
       'Order order = Order.findById(id);',
@@ -355,6 +354,12 @@ class Orders extends Base {
       `${lambda} Order order = Order.findById(id);`,
     );
     expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+  });
+
+  it('needs java.neverReturns for a helper the base class declares', () => {
+    const body = orders('fail("not found");');
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+    expect(linesIn({ ...base, [ctl]: body }, ['shop.Base.fail'])).toEqual([]);
   });
 
   it('still reports a Play 2 result call, which returns', () => {

@@ -39,28 +39,39 @@ presets.
 Some calls are declared `void` and still never return: they always throw. A Java branch that has such a call as one
 of its statements ends there, for this rule and for the SpotBugs null findings `NP_NULL_ON_SOME_PATH`,
 `NP_NULL_ON_SOME_PATH_EXCEPTION` and the `NP_NULL_PARAM_DEREF` family: a null value that only such a branch could
-carry is not reported. One module, `adapters/reporting/null-findings/ending-calls.mts`, decides it for all of them:
+carry is not reported. One module, `adapters/reporting/null-findings/ending-calls.mts`, decides it for all of them,
+and it only counts calls whose target the source fixes by construction. A call statement ends the path when one of
+these holds:
 
-- **Project methods:** a method of the main sources with no `return` whose last statement is a `throw` or another
-  never-returning call, followed through any number of helpers. An unqualified call resolves in its class, the
-  project superclasses of that class and the enclosing classes; `super.name()` starts at the superclass; a call
-  qualified by a class name (`Checks.reject(...)`, `Outer.Checks.reject(...)`) uses that class. Class names resolve
-  as javac does: enclosing classes, single-type imports, the package, then wildcard imports. A name that two
-  wildcard imports or two source files offer stays unresolved, and the finding is kept. Every overload of the name
-  in the class that declares it must never return, and when the method can be overridden (not `static`,
-  `private` or `final`, in a class that is not `final`) every override in a project subclass must never return
-  either. A local variable that holds a lambda (`Consumer<String> fail = m -> ...;` then `fail.accept("...")`)
-  counts when it is assigned once and the lambda's body has no `return` and ends that way.
-- **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderBinary`, `renderTemplate`, `notFound`, `forbidden`,
-  `badRequest`, `unauthorized`, `ok`, `redirect`, `error`, `todo` and other `play.mvc.Controller` methods that end
-  the request by throwing its result, called from a `static void` method (how Play 1 actions and helpers are
-  written) of a class that extends `play.mvc.Controller` directly or through project superclasses. They do not
-  count when one of those classes uses Play 2's `play.mvc.Result` or `Results`, or `Result` as a return type
-  (also inside `CompletionStage<Result>`), where the same names return a value.
-- **`java.neverReturns`:** your own entries, as `"<binary class name>.<method name>"` (a nested class written with
-  `$` or a dot), such as a framework's: `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call
-  counts unqualified from a class that extends that class or qualified by its name. An entry wins over what the body
-  of a project method shows. The entries add to the Play list.
+- **`java.neverReturns` lists it:** entries written as `"<binary class name>.<method name>"` (a nested class written
+  with `$` or a dot), such as `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call counts
+  unqualified from a class that is or extends that class, qualified by its name, or as `super.name()` from a
+  subclass. An entry wins over what the body of a project method shows. This is the answer for every call the code
+  cannot prove, and it is required for a helper a subclass inherits, a helper a subclass may override (an
+  instance method that is not `private` or `final`, in a class that is not `final`) and any `super.name()` call.
+- **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderHtml`, `renderXml`, `renderBinary`,
+  `renderTemplate`, `notFound`, `forbidden`, `badRequest`, `unauthorized`, `ok`, `notModified`, `redirect`,
+  `redirectToStatic`, `error` and `todo`, the `play.mvc.Controller` methods that end the request by throwing its
+  result. They count only when called from a `static void` method (how Play 1 actions and helpers are written)
+  of a class that extends `play.mvc.Controller` directly or through project superclasses, when no class on the
+  way declares the same name, and when no source of the project uses Play 2's result type: none names
+  `play.mvc.Result` or `play.mvc.Results`, or uses `Result` as a type under `import play.mvc.*`. In Play 2 the same
+  names return a value.
+- **A project method no other method can stand in for:** the call is unqualified (or through `this`), or
+  qualified by a class name that resolves to exactly one class as javac does (enclosing classes, single-type
+  imports, the package, then wildcard imports; a name two wildcard imports or two source files offer counts as
+  unresolved). The call sits directly in the body of a named class, not inside an anonymous class, a local class,
+  an enum or an interface. The method is declared in that innermost class (or the class the call names) and is
+  `static`, `private` or `final`, or its class is `final`. That class declares exactly one method of that name, the
+  call has as many arguments as it has parameters, and no project superclass, and no project interface any of these
+  classes implements, declares a method of that name. Its body has no `return`, and its last statement is a `throw`
+  or another call that ends the path by these same rules.
+- **A lambda in a local variable:** `Consumer<String> fail = m -> { ... };` declared with its initializer in the
+  method's outermost block before the call, assigned only there, with no other variable, parameter or lambda
+  parameter of that name anywhere in the method, and a block body with no `return` that ends in a `throw` or
+  another such call.
 
-Not covered: a call on a value (`responses.fail()`), since its type is not known here; a branch that throws only on
+A superclass outside the sources (a library class) cannot be read, so a method it declares with the same name is
+not seen: a `static`, `private` or `final` helper of a class that extends a library class still counts. Not
+covered: a call on a value (`responses.fail()`), since its type is not known here; a branch that throws only on
 some paths (`if (strict) { renderJSON(...); }`); and a method with any `return`.

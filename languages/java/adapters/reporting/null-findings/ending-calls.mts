@@ -1,7 +1,17 @@
-// Which call statements never return normally: a project method whose body always ends in `throw` or in
-// another such call, a configured "<class>.<method>" (`java.neverReturns`), or a Play 1.x controller method,
-// which ends the request by throwing. The null findings of SpotBugs and NullBranchFallThrough both read this,
-// so a branch that ends in such a call is an exit for every null rule alike.
+// Which call statements never return normally, so a branch that ends in one is an exit for every null
+// rule alike (the SpotBugs null findings and NullBranchFallThrough both read this). Only calls that the
+// source closes by construction count:
+// A. a configured "<class>.<method>" (`java.neverReturns`), which wins over anything the code shows;
+// B. a Play 1 `play.mvc.Controller` method that throws to end the request, called from a `static void`
+//    method in a project that shows no Play 2 result type anywhere;
+// C. a project method no subclass can replace and no overload can intercept: the call sits directly in
+//    a named class body, names a method that class (or the class it is qualified by) declares exactly
+//    once, `static`, `private` or `final` (or in a `final` class), with as many parameters as the call
+//    has arguments and no same-named method in a project supertype, and whose body has no `return` and
+//    ends in `throw` or another such call;
+// D. a lambda local declared once in the method's outermost block, never reassigned or shadowed, whose
+//    block body has no `return` and ends the same way.
+// Anything else, overridable instance helpers included, needs a `java.neverReturns` entry.
 import {
   closing,
   lineText,
@@ -14,49 +24,31 @@ import {
 import {
   PARENTHESES as PARENTHESES_UNTYPED,
   balancedEnd as balancedEndUntyped,
-  depthChange as depthChangeUntyped,
 } from '../../../../../shared/source-text/brackets/balanced.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
 import { classTable, type Lineage, type Located } from './class-lineage.mts';
+import { playOneCalls } from './play-one.mts';
+import { listLength, modifiersBefore, parameterCount, topLevel } from './type-text.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
   balancedEndUntyped;
-const depthChange: (character: string, left: string, right: string) => number = depthChangeUntyped;
 const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
-const PLAY_OWNER = 'play.mvc.Controller';
-const PLAY_ENDING_CALLS = new Set([
-  'badRequest',
-  'error',
-  'forbidden',
-  'notFound',
-  'notModified',
-  'ok',
-  'redirect',
-  'redirectToStatic',
-  'render',
-  'renderBinary',
-  'renderHtml',
-  'renderJSON',
-  'renderJson',
-  'renderTemplate',
-  'renderText',
-  'renderXml',
-  'todo',
-  'unauthorized',
-]);
-// Play 2 also has a `play.mvc.Controller`, but its `ok()` and `notFound()` return a `Result`, often
-// inside a `CompletionStage<Result>`. Play 1 calls them from `static void` actions and helpers.
-const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b|\bResult\s*(?:>|[A-Za-z_$][\w$]*\s*\()/u;
-const STATIC = /\bstatic\b/u;
-const VOID_METHOD = /\bvoid\s+[A-Za-z_$][\w$]*\s*\(/u;
+const FIXED = /\b(?:static|private|final)\b/u;
+const FINAL = /\bfinal\b/u;
 const CALL =
   /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
 const IF_KEYWORD = /\bif\s*\(/u;
+const TYPE = String.raw`[A-Za-z_$][\w$.]*(?:\s*<[^;{}=]*>)?(?:\s*\[\s*\])*`;
+const LAMBDA = String.raw`\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*->\s*\{`;
+const NOT_A_TYPE = new Set('return throw new case else yield assert instanceof'.split(' '));
+// Methods of a functional interface value that do not run the lambda.
+const NOT_INVOKING = new Set(
+  'and andThen compose equals getClass hashCode negate or toString'.split(' '),
+);
 
-type Caller = { readonly callers: readonly Located[]; readonly place: At };
 type At = { readonly file: string; readonly source: JavaSource; readonly at: number };
 
 export type EndingCalls = {
@@ -65,19 +57,6 @@ export type EndingCalls = {
   /** Whether the branch of the `if` on the line ends in a call that never returns. */
   readonly endsIfAt: (file: string, line: number) => boolean;
 };
-
-/** The text with nested blocks blanked, so only the statements of the block itself are left. */
-export function topLevel(text: string): string {
-  let depth = 0;
-  return text
-    .split('')
-    .map((character) => {
-      const shown = depth === 0 || character === '{' || character === '}' ? character : ' ';
-      depth += depthChange(character, '{', '}');
-      return shown;
-    })
-    .join('');
-}
 
 /** The branch an `if` or `else` runs from `from`: a block, or one statement. */
 export function branchEnds(
@@ -112,22 +91,17 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   const classes = classTable(index);
   const listed = owners(configured);
   const known = new Map<Member, boolean>();
+  const playEnds = playOneCalls(index);
 
-  /** Positive Play 1 evidence: the call sits in a `static void` method, and no class it runs in uses
-   * Play 2's `Result`. */
-  function playOne({ callers, place }: Caller): boolean {
-    const method = methodAt(place.source, place.at);
-    return (
-      method !== undefined &&
-      STATIC.test(method.header) &&
-      VOID_METHOD.test(method.header) &&
-      !callers.some(({ source }) => PLAY_2.test(source.clean))
-    );
+  function isListed(owner: string, name: string): boolean {
+    return listed.get(owner)?.has(name) === true;
   }
 
-  function listedEnds(owner: string, name: string, caller: Caller): boolean {
-    const play = owner === PLAY_OWNER && PLAY_ENDING_CALLS.has(name) && playOne(caller);
-    return play || listed.get(owner)?.has(name) === true;
+  function listedIn(found: Lineage, name: string): boolean {
+    return (
+      found.classes.some((step) => isListed(step.name, name)) ||
+      found.outside.some((owner) => isListed(owner, name))
+    );
   }
 
   function memberEnds(where: Located, member: Member): boolean {
@@ -143,123 +117,108 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return ends;
   }
 
-  /** Whether a method can be overridden, so a call to it may run a subclass's version. */
-  function overridable(step: Located, member: Member): boolean {
-    const modifiers = /\b(?:static|private|final)\b/u;
-    const header = step.source.clean.slice(step.type.start, step.type.open);
-    return !modifiers.test(member.header) && !/\bfinal\b/u.test(header);
+  function closedEnds(found: Located, name: string, count: number): boolean {
+    const member = declared(found.type, name)[0];
+    const lineage = classes.lineage(found);
+    return (
+      member !== undefined &&
+      classes.declarations(found, name) === 1 &&
+      (FIXED.test(member.header) ||
+        FINAL.test(modifiersBefore(found.source.clean, found.type.start))) &&
+      parameterCount(member.header) === count &&
+      !lineage.ambiguous &&
+      !classes.inherits(lineage, name) &&
+      memberEnds(found, member)
+    );
   }
 
-  /** Whether every project subclass's own version of the method ends too (a subclass whose superclass
-   * cannot be told apart counts as one). */
-  function overridesEnd(step: Located, name: string): boolean {
-    return classes
-      .all()
-      .filter((other) => {
-        const { classes: chain, ambiguous } = classes.lineage(other);
-        return (
-          other.type !== step.type && (ambiguous || chain.some(({ type }) => type === step.type))
-        );
-      })
-      .every(
-        (other) =>
-          listed.get(other.name)?.has(name) === true ||
-          declared(other.type, name).every((member) => memberEnds(other, member)),
-      );
-  }
-
-  /** Whether the call reaches a method that never returns, walking the lineage from its first class;
-   * a configured entry for a class on the way wins over what its body shows. A `virtual` call also
-   * needs every subclass override to end. */
-  function lineageEnds(
-    found: Lineage,
-    name: string,
-    { callers, place, virtual }: Caller & { virtual: boolean },
-  ): boolean | undefined {
-    for (const step of found.classes) {
-      if (listed.get(step.name)?.has(name) === true) {
-        return true;
-      }
-      const methods = declared(step.type, name);
-      if (methods.length > 0) {
-        const dispatched = virtual && methods.some((member) => overridable(step, member));
-        return (
-          methods.every((member) => memberEnds(step, member)) &&
-          (!dispatched || overridesEnd(step, name))
-        );
-      }
+  // An unqualified call reaches the innermost class with a member of that name; a name it does not
+  // declare may still be a Play 1 controller method it inherits from outside the sources.
+  function unqualifiedEnds(place: At, name: string, count: number): boolean {
+    const callers = classes.at(place.file, place.source, place.at);
+    if (callers.some((caller) => listedIn(classes.lineage(caller), name))) {
+      return true;
     }
-    if (found.ambiguous) {
+    const site = classes.member(place.file, place.source, place.at);
+    if (site === undefined) {
       return false;
     }
-    return found.outside.some((owner) => listedEnds(owner, name, { callers, place })) || undefined;
-  }
-
-  // `super.name()` starts at the superclass of the calling class and does not dispatch.
-  function unqualifiedEnds(place: At, name: string, fromSuper: boolean): boolean {
-    for (const caller of classes.at(place.file, place.source, place.at)) {
-      const found = classes.lineage(caller);
-      const searched = fromSuper ? { ...found, classes: found.classes.slice(1) } : found;
-      const ends = lineageEnds(searched, name, {
-        callers: found.classes,
-        place,
-        virtual: !fromSuper,
-      });
-      if (ends !== undefined || fromSuper) {
-        return ends === true;
-      }
+    if (classes.declarations(site, name) > 0) {
+      return closedEnds(site, name, count);
     }
-    return false;
+    const lineage = classes.lineage(site);
+    return (
+      !lineage.ambiguous &&
+      !classes.inherits(lineage, name) &&
+      lineage.outside.some((owner) => playEnds(owner, name, place))
+    );
   }
 
-  // A local that holds a lambda ends the branch only when it is assigned once, so it holds that lambda
-  // on every path, and the lambda's body has no `return` and ends in `throw` or a never-returning call.
-  function lambdaEnds(place: At, variable: string): boolean | undefined {
+  // `super.name()` reaches a superclass method the calling class may not see the body of.
+  function superEnds(place: At, name: string): boolean {
+    const caller = classes.at(place.file, place.source, place.at)[0];
+    const found = caller === undefined ? undefined : classes.lineage(caller);
+    return found !== undefined && listedIn({ ...found, classes: found.classes.slice(1) }, name);
+  }
+
+  // `undefined` when the method declares no such local in its outermost block, so the name may be a
+  // field or a class.
+  function lambdaEnds(place: At, variable: string, name: string): boolean | undefined {
     const method = methodAt(place.source, place.at);
     if (method === undefined) {
       return undefined;
     }
     const { clean } = place.source;
-    const name = `(?<![\\w$.])${escapeRegExp(variable)}\\s*=`;
-    const lambda = `\\s*(?:\\([^()]*\\)|[A-Za-z_$][\\w$]*)\\s*->\\s*`;
-    const before = clean.slice(method.bodyStart, place.at);
-    const last = [...before.matchAll(new RegExp(name + lambda, 'gu'))].at(-1);
-    if (last === undefined) {
+    const id = escapeRegExp(variable);
+    const outermost = topLevel(clean.slice(method.bodyStart + 1, place.at));
+    const declaration = new RegExp(
+      `(?:^|[;{}])\\s*(?:final\\s+)?${TYPE}\\s+${id}\\s*=${LAMBDA}`,
+      'u',
+    );
+    const found = declaration.exec(outermost);
+    if (found === null) {
       return undefined;
     }
-    const body = clean.slice(method.bodyStart, method.end);
-    if ([...body.matchAll(new RegExp(`${name}(?!=)`, 'gu'))].length !== 1) {
-      return false;
-    }
-    const start = method.bodyStart + last.index + last[0].length;
-    if (clean[start] !== '{') {
-      return callEnds(
-        { ...place, at: start },
-        clean.slice(start, clean.indexOf(';', start)).trim(),
-      );
-    }
-    const text = clean.slice(start + 1, closing(clean, start));
-    return !/\breturn\b/u.test(text) && lastEnds({ ...place, at: start + 1 }, text);
+    const whole = clean.slice(method.start, method.end);
+    const assigned = [...whole.matchAll(new RegExp(`(?<![\\w$.])${id}\\s*=(?!=)`, 'gu'))].length;
+    const typed = [
+      ...whole.matchAll(
+        new RegExp(`(?:(?<![\\w$])([\\w$]+)|(?<!-)[>\\]])\\s+${id}(?![\\w$])`, 'gu'),
+      ),
+    ];
+    const parameter = new RegExp(`(?<![\\w$.])${id}\\s*(?:->|[,)][^;{}()]*\\)?\\s*->)`, 'u');
+    const declarations = typed.filter((match) => !NOT_A_TYPE.has(match[1] ?? '')).length;
+    const start = method.bodyStart + 1 + found.index + found[0].length - 1;
+    const body = clean.slice(start + 1, closing(clean, start));
+    return (
+      !NOT_INVOKING.has(name) &&
+      assigned === 1 &&
+      declarations === 1 &&
+      !parameter.test(whole) &&
+      !/\breturn\b/u.test(body) &&
+      lastEnds({ ...place, at: start + 1 }, body)
+    );
   }
 
-  function qualifiedEnds(place: At, receiver: string, name: string): boolean {
-    const lambda = receiver.includes('.') ? undefined : lambdaEnds(place, receiver);
+  function qualifiedEnds(place: At, receiver: string, name: string, count: number): boolean {
+    const site = classes.member(place.file, place.source, place.at);
+    const lambda =
+      site === undefined || receiver.includes('.') ? undefined : lambdaEnds(place, receiver, name);
     if (lambda !== undefined) {
       return lambda;
     }
-    const callers = classes.at(place.file, place.source, place.at);
-    const from = callers[0];
+    const from = classes.at(place.file, place.source, place.at)[0];
     const target =
       from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
     if ('found' in target) {
       return (
-        lineageEnds(classes.lineage(target.found), name, { callers, place, virtual: false }) ===
-        true
+        listedIn(classes.lineage(target.found), name) ||
+        (site !== undefined && closedEnds(target.found, name, count))
       );
     }
     return (
       'outside' in target &&
-      target.outside.some((owner) => listedEnds(owner, name, { callers, place }))
+      target.outside.some((owner) => isListed(owner, name) || playEnds(owner, name, place))
     );
   }
 
@@ -269,13 +228,18 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     if (call === null || name === undefined) {
       return false;
     }
-    if (balancedEnd(statement, call[0].length - 1, PARENTHESES) !== statement.length - 1) {
+    const close = balancedEnd(statement, call[0].length - 1, PARENTHESES);
+    if (close !== statement.length - 1) {
       return false;
     }
+    const count = listLength(statement.slice(call[0].length, close), '([{', ')]}');
     const receiver = call[1]?.replaceAll(/\s/gu, '');
-    return receiver === undefined || receiver === 'this' || receiver === 'super'
-      ? unqualifiedEnds(place, name, receiver === 'super')
-      : qualifiedEnds(place, receiver, name);
+    if (receiver === 'super') {
+      return superEnds(place, name);
+    }
+    return receiver === undefined || receiver === 'this'
+      ? unqualifiedEnds(place, name, count)
+      : qualifiedEnds(place, receiver, name, count);
   }
 
   function statements(text: string, separators: RegExp): string[] {

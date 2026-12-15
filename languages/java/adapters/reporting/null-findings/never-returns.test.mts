@@ -3,6 +3,7 @@ import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-fi
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { fieldOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
 import { withoutNeverReturningNulls } from './never-returns.mts';
+import { withoutSourceBackedSpotbugs } from './spotbugs-log.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const FILE = 'src/main/java/demo/Ctl.java';
@@ -262,7 +263,6 @@ class Ctl extends Base {
 
     it.each([
       ['renders', 'renderJSON("none");'],
-      ['calls a helper of the base class that renders', 'fail("none");'],
       ['answers with forbidden', 'forbidden();'],
     ])('drops the finding when the null branch %s', (_, branch) => {
       expect(keptIn({ ...base, [FILE]: ctl(branch) }, [8])).toEqual([]);
@@ -274,6 +274,30 @@ class Ctl extends Base {
       ['renders on some paths only', 'if (strict) { renderJSON("none"); }'],
     ])('keeps the finding when the null branch %s', (_, branch) => {
       expect(keptIn({ ...base, [FILE]: ctl(branch) }, [8])).toEqual([8]);
+    });
+
+    it('needs java.neverReturns for a helper the base class declares', () => {
+      const files = { ...base, [FILE]: ctl('fail("none");') };
+      expect(keptIn(files, [8])).toEqual([8]);
+      expect(keptIn(files, [8], ['demo.Base.fail'])).toEqual([]);
+    });
+
+    it('keeps the finding when another module of the build uses the Play 2 API', () => {
+      const root = temporaryRoot('never-returns-');
+      const home = 'package web;\nimport play.mvc.Result;\nclass Home { }\n';
+      writeFiles(root, {
+        ...base,
+        [FILE]: ctl('forbidden();'),
+        'web/src/main/java/Home.java': home,
+      });
+      const module = { projectRoot: root, sourceRoots: ['src/main/java'] };
+      const log = { runs: [{ results: [finding(8)] }] };
+      const kept = (sourceRoots: readonly string[]) => {
+        const filtered = withoutSourceBackedSpotbugs(log, module, [], { ...module, sourceRoots });
+        return listOf(fieldOf(listOf(fieldOf(filtered, 'runs'))[0], 'results')).length;
+      };
+      expect(kept(['src/main/java'])).toBe(0);
+      expect(kept(['src/main/java', 'web/src/main/java'])).toBe(1);
     });
   });
 

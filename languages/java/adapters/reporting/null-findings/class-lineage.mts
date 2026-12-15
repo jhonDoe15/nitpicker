@@ -1,14 +1,19 @@
 // Resolves class names the way javac does, as far as the source text shows: a written name is looked up
 // in the enclosing classes, the single-type imports, the file's package and then the wildcard imports, and
 // each class's superclass chain is followed through the project sources. ending-calls.mts uses it to know
-// which method an unqualified or class-qualified call reaches; a name that stays ambiguous resolves to
-// nothing, so the caller keeps reporting.
-import type { JavaClass, JavaSource } from '../source-facts/java-model.mts';
+// which class a call names, whether the call sits directly in a named class body, and whether a supertype
+// declares a method of the same name; anything the text cannot settle answers "no", so the caller keeps
+// reporting.
+import { closing, type JavaClass, type JavaSource } from '../source-facts/java-model.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
+import { declaredIn, implemented, openBraces, opensType, withoutGenerics } from './type-text.mts';
 
 const EXTENDS = /\bextends\s+([\w$.]+)/u;
+const IMPLEMENTS = /\bimplements\s+([^{]+)$/u;
+const EXTENDS_LIST = /\bextends\s+([^{]+)/u;
 const IMPORT = /^\s*import\s+([\w$.]+?)(\.\*)?\s*;/gmu;
 const PACKAGE = /^\s*package\s+([\w$.]+)\s*;/mu;
+const INTERFACE = /(?<![\w$.@])interface\s+([A-Za-z_$][\w$]*)[^;{}]*\{/gu;
 
 export type Located = {
   readonly file: string;
@@ -31,22 +36,13 @@ type Resolved =
   | { readonly ambiguous: true };
 
 export type ClassTable = {
-  readonly all: () => readonly Located[];
   readonly at: (file: string, source: JavaSource, offset: number) => Located[];
+  readonly member: (file: string, source: JavaSource, offset: number) => Located | undefined;
+  readonly declarations: (found: Located, name: string) => number;
+  readonly inherits: (found: Lineage, name: string) => boolean;
   readonly lineage: (start: Located) => Lineage;
   readonly resolve: (from: Located, written: string, skipped?: JavaClass) => Resolved;
 };
-
-function withoutGenerics(text: string): string {
-  let depth = 0;
-  let kept = '';
-  for (const character of text) {
-    depth += character === '<' ? 1 : 0;
-    kept += depth === 0 ? character : ' ';
-    depth -= character === '>' ? 1 : 0;
-  }
-  return kept;
-}
 
 /** The superclass name written in a class header; a bound such as `<T extends Model>` is not one. */
 function writtenParent(found: Located): string | undefined {
@@ -101,6 +97,7 @@ function candidates(from: Located, written: string): Candidates {
 
 export function classTable(index: SourceIndex): ClassTable {
   let table: Map<string, Located[]> | undefined;
+  let interfaces: Map<string, { clean: string; open: number; header: string }[]> | undefined;
   const lineages = new Map<JavaClass, Lineage>();
 
   function byName(): Map<string, Located[]> {
@@ -116,14 +113,75 @@ export function classTable(index: SourceIndex): ClassTable {
     return table;
   }
 
-  function all(): Located[] {
-    return [...byName().values()].flat();
+  /** Project interfaces by simple name; a name declared twice keeps both, so either may count. */
+  function interfacesNamed(name: string): { clean: string; open: number; header: string }[] {
+    if (interfaces === undefined) {
+      interfaces = new Map();
+      for (const file of index.files()) {
+        const clean = index.source(file)?.clean ?? '';
+        for (const match of clean.matchAll(INTERFACE)) {
+          const found = { clean, open: match.index + match[0].length - 1, header: match[0] };
+          const simple = String(match[1]);
+          interfaces.set(simple, [...(interfaces.get(simple) ?? []), found]);
+        }
+      }
+    }
+    return interfaces.get(name) ?? [];
+  }
+
+  function interfaceDeclares(simple: string, name: string, seen: Set<string>): boolean {
+    seen.add(simple);
+    return interfacesNamed(simple).some(
+      ({ clean, open, header }) =>
+        declaredIn(clean, [open, closing(clean, open)], name) > 0 ||
+        implemented(header, EXTENDS_LIST).some(
+          (parent) => !seen.has(parent) && interfaceDeclares(parent, name, seen),
+        ),
+    );
   }
 
   function at(file: string, source: JavaSource, offset: number): Located[] {
     return located(file, source)
       .filter(({ type }) => type.start <= offset && offset <= type.end)
       .sort((left, right) => right.type.start - left.type.start);
+  }
+
+  // The innermost named class, when the offset sits directly in its body (only method, initializer and
+  // lambda blocks in between) and each class around it is a member of the next: a local class, or an
+  // anonymous class, enum or interface body the table does not model, gives none.
+  function member(file: string, source: JavaSource, offset: number): Located | undefined {
+    const chain = at(file, source, offset);
+    const members = chain.every(
+      (step, place) =>
+        openBraces(source.clean, (chain[place + 1]?.type.open ?? -1) + 1, step.type.start)
+          .length === 0,
+    );
+    const inner = chain[0];
+    return inner !== undefined &&
+      members &&
+      !openBraces(source.clean, inner.type.open + 1, offset).some((brace) =>
+        opensType(source.clean, brace),
+      )
+      ? inner
+      : undefined;
+  }
+
+  function declarations(found: Located, name: string): number {
+    return declaredIn(found.source.clean, [found.type.open, found.type.end], name);
+  }
+
+  /** Whether a project superclass, or a project interface any class of the lineage implements,
+   * declares a method of that name. */
+  function inherits(found: Lineage, name: string): boolean {
+    const seen = new Set<string>();
+    return (
+      found.classes.slice(1).some((step) => declarations(step, name) > 0) ||
+      found.classes.some(({ source, type }) =>
+        implemented(source.clean.slice(type.start, type.open), IMPLEMENTS).some(
+          (simple) => !seen.has(simple) && interfaceDeclares(simple, name, seen),
+        ),
+      )
+    );
   }
 
   // `skipped` is the class whose own superclass is being resolved: `class Controller extends Controller`
@@ -174,5 +232,5 @@ export function classTable(index: SourceIndex): ClassTable {
     return result;
   }
 
-  return { all, at, lineage, resolve };
+  return { at, member, declarations, inherits, lineage, resolve };
 }

@@ -35,19 +35,44 @@ describe('endingCalls', () => {
       'stop();',
       'static void stop() { throw new IllegalStateException(); }',
     ],
-    ['a helper reached through this', 'this.stop();', 'void stop() { throw new Error(); }'],
+    [
+      'a private helper reached through this',
+      'this.stop();',
+      'private void stop() { throw new Error(); }',
+    ],
+    ['a final helper', 'stop();', 'final void stop() { throw new Error(); }'],
     [
       'a helper that calls another helper',
       'outer();',
-      'void outer() { inner(); } void inner() { throw new Error(); }',
+      'private void outer() { inner(); } private static void inner() { throw new Error(); }',
     ],
   ])('knows %s ends the branch', (_, statement, members) => {
     expect(endsAt(branch(statement, members), 5)).toBe(true);
   });
 
   it.each([
-    ['a helper that calls itself', 'loop();', 'void loop() { loop(); }'],
-    ['a helper with a return', 'stop();', 'void stop() { if (x) { return; } throw new Error(); }'],
+    ['a helper that calls itself', 'loop();', 'private void loop() { loop(); }'],
+    [
+      'a helper with a return',
+      'stop();',
+      'static void stop() { if (x) { return; } throw new Error(); }',
+    ],
+    ['an instance helper a subclass may override', 'stop();', 'void stop() { throw new Error(); }'],
+    [
+      'a helper with an overload',
+      'stop();',
+      'static void stop() { throw new Error(); } static void stop(int code) { log(code); }',
+    ],
+    [
+      'a helper also declared without a body',
+      'stop(404);',
+      'static void stop(String m) { throw new Error(m); } abstract void stop(int code);',
+    ],
+    [
+      'a call with more arguments than the helper has parameters',
+      'stop("a", "b");',
+      'static void stop(String... parts) { throw new Error(); }',
+    ],
     [
       'a call whose result is used further',
       'stop().run();',
@@ -56,7 +81,7 @@ describe('endingCalls', () => {
     ['an assignment', 'value = make();', ''],
     ['a call on a value of unknown type', 'helper.stop();', ''],
     ['an unknown method', 'missing();', ''],
-    ['an empty helper', 'stop();', 'void stop() { }'],
+    ['an empty helper', 'stop();', 'static void stop() { }'],
   ])('does not take %s as an exit', (_, statement, members) => {
     expect(endsAt(branch(statement, members), 5)).toBe(false);
   });
@@ -64,12 +89,14 @@ describe('endingCalls', () => {
   it('knows a lambda with a block body held in a local variable ends the branch', () => {
     const text = `class Ctl {
   void show(Object value) {
-    Runnable halt = () -> { log(); throw new IllegalStateException(); };
+    Runnable halt = () -> { log(); stop(); };
+    assert halt != null;
     if (value == null) { halt.run(); }
   }
+  private static void stop() { throw new IllegalStateException(); }
 }
 `;
-    expect(endsAt(text, 4)).toBe(true);
+    expect(endsAt(text, 5)).toBe(true);
   });
 
   it.each([
@@ -85,6 +112,15 @@ describe('endingCalls', () => {
       'is reassigned to another variable',
       'Runnable halt = () -> { throw new IllegalStateException(); }; if (lenient) { halt = quiet; }',
     ],
+    ['has an expression body', 'Runnable halt = () -> stop();'],
+    [
+      'shares its name with a catch parameter',
+      'Runnable halt = () -> { throw new Error(); }; try { log(); } catch (Error halt) { }',
+    ],
+    [
+      'shares its name with a lambda parameter',
+      'Runnable halt = () -> { throw new Error(); }; items.forEach(halt -> log());',
+    ],
   ])('does not take a lambda in a local as an exit when it %s', (_, declaration) => {
     const text = `class Ctl {
   void show(Object value) {
@@ -94,6 +130,46 @@ describe('endingCalls', () => {
 }
 `;
     expect(endsAt(text, 4)).toBe(false);
+  });
+
+  it.each([
+    [
+      'a field when a same-named lambda local is out of scope',
+      `class Ctl {
+  private Runnable halt = this::warn;
+  void show(Object value) {
+    if (init) { Runnable halt = () -> { throw new IllegalStateException(); }; register(halt); }
+    if (value == null) { halt.run(); }
+    value.toString();
+  }
+}
+`,
+    ],
+    [
+      'an enhanced-for variable named like an earlier block-scoped lambda',
+      `class Ctl {
+  void show(Object v, List<Runnable> handlers) {
+    { Runnable halt = () -> { throw new IllegalStateException(); }; halt.run(); }
+    for (Runnable halt : handlers) {
+    if (v == null) { halt.run(); }
+    v.toString(); }
+  }
+}
+`,
+    ],
+    [
+      'a method of the lambda value that does not run it',
+      `class Ctl {
+  void show(Object value) {
+    Consumer<String> halt = s -> { throw new IllegalStateException(s); };
+    log();
+    if (value == null) { halt.andThen(log); }
+  }
+}
+`,
+    ],
+  ])('keeps reporting a call on %s', (_, text) => {
+    expect(endsAt(text, 5)).toBe(false);
   });
 
   it('resolves a configured class through a wildcard import or the default package', () => {
@@ -112,17 +188,21 @@ describe('endingCalls', () => {
     expect(ending.endsIfAt('Other.java', 5)).toBe(false);
   });
 
-  it('finds a helper of the enclosing class from a nested class', () => {
+  it.each([
+    ['a nested class', 'static class Part'],
+    ['a nested class whose superclass is outside the sources', 'static class Job extends lib.Task'],
+  ])('keeps reporting a helper of the enclosing class called from %s', (_, header) => {
     const text = `class Ctl {
   static void stop() { throw new IllegalStateException(); }
-  static class Part {
+  ${header} {
     void show(Object value) {
       if (value == null) { stop(); }
     }
   }
 }
 `;
-    expect(endsAt(text, 5)).toBe(true);
+    expect(endsAt(text, 5)).toBe(false);
+    expect(endsAt(text, 5, ['Ctl.stop'])).toBe(true);
   });
 
   it('reads an if without braces', () => {
@@ -144,118 +224,6 @@ describe('endingCalls', () => {
 }
 `;
     expect(endsAt(text, 3)).toBe(false);
-  });
-
-  it('skips a listed file it cannot read', () => {
-    const text = branch('stop();', 'static void stop() { throw new Error(); }');
-    const known = textIndex([{ file: FILE, text }]);
-    const index = { files: () => ['Gone.java', FILE], source: known.source };
-
-    expect(endingCalls(index, []).endsIfAt(FILE, 5)).toBe(true);
-  });
-
-  it('stops at a cycle of superclasses', () => {
-    const text = `class A extends B { void show(Object v) { if (v == null) { stop(); } } }
-class B extends A { }
-`;
-    expect(endsAt(text, 1)).toBe(false);
-  });
-
-  describe('class names', () => {
-    const helper = (pkg: string, body: string) => `package ${pkg};
-public class Helper { protected static void fail(String m) { ${body} } }
-`;
-    const helpers = {
-      'a/Helper.java': helper('a', 'System.out.println(m);'),
-      'b/Helper.java': helper('b', 'throw new RuntimeException(m);'),
-    };
-    const caller = (imports: string) => `package c;
-${imports}
-class Ctl extends Helper {
-  void show(Object value) {
-    if (value == null) { fail("x"); }
-  }
-}
-`;
-
-    it('resolves a superclass through the imports, not by its simple name alone', () => {
-      expect(
-        endsIn({ ...helpers, 'c/Ctl.java': caller('import a.Helper;') }, ['c/Ctl.java', 5]),
-      ).toBe(false);
-      expect(
-        endsIn({ ...helpers, 'c/Ctl.java': caller('import b.Helper;') }, ['c/Ctl.java', 5]),
-      ).toBe(true);
-    });
-
-    it('keeps reporting when two wildcard imports offer the superclass', () => {
-      const files = { ...helpers, 'c/Ctl.java': caller('import a.*;\nimport b.*;') };
-      expect(endsIn(files, ['c/Ctl.java', 6])).toBe(false);
-      expect(endsIn({ ...helpers, 'c/Ctl.java': caller('import b.*;') }, ['c/Ctl.java', 5])).toBe(
-        true,
-      );
-    });
-
-    it('keeps reporting when two source files declare the same class', () => {
-      const files = {
-        'a/Helper.java': helper('a', 'System.out.println(m);'),
-        'copy/a/Helper.java': helper('a', 'throw new RuntimeException(m);'),
-        'c/Ctl.java': caller('import a.Helper;'),
-      };
-      expect(endsIn(files, ['c/Ctl.java', 5])).toBe(false);
-    });
-
-    it('takes the superclass after a type parameter bound', () => {
-      const text = `package web;
-import play.mvc.Controller;
-public class Api<T extends Model> extends Controller {
-  public static void show(long id) {
-    if (find(id) == null) { notFound("missing"); }
-  }
-}
-`;
-      expect(endsAt(text, 5)).toBe(true);
-    });
-
-    it('follows a project class named like the framework class it extends', () => {
-      const files = {
-        'web/Controller.java':
-          'package web;\npublic class Controller extends play.mvc.Controller { }\n',
-        'web/Orders.java': `package web;
-class Orders extends Controller {
-  static void show(long id) {
-    if (find(id) == null) { notFound("missing"); }
-  }
-}
-`,
-      };
-      expect(endsIn(files, ['web/Orders.java', 4])).toBe(true);
-    });
-
-    it('resolves a class name from a class nested two levels deep', () => {
-      const text = `class Ctl {
-  static void stop() { throw new IllegalStateException(); }
-  static class Outer {
-    static class Inner {
-      void show(Object value) {
-        if (value == null) { Ctl.stop(); }
-      }
-    }
-  }
-}
-`;
-      expect(endsAt(text, 6)).toBe(true);
-    });
-
-    it('looks up no class for a call made outside a class it knows', () => {
-      const text = `enum Mode {
-  ON;
-  void show(Object value) {
-    if (value == null) { Halt.stop(); }
-  }
-}
-`;
-      expect(endsAt(text, 4, ['Halt.stop'])).toBe(false);
-    });
   });
 
   describe('java.neverReturns for project classes and nested classes', () => {
@@ -296,69 +264,6 @@ class Ctl {
     });
   });
 
-  describe('virtual calls and super', () => {
-    const base = (method: string) => `package shop;
-class Base {
-  ${method}
-  void show(Object value) {
-    if (value == null) { onMissing(); }
-  }
-}
-`;
-    const sub = (body: string) =>
-      `package shop;\nclass Lenient extends Base { @Override protected void onMissing() { ${body} } }\n`;
-    const throwing = 'protected void onMissing() { throw new IllegalStateException(); }';
-
-    it('keeps reporting when a project subclass overrides the helper with one that returns', () => {
-      const files = { 'shop/Base.java': base(throwing), 'shop/Lenient.java': sub('log();') };
-      expect(endsIn(files, ['shop/Base.java', 5])).toBe(false);
-    });
-
-    it('keeps reporting when a subclass whose superclass is ambiguous declares the helper', () => {
-      const other = 'package other;\npublic class Base { }\n';
-      const lenient = `package shop;
-import other.*;
-import more.*;
-class Lenient extends Base { protected void onMissing() { log(); } }
-`;
-      const files = {
-        'shop/Base.java': base(throwing),
-        'other/Base.java': other,
-        'more/Base.java': 'package more;\npublic class Base { }\n',
-        'shop/Lenient.java': lenient,
-      };
-      expect(endsIn(files, ['shop/Base.java', 5])).toBe(false);
-    });
-
-    it.each([
-      ['every override also throws', throwing, sub('throw new IllegalArgumentException();')],
-      ['the helper is final', 'protected final void onMissing() { throw new Error(); }', ''],
-    ])('takes the call as an exit when %s', (_, method, lenient) => {
-      const files = { 'shop/Base.java': base(method), 'shop/Lenient.java': lenient };
-      expect(endsIn(files, ['shop/Base.java', 5])).toBe(true);
-    });
-
-    const superCall = (parent: string, own: string, call = 'super.fail("x");') => ({
-      'shop/Base.java': `package shop;\nclass Base { ${parent} }\n`,
-      'shop/Ctl.java': `package shop;
-class Ctl extends Base {
-  ${own}
-  void show(Object value) {
-    if (value == null) { ${call} }
-  }
-}
-`,
-    });
-
-    it('resolves super.name() from the superclass, not from the calling class', () => {
-      const log = 'void fail(String m) { log(m); }';
-      const raise = 'void fail(String m) { throw new IllegalStateException(m); }';
-      expect(endsIn(superCall(log, raise), ['shop/Ctl.java', 5])).toBe(false);
-      expect(endsIn(superCall(raise, log), ['shop/Ctl.java', 5])).toBe(true);
-      expect(endsIn(superCall('', raise, 'super.missing();'), ['shop/Ctl.java', 5])).toBe(false);
-    });
-  });
-
   describe('Play 1 evidence', () => {
     const controller = (header: string, extra = '') => `package web;
 import play.mvc.*;
@@ -371,7 +276,43 @@ public class Orders extends Controller {
 `;
 
     it('takes a Play render call as an exit in a static void action', () => {
-      expect(endsAt(controller('public static void show(long id)'), 6)).toBe(true);
+      const ending = endingCalls(
+        textIndex([{ file: FILE, text: controller('public static void show(long id)') }]),
+        [],
+      );
+      expect(ending.endsIfAt(FILE, 6)).toBe(true);
+      expect(ending.endsIfAt(FILE, 6)).toBe(true);
+    });
+
+    it('takes renderJSON as a Play 1 method and renderJson as an unknown one', () => {
+      const action = controller('public static void show(long id)');
+      expect(endsAt(action.replace('notFound', 'renderJSON'), 6)).toBe(true);
+      expect(endsAt(action.replace('notFound', 'renderJson'), 6)).toBe(false);
+    });
+
+    it('keeps reporting when another source of the project uses the Play 2 API', () => {
+      const base = `package controllers;
+import play.mvc.Controller;
+abstract class BaseCtl extends Controller {
+  static void audit(Order o) {
+    if (o == null) { badRequest("none"); }
+    log(o.id);
+  }
+}
+`;
+      const play2 = (imports: string) => `package controllers;
+${imports}
+public class Orders extends BaseCtl { public static Result show() { return ok(); } }
+`;
+      const at = ['controllers/BaseCtl.java', 5] as const;
+      expect(endsIn({ 'controllers/BaseCtl.java': base }, at)).toBe(true);
+      for (const imports of ['import play.mvc.*;', 'import play.mvc.Result;']) {
+        const files = {
+          'controllers/BaseCtl.java': base,
+          'controllers/Orders.java': play2(imports),
+        };
+        expect(endsIn(files, at)).toBe(false);
+      }
     });
 
     it.each([
@@ -419,9 +360,12 @@ class Orders extends Controller {
     expect(ending.endsIfAt(FILE, 5)).toBe(true);
     expect(read).toEqual([FILE]);
     expect(ending.endsIfAt(FILE, 5)).toBe(true);
-    const virtual = branch('stop();', 'void stop() { throw new Error(); }');
-    const both = textIndex([entry('V.java', virtual), entry('Other.java', 'class Other { }\n')]);
-    expect(endingCalls(both, []).endsIfAt('V.java', 5)).toBe(true);
-    expect(read).toEqual([FILE, 'V.java', 'Other.java']);
+    const other = entry(
+      'Other.java',
+      'class Other { static void stop() { throw new Error(); } }\n',
+    );
+    const both = textIndex([entry('Q.java', branch('Other.stop();')), other]);
+    expect(endingCalls(both, []).endsIfAt('Q.java', 5)).toBe(true);
+    expect(read).toEqual([FILE, 'Q.java', 'Other.java']);
   });
 });
