@@ -1,12 +1,12 @@
 //! `rules/LoopIo.java`: `IoCallInLoop`, a database or remote call that runs once per element of a loop or of a
-//! stream, with the calls that are already batched left out, and those only an exception handler reaches.
+//! stream, with the calls that are already batched left out.
+use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::{ICONST_1, ILOAD, INVOKESTATIC, ISTORE};
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::batch::Batching;
 use crate::java::effects::flow::lambdas::Use;
-use crate::java::effects::flow::loops::Loop;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
@@ -15,8 +15,11 @@ use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, MESSAGE, REMOTE};
 use crate::java::effects::memo::Memo;
 use crate::java::effects::report::Report;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
+
+mod slices;
 
 pub const RULE: &str = "IoCallInLoop";
 const BATCH: &[&str] = &[
@@ -27,8 +30,6 @@ const BATCH: &[&str] = &[
 ];
 const WRITE_BEHIND: &[&str] = &["EntityManager.persist()", "EntityManager.remove()"];
 const CHUNKS: &[&str] = &["subList", "partition", "chunked", "windowed", "split"];
-/// The calls that cut a list into slices, for a `setParameter` that takes one (`split` cuts a string, not a list).
-const SLICES: &[&str] = &["subList", "partition", "chunked", "windowed"];
 const COPIES: &[&str] = &[
     "copyOf", "toList", "toSet", "toMutableList", "unmodifiableList", "asList", "copyOfRange", "stream", "map",
     "filter", "distinct", "sorted", "collect", "boxed", "mapToObj", "mapToLong", "mapToInt",
@@ -41,11 +42,16 @@ struct LoopIo<'a> {
     memo: Memo<'a>,
     summaries: &'a Summaries,
     report: &'a mut Report,
+    /// Whether the body the walk is in was entered once per item of something.
+    per_item: bool,
+    /// How many parameters each function-object body declares, by flow id; the ones before are captured locals.
+    declared: HashMap<usize, usize>,
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
-    let walker = Walker::new(program, true);
-    let mut rule = LoopIo { program, batching: Batching::new(program), memo: Memo::new(program), summaries, report };
+    let walker = Walker::new(program, true).sparing_fixed();
+    let (batching, memo, declared) = (Batching::new(program), Memo::new(program), HashMap::new());
+    let mut rule = LoopIo { program, batching, memo, summaries, report, per_item: false, declared };
     for entry in program.entries() {
         walker.walk(&entry, Ctx::NONE, &mut rule);
     }
@@ -53,7 +59,7 @@ pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
 
 impl Visitor for LoopIo<'_> {
     fn visit(&mut self, flow: &Rc<MethodFlow>, index: usize, call: &Arc<Member>, ctx: Ctx) {
-        if ctx.exceptional || self.memo.guarded(flow, index) {
+        if self.memo.guarded(flow, index) {
             return;
         }
         if ctx.element && !self.chunked(flow, index, call) && !self.stepped(flow, index) {
@@ -67,13 +73,24 @@ impl Visitor for LoopIo<'_> {
 
     fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
         let chunk = descriptor::arguments(&target.desc).iter().any(|kind| self.collection(kind));
-        if ctx.element && !ctx.exceptional && !chunk && !self.memo.guarded(flow, index) {
+        if ctx.element && !chunk && !self.memo.guarded(flow, index) {
             self.check(flow, index, target, ctx);
         }
     }
 
     fn skips(&mut self, flow: &Rc<MethodFlow>, lambda: &Use) -> bool {
+        for body in &lambda.bodies {
+            let all = descriptor::argument_count(&body.def().desc);
+            let receiver = usize::from(body.def().access & ACC_STATIC == 0);
+            let anonymous = self.program.anonymous(body.owner_name());
+            let declared = if anonymous { all } else { (all + receiver).saturating_sub(lambda.captured) };
+            self.declared.insert(body.id, declared);
+        }
         self.memo.once(flow, lambda)
+    }
+
+    fn enter(&mut self, _flow: &Rc<MethodFlow>, ctx: Ctx) {
+        self.per_item = ctx.element;
     }
 }
 
@@ -158,30 +175,6 @@ impl LoopIo<'_> {
         (first && max) || self.chunk_set(flow, &origins, index)
     }
 
-    /// Whether every loop around the call steps through slices of a list and a `setParameter` on the query the
-    /// call runs takes the slice: `query.setParameter("wanted", wanted.subList(from, to))`, or the elements of that
-    /// slice one by one in a loop of their own that the call is not in (a multi-row statement run once per slice). A
-    /// loop that takes an element from anything else, or a slice element in a loop the call is in, runs it per item.
-    fn chunk_set(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
-        let query = origins.identity(flow.receiver(index)).terminals;
-        let slice = |at: usize| flow.call(at).is_some_and(|call| SLICES.contains(&&*call.name));
-        let sliced = |value: Option<Sources<'_>>| origins.depends_on(value, slice);
-        let sets = |at: usize| {
-            let Some(step) = flow.call(at).filter(|step| &*step.name == "setParameter") else { return false };
-            let same = origins.identity(flow.receiver(at)).terminals.items().iter().any(|made| query.contains(*made));
-            same && (0..descriptor::argument_count(&step.desc)).any(|position| sliced(flow.argument(at, position)))
-        };
-        let loops = self.program.loops(flow);
-        let apart = |at: usize| loops.iter().any(|other| other.contains(at) && !other.contains(index));
-        let only_slices = |at: usize| {
-            !self.program.element(flow, at)
-                || (apart(at) && flow.operands(at).iter().any(|operand| sliced(Some(operand))))
-        };
-        let steps = |found: &Loop| (found.start..=found.end).all(only_slices) && (found.start..=found.end).any(sets);
-        let mut around = loops.iter().filter(|found| found.contains(index)).peekable();
-        around.peek().is_some() && around.all(steps)
-    }
-
     fn chunk_argument(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize, step: &Member) -> bool {
         let chunk = |position: usize| {
             let terminals = origins.identity(flow.argument(index, position)).terminals;
@@ -218,8 +211,8 @@ impl LoopIo<'_> {
         kind.starts_with('[') || class.is_some_and(|name| self.program.index.is_subtype_of_any(name, COLLECTIONS))
     }
 
-    /// Whether the value is an element of the loop, a chunk or a copy of one, or the last parameter of a lambda
-    /// body (the element, or the group of a `Map.forEach`).
+    /// Whether the value is an element of the loop, a chunk or a copy of one, or the last parameter a function-object
+    /// body declares (the element, or the group of a `Map.forEach`); a captured local is none of these.
     fn element(&self, flow: &MethodFlow, origins: &Origins<'_>, value: Option<Sources<'_>>) -> bool {
         self.element_at(flow, origins, value, 0)
     }
@@ -232,9 +225,9 @@ impl LoopIo<'_> {
         if identity.terminals.items().iter().any(taken) {
             return true;
         }
-        let body = flow.def().name.contains("lambda$") || self.program.anonymous(flow.owner_name());
+        let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
         let parameters = descriptor::argument_count(&flow.def().desc);
-        body && parameters > 0 && identity.parameters.contains(flow.parameter_slot(parameters - 1))
+        declared > 0 && parameters > 0 && identity.parameters.contains(flow.parameter_slot(parameters - 1))
     }
 
     /// Whether the node makes a chunk of a collection, or a copy of one or a stream over one that keeps it an

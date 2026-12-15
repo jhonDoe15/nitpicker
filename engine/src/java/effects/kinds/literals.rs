@@ -8,7 +8,7 @@ use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 
 /// A literal argument: `null`, or an `int` constant (`false` and `true` are 0 and 1).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Literal {
     Null,
     Int(i32),

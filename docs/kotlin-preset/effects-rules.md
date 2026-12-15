@@ -45,9 +45,10 @@ operators that run per element (`onEach`, `collect`, `collectLatest`, `mapLatest
 Paging and polling loops, retries (`repeat(3) { try {
 return ... } catch ... }`), batch methods, chunk calls (`ids.chunked(100).forEach {
 loader.forget(it) }`), file calls and `message` publishes are not reported, as in the Java preset,
-and so are its other exemptions: I/O that only a `catch` reaches, a loop over a `listOf`, `setOf` or `mapOf`
-constant, a query given a `chunked` or `windowed` slice by its own `setParameter`, a call given a map group, and a
-loop that pages on the cursor its call returns. A line a Spring Data loop rule reports is not reported again.
+and so are its other exemptions where the bytecode has the same shape: a `for` loop over `chunked(n)` or
+`windowed(n)` whose slice goes to the query's own `setParameter`, a call given a map group, a loop that pages on the
+cursor its call returns, and a loop over a `listOf`, `setOf` or `mapOf` constant read as the static field itself (a
+property read through its getter still counts). A line a Spring Data loop rule reports is not reported again.
 
 `LazyRelationInLoop` follows the
 Java rule: the list must come from a query in the same function, `it.customer.id` alone never

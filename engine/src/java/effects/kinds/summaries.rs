@@ -9,15 +9,14 @@
 //! longest path to the first round and so to the first call site that has any. So round `n` reads of such a
 //! summary only the paths of up to `n` calls, as if it were still growing.
 //!
-//! The normal-path view (`Summaries::normal`, for the loop rule only) leaves out the sites only an exception handler
-//! reaches, and a call there that passes a literal its target tests sees the target without the branch the test
-//! skips (`pruned`). Every other rule reads the full view, where I/O in a handler counts.
+//! In the pruning view (`Summaries::pruning`, for the loop rule only) a call that passes a literal its target tests
+//! sees the target without the branch the test skips (`pruned`). Every other rule reads the plain view.
 mod pruned;
 mod resolve;
 
 use super::imports::{Table, Which};
-use super::literals::Literal;
-use super::sites::{Site, sites};
+use super::literals::{Fixed, Literal};
+use super::sites::sites;
 use super::targets::{Target, Targets};
 use resolve::Known;
 use crate::java::bytecode::pool::Member;
@@ -58,6 +57,7 @@ impl Sum {
 pub type Classifier = Box<dyn Fn(&Program, &Summaries, &Call) -> Option<Sum>>;
 
 /// A summary a call site read while it was classified, and how long it was then.
+#[derive(Clone)]
 struct Seen {
     key: String,
     target: (String, String, String),
@@ -66,11 +66,14 @@ struct Seen {
 
 pub struct Summaries {
     which: Which,
-    /// Whether this is the normal-path view of the kinds of I/O.
-    normal: bool,
+    /// Whether a call that passes literals sees its target without the branches they rule out.
+    pruning: bool,
     classifier: Classifier,
     sums: RefCell<HashMap<String, Rc<RefCell<Sum>>>>,
     memo: RefCell<HashMap<String, Known>>,
+    /// What `pruned` worked out this round for a target and the literals passed to it at a depth, with the summaries
+    /// it read, so a second call with the same literals reads them too.
+    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Vec<Seen>)>>,
     trace: RefCell<Option<Vec<Seen>>>,
     targets: Targets,
     imports: RefCell<HashMap<String, Rc<Sum>>>,
@@ -103,18 +106,19 @@ impl Summaries {
         Summaries::with(Which::Kinds, Box::new(by_kind))
     }
 
-    /// The kinds of I/O on normal paths only, for the loop rule.
-    pub fn normal() -> Summaries {
-        Summaries { normal: true, ..Summaries::new() }
+    /// The kinds of I/O with the branches literal arguments rule out left out, for the loop rule.
+    pub fn pruning() -> Summaries {
+        Summaries { pruning: true, ..Summaries::new() }
     }
 
     pub fn with(which: Which, classifier: Classifier) -> Summaries {
         Summaries {
             which,
-            normal: false,
+            pruning: false,
             classifier,
             sums: RefCell::default(),
             memo: RefCell::default(),
+            pruned: RefCell::default(),
             trace: RefCell::default(),
             targets: Targets::default(),
             imports: RefCell::default(),
@@ -142,13 +146,14 @@ impl Summaries {
             self.held.set(false);
             self.depth.set(Some(round + 1));
             self.memo.borrow_mut().clear();
+            self.pruned.borrow_mut().clear();
             for ((key, calls), seen) in sites.iter().zip(&mut seen) {
-                for (site, seen) in calls.iter().zip(seen) {
-                    if self.leaves_out(site) || (round > 0 && self.unchanged(program, seen)) {
+                for (call, seen) in calls.iter().zip(seen) {
+                    if round > 0 && self.unchanged(program, seen) {
                         continue;
                     }
                     *self.trace.borrow_mut() = Some(Vec::new());
-                    let found = self.at(program, &site.call);
+                    let found = self.at(program, call);
                     *seen = self.trace.borrow_mut().take().unwrap_or_default();
                     for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
@@ -158,6 +163,7 @@ impl Summaries {
         }
         self.depth.set(None);
         self.memo.borrow_mut().clear();
+        self.pruned.borrow_mut().clear();
     }
 
     /// Whether every summary a site read is as long as it was; looks them up in the order the site did.
@@ -174,12 +180,6 @@ impl Summaries {
         let known = self.resolve(program, key, owner, name, desc);
         self.memo.borrow_mut().insert(key.to_string(), known.clone());
         known
-    }
-
-    /// Whether this summary does not count the site: the normal-path view does not count what only a handler
-    /// reaches.
-    fn leaves_out(&self, site: &Site) -> bool {
-        site.exceptional && self.normal
     }
 
     /// `Summaries.at`: the kinds a call reaches and the path to each, the call first.

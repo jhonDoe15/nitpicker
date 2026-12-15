@@ -98,8 +98,8 @@ public class Batches {
 
     public void eachSlice(List<Long> ids) {
         for (int from = 0; from < ids.size(); from += 500) {
-            Query query = em.createNativeQuery("select * from note where id in (:wanted)");
-            query.setParameter("wanted", ids.subList(from, Math.min(from + 500, ids.size())));
+            Query query = em.createNativeQuery("select * from note where id in (:sought)");
+            query.setParameter("sought", ids.subList(from, Math.min(from + 500, ids.size())));
             query.getResultList();
         }
     }
@@ -117,8 +117,8 @@ public class Batches {
 
     public void eachUserWithDefaults(List<Long> users, List<Long> defaults) {
         for (Long user : users) {
-            Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:wanted)");
-            query.setParameter("wanted", defaults.subList(0, Math.min(3, defaults.size())));
+            Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:sought)");
+            query.setParameter("sought", defaults.subList(0, Math.min(3, defaults.size())));
             query.setParameter("steward", user);
             query.getResultList();
         }
@@ -135,9 +135,9 @@ public class Batches {
     public void eachTenantSliced(List<Long> tenants, List<Long> ids) {
         for (Long tenant : tenants) {
             for (int from = 0; from < ids.size(); from += 500) {
-                Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:wanted)");
+                Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:sought)");
                 query.setParameter("steward", tenant);
-                query.setParameter("wanted", ids.subList(from, Math.min(from + 500, ids.size())));
+                query.setParameter("sought", ids.subList(from, Math.min(from + 500, ids.size())));
                 query.getResultList();
             }
         }
@@ -217,7 +217,7 @@ public class Batches {
     }
 
     void fetch(String kind, List<Long> ids) {
-        em.createNativeQuery("select * from " + kind).setParameter("wanted", ids).getResultList();
+        em.createNativeQuery("select * from " + kind).setParameter("sought", ids).getResultList();
     }
 
     /** A factory named like `List.of` that is not one. */

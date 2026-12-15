@@ -194,15 +194,17 @@ impl AsyncBlocking<'_> {
     }
 
     /// Whether the waiting method is the blocking twin of the async one: same name less `Async`, same parameters,
-    /// on the async method's type, called on `this` or through `super`. A call on another instance has that
-    /// instance's twin to call.
+    /// on the async method's type, called on `this` and not through `super`. A call on another instance has that
+    /// instance's twin to call, and `super`'s twin is another body, so neither would call itself.
     fn own_twin(&self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
         let (method, base) = (flow.def(), call.name.strip_suffix("Async").unwrap_or(&call.name));
         let receiver = Origins::new(flow).identity(flow.receiver(at));
         let instance = method.access & ACC_STATIC == 0;
         let this = instance && receiver.terminals.is_empty() && receiver.parameters.items() == [0];
+        let inherited = flow.is(at, INVOKESPECIAL) && *call.owner != *flow.owner_name();
         *method.name == *base
-            && (flow.is(at, INVOKESPECIAL) || this)
+            && this
+            && !inherited
             && descriptor::parameters(&method.desc) == descriptor::parameters(&call.desc)
             && self.program.index.is_subtype(flow.owner_name(), &call.owner)
     }
@@ -256,12 +258,7 @@ impl AsyncBlocking<'_> {
     }
 }
 
-/// The call that gives a value directly, through casts; `None` when the value has another producer or several.
-fn direct<'f>(flow: &'f MethodFlow, value: Option<Sources<'_>>) -> Option<&'f Arc<Member>> {
-    flow.call(direct_at(flow, value)?)
-}
-
-/// The node that gives a value directly, through casts.
+/// The node that gives a value directly, through casts; `None` when the value has another producer or several.
 fn direct_at(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
     let [insn] = value? else { return None };
     let at = *insn as usize;

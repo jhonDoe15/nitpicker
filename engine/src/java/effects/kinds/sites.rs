@@ -1,7 +1,5 @@
 //! The call sites the rounds of the summaries go over: those of every method with code that the view summarises
-//! itself. They do not depend on the classifier, so every summary of a view walks the methods once; each site
-//! keeps whether only a path through an exception handler reaches it, which the summary of the kinds of I/O
-//! leaves out.
+//! itself. They do not depend on the classifier, so every summary of a view walks the methods once.
 use super::summaries::Call;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_PUBLIC;
@@ -15,15 +13,9 @@ use std::sync::Arc;
 
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 
-/// A call site of a summarised method and whether only an exception handler reaches it.
-pub struct Site {
-    pub call: Call,
-    pub exceptional: bool,
-}
-
 struct Sites<'a> {
     once: &'a Memo<'a>,
-    found: Vec<Site>,
+    found: Vec<Call>,
 }
 
 impl Visitor for Sites<'_> {
@@ -31,10 +23,9 @@ impl Visitor for Sites<'_> {
         self.reference(flow, index, call, ctx);
     }
 
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
         if !self.once.guarded(flow, index) {
-            let call = Call { flow: flow.clone(), index, target: target.clone() };
-            self.found.push(Site { call, exceptional: ctx.exceptional });
+            self.found.push(Call { flow: flow.clone(), index, target: target.clone() });
         }
     }
 
@@ -55,7 +46,7 @@ fn detached(flow: &MethodFlow) -> bool {
 }
 
 /// Each method with code, by key, and its call sites.
-pub type CallSites = Vec<(String, Vec<Site>)>;
+pub type CallSites = Vec<(String, Vec<Call>)>;
 
 /// The call sites in the order the rounds visit them, with the key of the method.
 pub fn sites(program: &Program) -> CallSites {

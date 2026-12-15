@@ -1,12 +1,14 @@
 //! A call that passes a literal (`null`, `true`, `false`, a small int) to a method that tests it sees that method
-//! without the branch the test skips, in the normal-path view only. The pruning rests on the body being the one
-//! that runs, so it applies only to a method no class can override (`Program::sealed`); a parameter set again
-//! before the test is no longer the literal (`literals::decide`).
+//! without the branch the test skips, in the pruning view only. The pruning rests on the body being the one that
+//! runs, so it applies only to a method no class can override (`Program::sealed`); a parameter set again before the
+//! test is no longer the literal (`literals::decide`). A handler stays reachable from its `try` (`flow::reach`).
 use super::{Call, LONGEST, Sum, Summaries};
+use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::reach;
 use crate::java::effects::kinds::literals::{self, Fixed, Literal};
 use crate::java::effects::kinds::targets::Target;
+use std::rc::Rc;
 
 /// How many calls deep a literal is followed.
 const DEEPEST: usize = 4;
@@ -20,12 +22,14 @@ impl Summaries {
 
     pub(super) fn reached_in(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Sum {
         let target = &call.target;
-        let pruned = if self.normal && depth < DEEPEST { self.pruned(program, call, fixed, depth) } else { None };
+        let pruned = if self.pruning && depth < DEEPEST { self.pruned(program, call, fixed, depth) } else { None };
         pruned.unwrap_or_else(|| self.of(program, &target.owner, &target.name, &target.desc))
     }
 
     /// The summary of the call's target worked out again from its sites, leaving out those a literal the call
     /// passes rules out; `None` when the call passes no literal or none rules anything out here or further down.
+    /// Worked out once a round per target, literals and depth; a repeat reads the same summaries again, so the
+    /// rounds still see when one of them grew.
     fn pruned(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Option<Sum> {
         let (flow, target) = (&call.flow, &call.target);
         flow.call(call.index).filter(|named| named.name == target.name && named.desc == target.desc)?;
@@ -41,29 +45,59 @@ impl Summaries {
             return None;
         };
         let callee = program.flow_by_key(&body.key).filter(|callee| body.home.is_none() && callee.analyzed())?;
+        let slot = |(position, literal): &(usize, Literal)| (callee.parameter_slot(*position), *literal);
+        let fixed: Fixed = passed.iter().map(slot).collect();
+        let memo = (body.key.clone(), fixed, depth);
+        let known = self.pruned.borrow().get(&memo).cloned();
+        let hit = known.is_some();
+        let (sum, seen) = match known {
+            Some(known) => known,
+            None => {
+                let before = self.trace.borrow().as_ref().map_or(0, Vec::len);
+                let sum = self.cut_sites(program, &callee, &body.key, &memo.1, depth)?;
+                let seen = self.trace.borrow().as_ref().map(|trace| trace[before..].to_vec()).unwrap_or_default();
+                self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
+                (sum, seen)
+            }
+        };
+        if let Some(trace) = self.trace.borrow_mut().as_mut().filter(|_| hit) {
+            trace.extend(seen);
+        }
+        self.cut.set(self.cut.get() || sum.is_some());
+        sum
+    }
+
+    /// The callee's summary from the sites the literals leave reachable; the outer `None` when the callee has no
+    /// sites, the inner one when nothing was cut.
+    fn cut_sites(
+        &self,
+        program: &Program,
+        callee: &Rc<MethodFlow>,
+        key: &str,
+        fixed: &Fixed,
+        depth: usize,
+    ) -> Option<Option<Sum>> {
         let sites = program.summary_sites.get()?.clone();
         let positions =
             self.positions.get_or_init(|| sites.iter().enumerate().map(|(at, (key, _))| (key.clone(), at)).collect());
-        let (_, calls) = &sites[*positions.get(&body.key)?];
-        let slot = |(position, literal): &(usize, Literal)| (callee.parameter_slot(*position), *literal);
-        let fixed: Fixed = passed.iter().map(slot).collect();
-        let reached = reach(&callee, &|index| literals::decide(&callee, index, &fixed));
+        let (_, calls) = &sites[*positions.get(key)?];
+        let reached = reach(callee, &|index| literals::decide(callee, index, fixed));
         let outer = self.cut.replace(false);
         let mut sum = Sum::default();
-        for site in calls.iter().filter(|site| !self.leaves_out(site)) {
-            let inside = site.call.flow.id == callee.id;
-            if inside && !reached.get(site.call.index).copied().unwrap_or(true) {
+        for call in calls {
+            let inside = call.flow.id == callee.id;
+            if inside && !reached.get(call.index).copied().unwrap_or(true) {
                 self.cut.set(true);
                 continue;
             }
-            let found = self.at_in(program, &site.call, if inside { &fixed } else { &[] }, depth + 1);
+            let found = self.at_in(program, call, if inside { fixed } else { &[] }, depth + 1);
             for (kind, path) in found.0 {
                 if !sum.contains(&kind) && path.len() <= LONGEST {
                     sum.0.push((kind, path));
                 }
             }
         }
-        let cut = self.cut.replace(outer || self.cut.get());
-        cut.then_some(sum)
+        let cut = self.cut.replace(outer);
+        Some(cut.then_some(sum))
     }
 }

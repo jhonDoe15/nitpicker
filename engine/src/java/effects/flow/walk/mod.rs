@@ -1,6 +1,5 @@
 //! `flow/Walker.java`: visits the calls of a method and of the bodies of the function objects it makes, telling
-//! the visitor whether a call runs once per element of something, on several threads at once, later, or only on a
-//! path through an exception handler.
+//! the visitor whether a call runs once per element of something, on several threads at once, or later.
 mod tables;
 
 use super::lambdas::Use;
@@ -14,21 +13,19 @@ use std::rc::Rc;
 use std::sync::Arc;
 use tables::{ASYNC, ITERATING, JOINS, LATER, PARALLEL, SYNCHRONIZATION, Table};
 
-/// `Walker.Ctx`. `exceptional` is set for the calls that only a path through a `catch` or the exceptional copy of
-/// a `finally` reaches, and for the bodies of the function objects made there.
+/// `Walker.Ctx`.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Ctx {
     pub element: bool,
     pub concurrent: bool,
     pub later: bool,
-    pub exceptional: bool,
 }
 
 impl Ctx {
-    pub const NONE: Ctx = Ctx { element: false, concurrent: false, later: false, exceptional: false };
+    pub const NONE: Ctx = Ctx { element: false, concurrent: false, later: false };
 
-    fn each(concurrent: bool, exceptional: bool) -> Ctx {
-        Ctx { element: true, concurrent, later: false, exceptional }
+    fn each(concurrent: bool) -> Ctx {
+        Ctx { element: true, concurrent, later: false }
     }
 }
 
@@ -42,11 +39,18 @@ pub trait Visitor {
     fn skips(&mut self, _flow: &Rc<MethodFlow>, _lambda: &Use) -> bool {
         false
     }
+
+    /// A method or function-object body the walk enters, with what the caller's context makes of it, before its
+    /// calls are visited.
+    fn enter(&mut self, _flow: &Rc<MethodFlow>, _ctx: Ctx) {}
 }
 
 pub struct Walker<'a> {
     program: &'a Program,
     tracking: bool,
+    /// Whether a loop over a collection the code fixes runs its body a fixed number of times rather than once per
+    /// item (`flow::fixed`), which only the loop rule asks for: a job still needs each item kept apart.
+    fixed: bool,
 }
 
 fn bare(name: &str) -> &str {
@@ -55,7 +59,12 @@ fn bare(name: &str) -> &str {
 
 impl<'a> Walker<'a> {
     pub fn new(program: &'a Program, tracking: bool) -> Walker<'a> {
-        Walker { program, tracking }
+        Walker { program, tracking, fixed: false }
+    }
+
+    /// The walker for a rule that counts a loop over a fixed collection as a fixed number of calls.
+    pub fn sparing_fixed(self) -> Walker<'a> {
+        Walker { fixed: true, ..self }
     }
 
     pub fn walk(&self, flow: &Rc<MethodFlow>, ctx: Ctx, visitor: &mut dyn Visitor) {
@@ -67,6 +76,7 @@ impl<'a> Walker<'a> {
         if !path.insert(flow.id) || path.len() > 8 {
             return;
         }
+        visitor.enter(flow, ctx);
         for index in 0..flow.len() {
             if let Some(call) = flow.call(index) {
                 visitor.visit(flow, index, call, self.at(flow, index, ctx));
@@ -79,7 +89,7 @@ impl<'a> Walker<'a> {
             let outer = self.at(flow, lambda.index, ctx);
             if self.later(flow, lambda) {
                 if self.tracking && (outer.element || outer.later) {
-                    let later = Ctx { element: false, concurrent: false, later: true, exceptional: outer.exceptional };
+                    let later = Ctx { element: false, concurrent: false, later: true };
                     lambda.bodies.iter().for_each(|body| self.walk_in(body, later, visitor, path));
                 }
                 continue;
@@ -94,14 +104,13 @@ impl<'a> Walker<'a> {
     }
 
     pub fn at(&self, flow: &MethodFlow, index: usize, ctx: Ctx) -> Ctx {
-        let ctx = Ctx { exceptional: ctx.exceptional || flow.exceptional(index), ..ctx };
         if !self.tracking || ctx.element {
             return ctx;
         }
         let repeats = |found: &super::loops::Loop| {
-            found.contains(index) && !found.paging && !found.fixed && !found.attempt(index)
+            found.contains(index) && !found.paging && !(self.fixed && found.fixed) && !found.attempt(index)
         };
-        if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent, ctx.exceptional) } else { ctx }
+        if self.program.loops(flow).iter().any(repeats) { Ctx::each(ctx.concurrent) } else { ctx }
     }
 
     fn inner(&self, flow: &MethodFlow, lambda: &Use, base: Ctx) -> Ctx {
@@ -110,11 +119,12 @@ impl<'a> Walker<'a> {
         else {
             return base;
         };
-        if self.matches(ITERATING, call) && !self.program.fixed_source(flow, flow.receiver(consumer), 0) {
+        let fixed = || self.fixed && self.program.fixed_source(flow, flow.receiver(consumer), 0);
+        if self.matches(ITERATING, call) && !fixed() {
             let concurrent = PARALLEL.contains(&bare(&call.name)) || self.parallel(flow, consumer, 0);
-            return Ctx::each(base.concurrent || concurrent, base.exceptional);
+            return Ctx::each(base.concurrent || concurrent);
         }
-        if self.matches(ASYNC, call) && base.element { Ctx::each(true, base.exceptional) } else { base }
+        if self.matches(ASYNC, call) && base.element { Ctx::each(true) } else { base }
     }
 
     pub fn iterating(&self, call: &Member) -> bool {

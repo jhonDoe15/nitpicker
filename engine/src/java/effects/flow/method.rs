@@ -52,7 +52,6 @@ pub struct MethodFlow {
     budget: Rc<Budget>,
     asked: OnceCell<bool>,
     pub(super) loops: OnceCell<Rc<[Loop]>>,
-    normal: OnceCell<Vec<bool>>,
 }
 
 impl MethodFlow {
@@ -65,8 +64,7 @@ impl MethodFlow {
         budget: Rc<Budget>,
     ) -> MethodFlow {
         let file = owner.lines().file().or(owner.class.source_file.as_deref()).unwrap_or("").to_string();
-        let (asked, loops, normal) = (OnceCell::new(), OnceCell::new(), OnceCell::new());
-        MethodFlow { id, owner, method, file, name, external, budget, asked, loops, normal }
+        MethodFlow { id, owner, method, file, name, external, budget, asked: OnceCell::new(), loops: OnceCell::new() }
     }
 
     pub fn def(&self) -> &Method {
@@ -153,12 +151,6 @@ impl MethodFlow {
             analysis().is_some()
         };
         if *self.asked.get_or_init(ask) { analysis() } else { None }
-    }
-
-    /// Whether only a path through an exception handler reaches the node (`flow::reach`).
-    pub fn exceptional(&self, index: usize) -> bool {
-        let normal = self.normal.get_or_init(|| super::reach::reach(self, &|_| None));
-        normal.get(index).is_some_and(|reached| !reached)
     }
 
     pub fn analyzed(&self) -> bool {

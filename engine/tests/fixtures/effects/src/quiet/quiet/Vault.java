@@ -84,6 +84,18 @@ public final class Vault {
         }
     }
 
+    /** Waits on the parent's async method: the parent's blocking twin is another body, so it could call that. */
+    public static class Hasty extends Open {
+        public Hasty(List<Keeper> keepers) {
+            super(keepers);
+        }
+
+        @Override
+        public String secret(String id) {
+            return super.secretAsync(id).join();
+        }
+    }
+
     /** Waits on another type's async method; it is not that method's twin. */
     public static class Teller {
         public String secret(Open open, String id) {

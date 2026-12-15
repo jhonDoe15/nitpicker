@@ -67,6 +67,19 @@ public class Audit {
         }
     }
 
+    /** Looks the author up only when there is one; no subclass can change that. */
+    public final void credit(Note note, Long author) {
+        if (author != null) {
+            notes.findById(author);
+        }
+    }
+
+    public void creditedEach(List<Note> all) {
+        for (Note note : all) {
+            credit(note, null);
+        }
+    }
+
     public void overridableEach(List<Note> all) {
         for (Note note : all) {
             noteAuthor(note, null);
