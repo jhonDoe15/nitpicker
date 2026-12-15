@@ -23,7 +23,7 @@ use crate::java::spotbugs::hardened;
 use crate::typescript::rules::regexp::super_linear;
 use crate::java::spotbugs::crypto::values::{Held, held};
 use crate::java::spotbugs::{Context, place};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use tree_sitter::Node;
 
 pub const PATTERNS: &[&str] = &["REDOS"];
@@ -119,12 +119,14 @@ fn said(pattern: &str, cap: Option<i64>) -> (String, u8) {
     }
 }
 
-/// Reports the constant regular expressions of a file that FindSecBugs flags.
+/// Reports the constant regular expressions of a file that FindSecBugs flags, once per line and method. Hardened, each
+/// call has its own priority, so the line keeps its most urgent call: a capped call must not hide an uncapped one.
 pub fn redos(context: &Context) {
     if !context.wants(PATTERNS) || !context.file.text.contains("Pattern") && !context.file.text.contains("matches") {
         return;
     }
-    let mut seen = HashSet::new();
+    let mut kept: Vec<(Node, usize, String, String, u8, String)> = Vec::new();
+    let mut at: HashMap<(usize, String), usize> = HashMap::new();
     walk(context.file.tree.root_node(), |node| {
         if node.kind() != "method_invocation" || !compiles(context, node) {
             return;
@@ -137,11 +139,20 @@ pub fn redos(context: &Context) {
         let line = super::lines::line(context, node);
         let (message, priority) = said(&shown(&text), hardened().then(|| capped(context, node)).flatten());
         for label in place::methods(context, node) {
-            if seen.insert((line, label.clone())) {
-                context.report_listed("REDOS", node, line, message.clone(), place::function(&label), priority, vec![shown(&text)]);
+            let finding = (node, line, label.clone(), message.clone(), priority, shown(&text));
+            match at.get(&(line, label.clone())) {
+                Some(&index) if kept[index].4 > priority => kept[index] = finding,
+                Some(_) => {}
+                None => {
+                    at.insert((line, label), kept.len());
+                    kept.push(finding);
+                }
             }
         }
     });
+    for (node, line, label, message, priority, listed) in kept {
+        context.report_listed("REDOS", node, line, message, place::function(&label), priority, vec![listed]);
+    }
 }
 
 #[cfg(test)]
