@@ -23,6 +23,9 @@ class Lodger {
   @OneToOne Rosette rosette;
   @JsonIgnore @OneToOne(mappedBy = "lodger") Owner owner;
   @OneToOne(fetch = FetchType.LAZY, mappedBy = "lodger") Gourd gourd;
+  @Schema(example = "https://x.io/gizmos") @OneToOne(mappedBy = "lodger") Fig fig;
+  @Schema(example = "/api/*") @OneToOne(mappedBy = "lodger") Plum plum;
+  /* closes nothing */
 }
 `;
 
@@ -75,6 +78,11 @@ describe('withInverseOneToOneAdvice', () => {
     expect(messageAt(17, undefined, undefined, 3)).toBe('original');
   });
 
+  it('reads string literals with comment markers as strings', () => {
+    expect(messageAt(19, undefined, undefined, 44)).toBe(INVERSE_ONE_TO_ONE_ADVICE);
+    expect(messageAt(20, undefined, undefined, 31)).toBe(INVERSE_ONE_TO_ONE_ADVICE);
+  });
+
   it('keeps the rule message when the finding line is past the end of the file', () => {
     expect(messageAt(40)).toBe('original');
   });
@@ -82,6 +90,7 @@ describe('withInverseOneToOneAdvice', () => {
   it('leaves other rules and missing files alone', () => {
     expect(messageAt(5, 'JpaVersion')).toBe('original');
     expect(messageAt(5, 'JpaLazyFetching', 'src/menagerie/Evaporated.java')).toBe('original');
+    expect(messageAt(5, 'JpaLazyFetching', '../outside/Lodger.java')).toBe('original');
   });
 
   it('reads line 1 when a finding has no location', () => {

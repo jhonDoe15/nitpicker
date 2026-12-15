@@ -1,5 +1,5 @@
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), findAny().isPresent() or findFirst().isPresent(), and an SQL limit is fine when its rows are only counted in a query with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -66,7 +66,7 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $uses := function($list) { $method($list)//VariableAccess[@Name = $held($list)] },
     $onlyTested := function($list) {
   $tested($list)
-  or (exists($held($list)) and (every $use in $uses($list) satisfies $tested($use)))
+  or (exists($held($list)) and exists($method($list)) and (every $use in $uses($list) satisfies $tested($use)))
 },
     $offset := function($call) {
   let $statement := $call/ancestor::*[self::ExpressionStatement or self::ReturnStatement
@@ -78,7 +78,9 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $setters := ('setParameter', 'setParameterList', 'setMaxResults', 'setFirstResult', 'setHint', 'setFlushMode',
                  'setLockMode', 'setTimeout', 'setFetchSize', 'setReadOnly', 'setCacheable'),
     $lists := function($call) {
-  let $query := $call[parent::ExpressionStatement]/*[1]/self::VariableAccess/@Name,
+  let $local := $call[parent::ExpressionStatement]/*[1]/self::VariableAccess,
+      $query := $local[some $declaration in $method($local)//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $local/@Name]
+                       satisfies exists($declaration/following-sibling::*/descendant-or-self::MethodCall[. is $call])]/@Name,
       $reads := for $read in $method($call)//VariableAccess[@Name = $query]
                 return $read[not(parent::MethodCall[@MethodName = $setters][parent::ExpressionStatement][*[1] is $read])]
   return ($call/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $call]][1],
@@ -96,6 +98,7 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
   let $creator := $node/parent::ArgumentList/parent::MethodCall[@MethodName = $creators],
       $list := $creator/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $creator]][1]
   return exists($list) and $onlyTested($list)
+    and empty($node/descendant-or-self::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])
     and (let $sql := $text($node)
          return not(matches($sql, '(^|\W)offset(\W|$)', 'i'))
            and not(matches($sql, '(^|\W)select\W.*(^|\W)select(\W|$)', 'is')))

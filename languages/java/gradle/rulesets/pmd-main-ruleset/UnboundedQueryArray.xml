@@ -26,69 +26,43 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
 },
     $declaredEnumSet := function($argument) {
   let $name := $argument/self::VariableAccess/@Name,
-      $declared := ($scope($argument)//(LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
-                                        | FormalParameter[VariableId/@Name = $name]),
-                    $argument/ancestor::ClassBody[1]/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name])[1],
-      $receiver := $argument/self::MethodCall/*[1],
-      $types := $argument/ancestor::CompilationUnit//(ClassDeclaration | EnumDeclaration | RecordDeclaration),
-      $static := $types[@SimpleName = $receiver/self::TypeExpression/ClassType/@SimpleName],
-      $constant := $types/self::EnumDeclaration[@SimpleName = $receiver/self::FieldAccess/TypeExpression/ClassType/@SimpleName]
-                     [EnumBody/EnumConstant/VariableId/@Name = $receiver/self::FieldAccess/@Name]
-                     [not(EnumBody/EnumConstant/AnonymousClassDeclaration)],
-      $owner := ($static, $constant),
+      $locals := $scope($argument)//(LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
+                                     | FormalParameter[VariableId/@Name = $name]
+                                     | LambdaParameter[VariableId/@Name = $name]),
+      $inScope := exists($locals/self::FormalParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LambdaParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[not(parent::ForeachStatement)]
+                              /following-sibling::*/descendant-or-self::VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[parent::ForeachStatement]/../*[last()]
+                              //VariableAccess[. is $argument]),
+      $body := $argument/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+      $fields := $body/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name],
+      $declared := if (count($locals) = 1 and $inScope) then $locals
+                   else if (empty($locals) and count($fields) = 1) then $fields else (),
+      $receiver := $argument/self::MethodCall/*[1]/self::TypeExpression/ClassType[not(ClassType)],
+      $owner := $body/*[self::ClassDeclaration[not(ExtendsList)] or self::EnumDeclaration or self::RecordDeclaration]
+                  [@SimpleName = $receiver/@SimpleName],
+      $shadowed := exists($argument/ancestor::*/TypeParameters/TypeParameter[@Name = $receiver/@SimpleName])
+                   or exists($scope($argument)//LocalClassStatement/*[@SimpleName = $receiver/@SimpleName]),
       $methods := $owner/*/MethodDeclaration[@Name = $argument/@MethodName]
-                    [count(FormalParameters/FormalParameter) = count($argument/ArgumentList/*)]
   return (exists($declared) and $enumSet($declared/ClassType))
-    or (count($owner) = 1 and exists($methods) and (every $method in $methods satisfies $enumSet($method/ClassType)))
+    or (count($owner) = 1 and not($shadowed) and not($argument/@MethodName = 'valueOf') and exists($methods)
+        and (every $method in $methods satisfies $enumSet($method/ClassType)))
 },
     $creators := ('createQuery', 'createNativeQuery'),
-    $unassigned := function($access) {
-  not($scope($access)//AssignmentExpression/*[1][self::VariableAccess[@Name = $access/@Name]])
-},
-    $queryText := function($query) {
-  let $held := $query/self::VariableAccess[$unassigned(.)],
-      $value := ($query/self::StringLiteral, $initial($held)/self::StringLiteral,
-                 ($query, $initial($held))/self::InfixExpression[@Operator = '+']
-                   [not(descendant::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])])[1]
-  return if (exists($value/self::StringLiteral)) then string($value/@ConstValue)
-         else if (exists($value)) then string-join($value//StringLiteral/@ConstValue, '')
-         else ()
-},
     $open := function($argument) {
   let $call := $argument/parent::ArgumentList/parent::MethodCall[@MethodName = ('setParameter', 'setParameterList')],
       $name := $call/ArgumentList/*[1]/self::StringLiteral/@ConstValue,
-      $holder := ($call/*[1]/descendant-or-self::VariableAccess)[1],
-      $creator := ($call/*[1]/descendant-or-self::MethodCall[@MethodName = $creators],
-                   $initial($holder[$unassigned(.)])/descendant-or-self::MethodCall[@MethodName = $creators])[1],
-      $text := $queryText($creator/ArgumentList/*[1])
-  return exists($name) and exists($text)
+      $creator := $call/*[1]/descendant-or-self::MethodCall[@MethodName = $creators]
+                    [empty(ancestor::ArgumentList[ancestor::MethodCall[. is $call]])][1],
+      $query := $creator/ArgumentList/*[1],
+      $value := ($query/self::StringLiteral,
+                 $query/self::InfixExpression[@Operator = '+']
+                   [not(descendant::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])])[1],
+      $text := string-join($value/descendant-or-self::StringLiteral/@ConstValue, '')
+  return exists($name) and exists($value)
     and matches($text, concat('(^|\W)in\s*\(?\s*:', $name, '(\W|$)'), 'i')
     and not(matches($text, '(^|\W)not(\W|$)', 'i'))
-},
-    $pageSize := function($size) {
-  let $literal := ($size/self::NumericLiteral,
-                   $size/ancestor::CompilationUnit//FieldDeclaration[pmd-java:modifiers() = 'final']
-                     /VariableDeclarator[VariableId/@Name = $size/self::VariableAccess/@Name]/NumericLiteral)[1]
-  return matches(replace(string($literal/@Image), '[_lL]', ''),
-                 '^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$')
-},
-    $readOnly := ('size', 'isEmpty', 'stream', 'get', 'contains', 'iterator', 'forEach', 'getFirst'),
-    $untouched := function($access) {
-  let $name := $access/@Name
-  return $unassigned($access)
-    and (every $call in $scope($access)//MethodCall[*[1][self::VariableAccess[@Name = $name]]]
-         satisfies $call/@MethodName = $readOnly)
-},
-    $spine := ('stream', 'map', 'mapToLong', 'mapToInt', 'mapToObj', 'boxed', 'filter', 'distinct', 'sorted', 'toList', 'collect'),
-    $paged := function($argument) {
-  let $value := $initial($argument),
-      $source := $value/descendant-or-self::VariableAccess[not(ancestor::LambdaExpression)][1],
-      $limits := $initial($source)/self::MethodCall[@MethodName = 'getResultList']
-                   /*[1]/descendant-or-self::MethodCall[@MethodName = 'setMaxResults']
-  return exists($source) and $untouched($argument) and $untouched($source)
-    and exists($limits) and (every $limit in $limits satisfies $pageSize($limit/ArgumentList/*[1]))
-    and (every $call in $value/descendant-or-self::MethodCall[descendant::VariableAccess[. is $source]]
-         satisfies $call/@MethodName = $spine)
 },
     $bounded := function($argument) {
   let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1],
@@ -103,7 +77,7 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     $guarded := function($argument) {
   $bounded($argument)
   or ($open($argument)
-      and ($declaredEnumSet($argument) or $paged($argument[self::VariableAccess])))
+      and $declaredEnumSet($argument))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (

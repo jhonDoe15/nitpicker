@@ -156,6 +156,11 @@ public class Larder {
                 .setParameter("owner", owner).setMaxResults(1).getResultList().stream().findFirst().orElse(null);
     }
 
+    long counted(long owner) {
+        return em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(2).getResultList().stream().count();
+    }
+
     static class Jar {
     }
 

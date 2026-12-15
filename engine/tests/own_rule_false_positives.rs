@@ -92,12 +92,12 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A limit of 1 or 2 whose result is only tested with `isEmpty()`, `size()`, `findAny().isPresent()` or
-/// `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL `limit` in a query with a
-/// single `select` whose rows are only counted are not reported. The first row of a filter that is not unique (also on
-/// the id together with another column), a query that is also read in another way, `anyMatch` or `findFirst().orElse`
-/// over the rows, any `size() > 1` check on two rows (the rule cannot prove it runs on every path), a `limit` inside a
-/// subquery and offset paging still are.
+/// A limit of 1 or 2 on a local query whose result is only tested with `isEmpty()`, `size()`, `stream().count()`,
+/// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
+/// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
+/// of a filter that is not unique (also on the id together with another column), a query that is also read in another
+/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
+/// runs on every path), a `limit` inside a subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
     assert_eq!(
@@ -106,16 +106,15 @@ fn existence_checks_and_counts_need_no_order() {
     );
 }
 
-/// An `in` list whose query text is a literal held directly or in a variable that is never reassigned and holds
-/// no `not`, bound to a value declared as a `Set` of an enum type, returned by a method of a same-file type whose
-/// overloads all return one, or mapped unchanged from a page whose `setMaxResults` is a literal or same-file constant
-/// from 1 to 65,535, is not reported. A list from an unknown call, an enum method that returns ids, a same-named
-/// method on another receiver, every caller-capped parameter of a private method (a cap needs control flow the rule
-/// does not have), any text with `not` or built at runtime or reassigned, a page sized by a parameter,
-/// `Integer.MAX_VALUE` or a constant above 65,535, a list filled in a loop, a page expanded with `flatMap` and a page
-/// list that gets more elements still are.
+/// An `in` list whose query text is a literal written in the `createQuery` call with no `not` in it is not reported
+/// when it binds a variable whose only declaration in scope is a `Set` of an enum type, or a static method of a member
+/// type of the enclosing class whose methods of that name all return one. A list from an unknown call, an enum method
+/// that returns ids, a qualified enum constant's method, a same-named method on another receiver, a name declared twice
+/// in the method, every caller-capped parameter, every list taken from a page (also with a literal or constant size),
+/// query text held in a variable, any text with `not`, a list filled in a loop and a page list that gets more elements
+/// still are.
 #[test]
-fn enum_and_page_bounded_in_lists_are_not_reported() {
+fn enum_set_in_lists_are_not_reported() {
     assert_eq!(
         locations_of("UnboundedQueryArray", "in-lists"),
         [
@@ -137,16 +136,30 @@ fn enum_and_page_bounded_in_lists_are_not_reported() {
             "Bins.java:228",
             "Bins.java:238",
             "Bins.java:247",
+            "Bins.java:55",
             "Bins.java:77",
             "Bins.java:87",
             "Bins.java:95",
             "Crates.java:107",
+            "Crates.java:115",
+            "Crates.java:123",
+            "Crates.java:128",
             "Crates.java:30",
             "Crates.java:36",
             "Crates.java:44",
             "Crates.java:79",
             "Crates.java:91",
-            "Crates.java:99"
+            "Crates.java:99",
+            "Pallets.java:27",
+            "Pallets.java:33",
+            "Pallets.java:39",
+            "Pallets.java:47",
+            "Pallets.java:54",
+            "Pallets.java:61",
+            "Pallets.java:67",
+            "Pallets.java:70",
+            "Pallets.java:76",
+            "Pallets.java:79"
         ]
     );
 }
