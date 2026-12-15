@@ -1,6 +1,6 @@
-import { blanked as blankedUntyped } from '../sarif/crypto-keys/java-scopes.mts';
 import {
   BRACES as BRACES_UNTYPED,
+  PARENTHESES as PARENTHESES_UNTYPED,
   balancedEnd as balancedEndUntyped,
   depthChange as depthChangeUntyped,
 } from '../../../../../shared/source-text/brackets/balanced.mts';
@@ -26,8 +26,15 @@ export type JavaSource = {
   readonly classes: readonly JavaClass[];
 };
 
-const blanked: (source: string) => string = blankedUntyped;
+const BLANKED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
+
+/** The source with string and char literals and comments turned into spaces, line breaks kept, so
+ * offsets still match and no literal or comment text looks like code. */
+export function blanked(source: string): string {
+  return source.replaceAll(BLANKED, (text) => text.replaceAll(/[^\r\n]/gu, ' '));
+}
 const BRACES: readonly string[] = BRACES_UNTYPED;
+const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
   balancedEndUntyped;
 const depthChange: (character: string, left: string, right: string) => number = depthChangeUntyped;
@@ -37,6 +44,11 @@ const EXTENDS = /\bextends\s+([\w$.]+)/u;
 const ANNOTATION = /@\s*[\w$.]+(?:\s*\([^)]*\))?/gu;
 const CALL_NAME = /([A-Za-z_$][\w$]*)\s*\(/u;
 const IDENTIFIER_END = /([A-Za-z_$][\w$]*)\s*$/u;
+
+/** Where the parenthesis that opens at an offset closes. */
+export function parenthesisEnd(text: string, open: number): number {
+  return balancedEnd(text, open, PARENTHESES);
+}
 
 function closing(clean: string, open: number): number {
   return Math.min(balancedEnd(clean, open, BRACES), clean.length - 1);

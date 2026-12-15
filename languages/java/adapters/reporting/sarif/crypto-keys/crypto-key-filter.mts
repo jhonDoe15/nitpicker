@@ -1,4 +1,4 @@
-import { blanked } from './java-scopes.mts';
+import { blanked } from '../../source-facts/java-model.mts';
 import { offsetOf } from '../../../review-rules/java-sources.mts';
 import { isRuntime } from './key-expression.mts';
 import type { JavaFinding, SourceReader } from '../../../typed/java-values.mts';

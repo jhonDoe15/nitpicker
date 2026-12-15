@@ -29,7 +29,7 @@ import {
   keptModuleFindings,
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
-import { checkedModules } from './checked-modules.mts';
+import { checkedModules, isWholeBuild } from './checked-modules.mts';
 import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
@@ -196,6 +196,7 @@ function gradleFindings(
     formatAdvice: fieldOf(kotlinRun, 'advice'),
     reportBase,
     report,
+    completeBuild: isWholeBuild(report, failedTools, projectRoot),
   });
   const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
   return {
@@ -248,6 +249,7 @@ function mavenFindings(projectRoot: string, options: JavaRunOptions): JavaReport
     ...readOptions(options.policy),
     formatAdvice: run.formatAdvice,
     reportDirectory: MAVEN_REPORT_DIRECTORY,
+    completeBuild: run.complete,
   });
   const design = mavenDesignFindings(projectRoot, moduleDirs, options);
   return {

@@ -170,6 +170,28 @@ fn in_comparison_method(context: &Context, at: Node, class: &str, kind: &Type) -
         && kind.erased().name() == class
 }
 
+/// `p != this` where `p` is each element of a scan, the parameter of a lambda handed to `filter`, `anyMatch` and the
+/// like or an enhanced `for` variable the loop does not reassign, leaves the object itself out of its siblings: identity
+/// is the point. `this == other` on a parameter, a field or a call stays reported, as Error Prone does.
+fn excludes_self(context: &Context, node: Node) -> bool {
+    let operand = |side: &str| node.child_by_field_name(side).map(stripped);
+    let (Some(left), Some(right)) = (operand("left"), operand("right")) else { return false };
+    let element = match (left.kind(), right.kind()) {
+        ("this", _) => right,
+        (_, "this") => left,
+        _ => return false,
+    };
+    let declared = match crate::java::javac::locals::declaration(context.resolver, context.scopes(), element, context.text(element)) {
+        Some(crate::java::javac::locals::Found::Local(declared)) if element.kind() == "identifier" => declared,
+        _ => return false,
+    };
+    let body = match declared.kind() {
+        "enhanced_for_statement" => declared.child_by_field_name("body"),
+        _ => super::equality::element_step(context, declared).and_then(|(lambda, _)| lambda.child_by_field_name("body")),
+    };
+    body.is_some_and(|body| !super::equality::reassigned(context, body, element))
+}
+
 pub fn reference_equality(context: &Context, node: Node) {
     if node.kind() != "binary_expression" {
         return;
@@ -198,6 +220,9 @@ pub fn reference_equality(context: &Context, node: Node) {
                 return;
             }
         }
+    }
+    if excludes_self(context, node) || super::equality::equality_skipped(context, node) {
+        return;
     }
     let Some(fixes) = super::equality::equality_fixes(context, node) else {
         context.hand_back("ReferenceEquality", node);

@@ -518,6 +518,8 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
         message="This catch only logs the failure or returns a default, and carries on, so the caller never learns that the work failed. Rethrow it with the cause (throw new OrderException(message, e)), return a failure result that carries the exception, or answer with an error response. A catch that has to swallow the failure is the exception: say why in a suppression.">
     <priority>3</priority>
     <properties>
+      <property name="failureSinks" type="List[String]" value="addError,reject,rejectValue,setRollbackOnly"
+                description="Methods that record a failure for the caller to see (a validation error, a rolled-back transaction), so a catch that calls one handles the failure."/>
       <property name="xpath">
         <value><![CDATA[
 //CatchClause
@@ -527,6 +529,113 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
          [parent::Block/parent::*[self::WhileStatement or self::ForStatement or self::DoStatement
                                   or self::ForeachStatement]]
          [Block//*[self::ReturnStatement or self::BreakStatement]])]
+  [let $catch := .,
+       $try := parent::TryStatement,
+       $types := CatchParameter//ClassType,
+       $work := parent::TryStatement/Block/*,
+       $own := function($node) as xs:boolean { $node/ancestor::CatchClause[1] is $catch },
+       $body := ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+       $member := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression
+                              or self::Initializer][. >> $body][last()],
+       $locals := $member//(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $fields := $body/FieldDeclaration/VariableDeclarator/VariableId/@Name,
+       $field := function($n) as xs:boolean {
+         exists($n[self::FieldAccess[ThisExpression][@Name = $fields]
+                   or self::VariableAccess[@Name = $fields][not(@Name = $locals)]])
+       },
+       $counts := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/(UnaryExpression[@Operator = '++'][*[1][$field(.)]]
+                | AssignmentExpression[@Operator = '+='][*[1][$field(.)]][*[2][self::NumericLiteral][@ValueAsDouble gt 0]]
+                | MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement', 'increment')]
+                    [*[1][$field(.)][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.LongAdder')
+                                     or pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]))
+       },
+       $logs := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/MethodCall
+                  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+                        or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')]])
+       },
+       $reads := exists($try/Block//MethodCall[@MethodName = ('readValue', 'readValues', 'readTree', 'fromJson')
+                                                or starts-with(@MethodName, 'parse')])
+                 and empty($try/Block//MethodCall[starts-with(@MethodName, 'write') or @MethodName = 'toJson']),
+       $lookup := count($work) le 2
+                  and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
+                                      or self::ExpressionStatement[AssignmentExpression])]),
+       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+                      /*[1][self::VariableAccess]/@Name
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
+       $absent := function($test) as xs:boolean {
+         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
+                      or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
+                           [*[1][self::VariableAccess][@Name = $sentinel]]])
+       },
+       $tidy := function($call) as xs:boolean {
+         exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.io.InputStream') or pmd-java:typeIs('java.io.Reader')
+                  or pmd-java:typeIs('java.util.Scanner') or pmd-java:typeIs('java.util.zip.ZipFile')
+                  or pmd-java:typeIs('java.sql.Connection') or pmd-java:typeIs('java.sql.Statement')
+                  or pmd-java:typeIs('java.sql.ResultSet') or pmd-java:typeIs('java.net.ServerSocket')
+                  or pmd-java:typeIs('java.nio.channels.Selector') or pmd-java:typeIs('java.util.stream.BaseStream')]
+                  [not(pmd-java:typeIs('java.io.Flushable'))]]
+              | $call[@MethodName = 'unlock'][*[1][pmd-java:typeIs('java.util.concurrent.locks.Lock')]]
+              | $call[@MethodName = 'release'][*[1][pmd-java:typeIs('java.util.concurrent.Semaphore')]]
+              | $call[@MethodName = ('shutdown', 'shutdownNow')][*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
+              | $call[@MethodName = 'cancel'][*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
+              | $call[@MethodName = 'disconnect'][*[1][pmd-java:typeIs('java.net.HttpURLConnection')]]
+              | $call[@MethodName = ('destroy', 'destroyForcibly')][*[1][pmd-java:typeIs('java.lang.Process')]])
+         or exists($call[pmd-java:matchesSig('java.io.File#delete()')
+              or pmd-java:matchesSig('java.nio.file.Files#delete(java.nio.file.Path)')
+              or pmd-java:matchesSig('java.nio.file.Files#deleteIfExists(java.nio.file.Path)')])
+         or exists($call[@MethodName = 'increment'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer')]]
+                  [ArgumentList[@Size = 2 or *[1][pmd-java:typeIs('java.time.Duration')]]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.DistributionSummary')]]
+              | $call[@MethodName = 'stop'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer.Sample')
+                                                 or pmd-java:typeIs('io.micrometer.core.instrument.Timer$Sample')]]
+              | $call[@MethodName = 'end'][*[1][pmd-java:typeIs('io.opentelemetry.api.trace.Span')]]
+              | $call[@MethodName = 'finish'][*[1][pmd-java:typeIs('io.opentracing.Span')]])
+       },
+       $returns := Block//ReturnStatement[$own(.)]
+   return not(
+     exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
+     or (empty($returns) and count(Block/*[$counts(.)]) = 1 and empty(Block/*[not($counts(.) or $logs(.))]))
+     or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
+                          or pmd-java:typeIs('java.time.format.DateTimeParseException')
+                          or pmd-java:typeIs('java.text.ParseException')
+                          or pmd-java:typeIs('java.net.MalformedURLException')
+                          or pmd-java:typeIs('java.net.URISyntaxException')
+                          or pmd-java:typeIs('java.net.UnknownHostException')
+                          or (pmd-java:typeIs('com.fasterxml.jackson.core.JsonProcessingException')
+                              or pmd-java:typeIs('com.google.gson.JsonParseException')) and $reads
+                          or pmd-java:typeIs('com.google.protobuf.InvalidProtocolBufferException')
+                          or pmd-java:typeIs('org.json.JSONException')
+                          or pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
+                             and exists($try/Block//MethodCall[@MethodName = 'valueOf'][*[1][pmd-java:typeIs('java.lang.Enum')]]
+                                        | $try/Block//MethodCall[pmd-java:matchesSig('java.util.UUID#fromString(java.lang.String)')]))])
+         and $lookup)
+     or (empty($types[not(pmd-java:typeIs('javax.persistence.NoResultException')
+                         or pmd-java:typeIs('jakarta.persistence.NoResultException')
+                         or pmd-java:typeIs('javax.persistence.EntityNotFoundException')
+                         or pmd-java:typeIs('jakarta.persistence.EntityNotFoundException')
+                         or pmd-java:typeIs('org.springframework.dao.EmptyResultDataAccessException')
+                         or pmd-java:typeIs('java.util.NoSuchElementException'))])
+         and $lookup)
+     or (empty($returns)
+         and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
+         and exists($try/following-sibling::*[1][self::IfStatement]
+               [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
+               [*[2]/(self::* | self::Block/*[last()])
+                  [self::ThrowStatement or self::ReturnStatement[empty(*)]]]))
+     or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
+                  [self::MethodDeclaration][PrimitiveType[@Kind = 'boolean']]
+                  [matches(@Name, '^(isValid|can[A-Z]|is[A-Z][A-Za-z0-9]*(Allowed|Permitted)$)')])
+         and exists($returns) and empty($returns[not(BooleanLiteral[@True = false()])]))
+     or (exists($work) and empty($work[not(self::ExpressionStatement/MethodCall[$tidy(.)])]))
+     or (empty($returns) and exists($work[last()][self::ReturnStatement])
+         and exists($try/following-sibling::*[1][self::ReturnStatement]/MethodCall
+               [@MethodName = $work[last()]/MethodCall/@MethodName]
+               [*[1]/@Name][not(*[1]/@Name = $work[last()]/MethodCall/*[1]/@Name)])))]
   [let $catch := .,
        $caught := string(CatchParameter/VariableId/@Name),
        $reports := function($call) as xs:boolean {
@@ -1320,12 +1429,12 @@ return (
     </properties>
   </rule>
   <rule name="DefaultTimeZone" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="ZoneId.systemDefault() and TimeZone.getDefault() read the default time zone of the JVM, so the result changes with the TZ or -Duser.timezone of the server. Pass a zone: ZoneId.of(&quot;UTC&quot;), a configured zone, or the zone of an injected Clock (clock.getZone()).">
+        message="ZoneId.systemDefault() and TimeZone.getDefault() read the default time zone of the JVM, so the result changes with the TZ or -Duser.timezone of the server. Pass a zone: ZoneId.of(&quot;UTC&quot;), a configured zone, or the zone of an injected Clock (clock.getZone()). In a JDBC binder or ORM type converter, where java.sql and java.util dates are defined in the JVM zone, pin the zone of the deployment (-Duser.timezone=UTC) instead; such a class is reported once.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
-(
+let $reads := (
   //MethodCall[ArgumentList/@Size = 0]
     [@MethodName = 'systemDefault' and *[1][pmd-java:typeIs('java.time.ZoneId')]
      or @MethodName = 'getDefault' and *[1][pmd-java:typeIs('java.util.TimeZone')]
@@ -1335,6 +1444,26 @@ return (
     [@MethodName = 'systemDefault' and *[1][pmd-java:typeIs('java.time.ZoneId')]
      or @MethodName = 'getDefault' and *[1][pmd-java:typeIs('java.util.TimeZone')]]
 )
+(: A JDBC binder or ORM type converter maps java.time to java.sql and java.util dates, which are defined in the JVM
+   zone: there the default zone is the contract, so such a class is reported once, for the deployment to pin it. The
+   nearest type body decides: a read in an anonymous or local class inside a converter stays reported. Only a converter
+   that names a legacy date (java.util.Date and its java.sql subclasses, or Calendar) anywhere in its body or type
+   arguments counts: one between java.time and text or numbers reports every read. :)
+return $reads[
+  let $read := ., $class := ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnnotationTypeDeclaration][1]
+  return not($class[self::ClassDeclaration][not(@Local = true())][pmd-java:typeIs('org.hibernate.type.descriptor.java.JavaTypeDescriptor')
+      or pmd-java:typeIs('org.hibernate.type.descriptor.java.JavaType')
+      or pmd-java:typeIs('org.hibernate.type.descriptor.ValueBinder')
+      or pmd-java:typeIs('org.hibernate.type.descriptor.ValueExtractor')
+      or pmd-java:typeIs('org.hibernate.usertype.UserType')
+      or pmd-java:typeIs('jakarta.persistence.AttributeConverter')
+      or pmd-java:typeIs('javax.persistence.AttributeConverter')
+      or pmd-java:typeIs('org.apache.ibatis.type.TypeHandler')
+      or pmd-java:typeIs('org.jooq.Converter')
+      or pmd-java:typeIs('org.jooq.Binding')]
+      [.//ClassType[pmd-java:typeIs('java.util.Date') or pmd-java:typeIs('java.util.Calendar')]]
+    and (some $earlier in $reads satisfies ($earlier << $read and $earlier/ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnnotationTypeDeclaration][1] is $class)))
+]
 ]]></value>
       </property>
     </properties>
@@ -5597,7 +5726,7 @@ return (
     </properties>
   </rule>
   <rule name="UnboundedQueryArray" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This collection is bound as one query parameter per element (an in list): an empty collection renders in (), which some databases reject, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty, and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
+        message="This collection is bound as one query parameter per element (an in list): PostgreSQL, and MySQL with server-side prepared statements (for example when cursor fetch is on), take at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. An empty collection depends on the dialect: some databases reject in (), and Hibernate 5 renders in (null) where the dialect has no empty list, so in matches no rows and not in also matches no rows instead of all of them, a silent wrong result. Return early when it is empty (for not in, leave the condition out), and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -5619,7 +5748,50 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     [*[1][self::TypeExpression/ClassType[@SimpleName = 'EnumSet']]])
   or exists($value/descendant-or-self::MethodCall[@MethodName = ('subList', 'partition', 'limit')])
 },
-    $guarded := function($argument) {
+    $enumSet := function($type) {
+  exists($type/self::ClassType[pmd-java:typeIs('java.util.Set')]/TypeArguments/ClassType[pmd-java:typeIs('java.lang.Enum')])
+},
+    $declaredEnumSet := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $locals := $scope($argument)//(LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
+                                     | FormalParameter[VariableId/@Name = $name]
+                                     | LambdaParameter[VariableId/@Name = $name]),
+      $inScope := exists($locals/self::FormalParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LambdaParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[not(parent::ForeachStatement)]
+                              /following-sibling::*/descendant-or-self::VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[parent::ForeachStatement]/../*[last()]
+                              //VariableAccess[. is $argument]),
+      $body := $argument/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+      $fields := $body/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name],
+      $declared := if (count($locals) = 1 and $inScope) then $locals
+                   else if (empty($locals) and count($fields) = 1) then $fields else (),
+      $receiver := $argument/self::MethodCall/*[1]/self::TypeExpression/ClassType[not(ClassType)],
+      $owner := $body/*[self::ClassDeclaration[not(ExtendsList)] or self::EnumDeclaration or self::RecordDeclaration]
+                  [@SimpleName = $receiver/@SimpleName],
+      $shadowed := exists($argument/ancestor::*/TypeParameters/TypeParameter[@Name = $receiver/@SimpleName])
+                   or exists($scope($argument)//LocalClassStatement/*[@SimpleName = $receiver/@SimpleName]),
+      $methods := $owner/*/MethodDeclaration[@Name = $argument/@MethodName]
+  return (exists($declared) and $enumSet($declared/ClassType))
+    or (count($owner) = 1 and not($shadowed) and not($argument/@MethodName = 'valueOf') and exists($methods)
+        and (every $method in $methods satisfies $enumSet($method/ClassType)))
+},
+    $creators := ('createQuery', 'createNativeQuery'),
+    $open := function($argument) {
+  let $call := $argument/parent::ArgumentList/parent::MethodCall[@MethodName = ('setParameter', 'setParameterList')],
+      $name := $call/ArgumentList/*[1]/self::StringLiteral/@ConstValue,
+      $creator := $call/*[1]/descendant-or-self::MethodCall[@MethodName = $creators]
+                    [empty(ancestor::ArgumentList[ancestor::MethodCall[. is $call]])][1],
+      $query := $creator/ArgumentList/*[1],
+      $value := ($query/self::StringLiteral,
+                 $query/self::InfixExpression[@Operator = '+']
+                   [not(descendant::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])])[1],
+      $text := string-join($value/descendant-or-self::StringLiteral/@ConstValue, '')
+  return exists($name) and exists($value)
+    and matches($text, concat('(^|\W)in\s*\(?\s*:', $name, '(\W|$)'), 'i')
+    and not(matches($text, '(^|\W)not(\W|$)', 'i'))
+},
+    $bounded := function($argument) {
   let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1],
       $body := $scope($argument)
   return empty($name)
@@ -5628,6 +5800,11 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     or exists($body//ForeachStatement/LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name])
     or exists($argument/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter[VariableId/@Name = $name])
     or $fixed($initial($argument[self::VariableAccess]))
+},
+    $guarded := function($argument) {
+  $bounded($argument)
+  or ($open($argument)
+      and $declaredEnumSet($argument))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (
@@ -5801,12 +5978,29 @@ return (
 ]]></value></property></properties>
   </rule>
   <rule name="UnboundedWait" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Wait with a deadline: future.get(30, TimeUnit.SECONDS), future.orTimeout(30, TimeUnit.SECONDS).join(), latch.await(30, TimeUnit.SECONDS) or thread.join(30_000), and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. An exception fits only code whose purpose is to wait for the work to finish, such as the main method of a command or a shutdown that joins a thread it just stopped.">
+        message="Wait with a deadline: future.get(30, TimeUnit.SECONDS), future.orTimeout(30, TimeUnit.SECONDS).join(), latch.await(30, TimeUnit.SECONDS) or thread.join(30_000), and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. A wait inside a task for more work submitted to the same pool can deadlock: once every thread of the pool waits, nothing runs the work they wait for. An exception fits only code whose purpose is to wait for the work to finish, such as the main method of a command or a shutdown that joins a thread it just stopped.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[ArgumentList[@Size = 0]
+let $timeouts := ('orTimeout', 'completeOnTimeout'),
+    $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
+    $literal := function($a) {
+      exists($a[self::NumericLiteral][matches(@Image, '^(([1-9][0-9_]*|0)(\.[0-9_]*)?|\.[0-9][0-9_]*)[lLfFdD]?$')]
+                  [matches(@Image, '[1-9]')])
+      or exists($a[self::StringLiteral][matches(@Image, '^"([1-9][0-9]*\s*[a-zA-Z]*|PT?([0-9]+[DHMS])+)"$')]
+                  [matches(@Image, '[1-9]')]) },
+    $sends := ('getAsync', 'postAsync', 'putAsync', 'deleteAsync', 'execute', 'executeAsync', 'send', 'sendAsync'),
+    $bounded := function($e) {
+      let $stages := $chain($e, $chain)
+      return some $limit in $stages[@MethodName = ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout')]
+                               [ArgumentList[@Size >= 1]][$literal(ArgumentList/*[1])]
+             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
+    $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
+    $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
+    $reaches := function($statement, $call) {
+      some $block in $call/ancestor::Block satisfies $block is $statement/parent::Block }
+return //MethodCall[ArgumentList[@Size = 0]
     or (@MethodName = 'join' and ArgumentList[@Size = 1]/NumericLiteral[@Image = ('0', '0L')])]
   [(@MethodName = ('get', 'join')
       and *[1][pmd-java:typeIs('java.util.concurrent.Future') or pmd-java:typeIs('java.util.concurrent.CompletableFuture')
@@ -5814,10 +6008,10 @@ return (
         or pmd-java:typeIs('java.util.concurrent.ForkJoinTask')])
    or (@MethodName = 'join' and *[1][pmd-java:typeIs('java.lang.Thread')])
    or (@MethodName = 'await' and *[1][pmd-java:typeIs('java.util.concurrent.CountDownLatch')])]
-  [not(*[1]/descendant-or-self::MethodCall[@MethodName = ('orTimeout', 'completeOnTimeout')])]
+  [not(*[1]/descendant-or-self::MethodCall[@MethodName = $timeouts])]
   [let $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and exists(ancestor::MethodDeclaration[1]//VariableDeclarator[VariableId/@Name = $name]
-     /*[last()]/descendant-or-self::MethodCall[@MethodName = ('orTimeout', 'completeOnTimeout')]))]
+     /*[last()]/descendant-or-self::MethodCall[@MethodName = $timeouts]))]
   [not(ancestor::LambdaExpression[1][parent::ArgumentList/parent::MethodCall
         [@MethodName = ('thenApply', 'thenAccept', 'thenCompose', 'thenRun', 'thenCombine', 'handle', 'whenComplete',
                         'thenApplyAsync', 'thenAcceptAsync', 'thenComposeAsync')]
@@ -5829,14 +6023,38 @@ return (
   [let $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and exists(ancestor::ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
+  [not($bounded(*[1]))]
+  [let $call := ., $name := *[1][self::VariableAccess]/@Name,
+       $declared := $scope(.)//VariableDeclarator[VariableId/@Name = $name]
+   return not(exists($name) and count($declared) = 1 and not($reassigned(., $name))
+     and $declared[. << $call][$reaches(parent::LocalVariableDeclaration, $call)][$bounded(*[last()])])]
+  [let $call := ., $name := *[1][self::VariableAccess]/@Name
+   return not(exists($name) and count($scope(.)//VariableId[@Name = $name]) = 1
+     and empty(ancestor::CompilationUnit//FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])
+     and empty($scope(.)//AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess][@Name = $name])
+     and (some $wait in $scope(.)//MethodCall[@MethodName = 'await'][*[1][self::ArgumentList][@Size = 1]][. << $call]
+                          [pmd-java:matchesSig('play.mvc.Controller#await(java.util.concurrent.Future)')]
+       satisfies ($wait/ArgumentList/*[1][self::VariableAccess][@Name = $name]
+                    [pmd-java:typeIs('java.util.concurrent.Future')]
+         and $reaches($wait/parent::ExpressionStatement, $call))))]
+  [let $name := *[1][self::VariableAccess]/@Name
+   return not(exists($name) and exists(ancestor::LambdaExpression[LambdaParameterList/LambdaParameter/VariableId/@Name = $name]
+     [not(.//AssignmentExpression/*[1][self::VariableAccess][@Name = $name])]
+     [parent::ArgumentList/parent::MethodCall[@MethodName = ('onRedeem', 'addListener')]
+       /*[1][not(self::ArgumentList)][pmd-java:typeIs('java.util.concurrent.Future')]]))]
 ]]></value>
       </property>
     </properties>
   </rule>
   <rule name="UnclosedInlineResource" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter) and streams owned elsewhere (System.in, a Socket, a Process, a servlet response) and connections the framework binds to the thread (DataSourceUtils.getConnection) are not reported.">
+        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
     <priority>3</priority>
     <properties>
+      <property name="borrowedFactories" type="List[String]"
+                value="org.springframework.jdbc.datasource.DataSourceUtils#getConnection"
+                description="Type#method calls that return a closeable another owner closes, such as the connection a framework binds to the current transaction. Add a project's own, for example play.db.DB#getConnection on Play 1, where the framework closes it; on Play 2 the same name returns a pooled connection the caller must close."/>
+      <property name="closingSinks" type="List[String]" value="play.mvc.Controller#renderBinary"
+                description="Type#method calls that close the closeable passed to them; an unqualified call matches inside a subclass of Type."/>
       <property name="xpath">
         <value><![CDATA[
 let $closeable := 'java.lang.AutoCloseable',
@@ -5851,18 +6069,29 @@ let $closeable := 'java.lang.AutoCloseable',
                 'jakarta.servlet.ServletRequest', 'jakarta.servlet.ServletResponse'),
     $opening := concat('^(?:(?:open|new|create|prepare|accept|connect|build)(?:[A-Z_].*)?',
                        '|getInputStream|getOutputStream|getResourceAsStream|getSystemResourceAsStream|getConnection)$'),
+    $calls := function($call, $entries) {
+      some $entry in $entries satisfies ($call/@MethodName = substring-after($entry, '#')
+        and (let $type := substring-before($entry, '#')
+             return exists($call/*[1][not(self::ArgumentList)][pmd-java:typeIs($type)])
+               or exists($call[*[1][self::ArgumentList]]/ancestor::ClassDeclaration[1][pmd-java:typeIs($type)]
+                           [empty(ClassBody/MethodDeclaration[@Name = $call/@MethodName])])))
+    },
     $fresh := function($n, $self) {
       exists($n[self::MethodCall or self::ConstructorCall][pmd-java:typeIs($closeable)])
       and not(some $t in $skipped satisfies exists($n[pmd-java:typeIs($t)]))
       and (if (exists($n/ArgumentList/*[pmd-java:typeIs($closeable)]))
            then (some $a in $n/ArgumentList/*[pmd-java:typeIs($closeable)] satisfies $self($a, $self))
            else if (exists($n/self::ConstructorCall))
-           then not($n[pmd-java:typeIs('java.util.Scanner')]/ArgumentList/*[1][pmd-java:typeIs('java.lang.String')])
+           then not(exists($n/ArgumentList/*[pmd-java:typeIs('byte[]') or pmd-java:typeIs('char[]')])
+                    and empty($n/ArgumentList/*[not(pmd-java:typeIs('byte[]') or pmd-java:typeIs('char[]')
+                                                    or pmd-java:typeIs('int'))]))
+                and not($n[pmd-java:typeIs('java.util.Scanner')]/ArgumentList/*[1][pmd-java:typeIs('java.lang.String')])
                 and not($n[pmd-java:typeIs('java.util.Formatter')]
                           [empty(ArgumentList/*) or ArgumentList/*[1][pmd-java:typeIs('java.lang.StringBuilder')]])
            else (matches($n/@MethodName, $opening)
                  and not(some $t in $owners satisfies exists($n/*[1][pmd-java:typeIs($t)]))
-                 and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])))
+                 and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])
+                 and not($calls($n, $borrowedFactories))))
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
@@ -5876,7 +6105,8 @@ return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
                     or pmd-java:typeIs('com.fasterxml.jackson.databind.ObjectReader')
                     or pmd-java:typeIs('tools.jackson.databind.ObjectMapper')
                     or pmd-java:typeIs('tools.jackson.databind.ObjectReader')])]
-       [not(../*[1][self::TypeExpression][pmd-java:typeIs('org.springframework.util.FileCopyUtils')])]]
+       [not(../*[1][self::TypeExpression][pmd-java:typeIs('org.springframework.util.FileCopyUtils')])]
+       [not($calls(.., $closingSinks))]]
 ]]></value>
       </property>
     </properties>
@@ -6014,7 +6244,7 @@ return
     </properties>
   </rule>
   <rule name="UnorderedQuery" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count. setMaxResults(1) or (2) is fine when the result is only tested with isEmpty() or size(). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
+        message="This query takes a page of rows (setMaxResults, setFirstResult, an unsorted PageRequest passed to findAll, or SQL LIMIT, OFFSET or FETCH) or builds an array_agg, json_agg or jsonb_agg list with no ORDER BY, so which rows come back, and in which order, is up to the database and can change between runs. Order on a unique key, or add a tie-breaker after a non-unique key: order by a.createdAt desc, a.id in the query text, criteria.orderBy(...), PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;, &quot;id&quot;)), or json_agg(t.name order by t.name). Offset paging without an order skips or repeats rows between pages. setMaxResults(1) or LIMIT 1 is fine when the query selects only a constant or a count; setMaxResults(1) or (2) is fine when the result is only tested with isEmpty(), size(), stream().count(), findAny().isPresent() or findFirst().isPresent(), and an SQL limit is fine when its rows are only counted in literal query text with a single select (no subquery). An exception fits only a query whose rows come back in one order anyway, or a nested list that is a set whose callers never depend on its order.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -6072,20 +6302,51 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
     $tested := function($list) {
   exists($list/parent::MethodCall[@MethodName = ('isEmpty', 'size')][*[1] is $list])
   or (let $stream := $list/parent::MethodCall[@MethodName = 'stream'][*[1] is $list],
-          $any := $stream/parent::MethodCall[@MethodName = 'findAny'][*[1] is $stream]
-      return exists($stream/parent::MethodCall[@MethodName = ('count', 'anyMatch', 'noneMatch')][*[1] is $stream])
+          $any := $stream/parent::MethodCall[@MethodName = ('findAny', 'findFirst')][*[1] is $stream]
+      return exists($stream/parent::MethodCall[@MethodName = 'count'][*[1] is $stream])
         or exists($any/parent::MethodCall[@MethodName = 'isPresent'][*[1] is $any]))
+},
+    $method := function($node) { $node/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
+    $held := function($list) { $list/parent::VariableDeclarator/VariableId/@Name },
+    $uses := function($list) { $method($list)//VariableAccess[@Name = $held($list)] },
+    $onlyTested := function($list) {
+  $tested($list)
+  or (exists($held($list)) and exists($method($list)) and (every $use in $uses($list) satisfies $tested($use)))
+},
+    $offset := function($call) {
+  let $statement := $call/ancestor::*[self::ExpressionStatement or self::ReturnStatement
+                                      or self::LocalVariableDeclaration or self::LambdaExpression][1],
+      $query := $call/*[1]/self::VariableAccess/@Name
+  return exists($statement//MethodCall[@MethodName = 'setFirstResult'][not(ArgumentList/NumericLiteral/@Image = '0')])
+    or exists($method($call)//MethodCall[@MethodName = 'setFirstResult'][*[1][self::VariableAccess[@Name = $query]]])
+},
+    $setters := ('setParameter', 'setParameterList', 'setMaxResults', 'setFirstResult', 'setHint', 'setFlushMode',
+                 'setLockMode', 'setTimeout', 'setFetchSize', 'setReadOnly', 'setCacheable'),
+    $lists := function($call) {
+  let $local := $call[parent::ExpressionStatement]/*[1]/self::VariableAccess,
+      $query := $local[some $declaration in $method($local)//LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $local/@Name]
+                       satisfies exists($declaration/following-sibling::*/descendant-or-self::MethodCall[. is $call])]/@Name,
+      $reads := for $read in $method($call)//VariableAccess[@Name = $query]
+                return $read[not(parent::MethodCall[@MethodName = $setters][parent::ExpressionStatement][*[1] is $read])]
+  return ($call/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $call]][1],
+          if (every $read in $reads satisfies exists($read/parent::MethodCall[@MethodName = 'getResultList'][*[1] is $read]))
+          then $reads/parent::MethodCall
+          else $call)
 },
     $probed := function($call) {
   $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = ('1', '2')
-  and (let $list := $call/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $call]][1]
-       return exists($list) and (
-         $tested($list)
-         or (let $held := $call/ancestor::VariableDeclarator[*[2] is $list][1],
-                 $name := $held/VariableId/@Name
-             return exists($held)
-               and (every $use in $held/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]//VariableAccess[@Name = $name]
-                    satisfies $tested($use)))))
+  and (let $lists := $lists($call)
+       return exists($lists) and empty($lists[. is $call])
+         and (every $list in $lists satisfies $onlyTested($list)))
+},
+    $countedSql := function($node) {
+  let $creator := $node/parent::ArgumentList/parent::MethodCall[@MethodName = $creators],
+      $list := $creator/ancestor::MethodCall[@MethodName = 'getResultList'][*[1]/descendant-or-self::*[. is $creator]][1]
+  return exists($list) and $onlyTested($list)
+    and empty($node/descendant-or-self::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])
+    and (let $sql := $text($node)
+         return not(matches($sql, '(^|\W)offset(\W|$)', 'i'))
+           and not(matches($sql, '(^|\W)select\W.*(^|\W)select(\W|$)', 'is')))
 },
     $unorderedPage := function($call) {
   let $query := $created($call),
@@ -6095,7 +6356,8 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
       $single := $call/@MethodName = 'setMaxResults' and $call/ArgumentList/NumericLiteral/@Image = '1'
   return exists($query) and not($probed($call))
     and not($call/@MethodName = 'setFirstResult' and $call/ArgumentList/NumericLiteral/@Image = '0')
-    and (if (not($dynamic($text))) then not($ordered($text)) and not($single and $countOrConstant($text))
+    and (if (not($dynamic($text)))
+         then not($ordered($text)) and not($single and $countOrConstant($text))
          else exists($criteria)
               and not($call/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1]
                        //MethodCall[@MethodName = 'orderBy'][*[1]/descendant-or-self::VariableAccess[@Name = $argument/@Name]]))
@@ -6106,9 +6368,9 @@ let $plus := function($node) { exists($node/self::InfixExpression[@Operator = '+
       return exists($page/ancestor::MethodDeclaration[1]//MethodCall[@MethodName = 'findAll']/ArgumentList/VariableAccess[@Name = $name]))
 }
 return (
-  //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))]
+  //StringLiteral[not(parent::InfixExpression[@Operator = '+'])][$unorderedSql(string(@ConstValue))][not($countedSql(.))]
   | //InfixExpression[@Operator = '+'][not(parent::InfixExpression[@Operator = '+'])][descendant::StringLiteral]
-      [$unorderedSql($text(.))]
+      [$unorderedSql($text(.))][not($countedSql(.))]
   | //MethodCall[@MethodName = ('setMaxResults', 'setFirstResult')][$unorderedPage(.)]/ArgumentList
   | //MethodCall[@MethodName = 'of'][count(ArgumentList/*) = 2]
       [*[1][self::TypeExpression/ClassType[@SimpleName = 'PageRequest']]][$toFindAll(.)]

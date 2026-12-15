@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readJavaFindings } from '../adapters/reporting/java-reports.mts';
+import { lazyStartupFacts, readJavaFindings } from '../adapters/reporting/java-reports.mts';
 import { readProjectDuplicateFindings } from '../adapters/kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../shared/messages/exception-sentence.mts';
 import { inModule } from './paths/module-path.mts';
@@ -173,6 +173,12 @@ export function readModuleReport(
   if (isProjectRoot(projectRoot, moduleDirs)) {
     return readModule(projectRoot, { ...options, modulePath: '' });
   }
+  const merged = mergedRoots(projectRoot, moduleDirs, options.reportDirectory);
+  const sourceRoots = [...textsOf(merged['sourceRoots']), ...textsOf(merged['kotlinSourceRoots'])];
+  const startupFacts =
+    options['completeBuild'] === true
+      ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
+      : undefined;
   const moduleFindings = moduleDirs.flatMap((moduleDir) => {
     const prefix = prefixOf(projectRoot, moduleDir);
     return readModule(moduleDir, {
@@ -180,12 +186,13 @@ export function readModuleReport(
       projectWide: false,
       modulePath: prefix,
       reactorRoot: projectRoot,
+      startupFacts,
     }).findings.map((finding) => prefixedFinding(finding, prefix));
   });
   const wide: unknown = projectWideReport(projectRoot, {
     projects: moduleDirs.map((moduleDir) => moduleProject(projectRoot, moduleDir, options)),
     mergedRoot: path.join(projectRoot, options.reportDirectory),
-    manifest: mergedRoots(projectRoot, moduleDirs, options.reportDirectory),
+    manifest: merged,
     kotlin: options['preset'] === 'kotlin',
     policy: options,
   });

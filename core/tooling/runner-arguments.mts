@@ -3,6 +3,7 @@ import { fieldOf, isText, parseJson, textOf } from '../../shared/values/readers.
 import {
   parseJsonArray,
   parseJsonObject,
+  parseJsonTexts,
   type JsonObject,
 } from './runner-options/json-options.mts';
 
@@ -32,6 +33,7 @@ export type RunnerPolicy = {
   readonly kotlinFormatter: string | undefined;
   readonly buildTool: string | undefined;
   readonly analyzeGeneratedSources?: true;
+  readonly neverReturns?: string[] | undefined;
   readonly mutationOff?: true;
   readonly buildOff?: true;
   readonly kotlinDetektConfig: string | undefined;
@@ -47,6 +49,7 @@ function isTextList(value: unknown): value is string[] {
 const PROJECT_ROOT_OPTION = '--project-root';
 const CRAP_LIMIT_OPTION = '--crap-limit';
 const EXCLUDE_OPTION = '--exclude';
+const NEVER_RETURNS_OPTION = '--never-returns';
 const EXCEPTION_OPTION = '--exception';
 const FILE_LIMITS_OPTION = '--file-limits';
 const TEST_SECONDS_OPTION = '--test-seconds';
@@ -206,6 +209,7 @@ export function parseRunnerArguments(
       ...(values.get('--analyze-generated-sources') === 'true'
         ? { analyzeGeneratedSources: true }
         : {}),
+      neverReturns: parseJsonTexts(values.get(NEVER_RETURNS_OPTION), NEVER_RETURNS_OPTION),
       ...(switchedOff(values, MUTATION_OPTION) ? { mutationOff: true } : {}),
       ...(switchedOff(values, BUILD_OPTION) ? { buildOff: true } : {}),
       kotlinDetektConfig: values.get('--kotlin-detekt-config'),
@@ -276,6 +280,7 @@ const RUNNER_OPTIONS = [
   '--kotlin-formatter',
   '--build-tool',
   '--analyze-generated-sources',
+  NEVER_RETURNS_OPTION,
   MUTATION_OPTION,
   BUILD_OPTION,
   '--kotlin-detekt-config',

@@ -30,9 +30,20 @@ fn receiver_of(context: &Context, call: Node) -> Option<Type> {
     Some(Type::Class(owner.name.clone(), owner.type_parameters.iter().map(|(name, _)| Type::Variable(name.clone())).collect()))
 }
 
+/// `assertFalse(a.equals(b))`, or `assertThat(a.equals(b))` (AssertJ, Truth's `that`) chained to `isFalse()`: a test
+/// that checks on purpose that `equals` rejects a foreign type.
 fn in_assert_false(call: Node, context: &Context) -> bool {
     let Some(list) = parent(call).filter(|list| list.kind() == "argument_list") else { return false };
-    parent(list).is_some_and(|outer| outer.kind() == "method_invocation" && outer.child_by_field_name("name").is_some_and(|name| context.text(name) == "assertFalse"))
+    let Some(outer) = parent(list).filter(|outer| outer.kind() == "method_invocation") else { return false };
+    let named = |node: Node, names: &[&str]| node.child_by_field_name("name").is_some_and(|name| names.contains(&context.text(name)));
+    if named(outer, &["assertFalse"]) {
+        return true;
+    }
+    let mut chain = outer;
+    while let Some(next) = parent(chain).filter(|next| next.kind() == "method_invocation" && next.child_by_field_name("object").is_some_and(|object| object.id() == chain.id())) {
+        chain = next;
+    }
+    named(outer, &["assertThat", "that"]) && named(chain, &["isFalse"])
 }
 
 fn message(call: Node, context: &Context, receiver: &Type, argument: &Type, lhs: &Type, rhs: &Type) -> String {

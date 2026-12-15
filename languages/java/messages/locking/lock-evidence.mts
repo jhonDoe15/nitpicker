@@ -2,9 +2,9 @@ import { LOCK_ORDER_RULE, FIELD_LOCKING_RULE } from '../../catalog/rules/review-
 import { blankLiterals, offsetOf } from '../../adapters/review-rules/java-sources.mts';
 import { fieldOf, textOf } from '../../../../shared/values/readers.mts';
 import type { Fields } from '../../../../shared/values/readers.mts';
-import { javaOutline, placeAt } from '../java-members.mts';
+import { javaOutline, placeAt } from '../../source/frames/java-members.mts';
 import { factsReader, mapResults, factsAt, withEvidence, withSubject } from '../sarif-results.mts';
-import type { Member, OutlineType } from '../java-members.mts';
+import type { Member, OutlineType } from '../../source/frames/java-members.mts';
 import { fieldAt, holding, lockedWrites, typeSites } from './lock-sites.mts';
 import type { MemberSite } from './lock-sites.mts';
 

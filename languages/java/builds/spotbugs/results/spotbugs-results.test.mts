@@ -144,6 +144,8 @@ describe('spotbugsResultOf', () => {
       'warning',
       'p.E.equals(Object)',
     ],
+    ['REDOS', 'function:p.B.isA()', 2, 'warning', '([a]+)+'],
+    ['REDOS', 'function:p.B.isA()', 3, 'note', '([a]+)+'],
   ])('writes %s as SpotBugs SARIF does', (rule, symbol, priority, level, argument) => {
     const result = spotbugsResultOf({
       file: '/src/p/B.java',

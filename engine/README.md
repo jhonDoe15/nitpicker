@@ -1261,6 +1261,24 @@ The maintainers decided in #3900 to harden patterns against false positives even
 SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
 SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
 
+- `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
+  built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
+  one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each
+  construct): its Glushkov position automaton is deterministic, no follow edge is reached in two ways (which rules
+  out a repetition directly around another, such as `(a+)+`), and no sub-expression matches empty in two ways
+  (`(?:y?)?`, `(?:|)`); a counted repetition with a variable count sits on one atom outside every repeated group,
+  and a repeated group whose body can be empty, a lazy or possessive quantifier, lookaround or a
+  backreference leaves it undecided; as in `(#[0-9]+;)*` and `(?::[A-F]+)*`; the site is anchored, a
+  `matches` call or a pattern starting with `^`, so a `find()` cannot retry from every start; and
+  `regexp/no-super-linear-backtracking` (the check behind `BacktrackingRegex`) finds no trade within one attempt.
+  Anything short of that keeps FindSecBugs' verdict. `text.matches(p)`, `text` a parameter or local nothing
+  reassigns, after a check that caps `text.length()` or `text.getBytes(..).length` at 256 or less on every path
+  (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if` that returns or throws),
+  placed after `text`'s declaration, is reported at priority 3 when `shape.rs` proves the pattern linear (one the
+  other conditions still keep, such as one with a character past ASCII); without that proof a cap bounds nothing, as
+  an exponential pattern behind 64 characters still runs for seconds. A line keeps its most urgent call. The message
+  says the time grows at least polynomially with the input length and asks for a cap.
+  `tests/redos_false_positives.rs` holds the cases.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
@@ -1281,6 +1299,13 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
+  `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
+  share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
+  values that can only be cached boxes, `==` OR'ed with a value test of the same pair (behind null tests of the pair
+  at most), and the branch where one of two locals is null. `tests/errorprone_value_false_positives.rs` holds the
+  fixture; a deserialized `Boolean`, a `new Boolean` local, two large boxes and boxes reassigned through parentheses
+  are the still-reported twins.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
@@ -2416,7 +2441,7 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613).
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
 - `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).

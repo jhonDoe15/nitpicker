@@ -47,7 +47,11 @@ import {
 import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
+import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
+import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
+import type { StartupFacts } from './startup-state/startup-only.mts';
+export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -57,7 +61,14 @@ type ReportRun = {
   readonly foreignKeys: unknown;
   readonly sequenceIds: unknown;
 };
-type ModuleRun = ReportRun & { manifest: unknown; modules: readonly unknown[]; options: Options };
+type ModuleRun = ReportRun & {
+  manifest: unknown;
+  modules: readonly unknown[];
+  options: Options;
+  nullFacts: () => NullFacts;
+  /** Which code runs only at startup, read once per run from the sources of every module. */
+  startup: () => StartupFacts;
+};
 type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
 
 const SOURCE_ROOTS = 'sourceRoots';
@@ -100,14 +111,19 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
   return files instanceof Set ? files : new Set();
 }
 
-function readModuleFindings(context: ModuleContext, crapLimit: unknown): Findings {
+function readModuleFindings(
+  context: ModuleContext,
+  crapLimit: unknown,
+  nullFacts: () => NullFacts,
+  startup: () => StartupFacts,
+): Findings {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
   const skipped = skippedSet(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources);
+    return withoutSourceBackedSpotbugs(log, sources, nullFacts);
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {
@@ -136,7 +152,8 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
     }),
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
-  return withoutBoundFields(listOf(callUntyped(withEffectsFindings, context, findings)), sources);
+  const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+  return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
 }
 
 function reportingOf(options: Options, module: unknown, preset: string): Options {
@@ -162,7 +179,7 @@ function reportingOf(options: Options, module: unknown, preset: string): Options
 }
 
 function moduleContextFindings(projectRoot: string, module: unknown, all: ModuleRun): Findings {
-  const { manifest, modules, options, ...run } = all;
+  const { manifest, modules, options, startup, ...run } = all;
   const preset = textOf(options['preset'] ?? 'java');
   const moduleManifest = fieldOf(module, MANIFEST);
   const context: ModuleContext = {
@@ -183,7 +200,7 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
-  const findings = readModuleFindings(context, options['crapLimit']);
+  const findings = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
   return listOf(withoutMainMethodFindings(findings, sourceTextReader(projectRoot)));
 }
 
@@ -226,7 +243,14 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
     requireKotlinManifest(manifest);
   }
-  const run = { manifest, modules, options, ...reportRun(projectRoot) };
+  const nullFacts = lazyNullFacts(
+    { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
+    textsOf(options['neverReturns']),
+  );
+  const startup = moduleStartupFacts(projectRoot, options, [
+    ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
+  ]);
+  const run = { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
   const moduleFindings = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .flatMap((module) =>
