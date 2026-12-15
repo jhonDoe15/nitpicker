@@ -540,7 +540,8 @@ and each entity without a superclass, so the `@Version` field belongs next to th
 is dropped when a superclass found in the project's sources declares `@Version`; a superclass from
 a library counts as having none. An entity mapped to a database system schema (`@Table(schema = ...)` of
 `mysql`, `information_schema`, `performance_schema`, `sys` or `pg_catalog`) is not reported, since the
-application only reads it.
+application only reads it. A `JpaLazyFetching` finding on the inverse side of a `@OneToOne` (`mappedBy`)
+says that `LAZY` there needs bytecode enhancement and names the fixes that work without it.
 `AbstractClassWithoutAbstractMethod` skips `@MappedSuperclass`
 classes, which are abstract to stop instantiation. The JPA and Spring rules match each `jakarta.*` type and its `javax.*` twin, so Spring Boot 2
 code gets them too. `SpringDataDerivedQuery` leaves redeclared CRUD methods alone (`findById`, `findAll`, `save`,
