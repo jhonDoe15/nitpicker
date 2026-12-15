@@ -72,3 +72,13 @@ fn a_held_context_without_bean_lookups_is_not_a_service_locator() {
 fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
+
+/// A limit whose result is only tested for emptiness or size (also when `setMaxResults` is its own statement), a
+/// `setMaxResults(2)` whose `size()` is compared with 1, a single row filtered on the id of the selected entity with no
+/// join or `or`, and an SQL `limit` whose rows are only counted are not reported; the first row of a filter that is not
+/// unique, a key lookup through a join or an `or`, a size check that is not about a second row and offset paging
+/// still are.
+#[test]
+fn existence_checks_key_lookups_and_counts_need_no_order() {
+    assert_eq!(lines_of("UnorderedQuery", "queries"), [50, 56, 62, 70, 70, 75, 80, 86, 92]);
+}

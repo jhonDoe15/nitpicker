@@ -1,0 +1,104 @@
+package p;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
+import java.util.List;
+
+public class Lookups {
+    private final EntityManager em;
+
+    Lookups(EntityManager em) {
+        this.em = em;
+    }
+
+    boolean exists(long owner, String code) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Long> criteria = cb.createQuery(Long.class);
+        Root<Shelf> root = criteria.from(Shelf.class);
+        criteria.where(cb.equal(root.get("code"), code));
+        TypedQuery<Long> query = em.createQuery(criteria);
+        query.setMaxResults(1);
+        List<Long> found = query.getResultList();
+        return !found.isEmpty();
+    }
+
+    Shelf byKey(long owner, long id) {
+        List<Shelf> rows = em.createQuery("select s from Shelf s where s.owner.id = :owner and s.id = :id", Shelf.class)
+                .setParameter("owner", owner).setParameter("id", id).setMaxResults(1).getResultList();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    Shelf single(long owner, String label) {
+        List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner and s.label = :label", Shelf.class)
+                .setParameter("owner", owner).setParameter("label", label).setMaxResults(2).getResultList();
+        if (two.size() > 1) {
+            throw new IllegalStateException("ambiguous");
+        }
+        return two.isEmpty() ? null : two.get(0);
+    }
+
+    int countUpTo(long owner, int limit) {
+        return em.createNativeQuery("select id from shelf where owner_id = :owner limit :limit for update")
+                .setParameter("owner", owner).setParameter("limit", limit).getResultList().size();
+    }
+
+    Shelf firstOfOwner(long owner) {
+        List<Shelf> rows = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    Shelf firstOfJoinedKey(long owner) {
+        List<Shelf> rows = em.createQuery("select s from Shelf s join s.owner o where o.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    Shelf firstOfTwo(long owner) {
+        List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(2).getResultList();
+        return two.isEmpty() ? null : two.get(0);
+    }
+
+    List<Shelf> page(int offset, int size) {
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<Shelf> criteria = cb.createQuery(Shelf.class);
+        criteria.from(Shelf.class);
+        return em.createQuery(criteria).setFirstResult(offset).setMaxResults(size).getResultList();
+    }
+
+    boolean pageIsEmpty(long id, int offset) {
+        return em.createQuery("select s from Shelf s where s.id = :id", Shelf.class)
+                .setParameter("id", id).setFirstResult(offset).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    Item itemOfShelf(long id) {
+        List<Item> rows = em.createQuery("select i from Shelf s join s.items i where s.id = :id", Item.class)
+                .setParameter("id", id).setMaxResults(1).getResultList();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    Shelf keyOrLabel(long id, String label) {
+        List<Shelf> rows = em.createQuery("select s from Shelf s where s.id = :id or s.label = :label", Shelf.class)
+                .setParameter("id", id).setParameter("label", label).setMaxResults(1).getResultList();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    Shelf firstOfTwoLoosely(long owner) {
+        List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(2).getResultList();
+        if (two.size() > 5) {
+            throw new IllegalStateException("never");
+        }
+        return two.isEmpty() ? null : two.get(0);
+    }
+
+    static class Item {
+    }
+
+    static class Shelf {
+    }
+}
