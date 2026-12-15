@@ -36,6 +36,7 @@ class Clients extends Controller {
     Frame(byte[] bytes) {}
     Frame(File file) {}
     Frame(byte[] bytes, File file) {}
+    Frame(byte[] bytes, int offset, int length) {}
     Object read() { return null; }
     @Override public void close() {}
   }
@@ -84,8 +85,9 @@ class Clients extends Controller {
 
   Object memory(byte[] bytes, File file) throws IOException, ClassNotFoundException {
     Object first = new Frame(bytes).read();
+    Object slice = new Frame(bytes, 0, bytes.length).read();
     Object second = new ObjectInputStream(new ByteArrayInputStream(bytes)).readObject();
-    return first.toString() + second + new Frame(file).read() + new Frame(bytes, file).read();
+    return first.toString() + slice + second + new Frame(file).read() + new Frame(bytes, file).read();
   }
 
   int freePort() throws IOException {

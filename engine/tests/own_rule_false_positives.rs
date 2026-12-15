@@ -74,12 +74,12 @@ fn every_method_level_request_mapping_is_reported() {
 }
 
 /// A client passed to a constructor whose object is returned or stored in a field, a connection from a borrowed
-/// factory, a stream handed to a closing sink and a closeable built only from a byte array are not reported (#4083).
-/// A factory call that is not a constructor, a constructor kept in a local (also one shadowing a field) or used
+/// factory, a stream handed to a closing sink and a closeable built from a byte array (with an int offset and length)
+/// are not reported (#4083). A factory call that is not a constructor, a constructor kept in a local (also one shadowing a field) or used
 /// inline, a stream a kept constructor reads and drops (`Manifest`), a sink name the class redeclares, a stream passed
 /// to a plain helper, a closeable built from a byte array and a file, and sockets built from a port still are.
 #[test]
 fn inline_resources_handed_off_bound_or_in_memory_are_not_reported() {
-    let expected = [49, 57, 62, 62, 63, 64, 64, 69, 69, 71, 82, 88, 88, 92, 96];
+    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 83, 90, 90, 94, 98];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
