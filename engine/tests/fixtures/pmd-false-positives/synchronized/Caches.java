@@ -38,7 +38,8 @@ public class Caches {
     }
 
     boolean claim(String name) {
-        synchronized (pending) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (pending) { // R
             if (pending.contains(name)) {
                 return false;
             }
@@ -48,35 +49,41 @@ public class Caches {
     }
 
     void release(String name) {
-        synchronized (pending) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (pending) { // R
             pending.remove(name);
         }
     }
 
     void hit() {
-        synchronized (lock) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (lock) { // R
             lockedHits++;
         }
     }
 
     void onOwnClass() {
-        synchronized (Caches.class) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (Caches.class) { // R
             classHits++;
         }
     }
 
     void onThis() {
-        synchronized (this) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (this) { // R
             thisHits++;
         }
     }
 
-    synchronized int thisHits() {
+    // safe; needs engine lock facts to suppress
+    synchronized int thisHits() { // R
         return thisHits;
     }
 
     void countOnce(String key) {
-        synchronized (counters) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (counters) { // R
             if (!counters.containsKey(key)) {
                 counters.put(key, 1);
             }
@@ -201,7 +208,8 @@ public class Caches {
     }
 
     void viaSparrow() {
-        synchronized (lock) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (lock) { // R
             addSparrow();
         }
     }
@@ -217,7 +225,8 @@ public class Caches {
     }
 
     void underRoof() {
-        synchronized (lock) { // P
+        // safe; needs engine lock facts to suppress
+        synchronized (lock) { // R
             if (spareCount < ROOF) {
                 spareCount++;
             }

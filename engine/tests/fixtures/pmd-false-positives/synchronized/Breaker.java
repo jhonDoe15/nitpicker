@@ -32,18 +32,21 @@ public class Breaker extends Base {
         this.loader = loader;
     }
 
-    synchronized boolean isOpen() { // P
+    // safe; needs engine lock facts to suppress
+    synchronized boolean isOpen() { // R
         return System.currentTimeMillis() < openUntil;
     }
 
-    synchronized void recordFailure() { // P
+    // safe; needs engine lock facts to suppress
+    synchronized void recordFailure() { // R
         if (++failures >= max) {
             openUntil = System.currentTimeMillis() + 1000;
             history.add(openUntil);
         }
     }
 
-    synchronized void count(String key) { // P
+    // safe; needs engine lock facts to suppress
+    synchronized void count(String key) { // R
         counts.put(key, counts.getOrDefault(key, 0) + 1);
         bump();
     }
@@ -134,7 +137,8 @@ public class Breaker extends Base {
         return rungs;
     }
 
-    synchronized void addMarble() { // P
+    // safe; needs engine lock facts to suppress
+    synchronized void addMarble() { // R
         nextMarble();
     }
 
@@ -142,7 +146,8 @@ public class Breaker extends Base {
         marbles++;
     }
 
-    synchronized int marbles() { // P
+    // safe; needs engine lock facts to suppress
+    synchronized int marbles() { // R
         return marbles;
     }
 

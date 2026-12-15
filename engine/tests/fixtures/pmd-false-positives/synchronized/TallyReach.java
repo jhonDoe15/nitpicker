@@ -1,4 +1,5 @@
 public class TallyReach {
+
     private static int total;
     private int count;
 
@@ -23,5 +24,17 @@ public class TallyReach {
         synchronized (this) { // R
             total++;
         }
+    }
+
+    private void zeroCount() {
+        count = 0;
+    }
+
+    synchronized void wipeMine() { // R
+        zeroCount();
+    }
+
+    void wipeOther(TallyReach other) {
+        other.zeroCount();
     }
 }

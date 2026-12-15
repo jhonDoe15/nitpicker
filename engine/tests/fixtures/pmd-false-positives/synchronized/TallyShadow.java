@@ -1,4 +1,5 @@
 public class TallyShadow {
+
     private final Object lock = new Object();
     private int count;
 
@@ -11,6 +12,12 @@ public class TallyShadow {
     void sneaky(Object lock) {
         synchronized (lock) { // R
             count = 0;
+        }
+    }
+
+    void addViaThis() {
+        synchronized (this.lock) { // R
+            count++;
         }
     }
 }

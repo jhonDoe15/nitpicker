@@ -52,13 +52,13 @@ describe("the shipped PMD ruleset under a project's ruleset", () => {
   it("runs a rule the project sets once, with the project's priority", () => {
     const layers = layer([
       '  <rule ref="category/java/multithreading.xml"/>',
-      '  <rule ref="category/java/multithreading.xml/DoubleCheckedLocking">',
+      '  <rule ref="category/java/multithreading.xml/AvoidSynchronizedStatement">',
       '    <priority>1</priority>',
       '  </rule>',
     ]);
 
-    expect(layers.replaced).toEqual(['DoubleCheckedLocking']);
-    expect(excludes(layers.nitpicker)).toEqual(['DoubleCheckedLocking']);
+    expect(layers.replaced).toEqual(['AvoidSynchronizedStatement']);
+    expect(excludes(layers.nitpicker)).toEqual(['AvoidSynchronizedStatement']);
     expect(layers.project).toBe(
       [
         `${HEADER}${PROJECT_OPEN}`,
@@ -66,7 +66,7 @@ describe("the shipped PMD ruleset under a project's ruleset", () => {
         '  <rule ref="category/java/multithreading.xml/AvoidUsingVolatile"/>',
         '  <rule ref="category/java/multithreading.xml/DoNotUseThreads"/>',
         '  <rule ref="category/java/multithreading.xml/UseConcurrentHashMap"/>',
-        '  <rule ref="category/java/multithreading.xml/DoubleCheckedLocking">',
+        '  <rule ref="category/java/multithreading.xml/AvoidSynchronizedStatement">',
         '    <priority>1</priority>',
         '  </rule>',
         '</ruleset>',
