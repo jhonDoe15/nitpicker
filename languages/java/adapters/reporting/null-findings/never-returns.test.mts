@@ -360,19 +360,19 @@ describe('NP_NULL_PARAM_DEREF after a branch that never returns', () => {
   const source = `package demo;
 import play.mvc.Controller;
 class Ctl extends Controller {
-    static void register(String ip) {
-        Long machine = lookup(ip);
-        if (machine == null) {
-            renderJSON("no machine");
+    static void store(String code) {
+        Long shelf = shelfFor(code);
+        if (shelf == null) {
+            renderJSON("no shelf");
         }
-        create(ip, machine);
+        place(code, shelf);
     }
-    static void audit(String ip) {
-        Long machine = lookup(ip);
-        if (machine == null) {
-            log("no machine");
+    static void count(String code) {
+        Long shelf = shelfFor(code);
+        if (shelf == null) {
+            log("no shelf");
         }
-        create(ip, machine);
+        place(code, shelf);
     }
 }
 `;
@@ -387,7 +387,7 @@ class Ctl extends Controller {
     const root = temporaryRoot('never-returns-');
     writeFiles(root, { [FILE]: source });
     return withoutNeverReturningNulls(
-      lines.flatMap((line) => RULES.map((rule) => finding(line, rule, 'machine'))),
+      lines.flatMap((line) => RULES.map((rule) => finding(line, rule, 'shelf'))),
       { projectRoot: root, sourceRoots: ['src/main/java'] },
     ).map(lineOf);
   }

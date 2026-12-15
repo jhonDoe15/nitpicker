@@ -43,19 +43,24 @@ carry is not reported. One module, `adapters/reporting/null-findings/ending-call
 
 - **Project methods:** a method of the main sources with no `return` whose last statement is a `throw` or another
   never-returning call, followed through any number of helpers. An unqualified call resolves in its class, the
-  project superclasses of that class and the enclosing classes, the way Java resolves it; a call qualified by a class
-  name (`Checks.reject(...)`, `Outer.Checks.reject(...)`) uses that class. Every overload of the name in the class
-  that declares it must never return. A local variable that holds a lambda (`Consumer<String> fail = m -> ...;`
-  then `fail.accept("...")`) counts when the lambda's body ends that way.
+  project superclasses of that class and the enclosing classes; `super.name()` starts at the superclass; a call
+  qualified by a class name (`Checks.reject(...)`, `Outer.Checks.reject(...)`) uses that class. Class names resolve
+  as javac does: enclosing classes, single-type imports, the package, then wildcard imports. A name that two
+  wildcard imports or two source files offer stays unresolved, and the finding is kept. Every overload of the name
+  in the class that declares it must never return, and when the method can be overridden (not `static`,
+  `private` or `final`, in a class that is not `final`) every override in a project subclass must never return
+  either. A local variable that holds a lambda (`Consumer<String> fail = m -> ...;` then `fail.accept("...")`)
+  counts when it is assigned once and the lambda's body has no `return` and ends that way.
 - **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderBinary`, `renderTemplate`, `notFound`, `forbidden`,
   `badRequest`, `unauthorized`, `ok`, `redirect`, `error`, `todo` and other `play.mvc.Controller` methods that end
-  the request by throwing its result, called from a class that extends `play.mvc.Controller` directly or through
-  project superclasses. They do not count when one of those classes uses Play 2's `play.mvc.Result` or `Results`,
-  where the same names return a value.
-- **`java.neverReturns`:** your own entries, as `"<binary class name>.<method name>"`, for methods outside the
-  sources, such as a framework's: `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call counts
-  unqualified from a class that extends that class or qualified by its name. The entries add to the Play list.
+  the request by throwing its result, called from a `static void` method (how Play 1 actions and helpers are
+  written) of a class that extends `play.mvc.Controller` directly or through project superclasses. They do not
+  count when one of those classes uses Play 2's `play.mvc.Result` or `Results`, or `Result` as a return type
+  (also inside `CompletionStage<Result>`), where the same names return a value.
+- **`java.neverReturns`:** your own entries, as `"<binary class name>.<method name>"` (a nested class written with
+  `$` or a dot), such as a framework's: `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call
+  counts unqualified from a class that extends that class or qualified by its name. An entry wins over what the body
+  of a project method shows. The entries add to the Play list.
 
 Not covered: a call on a value (`responses.fail()`), since its type is not known here; a branch that throws only on
-some paths (`if (strict) { renderJSON(...); }`); a method with any `return`; and a subclass that overrides a
-never-returning instance method with one that returns.
+some paths (`if (strict) { renderJSON(...); }`); and a method with any `return`.
