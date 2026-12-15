@@ -229,10 +229,12 @@ reported. Coroutine retry helpers are covered only when they loop with a `catch`
 
 `WaitOnAsyncTwin` reports only a wait written on the call itself (`dao.findAsync(id).get()`); a future first stored in a
 variable and waited on later is the overlap pattern and is not reported. Nor is a wait inside the blocking twin itself
-(`String find(id) { return findAsync(id).get(); }`), or on a `static`, `private` or `final` project method (or one
-of a `final` class) that fans out: it starts a future-returning call per element of a loop or stream, itself or two
-such calls down, and joins them, which no blocking twin does in parallel. A fan-out a subclass may override is still
-reported. Outside the JVM presets: TypeScript has no blocking wait, so the second shape does not exist there, and its
+on its own async method (`String find(id) { return findAsync(id).get(); }`, on `this` or `super`; a wait on another
+instance's `findAsync` is reported), or on a `static`, `private` or `final` project method (or one of a `final` class)
+that fans out: what it returns comes from `allOf`, `anyOf`, `allAsList` or a similar join over a stream it maps to
+futures, which no blocking twin does in parallel. A fan-out a subclass may override, futures collected in a loop,
+async calls started on the side, and a retry loop are still reported. Outside the JVM presets: TypeScript has no
+blocking wait, so the second shape does not exist there, and its
 `Promise.resolve(readFileSync(...))` form is covered by the sync-API list of the async-handler rule; in Python,
 blocking calls in `async def` are covered by Ruff `ASYNC`, and the `submit(...).result()` analogue of the second shape
 has no rule.

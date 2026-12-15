@@ -66,16 +66,19 @@ fn a_literal_that_rules_out_the_query_branch_is_followed() {
     assert!(reported("IoCallInLoop", "Audit.defaultedEach"), "{:?}", rows());
 }
 
-/// Waiting on an async method from its own blocking twin, or on one that no subclass can replace and that fans out
-/// to several calls and joins them, is not reported; waiting on a single async call whose type has a blocking twin,
-/// or on a fan-out a subclass may replace from outside its twin, still is.
+/// Waiting on its own async method from the blocking twin, or on one that no subclass can replace and that returns
+/// a join of futures it maps a stream to, is not reported. Still reported: a single async call whose type has a
+/// blocking twin, a fan-out a subclass may replace, a twin waiting on another instance's async call, and an async
+/// method that only starts calls per element on the side or retries in a loop.
 #[test]
 fn a_wait_on_a_fan_out_or_from_the_twin_itself_is_not_reported() {
     assert!(!reported("WaitOnAsyncTwin", "Vault.secret"), "{:?}", rows());
     assert!(!reported("WaitOnAsyncTwin", "Vault.secretElsewhere"), "{:?}", rows());
     assert!(reported("WaitOnAsyncTwin", "Vault.part"), "{:?}", rows());
     assert!(!reported("WaitOnAsyncTwin", "Vault.Open.secret"), "{:?}", rows());
-    assert!(reported("WaitOnAsyncTwin", "Vault.Teller.secret"), "{:?}", rows());
+    for method in ["Vault.Teller.secret", "Vault.Teller.notice", "Vault.Teller.retried", "Vault.Relay.part"] {
+        assert!(reported("WaitOnAsyncTwin", method), "{method}: {:?}", rows());
+    }
 }
 
 /// A loop over a `static final` list or array set to literal elements, itself or as a stream, runs a number of

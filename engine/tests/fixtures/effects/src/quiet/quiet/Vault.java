@@ -27,6 +27,28 @@ public final class Vault {
         return secretAsync(id).join();
     }
 
+    public CompletableFuture<String> noticeAsync(String id) {
+        keepers.forEach(keeper -> keeper.partAsync(id));
+        return keepers.get(0).partAsync(id);
+    }
+
+    public String notice(String id) {
+        return keepers.get(0).part(id);
+    }
+
+    public CompletableFuture<String> retriedAsync(String id) {
+        CompletableFuture<String> first = keepers.get(0).partAsync(id);
+        for (int round = 1; round < keepers.size(); round++) {
+            Keeper next = keepers.get(round);
+            first = first.exceptionallyCompose(failure -> next.partAsync(id));
+        }
+        return first;
+    }
+
+    public String retried(String id) {
+        return keepers.get(0).part(id);
+    }
+
     public String part(Keeper keeper, String id) {
         return keeper.partAsync(id).join();
     }
@@ -66,6 +88,33 @@ public final class Vault {
     public static class Teller {
         public String secret(Open open, String id) {
             return open.secretAsync(id).join();
+        }
+
+        public String notice(Vault vault, String id) {
+            return vault.noticeAsync(id).join();
+        }
+
+        public String retried(Vault vault, String id) {
+            return vault.retriedAsync(id).join();
+        }
+    }
+
+    /** A keeper that passes calls on to another: its blocking twin waits on the other keeper's async call. */
+    public static final class Relay implements Keeper {
+        private final Keeper next;
+
+        public Relay(Keeper next) {
+            this.next = next;
+        }
+
+        @Override
+        public String part(String id) {
+            return next.partAsync(id).join();
+        }
+
+        @Override
+        public CompletableFuture<String> partAsync(String id) {
+            return next.partAsync(id);
         }
     }
 }

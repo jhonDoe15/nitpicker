@@ -1,11 +1,13 @@
 //! `futures/AsyncBlocking.java`: `AsyncMethodDoesBlockingWork`, a method that returns a future but does its
 //! database or remote work before it returns, wrapping the result in a completed future; and `WaitOnAsyncTwin`, a
 //! wait on the future of an `...Async` method whose blocking twin the type also has. The wait is left alone where
-//! the waiting method is that twin, and where the async method fans out: it starts one async call per element of
-//! something (itself or in a method it calls) and joins them, which no blocking twin does in parallel. The fan-out
-//! is read from the body, so it counts only for methods no class can override (`Program::sealed`).
+//! the waiting method is that twin, waiting on its own (`this` or `super`) async method, and where the async method
+//! fans out: what it returns comes from a join (`allOf`, `allAsList` and the like) over a stream it maps to futures,
+//! which no blocking twin does in parallel. The fan-out is read from the body, so it counts only for methods no
+//! class can override (`Program::sealed`); a list of futures filled in a loop is not followed.
 use crate::java::bytecode::annotations::Annotation;
-use crate::java::bytecode::code::opcodes::{ARETURN, CHECKCAST};
+use crate::java::bytecode::class::ACC_STATIC;
+use crate::java::bytecode::code::opcodes::{ARETURN, CHECKCAST, INVOKESPECIAL};
 use crate::java::bytecode::descriptor::{self, object_name};
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::annotations::{Annotated, find};
@@ -13,7 +15,6 @@ use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
-use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
 use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
 use crate::java::effects::report::Report;
@@ -31,6 +32,9 @@ const COMPLETED_CALLS: &[(&str, &[&str])] = &[
     ("kotlinx/coroutines/CompletableDeferredKt", &["CompletableDeferred"]),
 ];
 const WAITS: &[&str] = &["get", "join"];
+/// The calls that join several futures into one, and the stream steps that make one future per element.
+const JOINS: &[&str] = &["allOf", "anyOf", "allAsList", "successfulAsList", "whenAllComplete", "whenAllSucceed"];
+const MAPS: &[&str] = &["map", "flatMap", "mapToObj"];
 const STATIC_WAITS: &[(&str, &[&str])] = &[
     ("com/google/common/util/concurrent/Futures", &["getUnchecked", "getDone"]),
     ("com/google/common/util/concurrent/Uninterruptibles", &["getUninterruptibly"]),
@@ -176,9 +180,10 @@ impl AsyncBlocking<'_> {
             } else {
                 flow.receiver(index)
             };
-            let Some(call) = direct(flow, waited).filter(|call| call.name.ends_with("Async")) else { continue };
+            let Some(at) = direct_at(flow, waited) else { continue };
+            let Some(call) = flow.call(at).filter(|call| call.name.ends_with("Async")) else { continue };
             let Some(sync) = self.synchronous(call) else { continue };
-            if self.own_twin(flow, call) || self.fans_out(call, 0) {
+            if self.own_twin(flow, at, call) || self.fans_out(call) {
                 continue;
             }
             let simple = &call.owner[call.owner.rfind('/').map_or(0, |slash| slash + 1)..];
@@ -189,26 +194,38 @@ impl AsyncBlocking<'_> {
     }
 
     /// Whether the waiting method is the blocking twin of the async one: same name less `Async`, same parameters,
-    /// on the async method's type.
-    fn own_twin(&self, flow: &MethodFlow, call: &Member) -> bool {
+    /// on the async method's type, called on `this` or through `super`. A call on another instance has that
+    /// instance's twin to call.
+    fn own_twin(&self, flow: &MethodFlow, at: usize, call: &Member) -> bool {
         let (method, base) = (flow.def(), call.name.strip_suffix("Async").unwrap_or(&call.name));
+        let receiver = Origins::new(flow).identity(flow.receiver(at));
+        let instance = method.access & ACC_STATIC == 0;
+        let this = instance && receiver.terminals.is_empty() && receiver.parameters.items() == [0];
         *method.name == *base
+            && (flow.is(at, INVOKESPECIAL) || this)
             && descriptor::parameters(&method.desc) == descriptor::parameters(&call.desc)
             && self.program.index.is_subtype(flow.owner_name(), &call.owner)
     }
 
-    /// Whether the body of the called method, or of a method it calls (two calls deep), starts a call that returns
-    /// a future once per element of a loop or a stream; each of those methods must be one no class overrides.
-    fn fans_out(&self, call: &Member, depth: usize) -> bool {
+    /// Whether the called method, which no class can override, returns what a join of futures gives, and the join
+    /// takes a stream mapped to futures: `allOf(ids.stream().map(this::fetchPartAsync).toArray(...))`.
+    fn fans_out(&self, call: &Member) -> bool {
         let declared = self.program.declaration(&call.owner, &call.name, &call.desc);
         let sealed = self.program.sealed(&call.owner, &call.name, &call.desc);
-        let Some((declaring, method)) = declared.filter(|_| sealed) else {
-            return false;
-        };
+        let Some((declaring, method)) = declared.filter(|_| sealed) else { return false };
         let Some(body) = self.program.body(&declaring, method) else { return false };
-        let mut seen = FanOut { program: self.program, found: false, callees: Vec::new() };
-        Walker::new(self.program, true).walk(&body, Ctx::NONE, &mut seen);
-        seen.found || (depth < 2 && seen.callees.iter().any(|callee| self.fans_out(callee, depth + 1)))
+        let origins = Origins::new(&body);
+        let mapped = |at: usize| {
+            let step = body.call(at);
+            step.is_some_and(|step| step.owner.starts_with("java/util/stream/") && MAPS.contains(&&*step.name))
+        };
+        let joined = |at: usize| {
+            body.call(at).is_some_and(|join| JOINS.contains(&&*join.name))
+                && body.operands(at).iter().any(|operand| origins.depends_on(Some(operand), mapped))
+        };
+        let returned =
+            |at: usize| body.operands(at).first().is_some_and(|value| origins.depends_on(Some(value), joined));
+        (0..body.len()).any(|at| body.is(at, ARETURN) && returned(at))
     }
 
     fn waits(&self, call: &Member) -> bool {
@@ -239,33 +256,18 @@ impl AsyncBlocking<'_> {
     }
 }
 
-/// What `fans_out` sees of a method body: a call returning a future per element, and the calls to go into.
-struct FanOut<'a> {
-    program: &'a Program,
-    found: bool,
-    callees: Vec<Arc<Member>>,
-}
-
-impl Visitor for FanOut<'_> {
-    fn visit(&mut self, _flow: &Rc<MethodFlow>, _index: usize, call: &Arc<Member>, ctx: Ctx) {
-        let future = object_name(descriptor::returns(&call.desc))
-            .is_some_and(|kind| self.program.index.is_subtype_of_any(kind, FUTURES));
-        self.found |= ctx.element && future;
-        self.callees.push(call.clone());
-    }
-
-    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
-        self.visit(flow, index, target, ctx);
-    }
-}
-
 /// The call that gives a value directly, through casts; `None` when the value has another producer or several.
 fn direct<'f>(flow: &'f MethodFlow, value: Option<Sources<'_>>) -> Option<&'f Arc<Member>> {
+    flow.call(direct_at(flow, value)?)
+}
+
+/// The node that gives a value directly, through casts.
+fn direct_at(flow: &MethodFlow, value: Option<Sources<'_>>) -> Option<usize> {
     let [insn] = value? else { return None };
     let at = *insn as usize;
     if flow.is(at, CHECKCAST) {
         let operand = if flow.reached(at) { flow.operands(at).first().copied() } else { None };
-        return direct(flow, operand);
+        return direct_at(flow, operand);
     }
-    flow.call(at)
+    Some(at)
 }
