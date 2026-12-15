@@ -21,6 +21,7 @@ mod naming;
 mod pmd_sample;
 mod statements;
 pub(crate) mod pmd;
+mod thread_local_setters;
 mod thread_locals;
 mod typed_rules;
 pub(crate) mod types;
