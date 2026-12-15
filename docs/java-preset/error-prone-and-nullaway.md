@@ -899,6 +899,32 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
+  (AssertJ, or Truth's `that`) chained to `isFalse()` is not reported: the test checks on purpose that `equals`
+  rejects a foreign type. The same call asserted true or used anywhere else stays reported.
+- `ReferenceEquality` (#4082): not reported on the two boxes `BoxedPrimitiveEquality` below leaves alone, nor
+  when `this` meets each element of a scan (`p != this` on the parameter
+  of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
+  reassign), when `==` is OR'ed (`!=` AND'ed) with a value test of the same pair (`a.equals(b)`,
+  `Objects.equals(a, b)`, `a.compareTo(b) == 0`, also behind null tests of the pair such as `a != null &&`), or in
+  the branch an `if` or `?:` takes when `a == null || b == null` for two locals that branch does not reassign. `this`
+  against a parameter, field or call, a value test behind any other condition (`a == b || (loose && a.equals(b))`),
+  an ordering next to `==` (`a.compareTo(b) < 0 || a == b`), the branch of `a != null || b != null`, strings and
+  other types that declare `equals` compared alone, and fields in the null branch, stay reported.
+- `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported when the other
+  side can only be one of those two instances: one of them written out, `Boolean.valueOf(...)`, an autoboxed
+  `boolean`, or a local never reassigned that starts as one of those. Nor is `==` between two values that can only be
+  cached boxes: a constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned (also not as
+  `(x)++` or `(x) = v`) that starts as one (in an old-style `switch`, never assigned in any case group), or the parameter of the one lambda of `filter`,
+  `anyMatch`, `allMatch`, `noneMatch`, `forEach`, `peek`, `takeWhile` or `dropWhile` called on `Stream.of`,
+  `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch of `ReferenceEquality`
+  above are not reported either. A `Boolean` parameter, field, call result, cast or deserialized value against
+  `Boolean.TRUE`, `new Boolean(...)` directly or through a local, two `Boolean` variables, boxed ids read from
+  objects, constants outside the cache, `reduce` accumulators, an ordering next to `==`, the branch of
+  `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
+  holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
+  `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
+  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
