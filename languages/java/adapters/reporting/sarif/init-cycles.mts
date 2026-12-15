@@ -47,14 +47,14 @@ type Member = { readonly member: SarifResult; readonly key: string };
  * reported twice, by file and by the whole result, so the choice never depends on report order.
  */
 function before(next: Member, least: Member): boolean {
-  const order = (member: Member): readonly string[] => [
-    member.key,
-    member.member.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? '\uffff',
-    JSON.stringify(member.member),
-  ];
-  const [first, second] = [order(next), order(least)];
-  const at = first.findIndex((part, index) => part !== second[index]);
-  return at >= 0 && (first[at] ?? '') < (second[at] ?? '');
+  // NUL sorts below every other character, so the joined strings compare part by part.
+  const order = (member: Member): string =>
+    [
+      member.key,
+      member.member.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? '\uffff',
+      JSON.stringify(member.member),
+    ].join('\u0000');
+  return order(next) < order(least);
 }
 
 function grouped(results: readonly SarifResult[]): SarifResult[] {
