@@ -85,7 +85,7 @@
   "jest/valid-expect",
   7,
   13,
-  "Expect has an unknown modifier",
+  "Matchers must be called to assert",
   7,
   17
  ],
