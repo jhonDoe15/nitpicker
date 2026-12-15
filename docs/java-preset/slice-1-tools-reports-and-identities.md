@@ -238,19 +238,32 @@ Each is a known difference from PMD, kept on purpose ([#3900](https://github.com
 
 **Shared-state findings on startup-only state.** SpotBugs' `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`
 and PMD's `AtomicGetThenSet` are not reported on a line that runs only inside a start hook, and
-`MutableStaticCollection` is not reported on a private static collection that only startup code
-changes (`adapters/reporting/startup-state/`). A start hook is one of two shapes. The first is a
-`@PostConstruct` method with no other annotation, in a class that extends and implements nothing
-and whose only annotations are Spring stereotypes (`@Component`, `@Service`, `@Repository`,
-`@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
-`@RestControllerAdvice`, `@SpringBootApplication`) plus `@SuppressWarnings` or `@Deprecated`.
-The second is the job method of a Play job whose only annotation is an `@OnApplicationStart` that
-is not asynchronous. In both, no main source of any module, Kotlin and other languages included,
-calls the method by name or by method reference, constructs or extends the class, and the class
-never uses `this` as a value. Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play
-plugin methods and any overriding method are not start hooks. A static initializer counts only for
-the fields of its own class. Code in a lambda, an anonymous or local class, a constructor, and any
-other method may run again on a request thread, so it stays reported. So does a collection that is
-declared with other variables, built as an access-ordered `LinkedHashMap` or a `WeakHashMap`, or
-used outside startup code for anything but a read-only call (`get`, `contains`, `size`, `stream`
-and the like), or whose element from such a read is then called or passed on.
+`MutableStaticCollection` is not reported on a private static collection that is filled at startup
+(`adapters/reporting/startup-state/`). A start hook is a `@PostConstruct` method with no other
+annotation, in a class that extends and implements nothing and whose only annotations are Spring
+stereotypes (`@Component`, `@Service`, `@Repository`, `@Controller`, `@Configuration`,
+`@RestController`, `@ControllerAdvice`, `@RestControllerAdvice`, `@SpringBootApplication`) plus
+`@SuppressWarnings` or `@Deprecated`. No main source of any module of the run, Kotlin and other
+languages included, may call the method by name or by method reference or construct or extend the
+class, and the class never uses `this` as a value. In a multi-module build every module's source
+roots are read; a module read without them keeps every finding. A hook whose body holds a lambda, a
+method reference, an anonymous or local class, or a `.start(`, `submit(`, `execute(` or
+`schedule…(` call is not a start hook. That guard is best effort: a thread started inside a method
+the hook calls is not seen. Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play jobs
+and plugins and any overriding method are not start hooks. A static initializer counts only for the
+fields of its own class. Code in a lambda, an anonymous or local class, a constructor, and any other
+method may run again on a request thread, so it stays reported.
+
+A collection is filled at startup only when all of these hold. It is declared alone, and its
+initializer is literally `new` of a JDK `ArrayDeque`, `ArrayList`, `EnumMap`, `HashMap`, `HashSet`,
+`LinkedHashMap`, `LinkedHashSet`, `LinkedList`, `TreeMap` or `TreeSet` with no argument or one (a
+capacity or a collection to copy); a helper, a factory, a subclass, a `WeakHashMap` or a
+three-argument `LinkedHashMap` keeps the report. The field has no annotation but `@SuppressWarnings`
+or `@Deprecated`, and its class and enclosing classes carry no Lombok annotation. Startup code
+changes it. Outside startup code it is only called: calls that return a primitive (`size`,
+`isEmpty`, `contains…` and the like) always pass, and calls that hand out elements (`get`,
+`getOrDefault`, `forEach`, `stream`, `first`, `toArray`, a for-each loop and the like) pass only when
+every declared type argument is a `String`, a boxed primitive or an enum declared in the same file.
+A raw type or a wildcard keeps the report, as does passing, returning or assigning the field, or
+any view (`keySet`, `values`, `entrySet`, `iterator`, `subList` and the like), since a view writes
+through to the collection.

@@ -122,3 +122,27 @@ export function namedTypeAt(
   }
   return chain === holding.length ? innermost : undefined;
 }
+
+/** A call that may run code on another thread: a thread start or an executor hand-off. */
+const HAND_OFF = /\.\s*start\s*\(|(?<![\w$])(?:submit|execute|schedule[\w$]*)\s*\(|::/u;
+
+/**
+ * Whether a body of a file may hand work to another thread: it holds a lambda, a method
+ * reference, an anonymous or local class, a thread start or an executor call. A best-effort
+ * guard: a thread started inside a method the body calls is not seen.
+ */
+export function handsOff(
+  file: {
+    readonly clean: string;
+    readonly lambdas: readonly Span[];
+    readonly types: readonly OutlineType[];
+  },
+  body: { readonly start: number; readonly end: number },
+): boolean {
+  const within = (offset: number) => body.start <= offset && offset <= body.end;
+  return (
+    HAND_OFF.test(file.clean.slice(body.start, body.end)) ||
+    file.lambdas.some(([start]) => within(start)) ||
+    file.types.some((type) => within(Number(type.start)))
+  );
+}

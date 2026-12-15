@@ -48,8 +48,8 @@ import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
-import { withoutStartupOnlyState } from './startup-state/startup-state.mts';
-import { lazyStartupFacts, type StartupFacts } from './startup-state/startup-only.mts';
+import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
+import type { StartupFacts } from './startup-state/startup-only.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -239,10 +239,9 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
     requireKotlinManifest(manifest);
   }
-  const startup = lazyStartupFacts({
-    projectRoot,
-    sourceRoots: [...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots'))],
-  });
+  const startup = moduleStartupFacts(projectRoot, options, [
+    ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
+  ]);
   const run = { manifest, modules, options, startup, ...reportRun(projectRoot) };
   const moduleFindings = modules
     .filter((module) => !isEmptyModule(projectRoot, module))

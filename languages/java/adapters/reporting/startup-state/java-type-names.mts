@@ -72,19 +72,6 @@ export function memberHeader(clean: string, member: Member): string {
   return clean.slice(member.start, bodyStart(clean, member));
 }
 
-/** Whether a field declares more than one variable, as in `static int a, b;`. */
-export function declaresSeveral(clean: string, field: Member): boolean {
-  let depth = 0;
-  for (let at = field.start; at < Number(field.end); at += 1) {
-    const character = clean.charAt(at);
-    depth += '([{'.includes(character) ? 1 : ')]}'.includes(character) ? -1 : 0;
-    if (depth === 0 && /^,\s*[A-Za-z_$][\w$]*\s*[=,;[]/u.test(clean.slice(at, at + 200))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
  * The header of a type, from the end of the previous statement or block to its opening brace.
  * Parentheses are skipped whole, so an annotation argument such as `{"a", "b"}` does not end it.
@@ -123,4 +110,17 @@ export function annotationsOf(header: string, names: Names): Annotation[] {
 /** Whether a type header extends or implements anything. */
 export function hasSupertypes(header: string): boolean {
   return /\b(?:extends|implements)\b/u.test(header);
+}
+
+/** Whether Lombok annotates the type or one enclosing it, so it may generate unseen accessors. */
+export function lombokTouches(clean: string, names: Names, type: OutlineType): boolean {
+  for (let at: OutlineType | undefined = type; at !== undefined; at = at.parent) {
+    const found = annotationsOf(typeHeader(clean, at), names);
+    if (
+      found.some((annotation) => annotation.qualified.some((name) => name.startsWith('lombok.')))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }

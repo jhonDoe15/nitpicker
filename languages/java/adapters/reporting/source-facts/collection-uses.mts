@@ -8,56 +8,76 @@ const balancedEnd: (text: string, open: number, brackets: readonly string[]) => 
   balancedEndUntyped;
 
 /**
- * Which uses of a static collection leave it unchanged. Outside startup code a use must call a
- * method that only reads the collection; anything else (a mutator, a view such as keySet() whose
- * changes write through, passing or returning the collection, assigning it) may change it later
- * on a request thread. A read that returns an element counts only when the element is not then
- * used as a receiver or passed on, since `get(k).add(v)` changes what the collection holds.
- * Startup code may call any method except a view, which could escape.
+ * Which static collections stay unchanged after startup, on a closed list of shapes; anything
+ * outside it keeps the report. The collection must be built by a plain JDK constructor, and
+ * outside startup code each use must be a call that returns a primitive or a string, or one that
+ * returns or hands out elements when every element and value type is immutable. A use that
+ * passes, returns or assigns the collection may change it later on a request thread. Startup
+ * code may call any method except a view, which could escape.
  */
-const READS = new Set([
-  'ceiling',
-  'ceilingEntry',
-  'ceilingKey',
-  'comparator',
+const COLLECTIONS = new Set([
+  'ArrayDeque',
+  'ArrayList',
+  'EnumMap',
+  'HashMap',
+  'HashSet',
+  'LinkedHashMap',
+  'LinkedHashSet',
+  'LinkedList',
+  'TreeMap',
+  'TreeSet',
+]);
+const IMMUTABLE = new Set([
+  'Boolean',
+  'Byte',
+  'Character',
+  'Double',
+  'Float',
+  'Integer',
+  'Long',
+  'Short',
+  'String',
+]);
+/** Calls that return a primitive or a string, so nothing of the collection escapes. */
+const SCALARS = new Set([
   'contains',
   'containsAll',
   'containsKey',
   'containsValue',
-  'element',
   'equals',
+  'hashCode',
+  'indexOf',
+  'isEmpty',
+  'lastIndexOf',
+  'size',
+  'toString',
+]);
+/** Calls that return or hand out elements, safe only when the elements cannot change. */
+const ELEMENTS = new Set([
+  'ceiling',
+  'ceilingKey',
+  'element',
   'first',
-  'firstEntry',
   'firstKey',
   'floor',
-  'floorEntry',
   'floorKey',
   'forEach',
   'get',
   'getFirst',
   'getLast',
   'getOrDefault',
-  'hashCode',
   'higher',
-  'higherEntry',
   'higherKey',
-  'indexOf',
-  'isEmpty',
   'last',
-  'lastEntry',
-  'lastIndexOf',
   'lastKey',
   'lower',
-  'lowerEntry',
   'lowerKey',
   'parallelStream',
   'peek',
   'peekFirst',
   'peekLast',
-  'size',
   'stream',
   'toArray',
-  'toString',
 ]);
 const VIEWS = new Set([
   'descendingIterator',
@@ -83,18 +103,15 @@ const VIEWS = new Set([
   'tailSet',
   'values',
 ]);
-/** Reads that return what the collection holds rather than a count, a test or a copy. */
-const ELEMENTS = /^(?:ceiling|element|first|floor|get|higher|last|lower|peek)/u;
 const METHOD_CALL = /^\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/u;
-/** A LinkedHashMap built with an access-order flag, or a WeakHashMap: reads may change them. */
-const WEAK = /\bWeakHashMap\b/u;
-const LINKED = /\bnew\s+LinkedHashMap\s*(?:<[^()]*>)?\s*\(/gu;
+const CONSTRUCTOR = /^=\s*new\s+(?:java\s*\.\s*util\s*\.\s*)?([\w$]+)\s*(?:<[^()]*>)?\s*\(/u;
+const FOR_EACH = /\bfor\s*\([^;()]*:\s*$/u;
 
-/** How many arguments the call whose parenthesis opens at an offset passes, at depth 0. */
-function argumentCount(text: string, open: number): number {
+/** How many arguments the call whose parenthesis opens at an offset passes. */
+function argumentCount(text: string, open: number, close: number): number {
   let depth = 0;
-  let count = 1;
-  for (let at = open + 1; at < balancedEnd(text, open, PARENTHESES); at += 1) {
+  let count = text.slice(open + 1, close).trim() === '' ? 0 : 1;
+  for (let at = open + 1; at < close; at += 1) {
     const character = text.charAt(at);
     depth += '([{<'.includes(character) ? 1 : ')]}>'.includes(character) ? -1 : 0;
     count += depth === 0 && character === ',' ? 1 : 0;
@@ -102,43 +119,64 @@ function argumentCount(text: string, open: number): number {
   return count;
 }
 
-/** Whether a collection initializer builds one whose reads change it. */
-export function changesOnRead(initializer: string): boolean {
+/**
+ * Whether a field initializer, from its `=`, is only a JDK collection constructor with no
+ * argument or one (a capacity or a collection to copy): no helper, factory or subclass, whose
+ * collection may be shared or change on reads.
+ */
+export function isPlainCollection(initializer: string): boolean {
+  const found = CONSTRUCTOR.exec(initializer);
+  if (found === null || !COLLECTIONS.has(String(found[1]))) {
+    return false;
+  }
+  const open = found[0].length - 1;
+  const close = balancedEnd(initializer, open, PARENTHESES);
   return (
-    WEAK.test(initializer) ||
-    [...initializer.matchAll(LINKED)].some(
-      (match) => argumentCount(initializer, match.index + match[0].length - 1) === 3,
-    )
+    argumentCount(initializer, open, close) <= 1 && /^\s*;?\s*$/u.test(initializer.slice(close + 1))
   );
 }
 
-/** Whether the result of a call that ends just before an offset is a receiver or an argument. */
-function passedOn(clean: string, use: number, after: number): boolean {
-  const next = clean.slice(after).trimStart().charAt(0);
-  const previous = clean.slice(0, use).trimEnd().slice(-1);
-  return '.['.includes(next) || ('(,'.includes(previous) && ',)'.includes(next));
+/** The names of the enums a file declares. */
+export function enumsOf(clean: string): Set<string> {
+  return new Set([...clean.matchAll(/\benum\s+([\w$]+)/gu)].map(([, name]) => String(name)));
+}
+
+/**
+ * Whether every type argument of a declared collection type is immutable: a String, a boxed
+ * primitive or one of the given enums. A raw type, a wildcard or any other type is not.
+ */
+export function holdsImmutables(declared: string, enums: ReadonlySet<string>): boolean {
+  const open = declared.indexOf('<');
+  if (open === -1) {
+    return false;
+  }
+  return declared
+    .slice(open + 1, declared.lastIndexOf('>'))
+    .split(',')
+    .map((argument) => argument.trim().replace(/^java\s*\.\s*lang\s*\.\s*/u, ''))
+    .every((argument) => IMMUTABLE.has(argument) || enums.has(argument));
 }
 
 /**
  * Whether the use of a collection named at an offset, with a name of a length, is allowed, in
- * startup code or not.
+ * startup code or not, for a collection whose elements are immutable or not.
  */
 export function collectionUseAllowed(
   clean: string,
   use: number,
   length: number,
-  atStartup: boolean,
+  { atStartup, immutables }: { readonly atStartup: boolean; readonly immutables: boolean },
 ): boolean {
   const end = use + length;
-  const call = METHOD_CALL.exec(clean.slice(end, end + 200));
-  const method = call?.[1];
-  if (call === null || method === undefined) {
+  if (FOR_EACH.test(clean.slice(Math.max(0, use - 200), use)) && /^\s*\)/u.test(clean.slice(end))) {
+    return immutables;
+  }
+  const method = METHOD_CALL.exec(clean.slice(end, end + 200))?.[1];
+  if (method === undefined) {
     return false;
   }
   if (atStartup) {
     return !VIEWS.has(method);
   }
-  const open = end + call[0].length - 1;
-  const after = balancedEnd(clean, open, PARENTHESES) + 1;
-  return READS.has(method) && !(ELEMENTS.test(method) && passedOn(clean, use, after));
+  return SCALARS.has(method) || (immutables && ELEMENTS.has(method));
 }

@@ -2,15 +2,20 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../../shared/project-files/project-files.mts';
 import { javaOutline, type Member, type OutlineType } from '../../../messages/java-members.mts';
-import { collectionUseAllowed, changesOnRead } from '../source-facts/collection-uses.mts';
+import {
+  collectionUseAllowed,
+  enumsOf,
+  holdsImmutables,
+  isPlainCollection,
+} from '../source-facts/collection-uses.mts';
 import { lastCode, offsetOfLine } from '../source-facts/java-model.mts';
 import { sourceIndex, type IndexRoots } from '../source-facts/source-index.mts';
-import { lambdasOf, namedTypeAt, type Span } from './deferred-code.mts';
+import { handsOff, lambdasOf, namedTypeAt, type Span } from './deferred-code.mts';
 import {
   annotationsOf,
   bodyStart,
-  declaresSeveral,
   hasSupertypes,
+  lombokTouches,
   memberHeader,
   namesOf,
   typeHeader,
@@ -24,14 +29,11 @@ const projectFilesUnder: (root: string) => string[] = projectFilesUnderUntyped;
  * Which code of a project runs only during one-shot startup, read from every source of every
  * module. Startup code is the static initialisation of a class, which counts only for that
  * class's own fields, and a start hook, which runs before any request and counts for any state.
- * A start hook is one of two shapes, and anything the sources cannot close disqualifies it:
- * - a `@PostConstruct` method with no other annotation, in a class whose only annotations are
- *   Spring stereotypes (a singleton created eagerly while the context starts) and inert ones,
- *   that extends and implements nothing;
- * - the job method of a Play job class whose only annotation is a synchronous
- *   `@OnApplicationStart`, which Play runs once before it serves the first request.
- * In both, no source of the project may call the method by name, construct or extend the class,
- * or let `this` escape the class.
+ * A start hook is a `@PostConstruct` method with no other annotation, in a class that extends
+ * and implements nothing and whose only annotations are Spring stereotypes (a singleton created
+ * eagerly while the context starts) and inert ones. Anything the sources cannot close
+ * disqualifies it: no source of the project may call the method by name, construct or extend
+ * the class, or let `this` escape the class, and the method may not hand work to another thread.
  */
 export type StartupFacts = {
   /** Whether the code on the line runs only inside start hooks. */
@@ -66,10 +68,6 @@ type Project = {
 const HOOK = 'hook';
 const CALL = /(?<![\w$])([A-Za-z_$][\w$]*)\s*\(|::\s*([A-Za-z_$][\w$]*)/gu;
 const POST_CONSTRUCT = ['javax.annotation.PostConstruct', 'jakarta.annotation.PostConstruct'];
-const STARTUP_JOB = 'play.jobs.OnApplicationStart';
-const JOB_METHODS = new Set(['doJob', 'doJobWithResult']);
-/** The job runs before the first request only when it is not asynchronous. */
-const SYNCHRONOUS_JOB = new Set(['', '()', '(async=false)']);
 /** Spring stereotypes: each makes a singleton bean that the context creates as it starts. */
 const STEREOTYPES = new Set([
   ...['Component', 'Service', 'Repository', 'Controller'].map(
@@ -140,24 +138,15 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
   const header = typeHeader(facts.clean, type);
   const own = annotationsOf(memberHeader(facts.clean, member), facts.names);
   const onType = annotationsOf(header, facts.names);
-  const [job, ...more] = onType;
-  const postConstruct =
+  return (
+    type.kind === 'class' &&
     own.length === 1 &&
     own.every((annotation) => isAny(annotation, POST_CONSTRUCT)) &&
     !hasSupertypes(header) &&
     onType.some((annotation) => isAny(annotation, STEREOTYPES)) &&
-    onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple));
-  const startupJob =
-    JOB_METHODS.has(String(member.name)) &&
-    own.every((annotation) => annotation.simple === 'Override') &&
-    job !== undefined &&
-    more.length === 0 &&
-    isAny(job, [STARTUP_JOB]) &&
-    SYNCHRONOUS_JOB.has(job.args);
-  return (
-    type.kind === 'class' &&
-    (postConstruct || startupJob) &&
-    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end))
+    onType.every((annotation) => isAny(annotation, STEREOTYPES) || INERT.has(annotation.simple)) &&
+    !ESCAPING_THIS.test(facts.clean.slice(Number(type.start), type.end)) &&
+    !handsOff(facts, { start: bodyStart(facts.clean, member), end: Number(member.end) })
   );
 }
 
@@ -227,7 +216,11 @@ function firstCode(clean: string, line: number): number {
   return found === -1 ? start : start + found;
 }
 
-/** Whether the private static collection field is used only as `collection-uses.mts` allows. */
+/**
+ * Whether the private static collection field is filled only at startup: a lone variable with
+ * no annotation but inert ones, built as `collection-uses.mts` allows, in a type Lombok does not
+ * touch, used only as that module allows.
+ */
 function filledAtStartup(project: Project, facts: FileFacts, offset: number): boolean {
   const type = namedTypeAt(facts.types, offset);
   const field = type?.members.find((member) => member.kind === 'field' && contains(member, offset));
@@ -235,14 +228,15 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
     return false;
   }
   const header = memberHeader(facts.clean, field);
-  const initializer = facts.clean.slice(bodyStart(facts.clean, field), field.end);
   if (
     !/\bprivate\b/u.test(header) ||
-    declaresSeveral(facts.clean, field) ||
-    changesOnRead(initializer)
+    !isPlainCollection(facts.clean.slice(bodyStart(facts.clean, field), field.end)) ||
+    !annotationsOf(header, facts.names).every((annotation) => INERT.has(annotation.simple)) ||
+    lombokTouches(facts.clean, facts.names, type)
   ) {
     return false;
   }
+  const immutables = holdsImmutables(header, enumsOf(facts.clean));
   const name = String(field.name);
   const uses = [
     ...facts.clean.matchAll(
@@ -253,18 +247,14 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
     .filter((at) => !contains({ start: field.start, end: bodyStart(facts.clean, field) }, at));
   const placed = uses.map((at) => {
     const owner = ownerOf(project, facts, at);
-    return { at, startup: owner === HOOK || owner === type };
+    return { at, atStartup: owner === HOOK || owner === type };
   });
   return (
-    placed.some(({ startup }) => startup) &&
-    placed.every(({ at, startup }) => collectionUseAllowed(facts.clean, at, name.length, startup))
+    placed.some(({ atStartup }) => atStartup) &&
+    placed.every(({ at, atStartup }) =>
+      collectionUseAllowed(facts.clean, at, name.length, { atStartup, immutables }),
+    )
   );
-}
-
-/** Whether a lambda, or an anonymous or local class, starts or ends within the span of a line. */
-function deferredWithin(facts: FileFacts, first: number, last: number): boolean {
-  const starts = facts.types.map((type) => [Number(type.start), Number(type.start)] as const);
-  return [...facts.lambdas, ...starts].some(([start, end]) => start <= last && first <= end);
 }
 
 function startupFacts(roots: IndexRoots): StartupFacts {
@@ -277,10 +267,7 @@ function startupFacts(roots: IndexRoots): StartupFacts {
       }
       const first = firstCode(facts.clean, line);
       const last = lastCode(facts.clean, line);
-      return (
-        [first, last].every((offset) => ownerOf(project, facts, offset) === HOOK) &&
-        !deferredWithin(facts, first, last)
-      );
+      return [first, last].every((offset) => ownerOf(project, facts, offset) === HOOK);
     },
     mutatedOnlyAtStartup(file, line) {
       const facts = project.files.get(file);

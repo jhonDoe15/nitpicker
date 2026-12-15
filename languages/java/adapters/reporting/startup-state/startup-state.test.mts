@@ -12,7 +12,7 @@ const ENTRIES = {
   collection: ['pmd', 'MutableStaticCollection'],
 } as const;
 
-/** A finding of one of the almanac on the line of a file holding the marker text. */
+/** A finding of one of the rules on the line of a file holding the marker text. */
 type Probe = readonly [keyof typeof ENTRIES, string, string];
 type Files = Readonly<Record<string, string>>;
 
@@ -42,10 +42,34 @@ function kept(files: Files, probes: readonly Probe[], roots: readonly string[] =
 }
 
 const LANTERN = `package quokka;
+import java.util.List; import java.util.concurrent.atomic.AtomicBoolean;
+@org.springframework.stereotype.Component
+public class Lantern {
+  static List<String> petals;
+  static boolean lit;
+  static final AtomicBoolean stocked = new AtomicBoolean();
+  @javax.annotation.PostConstruct
+  public void kindle() {
+    petals = List.of();
+    if (!stocked.get()) {
+      stocked.set(true);
+    }
+    switch (petals.size()) {
+      case 0 -> lit = true;
+      default -> lit = false;
+    }
+  }
+  public void flipflop(boolean on) {
+    lit = on;
+  }
+}
+`;
+
+const BEACON = `package quokka;
 import java.util.List; import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean; import javax.annotation.PostConstruct;
 @org.springframework.stereotype.Component
-public class Lantern {
+public class Beacon {
   static List<String> petals;
   static boolean lit;
   static final AtomicBoolean stocked = new AtomicBoolean();
@@ -134,35 +158,11 @@ public class Orchard {
   }
 }
 `,
-  'Kettle.java': `package quokka;
-import play.jobs.*;
-@OnApplicationStart
-public class Kettle extends Job { static int poised; public void doJob() {
-    poised = 1;
-  }
-}
-`,
-  'Dawdle.java': `package quokka;
-@play.jobs.OnApplicationStart(async = true)
-public class Dawdle extends play.jobs.Job { static int steeped; public void doJob() {
-    steeped = 1;
-  }
-}
-`,
   'Mimic.java': `package quokka;
 public class Mimic extends play.PlayPlugin {
   static String gear; @Override public void onApplicationStart() {
     gear = "on";
   }
-}
-`,
-  'Ledger.java': `package quokka;
-@org.springframework.stereotype.Component
-public class Ledger implements Comparable<Ledger> {
-  static int spotted; @javax.annotation.PostConstruct void poised() {
-    spotted = 1;
-  }
-  public int compareTo(Ledger other) { return 0; }
 }
 `,
 };
@@ -369,38 +369,38 @@ function markers(probes: readonly Probe[]): string[] {
 }
 
 describe('writes in start hooks', () => {
-  it('drops writes a hook makes itself and keeps those deferred to other threads', () => {
-    const at = (kind: Probe[0], marker: string): Probe => [kind, 'Lantern.java', marker];
+  it('drops writes a hook makes itself, and nothing of a hook that hands work off', () => {
+    const at = (file: string, kind: Probe[0], marker: string): Probe => [kind, file, marker];
     const once = [
-      at('write', 'petals = List.of()'),
-      at('atomic', 'stocked.set(true)'),
-      at('write', 'case 0 -> lit = true'),
+      at('Lantern.java', 'write', 'petals = List.of()'),
+      at('Lantern.java', 'atomic', 'stocked.set(true)'),
+      at('Lantern.java', 'write', 'case 0 -> lit = true'),
     ];
-    const deferred = [
-      at('write', 'oven.submit(() -> lit = false)'),
-      at('write', 'lit = petals.isEmpty()'),
-      at('write', 'oven.execute(() -> lit = !lit)'),
-      ...[4, 5, 9, 3, 6].map((size) => at('write', `lit = petals.size() > ${String(size)}`)),
-      at('atomic', 'stocked.compareAndSet'),
-      at('write', 'lit = on'),
+    const handed = [
+      at('Lantern.java', 'write', 'lit = on'),
+      at('Beacon.java', 'write', 'petals = List.of()'),
+      at('Beacon.java', 'atomic', 'stocked.set(true)'),
+      at('Beacon.java', 'write', 'case 0 -> lit = true'),
+      at('Beacon.java', 'write', 'oven.submit(() -> lit = false)'),
+      at('Beacon.java', 'write', 'lit = petals.isEmpty()'),
+      ...[4, 5, 9, 3, 6].map((size) =>
+        at('Beacon.java', 'write', `lit = petals.size() > ${String(size)}`),
+      ),
+      at('Beacon.java', 'atomic', 'stocked.compareAndSet'),
     ];
+    const files = { 'Lantern.java': LANTERN, 'Beacon.java': BEACON };
 
-    expect(check({ 'Lantern.java': LANTERN }, once, deferred)).toEqual(markers(deferred));
+    expect(check(files, once, handed)).toEqual(markers(handed));
   });
 
-  it('recognises a @PostConstruct bean method and a synchronous start job, nothing else', () => {
-    const once: Probe[] = [
-      ['write', 'Orchard.java', 'stocked = "x"'],
-      ['write', 'Kettle.java', 'poised = 1'],
-    ];
-    const aftwards: Probe[] = [
+  it('recognises a @PostConstruct bean method, nothing else', () => {
+    const once: Probe[] = [['write', 'Orchard.java', 'stocked = "x"']];
+    const notHooks: Probe[] = [
       ['write', 'Orchard.java', 'aftwards = "y"'],
-      ['write', 'Dawdle.java', 'steeped = 1'],
       ['write', 'Mimic.java', 'gear = "on"'],
-      ['write', 'Ledger.java', 'spotted = 1'],
     ];
 
-    expect(check(HOOKSET, once, aftwards)).toEqual(markers(aftwards));
+    expect(check(HOOKSET, once, notHooks)).toEqual(markers(notHooks));
   });
 
   it('counts a hook only on a bean whose every annotation is a Spring stereotype', () => {
@@ -477,7 +477,7 @@ describe('static collections filled at startup', () => {
 });
 
 describe('findings the filter cannot place', () => {
-  it('keeps them and leaves other almanac alone', () => {
+  it('keeps them and leaves other rules alone', () => {
     const write = findingOf({ 'Lantern.java': LANTERN }, ['write', 'Lantern.java', 'petals =']);
     const root = temporaryRoot('startup-state-');
     writeFiles(root, { [write.path]: LANTERN });
