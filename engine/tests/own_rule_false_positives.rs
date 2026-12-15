@@ -74,20 +74,20 @@ fn every_method_level_request_mapping_is_reported() {
 }
 
 /// A future whose wait is bounded by something the code shows is not reported: a timeout in the receiver chain
-/// whose argument is a positive number, a duration string or a static final field holding one, followed only by
-/// the stage that sends the request (directly or through a local assigned once), an earlier
+/// whose argument is a positive decimal number, a duration string or a static final field holding one, followed
+/// only by the stage that sends the request (directly or through a local assigned once), an earlier
 /// `play.mvc.Controller.await` of the same unreassigned future in an enclosing block, and the future handed to its
 /// own `onRedeem` or `addListener` callback. Still reported: an async HTTP client future, a disabled (`-1`) or zero
-/// timeout, also through a constant, a computed timeout, an unbounded stage after the timeout, a JDK `HttpClient`
-/// future, an `await` of another future, of a getter result, in a branch, after the `get()`, followed by a
-/// reassignment, or declared by the class, an enum or a project base class, another future in a callback, a
-/// listener on a source that is not the future, a listener parameter reassigned before the `get()`, a
+/// timeout, also through a constant or as `0x0`/`0b0`, a computed timeout, an unbounded stage after the timeout, a
+/// JDK `HttpClient` future, an `await` of another future, of a getter result, in a branch, after the `get()`,
+/// followed by a reassignment, or declared by the class, an enum or a project base class, another future in a
+/// callback, a listener on a source that is not the future, a listener parameter reassigned before the `get()`, a
 /// `whenComplete` value, a timeout only inside the submitted task, a bounded local replaced later, a future from a
 /// loop lambda, a latch counted down by tasks and a nested wait on the same pool.
 #[test]
 fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported() {
     assert_eq!(
         lines_of("UnboundedWait", "waits"),
-        [8, 19, 21, 25, 29, 42, 52, 57, 64, 68, 86, 96, 114, 118, 118, 124, 130, 138, 146, 154, 158, 163, 171, 179, 199, 210]
+        [8, 19, 21, 25, 29, 42, 52, 57, 64, 68, 86, 96, 114, 118, 118, 124, 130, 138, 146, 154, 158, 163, 171, 179, 199, 210, 218, 222]
     );
 }

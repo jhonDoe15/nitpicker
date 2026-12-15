@@ -213,4 +213,12 @@ public class Waits extends Controller {
             }
         });
     }
+
+    String hexZeroTimeout() throws Exception {
+        return request.setRequestTimeout(0x0).execute().get().getResponseBody();
+    }
+
+    String binaryZeroTimeout() throws Exception {
+        return request.setRequestTimeout(0b0).execute().get().getResponseBody();
+    }
 }

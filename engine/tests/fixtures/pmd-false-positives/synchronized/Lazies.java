@@ -1,5 +1,7 @@
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Lazies {
     private static volatile Config global;
@@ -12,6 +14,8 @@ public class Lazies {
     private volatile Holder aliasedHolder;
     private volatile Holder sizedHolder;
     private volatile int[] table;
+    private volatile Map<String, String> glossary;
+    private volatile Map<String, String> annexes;
     volatile Config open;
     private Config plain;
     private int spareCount;
@@ -150,5 +154,35 @@ public class Lazies {
             }
         }
         return sizedHolder;
+    }
+
+    Map<String, String> glossary() {
+        if (glossary == null) {
+            synchronized (this) { // R
+                if (glossary == null) {
+                    glossary = loadGlossary();
+                }
+            }
+        }
+        return glossary;
+    }
+
+    void forgetGlossary() {
+        glossary = null;
+    }
+
+    private Map<String, String> loadGlossary() {
+        return new HashMap<>();
+    }
+
+    void putAnnex(String key, String value) {
+        if (annexes == null) {
+            synchronized (this) { // R
+                if (annexes == null) {
+                    annexes = new HashMap<>();
+                }
+            }
+            annexes.put(key, value);
+        }
     }
 }

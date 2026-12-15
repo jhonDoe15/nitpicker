@@ -140,73 +140,91 @@ fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
 }
 
-/// A synchronized method whose calls stay in memory (JDK values, collections the class built, its own private
-/// helpers, inline lambdas) and whose fields stay under its lock (also through a private helper only it calls) is
-/// a short critical section. One that writes a file, calls a repository directly, through its own helper or a
-/// method reference, calls a supplier or hands an injected function or supplier to a collection or `Optional`,
-/// changes a map handed in from outside, or calls an overridable method or a name an inherited overload may answer
-/// is still reported, and so is a check-then-act whose field another method changes without the lock (also through
-/// a helper), a package-private field, a static field under an instance lock and an inherited field.
+/// A synchronized method in a closed-world class (top-level, no nested type, lambda or method reference, no field
+/// reached through another receiver, guarded fields that are values or JDK collections it made and keeps) whose
+/// calls stay in memory and whose fields stay under its lock is a short critical section. Still reported: I/O
+/// directly, through a helper or an injected function; an overridable method or inherited overload; a field another
+/// method or helper changes without the lock, a package-private, inherited or static field under an instance lock;
+/// and any class outside the closed world: a lambda run later, an inner class or nested enum, `other.f` or
+/// `ClassName.f`, a getter returning the internal list, or a collection handed in through the constructor.
 #[test]
 fn synchronized_methods_reported_only_when_they_may_do_io() {
     let expected = [
         "Breaker.java:101",
         "Breaker.java:105",
-        "Breaker.java:113",
+        "Breaker.java:117",
+        "Breaker.java:121",
         "Breaker.java:125",
-        "Breaker.java:129",
-        "Breaker.java:133",
-        "Breaker.java:157",
+        "Breaker.java:149",
         "Breaker.java:55",
         "Breaker.java:61",
         "Breaker.java:65",
         "Breaker.java:73",
         "Breaker.java:77",
         "Breaker.java:81",
-        "Breaker.java:85",
-        "Breaker.java:93",
+        "Breaker.java:89",
+        "Breaker.java:97",
+        "TallyLater.java:14",
+        "TallyLater.java:18",
+        "TallyLater.java:34",
+        "TallyLater.java:38",
+        "TallyLater.java:42",
+        "TallyLeak.java:13",
+        "TallyLeak.java:17",
+        "TallyLeak.java:21",
+        "TallyNested.java:22",
+        "TallyNested.java:47",
+        "TallyReach.java:18",
+        "TallyReach.java:5",
+        "TallyReach.java:9",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }
 
-/// A double-checked init of a private volatile field under a lock of its scope, and an in-memory block whose lock
-/// and fields are used only under the same lock (or synchronized methods on it, or as reads of a concurrent map),
-/// are correct, as is a final constant of any visibility. Still reported: a double-checked init of a plain or
-/// non-private field, of a static field under `this`, one that changes, fills or hands out the value after
-/// publishing it, publishes an alias or writes another field after it; a field a helper changes and another
-/// method reads without the lock, a package-private or inherited field; a lock on a non-final field, an
-/// enum, another class's `Class`, a local or a parameter named like the lock field; a lock field changed or handed
-/// out outside the lock; a check-then-act whose write is outside the lock; a field guarded by two locks or a static
-/// field by an instance lock; and a block that calls a repository or an injected loader.
+/// In the same closed world, a double-checked init of a private volatile field set only in its inner branch, with
+/// nothing after the block, and an in-memory block whose lock and fields are used only under the same lock are
+/// correct. Still reported: a double-checked init that is plain, non-private, static under `this`, changes, fills,
+/// aliases or hands out the value, writes another field, is reset elsewhere or used after the block; a lock on a
+/// non-final field, an enum, another class's `Class`, a local, or a field whose name a parameter also has; a
+/// half-locked, package-private, inherited or doubly locked field; I/O; and any class outside the closed world.
 #[test]
 fn synchronized_blocks_reported_for_shared_or_replaced_locks_half_locked_state_and_io() {
     let expected = [
-        "Breaker.java:162",
+        "Breaker.java:154",
         "Caches.java:108",
         "Caches.java:114",
         "Caches.java:120",
         "Caches.java:127",
         "Caches.java:133",
-        "Caches.java:139",
-        "Caches.java:151",
-        "Caches.java:162",
+        "Caches.java:145",
+        "Caches.java:156",
+        "Caches.java:166",
         "Caches.java:172",
         "Caches.java:178",
         "Caches.java:184",
         "Caches.java:190",
-        "Caches.java:196",
-        "Caches.java:220",
+        "Caches.java:214",
         "Caches.java:92",
         "Caches.java:98",
-        "Lazies.java:104",
-        "Lazies.java:120",
-        "Lazies.java:132",
-        "Lazies.java:145",
-        "Lazies.java:47",
-        "Lazies.java:58",
-        "Lazies.java:70",
-        "Lazies.java:81",
-        "Lazies.java:92",
+        "Lazies.java:108",
+        "Lazies.java:124",
+        "Lazies.java:136",
+        "Lazies.java:149",
+        "Lazies.java:161",
+        "Lazies.java:180",
+        "Lazies.java:51",
+        "Lazies.java:62",
+        "Lazies.java:74",
+        "Lazies.java:85",
+        "Lazies.java:96",
+        "TallyLater.java:23",
+        "TallyLater.java:29",
+        "TallyNested.java:12",
+        "TallyNested.java:27",
+        "TallyNested.java:33",
+        "TallyReach.java:23",
+        "TallyShadow.java:12",
+        "TallyShadow.java:6",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedStatement"), expected);
 }

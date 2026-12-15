@@ -129,12 +129,6 @@ public class Caches {
         }
     }
 
-    void onAParameterNamedLikeTheLock(Object lock) {
-        synchronized (lock) { // R
-            hits++;
-        }
-    }
-
     void totalOnce(String key) {
         synchronized (totals) { // R
             if (!totals.containsKey(key)) {
@@ -144,7 +138,7 @@ public class Caches {
     }
 
     void resetTotals() {
-        totals.replaceAll((key, value) -> 0);
+        totals.clear();
     }
 
     void append(String line) {

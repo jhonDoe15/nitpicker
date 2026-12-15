@@ -478,16 +478,21 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
     <properties>
       <!-- A synchronized method whose calls all stay in memory, and whose state stays under its lock, is a short,
            correct critical section. In memory means a call on a JDK value type, a JDK collection the class built
-           itself (a final field or a local initialized with `new` of a JDK collection), a logger, a few System
-           clock calls, or the class's own private, static or final method (or any method of a final class) that
-           is itself in memory; an overload is followed only without arguments or in a class that neither extends
-           nor implements anything. Under its lock means every field the method or those helpers touch is private
-           and used only in synchronized methods of the same kind (instance or static) or blocks on the same lock
-           (this or the class), or in a private helper every call of which is; a final immutable value, and a read
-           of a concurrent collection a final field was built with, are allowed. Everything else stays reported:
-           suppliers or other functions passed as values, collections handed in, method references, overridable
-           methods, a field another class or an unlocked path can change, an inherited field, a static field under
-           an instance lock, and a class body other than a plain class. -->
+           itself (a final field or a local initialized with `new` of a JDK collection), a logger, a few System clock
+           calls, or the class's own private, static or final method (or any method of a final class) that is itself in
+           memory; an overload is followed only without arguments or in a class that neither extends nor implements
+           anything. Under its lock means every field the method or those helpers touch is private and used only in
+           synchronized methods of the same kind (instance or static) or blocks on the same lock (this or the class),
+           or in a private helper every call of which is; a final immutable value, and a read of a concurrent
+           collection a final field was built with, are allowed. Everything else stays reported: suppliers or other
+           functions passed as values, collections handed in, method references, overridable methods, a field another
+           class or an unlocked path can change, an inherited field, a static field under an instance lock, and a class
+           body other than a plain class. Both synchronized suppressions apply only in a closed world: a top-level
+           plain class whose body has no nested, local or anonymous type, no lambda and no method reference; no field
+           of it accessed through another receiver than `this` anywhere in the file; and every guarded field a
+           primitive, boxed, String or enum value, or a JDK collection, array or Object the class creates with `new` in
+           its declaration or constructor and never returns, passes, assigns or opens a view of. Outside it the rule
+           reports. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -593,6 +598,39 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
                          'java.util.concurrent.CopyOnWriteArraySet', 'java.util.concurrent.ConcurrentLinkedQueue',
                          'java.util.concurrent.ConcurrentLinkedDeque'),
     $static := function($n) { exists($n/ancestor-or-self::FieldDeclaration[pmd-java:modifiers() = 'static']) },
+    $closedShape := exists($declaration[self::ClassDeclaration][not(@Interface = true())][parent::CompilationUnit])
+      and not($class//*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
+                        or self::AnnotationTypeDeclaration or self::AnonymousClassDeclaration
+                        or self::LambdaExpression or self::MethodReference]),
+    $plainAccess := not(ancestor::CompilationUnit//FieldAccess
+                          [@Name = $class/FieldDeclaration/VariableDeclarator/VariableId/@Name]
+                          [not(*[1][self::ThisExpression])]),
+    $valueTypes := ('java.lang.String', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Short', 'java.lang.Byte',
+                    'java.lang.Boolean', 'java.lang.Character', 'java.lang.Double', 'java.lang.Float'),
+    $viewCalls := ('keySet', 'values', 'entrySet', 'iterator', 'listIterator', 'descendingIterator', 'spliterator',
+                   'subList', 'headMap', 'tailMap', 'subMap', 'headSet', 'tailSet', 'subSet', 'descendingMap',
+                   'descendingSet', 'navigableKeySet', 'stream', 'parallelStream', 'toArray'),
+    $fresh := function($value) {
+      exists($value[self::ArrayAllocation])
+      or exists($value[self::ConstructorCall][not(AnonymousClassDeclaration)]
+                  [$exactly(., ($collections, 'java.lang.Object'))]) },
+    $contained := function($field) {
+      let $fields := $field/parent::FieldDeclaration,
+          $fname := $field/VariableId/@Name,
+          $refs := $class//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $fname],
+          $writes := $refs/parent::AssignmentExpression[*[1][@Name = $fname]]
+      return exists($fields/PrimitiveType) or $exactly($fields/ClassType, $valueTypes)
+        or exists($fields/ClassType[pmd-java:typeIs('java.lang.Enum')])
+        or ((if (count($field/*) > 1)
+             then $fresh($field/*[last()]) and empty($writes)
+             else exists($writes) and (every $w in $writes satisfies
+                    exists($w/ancestor::ConstructorDeclaration) and $fresh($w/*[2])))
+            and (every $r in $refs satisfies
+                   exists($r/parent::MethodCall[*[1] is $r][not(@MethodName = $viewCalls)])
+                   or exists($r/parent::ArrayAccess[*[1] is $r])
+                   or exists($r/parent::SynchronizedStatement[*[1] is $r])
+                   or exists($r/parent::ForeachStatement)
+                   or exists($r/parent::AssignmentExpression[*[1] is $r][ancestor::ConstructorDeclaration]))) },
     $isStatic := exists(.[pmd-java:modifiers() = 'static']),
     $direct := function($use) {
       if ($isStatic)
@@ -610,7 +648,7 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
               $calls := $top//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
           return exists($m) and exists($calls) and (every $c in $calls satisfies $direct($c))) },
     $guarded := $class/FieldDeclaration/VariableDeclarator[VariableId/@Name = $touched],
-    $halfLocked := $inherited or (some $field in $guarded satisfies (
+    $halfLocked := $inherited or (some $field in $guarded satisfies not($contained($field)) or (
       let $fields := $field/parent::FieldDeclaration,
           $immutable := exists($fields[pmd-java:modifiers() = 'final'])
                         and (exists($fields/PrimitiveType)
@@ -626,23 +664,28 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
             satisfies not($locked($use)) and not($concurrent and exists($use/parent::MethodCall[*[1] is $use]
               [@MethodName = ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'size', 'isEmpty',
                               'peek')]))))))
-return .[exists($class)][$pure(Block, 0, $pure) and not($halfLocked)]
+return .[$closedShape and $plainAccess][$pure(Block, 0, $pure) and not($halfLocked)]
 ]]></value>
       </property>
     </properties>
   </rule>
   <rule ref="category/java/multithreading.xml/AvoidSynchronizedStatement">
     <properties>
-      <!-- A synchronized block on a lock the class owns (this, its own Class, or a private final field no local
-           or parameter shadows) that stays in memory as for AvoidSynchronizedAtMethodLevel, and a double-checked
-           lazy init of a private volatile field (a lock of the field's scope, == null outside and inside, nothing
-           else in the block, and the inner branch ending in its only assignment, which sets the field straight to
-           a constructor or method call result), are correct. Still reported: any other lock (an enum, string,
-           boxed value, local, parameter, non-final or non-private field, another class's Class object), a block
-           whose lock or touched fields (including those its own helpers touch) are not private or are used
-           outside the same lock (only private helpers every call of which holds it, reads of a concurrent
-           collection a final field was built with, and final immutable values, are allowed), an inherited field,
-           a static field guarded by an instance lock, and a block that may do I/O. -->
+      <!-- A synchronized block on a lock the class owns (this, its own Class, or a private final field whose name no
+           parameter or local of the class uses) that stays in memory as for AvoidSynchronizedAtMethodLevel, and a
+           double-checked lazy init of a private volatile field (a lock of the field's scope, == null outside and
+           inside, nothing else in the block or after it in the outer branch, the field assigned nowhere else, and the
+           inner branch ending in its only assignment, which sets the field straight to a constructor or method call
+           result), are correct. Still reported: any other lock (an enum, string, boxed value, local, parameter, non-
+           final or non-private field, another class's Class object), a block whose lock or touched fields (including
+           those its own helpers touch) are not private or are used outside the same lock (only private helpers every
+           call of which holds it, reads of a concurrent collection a final field was built with, and final immutable
+           values, are allowed), an inherited field, a static field guarded by an instance lock, and a block that may
+           do I/O. Both synchronized suppressions apply only in a closed world: a top-level plain class whose body has
+           no nested, local or anonymous type, no lambda and no method reference; no field of it accessed through
+           another receiver than `this` anywhere in the file; and every guarded field a primitive, boxed, String or
+           enum value, or a JDK collection, array or Object the class creates with `new` in its declaration or
+           constructor and never returns, passes, assigns or opens a view of. Outside it the rule reports. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -738,14 +781,46 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $member := $class/FieldDeclaration[pmd-java:modifiers() = 'private'][pmd-java:modifiers() = 'final']
                  /VariableDeclarator[VariableId/@Name = $name],
     $shadowed := exists($lock[self::VariableAccess])
-                 and exists(ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
-                   or self::Initializer][1]//VariableId[@Name = $name]),
+                 and exists($class//VariableId[@Name = $name][not(../parent::FieldDeclaration)]),
     $owned := exists($lock[self::ThisExpression])
             or exists($lock[self::ClassLiteral][ClassType/@SimpleName = $declaration/@SimpleName])
             or (exists($member) and not($shadowed)),
     $shared := $exactly($lock, ('java.lang.String', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Short',
                                 'java.lang.Byte', 'java.lang.Boolean', 'java.lang.Character'))
                or exists($lock[pmd-java:typeIs('java.lang.Enum')]),
+    $closedShape := exists($declaration[self::ClassDeclaration][not(@Interface = true())][parent::CompilationUnit])
+      and not($class//*[self::ClassDeclaration or self::EnumDeclaration or self::RecordDeclaration
+                        or self::AnnotationTypeDeclaration or self::AnonymousClassDeclaration
+                        or self::LambdaExpression or self::MethodReference]),
+    $plainAccess := not(ancestor::CompilationUnit//FieldAccess
+                          [@Name = $class/FieldDeclaration/VariableDeclarator/VariableId/@Name]
+                          [not(*[1][self::ThisExpression])]),
+    $valueTypes := ('java.lang.String', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Short', 'java.lang.Byte',
+                    'java.lang.Boolean', 'java.lang.Character', 'java.lang.Double', 'java.lang.Float'),
+    $viewCalls := ('keySet', 'values', 'entrySet', 'iterator', 'listIterator', 'descendingIterator', 'spliterator',
+                   'subList', 'headMap', 'tailMap', 'subMap', 'headSet', 'tailSet', 'subSet', 'descendingMap',
+                   'descendingSet', 'navigableKeySet', 'stream', 'parallelStream', 'toArray'),
+    $fresh := function($value) {
+      exists($value[self::ArrayAllocation])
+      or exists($value[self::ConstructorCall][not(AnonymousClassDeclaration)]
+                  [$exactly(., ($collections, 'java.lang.Object'))]) },
+    $contained := function($field) {
+      let $fields := $field/parent::FieldDeclaration,
+          $fname := $field/VariableId/@Name,
+          $refs := $class//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $fname],
+          $writes := $refs/parent::AssignmentExpression[*[1][@Name = $fname]]
+      return exists($fields/PrimitiveType) or $exactly($fields/ClassType, $valueTypes)
+        or exists($fields/ClassType[pmd-java:typeIs('java.lang.Enum')])
+        or ((if (count($field/*) > 1)
+             then $fresh($field/*[last()]) and empty($writes)
+             else exists($writes) and (every $w in $writes satisfies
+                    exists($w/ancestor::ConstructorDeclaration) and $fresh($w/*[2])))
+            and (every $r in $refs satisfies
+                   exists($r/parent::MethodCall[*[1] is $r][not(@MethodName = $viewCalls)])
+                   or exists($r/parent::ArrayAccess[*[1] is $r])
+                   or exists($r/parent::SynchronizedStatement[*[1] is $r])
+                   or exists($r/parent::ForeachStatement)
+                   or exists($r/parent::AssignmentExpression[*[1] is $r][ancestor::ConstructorDeclaration]))) },
     $static := function($n) { exists($n/ancestor-or-self::FieldDeclaration[pmd-java:modifiers() = 'static']) },
     $instanceLock := exists($lock[self::ThisExpression]) or (exists($member) and not($static($member))),
     $sameLock := function($s) {
@@ -780,7 +855,7 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
               $calls := $top//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
           return exists($m) and exists($calls) and (every $c in $calls satisfies $direct($c))) },
     $guarded := $class/FieldDeclaration/VariableDeclarator[VariableId/@Name = ($touched, $name)],
-    $halfLocked := $inherited or (some $field in $guarded satisfies (
+    $halfLocked := $inherited or (some $field in $guarded satisfies not($contained($field)) or (
       let $fields := $field/parent::FieldDeclaration,
           $immutable := exists($fields[pmd-java:modifiers() = 'final'])
                         and (exists($fields/PrimitiveType)
@@ -804,7 +879,10 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $outer := $branch/parent::IfStatement[*[2] is $branch],
     $lazy := $class/FieldDeclaration[pmd-java:modifiers() = 'private'][pmd-java:modifiers() = 'volatile']
                /VariableDeclarator/VariableId/@Name,
-    $dcl := some $field in $lazy satisfies (
+    $dcl := not(following-sibling::*) and (some $field in $lazy satisfies (
+      count($class/FieldDeclaration/VariableDeclarator[VariableId/@Name = $field]/*) = 1
+      and count($class//AssignmentExpression[*[1][self::VariableAccess or self::FieldAccess
+            [*[1][self::ThisExpression or self::TypeExpression]]][@Name = $field]]) = 1 and
       (if ($static($class/FieldDeclaration/VariableDeclarator[VariableId/@Name = $field]))
        then exists($lock[self::ClassLiteral][ClassType/@SimpleName = $declaration/@SimpleName])
        else $instanceLock and not($shadowed))
@@ -817,8 +895,8 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
                and exists($last[self::ExpressionStatement]/AssignmentExpression
                             [*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression or self::TypeExpression]]]
                               [@Name = $field]]
-                            [*[2][self::ConstructorCall or self::MethodCall]])))))
-return .[exists($class)][$owned and not($shared)][($pure(Block, 0, $pure) and not($halfLocked)) or $dcl]
+                            [*[2][self::ConstructorCall or self::MethodCall]]))))))
+return .[$closedShape and $plainAccess][$owned and not($shared)][($pure(Block, 0, $pure) and not($halfLocked)) or $dcl]
 ]]></value>
       </property>
     </properties>

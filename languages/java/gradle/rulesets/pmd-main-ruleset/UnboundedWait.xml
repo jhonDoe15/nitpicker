@@ -7,7 +7,8 @@
 let $timeouts := ('orTimeout', 'completeOnTimeout'),
     $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
     $literal := function($a) {
-      exists($a[self::NumericLiteral][translate(@Image, '0_lLdDfF.', '') != ''])
+      exists($a[self::NumericLiteral][matches(@Image, '^(([1-9][0-9_]*|0)(\.[0-9_]*)?|\.[0-9][0-9_]*)[lLfFdD]?$')]
+                  [matches(@Image, '[1-9]')])
       or exists($a[self::StringLiteral][matches(@Image, '^"([1-9][0-9]*\s*[a-zA-Z]*|PT?([0-9]+[DHMS])+)"$')]
                   [matches(@Image, '[1-9]')]) },
     $positive := function($a) {

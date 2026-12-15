@@ -44,7 +44,7 @@ public class Breaker extends Base {
     }
 
     synchronized void count(String key) { // P
-        counts.merge(key, 1, Integer::sum);
+        counts.put(key, counts.getOrDefault(key, 0) + 1);
         bump();
     }
 
@@ -74,10 +74,6 @@ public class Breaker extends Base {
         return source.getAsLong();
     }
 
-    synchronized void throughAMethodReference(Repository repository) { // R
-        history.forEach(repository::save);
-    }
-
     synchronized void toAMapFromOutside(String key) { // R
         shared.put(key, 1);
     }
@@ -104,10 +100,6 @@ public class Breaker extends Base {
 
     synchronized String throughASuppliedFallback(String value, Supplier<String> fetch) { // R
         return Optional.ofNullable(value).orElseGet(fetch);
-    }
-
-    synchronized void throughAnInlineLambda(String key) { // P
-        names.computeIfAbsent(key, k -> k.trim());
     }
 
     synchronized boolean reserveBerth(String berth) { // R
