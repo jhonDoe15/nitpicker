@@ -1,8 +1,13 @@
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class Lazy {
   enum Mode { ON, OFF }
+
+  private static final String FALLBACK = "none";
+  private static final AtomicLong COUNTER = new AtomicLong();
 
   private static String rule;
   private static Long limit;
@@ -10,6 +15,12 @@ public class Lazy {
   private static Map<String, String> cache;
   private static Lazy instance;
   private static Object handle;
+  private static String token;
+  private static Long sequence;
+  private static String header;
+  private static String fallback;
+  private static Mode start;
+  private static String session;
 
   static String rule() {
     if (rule == null) {
@@ -59,5 +70,52 @@ public class Lazy {
       cache = new HashMap<>();
     }
     return rule;
+  }
+
+  static String token() {
+    if (token == null) {
+      token = UUID.randomUUID().toString();
+    }
+    return token;
+  }
+
+  static Long sequence() {
+    if (sequence == null) {
+      sequence = COUNTER.incrementAndGet();
+    }
+    return sequence;
+  }
+
+  static String header() {
+    if (header == null) {
+      header = "Bearer ";
+      header += System.getenv("APP_TOKEN");
+    }
+    return header;
+  }
+
+  static String fallback() {
+    if (fallback == null) {
+      fallback = FALLBACK;
+    }
+    return fallback;
+  }
+
+  static Mode start() {
+    if (start == null) {
+      start = Mode.ON;
+    }
+    return start;
+  }
+
+  static String session() {
+    if (session == null) {
+      session = open();
+    }
+    return session;
+  }
+
+  private static String open() {
+    return "s";
   }
 }

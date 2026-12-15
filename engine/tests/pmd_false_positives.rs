@@ -142,6 +142,15 @@ fn empty_collection_not_asked_of_a_nullable_method() {
 
 #[test]
 fn non_thread_safe_singleton_skips_lazy_immutable_values() {
-    let expected = ["Lazy.java:36", "Lazy.java:43", "Lazy.java:50", "Lazy.java:57"];
+    let expected = [
+        "Lazy.java:112",
+        "Lazy.java:47",
+        "Lazy.java:54",
+        "Lazy.java:61",
+        "Lazy.java:68",
+        "Lazy.java:76",
+        "Lazy.java:83",
+        "Lazy.java:90",
+    ];
     assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
