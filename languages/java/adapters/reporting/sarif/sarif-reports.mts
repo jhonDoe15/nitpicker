@@ -42,6 +42,7 @@ import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
+import { withInitCyclesGrouped } from './init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
 import {
@@ -229,9 +230,8 @@ export function sarifFindings(context: SarifContext): unknown[] {
     (result) => securitySubject(result, spotbugsSubject(result)),
   );
   const spotbugsFilter = context['spotbugsFilter'];
-  const withSources = withoutClassesWithoutSource(
-    dropEntityAssociations(spotbugs, projectRoot),
-    projectRoot,
+  const withSources = withInitCyclesGrouped(
+    withoutClassesWithoutSource(dropEntityAssociations(spotbugs, projectRoot), projectRoot),
   );
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;

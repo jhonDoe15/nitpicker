@@ -59,6 +59,13 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   annotated `@ManyToOne` or `@OneToOne`: an entity hands out its associated entity on purpose.
   Collections and other mutable values still fail, and the message names the copy (`List.copyOf`,
   `Map.copyOf`) or a record, and the exception.
+- **SpotBugs initialization cycles.** SpotBugs reports a static initialization cycle
+  (`IC_INIT_CIRCULARITY`) once per pair of classes in it, all with the same advice. The pairs that
+  connect are joined into one finding per cycle, whose message names every class in it
+  (`Initialization circularity among 3 classes: ...`). Its identity is the sorted class names, not
+  the arguments of one pair, and it sits at the pair whose sorted names come first (a pair reported twice by its file), so a report that
+  lists the pairs in another order matches the baseline. A cycle that gains or loses a class is a new
+  finding. A pair whose classes cannot be read stays as SpotBugs reported it.
 - **SpotBugs level.** SpotBugs marks lower-confidence findings with SARIF level `note`, which the
   SARIF ingester would classify as report-only. The preset instead fixes the threshold in the init
   script (`-low` with `security/low-priority.xml`, which keeps priority 3 only for a chosen list of

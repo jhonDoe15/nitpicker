@@ -1306,6 +1306,38 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   at most), and the branch where one of two locals is null. `tests/errorprone_value_false_positives.rs` holds the
   fixture; a deserialized `Boolean`, a `new Boolean` local, two large boxes and boxes reassigned through parentheses
   are the still-reported twins.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4044): judged from the source of the class that declares the inherited `equals`,
+  read closed: every field it reads is one of that class's own, directly or through a getter that only returns
+  it, and every other call resolves to a JDK comparison (`equals(Object)` on a value, `Object.getClass`,
+  `Class.isAssignableFrom`, `Objects.equals`/`deepEquals`, `Arrays.equals`/`deepEquals`, a boxed type's
+  `compare`). Not reported then: an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
+  whose `equals` a mapped class declares and compares only `@Id` or `@EmbeddedId` fields; and a class whose
+  `equals` tests `getClass()` of the receiver against the argument's and keeps a closed key apart from a field of
+  its own state. The key is closed when every compared field is private or final, of a primitive, boxed or
+  `String` type, initialised by nothing or a literal, and written only with `=` from a literal or from a parameter
+  its method uses nowhere else; a left-out field holds state when it is private or final and written the same way.
+  Any other write to a compared field (compound, `++`, an expression, a call, a field or a local, inside a lambda or
+  a nested class) keeps the finding. Neither shape applies when the reported class, or a class between it and the
+  declaring one, declares its own `hashCode()`. A field written in `hashCode()` or `toString()` (a cache) does not
+  count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
+  only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
+  JDK comparison, or any other call.
+- `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
+  (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
+  `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type, and nothing else can touch the field:
+  - the entry itself or private methods only it calls, which no other code of the top-level class names;
+  - no code of the top-level class calls the entry directly, on the class, a supertype or an unresolved receiver
+    (not `super`), since that runs it on the caller's thread too;
+  - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
+  - no class of the file extends the job class, which could call its `run()` through `super`;
+  - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
+    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+
+  The rest of the file is read once per top-level class, and only for a class that has a job entry.
+
+  Any other public method of a shared object may run on several threads, so it still counts. Missed on purpose:
+  one job instance handed to several threads at once. A field read by a public getter is still reported, since the
+  analyzer cannot see which thread calls it.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
