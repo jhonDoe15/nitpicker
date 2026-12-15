@@ -52,7 +52,6 @@ const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b|\bResult\s+[A-Za-z_$][\w$]*\
 const CALL =
   /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
 const IF_KEYWORD = /\bif\s*\(/u;
-const OWN_RECEIVERS = new Set(['this', 'super']);
 
 type At = { readonly file: string; readonly source: JavaSource; readonly at: number };
 
@@ -131,12 +130,38 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return ends;
   }
 
+  /** Whether a method can be overridden, so a call to it may run a subclass's version. */
+  function overridable(step: Located, member: Member): boolean {
+    const modifiers = /\b(?:static|private|final)\b/u;
+    const header = step.source.clean.slice(step.type.start, step.type.open);
+    return !modifiers.test(member.header) && !/\bfinal\b/u.test(header);
+  }
+
+  /** Whether every project subclass's own version of the method ends too (a subclass whose superclass
+   * cannot be told apart counts as one). */
+  function overridesEnd(step: Located, name: string): boolean {
+    return classes
+      .all()
+      .filter((other) => {
+        const { classes: chain, ambiguous } = classes.lineage(other);
+        return (
+          other.type !== step.type && (ambiguous || chain.some(({ type }) => type === step.type))
+        );
+      })
+      .every(
+        (other) =>
+          listed.get(other.name)?.has(name) === true ||
+          declared(other.type, name).every((member) => memberEnds(other, member)),
+      );
+  }
+
   /** Whether the call reaches a method that never returns, walking the lineage from its first class;
-   * a configured entry for a class on the way wins over what its body shows. */
+   * a configured entry for a class on the way wins over what its body shows. A `virtual` call also
+   * needs every subclass override to end. */
   function lineageEnds(
     found: Lineage,
     name: string,
-    callers: readonly Located[],
+    { callers, virtual }: { callers: readonly Located[]; virtual: boolean },
   ): boolean | undefined {
     for (const step of found.classes) {
       if (listed.get(step.name)?.has(name) === true) {
@@ -144,7 +169,11 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
       }
       const methods = declared(step.type, name);
       if (methods.length > 0) {
-        return methods.every((member) => memberEnds(step, member));
+        const dispatched = virtual && methods.some((member) => overridable(step, member));
+        return (
+          methods.every((member) => memberEnds(step, member)) &&
+          (!dispatched || overridesEnd(step, name))
+        );
       }
     }
     if (found.ambiguous) {
@@ -153,12 +182,14 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return found.outside.some((owner) => listedEnds(owner, name, callers)) || undefined;
   }
 
-  function unqualifiedEnds({ file, source, at }: At, name: string): boolean {
+  // `super.name()` starts at the superclass of the calling class and does not dispatch.
+  function unqualifiedEnds({ file, source, at }: At, name: string, fromSuper: boolean): boolean {
     for (const caller of classes.at(file, source, at)) {
       const found = classes.lineage(caller);
-      const ends = lineageEnds(found, name, found.classes);
-      if (ends !== undefined) {
-        return ends;
+      const searched = fromSuper ? { ...found, classes: found.classes.slice(1) } : found;
+      const ends = lineageEnds(searched, name, { callers: found.classes, virtual: !fromSuper });
+      if (ends !== undefined || fromSuper) {
+        return ends === true;
       }
     }
     return false;
@@ -204,7 +235,7 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     const target =
       from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
     if ('found' in target) {
-      return lineageEnds(classes.lineage(target.found), name, callers) === true;
+      return lineageEnds(classes.lineage(target.found), name, { callers, virtual: false }) === true;
     }
     return 'outside' in target && target.outside.some((owner) => listedEnds(owner, name, callers));
   }
@@ -219,8 +250,8 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
       return false;
     }
     const receiver = call[1]?.replaceAll(/\s/gu, '');
-    return receiver === undefined || OWN_RECEIVERS.has(receiver)
-      ? unqualifiedEnds(place, name)
+    return receiver === undefined || receiver === 'this' || receiver === 'super'
+      ? unqualifiedEnds(place, name, receiver === 'super')
       : qualifiedEnds(place, receiver, name);
   }
 

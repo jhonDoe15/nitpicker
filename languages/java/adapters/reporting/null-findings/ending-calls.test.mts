@@ -195,6 +195,15 @@ class Ctl extends Helper {
       );
     });
 
+    it('keeps reporting when two source files declare the same class', () => {
+      const files = {
+        'a/Helper.java': helper('a', 'System.out.println(m);'),
+        'copy/a/Helper.java': helper('a', 'throw new RuntimeException(m);'),
+        'c/Ctl.java': caller('import a.Helper;'),
+      };
+      expect(endsIn(files, ['c/Ctl.java', 5])).toBe(false);
+    });
+
     it('takes the superclass after a type parameter bound', () => {
       const text = `package web;
 import play.mvc.Controller;
@@ -284,6 +293,69 @@ class Ctl {
 }
 `;
       expect(endsAt(text, 5, [entry])).toBe(true);
+    });
+  });
+
+  describe('virtual calls and super', () => {
+    const base = (method: string) => `package shop;
+class Base {
+  ${method}
+  void show(Object value) {
+    if (value == null) { onMissing(); }
+  }
+}
+`;
+    const sub = (body: string) =>
+      `package shop;\nclass Lenient extends Base { @Override protected void onMissing() { ${body} } }\n`;
+    const throwing = 'protected void onMissing() { throw new IllegalStateException(); }';
+
+    it('keeps reporting when a project subclass overrides the helper with one that returns', () => {
+      const files = { 'shop/Base.java': base(throwing), 'shop/Lenient.java': sub('log();') };
+      expect(endsIn(files, ['shop/Base.java', 5])).toBe(false);
+    });
+
+    it('keeps reporting when a subclass whose superclass is ambiguous declares the helper', () => {
+      const other = 'package other;\npublic class Base { }\n';
+      const lenient = `package shop;
+import other.*;
+import more.*;
+class Lenient extends Base { protected void onMissing() { log(); } }
+`;
+      const files = {
+        'shop/Base.java': base(throwing),
+        'other/Base.java': other,
+        'more/Base.java': 'package more;\npublic class Base { }\n',
+        'shop/Lenient.java': lenient,
+      };
+      expect(endsIn(files, ['shop/Base.java', 5])).toBe(false);
+    });
+
+    it.each([
+      ['every override also throws', throwing, sub('throw new IllegalArgumentException();')],
+      ['the helper is final', 'protected final void onMissing() { throw new Error(); }', ''],
+    ])('takes the call as an exit when %s', (_, method, lenient) => {
+      const files = { 'shop/Base.java': base(method), 'shop/Lenient.java': lenient };
+      expect(endsIn(files, ['shop/Base.java', 5])).toBe(true);
+    });
+
+    const superCall = (parent: string, own: string, call = 'super.fail("x");') => ({
+      'shop/Base.java': `package shop;\nclass Base { ${parent} }\n`,
+      'shop/Ctl.java': `package shop;
+class Ctl extends Base {
+  ${own}
+  void show(Object value) {
+    if (value == null) { ${call} }
+  }
+}
+`,
+    });
+
+    it('resolves super.name() from the superclass, not from the calling class', () => {
+      const log = 'void fail(String m) { log(m); }';
+      const raise = 'void fail(String m) { throw new IllegalStateException(m); }';
+      expect(endsIn(superCall(log, raise), ['shop/Ctl.java', 5])).toBe(false);
+      expect(endsIn(superCall(raise, log), ['shop/Ctl.java', 5])).toBe(true);
+      expect(endsIn(superCall('', raise, 'super.missing();'), ['shop/Ctl.java', 5])).toBe(false);
     });
   });
 });
