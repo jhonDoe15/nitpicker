@@ -90,7 +90,7 @@ mod react_tests;
 mod recursion;
 mod operands;
 mod redirects;
-mod regexp;
+pub(crate) mod regexp;
 mod rendering;
 mod subscriptions;
 mod request_inputs;

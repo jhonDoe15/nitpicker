@@ -237,6 +237,12 @@ fn analyse(analysis: &Analysis, fixable: bool) -> Vec<Report> {
     scan.reports.into_inner()
 }
 
+/// Whether the analysis finds a quantifier that can trade characters with itself or another: the rule's verdict
+/// without its reports, which Java's REDOS asks so both regex rules judge a repetition alike.
+pub fn backtracks(analysis: &Analysis) -> bool {
+    !analyse(analysis, false).is_empty()
+}
+
 pub fn check(run: &mut Run) {
     if !run.wants(RULE) {
         return;
