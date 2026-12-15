@@ -1,10 +1,12 @@
   <rule name="UnboundedWait" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Wait with a deadline: future.get(30, TimeUnit.SECONDS), future.orTimeout(30, TimeUnit.SECONDS).join(), latch.await(30, TimeUnit.SECONDS) or thread.join(30_000), and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. An exception fits only code whose purpose is to wait for the work to finish, such as the main method of a command or a shutdown that joins a thread it just stopped.">
+        message="Wait with a deadline: future.get(30, TimeUnit.SECONDS), future.orTimeout(30, TimeUnit.SECONDS).join(), latch.await(30, TimeUnit.SECONDS) or thread.join(30_000), and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. A wait inside a task for more work submitted to the same pool can deadlock: once every thread of the pool waits, nothing runs the work they wait for. An exception fits only code whose purpose is to wait for the work to finish, such as the main method of a command or a shutdown that joins a thread it just stopped.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
         <value><![CDATA[
-//MethodCall[ArgumentList[@Size = 0]
+let $timeouts := ('orTimeout', 'completeOnTimeout', 'timeout', 'withTimeout', 'requestTimeout',
+                  'setRequestTimeout')
+return //MethodCall[ArgumentList[@Size = 0]
     or (@MethodName = 'join' and ArgumentList[@Size = 1]/NumericLiteral[@Image = ('0', '0L')])]
   [(@MethodName = ('get', 'join')
       and *[1][pmd-java:typeIs('java.util.concurrent.Future') or pmd-java:typeIs('java.util.concurrent.CompletableFuture')
@@ -12,10 +14,10 @@
         or pmd-java:typeIs('java.util.concurrent.ForkJoinTask')])
    or (@MethodName = 'join' and *[1][pmd-java:typeIs('java.lang.Thread')])
    or (@MethodName = 'await' and *[1][pmd-java:typeIs('java.util.concurrent.CountDownLatch')])]
-  [not(*[1]/descendant-or-self::MethodCall[@MethodName = ('orTimeout', 'completeOnTimeout')])]
+  [not(*[1]/descendant-or-self::MethodCall[@MethodName = $timeouts])]
   [let $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and exists(ancestor::MethodDeclaration[1]//VariableDeclarator[VariableId/@Name = $name]
-     /*[last()]/descendant-or-self::MethodCall[@MethodName = ('orTimeout', 'completeOnTimeout')]))]
+     /*[last()]/descendant-or-self::MethodCall[@MethodName = $timeouts]))]
   [not(ancestor::LambdaExpression[1][parent::ArgumentList/parent::MethodCall
         [@MethodName = ('thenApply', 'thenAccept', 'thenCompose', 'thenRun', 'thenCombine', 'handle', 'whenComplete',
                         'thenApplyAsync', 'thenAcceptAsync', 'thenComposeAsync')]
@@ -27,6 +29,20 @@
   [let $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and exists(ancestor::ForeachStatement[LocalVariableDeclaration//VariableId/@Name = $name]
      [*[2]/descendant-or-self::MethodCall[@MethodName = 'invokeAll']]))]
+  [not(self::MethodCall[@MethodName = ('get', 'join')][pmd-java:typeIs('org.asynchttpclient.Response')
+     or pmd-java:typeIs('com.ning.http.client.Response') or pmd-java:typeIs('play.libs.WS$HttpResponse')])]
+  [let $call := .,
+       $key := function($e) {
+         if ($e[self::VariableAccess]) then string($e/@Name)
+         else if ($e[self::MethodCall][ArgumentList[@Size = 0]]/*[1][self::VariableAccess])
+         then concat($e/*[1]/@Name, '.', $e/@MethodName) else '' }
+   return not($key(*[1]) != '' and (some $wait in ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
+         or self::LambdaExpression][1]//MethodCall[@MethodName = 'await'][ArgumentList[@Size = 1]][. << $call]
+       satisfies ($key($wait/ArgumentList/*[1]) = $key($call/*[1])
+         and (some $block in $call/ancestor::Block satisfies $block is $wait/parent::ExpressionStatement/parent::Block))))]
+  [let $name := *[1][self::VariableAccess]/@Name
+   return not(exists($name) and exists(ancestor::LambdaExpression[LambdaParameterList/LambdaParameter/VariableId/@Name = $name]
+     [parent::ArgumentList/parent::MethodCall/@MethodName = ('onRedeem', 'whenComplete', 'handle', 'addListener')]))]
 ]]></value>
       </property>
     </properties>
