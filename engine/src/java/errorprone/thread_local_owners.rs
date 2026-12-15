@@ -3,8 +3,9 @@
 //! - a private field created as a plain `new ThreadLocal<>()` (so `get` stores nothing, and unlike an
 //!   `InheritableThreadLocal` no thread started meanwhile copies the value), used only through `get`,
 //!   `set` and `remove` anywhere in its top-level class, whose every `set` runs inside a `try` of the same method
-//!   whose `finally` removes it (or sets `null`), preceded in that block only by other clears of a `ThreadLocal`: no
-//!   value outlives the call. The field carries no annotation, and its class and the classes around it none beyond
+//!   whose `finally` removes it (or sets `null`), preceded in that block only by comments and clears of other final
+//!   fields of the class made by `new ThreadLocal<>()`, `new InheritableThreadLocal<>()` or `ThreadLocal.withInitial`,
+//!   which cannot throw: no value outlives the call. The field carries no annotation, and its class and the classes around it none beyond
 //!   `@SuppressWarnings`, `@Deprecated` and `@FunctionalInterface`, since another one may generate a getter;
 //! - the class owns its only instances: an enum, or a class with only private constructors, no annotation on the
 //!   class, a constructor or a field, not `Serializable` or `Cloneable`, no subclass, constructor reference or
@@ -13,7 +14,8 @@
 use super::Context;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::{has_modifier, modifiers};
-use crate::java::types::expr::Binding;
+use crate::java::thread_local_setters::arguments_of;
+use crate::java::types::expr::{Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -55,11 +57,26 @@ fn harmless_around(context: &Context, class: Node) -> bool {
 /// The field starts as `new ThreadLocal<>()` with no class body: no initial value that a `get` would store, and no
 /// copy in a thread started while it is set, as an `InheritableThreadLocal` would make.
 fn plain_creation(context: &Context, declarator: Node) -> bool {
+    created_as(context, declarator, &["java.lang.ThreadLocal"])
+}
+
+/// The declarator's value is `new K<>()` with no class body, for `K` exactly one of `kinds`.
+fn created_as(context: &Context, declarator: Node, kinds: &[&str]) -> bool {
     let Some(value) = declarator.child_by_field_name("value").filter(|value| value.kind() == "object_creation_expression") else { return false };
     let body = named_children(value).iter().any(|part| part.kind() == "class_body");
     let created = value.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
-    let plain = matches!(created, Some(Type::Class(name, _)) if name == "java.lang.ThreadLocal");
-    plain && !body
+    let exact = matches!(created, Some(Type::Class(name, _)) if kinds.contains(&name.as_str()));
+    exact && !body
+}
+
+/// The declarator's value is a JDK `ThreadLocal` that is never null and whose `remove` and `set` do not throw.
+fn jdk_thread_local(context: &Context, declarator: Node) -> bool {
+    let initial = declarator.child_by_field_name("value").filter(|value| value.kind() == "method_invocation").is_some_and(|call| {
+        let named = call.child_by_field_name("name").is_some_and(|name| context.text(name) == "withInitial");
+        let on = call.child_by_field_name("object").and_then(|object| context.resolver.receiver(object));
+        named && matches!(on, Some(Receiver::Static(name)) if name == "java.lang.ThreadLocal")
+    });
+    initial || created_as(context, declarator, &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal"])
 }
 
 /// The class declared at the top of the file around a node: the code that can see a private field.
@@ -188,25 +205,43 @@ fn clears(context: &Context, field: &Field, call: Node) -> bool {
 /// `call` is `remove()` or `set(null)`.
 fn clear_shape(context: &Context, call: Node) -> bool {
     let name = call.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let arguments: Vec<Node> = call.child_by_field_name("arguments").map(named_children).unwrap_or_default();
-    match (name, arguments.as_slice()) {
+    match (name, arguments_of(call).as_slice()) {
         ("remove", []) => true,
         ("set", [value]) => value.kind() == "null_literal",
         _ => false,
     }
 }
 
-/// The `finally` block clears the field in one of its own statements, preceded only by clears of other values the
-/// file types as a `ThreadLocal`: any other statement may throw, exit or branch around the clear.
+/// `call` clears another final field of the class that holds a JDK `ThreadLocal`, so it cannot throw.
+fn clears_sibling(context: &Context, field: &Field, call: Node) -> bool {
+    let Some(object) = call.child_by_field_name("object").filter(|_| clear_shape(context, call)) else { return false };
+    let name = match object.kind() {
+        "identifier" => Some(object),
+        "field_access" => object.child_by_field_name("field"),
+        _ => None,
+    };
+    let Some(text) = name.map(|name| context.text(name)) else { return false };
+    let members = field.class.child_by_field_name("body").map(named_children).unwrap_or_default();
+    let finals = members.into_iter().filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "final"));
+    finals.flat_map(named_children).filter(|part| part.kind() == "variable_declarator").any(|declarator| {
+        let Some(declared) = declarator.child_by_field_name("name").filter(|declared| context.text(*declared) == text) else { return false };
+        let sibling = Field { class: field.class, name: field.name, text, declared: declared.id() };
+        jdk_thread_local(context, declarator) && refers(context, &sibling, object) == Some(true)
+    })
+}
+
+/// The `finally` block clears the field in one of its own statements, preceded only by comments and clears that
+/// cannot throw: any other statement may throw, exit or branch around the clear.
 fn finally_clears(context: &Context, field: &Field, finally: Node) -> bool {
-    let index = context.resolver.index;
-    let thread_local = |object: Node| matches!(context.resolver.type_of(object), Some(Type::Class(name, _)) if name == "java.lang.ThreadLocal" || index.is_subtype(&name, "java.lang.ThreadLocal"));
     let block = named_children(finally).into_iter().find(|part| part.kind() == "block");
     for statement in block.map(named_children).unwrap_or_default() {
+        if statement.kind().ends_with("comment") {
+            continue;
+        }
         let call = statement.named_child(0).filter(|call| statement.kind() == "expression_statement" && call.kind() == "method_invocation");
         match call {
             Some(call) if clears(context, field, call) => return true,
-            Some(call) if clear_shape(context, call) && call.child_by_field_name("object").is_some_and(thread_local) => {}
+            Some(call) if clears_sibling(context, field, call) => {}
             _ => return false,
         }
     }

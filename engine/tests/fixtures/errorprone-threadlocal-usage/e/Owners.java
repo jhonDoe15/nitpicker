@@ -138,11 +138,16 @@ class Owners {
     }
   }
 
-  /** A harmless annotation on the class, and clears of other thread-locals before the clear: not reported. */
+  /**
+   * A harmless annotation on the class, and only comments and clears of final JDK thread-locals of the class before
+   * the clear: not reported.
+   */
   @SuppressWarnings("unused")
   static class Heron {
     private final ThreadLocal<Duration> plume = new ThreadLocal<>();
     private final ThreadLocal<Duration> wingspan = new ThreadLocal<>();
+    private final InheritableThreadLocal<Duration> roost = new InheritableThreadLocal<>(); // reported
+    private final ThreadLocal<Duration> nest = ThreadLocal.withInitial(() -> Duration.ZERO);
 
     void glide(Duration time, Runnable flight) {
       try {
@@ -150,8 +155,11 @@ class Owners {
         wingspan.set(time);
         flight.run();
       } finally {
+        // landed
+        roost.remove();
+        this.nest.remove();
         plume.remove();
-        wingspan.set(null);
+        wingspan.set(/* landed */ null);
       }
     }
   }
@@ -405,6 +413,55 @@ class Owners {
       } finally {
         out.close();
         bloom.remove();
+      }
+    }
+  }
+
+  /** An earlier clear that may throw: a lookup, a field that may be null, a parameter, or a subclass. */
+  static class Sluice {
+    private final ThreadLocal<Duration> reed = new ThreadLocal<>(); // reported
+    private final ThreadLocal<Duration> silt = new ThreadLocal<>(); // reported
+    private final ThreadLocal<Duration> eddy = new ThreadLocal<>(); // reported
+    private final ThreadLocal<Duration> foam = new ThreadLocal<>(); // reported
+    private ThreadLocal<Duration> spillway;
+    private final Ripple ripple = new Ripple(); // reported
+    private final ThreadLocal<Duration> brook = new ThreadLocal<>(); // reported
+
+    static final class Ripple extends ThreadLocal<Duration> {
+      @Override
+      public void remove() {
+        throw new IllegalStateException();
+      }
+    }
+
+    private ThreadLocal<Duration> channel() {
+      return brook;
+    }
+
+    void open(Duration time, ThreadLocal<Duration> inlet) {
+      try {
+        reed.set(time);
+      } finally {
+        channel().remove();
+        reed.remove();
+      }
+      try {
+        silt.set(time);
+      } finally {
+        spillway.remove();
+        silt.remove();
+      }
+      try {
+        eddy.set(time);
+      } finally {
+        inlet.remove();
+        eddy.remove();
+      }
+      try {
+        foam.set(time);
+      } finally {
+        ripple.remove();
+        foam.remove();
       }
     }
   }

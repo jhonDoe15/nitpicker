@@ -877,8 +877,9 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
   `remove` anywhere in its top-level class, whose every `set` sits in a `try` of the same method whose `finally`
-  calls `remove()` or `set(null)` on it, preceded in that block only by such clears of other `ThreadLocal`s; the
-  field carries no annotation, and its class and the classes around it none beyond `@SuppressWarnings`,
+  calls `remove()` or `set(null)` on it, preceded in that block only by comments and such clears of other final
+  fields of the class made by `new ThreadLocal<>()`, `new InheritableThreadLocal<>()` or `ThreadLocal.withInitial`
+  (anything else before the clear may throw and skip it); the field carries no annotation, and its class and the classes around it none beyond `@SuppressWarnings`,
   `@Deprecated` and `@FunctionalInterface` (another one, such as Lombok's `@Getter`, may hand the field out). It is
   also spared when the class owns its only instances: an enum, or a class with only private constructors, no
   annotation on the class, a constructor or a field, not `Serializable` or `Cloneable`, and no subclass,
