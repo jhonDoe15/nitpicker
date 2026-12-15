@@ -61,14 +61,16 @@ fn rules_on(fixture: &str, wanted: &[u64], exact: bool) -> Vec<(String, u64)> {
 }
 
 /// `==` against `Boolean.TRUE` of `Boolean.valueOf(..)` or of a local that starts as an autoboxed `boolean`, between
-/// two values that can only be cached boxes, as the fast path before `equals` or `compareTo` of the same pair, and in
-/// the branch taken when one of two locals is null is not reported. A `Boolean` parameter, field, deserialized value or
-/// `new Boolean` local against `Boolean.TRUE`, two `Boolean` variables, ids read from objects, a large or reassigned value, a map value, a `reduce` accumulator, `new Boolean`,
-/// a fast path before another pair, a local reassigned in the null branch, fields, a non-null pair, the branch of
-/// `a != null || b != null`, an ordering such as `a.compareTo(b) < 0 || a == b` and `a == b && a.equals(b)` still are.
+/// two values that can only be cached boxes, as the fast path before `equals` or `compareTo` of the same pair (alone or
+/// behind a null test of the pair), and in the branch taken when one of two locals is null is not reported. A `Boolean`
+/// parameter, field, deserialized value or `new Boolean` local against `Boolean.TRUE`, two `Boolean` variables, ids
+/// read from objects, a large value, a value reassigned also through parentheses (`(x)++`, `(x) = v`), a map value, a
+/// `reduce` accumulator, `new Boolean`, a fast path before another pair or behind another condition, a local
+/// reassigned in the null branch, fields, a non-null pair, the branch of `a != null || b != null`, an ordering such as
+/// `a.compareTo(b) < 0 || a == b` and `a == b && a.equals(b)` still are.
 #[test]
 fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
-    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [11, 12, 13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93, 102, 107]);
+    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [11, 12, 13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93, 102, 107, 109, 117, 122]);
 }
 
 /// The checks the engine hands back to Error Prone for a fixture folder, every Error Prone check running.
@@ -92,12 +94,13 @@ fn handed_back(fixture: &str) -> Vec<String> {
 
 /// A local declared in a case group of an old-style `switch` and reassigned in a later group is not taken as a cached
 /// box: its comparison goes on to be reported (the engine cannot place nulls inside a switch, so it hands the file to
-/// Error Prone, which reports it). The same local never reassigned is skipped, and nothing is handed back.
+/// Error Prone, which reports it). The same local never reassigned is skipped, and nothing is handed back; the switch
+/// itself is still reported by StatementSwitchToExpressionSwitch, so the engine ran on that file.
 #[test]
 fn boxed_local_reassigned_in_a_later_case_group_stays_reported() {
     assert_eq!(handed_back("boxed-switch"), ["BoxedPrimitiveEquality", "ReferenceEquality"]);
     assert_eq!(handed_back("boxed-switch-kept"), Vec::<String>::new());
-    assert_eq!(lines("BoxedPrimitiveEquality", "boxed-switch-kept", &[]), Vec::<u64>::new());
+    assert_eq!(lines("StatementSwitchToExpressionSwitch", "boxed-switch-kept", &[]), [6]);
 }
 
 /// Whether a rule reports `==` between objects: the Error Prone, PMD and SpotBugs rules the boxed fixtures pin.
@@ -115,8 +118,9 @@ fn rows(lines: &[u64], rules: &[&str]) -> Vec<(String, u64)> {
 /// The skipped box lines come back under no other Error Prone or SpotBugs rule: the SpotBugs port makes the same
 /// decision in its default hardened mode and answers as SpotBugs only with `--spotbugs-exact`. PMD's
 /// CompareObjectsWithEquals still reports the cached boxes, the fast path and the null branch (a known remainder); it
-/// skips `Boolean.TRUE` by its all-caps name. A `Boolean` read back from a stream or made with `new Boolean` is reported
-/// by all three rules in both modes.
+/// skips `Boolean.TRUE` by its all-caps name. A `Boolean` read back from a stream or made with `new Boolean`, two large
+/// boxes, a fast path behind an unrelated condition and boxes reassigned through parentheses are reported by all three
+/// rules in both modes, and by PMD; SpotBugs itself drops a comparison its method follows with `equals` (line 109).
 #[test]
 fn value_safe_boxes_are_skipped_by_every_rule() {
     let pmd = "CompareObjectsWithEquals";
@@ -130,6 +134,11 @@ fn value_safe_boxes_are_skipped_by_every_rule() {
     let made = rows(&[102, 107], &["BoxedPrimitiveEquality", "RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", "ReferenceEquality"]);
     assert_eq!(rules_on("boxed", &[102, 107], false), made);
     assert_eq!(rules_on("boxed", &[102, 107], true), made);
+    let mut boxes = rows(&[33, 109, 117, 122], &["BoxedPrimitiveEquality", pmd, "ReferenceEquality"]);
+    boxes.extend(rows(&[33, 117, 122], &["RC_REF_COMPARISON"]));
+    boxes.sort();
+    assert_eq!(rules_on("boxed", &[33, 109, 117, 122], false), boxes);
+    assert_eq!(rules_on("boxed", &[33, 109, 117, 122], true), boxes);
     let identity = [14, 18, 23, 24, 29, 43];
     assert_eq!(rules_on("identity", &identity, false), rows(&identity, &[pmd]));
     assert_eq!(rules_on("identity", &identity, true), rows(&identity, &[pmd]));

@@ -1284,9 +1284,10 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
 - `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
   `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
   share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
-  values that can only be cached boxes, `==` OR'ed with a value test of the same pair, and the branch where one of
-  two locals is null. `tests/errorprone_value_false_positives.rs` holds the fixture; a deserialized `Boolean`, a
-  `new Boolean` local and two large boxes are the still-reported twins.
+  values that can only be cached boxes, `==` OR'ed with a value test of the same pair (behind null tests of the pair
+  at most), and the branch where one of two locals is null. `tests/errorprone_value_false_positives.rs` holds the
+  fixture; a deserialized `Boolean`, a `new Boolean` local, two large boxes and boxes reassigned through parentheses
+  are the still-reported twins.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

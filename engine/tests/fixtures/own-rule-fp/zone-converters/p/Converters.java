@@ -56,3 +56,13 @@ class LegacyBridge implements AttributeConverter<LocalDateTime, Date> {
     return LocalDateTime.ofInstant(dbData.toInstant(), new Pinned().zone());
   }
 }
+
+class ClockText implements AttributeConverter<LocalDateTime, String> {
+  public String convertToDatabaseColumn(LocalDateTime attribute) {
+    return attribute.atZone(ZoneId.systemDefault()).toInstant().toString();
+  }
+
+  public LocalDateTime convertToEntityAttribute(String dbData) {
+    return LocalDateTime.ofInstant(Instant.parse(dbData), ZoneId.systemDefault());
+  }
+}

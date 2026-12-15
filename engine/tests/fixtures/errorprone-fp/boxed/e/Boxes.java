@@ -106,4 +106,19 @@ class Boxes {
     Boolean fresh = new Boolean(text);
     return fresh == Boolean.TRUE;
   }
+  boolean lenient(Integer a, Integer b, boolean loose) { return a == b || (loose && a.equals(b)); }
+  boolean tally(int n) {
+    Integer seen = 0;
+    Integer expected = 0;
+    for (int i = 0; i < n; i++) {
+      (seen)++;
+      (expected)++;
+    }
+    return seen == expected;
+  }
+  boolean swapped(Integer other) {
+    Integer x = 1;
+    (x) = other;
+    return x == Integer.valueOf(1);
+  }
 }

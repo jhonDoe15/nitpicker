@@ -139,12 +139,7 @@ fn fixed_value<'t>(context: &Context<'t>, declared: Node<'t>, usage: Node<'t>) -
         let name = declared.child_by_field_name("name").map(|name| context.text(name))?;
         let mut written = false;
         crate::engine::source::walk(parent(scope)?, |part| {
-            let target = match part.kind() {
-                "assignment_expression" => part.child_by_field_name("left"),
-                "update_expression" => part.named_child(0),
-                _ => None,
-            };
-            written |= target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name);
+            written |= written_variable(part).is_some_and(|target| context.text(target) == name);
         });
         return (!written).then(|| declared.child_by_field_name("value")).flatten();
     }
@@ -165,14 +160,19 @@ fn small(value: Option<Const>) -> bool {
 pub fn reassigned<'t>(context: &Context<'t>, scope: Node<'t>, usage: Node<'t>) -> bool {
     let mut written = false;
     crate::engine::source::walk(scope, |part| {
-        let target = match part.kind() {
-            "assignment_expression" => part.child_by_field_name("left"),
-            "update_expression" => part.named_child(0),
-            _ => None,
-        };
-        written |= target.is_some_and(|target| target.kind() == "identifier" && same_variable(context, target, usage));
+        written |= written_variable(part).is_some_and(|target| same_variable(context, target, usage));
     });
     written
+}
+
+/// The variable an assignment or `++`/`--` writes when it names one, also through parentheses (`(x)++`, `(x) = v`).
+fn written_variable(part: Node) -> Option<Node> {
+    let target = match part.kind() {
+        "assignment_expression" => part.child_by_field_name("left"),
+        "update_expression" => part.named_child(0),
+        _ => None,
+    };
+    target.map(unwrap).filter(|target| target.kind() == "identifier")
 }
 
 /// Whether a boxed operand can only hold a value of the box cache: a small constant, `Integer.valueOf(3)`, a local

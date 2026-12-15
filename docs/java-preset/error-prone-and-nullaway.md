@@ -880,15 +880,16 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   when `this` meets each element of a scan (`p != this` on the parameter
   of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
   reassign), when `==` is OR'ed (`!=` AND'ed) with a value test of the same pair (`a.equals(b)`,
-  `Objects.equals(a, b)`, `a.compareTo(b) == 0`, also behind guards), or in the branch an `if` or `?:` takes when
-  `a == null || b == null` for two locals that branch does not reassign. `this` against a parameter, field or call,
+  `Objects.equals(a, b)`, `a.compareTo(b) == 0`, also behind null tests of the pair such as `a != null &&`), or in
+  the branch an `if` or `?:` takes when `a == null || b == null` for two locals that branch does not reassign. `this`
+  against a parameter, field or call, a value test behind any other condition (`a == b || (loose && a.equals(b))`),
   an ordering next to `==` (`a.compareTo(b) < 0 || a == b`), the branch of `a != null || b != null`, strings and
   other types that declare `equals` compared alone, and fields in the null branch, stay reported.
 - `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported when the other
   side can only be one of those two instances: one of them written out, `Boolean.valueOf(...)`, an autoboxed
   `boolean`, or a local never reassigned that starts as one of those. Nor is `==` between two values that can only be
-  cached boxes: a constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one
-  (in an old-style `switch`, never assigned in any case group), or the parameter of the one lambda of `filter`,
+  cached boxes: a constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned (also not as
+  `(x)++` or `(x) = v`) that starts as one (in an old-style `switch`, never assigned in any case group), or the parameter of the one lambda of `filter`,
   `anyMatch`, `allMatch`, `noneMatch`, `forEach`, `peek`, `takeWhile` or `dropWhile` called on `Stream.of`,
   `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch of `ReferenceEquality`
   above are not reported either. A `Boolean` parameter, field, call result, cast or deserialized value against

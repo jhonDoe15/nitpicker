@@ -60,8 +60,9 @@ fn joined<'t>(context: &Context<'t>, node: Node<'t>, joiner: &str, out: &mut Vec
     }
 }
 
-/// Whether `a == b` is OR'ed with a value test of the pair (`a == b || a.equals(b)`, also when the test is guarded:
-/// `a == b || (a != null && a.compareTo(b) == 0)`), or `a != b` AND'ed with a value inequality of it.
+/// Whether `a == b` is OR'ed with a value test of the pair (`a == b || a.equals(b)`, also when the test is guarded by
+/// null tests of the pair alone: `a == b || (a != null && a.compareTo(b) == 0)`), or `a != b` AND'ed with a value
+/// inequality of it.
 fn fast_path<'t>(context: &Context<'t>, node: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     let negated = operator_text(context, node) == "!=";
     let (joiner, guard) = if negated { ("&&", "||") } else { ("||", "&&") };
@@ -74,8 +75,23 @@ fn fast_path<'t>(context: &Context<'t>, node: Node<'t>, lhs: Node<'t>, rhs: Node
     operands.into_iter().filter(|operand| operand.id() != node.id()).any(|operand| {
         let mut guarded = Vec::new();
         joined(context, operand, guard, &mut guarded);
-        guarded.into_iter().any(|part| value_test(context, part, lhs, rhs, negated))
+        let tests = |part: &Node<'t>| value_test(context, *part, lhs, rhs, negated);
+        guarded.iter().any(tests) && guarded.iter().all(|part| tests(part) || null_guard(context, *part, lhs, rhs, negated))
     })
+}
+
+/// Whether a guard next to the value test only keeps it from a null of the pair: `a != null` (or `a == null` OR'ed
+/// before a value inequality). Any other condition can skip the value test, and then the `==` decides alone.
+fn null_guard<'t>(context: &Context<'t>, part: Node<'t>, lhs: Node<'t>, rhs: Node<'t>, negated: bool) -> bool {
+    let part = unwrap(part);
+    let (Some(left), Some(right)) = (part.child_by_field_name("left").map(unwrap), part.child_by_field_name("right").map(unwrap)) else { return false };
+    let operand = match (left.kind(), right.kind()) {
+        (_, "null_literal") => left,
+        ("null_literal", _) => right,
+        _ => return false,
+    };
+    let pair = |side: Node<'t>| super::symbol_key::same_symbol(context, operand, side);
+    part.kind() == "binary_expression" && operator_text(context, part) == if negated { "==" } else { "!=" } && (pair(lhs) || pair(rhs))
 }
 
 /// The operand of `x == null` or `null == x`; `x != null` tells nothing about which side is null.

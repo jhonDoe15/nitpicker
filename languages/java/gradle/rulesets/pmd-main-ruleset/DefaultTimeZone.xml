@@ -16,7 +16,9 @@ let $reads := (
 )
 (: A JDBC binder or ORM type converter maps java.time to java.sql and java.util dates, which are defined in the JVM
    zone: there the default zone is the contract, so such a class is reported once, for the deployment to pin it. The
-   nearest type body decides: a read in an anonymous or local class inside a converter stays reported. :)
+   nearest type body decides: a read in an anonymous or local class inside a converter stays reported. Only a converter
+   that names a legacy date (java.util.Date and its java.sql subclasses, or Calendar) anywhere in its body or type
+   arguments counts: one between java.time and text or numbers reports every read. :)
 return $reads[
   let $read := ., $class := ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnnotationTypeDeclaration][1]
   return not($class[self::ClassDeclaration][not(@Local = true())][pmd-java:typeIs('org.hibernate.type.descriptor.java.JavaTypeDescriptor')
@@ -29,6 +31,7 @@ return $reads[
       or pmd-java:typeIs('org.apache.ibatis.type.TypeHandler')
       or pmd-java:typeIs('org.jooq.Converter')
       or pmd-java:typeIs('org.jooq.Binding')]
+      [.//ClassType[pmd-java:typeIs('java.util.Date') or pmd-java:typeIs('java.util.Calendar')]]
     and (some $earlier in $reads satisfies ($earlier << $read and $earlier/ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration or self::RecordDeclaration or self::AnnotationTypeDeclaration][1] is $class)))
 ]
 ]]></value>
