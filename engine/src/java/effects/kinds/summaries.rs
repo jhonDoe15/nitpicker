@@ -67,26 +67,62 @@ struct Seen {
     len: usize,
 }
 
-/// The summaries a call site read while it was classified: each once, at the shortest length it was read at. A
-/// summary only grows, so the site would give the same answer again exactly when each of them is still that long;
-/// keeping every read instead repeats a callee's reads once per call to it, which grows with the product of the
-/// calls on a path (`pruned`).
+/// What a call site read: a summary it read itself, or all an entry of the pruning memo read, kept by reference.
+enum Read {
+    One(Seen),
+    Entry(Rc<[Seen]>),
+}
+
+/// The summaries a call site read while it was classified, in the order it read them: each it read itself once, at
+/// the shortest length it was read at, and each entry of the pruning memo it took in once, shared with every other
+/// site that took it in. A summary only grows, so the site would give the same answer again exactly when each of
+/// them is still that long; keeping every read instead repeats a callee's reads once per call to it, which grows
+/// with the product of the calls on a path, and copying an entry's reads into each site grows with sites times
+/// entry (`pruned`).
 #[derive(Default)]
 struct Trace {
-    seen: Vec<Seen>,
+    reads: Vec<Read>,
     at: HashMap<String, usize>,
 }
 
 impl Trace {
     fn record(&mut self, seen: Cow<'_, Seen>) {
-        match self.at.get(&seen.key) {
-            Some(&at) => self.seen[at].len = self.seen[at].len.min(seen.len),
-            None => {
-                self.at.insert(seen.key.clone(), self.seen.len());
-                self.seen.push(seen.into_owned());
+        match self.at.get(&seen.key).map(|at| &mut self.reads[*at]) {
+            Some(Read::One(known)) => known.len = known.len.min(seen.len),
+            _ => {
+                self.at.insert(seen.key.clone(), self.reads.len());
+                self.reads.push(Read::One(seen.into_owned()));
             }
         }
     }
+
+    /// Takes in what an entry of the pruning memo read, once.
+    fn take_in(&mut self, entry: &Rc<[Seen]>) {
+        let known = |read: &Read| matches!(read, Read::Entry(known) if Rc::ptr_eq(known, entry));
+        if !self.reads.iter().any(known) {
+            self.reads.push(Read::Entry(entry.clone()));
+        }
+    }
+
+    /// Every summary read, once each, for an entry of the pruning memo: entries a caller takes in stay flat.
+    fn flat(self) -> Rc<[Seen]> {
+        let mut flat = Self::default();
+        for read in &self.reads {
+            match read {
+                Read::One(seen) => flat.record(Cow::Borrowed(seen)),
+                Read::Entry(entry) => entry.iter().for_each(|seen| flat.record(Cow::Borrowed(seen))),
+            }
+        }
+        flat.reads.into_iter().filter_map(|read| if let Read::One(seen) = read { Some(seen) } else { None }).collect()
+    }
+}
+
+/// Every summary a site's reads hold, in the order it read them.
+fn each(reads: &[Read]) -> impl Iterator<Item = &Seen> {
+    reads.iter().flat_map(|read| match read {
+        Read::One(seen) => std::slice::from_ref(seen),
+        Read::Entry(entry) => &entry[..],
+    })
 }
 
 pub struct Summaries {
@@ -165,7 +201,7 @@ impl Summaries {
     /// no project class declares always reads as empty, so it is not looked up again.
     pub fn compute(&self, program: &Program) {
         let sites = program.summary_sites.get_or_init(|| Rc::new(sites(program))).clone();
-        let mut seen: Vec<Vec<Vec<Seen>>> =
+        let mut seen: Vec<Vec<Vec<Read>>> =
             sites.iter().map(|(_, calls)| calls.iter().map(|_| Vec::new()).collect()).collect();
         let mut changed = true;
         for round in 0..ROUNDS {
@@ -184,9 +220,9 @@ impl Summaries {
                     }
                     *self.trace.borrow_mut() = Some(Trace::default());
                     let found = self.at(program, call);
-                    *seen = self.trace.borrow_mut().take().map(|trace| trace.seen).unwrap_or_default();
+                    *seen = self.trace.borrow_mut().take().map(|trace| trace.reads).unwrap_or_default();
                     #[cfg(test)]
-                    self.longest.set(self.longest.get().max(seen.len()));
+                    self.longest.set(self.longest.get().max(each(seen).count()));
                     for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
                     }
@@ -199,8 +235,8 @@ impl Summaries {
     }
 
     /// Whether every summary a site read is as long as it was; looks them up in the order the site did.
-    fn unchanged(&self, program: &Program, seen: &[Seen]) -> bool {
-        seen.iter().all(|Seen { key, target: (owner, name, desc), len }| {
+    fn unchanged(&self, program: &Program, reads: &[Read]) -> bool {
+        each(reads).all(|Seen { key, target: (owner, name, desc), len }| {
             self.known(program, key, owner, name, desc).len() == *len
         })
     }
