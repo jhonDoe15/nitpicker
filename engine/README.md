@@ -1285,6 +1285,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   whose `equals` comes from a mapped class of its own hierarchy is not reported: entity identity is the primary key.
   Neither is a class whose inherited `equals` tests `getClass()` against the argument's and compares only some of
   its class's own fields: it is defined by a key. An unmarked class that extends an entity base is still reported.
+- `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
+  (#4057, #4058): a read counts against a write only when the two can run under different entries. A method other
+  code can call is an entry; a private method runs under the entries of the class's methods that call it, unless a
+  lambda, a method reference or a nested class names it. A job whose `run()` hands a field to a private helper is
+  one thread; a field read by a public getter is still reported, since the analyzer cannot see which thread calls it.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

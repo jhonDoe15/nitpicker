@@ -4,8 +4,10 @@
 //! SpotBugs looks at one class file at a time: methods only (constructors, initializers and lambda bodies never count),
 //! and only fields the class declares itself. Code counts as locked inside a `synchronized` method or block, where a
 //! lock is held (`locks.rs`), and in a private method whose every call in the class's own methods is made from locked
-//! code, a constructor or a lambda; a private method nothing calls counts as locked too.
+//! code, a constructor or a lambda; a private method nothing calls counts as locked too. Outside `--spotbugs-exact`,
+//! reads and writes that `entries.rs` puts on one thread do not count against each other.
 mod atomicity;
+mod entries;
 mod locks;
 mod order;
 mod uses;
@@ -72,8 +74,11 @@ fn parameter_type(context: &Context, parameter: Node) -> Option<Type> {
     Some(if parameter.kind() == "spread_parameter" { Type::Array(Box::new(written)) } else { written })
 }
 
-/// The private methods SpotBugs takes for locked: those whose every call from the class's methods is locked.
-fn locked_private<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -> HashSet<usize> {
+/// A call from the class's own methods to one of its private methods: the caller's position in `methods`, the
+/// callee's declaration id and the call.
+type PrivateCall<'a> = (usize, usize, Node<'a>);
+
+fn private_calls<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) -> Vec<PrivateCall<'a>> {
     let private: Vec<(String, Vec<Option<Type>>, usize)> = methods
         .iter()
         .filter(|method| has_modifier(method.declaration, "private"))
@@ -100,7 +105,16 @@ fn locked_private<'a>(context: &Context<'a>, own: &str, methods: &[Method<'a>]) 
             }
         }
     }
-    let mut locked: HashSet<usize> = private.iter().map(|(_, _, id)| *id).collect();
+    calls
+}
+
+/// The private methods SpotBugs takes for locked: those whose every call from the class's methods is locked.
+fn locked_private<'a>(methods: &[Method<'a>], calls: &[PrivateCall<'a>]) -> HashSet<usize> {
+    let mut locked: HashSet<usize> = methods
+        .iter()
+        .filter(|method| has_modifier(method.declaration, "private"))
+        .map(|method| method.declaration.id())
+        .collect();
     loop {
         let open: Vec<usize> = calls.iter().filter(|(at, callee, node)| locked.contains(callee) && !methods[*at].locked_at(*node, &locked)).map(|(_, callee, _)| *callee).collect();
         if open.is_empty() {
@@ -129,8 +143,10 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
         own_nodes(code, &mut nodes);
         methods.push(Method { declaration: *member, nodes, held: locks::Held::of(context, code), synchronized: synchronized(context, *member) });
     }
-    let locked = locked_private(context, &own, &methods);
-    atomicity::report(context, &own, &methods, &|method: &Method, node| method.locked_at(node, &locked));
+    let calls = private_calls(context, &own, &methods);
+    let locked = locked_private(&methods, &calls);
+    let entries = if super::hardened() { entries::of(context, body, &methods, &calls) } else { entries::alone(&methods) };
+    atomicity::report(context, &own, &methods, &entries, &|method: &Method, node| method.locked_at(node, &locked));
 }
 
 /// The field of the class itself that a name or `object.name` expression stands for.

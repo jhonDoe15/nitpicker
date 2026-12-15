@@ -487,6 +487,60 @@ fn equals_inherited_by_identity_design_is_not_reported() {
     assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), expected);
 }
 
+const COUNTERS: &str = "package e;
+
+class Counters implements Runnable {
+  int count;
+  int from;
+  int hits;
+  int seen;
+
+  public void run() {
+    tally();
+    use(count);
+  }
+
+  private void tally() {
+    count++;
+  }
+
+  public int call() {
+    normalize();
+    return from;
+  }
+
+  private void normalize() {
+    from = from - from % 10;
+  }
+
+  public void a() { bump(); }
+
+  public int b() {
+    bump();
+    return hits;
+  }
+
+  private void bump() {
+    hits++;
+  }
+
+  public void visit() {
+    seen++;
+  }
+
+  public int total() { return seen; }
+
+  private void use(int value) {}
+}
+";
+
+/// #4057: a private method only `run()` or `call()` calls updates a field the caller reads, on the caller's thread.
+/// A private method two entries call, and a counter another public method reads, are still reported.
+#[test]
+fn non_atomic_operations_on_one_thread_are_not_reported() {
+    assert_eq!(lines("AT_", &[("e/Counters.java", COUNTERS)]), at("Counters.java", &[35, 39]));
+}
+
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
@@ -495,4 +549,6 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
     let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
     assert_eq!(equals.len(), 6, "{equals:?}");
+    let counters = lines_with("AT_", &[("e/Counters.java", COUNTERS)], &["--spotbugs-exact"]);
+    assert_eq!(counters, at("Counters.java", &[15, 24, 35, 39]));
 }

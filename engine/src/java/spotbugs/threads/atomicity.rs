@@ -3,7 +3,8 @@
 //! non-static field counts only when written on the object in local slot 0: `this` in a method, the first parameter of
 //! a static method. The write is a non-atomic operation when `order.rs` says so (`volatile` fields too), else, for
 //! fields that are not `volatile`, a write of a `long` or `double`, else a stale write. One finding per method, field
-//! and pattern, at the first such write.
+//! and pattern, at the first such write. Outside `--spotbugs-exact` a read made under the same single entry as the
+//! write (`entries.rs`) does not count: both run on one thread.
 use super::super::{Context, names, place};
 use super::{Method, order, own_field};
 use crate::java::flow::cfg::{self, Exit};
@@ -270,6 +271,7 @@ pub fn report<'a>(
     context: &Context<'a>,
     own: &str,
     methods: &[Method<'a>],
+    entries: &super::entries::Entries,
     locked: &dyn Fn(&Method, Node) -> bool,
 ) {
     let mut readers: HashMap<Key, HashSet<usize>> = HashMap::new();
@@ -328,9 +330,10 @@ pub fn report<'a>(
         .unwrap_or(own)
         .to_string();
     for write in writes {
+        let one_thread = |reader: usize| entries[reader].len() == 1 && entries[reader] == entries[write.method];
         let read_elsewhere = readers
             .get(&write.key)
-            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method));
+            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !one_thread(*reader)));
         if !read_elsewhere {
             continue;
         }
