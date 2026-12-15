@@ -1290,10 +1290,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   A class read only from a class file, a value `equals` on a mapped base, a `super.equals` call or any other call
   keeps the finding.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
-  (#4057, #4058): a read counts against a write only when the two can run under different entries. A method other
-  code can call is an entry; a private method runs under the entries of the class's methods that call it, unless a
-  lambda, a method reference or a nested class names it. A job whose `run()` hands a field to a private helper is
-  one thread; a field read by a public getter is still reported, since the analyzer cannot see which thread calls it.
+  (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
+  `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type: the entry itself or private methods
+  only it calls, and no lambda, method reference or nested class names. Any other public method of a shared object
+  may run on several threads, so it still counts. Missed on purpose: one job instance handed to several threads at
+  once. A field read by a public getter is still reported, since the analyzer cannot see which thread calls it.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

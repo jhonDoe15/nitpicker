@@ -4,7 +4,7 @@
 //! a static method. The write is a non-atomic operation when `order.rs` says so (`volatile` fields too), else, for
 //! fields that are not `volatile`, a write of a `long` or `double`, else a stale write. One finding per method, field
 //! and pattern, at the first such write. Outside `--spotbugs-exact` a read made under the same single entry as the
-//! write (`entries.rs`) does not count: both run on one thread.
+//! write, when that entry is a job's `run()` or `call()` (`entries.rs`), does not count: both run on one thread.
 use super::super::{Context, names, place};
 use super::{Method, order, own_field};
 use crate::java::flow::cfg::{self, Exit};
@@ -330,10 +330,9 @@ pub fn report<'a>(
         .unwrap_or(own)
         .to_string();
     for write in writes {
-        let one_thread = |reader: usize| entries[reader].len() == 1 && entries[reader] == entries[write.method];
         let read_elsewhere = readers
             .get(&write.key)
-            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !one_thread(*reader)));
+            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method)));
         if !read_elsewhere {
             continue;
         }

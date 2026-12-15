@@ -5,7 +5,7 @@
 //! and only fields the class declares itself. Code counts as locked inside a `synchronized` method or block, where a
 //! lock is held (`locks.rs`), and in a private method whose every call in the class's own methods is made from locked
 //! code, a constructor or a lambda; a private method nothing calls counts as locked too. Outside `--spotbugs-exact`,
-//! reads and writes that `entries.rs` puts on one thread do not count against each other.
+//! reads and writes that `entries.rs` puts on one job's thread do not count against each other.
 mod atomicity;
 mod entries;
 mod locks;
@@ -145,7 +145,7 @@ pub fn threads<'a>(context: &Context<'a>, class: Node<'a>) {
     }
     let calls = private_calls(context, &own, &methods);
     let locked = locked_private(&methods, &calls);
-    let entries = if super::hardened() { entries::of(context, body, &methods, &calls) } else { entries::alone(&methods) };
+    let entries = if super::hardened() { entries::of(context, &own, body, &methods, &calls) } else { entries::alone(&methods) };
     atomicity::report(context, &own, &methods, &entries, &|method: &Method, node| method.locked_at(node, &locked));
 }
 

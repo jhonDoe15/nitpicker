@@ -733,8 +733,8 @@ const COUNTERS: &str = "package e;
 
 class Counters implements Runnable {
   int count;
-  int from;
   int hits;
+  int shared;
   int seen;
 
   public void run() {
@@ -746,24 +746,24 @@ class Counters implements Runnable {
     count++;
   }
 
-  public int call() {
-    normalize();
-    return from;
-  }
-
-  private void normalize() {
-    from = from - from % 10;
-  }
-
-  public void a() { bump(); }
-
-  public int b() {
+  public int hit() {
     bump();
     return hits;
   }
 
   private void bump() {
     hits++;
+  }
+
+  public void a() { grow(); }
+
+  public int b() {
+    grow();
+    return shared;
+  }
+
+  private void grow() {
+    shared++;
   }
 
   public void visit() {
@@ -776,12 +776,99 @@ class Counters implements Runnable {
 }
 ";
 
-/// #4057: a private method only `run()` or `call()` calls updates a field the caller reads, on the caller's thread.
-/// A private method two entries call, and a counter another public method reads, are still reported.
-#[test]
-fn non_atomic_operations_on_one_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Counters.java", COUNTERS)]), at("Counters.java", &[35, 39]));
+const MEASURE: &str = "package e;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
+
+class Measure implements Callable<Integer> {
+  final AtomicInteger runs = new AtomicInteger();
+  int from;
+
+  public Integer call() {
+    normalize();
+    return from;
+  }
+
+  private void normalize() {
+    from = from - from % 10;
+  }
 }
+";
+
+const LOOP: &str = "package e;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+class Loop {
+  final AtomicInteger ticks = new AtomicInteger();
+  int steps;
+
+  public void run() {
+    step();
+    use(steps);
+  }
+
+  private void step() {
+    steps++;
+  }
+
+  private void use(int value) {}
+}
+";
+
+const SAMPLER: &str = "package e;
+
+class Sampler implements Runnable {
+  long last;
+
+  public void run() {
+    stamp();
+    use(last);
+  }
+
+  private void stamp() {
+    last = System.nanoTime();
+  }
+
+  private void use(long value) {}
+}
+";
+
+const CLOCK: &str = "package e;
+
+class Clock implements Runnable {
+  long last;
+
+  public void run() {
+    stamp();
+  }
+
+  private void stamp() {
+    last = System.nanoTime();
+  }
+
+  public long last() { return last; }
+}
+";
+
+const WORKER: &str = "package e;
+
+class Worker extends Thread {
+  boolean stopped;
+
+  @Override public void run() {
+    halt();
+    use(stopped);
+  }
+
+  private void halt() {
+    stopped = true;
+  }
+
+  private void use(boolean value) {}
+}
+";
 
 const FLAGS: &str = "package e;
 
@@ -791,10 +878,24 @@ class Flags implements Runnable {
   boolean done;
   boolean flag;
   boolean ready;
+  boolean seen;
+  boolean checked;
+  Executor pool;
 
   public void run() {
     finish();
     use(done);
+    ready = true;
+    watch();
+    pool.execute(() -> watch());
+    seen = true;
+    peek();
+    pool.execute(this::peek);
+    checked = true;
+    glance();
+    pool.execute(new Runnable() {
+      public void run() { glance(); }
+    });
   }
 
   private void finish() {
@@ -809,24 +910,37 @@ class Flags implements Runnable {
 
   private void check() { use(flag); }
 
-  public void start(Executor pool) {
-    ready = true;
-    watch();
-    pool.execute(() -> watch());
-  }
-
   private void watch() { use(ready); }
+
+  private void peek() { use(seen); }
+
+  private void glance() { use(checked); }
 
   private void use(boolean value) {}
 }
 ";
 
-/// #4058: a flag a private helper of `run()` sets and `run()` then reads is written and read on one thread. A
-/// flag another entry reads through a private method, and one a lambda may read on another thread, are still
-/// reported.
+/// #4057: a private helper only a job's entry calls, `run()` of a `Runnable` or `call()` of a `Callable`, updates a
+/// field the entry reads, on the job's thread. Still reported: a plain public entry (`hit()`), a helper two entries
+/// call, a counter another public method reads, and `run()` of a class that is no `Runnable`.
 #[test]
-fn stale_writes_read_on_the_writing_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Flags.java", FLAGS)]), at("Flags.java", &[20, 28]));
+fn non_atomic_operations_on_a_job_thread_are_not_reported() {
+    assert_eq!(lines("AT_", &[("e/Counters.java", COUNTERS), ("e/Measure.java", MEASURE), ("e/Loop.java", LOOP)]), [at("Counters.java", &[24, 35, 39]), at("Loop.java", &[15]), at("Measure.java", &[])].concat());
+}
+
+/// #4057, the sibling AT_NONATOMIC_64BIT_PRIMITIVE: a `long` a job's private helper writes and `run()` reads is one
+/// thread. Still reported: the same write read by a public getter.
+#[test]
+fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
+    assert_eq!(lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Clock.java", CLOCK)]), [at("Clock.java", &[11]), at("Sampler.java", &[])].concat());
+}
+
+/// #4058: a flag a private helper of `run()` sets and `run()` reads, in a `Runnable` or a `Thread`, is one thread.
+/// Still reported: a flag another entry reads through a private method, and one a lambda, a method reference or an
+/// anonymous class may read on another thread.
+#[test]
+fn stale_writes_read_on_the_job_thread_are_not_reported() {
+    assert_eq!(lines("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)]), [at("Flags.java", &[16, 19, 22, 34]), at("Worker.java", &[])].concat());
 }
 
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
@@ -837,7 +951,7 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
     let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
     assert_eq!(equals, classes(&[EQUALS_REPORTED, EQUALS_BY_DESIGN].concat()));
-    let counters = lines_with("AT_", &[("e/Counters.java", COUNTERS)], &["--spotbugs-exact"]);
-    assert_eq!(counters, at("Counters.java", &[15, 24, 35, 39]));
-    assert_eq!(lines_with("AT_", &[("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), at("Flags.java", &[16, 20, 28]));
+    assert_eq!(lines_with("AT_", &[("e/Counters.java", COUNTERS), ("e/Measure.java", MEASURE), ("e/Loop.java", LOOP)], &["--spotbugs-exact"]), [at("Counters.java", &[15, 24, 35, 39]), at("Loop.java", &[15]), at("Measure.java", &[16])].concat());
+    assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Clock.java", CLOCK)], &["--spotbugs-exact"]), [at("Clock.java", &[11]), at("Sampler.java", &[12])].concat());
+    assert_eq!(lines_with("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), [at("Flags.java", &[16, 19, 22, 30, 34]), at("Worker.java", &[12])].concat());
 }
