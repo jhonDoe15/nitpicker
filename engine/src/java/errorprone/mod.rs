@@ -152,7 +152,6 @@ mod array_values;
 mod misc_calls;
 mod branches;
 mod contracts;
-mod test_timestamps;
 mod time_checks;
 mod time_with;
 mod inject_more;

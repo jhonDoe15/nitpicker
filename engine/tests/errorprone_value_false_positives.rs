@@ -1,6 +1,6 @@
-//! Error Prone checks hardened against the false positives of #4076, #4077, #4082 and #4065: each fixture pairs the
-//! shapes no longer reported with the nearest real defects, which still are. These depart from Error Prone on purpose
-//! (see the known differences in docs/java-preset/error-prone-and-nullaway.md).
+//! Error Prone checks hardened against the false positives of #4076, #4077 and #4082: each fixture pairs the shapes no
+//! longer reported with the nearest real defects, which still are. These depart from Error Prone on purpose (see the
+//! known differences in docs/java-preset/error-prone-and-nullaway.md). The #4065 fixture pins what stays reported.
 use std::path::Path;
 use std::process::Command;
 
@@ -58,13 +58,12 @@ fn equals_incompatible_type_skips_equals_asserted_false() {
     assert_eq!(lines("EqualsIncompatibleType", "asserted-false", &["--test-only"]), [14, 15, 18]);
 }
 
-/// On test sources a timestamp `now()` stored into a new object, a builder step or a setter of the test's own classes,
-/// directly or through a local, is not reported. One handed to any other method (AssertJ's `isBefore`, `with`),
-/// unused, asserted on, compared, read for its hour or date, mixed with an explicit zone, or stored where the test reads
-/// a date or time back still is, and so is `LocalDate.now()`. Main sources report every one.
+/// A default-zone timestamp handed to an object in a test stays reported, as in main sources: the object may compare
+/// it with an explicit zone (an expiry check), the test may read it back as epoch seconds or a day string, and a fluent
+/// call of the test's own classes or of AssertJ may be an assertion. Only an explicit zone silences it.
 #[test]
-fn java_time_default_time_zone_skips_stored_timestamps_in_tests() {
-    let reported = [39, 40, 41, 42, 48, 49, 51, 52, 56, 60, 66, 67, 70, 72, 75, 81];
+fn java_time_default_time_zone_reports_timestamps_tests_hand_to_objects() {
+    let reported = [33, 38, 43, 48, 53, 57];
     assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &["--test-only"]), reported);
-    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &[]), [[30, 32, 34, 35].as_slice(), &reported].concat());
+    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &[]), reported);
 }

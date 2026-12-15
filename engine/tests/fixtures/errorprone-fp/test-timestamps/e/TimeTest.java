@@ -2,83 +2,62 @@ package e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
 class TimeTest {
-  static class Event {
-    ZonedDateTime at;
-    String path;
-    Event(ZonedDateTime at, String path) { this.at = at; this.path = path; }
-    void setAt(ZonedDateTime at) { this.at = at; }
-    boolean sent(ZonedDateTime when) { return when.isAfter(at); }
-    static Builder builder() { return new Builder(); }
+  static class Voucher {
+    final LocalDateTime due;
+    Voucher(LocalDateTime due) { this.due = due; }
+    boolean late() { return LocalDateTime.now(ZoneOffset.UTC).isAfter(due); }
+    long dueSecond() { return due.toEpochSecond(ZoneOffset.UTC); }
+    String dueDay() { return due.toLocalDate().toString(); }
   }
 
-  static class Builder {
-    Builder at(ZonedDateTime at) { return this; }
+  static class VoucherCheck {
+    VoucherCheck dueBefore(LocalDateTime limit) { return this; }
   }
 
-  static String format(ZonedDateTime when) { return when.toLocalDate().toString(); }
-
-  void payload(Event event) {
-    Event created = new Event(ZonedDateTime.now(), "/x");
-    assertEquals("/x", created.path);
-    ZonedDateTime when = ZonedDateTime.now();
-    new Event(when, "/y");
-    Event.builder().at(ZonedDateTime.now().plusHours(1));
-    event.setAt(ZonedDateTime.now());
+  static class Parcel {
+    final ZonedDateTime sent;
+    final String label;
+    Parcel(ZonedDateTime sent, String label) { this.sent = sent; this.label = label; }
   }
 
-  void used(Event event) {
-    assertTrue(event.sent(ZonedDateTime.now()));
-    assertEquals("x", format(ZonedDateTime.now()));
-    ZonedDateTime unused = ZonedDateTime.now();
-    ZonedDateTime start = ZonedDateTime.now();
-    new Event(start, "/z");
-    assertTrue(start.isBefore(event.at));
+  void payload() {
+    Parcel parcel = new Parcel(ZonedDateTime.now(), "/q");
+    assertEquals("/q", parcel.label);
   }
 
-  void asserted(Event event) {
-    assertEquals(LocalDateTime.now(), event.at.toLocalDateTime());
-    ZonedDateTime expected = ZonedDateTime.now();
-    assertEquals(expected, event.at);
-    assertTrue(ZonedDateTime.now().isAfter(event.at));
-    new Event(ZonedDateTime.now().withDayOfMonth(1).toLocalDate().atStartOfDay(ZoneOffset.UTC), "/d");
+  void expiry() {
+    Voucher voucher = new Voucher(LocalDateTime.now().plusMinutes(5));
+    assertFalse(voucher.late());
   }
 
-  ZonedDateTime mixed() {
-    return LocalDateTime.now().atZone(ZoneOffset.UTC);
+  void epoch() {
+    Voucher voucher = new Voucher(LocalDateTime.now());
+    assertEquals(Instant.now().getEpochSecond(), voucher.dueSecond());
   }
 
-  int weekday() {
-    return LocalDate.now().getDayOfWeek().getValue();
+  void day() {
+    Voucher voucher = new Voucher(LocalDateTime.now());
+    assertEquals(LocalDate.now(ZoneOffset.UTC).toString(), voucher.dueDay());
   }
 
-  static class Shift { Shift(int hour) {} }
+  void fluent() {
+    new VoucherCheck().dueBefore(LocalDateTime.now());
+  }
 
-  void fluent(ZonedDateTime deadline) {
+  void library(ZonedDateTime deadline) {
     assertThat(deadline).isBefore(ZonedDateTime.now());
-    assertThat(deadline).isEqualTo(ZonedDateTime.now());
   }
 
-  LocalDateTime combined(LocalDateTime day) { return day.with(LocalTime.now()); }
-
-  void hour() { new Shift(LocalTime.now().getHour()); }
-
-  void readBack() {
-    Event stored = new Event(ZonedDateTime.now(), "/r");
-    assertEquals(LocalDate.now(ZoneOffset.UTC), stored.at.toLocalDate());
+  void pinned() {
+    new Parcel(ZonedDateTime.now(ZoneOffset.UTC), "/z");
   }
-
-  Event kept;
-
-  void keep() { kept = new Event(ZonedDateTime.now(), "/k"); }
-
-  void check() { assertEquals(LocalDate.now(ZoneOffset.UTC), kept.path.isEmpty() ? null : kept.at.toLocalDate()); }
 }
