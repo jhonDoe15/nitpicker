@@ -16,5 +16,6 @@ final class Season {
     static void close() {
         Acorn.sow(null);
         Hose.couple(null);
+        Compost.mulch(null);
     }
 }
