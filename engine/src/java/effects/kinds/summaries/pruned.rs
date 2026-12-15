@@ -2,12 +2,13 @@
 //! without the branch the test skips, in the pruning view only. The pruning rests on the body being the one that
 //! runs, so it applies only to a method no class can override (`Program::sealed`); a parameter set again before the
 //! test is no longer the literal (`literals::decide`). A handler stays reachable from its `try` (`flow::reach`).
-use super::{Call, LONGEST, Sum, Summaries};
+use super::{Call, LONGEST, Seen, Sum, Summaries};
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
 use crate::java::effects::flow::reach::reach;
 use crate::java::effects::kinds::literals::{self, Fixed, Literal};
 use crate::java::effects::kinds::targets::Target;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 /// How many calls deep a literal is followed.
@@ -28,8 +29,9 @@ impl Summaries {
 
     /// The summary of the call's target worked out again from its sites, leaving out those a literal the call
     /// passes rules out; `None` when the call passes no literal or none rules anything out here or further down.
-    /// Worked out once a round per target, literals and depth; a repeat reads the same summaries again, so the
-    /// rounds still see when one of them grew.
+    /// Worked out once a round per target, literals and depth, with the summaries that read; a repeat reads them
+    /// again, so the rounds still see when one of them grew. Each entry keeps its own reads (`Trace`), so a caller
+    /// takes in those of the callees it reaches once each, not once per path to them.
     fn pruned(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Option<Sum> {
         let (flow, target) = (&call.flow, &call.target);
         flow.call(call.index).filter(|named| named.name == target.name && named.desc == target.desc)?;
@@ -49,19 +51,20 @@ impl Summaries {
         let fixed: Fixed = passed.iter().map(slot).collect();
         let memo = (body.key.clone(), fixed, depth);
         let known = self.pruned.borrow().get(&memo).cloned();
-        let hit = known.is_some();
         let (sum, seen) = match known {
             Some(known) => known,
             None => {
-                let before = self.trace.borrow().as_ref().map_or(0, Vec::len);
-                let sum = self.cut_sites(program, &callee, &body.key, &memo.1, depth)?;
-                let seen = self.trace.borrow().as_ref().map(|trace| trace[before..].to_vec()).unwrap_or_default();
+                let outer = self.trace.borrow_mut().as_mut().map(std::mem::take);
+                let found = self.cut_sites(program, &callee, &body.key, &memo.1, depth);
+                let own = std::mem::replace(&mut *self.trace.borrow_mut(), outer);
+                let sum = found?;
+                let seen: Rc<[Seen]> = own.map(|trace| trace.seen.into()).unwrap_or_default();
                 self.pruned.borrow_mut().insert(memo, (sum.clone(), seen.clone()));
                 (sum, seen)
             }
         };
-        if let Some(trace) = self.trace.borrow_mut().as_mut().filter(|_| hit) {
-            trace.extend(seen);
+        if let Some(trace) = self.trace.borrow_mut().as_mut() {
+            seen.iter().for_each(|seen| trace.record(Cow::Borrowed(seen)));
         }
         self.cut.set(self.cut.get() || sum.is_some());
         sum

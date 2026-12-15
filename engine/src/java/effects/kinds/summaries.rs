@@ -13,6 +13,8 @@
 //! sees the target without the branch the test skips (`pruned`). Every other rule reads the plain view.
 mod pruned;
 mod resolve;
+#[cfg(test)]
+mod trace_tests;
 
 use super::imports::{Table, Which};
 use super::literals::{Fixed, Literal};
@@ -22,6 +24,7 @@ use resolve::Known;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -64,6 +67,28 @@ struct Seen {
     len: usize,
 }
 
+/// The summaries a call site read while it was classified: each once, at the shortest length it was read at. A
+/// summary only grows, so the site would give the same answer again exactly when each of them is still that long;
+/// keeping every read instead repeats a callee's reads once per call to it, which grows with the product of the
+/// calls on a path (`pruned`).
+#[derive(Default)]
+struct Trace {
+    seen: Vec<Seen>,
+    at: HashMap<String, usize>,
+}
+
+impl Trace {
+    fn record(&mut self, seen: Cow<'_, Seen>) {
+        match self.at.get(&seen.key) {
+            Some(&at) => self.seen[at].len = self.seen[at].len.min(seen.len),
+            None => {
+                self.at.insert(seen.key.clone(), self.seen.len());
+                self.seen.push(seen.into_owned());
+            }
+        }
+    }
+}
+
 pub struct Summaries {
     which: Which,
     /// Whether a call that passes literals sees its target without the branches they rule out.
@@ -73,8 +98,8 @@ pub struct Summaries {
     memo: RefCell<HashMap<String, Known>>,
     /// What `pruned` worked out this round for a target and the literals passed to it at a depth, with the summaries
     /// it read, so a second call with the same literals reads them too.
-    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Vec<Seen>)>>,
-    trace: RefCell<Option<Vec<Seen>>>,
+    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Rc<[Seen]>)>>,
+    trace: RefCell<Option<Trace>>,
     targets: Targets,
     imports: RefCell<HashMap<String, Rc<Sum>>>,
     /// While the rounds run: the longest path of another module's summary that this round reads, and whether a
@@ -85,6 +110,9 @@ pub struct Summaries {
     positions: OnceCell<HashMap<String, usize>>,
     /// Whether a literal left a site out since the flag was last cleared.
     cut: Cell<bool>,
+    /// The most summaries one site read, for the tests.
+    #[cfg(test)]
+    longest: Cell<usize>,
 }
 
 /// `Summaries.label`: `Type.method()` as paths show a call.
@@ -126,6 +154,8 @@ impl Summaries {
             held: Cell::new(false),
             positions: OnceCell::new(),
             cut: Cell::new(false),
+            #[cfg(test)]
+            longest: Cell::new(0),
         }
     }
 
@@ -152,9 +182,11 @@ impl Summaries {
                     if round > 0 && self.unchanged(program, seen) {
                         continue;
                     }
-                    *self.trace.borrow_mut() = Some(Vec::new());
+                    *self.trace.borrow_mut() = Some(Trace::default());
                     let found = self.at(program, call);
-                    *seen = self.trace.borrow_mut().take().unwrap_or_default();
+                    *seen = self.trace.borrow_mut().take().map(|trace| trace.seen).unwrap_or_default();
+                    #[cfg(test)]
+                    self.longest.set(self.longest.get().max(seen.len()));
                     for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
                     }
@@ -215,7 +247,7 @@ impl Summaries {
         let missing = || matches!(*self.targets.get(program, &key, owner, name, desc), Target::Missing);
         if let Some(trace) = self.trace.borrow_mut().as_mut().filter(|_| !missing()) {
             let target = (owner.to_string(), name.to_string(), desc.to_string());
-            trace.push(Seen { key, target, len: sum.0.len() });
+            trace.record(Cow::Owned(Seen { key, target, len: sum.0.len() }));
         }
         sum
     }
