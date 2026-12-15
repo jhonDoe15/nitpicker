@@ -1,20 +1,31 @@
 package e;
 
 import java.util.List;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
+/** Harmless catches next to the real defect each looks like; the real ones say "reported". */
 class Interrupts {
-  interface Promise<V> extends Future<V> {
-    void onRedeem(Consumer<Promise<V>> action);
+  interface Pledge<V> extends Future<V> {
+    void whenSettled(Consumer<Pledge<V>> action);
   }
 
-  private volatile boolean running = true;
-  private final AtomicBoolean stopping = new AtomicBoolean();
+  interface Chit extends AutoCloseable {
+    void close();
+  }
+
+  interface Chits {
+    Chit acquire() throws InterruptedException;
+  }
+
+  private volatile boolean alive = true;
+  private final AtomicBoolean halting = new AtomicBoolean();
 
   Object declared(Future<Object> f) throws Exception {
     return f.get();
@@ -23,52 +34,103 @@ class Interrupts {
   void oneShot(Future<Object> f) {
     try {
       f.get();
-    } catch (Exception e) {
+    } catch (Exception e) { // reported
     }
   }
 
-  void stopsPool(ExecutorService pool) {
+  void stopsPool(ExecutorService crew) {
     try {
-      pool.awaitTermination(1, TimeUnit.SECONDS);
+      crew.awaitTermination(1, TimeUnit.SECONDS);
     } catch (Exception e) {
-      pool.shutdownNow();
+      crew.shutdownNow();
     }
   }
 
-  void forwards(Promise<String> promise, CompletableFuture<String> target) {
-    promise.onRedeem(done -> {
+  String cancelsOnTimeoutOnly(Future<String> job) {
+    try {
+      return job.get(5, TimeUnit.SECONDS);
+    } catch (Exception e) { // reported: the interrupt path cancels nothing
+      if (e instanceof TimeoutException) {
+        job.cancel(true);
+      }
+      return null;
+    }
+  }
+
+  void cancelsChildInInterruptLoop(ExecutorService crew) {
+    while (!Thread.currentThread().isInterrupted()) {
+      Future<?> offspring = crew.submit(() -> {});
       try {
-        target.complete(done.get());
+        offspring.get();
+      } catch (Exception e) { // reported: cancelling the child leaves the loop spinning
+        offspring.cancel(true);
+      }
+    }
+  }
+
+  void forwards(Pledge<String> pledge, CompletableFuture<String> sink) {
+    pledge.whenSettled(settled -> {
+      try {
+        sink.complete(settled.get());
       } catch (Exception e) {
-        target.completeExceptionally(e);
+        sink.completeExceptionally(e);
       }
     });
   }
 
-  void waitsOnOther(Promise<String> promise, Future<String> other, CompletableFuture<String> target) {
-    promise.onRedeem(done -> {
+  void waitsOnOther(Pledge<String> pledge, Future<String> other, CompletableFuture<String> sink) {
+    pledge.whenSettled(settled -> {
       try {
-        target.complete(other.get());
-      } catch (Exception e) {
-        target.completeExceptionally(e);
+        sink.complete(other.get());
+      } catch (Exception e) { // reported: the other future can still be running
+        sink.completeExceptionally(e);
+      }
+    });
+  }
+
+  void waitsOnNested(CompletableFuture<Future<String>> wrapper, CompletableFuture<String> sink) {
+    wrapper.thenAccept(nested -> {
+      try {
+        sink.complete(nested.get());
+      } catch (Exception e) { // reported: the nested future can still be running
+        sink.completeExceptionally(e);
+      }
+    });
+  }
+
+  void leasesFirst(Pledge<String> pledge, Chits chits, CompletableFuture<String> sink) {
+    pledge.whenSettled(settled -> {
+      try (Chit chit = chits.acquire()) {
+        sink.complete(settled.get());
+      } catch (Exception e) { // reported: acquire() blocks
+        sink.completeExceptionally(e);
       }
     });
   }
 
   void flagLoop() {
-    while (running) {
+    while (alive) {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported: own flag
       }
     }
   }
 
   void atomicLoop() {
-    while (!stopping.get()) {
+    while (!halting.get()) {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported: own flag
+      }
+    }
+  }
+
+  void forFlagLoop() {
+    for (; alive; ) {
+      try {
+        Thread.sleep(10);
+      } catch (Exception e) { // reported: own flag
       }
     }
   }
@@ -77,7 +139,7 @@ class Interrupts {
     while (!Thread.currentThread().isInterrupted()) {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported: stops on the interrupt flag
       }
     }
   }
@@ -86,49 +148,87 @@ class Interrupts {
     while (true) {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported: no other way to stop
       }
     }
   }
 
-  void items(List<Future<Object>> all) {
-    for (Future<Object> f : all) {
+  void endlessButLeaves() {
+    while (true) {
+      try {
+        Thread.sleep(10);
+      } catch (Exception e) { // reported: plain, the catch leaves the loop
+        return;
+      }
+    }
+  }
+
+  void batch(List<Future<Object>> every) {
+    for (Future<Object> f : every) {
       try {
         f.get();
-      } catch (Exception e) {
+      } catch (Exception e) { // reported: loop over items
       }
     }
   }
 
   void localFlag() {
-    boolean running = true;
-    while (running) {
+    boolean alive = true;
+    while (alive) {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported
       }
     }
   }
 
-  interface Order {
+  interface Trapdoor {
     void cancel(boolean refund);
   }
 
-  void cancelsOrder(Order order) {
+  void cancelsOrder(Trapdoor trapdoor) {
     try {
       Thread.sleep(10);
-    } catch (Exception e) {
-      order.cancel(true);
+    } catch (Exception e) { // reported
+      trapdoor.cancel(true);
     }
   }
 
-  static class Worker extends Thread {
+  static class Drainer extends Thread {
     public void run() {
       try {
         while (true) {
           Thread.sleep(10);
         }
       } catch (Exception e) {
+      }
+    }
+  }
+
+  static class Taker extends Thread {
+    private BlockingQueue<Runnable> inbox;
+
+    public void run() {
+      while (true) {
+        try {
+          inbox.take().run();
+        } catch (Exception e) {
+          return;
+        }
+      }
+    }
+  }
+
+  static class Breaker extends Thread {
+    private BlockingQueue<Runnable> inbox;
+
+    public void run() {
+      while (true) {
+        try {
+          inbox.take().run();
+        } catch (Exception e) {
+          break;
+        }
       }
     }
   }
@@ -139,7 +239,7 @@ class Interrupts {
         while (true) {
           Thread.sleep(10);
         }
-      } catch (Exception e) {
+      } catch (Exception e) { // reported
       }
     }
   }
@@ -148,7 +248,7 @@ class Interrupts {
     public void run() {
       try {
         Thread.sleep(10);
-      } catch (Exception e) {
+      } catch (Exception e) { // reported
       }
     }
   }

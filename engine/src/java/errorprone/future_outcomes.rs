@@ -1,6 +1,7 @@
-//! The dropped futures FutureReturnValueIgnored leaves alone, departing from Error Prone (#4063): the call is handed a
-//! task that catches every failure itself and only logs it or hands it to another future, or a callback that is handed
-//! the failure and reads it. Anything the sources cannot show to be one of these stays reported.
+//! The dropped futures FutureReturnValueIgnored leaves alone, departing from Error Prone (#4063): the call submits to an
+//! executor a task that catches every failure itself and only logs it or hands it to another future, or it is handed a
+//! callback that is handed the failure and reads it. A stage (`thenAccept`, `thenApply`, ...) is not a submission: its
+//! future also carries the failure of the stage before, which its lambda never sees. Anything else stays reported.
 use super::Context;
 use crate::engine::source::{children, named_children, parent, walk};
 use crate::java::types::model::Type;
@@ -132,9 +133,21 @@ fn guarded_task(context: &Context, argument: Node) -> bool {
     }
 }
 
-/// The dropped future cannot carry a failure nobody sees: a task argument catches its own failures, or a callback
-/// argument is handed the failure and reads it.
+/// The call hands a task to an executor (by the receiver's type), so the task body is the whole computation.
+fn submits(context: &Context, call: Node) -> bool {
+    let Some(owner) = call.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)) else { return false };
+    let (owner, index) = (owner.erased().name(), context.resolver.index);
+    match call.child_by_field_name("name").map(|name| context.text(name)) {
+        Some("execute") => index.is_subtype(&owner, "java.util.concurrent.Executor"),
+        Some("submit") => index.is_subtype(&owner, "java.util.concurrent.ExecutorService"),
+        Some("schedule" | "scheduleAtFixedRate" | "scheduleWithFixedDelay") => index.is_subtype(&owner, "java.util.concurrent.ScheduledExecutorService"),
+        _ => false,
+    }
+}
+
+/// The dropped future cannot carry a failure nobody sees: a task submitted to an executor catches its own failures, or
+/// a callback argument is handed the failure and reads it.
 pub fn handles_own_outcome(context: &Context, call: Node) -> bool {
     let list = call.child_by_field_name("arguments").filter(|list| parent(*list).is_some_and(|holder| holder.id() == call.id()));
-    list.map(significant).unwrap_or_default().into_iter().any(|argument| guarded_task(context, argument) || takes_failure(context, argument))
+    list.map(significant).unwrap_or_default().into_iter().any(|argument| (submits(context, call) && guarded_task(context, argument)) || takes_failure(context, argument))
 }

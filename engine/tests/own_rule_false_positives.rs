@@ -42,28 +42,32 @@ fn a_catch_that_recovers_or_exits_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"), [40, 50, 60]);
 }
 
-/// A catch that records the failure (a listed failure sink, a field counter), parses or only looks up with a
-/// default, is followed at once by an exiting null or empty check of the `null`-initialised variable the `try` ends by
-/// assigning, answers a positive check with `false`, only cleans up (by receiver type), or falls back to the same call
-/// on another receiver is not reported (#4046). The defects each one looks like still are: a parse or lookup that also
-/// writes, a broad catch that answers `null` or an empty list, a local counter, a missing file, a check that only some
-/// callers make or that reads a reassigned variable, a `has...` or `true` answer, a writer close or a business
-/// `cancel()`, cleanup after work, and an empty default or a different call after the `try`.
+/// A catch that records the failure (a listed failure sink, a field counter increment), parses (a JSON parse only
+/// around a read) or only looks up with a default, is followed at once by an exiting null or empty check of the
+/// `null`-initialised variable the `try` ends by assigning and the catch leaves alone, answers a positive check with
+/// `false`, only cleans up (by receiver type), or falls back to the same call on another receiver is not reported
+/// (#4046). The defects each one looks like still are: a parse or lookup that also writes, a JSON write, a broad catch
+/// that answers `null` or an empty list (also through the null check), a local counter or a decrement, a missing file,
+/// a check that only some callers make, that reads a reassigned variable or that a catch default makes dead, a `has...`
+/// or `true` answer, a close that can flush or a business `cancel()`, cleanup after work, and an empty default or a
+/// different call after the `try`.
 #[test]
 fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-shapes"), [63, 87, 124, 140, 170, 179, 196, 205, 222, 236]);
-    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"), [21, 33, 41, 50, 63, 80]);
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-shapes"), [64, 88, 125, 141, 171, 180, 197, 206, 223, 237]);
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"), [27, 39, 47, 56, 69, 86, 96, 110, 122, 139, 148]);
 }
 
-/// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on a
-/// future), sits in a loop that stops on a volatile or atomic flag of its own, waits on the future a completion
-/// callback was handed, or ends the loop of a `Thread`'s `run()` is not reported (#4069). A shutdown wait that only
-/// logs, loops that stop on the interrupt flag, on a plain field or on a local of the same name, `cancel(true)` on
-/// something not a future, a callback waiting on another future, a request path, a `Runnable`'s `run()` loop and a
-/// one-shot `run()` still are.
+/// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on
+/// a future, outside a loop that stops on the interrupt flag), sits in a loop that stops on a volatile boolean or
+/// `AtomicBoolean` field the class sets outside the loop, or ends the `run()` loop of a `Thread` subclass (loop inside
+/// the `try`, or a catch that returns or breaks out of it) is not reported (#4069). Still reported: a shutdown wait
+/// that only logs, a cancel inside a loop on the interrupt flag, loops on the interrupt flag, on a flag nobody sets,
+/// on a volatile collaborator, on a plain field or on a local of the flag's name, `cancel(true)` on something not a
+/// future, `get()` in a completion callback (this rule cannot match the parameter to its future), a request path, a
+/// `Runnable`'s `run()` loop and a one-shot `run()` of a `Thread`.
 #[test]
 fn an_interrupt_catch_on_a_shutdown_path_or_a_flag_loop_is_not_reported() {
-    assert_eq!(lines_of("SwallowedInterrupt", "interrupts"), [40, 80, 90, 100, 111, 124, 145, 156, 196, 207]);
+    assert_eq!(lines_of("SwallowedInterrupt", "interrupts"), [52, 72, 105, 115, 125, 135, 146, 159, 168, 179, 256, 268]);
 }
 
 /// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose

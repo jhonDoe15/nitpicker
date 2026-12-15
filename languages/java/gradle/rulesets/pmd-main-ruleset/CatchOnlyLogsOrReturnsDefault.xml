@@ -20,6 +20,12 @@
        $own := function($node) as xs:boolean { $node/ancestor::CatchClause[1] is $catch },
        $locals := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
                     //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $field := function($n) as xs:boolean {
+         exists($n[self::FieldAccess or self::VariableAccess[not(@Name = $locals)]])
+       },
+       $reads := exists($try/Block//MethodCall[@MethodName = ('readValue', 'readValues', 'readTree', 'fromJson')
+                                                or starts-with(@MethodName, 'parse')])
+                 and empty($try/Block//MethodCall[starts-with(@MethodName, 'write') or @MethodName = 'toJson']),
        $lookup := count($work) le 2
                   and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
                                       or self::ExpressionStatement[AssignmentExpression])]),
@@ -32,8 +38,12 @@
                            [*[1][self::VariableAccess][@Name = $sentinel]]])
        },
        $tidy := function($call) as xs:boolean {
-         exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.lang.AutoCloseable')]
-                  [not(pmd-java:typeIs('java.io.OutputStream') or pmd-java:typeIs('java.io.Writer'))]]
+         exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.io.InputStream') or pmd-java:typeIs('java.io.Reader')
+                  or pmd-java:typeIs('java.util.Scanner') or pmd-java:typeIs('java.util.zip.ZipFile')
+                  or pmd-java:typeIs('java.sql.Connection') or pmd-java:typeIs('java.sql.Statement')
+                  or pmd-java:typeIs('java.sql.ResultSet') or pmd-java:typeIs('java.net.ServerSocket')
+                  or pmd-java:typeIs('java.nio.channels.Selector') or pmd-java:typeIs('java.util.stream.BaseStream')]
+                  [not(pmd-java:typeIs('java.io.Flushable'))]]
               | $call[@MethodName = 'unlock'][*[1][pmd-java:typeIs('java.util.concurrent.locks.Lock')]]
               | $call[@MethodName = 'release'][*[1][pmd-java:typeIs('java.util.concurrent.Semaphore')]]
               | $call[@MethodName = ('shutdown', 'shutdownNow')][*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
@@ -47,19 +57,26 @@
               or pmd-java:typeIs('io.micrometer.core.instrument.MeterRegistry')
               or pmd-java:typeIs('io.opentelemetry.api.trace.Span') or pmd-java:typeIs('io.opentracing.Span')])
        },
+       $defaults := '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|singleton|singletonList|singletonMap|none|absent|just|completedFuture|noContent)$|^empty[A-Z]|[Dd]efault',
        $returns := Block//ReturnStatement[$own(.)]
    return not(
      exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
-     or exists(Block//UnaryExpression[@Operator = ('++', '--')][$own(.)]
-                 [*[1][self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]])
+     or exists(Block//UnaryExpression[@Operator = '++'][$own(.)][*[1][$field(.)]]
+               | Block//AssignmentExpression[@Operator = '+='][$own(.)][*[1][$field(.)]]
+                   [*[2][self::NumericLiteral][@ValueAsDouble gt 0]]
+               | Block//MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement', 'increment')][$own(.)]
+                   [*[1][$field(.)][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')
+                                    or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                                    or pmd-java:typeIs('java.util.concurrent.atomic.LongAdder')
+                                    or pmd-java:typeIs('io.micrometer.core.instrument.Counter')]])
      or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
                           or pmd-java:typeIs('java.time.format.DateTimeParseException')
                           or pmd-java:typeIs('java.text.ParseException')
                           or pmd-java:typeIs('java.net.MalformedURLException')
                           or pmd-java:typeIs('java.net.URISyntaxException')
                           or pmd-java:typeIs('java.net.UnknownHostException')
-                          or pmd-java:typeIs('com.fasterxml.jackson.core.JsonProcessingException')
-                          or pmd-java:typeIs('com.google.gson.JsonParseException')
+                          or (pmd-java:typeIs('com.fasterxml.jackson.core.JsonProcessingException')
+                              or pmd-java:typeIs('com.google.gson.JsonParseException')) and $reads
                           or pmd-java:typeIs('com.google.protobuf.InvalidProtocolBufferException')
                           or pmd-java:typeIs('org.json.JSONException')
                           or pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
@@ -74,10 +91,13 @@
                          or pmd-java:typeIs('java.util.NoSuchElementException'))])
          and $lookup)
      or (empty($returns)
+         and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
          and exists($try/following-sibling::*[1][self::IfStatement]
                [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
                [*[2]/(self::* | self::Block/*[last()])
-                  [self::ThrowStatement or self::ReturnStatement[not(BooleanLiteral[@True = true()])]]]))
+                  [self::ThrowStatement or self::ReturnStatement[empty(*)]
+                   or self::ReturnStatement/*[1][not(self::NullLiteral or self::BooleanLiteral[@True = true()]
+                       or self::MethodCall[matches(@MethodName, $defaults)])]]]))
      or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
                   [self::MethodDeclaration][PrimitiveType[@Kind = 'boolean']]
                   [matches(@Name, '^(isValid|can[A-Z]|is[A-Z][A-Za-z0-9]*(Allowed|Permitted)$)')])

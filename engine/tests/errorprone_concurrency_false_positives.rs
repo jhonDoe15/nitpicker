@@ -31,31 +31,33 @@ fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
     found
 }
 
-/// The catches the `SwallowedInterrupt` PMD rule also leaves alone (cancelling an executor or future, `get()` on the
-/// future a completion callback was handed, a loop on a volatile or atomic stop flag of its own, the interrupt ending a
-/// `Thread`'s `run()` loop) and a `throws Exception` declaration are not reported (#4050). Still reported: a one-shot
-/// catch, a callback waiting on another future, a loop on a local flag, `cancel(true)` on something not a future, a
-/// `Runnable`'s `run()` loop and loops that stop only on the interrupt, never or after their items; the loops say what
-/// it costs.
+/// A catch that cancels the work as one of its own statements (outside a loop on the interrupt flag), `get()` on the
+/// very future a completion callback was handed, the interrupt ending a `Thread`'s `run()` loop and a `throws
+/// Exception` declaration are not reported (#4050). Still reported: a one-shot catch, a cancel only on timeout, a
+/// cancel inside a loop on the interrupt flag, a callback waiting on another or a nested future or on a resource, a
+/// local flag, `cancel(true)` on something not a future, a `Runnable`'s `run()` loop and a one-shot `run()`. A catch
+/// that stays in a loop says what that costs (the interrupt flag, a flag of its own, no way out, items); one that
+/// leaves the loop does not.
 #[test]
 fn interrupted_exception_swallowed_skips_harmless_catches_and_ranks_loops() {
     let found = findings("InterruptedExceptionSwallowed", "Interrupts.java");
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert_eq!(lines, vec![26, 52, 80, 89, 98, 108, 120, 142, 151]);
+    assert_eq!(lines, vec![37, 52, 65, 85, 95, 105, 115, 124, 133, 142, 151, 160, 170, 180, 192, 242, 251]);
     let said = |line: u64, text: &str| found.iter().any(|(at, message)| *at == line && message.contains(text));
-    assert!(said(80, "stops on the interrupt flag"));
-    assert!(said(89, "no other way to stop"));
-    assert!(said(98, "loop over items"));
-    assert!(!said(26, "loop"));
+    assert!(said(65, "stops on the interrupt flag") && said(142, "stops on the interrupt flag"));
+    assert!(said(115, "flag of its own") && said(124, "flag of its own") && said(133, "flag of its own"));
+    assert!(said(151, "no other way to stop"));
+    assert!(said(170, "loop over items"));
+    assert!(!said(37, "loop") && !said(160, "loop"));
 }
 
-/// A dropped future of a call handed a task that catches `Exception` or `Throwable` and throws nothing on, or a
-/// callback that reads its `Throwable` parameter, is not reported (#4063); a narrower catch, a rethrow, a catch that
-/// does more work, work outside the `try`, a callback that never reads the failure and `thenAccept`, which drops the
-/// failure, still are.
+/// A dropped future of a task submitted to an executor that catches `Exception` or `Throwable` and only records it, or
+/// of a call handed a callback that reads its `Throwable` parameter, is not reported (#4063). Still reported: the same
+/// guarded lambda on a `thenAccept` stage (its future carries the upstream failure), a narrower catch, a rethrow, a
+/// catch that does more work, work outside the `try`, a callback that never reads the failure and a plain `thenAccept`.
 #[test]
 fn future_return_value_ignored_skips_tasks_and_callbacks_that_handle_the_failure() {
-    let found = findings("FutureReturnValueIgnored", "Futures.java");
+    let found = findings("FutureReturnValueIgnored", "DroppedFutures.java");
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert_eq!(lines, vec![40, 50, 60, 71, 92, 96]);
+    assert_eq!(lines, vec![30, 50, 60, 70, 81, 102, 106]);
 }

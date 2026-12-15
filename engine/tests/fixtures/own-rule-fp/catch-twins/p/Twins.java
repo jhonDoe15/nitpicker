@@ -1,103 +1,171 @@
 package p;
 
 import java.io.FileNotFoundException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.ObjectOutput;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Future;
 import java.util.concurrent.locks.Lock;
 import javax.persistence.NoResultException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** The real defects nearest to the harmless shapes in Shapes.java; the ones that stay quiet say "not reported". */
+/** The real defects nearest to the harmless shapes in CatchShapes.java; the ones that stay quiet say "not reported". */
 public class Twins {
     private static final Logger LOG = LoggerFactory.getLogger(Twins.class);
-    private Store store;
-    private Store local;
+    private Ledger ledger;
+    private Ledger backupCopy;
+    private int pendingSends;
 
     void countsLocally() {
-        int misses = 0;
+        int skipsSeen = 0;
         try {
-            store.sync();
+            ledger.replicate();
         } catch (IOException e) { // reported: a local count nobody reads after the method
-            LOG.warn("sync failed", e);
-            misses++;
+            LOG.warn("replica lagged", e);
+            skipsSeen++;
         }
-        store.note(misses);
+        ledger.jot(skipsSeen);
     }
 
-    void notFoundThenWrites(Query query) {
+    void notFoundThenWrites(Quarry quarry) {
         try {
-            String owner = query.single();
-            store.remove(1L);
-            store.keep(owner);
+            String steward = quarry.one();
+            ledger.strike(1L);
+            ledger.stash(steward);
         } catch (NoResultException e) { // reported: the writes are skipped too
-            LOG.warn("no owner", e);
+            LOG.warn("no steward", e);
         }
     }
 
-    void missingFile(Query query) {
+    void missingFile(Quarry quarry) {
         try {
-            store.load(query.single());
+            ledger.load(quarry.one());
         } catch (FileNotFoundException e) { // reported: a missing file is a failure here
-            LOG.warn("no file", e);
+            LOG.warn("no scroll", e);
         }
     }
 
-    void sentinelReassigned(Query query, String cached) {
-        String found = null;
+    void sentinelReassigned(Quarry quarry, String spareCopy) {
+        String hit = null;
         try {
-            found = query.single();
+            hit = quarry.one();
         } catch (RuntimeException e) { // reported: the cached value hides the failure
-            LOG.error("call failed", e);
+            LOG.error("quarry stalled", e);
         }
-        found = cached;
-        if (found == null) {
+        hit = spareCopy;
+        if (hit == null) {
             return;
         }
-        store.keep(found);
+        ledger.stash(hit);
     }
 
-    void cancelsOrder(Order order) {
+    void cancelsOrder(Trapdoor trapdoor) {
         try {
-            order.cancel();
+            trapdoor.cancel();
         } catch (RuntimeException e) { // reported: a business cancel, not cleanup
-            LOG.warn("cancel failed", e);
+            LOG.warn("trapdoor stuck", e);
         }
     }
 
-    void releasesLock(Lock lock, Future<?> task) {
+    void releasesLock(Lock lock, Future<?> job) {
         try {
             lock.unlock();
-            task.cancel(true);
+            job.cancel(true);
         } catch (RuntimeException e) { // not reported: cleanup by type
-            LOG.debug("cleanup failed", e);
+            LOG.debug("sweep stumbled", e);
         }
     }
 
     String fallsBackElsewhere(long id) {
         try {
-            return store.read(id);
+            return ledger.tug(id);
         } catch (RuntimeException e) { // reported: a different call, not the same read from a copy
-            LOG.warn("read failed", e);
+            LOG.warn("tug stalled", e);
         }
-        return local.label(id);
+        return backupCopy.heading(id);
     }
 
-    interface Order {
+    void sentinelGetsDefault(Quarry quarry) {
+        String hit = null;
+        try {
+            hit = quarry.one();
+        } catch (RuntimeException e) { // reported: the default makes the null check dead
+            LOG.error("quarry stalled", e);
+            hit = "nobody";
+        }
+        if (hit == null) {
+            throw new IllegalStateException("absent");
+        }
+        ledger.stash(hit);
+    }
+
+    List<String> sentinelAnswersEmpty(Quarry quarry) {
+        List<String> hit = null;
+        try {
+            hit = quarry.every();
+        } catch (RuntimeException e) { // reported: the empty list is the same default, one step later
+            LOG.error("quarry stalled", e);
+        }
+        if (hit == null) {
+            return Collections.emptyList();
+        }
+        return hit;
+    }
+
+    String writes(ObjectMapper codec, Object payload) {
+        try {
+            return codec.writeValueAsString(payload);
+        } catch (JsonProcessingException e) { // reported: a failed write is not a parse with a default
+            LOG.error("packing stumbled", e);
+            return null;
+        }
+    }
+
+    Object reads(ObjectMapper codec, String raw) {
+        try {
+            return codec.readTree(raw);
+        } catch (JsonProcessingException e) { // not reported: a parse with a default
+            return null;
+        }
+    }
+
+    void countsDown() {
+        try {
+            ledger.replicate();
+        } catch (IOException e) { // reported: a decrement records no failure
+            LOG.error("courier stumbled", e);
+            pendingSends--;
+        }
+    }
+
+    void closesObjectOutput(ObjectOutput out) {
+        try {
+            out.close();
+        } catch (IOException e) { // reported: close can flush buffered data
+            LOG.warn("latch stuck", e);
+        }
+    }
+
+    interface Trapdoor {
         void cancel();
     }
 
-    interface Query {
-        String single();
+    interface Quarry {
+        String one();
+        List<String> every();
     }
 
-    interface Store {
-        void sync() throws IOException;
-        void note(int count);
-        void remove(long id);
-        void keep(String value);
+    interface Ledger {
+        void replicate() throws IOException;
+        void jot(int count);
+        void strike(long id);
+        void stash(String value);
         void load(String name) throws FileNotFoundException;
-        String read(long id);
-        String label(long id);
+        String tug(long id);
+        String heading(long id);
     }
 }

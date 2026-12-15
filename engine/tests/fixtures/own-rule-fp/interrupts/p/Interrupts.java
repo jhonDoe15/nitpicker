@@ -14,61 +14,106 @@ import org.slf4j.LoggerFactory;
 /** Each harmless interrupt catch sits next to the real defect it looks like; the real ones say "reported". */
 public class Interrupts {
     private static final Logger LOG = LoggerFactory.getLogger(Interrupts.class);
-    private volatile boolean running = true;
+    private volatile boolean alive = true;
+    private volatile boolean dozing = true;
+    private volatile Conduit conduit;
     private boolean open = true;
-    private final AtomicBoolean stopping = new AtomicBoolean();
+    private final AtomicBoolean halting = new AtomicBoolean();
 
-    interface Promise<V> extends Future<V> {
-        void onRedeem(Consumer<Promise<V>> action);
+    interface Pledge<V> extends Future<V> {
+        void whenSettled(Consumer<Pledge<V>> action);
     }
 
-    void stopsPool(ExecutorService pool) {
-        pool.shutdown();
+    interface Conduit {
+        boolean isOpen();
+        String receive() throws InterruptedException;
+    }
+
+    void stop() {
+        alive = false;
+        halting.set(true);
+    }
+
+    void stopsPool(ExecutorService crew) {
+        crew.shutdown();
         try {
-            if (!pool.awaitTermination(20, TimeUnit.SECONDS)) {
-                pool.shutdownNow();
+            if (!crew.awaitTermination(20, TimeUnit.SECONDS)) {
+                crew.shutdownNow();
             }
         } catch (InterruptedException e) {
-            pool.shutdownNow();
+            crew.shutdownNow();
         }
     }
 
-    void waitsForPool(ExecutorService pool) {
-        pool.shutdown();
+    void waitsForPool(ExecutorService crew) {
+        crew.shutdown();
         try {
-            pool.awaitTermination(20, TimeUnit.SECONDS);
+            crew.awaitTermination(20, TimeUnit.SECONDS);
         } catch (InterruptedException e) { // reported: nothing cancels the work
-            LOG.warn("interrupted while waiting", e);
+            LOG.warn("stirred during the wait", e);
         }
     }
 
-    void cancelsTask(Future<?> task) {
+    void cancelsTask(Future<?> job) {
         try {
-            task.get();
+            job.get();
         } catch (InterruptedException e) {
-            task.cancel(true);
+            job.cancel(true);
         } catch (ExecutionException e) {
             throw new IllegalStateException(e);
         }
     }
 
+    void cancelsChildInInterruptLoop(ExecutorService crew) {
+        while (!Thread.currentThread().isInterrupted()) {
+            Future<?> offspring = crew.submit(this::peek);
+            try {
+                offspring.get();
+            } catch (InterruptedException e) { // reported: cancelling the child leaves this loop spinning
+                offspring.cancel(true);
+            } catch (ExecutionException e) {
+                LOG.warn("offspring stumbled", e);
+            }
+        }
+    }
+
     void sleepsUntilStopped() {
-        while (running) {
+        while (alive) {
             try {
                 Thread.sleep(1000);
-                poll();
+                peek();
             } catch (InterruptedException e) {
-                LOG.debug("woken", e);
+                LOG.debug("stirred", e);
             }
         }
     }
 
     void sleepsUntilAtomicStop() {
-        while (!stopping.get()) {
+        while (!halting.get()) {
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) {
-                LOG.debug("woken", e);
+                LOG.debug("stirred", e);
+            }
+        }
+    }
+
+    void sleepsOnUnsetFlag() {
+        while (dozing) {
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) { // reported: nothing ever clears the flag
+                LOG.debug("stirred", e);
+            }
+        }
+    }
+
+    void pumpsLink() {
+        while (conduit.isOpen()) {
+            try {
+                LOG.info(conduit.receive());
+            } catch (InterruptedException e) { // reported: a volatile collaborator is not a stop flag
+                LOG.warn("nudged");
             }
         }
     }
@@ -78,17 +123,7 @@ public class Interrupts {
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) { // reported: the loop only stops on the flag this clears
-                LOG.debug("woken", e);
-            }
-        }
-    }
-
-    void sleepsOnBothFlags() {
-        while (running && !Thread.currentThread().isInterrupted()) {
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) { // reported: the flag the loop reads is cleared
-                LOG.debug("woken", e);
+                LOG.debug("stirred", e);
             }
         }
     }
@@ -98,116 +133,142 @@ public class Interrupts {
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) { // reported: no other thread is sure to see the field change
-                LOG.debug("woken", e);
+                LOG.debug("stirred", e);
             }
         }
     }
 
     void sleepsOnLocalFlag() {
-        boolean running = true;
-        while (running) {
+        boolean alive = true;
+        while (alive) {
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) { // reported: a local of the field's name, nobody else can stop it
-                LOG.debug("woken", e);
+                LOG.debug("stirred", e);
             }
         }
     }
 
-    interface Order {
+    interface Trapdoor {
         void cancel(boolean refund);
     }
 
-    void cancelsOrder(Order order) {
+    void cancelsOrder(Trapdoor trapdoor) {
         try {
             Thread.sleep(1000);
         } catch (InterruptedException e) { // reported: cancelling an order does not stop this thread's work
-            order.cancel(true);
+            trapdoor.cancel(true);
         }
     }
 
-    void forwardsDone(Promise<String> promise, CompletableFuture<String> target) {
-        promise.onRedeem(done -> {
+    void forwardsDone(Pledge<String> pledge, CompletableFuture<String> sink) {
+        pledge.whenSettled(settled -> {
             try {
-                target.complete(done.get());
-            } catch (InterruptedException e) {
-                LOG.warn("cannot happen, the promise is redeemed", e);
+                sink.complete(settled.get());
+            } catch (InterruptedException e) { // reported: this rule cannot tell the settled future apart
+                LOG.warn("settled already", e);
             } catch (ExecutionException e) {
-                target.completeExceptionally(e.getCause());
+                sink.completeExceptionally(e.getCause());
             }
         });
     }
 
-    void waitsForOther(Promise<String> promise, Future<String> other, CompletableFuture<String> target) {
-        promise.onRedeem(done -> {
-            try {
-                target.complete(other.get());
-            } catch (InterruptedException e) { // reported: the other future can still be running
-                LOG.warn("interrupted", e);
-            } catch (ExecutionException e) {
-                target.completeExceptionally(e.getCause());
-            }
-        });
-    }
-
-    String handle(Future<String> reply) throws ExecutionException {
+    String handle(Future<String> answer) throws ExecutionException {
         try {
-            return reply.get();
+            return answer.get();
         } catch (InterruptedException e) { // reported: a request path loses the interrupt
-            LOG.warn("interrupted", e);
+            LOG.warn("nudged", e);
             return null;
         }
     }
 
-    private void poll() {}
+    private void peek() {}
 
-    static class Worker extends Thread {
-        private final BlockingQueue<Runnable> queue;
+    static class Drainer extends Thread {
+        private final BlockingQueue<Runnable> inbox;
 
-        Worker(BlockingQueue<Runnable> queue) {
-            this.queue = queue;
+        Drainer(BlockingQueue<Runnable> inbox) {
+            this.inbox = inbox;
         }
 
         @Override
         public void run() {
             try {
                 while (true) {
-                    queue.take().run();
+                    inbox.take().run();
                 }
             } catch (InterruptedException e) {
-                LOG.info("worker stopping");
+                LOG.info("drainer winding down");
+            }
+        }
+    }
+
+    static class Taker extends Thread {
+        private final BlockingQueue<Runnable> inbox;
+
+        Taker(BlockingQueue<Runnable> inbox) {
+            this.inbox = inbox;
+        }
+
+        @Override
+        public void run() {
+            while (true) {
+                try {
+                    inbox.take().run();
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }
+    }
+
+    static class Breaker extends Thread {
+        private final BlockingQueue<Runnable> inbox;
+
+        Breaker(BlockingQueue<Runnable> inbox) {
+            this.inbox = inbox;
+        }
+
+        @Override
+        public void run() {
+            while (true) {
+                try {
+                    inbox.take().run();
+                } catch (InterruptedException e) {
+                    break;
+                }
             }
         }
     }
 
     static class Looper implements Runnable {
-        private final BlockingQueue<Runnable> queue;
+        private final BlockingQueue<Runnable> inbox;
 
-        Looper(BlockingQueue<Runnable> queue) {
-            this.queue = queue;
+        Looper(BlockingQueue<Runnable> inbox) {
+            this.inbox = inbox;
         }
 
         @Override
         public void run() {
-            try {
-                while (true) {
-                    queue.take().run();
+            while (true) {
+                try {
+                    inbox.take().run();
+                } catch (InterruptedException e) { // reported: a caller of run() carries on without the flag
+                    return;
                 }
-            } catch (InterruptedException e) { // reported: a caller of run() carries on without the flag
-                LOG.info("looper stopping");
             }
         }
     }
 
-    static class Napper implements Runnable {
+    static class Napper extends Thread {
         @Override
         public void run() {
             try {
                 Thread.sleep(10);
-            } catch (InterruptedException e) { // reported: no loop ended, the pool thread loses the flag
-                LOG.info("interrupted");
+            } catch (InterruptedException e) { // reported: no loop ended, the thread runs on without the flag
+                LOG.info("nudged");
             }
-            LOG.info("done");
+            LOG.info("finished");
         }
     }
 }
