@@ -4,23 +4,17 @@ import {
   lineText,
   methodAt,
   offsetOfLine,
+  parenthesisEnd,
   type JavaSource,
   type Member,
 } from '../source-facts/java-model.mts';
-import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-  depthChange as depthChangeUntyped,
-} from '../../../../../shared/source-text/brackets/balanced.mts';
+import { depthChange as depthChangeUntyped } from '../../../../../shared/source-text/brackets/balanced.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import { sourceIndex, type IndexRoots, type SourceIndex } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
 import { endingCalls, type EndingCalls } from './ending-calls/ending-calls.mts';
 import { branchEnds, openBraces } from './ending-calls/type-text.mts';
 
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
 const depthChange: (character: string, left: string, right: string) => number = depthChangeUntyped;
 const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
@@ -53,10 +47,6 @@ function runsBefore(clean: string, member: Member, [at, use]: readonly [number, 
   );
 }
 
-function conditionEnd(clean: string, open: number): number {
-  return balancedEnd(clean, open, PARENTHESES);
-}
-
 function checkedNames(condition: string): string[] {
   let depth = 0;
   const outer = condition
@@ -85,7 +75,7 @@ function guardedBefore(
   const base = member.bodyStart + 1;
   return [...body.matchAll(IF_KEYWORD)].some((match) => {
     const open = base + match.index + match[0].length - 1;
-    const close = conditionEnd(clean, open);
+    const close = parenthesisEnd(clean, open);
     const branch = branchEnds(clean, close + 1);
     const names = checkedNames(clean.slice(open + 1, close));
     return (
