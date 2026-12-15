@@ -8,6 +8,22 @@ import { escapeXml } from '../typed/xml-views.mts';
 
 const PATTERN_MATCHING_RULES = ['InstanceofThenCast', 'CollectorsToList'];
 const PATTERN_MATCHING_RELEASE = 16;
+/**
+ * Before Java 12 `FileInputStream` and `FileOutputStream`, and the readers and writers over them,
+ * carried a finalizer that slows garbage collection, which PMD's AvoidFileStream reports. From
+ * Java 12 a `Cleaner` replaces it, leaks are CloseResource's and UnclosedInlineResource's and a
+ * default charset is Error Prone's DefaultCharset, so the shared PMD ruleset leaves the rule out
+ * and older releases get it here. `Files` has no form for a `FileDescriptor`.
+ */
+const FINALIZER_FREE_RELEASE = 12;
+export const FILE_STREAM_RULE = [
+  '  <rule ref="category/java/performance.xml/AvoidFileStream">',
+  '    <properties>',
+  '      <property name="violationSuppressXPath"',
+  `                value="..[ArgumentList/*[1][pmd-java:typeIs('java.io.FileDescriptor')]]"/>`,
+  '    </properties>',
+  '  </rule>',
+];
 const DEFAULT_RELEASE = 8;
 type RuleMessage = { readonly rule: string; readonly release?: number; readonly message: string };
 
@@ -62,11 +78,13 @@ export function scopedRuleset(
     onlyThere,
     skipped = [],
     messages = [],
+    added = [],
   }: {
     readonly directories: readonly string[];
     readonly onlyThere?: true;
     readonly skipped?: readonly string[];
     readonly messages?: readonly RuleMessage[];
+    readonly added?: readonly string[];
   },
 ): string {
   const only = onlyThere === true;
@@ -79,6 +97,7 @@ export function scopedRuleset(
     rules: [
       ...ruleReference(ruleset, [...skipped, ...messages.map(({ rule }) => rule)]),
       ...messages.map((message) => messageReference(ruleset, message)),
+      ...added,
     ],
   });
 }
@@ -112,10 +131,11 @@ export function writeGuardRulesets({
   const release = javaRelease(compiler);
   const skipped = release < PATTERN_MATCHING_RELEASE ? PATTERN_MATCHING_RULES : [];
   const messages = RELEASE_MESSAGES.filter((entry) => release < entry.release);
+  const added = release < FINALIZER_FREE_RELEASE ? FILE_STREAM_RULE : [];
   const guards = scopedRuleset(
     'nitpicker-guards-main',
     path.join(GRADLE_DIRECTORY, 'rules/guards-ruleset.xml'),
-    { directories: testDirectories, skipped, messages },
+    { directories: testDirectories, skipped, messages, added },
   );
   const existingTests = testDirectories.filter((directory) => existsSync(directory));
   const honesty = scopedRuleset(

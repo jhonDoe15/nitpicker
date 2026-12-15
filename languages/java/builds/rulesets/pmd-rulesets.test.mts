@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
-import { javaRelease, scopedRuleset, writeGuardRulesets } from './pmd-rulesets.mts';
+import {
+  FILE_STREAM_RULE,
+  javaRelease,
+  scopedRuleset,
+  writeGuardRulesets,
+} from './pmd-rulesets.mts';
 
 const roots: string[] = [];
 const GUARDS = path.join(GRADLE_DIRECTORY, 'rules/guards-ruleset.xml');
@@ -121,9 +126,27 @@ describe('writeGuardRulesets', () => {
         directories: [],
         skipped: ['InstanceofThenCast', 'CollectorsToList'],
         messages: [OPTIONAL_GET_BEFORE_10],
+        added: FILE_STREAM_RULE,
       }),
     );
     expect(written('17')).toBe(scopedRuleset('nitpicker-guards-main', GUARDS, { directories: [] }));
+  });
+
+  it('adds AvoidFileStream before Java 12 only, when file streams still had finalizers', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-pmd-rulesets-'));
+    roots.push(root);
+    const written = (target: string): string =>
+      readFileSync(
+        writeGuardRulesets({
+          reportDir: path.join(root, target),
+          testDirectories: [],
+          compiler: { target, args: [] },
+        })[0] ?? '',
+        'utf8',
+      );
+
+    expect(written('11')).toContain('<rule ref="category/java/performance.xml/AvoidFileStream">');
+    expect(written('12')).not.toContain('AvoidFileStream');
   });
 
   it('writes only the main guards when no test directory exists', () => {
@@ -142,6 +165,7 @@ describe('writeGuardRulesets', () => {
         directories: [path.join(root, 'missing')],
         skipped: ['InstanceofThenCast', 'CollectorsToList'],
         messages: [OPTIONAL_GET_BEFORE_10],
+        added: FILE_STREAM_RULE,
       }),
     );
   });

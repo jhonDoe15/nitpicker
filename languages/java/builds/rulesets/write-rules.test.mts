@@ -13,7 +13,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
 import { withGuardChecks } from '../checkstyle/checkstyle-config.mts';
-import { scopedRuleset } from './pmd-rulesets.mts';
+import { FILE_STREAM_RULE, scopedRuleset } from './pmd-rulesets.mts';
 import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_ARGUMENTS,
@@ -58,6 +58,7 @@ describe('write-rules', () => {
         {
           directories: [],
           skipped: ['InstanceofThenCast', 'CollectorsToList'],
+          added: FILE_STREAM_RULE,
         },
       ),
     );
