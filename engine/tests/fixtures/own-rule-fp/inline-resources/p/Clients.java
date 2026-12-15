@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.sql.PreparedStatement;
+import java.util.jar.Manifest;
 import java.sql.SQLException;
 import play.db.DB;
 import play.mvc.Controller;
@@ -31,6 +32,7 @@ class Clients extends Controller {
   static class Frame implements Closeable {
     Frame(byte[] bytes) {}
     Frame(File file) {}
+    Frame(byte[] bytes, File file) {}
     Object read() { return null; }
     @Override public void close() {}
   }
@@ -38,6 +40,11 @@ class Clients extends Controller {
   static Queue held = new Queue(openRemote(), openRemote());
   Queue current;
   Queue local;
+
+  static class Page extends Controller {
+    static void renderBinary(Object body) {}
+    static void send(File file) throws IOException { renderBinary(new FileInputStream(file)); }
+  }
 
   static Remote openRemote() { return new Remote(); }
   static Object load(InputStream in) { return in; }
@@ -54,6 +61,13 @@ class Clients extends Controller {
     return kept.size() + new Queue(openRemote(), openRemote()).size();
   }
 
+  Manifest consumed(File file) throws IOException {
+    Queue local;
+    local = new Queue(openRemote(), openRemote());
+    current = local;
+    return new Manifest(new FileInputStream(file));
+  }
+
   void bound(String sql) throws SQLException {
     try (PreparedStatement statement = DB.getConnection().prepareStatement(sql)) {
       statement.execute();
@@ -68,6 +82,6 @@ class Clients extends Controller {
   Object memory(byte[] bytes, File file) throws IOException, ClassNotFoundException {
     Object first = new Frame(bytes).read();
     Object second = new ObjectInputStream(new ByteArrayInputStream(bytes)).readObject();
-    return first.toString() + second + new Frame(file).read();
+    return first.toString() + second + new Frame(file).read() + new Frame(bytes, file).read();
   }
 }

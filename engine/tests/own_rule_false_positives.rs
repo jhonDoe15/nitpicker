@@ -73,11 +73,13 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A closeable passed to a constructor or create factory whose object is returned or stored in a field, a connection
-/// from a borrowed factory, a stream handed to a closing sink and a stream built over a byte array are not reported
-/// (#4083); a constructor kept in a local or used inline, a factory that is not a create call, a stream passed to a
-/// plain helper and a stream over a file still are.
+/// A client passed to a constructor whose object is returned or stored in a field, a connection from a borrowed
+/// factory, a stream handed to a closing sink and a closeable built only from a byte array are not reported (#4083).
+/// A factory call that is not a constructor, a constructor kept in a local (also one shadowing a field) or used
+/// inline, a stream a kept constructor reads and drops (`Manifest`), a sink name the class redeclares, a stream passed
+/// to a plain helper and a closeable built from a byte array and a file still are.
 #[test]
 fn inline_resources_handed_off_bound_or_in_memory_are_not_reported() {
-    assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), [52, 52, 53, 54, 54, 65, 71]);
+    let expected = [46, 54, 59, 59, 60, 61, 61, 66, 66, 68, 79, 85, 85];
+    assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
 }
