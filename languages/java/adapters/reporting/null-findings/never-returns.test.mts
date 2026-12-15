@@ -156,12 +156,12 @@ class Orders extends Controller {
   it('knows the Play controller methods that end the request', () => {
     const source = `import play.mvc.Controller;
 class Orders extends Controller {
-    static String show(long id) {
+    static void show(long id) {
         Order order = find(id);
         if (order == null || order.hidden) {
             notFound("no order " + id);
         }
-        return order.name;
+        renderJSON(order.name);
     }
 }
 `;

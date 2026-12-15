@@ -47,12 +47,16 @@ const PLAY_ENDING_CALLS = new Set([
   'todo',
   'unauthorized',
 ]);
-// Play 2 also has a `play.mvc.Controller`, but its `ok()` and `notFound()` return a `Result`.
-const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b|\bResult\s+[A-Za-z_$][\w$]*\s*\(/u;
+// Play 2 also has a `play.mvc.Controller`, but its `ok()` and `notFound()` return a `Result`, often
+// inside a `CompletionStage<Result>`. Play 1 calls them from `static void` actions and helpers.
+const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b|\bResult\s*(?:>|[A-Za-z_$][\w$]*\s*\()/u;
+const STATIC = /\bstatic\b/u;
+const VOID_METHOD = /\bvoid\s+[A-Za-z_$][\w$]*\s*\(/u;
 const CALL =
   /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
 const IF_KEYWORD = /\bif\s*\(/u;
 
+type Caller = { readonly callers: readonly Located[]; readonly place: At };
 type At = { readonly file: string; readonly source: JavaSource; readonly at: number };
 
 export type EndingCalls = {
@@ -109,11 +113,20 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   const listed = owners(configured);
   const known = new Map<Member, boolean>();
 
-  function listedEnds(owner: string, name: string, callers: readonly Located[]): boolean {
-    const play =
-      owner === PLAY_OWNER &&
-      PLAY_ENDING_CALLS.has(name) &&
-      !callers.some(({ source }) => PLAY_2.test(source.clean));
+  /** Positive Play 1 evidence: the call sits in a `static void` method, and no class it runs in uses
+   * Play 2's `Result`. */
+  function playOne({ callers, place }: Caller): boolean {
+    const method = methodAt(place.source, place.at);
+    return (
+      method !== undefined &&
+      STATIC.test(method.header) &&
+      VOID_METHOD.test(method.header) &&
+      !callers.some(({ source }) => PLAY_2.test(source.clean))
+    );
+  }
+
+  function listedEnds(owner: string, name: string, caller: Caller): boolean {
+    const play = owner === PLAY_OWNER && PLAY_ENDING_CALLS.has(name) && playOne(caller);
     return play || listed.get(owner)?.has(name) === true;
   }
 
@@ -161,7 +174,7 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   function lineageEnds(
     found: Lineage,
     name: string,
-    { callers, virtual }: { callers: readonly Located[]; virtual: boolean },
+    { callers, place, virtual }: Caller & { virtual: boolean },
   ): boolean | undefined {
     for (const step of found.classes) {
       if (listed.get(step.name)?.has(name) === true) {
@@ -179,15 +192,19 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     if (found.ambiguous) {
       return false;
     }
-    return found.outside.some((owner) => listedEnds(owner, name, callers)) || undefined;
+    return found.outside.some((owner) => listedEnds(owner, name, { callers, place })) || undefined;
   }
 
   // `super.name()` starts at the superclass of the calling class and does not dispatch.
-  function unqualifiedEnds({ file, source, at }: At, name: string, fromSuper: boolean): boolean {
-    for (const caller of classes.at(file, source, at)) {
+  function unqualifiedEnds(place: At, name: string, fromSuper: boolean): boolean {
+    for (const caller of classes.at(place.file, place.source, place.at)) {
       const found = classes.lineage(caller);
       const searched = fromSuper ? { ...found, classes: found.classes.slice(1) } : found;
-      const ends = lineageEnds(searched, name, { callers: found.classes, virtual: !fromSuper });
+      const ends = lineageEnds(searched, name, {
+        callers: found.classes,
+        place,
+        virtual: !fromSuper,
+      });
       if (ends !== undefined || fromSuper) {
         return ends === true;
       }
@@ -235,9 +252,15 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     const target =
       from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
     if ('found' in target) {
-      return lineageEnds(classes.lineage(target.found), name, { callers, virtual: false }) === true;
+      return (
+        lineageEnds(classes.lineage(target.found), name, { callers, place, virtual: false }) ===
+        true
+      );
     }
-    return 'outside' in target && target.outside.some((owner) => listedEnds(owner, name, callers));
+    return (
+      'outside' in target &&
+      target.outside.some((owner) => listedEnds(owner, name, { callers, place }))
+    );
   }
 
   function callEnds(place: At, statement: string): boolean {

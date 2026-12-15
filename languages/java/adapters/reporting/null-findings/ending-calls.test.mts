@@ -358,4 +358,43 @@ class Ctl extends Base {
       expect(endsIn(superCall('', raise, 'super.missing();'), ['shop/Ctl.java', 5])).toBe(false);
     });
   });
+
+  describe('Play 1 evidence', () => {
+    const controller = (header: string, extra = '') => `package web;
+import play.mvc.*;
+public class Orders extends Controller {
+  ${extra}
+  ${header} {
+    if (find(id) == null) { notFound("missing"); }
+  }
+}
+`;
+
+    it('takes a Play render call as an exit in a static void action', () => {
+      expect(endsAt(controller('public static void show(long id)'), 6)).toBe(true);
+    });
+
+    it.each([
+      ['an asynchronous Play 2 action', 'public CompletionStage<Result> show(long id)', ''],
+      ['a Play 2.0 static action returning Result', 'public static Result show(long id)', ''],
+      ['an instance method', 'public void show(long id)', ''],
+      [
+        'a static void method of a class with Play 2 actions',
+        'static void show(long id)',
+        'public CompletionStage<Result> list() { return null; }',
+      ],
+    ])('keeps reporting a discarded notFound() in %s', (_, header, extra) => {
+      expect(endsAt(controller(header, extra), 6)).toBe(false);
+    });
+
+    it('needs a method around the call', () => {
+      const text = `package web;
+import play.mvc.Controller;
+class Orders extends Controller {
+  static { if (find(1) == null) { notFound("missing"); } }
+}
+`;
+      expect(endsAt(text, 4)).toBe(false);
+    });
+  });
 });
