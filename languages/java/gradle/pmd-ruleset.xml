@@ -1098,24 +1098,33 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
   [let $try := parent::TryStatement,
        $test := (parent::TryStatement/(parent::WhileStatement | parent::Block/parent::WhileStatement)/*[1]
                  | parent::TryStatement/(parent::DoStatement | parent::Block/parent::DoStatement)/*[2]),
-       $loop := $test/..,
        $class := ancestor::ClassBody[1],
-       $locals := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
-                    //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $home := ancestor::MethodDeclaration[1],
        $field := function($n) as xs:boolean {
          exists($n[self::FieldAccess[*[1][self::ThisExpression]]
                    or self::VariableAccess[not(@Name = $n/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration
-                                                                     or self::LambdaExpression][1]
+                                                                     or self::LambdaExpression]
                                             //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name)]])
        },
-       $written := $class//AssignmentExpression[empty(ancestor::* intersect $loop)]/*[1][$field(.)]/@Name,
-       $flags := $class/FieldDeclaration[pmd-java:modifiers() = 'volatile'][PrimitiveType[@Kind = 'boolean']]
-                   //VariableId/@Name[. = $written],
-       $set := $class//MethodCall[@MethodName = ('set', 'lazySet', 'compareAndSet', 'getAndSet', 'weakCompareAndSet',
-                                                 'setRelease', 'setOpaque', 'setPlain')]
-                 [empty(ancestor::* intersect $loop)]/*[1][$field(.)]/@Name,
+       $flags := $class/FieldDeclaration[pmd-java:modifiers() = 'volatile'][PrimitiveType[@Kind = 'boolean']]//VariableId/@Name,
        $atomics := $class/FieldDeclaration[ClassType[pmd-java:typeIs('java.util.concurrent.atomic.AtomicBoolean')]]
-                     //VariableId/@Name[. = $set],
+                     //VariableId/@Name,
+       $elsewhere := function($n) as xs:boolean { empty($n/ancestor::MethodDeclaration[1] intersect $home) },
+       $assigns := function($name, $value) as xs:boolean {
+         exists($class//AssignmentExpression[@Operator = '='][*[1][$field(.)][@Name = $name]]
+                  [*[2][self::BooleanLiteral][@True = $value]][$elsewhere(.)])
+       },
+       $sets := function($name, $value) as xs:boolean {
+         exists($class//MethodCall[@MethodName = ('set', 'lazySet', 'compareAndSet', 'getAndSet', 'weakCompareAndSet',
+                                                  'setRelease', 'setOpaque', 'setPlain')]
+                  [*[1][$field(.)][@Name = $name]][ArgumentList/*[last()][self::BooleanLiteral][@True = $value]]
+                  [$elsewhere(.)])
+       },
+       $plain := $test/self::*[$field(.)]/@Name,
+       $negated := $test/self::UnaryExpression[@Operator = '!']/*[1][$field(.)]/@Name,
+       $read := $test/self::MethodCall[@MethodName = 'get'][ArgumentList/@Size = 0]/*[1][$field(.)]/@Name,
+       $unread := $test/self::UnaryExpression[@Operator = '!']/MethodCall[@MethodName = 'get'][ArgumentList/@Size = 0]
+                    /*[1][$field(.)]/@Name,
        $runner := ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
                     [self::MethodDeclaration][@Name = 'run'][FormalParameters/@Size = 0]
                     [ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration][1]
@@ -1124,12 +1133,11 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
                     [self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement],
        $last := Block/*[last()]
    return not(
-     exists($test[descendant-or-self::*[self::VariableAccess[not(@Name = $locals)]
-                                        or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $flags]
-                  or descendant-or-self::MethodCall[@MethodName = 'get'][ArgumentList/@Size = 0]
-                       [*[1][self::VariableAccess[not(@Name = $locals)] or self::FieldAccess[*[1][self::ThisExpression]]]
-                          [@Name = $atomics]]]
-                 [empty(descendant-or-self::MethodCall[@MethodName = ('isInterrupted', 'interrupted')])])
+     (empty(Block//*[self::ReturnStatement or self::BreakStatement or self::ThrowStatement])
+      and ((some $n in $plain satisfies ($n = $flags and $assigns($n, false())))
+           or (some $n in $negated satisfies ($n = $flags and $assigns($n, true())))
+           or (some $n in $read satisfies ($n = $atomics and $sets($n, false())))
+           or (some $n in $unread satisfies ($n = $atomics and $sets($n, true())))))
      or (exists($runner) and exists($try/Block//*[self::WhileStatement or self::DoStatement or self::ForStatement
                                                   or self::ForeachStatement])
          and ($try is $runner/Block/*[last()] or exists($last[self::ReturnStatement])))
@@ -1148,20 +1156,29 @@ return $call[exists($format[pmd-java:typeIs('java.lang.String')])][
               [matches(@Name, '^(?:log|logger)$', 'i') or matches(@Name, '[a-z0-9](?:Log|Logger)$')
                or matches(@Name, '_(?:log|logger)$', 'i')]
        },
-       $condition := (parent::TryStatement/parent::* | parent::TryStatement/parent::Block/parent::*)
-                       [self::WhileStatement or self::DoStatement or self::ForStatement]
-                       /*[not(self::Block or self::ForInit or self::ForUpdate or self::TryStatement)]
-                         [not(parent::ForStatement and . is ../*[last()])],
-       $spins := exists($condition/descendant-or-self::MethodCall[@MethodName = ('isInterrupted', 'interrupted')]),
+       $me := .,
+       $loops := ancestor::*[self::WhileStatement or self::DoStatement or self::ForStatement or self::ForeachStatement]
+                   [. >> $me/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]],
+       $end := Block/*[last()],
+       $leaves := empty($loops) or exists($end[self::ReturnStatement or self::ThrowStatement])
+                  or (count($loops) = 1 and exists($end[self::BreakStatement[not(@Label)]])
+                      and exists(($me/../parent::* | $me/../parent::Block/parent::*) intersect $loops)),
+       $waited := ../Block//MethodCall[@MethodName = ('get', 'await', 'awaitTermination', 'invokeAll', 'invokeAny')]
+                    /*[1][self::VariableAccess]/@Name,
+       $cancels := function($call) as xs:boolean {
+         $leaves and exists($call/*[1][self::VariableAccess][@Name = $waited])
+         and exists($call/parent::ExpressionStatement[parent::Block/parent::CatchClause intersect $me]
+                      [empty(preceding-sibling::*[not(self::ExpressionStatement/MethodCall[$reports(.)])])])
+       },
        $stops := function($call, $scope) as xs:boolean {
          $call[self::MethodCall][@MethodName = 'interrupt'][ArgumentList/@Size = 0]
            [*[1][self::MethodCall][@MethodName = 'currentThread'][ArgumentList/@Size = 0]
               [*[1][self::ArgumentList] or *[1][self::TypeExpression][pmd-java:typeIs('java.lang.Thread')]]
             or (*[1][self::ArgumentList] or *[1][self::ThisExpression])
               and ancestor::ClassDeclaration[1][pmd-java:typeIs('java.lang.Thread')]]
-         or $call[self::MethodCall][not($spins)][@MethodName = 'shutdownNow'][ArgumentList/@Size = 0]
+         or $call[self::MethodCall][@MethodName = 'shutdownNow'][$cancels(.)][ArgumentList/@Size = 0]
               [*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
-         or $call[self::MethodCall][not($spins)][@MethodName = 'cancel'][ArgumentList[@Size = 1]/BooleanLiteral[@True = true()]]
+         or $call[self::MethodCall][@MethodName = 'cancel'][$cancels(.)][ArgumentList[@Size = 1]/BooleanLiteral[@True = true()]]
               [*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
          or $call[self::MethodCall][pmd-java:matchesSig('org.junit.jupiter.api.Assertions#fail(_*)')
               or pmd-java:matchesSig('org.junit.Assert#fail(_*)')

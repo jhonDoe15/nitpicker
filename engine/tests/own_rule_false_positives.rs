@@ -57,9 +57,18 @@ fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"), [27, 39, 47, 56, 69, 86, 96, 110, 122, 139, 148]);
 }
 
+/// A catch whose only act besides logging is bumping a counter field of the class (and that returns nothing) is not
+/// reported, nor is a `try` that only stops a meter or records a timing with no work. Still reported: a counter next to
+/// a returned default or more work, a parameter or captured local of the field's name, a timer that runs work, and a
+/// sentinel check whose branch answers with a stand-in instead of throwing.
+#[test]
+fn a_catch_that_only_counts_or_a_try_that_only_meters_is_not_reported() {
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-counters"), [45, 54, 63, 73, 99, 116]);
+}
+
 /// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on
-/// a future, outside a loop that stops on the interrupt flag), sits in a loop that stops on a volatile boolean or
-/// `AtomicBoolean` field the class sets outside the loop, or ends the `run()` loop of a `Thread` subclass (loop inside
+/// a future, as its first act and leaving every loop), sits in a loop that stops on a volatile boolean or
+/// `AtomicBoolean` field another method sets to the value that ends it, or ends the `run()` loop of a `Thread` subclass (loop inside
 /// the `try`, or a catch that returns or breaks out of it) is not reported (#4069). Still reported: a shutdown wait
 /// that only logs, a cancel inside a loop on the interrupt flag, loops on the interrupt flag, on a flag nobody sets,
 /// on a volatile collaborator, on a plain field or on a local of the flag's name, `cancel(true)` on something not a
@@ -68,6 +77,16 @@ fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
 #[test]
 fn an_interrupt_catch_on_a_shutdown_path_or_a_flag_loop_is_not_reported() {
     assert_eq!(lines_of("SwallowedInterrupt", "interrupts"), [52, 72, 105, 115, 125, 135, 146, 159, 168, 179, 256, 268]);
+}
+
+/// A cancel counts only as the catch's first act after logging, on the future or executor the `try` waits on, with no
+/// loop left running (none around it, a return, or a break out of the one loop). A flag loop is skipped only when
+/// another method writes the value that ends it and the catch stays in the loop. Still reported: a cancel in a loop
+/// that runs on or behind a guard, after other work or on another future; flags only ever written to keep looping; a
+/// flag-loop catch that returns; and a `Thread`'s `run()` that goes on after its loop or has no loop.
+#[test]
+fn an_interrupt_catch_cancels_only_the_awaited_work_and_leaves_every_loop() {
+    assert_eq!(lines_of("SwallowedInterrupt", "interrupt-cancels"), [60, 72, 83, 91, 102, 119, 129, 139, 149, 169, 188, 201]);
 }
 
 /// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose

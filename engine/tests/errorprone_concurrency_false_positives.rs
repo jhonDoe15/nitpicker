@@ -31,7 +31,7 @@ fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
     found
 }
 
-/// A catch that cancels the work as one of its own statements (outside a loop on the interrupt flag), `get()` on the
+/// A catch that first cancels the work it waits on and leaves every loop, `get()` on the
 /// very future a completion callback was handed, the interrupt ending a `Thread`'s `run()` loop and a `throws
 /// Exception` declaration are not reported (#4050). Still reported: a one-shot catch, a cancel only on timeout, a
 /// cancel inside a loop on the interrupt flag, a callback waiting on another or a nested future or on a resource, a
@@ -51,13 +51,24 @@ fn interrupted_exception_swallowed_skips_harmless_catches_and_ranks_loops() {
     assert!(!said(37, "loop") && !said(160, "loop"));
 }
 
-/// A dropped future of a task submitted to an executor that catches `Exception` or `Throwable` and only records it, or
-/// of a call handed a callback that reads its `Throwable` parameter, is not reported (#4063). Still reported: the same
-/// guarded lambda on a `thenAccept` stage (its future carries the upstream failure), a narrower catch, a rethrow, a
-/// catch that does more work, work outside the `try`, a callback that never reads the failure and a plain `thenAccept`.
+/// A cancel skips the report only as the catch's first act after logging, on the work the `try` waits on, with no
+/// loop left running. A cancel in a loop that runs on, behind a guard, after other work or on another future is still
+/// reported, as is a `Thread`'s `run()` that goes on after its loop or has none.
+#[test]
+fn interrupted_exception_swallowed_counts_a_cancel_only_of_the_awaited_work() {
+    let found = findings("InterruptedExceptionSwallowed", "InterruptCancels.java");
+    let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
+    assert_eq!(lines, vec![51, 63, 74, 82, 93, 112, 131, 144]);
+}
+
+/// A dropped future of a task (lambda or anonymous class) submitted to an executor that catches `Exception` or
+/// `Throwable` and only records it, or of a call handed a callback that reads its `Throwable` parameter, is not
+/// reported (#4063). Still reported: the same guarded lambda on a `thenAccept` stage (its future carries the upstream
+/// failure), a narrower catch, a rethrow, a catch that does more work, work outside the `try` (also in an anonymous
+/// class), a callback that never reads the failure and a plain `thenAccept`.
 #[test]
 fn future_return_value_ignored_skips_tasks_and_callbacks_that_handle_the_failure() {
     let found = findings("FutureReturnValueIgnored", "DroppedFutures.java");
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert_eq!(lines, vec![30, 50, 60, 70, 81, 102, 106]);
+    assert_eq!(lines, vec![31, 51, 61, 71, 82, 103, 107, 124]);
 }

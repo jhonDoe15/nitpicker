@@ -534,10 +534,28 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        $types := CatchParameter//ClassType,
        $work := parent::TryStatement/Block/*,
        $own := function($node) as xs:boolean { $node/ancestor::CatchClause[1] is $catch },
-       $locals := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
-                    //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $body := ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+       $member := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression
+                              or self::Initializer][. >> $body][last()],
+       $locals := $member//(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $fields := $body/FieldDeclaration/VariableDeclarator/VariableId/@Name,
        $field := function($n) as xs:boolean {
-         exists($n[self::FieldAccess or self::VariableAccess[not(@Name = $locals)]])
+         exists($n[self::FieldAccess[ThisExpression][@Name = $fields]
+                   or self::VariableAccess[@Name = $fields][not(@Name = $locals)]])
+       },
+       $counts := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/(UnaryExpression[@Operator = '++'][*[1][$field(.)]]
+                | AssignmentExpression[@Operator = '+='][*[1][$field(.)]][*[2][self::NumericLiteral][@ValueAsDouble gt 0]]
+                | MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement', 'increment')]
+                    [*[1][$field(.)][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
+                                     or pmd-java:typeIs('java.util.concurrent.atomic.LongAdder')
+                                     or pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]))
+       },
+       $logs := function($s) as xs:boolean {
+         exists($s/self::ExpressionStatement/MethodCall
+                  [*[1][pmd-java:typeIs('org.slf4j.Logger') or pmd-java:typeIs('org.apache.logging.log4j.Logger')
+                        or pmd-java:typeIs('java.util.logging.Logger') or pmd-java:typeIs('java.lang.System.Logger')]])
        },
        $reads := exists($try/Block//MethodCall[@MethodName = ('readValue', 'readValues', 'readTree', 'fromJson')
                                                 or starts-with(@MethodName, 'parse')])
@@ -569,22 +587,19 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
          or exists($call[pmd-java:matchesSig('java.io.File#delete()')
               or pmd-java:matchesSig('java.nio.file.Files#delete(java.nio.file.Path)')
               or pmd-java:matchesSig('java.nio.file.Files#deleteIfExists(java.nio.file.Path)')])
-         or exists($call/*[1][pmd-java:typeIs('io.micrometer.core.instrument.Meter')
-              or pmd-java:typeIs('io.micrometer.core.instrument.MeterRegistry')
-              or pmd-java:typeIs('io.opentelemetry.api.trace.Span') or pmd-java:typeIs('io.opentracing.Span')])
+         or exists($call[@MethodName = 'increment'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Counter')]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer')]]
+                  [ArgumentList[@Size = 2 or *[1][pmd-java:typeIs('java.time.Duration')]]]
+              | $call[@MethodName = 'record'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.DistributionSummary')]]
+              | $call[@MethodName = 'stop'][*[1][pmd-java:typeIs('io.micrometer.core.instrument.Timer.Sample')
+                                                 or pmd-java:typeIs('io.micrometer.core.instrument.Timer$Sample')]]
+              | $call[@MethodName = 'end'][*[1][pmd-java:typeIs('io.opentelemetry.api.trace.Span')]]
+              | $call[@MethodName = 'finish'][*[1][pmd-java:typeIs('io.opentracing.Span')]])
        },
-       $defaults := '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|singleton|singletonList|singletonMap|none|absent|just|completedFuture|noContent)$|^empty[A-Z]|[Dd]efault',
        $returns := Block//ReturnStatement[$own(.)]
    return not(
      exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
-     or exists(Block//UnaryExpression[@Operator = '++'][$own(.)][*[1][$field(.)]]
-               | Block//AssignmentExpression[@Operator = '+='][$own(.)][*[1][$field(.)]]
-                   [*[2][self::NumericLiteral][@ValueAsDouble gt 0]]
-               | Block//MethodCall[@MethodName = ('incrementAndGet', 'getAndIncrement', 'increment')][$own(.)]
-                   [*[1][$field(.)][pmd-java:typeIs('java.util.concurrent.atomic.AtomicInteger')
-                                    or pmd-java:typeIs('java.util.concurrent.atomic.AtomicLong')
-                                    or pmd-java:typeIs('java.util.concurrent.atomic.LongAdder')
-                                    or pmd-java:typeIs('io.micrometer.core.instrument.Counter')]])
+     or (empty($returns) and count(Block/*[$counts(.)]) = 1 and empty(Block/*[not($counts(.) or $logs(.))]))
      or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
                           or pmd-java:typeIs('java.time.format.DateTimeParseException')
                           or pmd-java:typeIs('java.text.ParseException')
@@ -611,9 +626,7 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
          and exists($try/following-sibling::*[1][self::IfStatement]
                [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
                [*[2]/(self::* | self::Block/*[last()])
-                  [self::ThrowStatement or self::ReturnStatement[empty(*)]
-                   or self::ReturnStatement/*[1][not(self::NullLiteral or self::BooleanLiteral[@True = true()]
-                       or self::MethodCall[matches(@MethodName, $defaults)])]]]))
+                  [self::ThrowStatement or self::ReturnStatement[empty(*)]]]))
      or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
                   [self::MethodDeclaration][PrimitiveType[@Kind = 'boolean']]
                   [matches(@Name, '^(isValid|can[A-Z]|is[A-Z][A-Za-z0-9]*(Allowed|Permitted)$)')])

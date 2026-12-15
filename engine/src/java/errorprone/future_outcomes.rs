@@ -138,7 +138,6 @@ fn submits(context: &Context, call: Node) -> bool {
     let Some(owner) = call.child_by_field_name("object").and_then(|object| context.resolver.type_of(object)) else { return false };
     let (owner, index) = (owner.erased().name(), context.resolver.index);
     match call.child_by_field_name("name").map(|name| context.text(name)) {
-        Some("execute") => index.is_subtype(&owner, "java.util.concurrent.Executor"),
         Some("submit") => index.is_subtype(&owner, "java.util.concurrent.ExecutorService"),
         Some("schedule" | "scheduleAtFixedRate" | "scheduleWithFixedDelay") => index.is_subtype(&owner, "java.util.concurrent.ScheduledExecutorService"),
         _ => false,

@@ -846,7 +846,7 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
 `engine/tests/errorprone_concurrency_false_positives.rs`.
 
 - `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call submits a task to an executor
-  (`execute`, `submit` or `schedule...` on an `Executor`, `ExecutorService` or `ScheduledExecutorService`) whose body
+  (`submit` or `schedule...` on an `ExecutorService` or `ScheduledExecutorService`) whose body
   (a lambda, or an anonymous class whose every method does the same) is one `try` without `finally`, with a catch of
   `Exception` or `Throwable`, whose catches only call a logger, `System.out`/`System.err`, a `CompletableFuture` or
   the exception; or when the call is handed a lambda or anonymous class with a `Throwable` parameter that its body
@@ -857,16 +857,17 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   launch of a framework job whose base class catches and logs, which the call does not show.
 - `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
   body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
-  `Throwable` is not reported where losing the interrupt costs nothing: one of the catch's own statements (not under
-  a condition) calls `shutdownNow()` on an `ExecutorService` or `cancel(true)` on a `Future`, outside a loop that
-  stops on the interrupt flag; every call of the `try`, resources included, that can throw the interruption is
+  `Throwable` is not reported where losing the interrupt costs nothing: the catch's first statement after logging
+  calls `shutdownNow()` or `cancel(true)` on the very executor or future (same name) the `try` waits on, and no loop
+  runs on after it (there is none around the `try`, the catch returns or throws, or it breaks out of the one loop the
+  `try` sits in); every call of the `try`, resources included, that can throw the interruption is
   `get()` on the very future a completion callback was handed (its parameter has the receiver's exact type); or the
   interrupt ends the `run()` loop of a `Thread` subclass (the loop inside the `try`, or the catch returning, or
   breaking out of a loop that ends `run()`). These match `pmd/SwallowedInterrupt`, except that the PMD rule cannot
   match a callback's parameter to its future and keeps reporting that case. A catch that stays in a loop says what
   the swallow costs: a loop that stops on the interrupt flag, on a stop flag of its own or never keeps the thread
   running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
-  asks, while `pmd/SwallowedInterrupt` skips them per #4069 when the class owns and sets the flag. Error Prone findings
+  asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
   carry no severity of their own, so this ranking lives in the message.
 - `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`

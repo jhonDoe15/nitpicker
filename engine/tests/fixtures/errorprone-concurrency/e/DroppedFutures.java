@@ -1,5 +1,6 @@
 package e;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -16,12 +17,12 @@ class DroppedFutures {
     Future<String> execute(String request, Retort<String> callback);
   }
 
-  void guarded(ExecutorService crew, CompletableFuture<String> sink) {
-    crew.submit(() -> {
+  void shielded(ExecutorService galley, CompletableFuture<String> basin) {
+    galley.submit(() -> {
       try {
-        sink.complete(chore());
+        basin.complete(chore());
       } catch (Throwable t) {
-        sink.completeExceptionally(t);
+        basin.completeExceptionally(t);
       }
     });
   }
@@ -46,8 +47,8 @@ class DroppedFutures {
     }, 0, 60, TimeUnit.SECONDS);
   }
 
-  void narrow(ExecutorService crew) {
-    crew.submit(() -> {
+  void narrow(ExecutorService galley) {
+    galley.submit(() -> {
       try {
         chore();
       } catch (IllegalStateException e) {
@@ -56,8 +57,8 @@ class DroppedFutures {
     });
   }
 
-  void rethrows(ExecutorService crew) {
-    crew.submit(() -> {
+  void rethrows(ExecutorService galley) {
+    galley.submit(() -> {
       try {
         chore();
       } catch (Exception e) {
@@ -77,8 +78,8 @@ class DroppedFutures {
     }, 0, 60, TimeUnit.SECONDS);
   }
 
-  void retries(ExecutorService crew) {
-    crew.submit(() -> {
+  void retries(ExecutorService galley) {
+    galley.submit(() -> {
       try {
         chore();
       } catch (Exception e) {
@@ -88,7 +89,7 @@ class DroppedFutures {
   }
 
   void callback(Courier courier) {
-    courier.execute("ask", new Retort<String>() {
+    courier.execute("quill", new Retort<String>() {
       public void completed(String result) {}
       public void failed(Exception failure) { System.err.println(failure); }
     });
@@ -104,6 +105,28 @@ class DroppedFutures {
 
   void accepts(CompletableFuture<String> future) {
     future.thenAccept(value -> System.err.println(value));
+  }
+
+  void shieldedClass(ExecutorService galley) {
+    galley.submit(new Callable<String>() {
+      public String call() {
+        try {
+          return chore();
+        } catch (Exception e) {
+          System.err.println(e);
+          return null;
+        }
+      }
+    });
+  }
+
+  void bareClass(ExecutorService galley) {
+    galley.submit(new Callable<String>() {
+      public String call() {
+        chore();
+        return chore();
+      }
+    });
   }
 
   static String chore() { return ""; }

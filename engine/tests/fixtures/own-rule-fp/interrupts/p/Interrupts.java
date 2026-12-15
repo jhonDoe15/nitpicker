@@ -34,21 +34,21 @@ public class Interrupts {
         halting.set(true);
     }
 
-    void stopsPool(ExecutorService crew) {
-        crew.shutdown();
+    void stopsPool(ExecutorService galley) {
+        galley.shutdown();
         try {
-            if (!crew.awaitTermination(20, TimeUnit.SECONDS)) {
-                crew.shutdownNow();
+            if (!galley.awaitTermination(20, TimeUnit.SECONDS)) {
+                galley.shutdownNow();
             }
         } catch (InterruptedException e) {
-            crew.shutdownNow();
+            galley.shutdownNow();
         }
     }
 
-    void waitsForPool(ExecutorService crew) {
-        crew.shutdown();
+    void waitsForPool(ExecutorService galley) {
+        galley.shutdown();
         try {
-            crew.awaitTermination(20, TimeUnit.SECONDS);
+            galley.awaitTermination(20, TimeUnit.SECONDS);
         } catch (InterruptedException e) { // reported: nothing cancels the work
             LOG.warn("stirred during the wait", e);
         }
@@ -64,9 +64,9 @@ public class Interrupts {
         }
     }
 
-    void cancelsChildInInterruptLoop(ExecutorService crew) {
+    void cancelsChildInInterruptLoop(ExecutorService galley) {
         while (!Thread.currentThread().isInterrupted()) {
-            Future<?> offspring = crew.submit(this::peek);
+            Future<?> offspring = galley.submit(this::peek);
             try {
                 offspring.get();
             } catch (InterruptedException e) { // reported: cancelling the child leaves this loop spinning
@@ -161,14 +161,14 @@ public class Interrupts {
         }
     }
 
-    void forwardsDone(Pledge<String> pledge, CompletableFuture<String> sink) {
+    void forwardsDone(Pledge<String> pledge, CompletableFuture<String> basin) {
         pledge.whenSettled(settled -> {
             try {
-                sink.complete(settled.get());
+                basin.complete(settled.get());
             } catch (InterruptedException e) { // reported: this rule cannot tell the settled future apart
                 LOG.warn("settled already", e);
             } catch (ExecutionException e) {
-                sink.completeExceptionally(e.getCause());
+                basin.completeExceptionally(e.getCause());
             }
         });
     }

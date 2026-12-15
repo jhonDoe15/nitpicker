@@ -135,6 +135,7 @@ mod boxed;
 mod boxed_fixes;
 mod exposed_fixes;
 mod ignored_fix;
+mod interrupt_cancels;
 mod interrupts;
 mod vars;
 mod mutability;

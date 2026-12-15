@@ -6,6 +6,7 @@
 //! in a loop says what losing the interrupt costs there, a loop on a stop flag of its own included.
 use super::Context;
 use super::fixes::Fix;
+use super::interrupt_cancels::{LOOPS, called, cancels};
 use super::unused::statements;
 use super::throws::thrown_in_try;
 use crate::engine::source::{children, named_children, parent, walk};
@@ -21,7 +22,6 @@ const STOPS_ON_FLAG: &str = "It sits in a loop that stops on the interrupt flag,
 const OWN_FLAG: &str = "It sits in a loop that stops only on a flag of its own, so the thread keeps running after it was asked to stop, until someone sets that flag.";
 const ENDLESS: &str = "It sits in a loop with no other way to stop, so the thread keeps running after it was asked to stop.";
 const ITEMS: &str = "It sits in a loop over items, so a cancelled task still works through the rest of them.";
-const LOOPS: [&str; 4] = ["while_statement", "do_statement", "for_statement", "enhanced_for_statement"];
 const BOUNDARIES: [&str; 6] =
     ["method_declaration", "constructor_declaration", "compact_constructor_declaration", "lambda_expression", "class_body", "static_initializer"];
 
@@ -79,29 +79,6 @@ fn declares_interruption(context: &Context, clause: Node) -> bool {
     let around = std::iter::successors(parent(clause), |at| parent(*at))
         .find(|at| matches!(at.kind(), "method_declaration" | "constructor_declaration" | "compact_constructor_declaration"));
     around.is_some_and(|around| listed(context, around).iter().any(|kind| kind.as_deref() == Some(INTERRUPTED)))
-}
-
-fn called<'t>(call: Node<'t>, context: &Context, name: &str, arguments: usize) -> bool {
-    call.kind() == "method_invocation"
-        && call.child_by_field_name("name").is_some_and(|written| context.text(written) == name)
-        && call.child_by_field_name("arguments").is_some_and(|list| named_children(list).iter().filter(|part| !part.kind().ends_with("comment")).count() == arguments)
-}
-
-fn owner_is(context: &Context, call: Node, above: &str) -> bool {
-    let owner = call.child_by_field_name("object").and_then(|object| context.resolver.type_of(object));
-    owner.is_some_and(|owner| context.resolver.index.is_subtype(&owner.erased().name(), above))
-}
-
-/// The catch cancels the work itself as one of its own statements: `shutdownNow()` on an executor service or
-/// `cancel(true)` on a future. A call under a condition does not count, as the interrupt may take another path.
-fn cancels(context: &Context, block: Node) -> bool {
-    let expressions = statements(block).into_iter().filter(|statement| statement.kind() == "expression_statement");
-    expressions.filter_map(|statement| named_children(statement).into_iter().next()).any(|part| {
-        let given = part.child_by_field_name("arguments").and_then(|list| named_children(list).into_iter().find(|inner| !inner.kind().ends_with("comment")));
-        let stops = called(part, context, "shutdownNow", 0) && owner_is(context, part, "java.util.concurrent.ExecutorService");
-        let cancelled = called(part, context, "cancel", 1) && given.is_some_and(|given| given.kind() == "true") && owner_is(context, part, FUTURE);
-        stops || cancelled
-    })
 }
 
 /// `done.get()` where `done` is the parameter of a lambda handed to a method of a future: the callback runs once that
@@ -245,9 +222,7 @@ fn leaves(block: Node) -> bool {
 fn consequence(context: &Context, attempt: Node, block: Node) -> Option<&'static str> {
     let stop = loop_around(attempt).map(|around| stop_of(context, around));
     let stays = !leaves(block);
-    // Cancelling other work does not restore the flag a loop on the interrupt flag reads, so that loop spins on.
-    let spins = stays && matches!(stop, Some(Stop::Interrupt));
-    if (!spins && cancels(context, block)) || waits_on_done_only(context, attempt) || ends_run_loop(context, attempt, block) {
+    if cancels(context, attempt, block) || waits_on_done_only(context, attempt) || ends_run_loop(context, attempt, block) {
         return None;
     }
     if !stays {

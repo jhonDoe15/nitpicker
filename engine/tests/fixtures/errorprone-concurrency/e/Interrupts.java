@@ -38,11 +38,11 @@ class Interrupts {
     }
   }
 
-  void stopsPool(ExecutorService crew) {
+  void stopsPool(ExecutorService galley) {
     try {
-      crew.awaitTermination(1, TimeUnit.SECONDS);
+      galley.awaitTermination(1, TimeUnit.SECONDS);
     } catch (Exception e) {
-      crew.shutdownNow();
+      galley.shutdownNow();
     }
   }
 
@@ -57,9 +57,9 @@ class Interrupts {
     }
   }
 
-  void cancelsChildInInterruptLoop(ExecutorService crew) {
+  void cancelsChildInInterruptLoop(ExecutorService galley) {
     while (!Thread.currentThread().isInterrupted()) {
-      Future<?> offspring = crew.submit(() -> {});
+      Future<?> offspring = galley.submit(() -> {});
       try {
         offspring.get();
       } catch (Exception e) { // reported: cancelling the child leaves the loop spinning
@@ -68,42 +68,42 @@ class Interrupts {
     }
   }
 
-  void forwards(Pledge<String> pledge, CompletableFuture<String> sink) {
+  void forwards(Pledge<String> pledge, CompletableFuture<String> basin) {
     pledge.whenSettled(settled -> {
       try {
-        sink.complete(settled.get());
+        basin.complete(settled.get());
       } catch (Exception e) {
-        sink.completeExceptionally(e);
+        basin.completeExceptionally(e);
       }
     });
   }
 
-  void waitsOnOther(Pledge<String> pledge, Future<String> other, CompletableFuture<String> sink) {
+  void waitsOnOther(Pledge<String> pledge, Future<String> other, CompletableFuture<String> basin) {
     pledge.whenSettled(settled -> {
       try {
-        sink.complete(other.get());
+        basin.complete(other.get());
       } catch (Exception e) { // reported: the other future can still be running
-        sink.completeExceptionally(e);
+        basin.completeExceptionally(e);
       }
     });
   }
 
-  void waitsOnNested(CompletableFuture<Future<String>> wrapper, CompletableFuture<String> sink) {
+  void waitsOnNested(CompletableFuture<Future<String>> wrapper, CompletableFuture<String> basin) {
     wrapper.thenAccept(nested -> {
       try {
-        sink.complete(nested.get());
+        basin.complete(nested.get());
       } catch (Exception e) { // reported: the nested future can still be running
-        sink.completeExceptionally(e);
+        basin.completeExceptionally(e);
       }
     });
   }
 
-  void leasesFirst(Pledge<String> pledge, Chits chits, CompletableFuture<String> sink) {
+  void leasesFirst(Pledge<String> pledge, Chits chits, CompletableFuture<String> basin) {
     pledge.whenSettled(settled -> {
       try (Chit chit = chits.acquire()) {
-        sink.complete(settled.get());
+        basin.complete(settled.get());
       } catch (Exception e) { // reported: acquire() blocks
-        sink.completeExceptionally(e);
+        basin.completeExceptionally(e);
       }
     });
   }
