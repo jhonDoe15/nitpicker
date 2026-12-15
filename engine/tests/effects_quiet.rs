@@ -1,6 +1,6 @@
 //! Shapes the effects rules used to report that are not defects, each next to the nearest shape that is.
 //! `fixtures/effects/classes/quiet` is `fixtures/effects/src/quiet` compiled with
-//! `javac -g -proc:none --release 21` against `stubs`.
+//! `javac -g -proc:none --release 21` against `stubs`, and `classes/apart` is `src/apart` compiled against both.
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
@@ -80,20 +80,21 @@ fn a_wait_on_a_fan_out_or_from_the_twin_itself_is_not_reported() {
 
 /// A loop over a `static final` list or array set to literal elements, itself or as a stream, runs a number of
 /// times the code fixes; one over a list filled at run time, set on one path only, given an array from elsewhere,
-/// made by a look-alike `of`, or an array whose length is read at run time still counts.
+/// made by a look-alike `of`, or an array whose length is read at run time still counts, and so does a loop that runs
+/// until data says so and only reads a fixed list.
 #[test]
 fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     assert!(!reported("IoCallInLoop", "Batches.eachTable"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachKind"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachTableStream"), "{:?}", rows());
-    for method in ["eachFilled", "eachEither", "eachSized", "eachSpread", "eachNamed"] {
+    for method in ["eachFilled", "eachEither", "eachSized", "eachSpread", "eachNamed", "drain", "eachRowNamed"] {
         assert!(reported("IoCallInLoop", &format!("Batches.{method}")), "{method}: {:?}", rows());
     }
 }
 
 /// A query that a statement of its own in a stride loop gives a slice, whole or element by element, is the
-/// batching; a query given one item, a fixed slice next to an item of the loop, or a piece of a split string still
-/// counts.
+/// batching; a query given one item, a fixed slice next to an item of the loop, a piece of a split string, a slice
+/// query inside a loop over other items, or a query run for each element of a slice still counts.
 #[test]
 fn a_query_given_a_slice_by_its_own_statement_is_batched() {
     assert!(!reported("IoCallInLoop", "Batches.eachSlice"), "{:?}", rows());
@@ -101,6 +102,8 @@ fn a_query_given_a_slice_by_its_own_statement_is_batched() {
     assert!(reported("IoCallInLoop", "Batches.eachId"), "{:?}", rows());
     assert!(reported("IoCallInLoop", "Batches.eachUserWithDefaults"), "{:?}", rows());
     assert!(reported("IoCallInLoop", "Batches.eachLine"), "{:?}", rows());
+    assert!(reported("IoCallInLoop", "Batches.eachTenantSliced"), "{:?}", rows());
+    assert!(reported("IoCallInLoop", "Batches.eachIdOfSlice"), "{:?}", rows());
 }
 
 /// A call given a group of a map (through a stream over it) is one call per group; a call given a list that each
@@ -120,4 +123,32 @@ fn a_loop_that_passes_on_a_cursor_from_the_result_pages() {
     assert!(reported("IoCallInLoop", "Batches.pagesWithoutCursor"), "{:?}", rows());
     assert!(reported("IoCallInLoop", "Batches.pagesPerNote"), "{:?}", rows());
     assert!(reported("IoCallInLoop", "Batches.savesChained"), "{:?}", rows());
+}
+
+/// A helper from another module is read through that module's summary, which counts I/O in a handler: the loop over
+/// it is still reported, as the docs say.
+#[test]
+fn a_helper_from_another_module_keeps_its_handler_io() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/effects/classes");
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("effects-apart");
+    std::fs::create_dir_all(&folder).expect("work folder");
+    let path = |name: &str| root.join(name).to_str().expect("text").to_string();
+    let (quiet, stubs, apart) = (path("quiet"), path("stubs"), path("apart"));
+    let module = |id: &str, main: &str, classpath: Vec<&str>, dependency: Vec<&str>| {
+        let output = folder.join(format!("{id}.json"));
+        serde_json::json!({ "id": id, "main": [main], "classpath": classpath, "dependency": dependency,
+            "output": output, "dump": folder.join(format!("{id}.dump")) })
+    };
+    let modules =
+        [module("apart", &apart, vec![&quiet, &stubs], vec![&quiet]), module("quiet", &quiet, vec![&stubs], vec![])];
+    let request = folder.join("request.json");
+    std::fs::write(&request, serde_json::json!({ "modules": modules }).to_string()).expect("request");
+    let _ = std::fs::remove_file(folder.join("apart.json"));
+    let run = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg("effects").arg(&request).output().expect("runs");
+    let text = std::fs::read_to_string(folder.join("apart.json"))
+        .unwrap_or_else(|_| panic!("engine failed: {}", String::from_utf8_lossy(&run.stderr)));
+    let report: Value = serde_json::from_str(&text).expect("json");
+    let rows = report["violations"].as_array().expect("rows");
+    let methods: Vec<&str> = rows.iter().filter_map(|row| row["method"].as_str()).collect();
+    assert!(methods.contains(&"Elsewhere.keepEach"), "{methods:?}");
 }

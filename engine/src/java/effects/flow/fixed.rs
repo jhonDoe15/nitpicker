@@ -2,13 +2,13 @@
 //! literal list (`List.of`, `Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`, a one-dimensional array of
 //! constant length). A loop or a stream over one runs a number of times the source decides, not the data, so its
 //! calls are not calls per item. A field set to a list that is filled later, to another method's result, or to an
-//! array whose length or elements come from elsewhere (`List.of(names())`) is not fixed.
+//! array whose length or elements come from elsewhere (`List.of(pickColumns())`) is not fixed.
 use super::method::{MethodFlow, Sources};
 use super::origins::Origins;
 use super::program::Program;
 use crate::java::bytecode::class::ACC_STATIC;
 use crate::java::bytecode::code::opcodes::{
-    ANEWARRAY, BIPUSH, GETSTATIC, IALOAD, ICONST_5, ICONST_M1, NEWARRAY, PUTSTATIC, SALOAD, SIPUSH,
+    ANEWARRAY, ARRAYLENGTH, BIPUSH, GETSTATIC, IALOAD, ICONST_5, ICONST_M1, NEWARRAY, PUTSTATIC, SALOAD, SIPUSH,
 };
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
@@ -37,6 +37,23 @@ impl Program {
         let array = (i32::from(IALOAD)..=i32::from(SALOAD)).contains(&flow.opcode(at));
         let source = if array { flow.operands(at).first().copied() } else { flow.receiver(at) };
         self.fixed_source(flow, source, 0)
+    }
+
+    /// Whether a conditional exit tests a bound of a fixed collection: an operand all of whose producers are its
+    /// `length`, `size()` or the `hasNext()` of its iterator.
+    pub fn fixed_exit(&self, flow: &MethodFlow, at: usize) -> bool {
+        let origins = Origins::new(flow);
+        let bound = |at: usize| {
+            if flow.is(at, ARRAYLENGTH) {
+                return self.fixed_source(flow, flow.operands(at).first().copied(), 0);
+            }
+            let named = flow.call(at).is_some_and(|call| matches!(&*call.name, "hasNext" | "size"));
+            named && self.fixed_source(flow, flow.receiver(at), 0)
+        };
+        flow.operands(at).iter().any(|operand| {
+            let terminals = origins.identity(Some(operand)).terminals;
+            !terminals.is_empty() && terminals.items().iter().all(|at| bound(*at as usize))
+        })
     }
 
     /// Whether every producer of the value is a fixed collection, or a view of one.

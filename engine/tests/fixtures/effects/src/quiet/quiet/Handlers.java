@@ -28,7 +28,7 @@ public class Handlers {
         alertOnFailure(note);
     }
 
-    Note keepOnFailure(Note note) {
+    public Note keepOnFailure(Note note) {
         try {
             check(note);
             return note;
@@ -86,7 +86,7 @@ public class Handlers {
 
     private static void check(Note note) {
         if (note.text == null) {
-            throw new IllegalStateException("empty");
+            throw new IllegalStateException("blank text");
         }
     }
 }

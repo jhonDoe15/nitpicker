@@ -2,7 +2,9 @@
 //! when a condition that leaves it depends on I/O done inside it by a call that takes no element of the loop other
 //! than one out of that call's own result (the last row of the page as the next cursor); and it has retry attempts
 //! where a `try` inside it leaves the loop on success and comes back to it from the handler. A loop is over a fixed
-//! collection when every element it takes comes from one the code fixes (`flow::fixed`).
+//! collection when every element it takes comes from one the code fixes and every exit tests a bound of one (its
+//! `hasNext`, `size` or `length`; `flow::fixed`): a loop that runs until data says so is not fixed, whatever it
+//! reads.
 use super::method::MethodFlow;
 use super::origins::Origins;
 use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
@@ -92,10 +94,13 @@ impl Region<'_> {
         false
     }
 
-    /// Whether the loop takes elements and each comes from a collection the code fixes.
-    fn fixed(&self, element: &dyn Fn(usize) -> bool, fixed: &dyn Fn(usize) -> bool) -> bool {
+    /// Whether the loop takes elements, each from a collection the code fixes, and leaves only on a bound of one.
+    fn fixed(&self, tests: [&dyn Fn(usize) -> bool; 3]) -> bool {
+        let [element, fixed, bound] = tests;
         let mut taken = (self.start..=self.end).filter(|index| element(*index)).peekable();
-        taken.peek().is_some() && taken.all(fixed)
+        let exit = |index: &usize| self.conditional(*index) && self.exits(*index);
+        let mut exits = (self.start..=self.end).filter(exit).peekable();
+        taken.peek().is_some() && taken.all(fixed) && exits.peek().is_some() && exits.all(bound)
     }
 
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
@@ -122,9 +127,10 @@ impl Region<'_> {
     }
 }
 
-/// `Loop.find`: the loops of a method, by start. `fixed` tells whether an element node takes from a fixed collection.
-pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 3]) -> Vec<Loop> {
-    let [io, element, fixed] = tests;
+/// `Loop.find`: the loops of a method, by start. `fixed` tells whether an element node takes from a fixed collection,
+/// `bound` whether a conditional exit tests the bound of one.
+pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> {
+    let [io, element, fixed, bound] = tests;
     let mut regions: BTreeMap<usize, usize> = BTreeMap::new();
     for index in 0..flow.len() {
         if let Some(target) = flow.jump(index).filter(|target| *target <= index) {
@@ -135,7 +141,7 @@ pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 3]) -> Vec<Loop> 
     let found = |(start, end): (&usize, &usize)| {
         let region = Region { flow, start: *start, end: *end };
         let (paging, attempts) = (region.paging(io, element), region.attempts());
-        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed(element, fixed) }
+        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]) }
     };
     regions.iter().map(found).collect()
 }

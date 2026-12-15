@@ -194,7 +194,8 @@ impl Program {
         let found: Vec<Loop> = match flow.analyzed() {
             true => {
                 let (element, fixed) = (|at: usize| self.element(flow, at), |at: usize| self.from_fixed(flow, at));
-                loops::find(flow, [&|index| io(self, flow, index), &element, &fixed])
+                let bound = |at: usize| self.fixed_exit(flow, at);
+                loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
             }
             false => Vec::new(),
         };

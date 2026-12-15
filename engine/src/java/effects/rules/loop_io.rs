@@ -158,9 +158,10 @@ impl LoopIo<'_> {
         (first && max) || self.chunk_set(flow, &origins, index)
     }
 
-    /// Whether a loop around the call steps through slices of a list and a `setParameter` on the query the call
-    /// runs takes the slice: `query.setParameter("ids", ids.subList(from, to))`, or the elements of that slice one
-    /// by one. A loop that also takes an element from anything else runs the query per item, slice or not.
+    /// Whether every loop around the call steps through slices of a list and a `setParameter` on the query the
+    /// call runs takes the slice: `query.setParameter("wanted", wanted.subList(from, to))`, or the elements of that
+    /// slice one by one in a loop of their own that the call is not in (a multi-row statement run once per slice). A
+    /// loop that takes an element from anything else, or a slice element in a loop the call is in, runs it per item.
     fn chunk_set(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize) -> bool {
         let query = origins.identity(flow.receiver(index)).terminals;
         let slice = |at: usize| flow.call(at).is_some_and(|call| SLICES.contains(&&*call.name));
@@ -170,11 +171,15 @@ impl LoopIo<'_> {
             let same = origins.identity(flow.receiver(at)).terminals.items().iter().any(|made| query.contains(*made));
             same && (0..descriptor::argument_count(&step.desc)).any(|position| sliced(flow.argument(at, position)))
         };
+        let loops = self.program.loops(flow);
+        let apart = |at: usize| loops.iter().any(|other| other.contains(at) && !other.contains(index));
         let only_slices = |at: usize| {
-            !self.program.element(flow, at) || flow.operands(at).iter().any(|operand| sliced(Some(operand)))
+            !self.program.element(flow, at)
+                || (apart(at) && flow.operands(at).iter().any(|operand| sliced(Some(operand))))
         };
-        let steps = |found: &&Loop| (found.start..=found.end).all(only_slices) && (found.start..=found.end).any(sets);
-        self.program.loops(flow).iter().filter(|found| found.contains(index)).any(|found| steps(&found))
+        let steps = |found: &Loop| (found.start..=found.end).all(only_slices) && (found.start..=found.end).any(sets);
+        let mut around = loops.iter().filter(|found| found.contains(index)).peekable();
+        around.peek().is_some() && around.all(steps)
     }
 
     fn chunk_argument(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize, step: &Member) -> bool {

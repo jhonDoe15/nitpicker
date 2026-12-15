@@ -39,7 +39,7 @@ public class Audit {
 
     private void mention(Note note, Long author) {
         if (author == null) {
-            log.add("anonymous" + note.id);
+            log.add("faceless" + note.id);
             return;
         }
         notes.findById(author);

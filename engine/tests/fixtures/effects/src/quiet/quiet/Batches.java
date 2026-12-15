@@ -3,22 +3,24 @@ package quiet;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
 /** Loops that are already the batching, next to the loops over items that are not. */
 public class Batches {
-    private static final List<String> TABLES = List.of("drafts", "archive", "trash");
+    private static final List<String> TABLES = List.of("drafts", "shelf", "trash");
     private static final String[] KINDS = {"daily", "weekly"};
+    private static final String[] COLUMNS = {"tagged", "pinned"};
     private static final List<String> FILLED = new ArrayList<>();
     private static final List<String> EITHER;
     private static final String[] SIZED = new String[Integer.getInteger("tables", 2)];
     private static final List<String> SPREAD = List.of(names());
-    private static final List<String> NAMED = Names.of("drafts", "archive");
+    private static final List<String> NAMED = Names.of("drafts", "shelf");
 
     static {
-        if (Boolean.getBoolean("archive")) {
-            EITHER = List.of("archive");
+        if (Boolean.getBoolean("shelf")) {
+            EITHER = List.of("shelf");
         } else {
             EITHER = new ArrayList<>();
         }
@@ -33,47 +35,60 @@ public class Batches {
 
     public void eachTable() {
         for (String table : TABLES) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
     public void eachKind() {
         for (String kind : KINDS) {
-            em.createNativeQuery("delete from report_" + kind).executeUpdate();
+            em.createNativeQuery("purge bin_" + kind).executeUpdate();
+        }
+    }
+
+    public void drain(Deque<Note> queue) {
+        while (!queue.isEmpty()) {
+            Note note = queue.poll();
+            em.createNativeQuery("update note set " + COLUMNS[0] + " = 1 where id = " + note.id).executeUpdate();
+        }
+    }
+
+    public void eachRowNamed(List<Long> rows) {
+        for (int at = 0; at < rows.size(); at++) {
+            em.createNativeQuery("poke " + TABLES.get(0) + " set pinned = 1 where row = " + at).executeUpdate();
         }
     }
 
     public void eachTableStream() {
-        TABLES.forEach(table -> em.createNativeQuery("delete from " + table).executeUpdate());
+        TABLES.forEach(table -> em.createNativeQuery("purge " + table).executeUpdate());
     }
 
     public void eachFilled() {
         for (String table : FILLED) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
     public void eachEither() {
         for (String table : EITHER) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
     public void eachSized() {
         for (String table : SIZED) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
     public void eachSpread() {
         for (String table : SPREAD) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
     public void eachNamed() {
         for (String table : NAMED) {
-            em.createNativeQuery("delete from " + table).executeUpdate();
+            em.createNativeQuery("purge " + table).executeUpdate();
         }
     }
 
@@ -83,8 +98,8 @@ public class Batches {
 
     public void eachSlice(List<Long> ids) {
         for (int from = 0; from < ids.size(); from += 500) {
-            Query query = em.createNativeQuery("select * from note where id in (:ids)");
-            query.setParameter("ids", ids.subList(from, Math.min(from + 500, ids.size())));
+            Query query = em.createNativeQuery("select * from note where id in (:wanted)");
+            query.setParameter("wanted", ids.subList(from, Math.min(from + 500, ids.size())));
             query.getResultList();
         }
     }
@@ -92,7 +107,7 @@ public class Batches {
     public void eachSliceRow(List<Long> ids) {
         for (int from = 0; from < ids.size(); from += 500) {
             List<Long> slice = ids.subList(from, Math.min(from + 500, ids.size()));
-            Query insert = em.createNativeQuery("insert into seen values (?1), (?2)");
+            Query insert = em.createNativeQuery("insert into glimpses values (?1), (?2)");
             for (int at = 0; at < slice.size(); at++) {
                 insert.setParameter(at + 1, slice.get(at));
             }
@@ -102,25 +117,47 @@ public class Batches {
 
     public void eachUserWithDefaults(List<Long> users, List<Long> defaults) {
         for (Long user : users) {
-            Query query = em.createNativeQuery("select * from note where owner = :user and id in (:ids)");
-            query.setParameter("ids", defaults.subList(0, Math.min(3, defaults.size())));
-            query.setParameter("user", user);
+            Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:wanted)");
+            query.setParameter("wanted", defaults.subList(0, Math.min(3, defaults.size())));
+            query.setParameter("steward", user);
             query.getResultList();
         }
     }
 
     public void eachLine(List<String> lines) {
         for (int at = 0; at < lines.size(); at++) {
-            Query query = em.createNativeQuery("select * from note where id = :id");
-            query.setParameter("id", lines.get(at).split(",")[0]);
+            Query query = em.createNativeQuery("select * from note where id = :pick");
+            query.setParameter("pick", lines.get(at).split(",")[0]);
             query.getResultList();
+        }
+    }
+
+    public void eachTenantSliced(List<Long> tenants, List<Long> ids) {
+        for (Long tenant : tenants) {
+            for (int from = 0; from < ids.size(); from += 500) {
+                Query query = em.createNativeQuery("select * from note where owner = :steward and id in (:wanted)");
+                query.setParameter("steward", tenant);
+                query.setParameter("wanted", ids.subList(from, Math.min(from + 500, ids.size())));
+                query.getResultList();
+            }
+        }
+    }
+
+    public void eachIdOfSlice(List<Long> ids) {
+        for (int from = 0; from < ids.size(); from += 500) {
+            List<Long> slice = ids.subList(from, Math.min(from + 500, ids.size()));
+            Query query = em.createNativeQuery("select * from note where id = :pick");
+            for (Long id : slice) {
+                query.setParameter("pick", id);
+                query.getResultList();
+            }
         }
     }
 
     public void eachId(List<Long> ids) {
         for (Long id : ids) {
-            Query query = em.createNativeQuery("select * from note where id = :id");
-            query.setParameter("id", id);
+            Query query = em.createNativeQuery("select * from note where id = :pick");
+            query.setParameter("pick", id);
             query.getResultList();
         }
     }
@@ -174,13 +211,13 @@ public class Batches {
     }
 
     List<Note> page(Long after, int size) {
-        Query query = em.createNativeQuery("select * from note where id > :after limit " + size);
-        query.setParameter("after", after);
+        Query query = em.createNativeQuery("select * from note where id > :beyond limit " + size);
+        query.setParameter("beyond", after);
         return (List<Note>) query.getResultList();
     }
 
     void fetch(String kind, List<Long> ids) {
-        em.createNativeQuery("select * from " + kind).setParameter("ids", ids).getResultList();
+        em.createNativeQuery("select * from " + kind).setParameter("wanted", ids).getResultList();
     }
 
     /** A factory named like `List.of` that is not one. */
