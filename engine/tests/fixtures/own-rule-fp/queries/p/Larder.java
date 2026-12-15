@@ -7,10 +7,10 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 import java.util.List;
 
-public class Lookups {
+public class Larder {
     private final EntityManager em;
 
-    Lookups(EntityManager em) {
+    Larder(EntityManager em) {
         this.em = em;
     }
 
@@ -25,7 +25,7 @@ public class Lookups {
         return !found.isEmpty();
     }
 
-    Shelf byKey(long owner, long id) {
+    Shelf shelfByPair(long owner, long id) {
         List<Shelf> rows = em.createQuery("select s from Shelf s where s.owner.id = :owner and s.id = :id", Shelf.class)
                 .setParameter("owner", owner).setParameter("id", id).setMaxResults(1).getResultList();
         return rows.isEmpty() ? null : rows.get(0);
@@ -35,13 +35,13 @@ public class Lookups {
         List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner and s.label = :label", Shelf.class)
                 .setParameter("owner", owner).setParameter("label", label).setMaxResults(2).getResultList();
         if (two.size() > 1) {
-            throw new IllegalStateException("ambiguous");
+            throw new IllegalStateException("twofold");
         }
         return two.isEmpty() ? null : two.get(0);
     }
 
     int countUpTo(long owner, int limit) {
-        return em.createNativeQuery("select id from shelf where owner_id = :owner limit :limit for update")
+        return em.createNativeQuery("select id from shelf where holder_no = :owner limit :limit for update")
                 .setParameter("owner", owner).setParameter("limit", limit).getResultList().size();
     }
 
@@ -75,8 +75,8 @@ public class Lookups {
                 .setParameter("id", id).setFirstResult(offset).setMaxResults(1).getResultList().isEmpty();
     }
 
-    Item itemOfShelf(long id) {
-        List<Item> rows = em.createQuery("select i from Shelf s join s.items i where s.id = :id", Item.class)
+    Jar itemOfShelf(long id) {
+        List<Jar> rows = em.createQuery("select i from Shelf s join s.items i where s.id = :id", Jar.class)
                 .setParameter("id", id).setMaxResults(1).getResultList();
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -91,14 +91,44 @@ public class Lookups {
         List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
                 .setParameter("owner", owner).setMaxResults(2).getResultList();
         if (two.size() > 5) {
-            throw new IllegalStateException("never");
+            throw new IllegalStateException("nohow");
         }
         return two.isEmpty() ? null : two.get(0);
     }
 
-    static class Item {
+    Shelf probeThenSingle(long owner) {
+        TypedQuery<Shelf> query = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class);
+        query.setParameter("owner", owner);
+        query.setMaxResults(1);
+        if (query.getResultList().isEmpty()) {
+            return null;
+        }
+        return query.getSingleResult();
+    }
+
+    boolean anyFailed(long owner) {
+        return em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList().stream().anyMatch(s -> s.failed);
+    }
+
+    boolean anyFailedRow(long owner) {
+        return em.createNativeQuery("select failed from shelf where holder_no = :owner limit 50")
+                .setParameter("owner", owner).getResultList().stream().anyMatch(Boolean.TRUE::equals);
+    }
+
+    Shelf warnOnTwo(long owner) {
+        List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(2).getResultList();
+        if (two.size() > 1) {
+            System.err.println("manyfold");
+        }
+        return two.isEmpty() ? null : two.get(0);
+    }
+
+    static class Jar {
     }
 
     static class Shelf {
+        boolean failed;
     }
 }

@@ -1,7 +1,8 @@
 use std::path::Path;
 use std::process::Command;
 
-fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+// Runs one rule on a fixture directory and returns the raw findings of the legacy report.
+fn findings_of(rule: &str, fixture: &str) -> Vec<serde_json::Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
@@ -20,10 +21,28 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
     let text = std::fs::read_to_string(&out).expect("report");
     let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_file(&out);
-    let findings = report["findings"].as_array().expect("findings");
-    let mut lines: Vec<u64> = findings.iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    report["findings"].as_array().expect("findings").clone()
+}
+
+fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+    let mut lines: Vec<u64> =
+        findings_of(rule, fixture).iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
     lines.sort_unstable();
     lines
+}
+
+// `File.java:line` per finding, for fixtures where several files report on the same line.
+fn locations_of(rule: &str, fixture: &str) -> Vec<String> {
+    let mut locations: Vec<String> = findings_of(rule, fixture)
+        .iter()
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            let name = Path::new(file).file_name().expect("file name").to_string_lossy();
+            format!("{name}:{}", finding["line"].as_u64().expect("line"))
+        })
+        .collect();
+    locations.sort_unstable();
+    locations
 }
 
 /// `get()` guarded by `isPresent()` on a call result or a field chain, or by an earlier `&&` operand, or after an
@@ -73,29 +92,34 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A limit whose result is only tested for emptiness or size (also when `setMaxResults` is its own statement), a
-/// `setMaxResults(2)` whose `size()` is compared with 1, a single row filtered on the id of the selected entity with no
-/// join or `or`, and an SQL `limit` whose rows are only counted are not reported; the first row of a filter that is not
-/// unique, a key lookup through a join or an `or`, a size check that is not about a second row and offset paging
-/// still are.
+/// A limit of 1 or 2 whose result is only tested with `isEmpty()`, `size()` or `findAny().isPresent()` (also when
+/// `setMaxResults` is its own statement), a `setMaxResults(2)` whose `size() > 1` check throws or returns before a row
+/// is read, and an SQL `limit` whose rows are only counted are not reported. The first row of a filter that is not
+/// unique (also on the id together with another column), a query that is also read in another way, an `anyMatch` over
+/// the rows, a size check that only logs, a size check that is not about a second row and offset paging still are.
 #[test]
-fn existence_checks_key_lookups_and_counts_need_no_order() {
-    assert_eq!(lines_of("UnorderedQuery", "queries"), [50, 56, 62, 70, 70, 75, 80, 86, 92]);
+fn existence_checks_and_counts_need_no_order() {
+    assert_eq!(lines_of("UnorderedQuery", "queries"), [30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121]);
 }
 
-/// An in list declared as a `Set` of an enum type, a constant of another class in the file, an unchanged list mapped
-/// from a `setMaxResults` page and a parameter of a private method that every caller in the file size-caps or chunks
-/// are not reported; a list from an unknown call or an enum method that returns ids, a public or method-referenced
-/// method, a parameter with an unchecked or no caller, a `not in` list, a list filled in a loop, a page expanded with
-/// `flatMap` and a page list that gets more elements still are.
+/// An in list declared as a `Set` of an enum type, returned by a method of a same-file type whose overloads all return
+/// one, a constant of another class in the file, an unchanged list mapped from a `setMaxResults` page and a parameter of
+/// a private method that every caller in the file chunks or caps from above (a `size()` check that throws or returns,
+/// or a call inside `size() <= N`) are not reported. A list from an unknown call, an enum method that returns ids, a
+/// same-named method on another receiver, a public or method-referenced method, a caller that checks another list,
+/// checks only for emptiness or only logs, any `not in` list, a list filled in a loop, a page expanded with `flatMap`
+/// and a page list that gets more elements still are.
 #[test]
 fn constant_paged_and_caller_bounded_in_lists_are_not_reported() {
-    assert_eq!(lines_of("UnboundedQueryArray", "in-lists"), [98, 110, 115, 120, 128, 135, 140, 151, 163, 171]);
+    assert_eq!(
+        lines_of("UnboundedQueryArray", "in-lists"),
+        [100, 112, 117, 122, 130, 137, 142, 153, 165, 173, 178, 185, 196, 207, 217, 228, 247]
+    );
 }
 
 /// An entity mapped to a database system schema is only read by the application and needs no `@Version`; an entity in
 /// an application schema, or whose table only shares a system schema's name, is still reported.
 #[test]
 fn system_schema_entities_need_no_version() {
-    assert_eq!(lines_of("JpaVersion", "versions"), [7, 7]);
+    assert_eq!(locations_of("JpaVersion", "versions"), ["Ledger.java:7", "Shipment.java:7"]);
 }

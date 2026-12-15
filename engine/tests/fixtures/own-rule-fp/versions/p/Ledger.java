@@ -5,9 +5,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "ledger", schema = "billing")
+@Table(name = "ledger", schema = "orchard")
 public class Ledger {
     @Id
     Long id;
-    long balance;
+    long tally;
 }

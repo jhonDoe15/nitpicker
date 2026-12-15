@@ -5,28 +5,29 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { INVERSE_ONE_TO_ONE_ADVICE, withInverseOneToOneAdvice } from './inverse-one-to-one.mts';
 import type { JavaFinding } from '../typed/java-values.mts';
 
-const TENANT = `package demo;
+const LODGER = `package menagerie;
 
 @Entity
-class Tenant {
-  @OneToOne(mappedBy = "tenant", cascade = CascadeType.ALL)
-  Settings settings;
-  @OneToOne(fetch = FetchType.LAZY,
-      mappedBy = "tenant")
-  Profile profile;
+class Lodger {
+  @OneToOne(mappedBy = "lodger", cascade = CascadeType.ALL)
+  Gizmos gizmos;
+  @OneToOne(cascade = CascadeType.ALL,
+      mappedBy = "lodger")
+  Bio bio;
   @OneToOne
-  @JoinColumn(name = "plan_id")
-  Plan plan;
+  @JoinColumn(name = "rung_ref")
+  Rung rung;
   @ManyToOne
-  Region region;
-  // @OneToOne(mappedBy = "tenant")
-  @OneToOne Badge badge;
+  Shire shire;
+  // @OneToOne(mappedBy = "lodger")
+  @OneToOne Rosette rosette;
+  @JsonIgnore @OneToOne(mappedBy = "lodger") Owner owner;
 }
 `;
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-inverse-one-to-one-'));
-mkdirSync(path.join(root, 'src/demo'), { recursive: true });
-writeFileSync(path.join(root, 'src/demo/Tenant.java'), TENANT);
+mkdirSync(path.join(root, 'src/menagerie'), { recursive: true });
+writeFileSync(path.join(root, 'src/menagerie/Lodger.java'), LODGER);
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
@@ -34,13 +35,21 @@ afterAll(() => {
 function finding(
   line: number,
   rule = 'JpaLazyFetching',
-  file = 'src/demo/Tenant.java',
+  file = 'src/menagerie/Lodger.java',
+  column?: number,
 ): JavaFinding {
-  return { tool: 'pmd', rule, path: file, message: 'original', location: { line } };
+  const location = column === undefined ? { line } : { line, column };
+  return { tool: 'pmd', rule, path: file, message: 'original', location };
 }
 
-function messageAt(line: number, rule?: string, file?: string): string | undefined {
-  return withInverseOneToOneAdvice([finding(line, rule, file)], { projectRoot: root })[0]?.message;
+function messageAt(
+  line: number,
+  rule?: string,
+  file?: string,
+  column?: number,
+): string | undefined {
+  return withInverseOneToOneAdvice([finding(line, rule, file, column)], { projectRoot: root })[0]
+    ?.message;
 }
 
 describe('withInverseOneToOneAdvice', () => {
@@ -59,16 +68,21 @@ describe('withInverseOneToOneAdvice', () => {
     expect(messageAt(line)).toBe('original');
   });
 
+  it('reads from the finding column when another annotation shares the line', () => {
+    expect(messageAt(17, undefined, undefined, 15)).toBe(INVERSE_ONE_TO_ONE_ADVICE);
+    expect(messageAt(17, undefined, undefined, 3)).toBe('original');
+  });
+
   it('leaves other rules and missing files alone', () => {
     expect(messageAt(5, 'JpaVersion')).toBe('original');
-    expect(messageAt(5, 'JpaLazyFetching', 'src/demo/Missing.java')).toBe('original');
+    expect(messageAt(5, 'JpaLazyFetching', 'src/menagerie/Evaporated.java')).toBe('original');
   });
 
   it('reads line 1 when a finding has no location', () => {
     const bare: JavaFinding = {
       tool: 'pmd',
       rule: 'JpaLazyFetching',
-      path: 'src/demo/Tenant.java',
+      path: 'src/menagerie/Lodger.java',
     };
     expect(withInverseOneToOneAdvice([bare], { projectRoot: root })).toEqual([bare]);
   });
