@@ -1,12 +1,6 @@
-import type { Member, OutlineType } from '../../../messages/java-members.mts';
-import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-} from '../../../../../shared/source-text/brackets/balanced.mts';
-
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
+import type { Member, OutlineType } from '../../../source/frames/java-members.mts';
+import { parenthesisEnd } from '../source-facts/java-model.mts';
+import { BRACKET_DEPTH, enclosingTypes } from './deferred-code.mts';
 
 /**
  * How the names written in one Java file resolve: its package, its single-type imports and its
@@ -29,6 +23,15 @@ export type Annotation = {
 const PACKAGE = /^\s*package\s+([\w$.]+)\s*;/mu;
 const IMPORT = /\bimport\s+([\w$.]+?)(\.\*)?\s*;/gu;
 const ANNOTATION = /@\s*([\w$.]+)\s*/gu;
+const NEXT_DECLARATOR = /^,\s*[A-Za-z_$][\w$]*\s*[=,;[]/u;
+const DECLARATOR_WINDOW = 200;
+const PARENTHESIS_DEPTH: Readonly<Record<string, number>> = { '(': 1, ')': -1 };
+const HEADER_DEPTH_BACKWARDS: Readonly<Record<string, number>> = {
+  ')': 1,
+  '}': 1,
+  '(': -1,
+  '{': -1,
+};
 
 export function namesOf(clean: string): Names {
   const imports = new Map<string, string>();
@@ -43,8 +46,7 @@ export function namesOf(clean: string): Names {
   return { pkg: PACKAGE.exec(clean)?.[1] ?? '', imports, wildcards };
 }
 
-/** The qualified names a type name written in a file can stand for. */
-export function candidates(names: Names, written: string): string[] {
+function candidates(names: Names, written: string): string[] {
   const name = written.replaceAll(/\s/gu, '');
   const imported = names.imports.get(name);
   if (name.includes('.') || imported !== undefined) {
@@ -56,20 +58,35 @@ export function candidates(names: Names, written: string): string[] {
 
 /** Where the body or initializer of a member starts: its first `{` or `=` outside parentheses. */
 export function bodyStart(clean: string, member: Member): number {
+  const text = clean.slice(member.start, member.end);
   let depth = 0;
-  let at = member.start;
-  for (; at < clean.length && at !== member.end; at += 1) {
-    const character = clean.charAt(at);
-    depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+  for (const [offset, character] of text.split('').entries()) {
+    depth += PARENTHESIS_DEPTH[character] ?? 0;
     if (depth === 0 && (character === '{' || character === '=')) {
-      break;
+      return member.start + offset;
     }
   }
-  return at;
+  return member.start + text.length;
 }
 
 export function memberHeader(clean: string, member: Member): string {
   return clean.slice(member.start, bodyStart(clean, member));
+}
+
+/** Whether a field declares more than one variable, as in `static int a, b;`. */
+export function declaresSeveral(clean: string, field: Member): boolean {
+  let depth = 0;
+  for (const [offset, character] of clean
+    .slice(field.start, Number(field.end))
+    .split('')
+    .entries()) {
+    depth += BRACKET_DEPTH[character] ?? 0;
+    const at = field.start + offset;
+    if (depth === 0 && NEXT_DECLARATOR.test(clean.slice(at, at + DECLARATOR_WINDOW))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -79,15 +96,13 @@ export function memberHeader(clean: string, member: Member): string {
 export function typeHeader(clean: string, type: OutlineType): string {
   const end = Number(type.start);
   let depth = 0;
-  let at = end - 1;
-  for (; at >= 0; at -= 1) {
-    const character = clean.charAt(at);
+  for (const [back, character] of clean.slice(0, end).split('').reverse().entries()) {
     if (depth === 0 && ';{}'.includes(character)) {
-      break;
+      return clean.slice(end - back, end);
     }
-    depth += ')}'.includes(character) ? 1 : '({'.includes(character) ? -1 : 0;
+    depth += HEADER_DEPTH_BACKWARDS[character] ?? 0;
   }
-  return clean.slice(at + 1, end);
+  return clean.slice(0, end);
 }
 
 /** The annotations written in a header, each with its whole balanced argument list. */
@@ -96,9 +111,7 @@ export function annotationsOf(header: string, names: Names): Annotation[] {
     const name = String(match[1]);
     const after = match.index + match[0].length;
     const args =
-      header.charAt(after) === '('
-        ? header.slice(after, balancedEnd(header, after, PARENTHESES) + 1)
-        : '';
+      header.charAt(after) === '(' ? header.slice(after, parenthesisEnd(header, after) + 1) : '';
     return {
       simple: name.slice(name.lastIndexOf('.') + 1),
       qualified: candidates(names, name),
@@ -114,13 +127,9 @@ export function hasSupertypes(header: string): boolean {
 
 /** Whether Lombok annotates the type or one enclosing it, so it may generate unseen accessors. */
 export function lombokTouches(clean: string, names: Names, type: OutlineType): boolean {
-  for (let at: OutlineType | undefined = type; at !== undefined; at = at.parent) {
-    const found = annotationsOf(typeHeader(clean, at), names);
-    if (
-      found.some((annotation) => annotation.qualified.some((name) => name.startsWith('lombok.')))
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return enclosingTypes(type).some((at) =>
+    annotationsOf(typeHeader(clean, at), names).some((annotation) =>
+      annotation.qualified.some((name) => name.startsWith('lombok.')),
+    ),
+  );
 }

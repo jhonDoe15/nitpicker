@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { projectFilesUnder as projectFilesUnderUntyped } from '../../../../../shared/project-files/project-files.mts';
-import { javaOutline, type Member, type OutlineType } from '../../../messages/java-members.mts';
+import {
+  javaOutline,
+  type Member,
+  type OutlineType,
+} from '../../../source/frames/java-members.mts';
 import {
   collectionUseAllowed,
   enumsOf,
@@ -10,10 +11,12 @@ import {
 } from '../source-facts/collection-uses.mts';
 import { lastCode, offsetOfLine } from '../source-facts/java-model.mts';
 import { sourceIndex, type IndexRoots } from '../source-facts/source-index.mts';
-import { handsOff, lambdasOf, namedTypeAt, type Span } from './deferred-code.mts';
+import { callsOf, classLiterals, madeNames, otherWords, type Place } from './code-references.mts';
+import { handsOff, lambdasOf, namedTypeAt, type LambdaBody } from './deferred-code.mts';
 import {
   annotationsOf,
   bodyStart,
+  declaresSeveral,
   hasSupertypes,
   lombokTouches,
   memberHeader,
@@ -23,52 +26,44 @@ import {
   type Names,
 } from './java-type-names.mts';
 
-const projectFilesUnder: (root: string) => string[] = projectFilesUnderUntyped;
-
 /**
- * Which code of a project runs only during one-shot startup, read from every source of every
- * module. Startup code is the static initialisation of a class, which counts only for that
- * class's own fields, and a start hook, which runs before any request and counts for any state.
- * A start hook is a `@PostConstruct` method with no other annotation, in a class that extends
- * and implements nothing and whose only annotations are Spring stereotypes (a singleton created
- * eagerly while the context starts) and inert ones. Anything the sources cannot close
- * disqualifies it: no source of the project may call the method by name, construct or extend
- * the class, or let `this` escape the class, and the method may not hand work to another thread.
+ * Which code of a project runs only during one-shot startup: a class's static initialisation, for
+ * its own fields, and a start hook, a lone `@PostConstruct` on a plain Spring stereotype bean that
+ * no source calls, constructs, extends, names by a class literal or lets `this` escape from, and
+ * that hands no work to another thread. The Java preset docs list every condition.
  */
 export type StartupFacts = {
   /** Whether the code on the line runs only inside start hooks. */
   readonly atStartup: (file: string, line: number) => boolean;
   /**
-   * Whether the private static collection declared on the line is changed only at startup: every
-   * use of it outside startup code is a read-only call, and startup code uses it.
+   * Whether the private static collection declared on the line, at the column when one is known,
+   * is changed only at startup: every use of it outside startup code is a read-only call, and
+   * startup code uses it. A line that starts more than one field, with no column, is not.
    */
-  readonly mutatedOnlyAtStartup: (file: string, line: number) => boolean;
+  readonly mutatedOnlyAtStartup: (file: string, line: number, column?: number) => boolean;
 };
 
-/** Startup code's kind: a hook, or the static initialisation of the type it names. */
 type Owner = 'hook' | OutlineType;
+type HookSite = { readonly type: OutlineType; readonly member: Member };
 type FileFacts = {
   readonly file: string;
   readonly clean: string;
   readonly names: Names;
   readonly types: readonly OutlineType[];
-  readonly lambdas: readonly Span[];
-  /** How many times each method name is called or referenced in the file. */
+  readonly lambdas: readonly LambdaBody[];
   readonly calls: ReadonlyMap<string, number>;
 };
 type Project = {
   readonly files: ReadonlyMap<string, FileFacts>;
   readonly allCalls: ReadonlyMap<string, number>;
-  /** The sources that are not Java, such as Kotlin, which may call or construct Java code. */
-  readonly others: readonly string[];
-  /** Whether each method is a start hook, worked out once. */
+  readonly built: ReadonlySet<string>;
+  readonly literals: ReadonlyMap<string, readonly Place[]>;
+  readonly otherWords: ReadonlySet<string>;
   readonly hooks: Map<Member, boolean>;
 };
 
 const HOOK = 'hook';
-const CALL = /(?<![\w$])([A-Za-z_$][\w$]*)\s*\(|::\s*([A-Za-z_$][\w$]*)/gu;
 const POST_CONSTRUCT = ['javax.annotation.PostConstruct', 'jakarta.annotation.PostConstruct'];
-/** Spring stereotypes: each makes a singleton bean that the context creates as it starts. */
 const STEREOTYPES = new Set([
   ...['Component', 'Service', 'Repository', 'Controller'].map(
     (name) => `org.springframework.stereotype.${name}`,
@@ -79,10 +74,9 @@ const STEREOTYPES = new Set([
   'org.springframework.web.bind.annotation.RestControllerAdvice',
   'org.springframework.boot.autoconfigure.SpringBootApplication',
 ]);
-/** Annotations that change neither how many instances a class has nor when they are made. */
 const INERT = new Set(['SuppressWarnings', 'Deprecated']);
-/** `this` used as a value rather than to reach a member: passed, stored or referenced. */
 const ESCAPING_THIS = /(?<![\w$])this(?![\w$])(?!\s*\.)/u;
+const IDENTIFIER = /[\w$]+/gu;
 
 function contains(range: { start?: number; end?: number | undefined }, offset: number): boolean {
   return Number(range.start) <= offset && offset <= Number(range.end);
@@ -92,45 +86,18 @@ function isAny(annotation: Annotation, names: readonly string[] | ReadonlySet<st
   return annotation.qualified.some((name) => [...names].includes(name));
 }
 
-function matches(text: string, pattern: string): boolean {
-  return new RegExp(pattern, 'u').test(text);
-}
-
-function escaped(name: string): string {
-  return name.replaceAll('$', '\\$');
-}
-
-/**
- * Each called or referenced name of a file, outside method headers, with its count. A method
- * reference counts as a call: it may be invoked anywhere, later.
- */
-function callsOf(clean: string, types: readonly OutlineType[]): Map<string, number> {
-  const headers = types
-    .flatMap((type) => type.members.filter((member) => member.kind === 'method'))
-    .map((member) => ({ start: member.start, end: bodyStart(clean, member) }));
-  const calls = new Map<string, number>();
-  for (const match of clean.matchAll(CALL)) {
-    const name = String(match[1] ?? match[2]);
-    if (!headers.some((header) => contains(header, match.index))) {
-      calls.set(name, (calls.get(name) ?? 0) + 1);
-    }
-  }
-  return calls;
-}
-
-/** Whether any source of the project calls the method, or constructs or extends the class. */
-function reachedByCode(project: Project, facts: FileFacts, type: OutlineType, member: Member) {
+function reachedByCode(project: Project, facts: FileFacts, { type, member }: HookSite) {
   const name = String(member.name);
   const isPrivate = /\bprivate\b/u.test(memberHeader(facts.clean, member));
   const calls = isPrivate ? facts.calls : project.allCalls;
-  const [method, owner] = [escaped(name), escaped(type.name)];
-  const word = (text: string) => `(?<![\\w$])${text}(?![\\w$])`;
-  const built = `(?:\\bnew|\\bextends)\\s+(?:[\\w$]+\\s*\\.\\s*)*${word(owner)}`;
-  const made = `${built}|${word(owner)}\\s*::\\s*new\\b`;
   return (
     (calls.get(name) ?? 0) > 0 ||
-    [...project.files.values()].some((file) => matches(file.clean, made)) ||
-    project.others.some((text) => matches(text, `${word(method)}|${word(owner)}\\s*\\(|${made}`))
+    project.built.has(type.name) ||
+    (project.literals.get(type.name) ?? []).some(
+      (place) => place.file !== facts.file || !contains(type, place.at),
+    ) ||
+    project.otherWords.has(name) ||
+    project.otherWords.has(type.name)
   );
 }
 
@@ -150,12 +117,12 @@ function isHookShape(facts: FileFacts, type: OutlineType, member: Member): boole
   );
 }
 
-function isStartHook(project: Project, facts: FileFacts, type: OutlineType, member: Member) {
+function isStartHook(project: Project, facts: FileFacts, { type, member }: HookSite) {
   const known = project.hooks.get(member);
   if (known !== undefined) {
     return known;
   }
-  const hook = isHookShape(facts, type, member) && !reachedByCode(project, facts, type, member);
+  const hook = isHookShape(facts, type, member) && !reachedByCode(project, facts, { type, member });
   project.hooks.set(member, hook);
   return hook;
 }
@@ -174,40 +141,42 @@ function ownerOf(project: Project, facts: FileFacts, offset: number): Owner | un
   if (member.kind === 'static-block' || (member.kind === 'field' && member.isStatic)) {
     return type;
   }
-  return member.kind === 'method' && isStartHook(project, facts, type, member) ? HOOK : undefined;
+  return member.kind === 'method' && isStartHook(project, facts, { type, member })
+    ? HOOK
+    : undefined;
 }
 
-/** Every source file under the roots that is not Java, read once. */
-function otherSources({ projectRoot, sourceRoots }: IndexRoots): string[] {
-  const files = new Set(
-    sourceRoots.flatMap((root) => projectFilesUnder(path.resolve(projectRoot, root))),
-  );
-  return [...files]
-    .filter((file) => !file.endsWith('.java'))
-    .map((file) => readFileSync(file, 'utf8'));
+function fileFacts(file: string, clean: string): FileFacts {
+  const types = javaOutline(clean);
+  return {
+    file,
+    clean,
+    names: namesOf(clean),
+    types,
+    lambdas: lambdasOf(clean),
+    calls: callsOf(clean, types),
+  };
+}
+
+function totalCounts(counts: readonly ReadonlyMap<string, number>[]): Map<string, number> {
+  const total = new Map<string, number>();
+  for (const [name, count] of counts.flatMap((map) => [...map])) {
+    total.set(name, (total.get(name) ?? 0) + count);
+  }
+  return total;
 }
 
 function projectOf(roots: IndexRoots): Project {
   const index = sourceIndex(roots);
-  const files = new Map<string, FileFacts>();
-  const allCalls = new Map<string, number>();
-  for (const file of index.files()) {
-    const clean = String(index.source(file)?.clean);
-    const types = javaOutline(clean);
-    const calls = callsOf(clean, types);
-    files.set(file, {
-      file,
-      clean,
-      names: namesOf(clean),
-      types,
-      lambdas: lambdasOf(clean),
-      calls,
-    });
-    for (const [name, count] of calls) {
-      allCalls.set(name, (allCalls.get(name) ?? 0) + count);
-    }
-  }
-  return { files, allCalls, others: otherSources(roots), hooks: new Map<Member, boolean>() };
+  const all = index.files().map((file) => fileFacts(file, String(index.source(file)?.clean)));
+  return {
+    files: new Map(all.map((facts) => [facts.file, facts])),
+    allCalls: totalCounts(all.map((facts) => facts.calls)),
+    built: new Set(all.flatMap((facts) => madeNames(facts.clean))),
+    literals: classLiterals(all),
+    otherWords: otherWords(roots),
+    hooks: new Map(),
+  };
 }
 
 function firstCode(clean: string, line: number): number {
@@ -216,11 +185,19 @@ function firstCode(clean: string, line: number): number {
   return found === -1 ? start : start + found;
 }
 
-/**
- * Whether the private static collection field is filled only at startup: a lone variable with
- * no annotation but inert ones, built as `collection-uses.mts` allows, in a type Lombok does not
- * touch, used only as that module allows.
- */
+function fieldOffset(facts: FileFacts, line: number, column: number | undefined) {
+  const start = offsetOfLine(facts.clean, line);
+  if (column !== undefined) {
+    return start + column - 1;
+  }
+  const end = facts.clean.indexOf('\n', start);
+  const starting = facts.types
+    .flatMap((type) => type.members.filter((member) => member.kind === 'field'))
+    .map((field) => field.start + Math.max(0, facts.clean.slice(field.start).search(/\S/u)))
+    .filter((at) => at >= start && (end === -1 || at < end));
+  return starting.length > 1 ? undefined : firstCode(facts.clean, line);
+}
+
 function filledAtStartup(project: Project, facts: FileFacts, offset: number): boolean {
   const type = namedTypeAt(facts.types, offset);
   const field = type?.members.find((member) => member.kind === 'field' && contains(member, offset));
@@ -230,19 +207,17 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
   const header = memberHeader(facts.clean, field);
   if (
     !/\bprivate\b/u.test(header) ||
+    declaresSeveral(facts.clean, field) ||
     !isPlainCollection(facts.clean.slice(bodyStart(facts.clean, field), field.end)) ||
     !annotationsOf(header, facts.names).every((annotation) => INERT.has(annotation.simple)) ||
     lombokTouches(facts.clean, facts.names, type)
   ) {
     return false;
   }
-  const immutables = holdsImmutables(header, enumsOf(facts.clean));
+  const immutables = holdsImmutables(header, enumsOf(facts.types));
   const name = String(field.name);
-  const uses = [
-    ...facts.clean.matchAll(
-      new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}(?![\\w$])`, 'gu'),
-    ),
-  ]
+  const uses = [...facts.clean.matchAll(IDENTIFIER)]
+    .filter(([word]) => word === name)
     .map((match) => match.index)
     .filter((at) => !contains({ start: field.start, end: bodyStart(facts.clean, field) }, at));
   const placed = uses.map((at) => {
@@ -252,7 +227,7 @@ function filledAtStartup(project: Project, facts: FileFacts, offset: number): bo
   return (
     placed.some(({ atStartup }) => atStartup) &&
     placed.every(({ at, atStartup }) =>
-      collectionUseAllowed(facts.clean, at, name.length, { atStartup, immutables }),
+      collectionUseAllowed(facts.clean, { at, length: name.length }, { atStartup, immutables }),
     )
   );
 }
@@ -269,9 +244,13 @@ function startupFacts(roots: IndexRoots): StartupFacts {
       const last = lastCode(facts.clean, line);
       return [first, last].every((offset) => ownerOf(project, facts, offset) === HOOK);
     },
-    mutatedOnlyAtStartup(file, line) {
+    mutatedOnlyAtStartup(file, line, column) {
       const facts = project.files.get(file);
-      return facts !== undefined && filledAtStartup(project, facts, firstCode(facts.clean, line));
+      if (facts === undefined) {
+        return false;
+      }
+      const offset = fieldOffset(facts, line, column);
+      return offset !== undefined && filledAtStartup(project, facts, offset);
     },
   };
 }

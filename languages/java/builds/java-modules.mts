@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readJavaFindings } from '../adapters/reporting/java-reports.mts';
-import { lazyStartupFacts } from '../adapters/reporting/startup-state/startup-only.mts';
+import { lazyStartupFacts, readJavaFindings } from '../adapters/reporting/java-reports.mts';
 import { readProjectDuplicateFindings } from '../adapters/kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../shared/messages/exception-sentence.mts';
 import { inModule } from './paths/module-path.mts';
@@ -176,7 +175,10 @@ export function readModuleReport(
   }
   const merged = mergedRoots(projectRoot, moduleDirs, options.reportDirectory);
   const sourceRoots = [...textsOf(merged['sourceRoots']), ...textsOf(merged['kotlinSourceRoots'])];
-  const startupFacts = lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] });
+  const startupFacts =
+    options['completeBuild'] === true
+      ? lazyStartupFacts({ projectRoot, sourceRoots: [...new Set(sourceRoots)] })
+      : undefined;
   const moduleFindings = moduleDirs.flatMap((moduleDir) => {
     const prefix = prefixOf(projectRoot, moduleDir);
     return readModule(moduleDir, {

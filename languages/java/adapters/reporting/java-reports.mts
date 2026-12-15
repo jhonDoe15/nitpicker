@@ -50,6 +50,7 @@ import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { moduleStartupFacts, withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import type { StartupFacts } from './startup-state/startup-only.mts';
+export { lazyStartupFacts } from './startup-state/startup-only.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 

@@ -45,6 +45,7 @@ const LANTERN = `package quokka;
 import java.util.List; import java.util.concurrent.atomic.AtomicBoolean;
 @org.springframework.stereotype.Component
 public class Lantern {
+  static final Class<?> KIND = Lantern.class;
   static List<String> petals;
   static boolean lit;
   static final AtomicBoolean stocked = new AtomicBoolean();

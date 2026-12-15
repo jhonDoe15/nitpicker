@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blankLiterals } from '../adapters/review-rules/java-sources.mts';
 import { defined } from '../builds/test-support/defined.mts';
-import { javaOutline, placeAt } from './java-members.mts';
+import { javaOutline, placeAt } from '../source/frames/java-members.mts';
 
 const SOURCE = `package shop;
 

@@ -1,11 +1,6 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
-import { readModuleFindings } from '../../../builds/java-modules.mts';
-import { findingsOf } from '../../typed/java-values.mts';
-import { readingFrom, reportBaseOf, writeModules } from '../../test-support/report-base.mts';
-import { readJavaFindings } from '../java-reports.mts';
 import { lazyStartupFacts } from './startup-only.mts';
 import { withoutStartupOnlyState } from './startup-state.mts';
 
@@ -19,7 +14,8 @@ const KINDS = {
   write: ['spotbugs', 'ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
   collection: ['pmd', 'MutableStaticCollection'],
 } as const;
-type Probe = readonly [keyof typeof KINDS, string, string];
+/** A finding's kind, file and the marker on its line, with its column when it has one. */
+type Probe = readonly [keyof typeof KINDS, string, string, number?];
 type Files = Readonly<Record<string, string>>;
 const IMPORTS = 'import java.util.*;\n';
 const BEAN = '@org.springframework.stereotype.Component\n';
@@ -45,10 +41,10 @@ function markers(probes: readonly Probe[]): string[] {
 function kept(files: Files, probes: readonly Probe[]): string[] {
   const root = temporaryRoot('startup-reported-');
   writeFiles(root, Object.fromEntries(Object.entries(files).map(([f, t]) => [pathOf(f), t])));
-  const findings = probes.map(([kind, file, marker]) => {
+  const findings = probes.map(([kind, file, marker, column]) => {
     const [tool, rule] = KINDS[kind];
     const line = lineOf(files[file] ?? '', marker);
-    return { tool, rule, path: pathOf(file), location: { line }, marker };
+    return { tool, rule, path: pathOf(file), location: { line, column }, marker };
   });
   const sourceRoots = [MAIN, 'src/main/kotlin'];
   return withoutStartupOnlyState(
@@ -109,7 +105,7 @@ ${BEAN}public class Moth { static int hatched; ${HOOK} void tuneUp() {
     expect(kept(files, probes)).toEqual(markers(probes));
   });
 
-  it('counts a Kotlin caller of a hook and a method reference to one', () => {
+  it('counts a Kotlin caller of a hook and a method or constructor reference to one', () => {
     const files = {
       'Almanac.java': `package quokka;
 ${IMPORTS}@org.springframework.stereotype.Service
@@ -133,11 +129,20 @@ ${BEAN}public class Chime { static long rung; ${HOOK} public void chirp() {
 `,
       'Sundial.java':
         'package quokka;\nclass Sundial { Runnable tock(Chime p) { return p::chirp; } }\n',
+      'Bellows.java': `package quokka;
+${BEAN}public class Bellows { static long puffed; ${HOOK} public void huff() {
+    puffed = 1;
+  }
+}
+`,
+      'Forge.java':
+        'package quokka;\nclass Forge { java.util.function.Supplier<Bellows> s = Bellows::new; }\n',
     };
     const probes: Probe[] = [
       ['collection', 'Almanac.java', 'Map<String, String> ENTRIES'],
       ['write', 'Almanac.java', 'editio = "v"'],
       ['write', 'Chime.java', 'rung = 1'],
+      ['write', 'Bellows.java', 'puffed = 1'],
     ];
 
     expect(kept(files, probes)).toEqual(markers(probes));
@@ -209,6 +214,16 @@ public class ${name} extends play.jobs.Job {
       Ferry: 'oven.submit(chore);',
       Barge: 'oven.execute(chore);',
       Skiff: 'oven.scheduleWithFixedDelay(chore, 1, 1, null);',
+      Bobbin: 'java.util.concurrent.CompletableFuture.runAsync(chore);',
+      Spindle: 'java.util.concurrent.CompletableFuture.supplyAsync(brewer);',
+      Loom: 'forks.invoke(job);',
+      Shuttle: 'oven.invokeAll(pleas);',
+      Treadle: 'oven.invokeAny(pleas);',
+      Distaff: 'job.fork();',
+      Heddle: 'chores.parallelStream().count();',
+      Warp: 'chores.stream().parallel().count();',
+      Weft: 'spinner = new Thread(chore);',
+      Selvage: 'new java.util.Timer().purge();',
       Calm: 'int k = 2;',
     };
     const files = Object.fromEntries(
@@ -216,8 +231,10 @@ public class ${name} extends play.jobs.Job {
         `${name}.java`,
         `package quokka;
 ${BEAN}public class ${name} {
-  static long tally; Thread spinner; Runnable chore;
-  java.util.concurrent.ScheduledExecutorService oven;
+  static long tally; Thread spinner; Runnable chore; java.util.List<Runnable> chores;
+  java.util.concurrent.ScheduledExecutorService oven; java.util.concurrent.ForkJoinPool forks;
+  java.util.concurrent.RecursiveAction job; java.util.function.Supplier<Long> brewer;
+  java.util.List<java.util.concurrent.Callable<Long>> pleas;
   ${HOOK} void go() {
     ${statement}
     tally = 1;
@@ -235,6 +252,27 @@ ${BEAN}public class ${name} {
 
     expect(kept(files, probes)).toEqual(markers(probes.filter(([, file]) => file !== 'Calm.java')));
   });
+
+  it('keeps a hook whose class another class names by a class literal', () => {
+    const files = {
+      'Grotto.java': `package quokka;
+${BEAN}public class Grotto { static String mood; ${HOOK} public void wake() {
+    mood = String.valueOf(System.nanoTime());
+  }
+}
+`,
+      'Kiln.java': `package quokka;
+${BEAN}public class Kiln {
+  Object stoke(org.springframework.beans.factory.config.AutowireCapableBeanFactory f) {
+    return f.createBean(Grotto.class);
+  }
+}
+`,
+    };
+    const probes: Probe[] = [['write', 'Grotto.java', 'mood = String']];
+
+    expect(kept(files, probes)).toEqual(markers(probes));
+  });
 });
 
 describe('static collections the fact does not trust', () => {
@@ -250,19 +288,23 @@ ${IMPORTS}public class Attic {
   private static final Map<String, String> BARE = new HashMap<>(16);
   private static final List<String> CLONED = new ArrayList<>(List.of("a", "b"));
   private static final List<String> A = new ArrayList<>(), B = new ArrayList<>();
+  private static final Map<String, String> CACHE, MONIKERS = new HashMap<>();
   private static final Map<String, String> BRACED = new HashMap<>() {{ put("g", "7"); }};
   static final Map<String, String> LOOSE = new HashMap<>();
   static {
     A.add("a"); B.add("b"); CLONED.add("c");
     RECENT.put("a", "1"); FLIMSY.put("b", "2"); MADE.put("c", "3"); OWN.put("d", "4");
     SHARED.put("e", "5"); BARE.put("f", "6");
-    LOOSE.put("i", "9"); BRACED.put("j", "10");
+    LOOSE.put("i", "9"); BRACED.put("j", "10"); CACHE = new HashMap<>(); MONIKERS.put("k", "l");
   }
   private static Map<String, String> baked() { return new LinkedHashMap<>(16, 0.75f, true); }
   public static boolean has(String s) { return B.contains(s) || CLONED.contains(s); }
   public static String find(String k) {
     return RECENT.get(k) + FLIMSY.get(k) + MADE.get(k) + OWN.get(k) + SHARED.get(k) + BARE.get(k)
-      + BRACED.get(k) + LOOSE.get(k);
+      + BRACED.get(k) + LOOSE.get(k) + MONIKERS.get(k);
+  }
+  public static void stow(String k, String v) {
+    CACHE.put(k, v);
   }
 }
 class Loft<K, V> extends LinkedHashMap<K, V> { Loft() { super(16, 0.75f, true); } }
@@ -271,6 +313,7 @@ class Loft<K, V> extends LinkedHashMap<K, V> { Loft() { super(16, 0.75f, true); 
     const probes: Probe[] = [
       ...fields('Attic.java', ['RECENT', 'FLIMSY', 'MADE', 'OWN', 'SHARED', 'BRACED', 'LOOSE']),
       ['collection', 'Attic.java', 'B = new ArrayList'],
+      ['collection', 'Attic.java', 'MONIKERS = new'],
     ];
 
     const plain = fields('Attic.java', ['BARE', 'CLONED']);
@@ -307,6 +350,10 @@ public class Larder {
       'Bins.java': `package quokka;
 ${IMPORTS}public class Bins {
   enum Hue { AMBER, TEAL }
+  enum Niche { A; final List<String> trinkets = new ArrayList<>(); }
+  enum Tempo { ON { final List<String> log = new ArrayList<>(); } }
+  private static final Map<String, Niche> NICHES = new HashMap<>();
+  private static final Map<String, Tempo> TEMPOS = new HashMap<>();
   private static final Map<String, List<String>> BY_TAG = new HashMap<>();
   private static final Map<String, List<String>> ALIASED = new HashMap<>();
   private static final Map<String, List<String>> GIVEN = new HashMap<>();
@@ -326,6 +373,7 @@ ${IMPORTS}public class Bins {
     BUFS.add(new StringBuilder()); LISTS.add(new ArrayList<>()); RAW.add("r"); WILD.size();
     EACH.add(new ArrayList<>()); HUES.put("a", Hue.AMBER); MOTTOS.add("t");
     SIZED.add(new StringBuilder()); ROOTS.put("r", "s"); PEEK = ROOTS.keySet();
+    NICHES.put("a", Niche.A); TEMPOS.put("a", Tempo.ON);
   }
   public static void add(String k, String v) { BY_TAG.get(k).add(v); }
   public static void nickname(String k, String v) { List<String> l = ALIASED.get(k); l.add(v); }
@@ -337,6 +385,8 @@ ${IMPORTS}public class Bins {
   public static void each(String v) { for (List<String> l : EACH) { l.add(v); } }
   public static void prune(String k) { PEEK.remove(k); ROOTS.size(); }
   public static Hue hue(String k) { return HUES.get(k); }
+  public static void nichePut(String k, String v) { NICHES.get(k).trinkets.add(v); }
+  public static Tempo tempoOf(String k) { return TEMPOS.get(k); }
   public static String all() {
     StringBuilder out = new StringBuilder();
     for (String t : MOTTOS) { out.append(t); }
@@ -348,152 +398,31 @@ ${IMPORTS}public class Bins {
     };
     const probes = [
       ...fields('Bins.java', ['BY_TAG', 'ALIASED', 'GIVEN', 'COERCED', 'BUFS', 'LISTS']),
-      ...fields('Bins.java', ['RAW', 'WILD', 'EACH', 'ROOTS']),
+      ...fields('Bins.java', ['RAW', 'WILD', 'EACH', 'ROOTS', 'NICHES', 'TEMPOS']),
     ];
     const dropped = fields('Bins.java', ['HUES', 'MOTTOS', 'SIZED']);
 
     expect(kept(files, [...probes, ...dropped])).toEqual(markers(probes));
   });
-});
 
-/** The report files a module needs besides its PMD results, by name. */
-function quietReports(pmd: readonly object[]): Files {
-  const sarif = (name: string, results: readonly object[]) =>
-    JSON.stringify({ runs: [{ tool: { driver: { name, rules: [] } }, results }] });
-  return {
-    'pmd.sarif': sarif('PMD', pmd),
-    'spotbugs.sarif': sarif('SpotBugs', []),
-    'errorprone.json': '[]',
-    'jacoco.xml': '<report name="quokka"></report>',
-    'format.txt': '',
-    'checkstyle.xml': '<checkstyle></checkstyle>',
-    'structure.json': '[]',
-    'classes.json': JSON.stringify({ files: {}, classes: [] }),
-    'duplicates.json': JSON.stringify({ runs: [] }),
-  };
+  it('keeps a field whose line starts another field, unless the finding has a column', () => {
+    const outside = `package quokka;\nclass Spare { private static Set<Long> Z = new HashSet<>(); }\n`;
+    const files = {
+      'Gemel.java': `package quokka;
+${IMPORTS}public class Gemel {
+  private static Set<Long> X = new HashSet<>(); private static Set<Long> Y = new HashSet<>();
+  static { X.add(1L); Y.add(2L); }
+  public static void put(long k) { Y.add(k); }
+  public static boolean has(long k) { return X.contains(k); }
 }
+`,
+      'src/test/java/quokka/Spare.java': outside,
+    };
+    const unknown: Probe = ['collection', 'Gemel.java', 'Set<Long> X'];
+    const notSource: Probe = ['collection', 'src/test/java/quokka/Spare.java', 'Set<Long> Z'];
+    const atX: Probe = ['collection', 'Gemel.java', 'Set<Long> X', 3];
+    const atY: Probe = ['collection', 'Gemel.java', 'Set<Long> Y', 49];
 
-/** A PMD MutableStaticCollection result on the line of a file that holds the marker. */
-function collectionResult(file: string, text: string, marker: string): object {
-  const region = { startLine: lineOf(text, marker) };
-  return {
-    ruleId: 'MutableStaticCollection',
-    message: { text: 'static collection' },
-    locations: [{ physicalLocation: { artifactLocation: { uri: `file://${file}` }, region } }],
-  };
-}
-
-function collectionLines(findings: unknown): string[] {
-  return findingsOf(findings)
-    .filter(({ rule }) => rule === 'MutableStaticCollection')
-    .map(({ path: file, location }) => `${file}:${String(location?.line)}`);
-}
-
-describe('the report pipeline', () => {
-  const ALMANAC = `package quokka;
-${IMPORTS}@org.springframework.stereotype.Service
-public class Almanac {
-  private static final Map<String, String> ENTRIES = new HashMap<>();
-  private static final Set<String> BARRED = new HashSet<>();
-  static { BARRED.add("a"); }
-  ${HOOK} public void rewhirlEntries() {
-    ENTRIES.put("k", "v");
-  }
-  public static boolean barred(String k) { return BARRED.contains(k) || ENTRIES.containsKey(k); }
-}
-`;
-  const ENTRIES_LINE = lineOf(ALMANAC, 'Map<String, String> ENTRIES');
-
-  /** The collection findings of a one-module project, with or without a Kotlin caller. */
-  function reported(kotlin: string | undefined): string[] {
-    const root = temporaryRoot('startup-pipeline-');
-    const reports = writeModules(root);
-    const java = `${MAIN}/quokka/Almanac.java`;
-    writeFiles(root, {
-      [java]: ALMANAC,
-      ...(kotlin === undefined ? {} : { 'src/main/kotlin/quokka/Steward.kt': kotlin }),
-    });
-    const results = ['Map<String, String> ENTRIES', 'Set<String> BARRED'].map((marker) =>
-      collectionResult(path.join(root, java), ALMANAC, marker),
-    );
-    writeFiles(reports, {
-      ...quietReports(results),
-      'manifest.json': JSON.stringify({
-        sourceRoots: [MAIN],
-        kotlinSourceRoots: ['src/main/kotlin'],
-      }),
-    });
-    writeFiles(reportBaseOf(root), { 'duplicates.json': JSON.stringify({ runs: [] }) });
-    return collectionLines(readingFrom(readJavaFindings)(root, { quick: true }).findings);
-  }
-
-  /** The collection findings of a Maven reactor whose `web` module may reach the hook. */
-  function reactor(web: string, options: Readonly<Record<string, unknown>> = {}): string[] {
-    const root = temporaryRoot('startup-reactor-');
-    const java = `core/${MAIN}/quokka/Almanac.java`;
-    writeFiles(root, {
-      [java]: ALMANAC,
-      [`web/${MAIN}/quokka/Porter.java`]: web,
-      'target/nitpicker/duplicates.json': JSON.stringify({ runs: [] }),
-    });
-    const manifest = JSON.stringify({ build: 'maven', sourceRoots: [MAIN], testSourceRoots: [] });
-    const result = collectionResult(path.join(root, java), ALMANAC, 'Map<String, String> ENTRIES');
-    for (const [module, pmd] of [
-      ['core', [result]],
-      ['web', []],
-    ] as const) {
-      writeFiles(path.join(root, module, 'target/nitpicker'), {
-        ...quietReports(pmd),
-        'manifest.json': manifest,
-        'jdeps.txt': '',
-        'jdeps-classes.txt': '',
-      });
-    }
-    const modules = ['core', 'web'].map((module) => path.join(root, module));
-    if (options['alone'] === true) {
-      const reportRoot = path.join(root, 'core/target/nitpicker');
-      const module = {
-        key: 'root',
-        path: ':',
-        dir: '',
-        reportRoot,
-        manifest: JSON.parse(manifest),
-      };
-      const report = { modules: [module], manifest: module.manifest };
-      const core = readJavaFindings(path.join(root, 'core'), {
-        quick: true,
-        reactorRoot: root,
-        modulePath: 'core',
-        projectWide: false,
-        reportBase: reportRoot,
-        report,
-      });
-      return collectionLines(core.findings);
-    }
-    return collectionLines(
-      readModuleFindings(root, modules, { reportDirectory: 'target/nitpicker', quick: true }),
-    );
-  }
-
-  it('drops startup-only collections and reads the Kotlin roots of the manifest', () => {
-    const caller =
-      'package quokka\nclass Steward(val a: Almanac) { fun h() = a.rewhirlEntries() }\n';
-
-    expect(reported(undefined)).toEqual([]);
-    expect(reported(caller)).toEqual([`${MAIN}/quokka/Almanac.java:${String(ENTRIES_LINE)}`]);
-  });
-
-  it('reads every module of a Maven reactor, and drops nothing for a module read alone', () => {
-    const quiet = 'package quokka;\nclass Porter { }\n';
-    const calls = 'package quokka;\nclass Porter { void h(Almanac a) { a.rewhirlEntries(); } }\n';
-    const builds = 'package quokka;\nclass Porter { Object o = new Almanac(); }\n';
-    const finding = `core/${MAIN}/quokka/Almanac.java:${String(ENTRIES_LINE)}`;
-
-    expect(reactor(quiet)).toEqual([]);
-    expect(reactor(calls)).toEqual([finding]);
-    expect(reactor(builds)).toEqual([finding]);
-    expect(reactor(quiet, { alone: true })).toEqual([
-      `${MAIN}/quokka/Almanac.java:${String(ENTRIES_LINE)}`,
-    ]);
+    expect(kept(files, [unknown, atX, atY, notSource])).toEqual(markers([unknown, atY, notSource]));
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scratchTrees } from '../../../../shared/test-support/scratch-trees.mts';
-import { checkedModules } from './checked-modules.mts';
+import path from 'node:path';
+import { checkedModules, isWholeBuild } from './checked-modules.mts';
 
 const reports = scratchTrees('nitpicker-checked-modules-');
 
@@ -44,5 +45,40 @@ describe('the Gradle projects whose checks finished', () => {
       stopped,
     );
     expect(() => checkedModules(noted, place(reports({})))).toThrow(stopped);
+  });
+});
+
+describe('a Gradle run that holds the whole build', () => {
+  const finished = { tasks: [], error: undefined };
+  const rootModule = { key: 'root', path: ':', dir: '', reportRoot: '', manifest: {} };
+  const one = { modules: [rootModule], manifest: {}, skipped: [] };
+
+  it('is one root project with no settings that include another project or build', () => {
+    expect(
+      isWholeBuild(one, finished, reports({ 'settings.gradle': "rootProject.name = 'a'" })),
+    ).toBe(true);
+    expect(isWholeBuild(one, finished, reports({ 'build.gradle': '' }))).toBe(true);
+  });
+
+  it('is not a multi-project, composite, nested, failed or stopped run', () => {
+    const lib = { ...rootModule, key: 'module-lib', path: ':lib', dir: 'lib' };
+    const parent = reports({ 'settings.gradle': "include 'app'", 'app/build.gradle': '' });
+
+    expect(isWholeBuild({ ...one, modules: [rootModule, lib] }, finished, reports({}))).toBe(false);
+    expect(isWholeBuild(one, finished, reports({ 'settings.gradle': "includeBuild '../x'" }))).toBe(
+      false,
+    );
+    expect(isWholeBuild(one, finished, path.join(parent, 'app'))).toBe(false);
+    expect(isWholeBuild({ ...one, skipped: [{ path: ':lib', dir: 'lib' }] }, finished, '/x')).toBe(
+      false,
+    );
+    expect(isWholeBuild(one, { ...finished, stoppedAfterMinutes: 20 }, reports({}))).toBe(false);
+    expect(
+      isWholeBuild(
+        one,
+        { tasks: [{ project: ':', task: 't', reason: 'r' }], error: stopped },
+        '/x',
+      ),
+    ).toBe(false);
   });
 });

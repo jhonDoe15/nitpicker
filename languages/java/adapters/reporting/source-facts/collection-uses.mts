@@ -1,20 +1,6 @@
-import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-} from '../../../../../shared/source-text/brackets/balanced.mts';
+import type { OutlineType } from '../../../source/frames/java-members.mts';
+import { parenthesisEnd } from './java-model.mts';
 
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
-
-/**
- * Which static collections stay unchanged after startup, on a closed list of shapes; anything
- * outside it keeps the report. The collection must be built by a plain JDK constructor, and
- * outside startup code each use must be a call that returns a primitive or a string, or one that
- * returns or hands out elements when every element and value type is immutable. A use that
- * passes, returns or assigns the collection may change it later on a request thread. Startup
- * code may call any method except a view, which could escape.
- */
 const COLLECTIONS = new Set([
   'ArrayDeque',
   'ArrayList',
@@ -38,7 +24,6 @@ const IMMUTABLE = new Set([
   'Short',
   'String',
 ]);
-/** Calls that return a primitive or a string, so nothing of the collection escapes. */
 const SCALARS = new Set([
   'contains',
   'containsAll',
@@ -52,7 +37,6 @@ const SCALARS = new Set([
   'size',
   'toString',
 ]);
-/** Calls that return or hand out elements, safe only when the elements cannot change. */
 const ELEMENTS = new Set([
   'ceiling',
   'ceilingKey',
@@ -104,16 +88,26 @@ const VIEWS = new Set([
   'values',
 ]);
 const METHOD_CALL = /^\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/u;
-const CONSTRUCTOR = /^=\s*new\s+(?:java\s*\.\s*util\s*\.\s*)?([\w$]+)\s*(?:<[^()]*>)?\s*\(/u;
+const CONSTRUCTOR = /^=\s*new\s+(?:java\s*\.\s*util\s*\.\s*)?([\w$]+)\s*(?:<[^()]*>\s*)?\(/u;
 const FOR_EACH = /\bfor\s*\([^;()]*:\s*$/u;
+const NEARBY_CHARACTERS = 200;
+const DEPTH_STEP: Readonly<Record<string, number>> = {
+  '(': 1,
+  '[': 1,
+  '{': 1,
+  '<': 1,
+  ')': -1,
+  ']': -1,
+  '}': -1,
+  '>': -1,
+};
 
-/** How many arguments the call whose parenthesis opens at an offset passes. */
 function argumentCount(text: string, open: number, close: number): number {
+  const inside = text.slice(open + 1, close);
   let depth = 0;
-  let count = text.slice(open + 1, close).trim() === '' ? 0 : 1;
-  for (let at = open + 1; at < close; at += 1) {
-    const character = text.charAt(at);
-    depth += '([{<'.includes(character) ? 1 : ')]}>'.includes(character) ? -1 : 0;
+  let count = inside.trim() === '' ? 0 : 1;
+  for (const character of inside) {
+    depth += DEPTH_STEP[character] ?? 0;
     count += depth === 0 && character === ',' ? 1 : 0;
   }
   return count;
@@ -130,15 +124,26 @@ export function isPlainCollection(initializer: string): boolean {
     return false;
   }
   const open = found[0].length - 1;
-  const close = balancedEnd(initializer, open, PARENTHESES);
+  const close = parenthesisEnd(initializer, open);
   return (
-    argumentCount(initializer, open, close) <= 1 && /^\s*;?\s*$/u.test(initializer.slice(close + 1))
+    argumentCount(initializer, open, close) <= 1 &&
+    /^\s*(?:;\s*)?$/u.test(initializer.slice(close + 1))
   );
 }
 
-/** The names of the enums a file declares. */
-export function enumsOf(clean: string): Set<string> {
-  return new Set([...clean.matchAll(/\benum\s+([\w$]+)/gu)].map(([, name]) => String(name)));
+/**
+ * The names of the enums a file declares that hold no state: no field and no constant body, only
+ * constants, constructors and methods. An enum with a field may hand mutable state out.
+ */
+export function enumsOf(types: readonly OutlineType[]): Set<string> {
+  const parents = new Set(types.map((type) => type.parent));
+  return new Set(
+    types
+      .filter((type) => type.kind === 'enum')
+      .filter((type) => !type.members.some((member) => member.kind === 'field'))
+      .filter((type) => !parents.has(type))
+      .map((type) => type.name),
+  );
 }
 
 /**
@@ -158,20 +163,24 @@ export function holdsImmutables(declared: string, enums: ReadonlySet<string>): b
 }
 
 /**
- * Whether the use of a collection named at an offset, with a name of a length, is allowed, in
- * startup code or not, for a collection whose elements are immutable or not.
+ * Whether a use of a static collection keeps it unchanged after startup. Outside startup code a
+ * use must be a call that returns a primitive or a string, or, when every element is immutable,
+ * one that hands out elements; passing, returning or assigning it may change it later. Startup
+ * code may call any method except a view, which could escape.
  */
 export function collectionUseAllowed(
   clean: string,
-  use: number,
-  length: number,
+  { at: use, length }: { readonly at: number; readonly length: number },
   { atStartup, immutables }: { readonly atStartup: boolean; readonly immutables: boolean },
 ): boolean {
   const end = use + length;
-  if (FOR_EACH.test(clean.slice(Math.max(0, use - 200), use)) && /^\s*\)/u.test(clean.slice(end))) {
+  if (
+    FOR_EACH.test(clean.slice(Math.max(0, use - NEARBY_CHARACTERS), use)) &&
+    /^\s*\)/u.test(clean.slice(end))
+  ) {
     return immutables;
   }
-  const method = METHOD_CALL.exec(clean.slice(end, end + 200))?.[1];
+  const method = METHOD_CALL.exec(clean.slice(end, end + NEARBY_CHARACTERS))?.[1];
   if (method === undefined) {
     return false;
   }
