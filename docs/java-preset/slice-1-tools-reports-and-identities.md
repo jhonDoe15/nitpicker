@@ -63,7 +63,7 @@ file Y, continuing with next rule` and checks the file with the other rules. Bot
   (`IC_INIT_CIRCULARITY`) once per pair of classes in it, all with the same advice. The pairs that
   connect are joined into one finding per cycle, whose message names every class in it
   (`Initialization circularity among 3 classes: ...`). Its identity is the sorted class names, not
-  the arguments of one pair, and it sits at the pair whose sorted names come first, so a report that
+  the arguments of one pair, and it sits at the pair whose sorted names come first (a pair reported twice by its file), so a report that
   lists the pairs in another order matches the baseline. A cycle that gains or loses a class is a new
   finding. A pair whose classes cannot be read stays as SpotBugs reported it.
 - **SpotBugs level.** SpotBugs marks lower-confidence findings with SARIF level `note`, which the
