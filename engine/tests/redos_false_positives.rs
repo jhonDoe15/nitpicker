@@ -86,6 +86,9 @@ class Hosts {
   boolean same(String key) { return key.length() > 240 == key.matches(DOTTED); }
   boolean other(String key) { return key.length() > 240 ^ key.matches(DOTTED); }
   boolean pair(String a, String b) { return a.length() <= 10 && a.matches(DOTTED) || b.matches(DOTTED); }
+  boolean octal(String s) { return s.matches("^([a-z]+\\0056?)+$"); }
+  boolean braced(String s) { return s.matches("^([a-z]+\\x{2E}?)+$"); }
+  boolean bracket(String s) { return s.matches("^([]a-z]+)+$"); }
 
   void fail() {}
 }
@@ -96,7 +99,7 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     let found = redos(HOSTS, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
     assert!(![6, 11, 12].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([13, 15, 53].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!([13, 15, 53, 58, 59, 60].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
 #[test]
@@ -111,5 +114,5 @@ fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
     let found = redos(HOSTS, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
 }

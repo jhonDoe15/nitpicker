@@ -14,9 +14,10 @@
 //! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped when `regexp/no-super-linear-backtracking`,
 //! the check behind `BacktrackingRegex`, reads it the same way and finds no quantifier that can trade characters,
 //! so a repetition that must consume a separator its inner classes exclude (`(\.[0-9]+)?`, `([a-z]+\.)*`) is not
-//! reported. A pattern with syntax Java and JavaScript read differently keeps the verdict above. A `matches` call
-//! on a text whose length the method caps at a small constant first is reported at priority 3, and the message
-//! says what the fix is: a cap on the input length.
+//! reported. A pattern with syntax not known to read alike in Java and JavaScript (`alike.rs`) keeps the verdict
+//! above. A `matches` call on a text whose length the method caps at a small constant first is reported at priority
+//! 3, and the message says what the fix is: a cap on the input length.
+use super::alike::read_alike;
 use super::capped::capped;
 use crate::engine::source::walk;
 use crate::java::spotbugs::hardened;
@@ -52,32 +53,6 @@ pub fn vulnerable(text: &str) -> bool {
         }
     }
     false
-}
-
-/// Escapes after which Java and JavaScript read a different thing (`\p{Alpha}` is a class in Java and the letter
-/// `p` in JavaScript); `&&` and a `[` inside a class are class operations only in Java. An inline flag group
-/// (`(?i)`, `(?x)`) or an atomic group (`(?>`) changes what classes overlap or how the engine backtracks.
-const JAVA_ONLY_ESCAPES: &str = "pPhHvVRXAZzGQENea";
-
-/// Whether JavaScript reads the pattern as Java does, so the backtracking check may judge it.
-fn read_alike(text: &str) -> bool {
-    let chars: Vec<char> = text.chars().collect();
-    let mut in_class = false;
-    let mut at = 0;
-    while at < chars.len() {
-        match chars[at] {
-            '\\' if chars.get(at + 1).is_some_and(|next| JAVA_ONLY_ESCAPES.contains(*next)) => return false,
-            '\\' => at += 1,
-            '(' if !in_class && chars.get(at + 1) == Some(&'?') && chars.get(at + 2).is_some_and(|next| next.is_ascii_alphabetic() || matches!(next, '-' | '>')) => return false,
-            '[' if in_class => return false,
-            '[' => in_class = true,
-            ']' => in_class = false,
-            '&' if in_class && chars.get(at + 1) == Some(&'&') => return false,
-            _ => {}
-        }
-        at += 1;
-    }
-    true
 }
 
 /// Whether the backtracking check finds a quantifier that can trade characters once the whole input must match, as
@@ -157,19 +132,7 @@ pub fn redos(context: &Context) {
 
 #[cfg(test)]
 mod tests {
-    use super::{backtracks, read_alike};
-
-    #[test]
-    fn javascript_judges_only_the_syntax_it_reads_as_java_does() {
-        assert!(read_alike(r"^([a-z.]+\.)+[a-z]+$"));
-        assert!(read_alike("(a&&b+)+"));
-        assert!(!read_alike(r"(\p{Alpha}+)+"));
-        assert!(!read_alike("([a-z[0-9]]+)+"));
-        assert!(!read_alike("([a-z&&[^q]]+)+"));
-        assert!(!read_alike("(?i)([a-z]+[A-Z]+)+"));
-        assert!(!read_alike("(?>[a-z]+)+"));
-        assert!(read_alike("(?:[a-z]+)(?<word>x)(?=y)"));
-    }
+    use super::backtracks;
 
     #[test]
     fn the_backtracking_check_clears_repetitions_split_by_a_separator_only() {

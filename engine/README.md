@@ -1264,11 +1264,13 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
 - `REDOS` (#4047): a pattern is not reported when `regexp/no-super-linear-backtracking` (the check behind
   `BacktrackingRegex`), reading it as a whole-input match, finds no quantifier that can trade characters, so a
   repetition that must consume a separator its inner classes exclude (`([a-z0-9-]+\.)*`, `(?:\.[0-9]+)?`) is
-  quiet; a pattern with syntax Java and JavaScript read differently (`\p{..}`, `&&`, nested classes, inline flags,
-  atomic groups) keeps FindSecBugs' verdict. `text.matches(p)`, `text` a parameter or local nothing reassigns,
-  after a check that caps `text.length()` or `text.getBytes(..).length` at 256 or less on every path (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if`
-  that returns or throws) is reported at priority 3. The message says the time grows at least polynomially with
-  the input length and asks for a cap. `tests/redos_false_positives.rs` holds the cases.
+  quiet. Only patterns built from constructs both engines read alike (the allow list in
+  `src/java/spotbugs/taint/alike.rs`) get that verdict; any other keeps FindSecBugs'. `text.matches(p)`, `text` a
+  parameter or local nothing reassigns, after a check that caps `text.length()` or `text.getBytes(..).length` at
+  256 or less on every path (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if`
+  that returns or throws) is reported at priority 3; a line keeps its most urgent call. The message says the time
+  grows at least polynomially with the input length and asks for a cap. `tests/redos_false_positives.rs` holds
+  the cases.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
