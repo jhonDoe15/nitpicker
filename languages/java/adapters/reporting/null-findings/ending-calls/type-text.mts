@@ -1,6 +1,3 @@
-// Facts read off Java source text around type bodies: the statements of a block, the methods a body
-// declares, the supertypes a header names, and whether a `{` opens a type body. class-lineage.mts and
-// ending-calls.mts use them to tell whether a call can only reach one method.
 import { closing, lineText, offsetOfLine } from '../../source-facts/java-model.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/paths/glob.mts';
 import {
@@ -15,7 +12,7 @@ const balancedEnd: (text: string, open: number, brackets: readonly string[]) => 
   balancedEndUntyped;
 
 const TYPE_HEADER = /(?<![\w$.])(?:class|interface|enum|record)\s+[A-Za-z_$]/u;
-const ANONYMOUS = /\bnew\s+[\w$.]+\s*(?:<[^;{}()]*>)?\s*$/u;
+const ANONYMOUS = /\bnew\s+[\w$.]+(?:\s*<[^;{}()]*>)?\s*$/u;
 
 /** The text with nested blocks blanked, so only the statements of the block itself are left. */
 export function topLevel(text: string): string {
@@ -63,12 +60,14 @@ export function implemented(header: string, keyword: RegExp): string[] {
 /** The `{` still open between `from` and `to`. */
 export function openBraces(clean: string, from: number, to: number): number[] {
   const open: number[] = [];
-  for (let index = from; index < to; index += 1) {
-    if (clean[index] === '{') {
+  let index = from;
+  for (const character of clean.slice(from, to).split('')) {
+    if (character === '{') {
       open.push(index);
-    } else if (clean[index] === '}') {
+    } else if (character === '}') {
       open.pop();
     }
+    index += 1;
   }
   return open;
 }
@@ -80,7 +79,6 @@ export function opensType(clean: string, brace: number): boolean {
   if (TYPE_HEADER.test(before.slice(cut + 1))) {
     return true;
   }
-  // The `(` that matches the closing `)` before the brace, found by walking the reversed text.
   const reversed = before.split('').reverse().join('');
   const open = before.length - 1 - balancedEnd(reversed, 0, [')', '(']);
   return before.endsWith(')') && ANONYMOUS.test(before.slice(0, Math.max(open, 0)));

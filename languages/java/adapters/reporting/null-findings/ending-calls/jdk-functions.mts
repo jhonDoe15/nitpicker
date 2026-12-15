@@ -2,38 +2,58 @@ import type { Resolved } from './class-lineage.mts';
 
 const NOT_A_TYPE = new Set('return throw new case else yield assert instanceof'.split(' '));
 
-// The JDK functional interfaces whose single abstract method runs a lambda, by simple name. A call on a
-// lambda local runs the lambda only when it is that method of one of these; any other method (a default
-// method such as `andThen`, an `Object` method, or a method of a project interface) may return.
-const TABLE = [
-  'java.lang Runnable run',
-  'java.util.concurrent Callable call',
-  'java.util.function Consumer,BiConsumer,IntConsumer,LongConsumer,DoubleConsumer accept',
-  'java.util.function ObjIntConsumer,ObjLongConsumer,ObjDoubleConsumer accept',
-  'java.util.function Function,BiFunction,UnaryOperator,BinaryOperator apply',
-  'java.util.function IntFunction,LongFunction,DoubleFunction apply',
-  'java.util.function Supplier get',
-  'java.util.function BooleanSupplier getAsBoolean',
-  'java.util.function IntSupplier getAsInt',
-  'java.util.function Predicate,BiPredicate,IntPredicate,LongPredicate,DoublePredicate test',
-  'java.util.function LongSupplier getAsLong',
-  'java.util.function DoubleSupplier getAsDouble',
-  'java.util.function ToIntFunction,ToIntBiFunction,IntUnaryOperator,IntBinaryOperator applyAsInt',
-  'java.util.function LongToIntFunction,DoubleToIntFunction applyAsInt',
-  'java.util.function ToLongFunction,ToLongBiFunction,LongUnaryOperator,LongBinaryOperator applyAsLong',
-  'java.util.function IntToLongFunction,DoubleToLongFunction applyAsLong',
-  'java.util.function ToDoubleFunction,ToDoubleBiFunction,DoubleUnaryOperator applyAsDouble',
-  'java.util.function DoubleBinaryOperator,IntToDoubleFunction,LongToDoubleFunction applyAsDouble',
+const TABLE: readonly (readonly [string, string, string])[] = [
+  ['java.lang', 'Runnable', 'run'],
+  ['java.util.concurrent', 'Callable', 'call'],
+  ['java.util.function', 'Consumer,BiConsumer,IntConsumer,LongConsumer,DoubleConsumer', 'accept'],
+  ['java.util.function', 'ObjIntConsumer,ObjLongConsumer,ObjDoubleConsumer', 'accept'],
+  ['java.util.function', 'Function,BiFunction,UnaryOperator,BinaryOperator', 'apply'],
+  ['java.util.function', 'IntFunction,LongFunction,DoubleFunction', 'apply'],
+  ['java.util.function', 'Supplier', 'get'],
+  ['java.util.function', 'BooleanSupplier', 'getAsBoolean'],
+  ['java.util.function', 'IntSupplier', 'getAsInt'],
+  [
+    'java.util.function',
+    'Predicate,BiPredicate,IntPredicate,LongPredicate,DoublePredicate',
+    'test',
+  ],
+  ['java.util.function', 'LongSupplier', 'getAsLong'],
+  ['java.util.function', 'DoubleSupplier', 'getAsDouble'],
+  [
+    'java.util.function',
+    'ToIntFunction,ToIntBiFunction,IntUnaryOperator,IntBinaryOperator',
+    'applyAsInt',
+  ],
+  ['java.util.function', 'LongToIntFunction,DoubleToIntFunction', 'applyAsInt'],
+  [
+    'java.util.function',
+    'ToLongFunction,ToLongBiFunction,LongUnaryOperator,LongBinaryOperator',
+    'applyAsLong',
+  ],
+  ['java.util.function', 'IntToLongFunction,DoubleToLongFunction', 'applyAsLong'],
+  [
+    'java.util.function',
+    'ToDoubleFunction,ToDoubleBiFunction,DoubleUnaryOperator',
+    'applyAsDouble',
+  ],
+  [
+    'java.util.function',
+    'DoubleBinaryOperator,IntToDoubleFunction,LongToDoubleFunction',
+    'applyAsDouble',
+  ],
 ];
 
 const FUNCTIONS = new Map(
-  TABLE.flatMap((row) => {
-    const [pkg, names, method] = row.split(' ') as [string, string, string];
-    return names.split(',').map((name) => [name, { full: `${pkg}.${name}`, method }] as const);
-  }),
+  TABLE.flatMap(([pkg, names, method]) =>
+    names.split(',').map((name) => [name, { full: `${pkg}.${name}`, method }] as const),
+  ),
 );
 
-/** Whether calling `name` on a local declared as `declared` runs its lambda: the single abstract method
+/** Any method other than the single abstract one (a default method such as `andThen`, an `Object`
+ * method, or a method of a project interface) may return. A `java.lang` type needs no import, so an
+ * outside name no single-type import takes is it.
+ *
+ * Whether calling `name` on a local declared as `declared` runs its lambda: the single abstract method
  * of the JDK functional interface the type resolves to (`resolve` resolves a simple class name). */
 export function runsLambda(
   declared: string,
@@ -46,7 +66,6 @@ export function runsLambda(
     return false;
   }
   const target = written.includes('.') ? { outside: [written] } : resolve(written);
-  // A `java.lang` type needs no import: any outside name not taken by a single-type import is it.
   const implicit = jdk.full.startsWith('java.lang.') && 'outside' in target;
   return (
     'outside' in target &&

@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textIndex } from '../../source-facts/source-index.mts';
 import { endingCalls } from './ending-calls.mts';
-
-const FILE = 'Ctl.java';
-
-function endsAt(text: string, line: number, neverReturns: readonly string[] = []): boolean {
-  return endingCalls(textIndex([{ file: FILE, text }]), neverReturns).endsIfAt(FILE, line);
-}
-
-function endsIn(
-  files: Readonly<Record<string, string>>,
-  [file, line]: readonly [string, number],
-  neverReturns: readonly string[] = [],
-): boolean {
-  const texts = Object.entries(files).map(([name, text]) => ({ file: name, text }));
-  return endingCalls(textIndex(texts), neverReturns).endsIfAt(file, line);
-}
+import { endsAt, endsIn, FILE } from './test-support/ending-text.mts';
 
 function branch(statement: string, members = '', header = 'package demo;'): string {
   return `${header}
@@ -89,19 +75,6 @@ describe('endingCalls', () => {
     ['an empty helper', 'stop();', 'static void stop() { }'],
   ])('does not take %s as an exit', (_, statement, members) => {
     expect(endsAt(branch(statement, members), 5)).toBe(false);
-  });
-
-  it('knows a lambda with a block body held in a local variable ends the branch', () => {
-    const text = `class Ctl {
-  void show(Object value) {
-    Runnable halt = () -> { log(); stop(); };
-    assert halt != null;
-    if (value == null) { halt.run(); }
-  }
-  private static void stop() { throw new IllegalStateException(); }
-}
-`;
-    expect(endsAt(text, 5)).toBe(true);
   });
 
   it.each([
@@ -272,25 +245,46 @@ class Ctl {
     expect(endsAt(text, 5, ['Ctl.stop'])).toBe(configured);
   });
 
-  it('reads an if without braces', () => {
-    const text = `class Ctl {
+  it.each([
+    [
+      'knows a lambda with a block body held in a local variable ends the branch',
+      `class Ctl {
+  void show(Object value) {
+    Runnable halt = () -> { log(); stop(); };
+    assert halt != null;
+    if (value == null) { halt.run(); }
+  }
+  private static void stop() { throw new IllegalStateException(); }
+}
+`,
+      5,
+      true,
+    ],
+    [
+      'reads an if without braces',
+      `class Ctl {
   static void stop() { throw new IllegalStateException(); }
   void show(Object value) {
     if (value == null) stop();
   }
 }
-`;
-    expect(endsAt(text, 4)).toBe(true);
-  });
-
-  it('looks for no lambda outside a method body', () => {
-    const text = `class Ctl {
+`,
+      4,
+      true,
+    ],
+    [
+      'looks for no lambda outside a method body',
+      `class Ctl {
   static {
     if (VALUE == null) { helper.stop(); }
   }
 }
-`;
-    expect(endsAt(text, 3)).toBe(false);
+`,
+      3,
+      false,
+    ],
+  ] as const)('%s', (_, text, line, ends) => {
+    expect(endsAt(text, line)).toBe(ends);
   });
 
   describe('java.neverReturns for project classes and nested classes', () => {
@@ -357,7 +351,7 @@ public class Orders extends Controller {
       expect(endsAt(action.replace('notFound', 'renderPanel'), 6)).toBe(false);
     });
 
-    it('keeps reporting when another source of the project uses the Play 2 API', () => {
+    describe('another source of the project', () => {
       const base = `package controllers;
 import play.mvc.Controller;
 abstract class BaseCtl extends Controller {
@@ -367,19 +361,23 @@ abstract class BaseCtl extends Controller {
   }
 }
 `;
-      const play2 = (imports: string) => `package controllers;
+      const at = ['controllers/BaseCtl.java', 5] as const;
+
+      it('takes the call as an exit when no source uses the Play 2 API', () => {
+        expect(endsIn({ 'controllers/BaseCtl.java': base }, at)).toBe(true);
+      });
+
+      it.each(['import play.mvc.*;', 'import play.mvc.Result;'])(
+        'keeps reporting when another source uses the Play 2 API through %s',
+        (imports) => {
+          const play2 = `package controllers;
 ${imports}
 public class Orders extends BaseCtl { public static Result show() { return ok(); } }
 `;
-      const at = ['controllers/BaseCtl.java', 5] as const;
-      expect(endsIn({ 'controllers/BaseCtl.java': base }, at)).toBe(true);
-      for (const imports of ['import play.mvc.*;', 'import play.mvc.Result;']) {
-        const files = {
-          'controllers/BaseCtl.java': base,
-          'controllers/Orders.java': play2(imports),
-        };
-        expect(endsIn(files, at)).toBe(false);
-      }
+          const files = { 'controllers/BaseCtl.java': base, 'controllers/Orders.java': play2 };
+          expect(endsIn(files, at)).toBe(false);
+        },
+      );
     });
 
     it.each([

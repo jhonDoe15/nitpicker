@@ -1,23 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { textIndex } from '../../source-facts/source-index.mts';
 import { endingCalls } from './ending-calls.mts';
+import { endsAt, endsIn, FILE } from './test-support/ending-text.mts';
 
 // The class facts ending-calls.mts relies on, seen through endingCalls: how a class name resolves,
 // which supertypes and call sites can send a call to another method, and when nothing is known.
-const FILE = 'Ctl.java';
-
-function endsAt(text: string, line: number, neverReturns: readonly string[] = []): boolean {
-  return endingCalls(textIndex([{ file: FILE, text }]), neverReturns).endsIfAt(FILE, line);
-}
-
-function endsIn(
-  files: Readonly<Record<string, string>>,
-  [file, line]: readonly [string, number],
-  neverReturns: readonly string[] = [],
-): boolean {
-  const texts = Object.entries(files).map(([name, text]) => ({ file: name, text }));
-  return endingCalls(textIndex(texts), neverReturns).endsIfAt(file, line);
-}
 
 describe('class facts for ending calls', () => {
   it('skips a listed file it cannot read while it scans the project', () => {
@@ -243,6 +230,10 @@ ${inner}
       [
         'an anonymous class',
         '  void show(Object value) { submit(new Base() { void run() {\n if (value == null) { fail("x"); } } }); }',
+      ],
+      [
+        'an anonymous class, qualified by the class name',
+        '  void show(Object value) { submit(new Base() { void run() {\n if (value == null) { Ctl.fail("x"); } } }); }',
       ],
       [
         'a nested enum',

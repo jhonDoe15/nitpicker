@@ -3,9 +3,9 @@ import type { IndexRoots } from '../source-facts/source-index.mts';
 import { lazyNullFacts, withoutNeverReturningNulls, type NullFacts } from './never-returns.mts';
 import { withoutBoundFields } from './unwritten-fields.mts';
 
-// `nullFacts` index all modules of the build, once per run, with the `java.neverReturns` setting:
-// whether a call never returns may depend on another module's classes, and on whether any source of
-// the project uses the Play 2 API.
+/** `nullFacts` index all modules of the build, once per run, with the `java.neverReturns` setting:
+ * whether a call never returns may depend on another module's classes, and on whether any source of
+ * the project uses the Play 2 API. */
 export function withoutSourceBackedSpotbugs(
   log: unknown,
   roots: IndexRoots,

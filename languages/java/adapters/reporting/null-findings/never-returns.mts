@@ -41,9 +41,6 @@ function bodyOf(clean: string, member: Member): string {
 const OR = '||';
 const SWITCH_HEAD = /\bswitch\s*\([^{};]*\)\s*$/u;
 
-/** Whether the `if` at `at` runs on every path to `use`: it is a plain statement (not an `else if`, a
- * `case` entry or the body of another `if` or loop) of a block that encloses the use and is not a
- * `switch` body, whose other cases can reach the use without it. */
 function runsBefore(clean: string, member: Member, [at, use]: readonly [number, number]): boolean {
   const block = openBraces(clean, member.bodyStart, at).reduce(
     (inner, brace) => Math.max(inner, brace),
@@ -60,8 +57,6 @@ function conditionEnd(clean: string, open: number): number {
   return balancedEnd(clean, open, PARENTHESES);
 }
 
-/** The names a condition checks against `null` in a term of its outermost `||`: a check inside
- * parentheses under an `&&` does not make the branch run whenever the name is null. */
 function checkedNames(condition: string): string[] {
   let depth = 0;
   const outer = condition
@@ -145,8 +140,11 @@ export function lazyNullFacts(roots: IndexRoots, neverReturns: readonly string[]
 
 /**
  * Drops SpotBugs null findings whose null value only comes from a branch that ends in a call that never
- * returns (see ending-calls/ending-calls.mts); `neverReturns` is the `java.neverReturns` setting,
- * read only when `facts` are not built yet.
+ * returns (see ending-calls/ending-calls.mts). The null check must run on every path to the
+ * dereference: a plain `if` statement (not an `else if`, a `case` entry, or the body of another `if`
+ * or loop) of a block that encloses the dereference and is not a `switch` body. And `x == null` must
+ * be a term of the condition's outermost `||`; under an `&&` the branch need not run whenever `x` is
+ * null. `neverReturns` is the `java.neverReturns` setting, read only when `facts` are not built yet.
  */
 export function withoutNeverReturningNulls(
   findings: readonly unknown[],

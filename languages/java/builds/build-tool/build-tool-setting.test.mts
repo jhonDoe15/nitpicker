@@ -46,13 +46,14 @@ describe('java.neverReturns', () => {
     expect(validateConfig(config)).toEqual(config);
   });
 
-  it('rejects anything that is not a list of <class>.<method> names', () => {
-    for (const neverReturns of ['com.example.Responses.fail', ['fail'], [3]]) {
+  it.each([['com.example.Responses.fail'], [['fail']], [[3]]])(
+    'rejects %j, which is not a list of <class>.<method> names',
+    (neverReturns) => {
       expect(() => {
         validateJavaBuildSetting({ preset: 'java', java: { neverReturns } });
       }).toThrow(/"java.neverReturns" must be an array of "<class>.<method>" names/);
-    }
-  });
+    },
+  );
 
   it('reaches the runner as --never-returns and into the policy', () => {
     const base = {

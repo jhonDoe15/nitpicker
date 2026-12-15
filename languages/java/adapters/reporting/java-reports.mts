@@ -236,7 +236,6 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
     requireKotlinManifest(manifest);
   }
-  // One index of every module's sources and its never-returning-call facts, shared by the modules.
   const nullFacts = lazyNullFacts(
     { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
     textsOf(options['neverReturns']),

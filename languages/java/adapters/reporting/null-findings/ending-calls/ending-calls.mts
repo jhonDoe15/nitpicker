@@ -1,18 +1,3 @@
-// Which call statements never return normally, so a branch that ends in one is an exit for every null
-// rule alike (the SpotBugs null findings and NullBranchFallThrough both read this). Only calls that the
-// source closes by construction count:
-// A. a configured "<class>.<method>" (`java.neverReturns`) the call binds to, which wins over anything
-//    the code shows;
-// B. a Play 1 `play.mvc.Controller` method that throws to end the request, called from a `static void`
-//    method in a project that shows no Play 2 result type anywhere;
-// C. a project method no subclass can replace and no overload can intercept: the call sits directly in
-//    a named class body, names a method that class (or the class it is qualified by) declares exactly
-//    once, `static`, `private` or `final` (or in a `final` class), with as many parameters as the call
-//    has arguments and no same-named method in a supertype (a library one counts as having it, unless
-//    its methods are known), and whose body has no `return` and ends in `throw` or another such call;
-// D. the functional method of a JDK-typed lambda local declared once in the method's outermost block,
-//    never reassigned or shadowed, whose block body has no `return` and ends the same way.
-// Anything else, overridable instance helpers included, needs a `java.neverReturns` entry.
 import {
   closing,
   methodAt,
@@ -66,8 +51,6 @@ function declared(type: JavaClass, name: string): Member[] {
   return type.members.filter((member) => member.kind === 'method' && member.name === name);
 }
 
-/** What one `endingCalls` table reads: the class facts, the configured owners and the members already
- * judged. */
 type Facts = {
   readonly index: SourceIndex;
   readonly classes: ClassTable;
@@ -77,15 +60,27 @@ type Facts = {
 };
 type Call = { readonly name: string; readonly count: number };
 
+type Binding = 'listed' | 'unlisted' | 'absent';
+
+type Step = 'ends' | 'returns' | Next;
+type Next = { readonly place: At; readonly body: string; readonly member?: Member };
+
+function verdict(ends: boolean): Step {
+  return ends ? 'ends' : 'returns';
+}
+
+function bodyStep(place: At, body: string, member?: Member): Step {
+  if (/\breturn\b/u.test(body)) {
+    return 'returns';
+  }
+  return member === undefined ? { place, body } : { place, body, member };
+}
+
 function isListed(facts: Facts, owner: string, name: string): boolean {
   return facts.listed.get(owner)?.has(name) === true;
 }
 
-// Where a call to `name` binds in a lineage, for `java.neverReturns`: `true` at a configured method,
-// `false` at an unconfigured member (declared, or inherited from an interface) or a supertype it
-// cannot read, `undefined` when no class there has the name, so an unqualified call goes on to the
-// enclosing class.
-function boundListed(facts: Facts, found: Lineage, name: string): boolean | undefined {
+function boundListed(facts: Facts, found: Lineage, name: string): Binding {
   const { classes } = facts;
   const bound = found.classes.find(
     (step) =>
@@ -94,32 +89,19 @@ function boundListed(facts: Facts, found: Lineage, name: string): boolean | unde
       classes.interfacesHave(step, name),
   );
   if (bound !== undefined) {
-    return isListed(facts, bound.name, name);
+    return isListed(facts, bound.name, name) ? 'listed' : 'unlisted';
   }
   if (found.outside.some((owner) => isListed(facts, owner, name))) {
-    return true;
+    return 'listed';
   }
-  return found.ambiguous || found.outside.length > 0 ? false : undefined;
+  return found.ambiguous || found.outside.length > 0 ? 'unlisted' : 'absent';
 }
 
-function memberEnds(facts: Facts, where: Located, member: Member): boolean {
-  const memo = facts.known.get(member);
-  if (memo !== undefined) {
-    return memo;
-  }
-  facts.known.set(member, false);
-  const body = where.source.clean.slice(member.bodyStart + 1, member.end);
-  const place = { file: where.file, source: where.source, at: member.bodyStart + 1 };
-  const ends = !/\breturn\b/u.test(body) && lastEnds(facts, place, body);
-  facts.known.set(member, ends);
-  return ends;
-}
-
-function closedEnds(facts: Facts, found: Located, { name, count }: Call): boolean {
+function closedStep(facts: Facts, found: Located, { name, count }: Call): Step {
   const { classes } = facts;
   const member = declared(found.type, name)[0];
   const lineage = classes.lineage(found);
-  return (
+  const closed =
     member !== undefined &&
     classes.declarations(found, name) === 1 &&
     (FIXED.test(member.header.slice(0, member.header.indexOf('('))) ||
@@ -127,63 +109,58 @@ function closedEnds(facts: Facts, found: Located, { name, count }: Call): boolea
     parameterCount(member.header) === count &&
     !lineage.ambiguous &&
     !classes.inherits(lineage, name) &&
-    !outsideOverloads(lineage.outside, name) &&
-    memberEnds(facts, found, member)
-  );
-}
-
-/** How the nearest enclosing class that has the name binds a configured entry (see boundListed). */
-function enclosingBound(facts: Facts, place: At, name: string): boolean | undefined {
-  for (const caller of facts.classes.at(place.file, place.source, place.at)) {
-    const bound = boundListed(facts, facts.classes.lineage(caller), name);
-    if (bound !== undefined) {
-      return bound;
-    }
+    !outsideOverloads(lineage.outside, name);
+  if (!closed) {
+    return 'returns';
   }
-  return undefined;
+  const memo = facts.known.get(member);
+  const place = { file: found.file, source: found.source, at: member.bodyStart + 1 };
+  return memo === undefined
+    ? bodyStep(place, found.source.clean.slice(member.bodyStart + 1, member.end), member)
+    : verdict(memo);
 }
 
-// An unqualified call reaches the innermost class with a member of that name; a name it does not
-// declare may still be a Play 1 controller method it inherits from outside the sources.
-// A call in a body the class table does not model (anonymous class, enum, interface) may bind to a
-// member of that body, so neither a configured entry nor a project method applies there.
-function unqualifiedEnds(facts: Facts, place: At, call: Call): boolean {
+function enclosingBound(facts: Facts, place: At, name: string): Binding {
+  const bindings = facts.classes
+    .at(place.file, place.source, place.at)
+    .map((caller) => boundListed(facts, facts.classes.lineage(caller), name));
+  return bindings.find((binding) => binding !== 'absent') ?? 'absent';
+}
+
+function unqualifiedStep(facts: Facts, place: At, call: Call): Step {
   const { classes } = facts;
   const site = classes.member(place.file, place.source, place.at);
   if (site === undefined) {
-    return false;
+    return 'returns';
   }
-  if (enclosingBound(facts, place, call.name) === true) {
-    return true;
+  if (enclosingBound(facts, place, call.name) === 'listed') {
+    return 'ends';
   }
   if (classes.declarations(site, call.name) > 0) {
-    return closedEnds(facts, site, call);
+    return closedStep(facts, site, call);
   }
   const lineage = classes.lineage(site);
-  return (
+  return verdict(
     !lineage.ambiguous &&
-    !classes.inherits(lineage, call.name) &&
-    lineage.outside.some((owner) => facts.playEnds(owner, call.name, place))
+      !classes.inherits(lineage, call.name) &&
+      lineage.outside.some((owner) => facts.playEnds(owner, call.name, place)),
   );
 }
 
-// `super.name()` reaches a superclass method the calling class may not see the body of.
-function superEnds(facts: Facts, place: At, name: string): boolean {
+function superStep(facts: Facts, place: At, name: string): Step {
   const caller = facts.classes.member(place.file, place.source, place.at);
   const found = caller === undefined ? undefined : facts.classes.lineage(caller);
-  return (
+  return verdict(
     found !== undefined &&
-    boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === true
+      boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === 'listed',
   );
 }
 
-// `undefined` when the method declares no such local in its outermost block, so the name may be a
-// field or a class.
-function lambdaEnds(
+function lambdaStep(
   facts: Facts,
   place: At,
   use: { readonly site: Located; readonly variable: string; readonly name: string },
-): boolean | undefined {
+): Step | 'not-a-local' {
   const method = methodAt(place.source, place.at);
   const { clean } = place.source;
   const id = escapeRegExp(use.variable);
@@ -193,80 +170,100 @@ function lambdaEnds(
   );
   const found =
     method === undefined
-      ? null
-      : declaration.exec(topLevel(clean.slice(method.bodyStart + 1, place.at)));
-  if (method === undefined || found === null) {
-    return undefined;
+      ? undefined
+      : (declaration.exec(topLevel(clean.slice(method.bodyStart + 1, place.at))) ?? undefined);
+  if (method === undefined || found === undefined) {
+    return 'not-a-local';
   }
   const start = method.bodyStart + 1 + found.index + found[0].length - 1;
-  const body = clean.slice(start + 1, closing(clean, start));
-  return (
+  const lambda =
     runsLambda(String(found[1]), use.name, (written) => facts.classes.resolve(use.site, written)) &&
-    soleLocal(clean.slice(method.start, method.end), id) &&
-    !/\breturn\b/u.test(body) &&
-    lastEnds(facts, { ...place, at: start + 1 }, body)
-  );
+    soleLocal(clean.slice(method.start, method.end), id);
+  return lambda
+    ? bodyStep({ ...place, at: start + 1 }, clean.slice(start + 1, closing(clean, start)))
+    : 'returns';
 }
 
-function qualifiedEnds(
-  facts: Facts,
-  place: At,
-  call: Call & { readonly receiver: string },
-): boolean {
+function qualifiedStep(facts: Facts, place: At, call: Call & { readonly receiver: string }): Step {
   const { classes } = facts;
   const { receiver, name } = call;
   const site = classes.member(place.file, place.source, place.at);
   const lambda =
     site === undefined || receiver.includes('.')
-      ? undefined
-      : lambdaEnds(facts, place, { site, variable: receiver, name });
-  if (lambda !== undefined) {
+      ? 'not-a-local'
+      : lambdaStep(facts, place, { site, variable: receiver, name });
+  if (lambda !== 'not-a-local') {
     return lambda;
   }
   const from = classes.at(place.file, place.source, place.at)[0];
   const target =
     from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
   if ('found' in target) {
-    return (
-      boundListed(facts, classes.lineage(target.found), name) === true ||
-      (site !== undefined && closedEnds(facts, target.found, call))
-    );
+    if (boundListed(facts, classes.lineage(target.found), name) === 'listed') {
+      return 'ends';
+    }
+    return site === undefined ? 'returns' : closedStep(facts, target.found, call);
   }
-  return (
+  return verdict(
     'outside' in target &&
-    target.outside.some(
-      (owner) => isListed(facts, owner, name) || facts.playEnds(owner, name, place),
-    )
+      target.outside.some(
+        (owner) => isListed(facts, owner, name) || facts.playEnds(owner, name, place),
+      ),
   );
 }
 
-function callEnds(facts: Facts, place: At, statement: string): boolean {
-  const call = CALL.exec(statement);
+function callStep(facts: Facts, place: At, statement: string): Step {
+  const call = CALL.exec(statement) ?? undefined;
   const name = call?.[2];
-  if (call === null || name === undefined) {
-    return false;
+  if (call === undefined || name === undefined) {
+    return 'returns';
   }
   const close = balancedEnd(statement, call[0].length - 1, PARENTHESES);
   if (close !== statement.length - 1) {
-    return false;
+    return 'returns';
   }
   const count = listLength(statement.slice(call[0].length, close), '([{', ')]}');
   const receiver = call[1]?.replaceAll(/\s/gu, '');
   if (receiver === 'super') {
-    return superEnds(facts, place, name);
+    return superStep(facts, place, name);
   }
   return receiver === undefined || receiver === 'this'
-    ? unqualifiedEnds(facts, place, { name, count })
-    : qualifiedEnds(facts, place, { receiver, name, count });
+    ? unqualifiedStep(facts, place, { name, count })
+    : qualifiedStep(facts, place, { receiver, name, count });
 }
 
-function lastEnds(facts: Facts, place: At, body: string): boolean {
+function lastStep(facts: Facts, { place, body }: Next): Step {
   const last = statements(body, /[;}]/u).at(-1) ?? '';
-  return /^throw\b/u.test(last) || callEnds(facts, place, last);
+  return /^throw\b/u.test(last) ? 'ends' : callStep(facts, place, last);
+}
+
+function chainEnds(facts: Facts, first: Step): boolean {
+  const chain = typeof first === 'object' ? [first] : [];
+  let last: 'ends' | 'returns' = typeof first === 'object' ? 'returns' : first;
+  for (const next of chain) {
+    if (next.member !== undefined) {
+      facts.known.set(next.member, false);
+    }
+    const step = lastStep(facts, next);
+    if (typeof step === 'object') {
+      chain.push(step);
+    } else {
+      last = step;
+    }
+  }
+  const ends = last === 'ends';
+  for (const { member } of chain) {
+    if (member !== undefined) {
+      facts.known.set(member, ends);
+    }
+  }
+  return ends;
 }
 
 function endsBranch(facts: Facts, place: At, text: string): boolean {
-  return statements(text, /[;{}]/u).some((statement) => callEnds(facts, place, statement));
+  return statements(text, /[;{}]/u).some((statement) =>
+    chainEnds(facts, callStep(facts, place, statement)),
+  );
 }
 
 function endsIfAt(
@@ -284,6 +281,10 @@ function endsIfAt(
   return endsBranch(facts, { file, source, at: branch.start }, branch.text);
 }
 
+/** Which call statements never return, for every null rule alike. Only calls the source closes by
+ * construction count: a `java.neverReturns` entry where the call binds, a Play 1 controller method, a
+ * project method nothing can stand in for, or a JDK-typed lambda local; anything the text cannot settle
+ * keeps the finding. docs/java-preset/null-branches-that-fall-through.md lists the exact conditions. */
 export function endingCalls(index: SourceIndex, configured: readonly string[]): EndingCalls {
   const facts: Facts = {
     index,
