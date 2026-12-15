@@ -34,19 +34,21 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
 /// `==` against `Boolean.TRUE`, between two values that can only be cached boxes, as the fast path before `equals` or
 /// `compareTo` of the same pair, and in the branch taken when one of two locals is null is not reported. Two `Boolean`
 /// variables, ids read from objects, a large or reassigned value, a map value, a `reduce` accumulator, `new Boolean`,
-/// a fast path before another pair, a local reassigned in the null branch, fields and a non-null pair still are.
+/// a fast path before another pair, a local reassigned in the null branch, fields, a non-null pair, the branch of
+/// `a != null || b != null`, an ordering such as `a.compareTo(b) < 0 || a == b` and `a == b && a.equals(b)` still are.
 #[test]
 fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
-    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77]);
+    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93]);
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same
 /// expression also compares the pair with `equals` or `compareTo`, or in the branch taken when one of the pair is null.
 /// `this` against a field, a call or a reassigned loop variable, strings, a field against another object, a fast path
-/// before another pair and a pair known to be non-null still are.
+/// before another pair, a pair known to be non-null, the branch of `a != null || b != null` and an ordering OR'ed with
+/// `==` still are.
 #[test]
 fn reference_equality_skips_self_exclusion_fast_paths_and_null_branches() {
-    assert_eq!(lines("ReferenceEquality", "identity", &[]), [15, 16, 17, 19, 20, 25, 36]);
+    assert_eq!(lines("ReferenceEquality", "identity", &[]), [15, 16, 17, 19, 20, 25, 36, 41, 42]);
 }
 
 /// `assertThat(a.equals(b)).isFalse()`, also after `as(...)`, checks on purpose that `equals` rejects a foreign type;

@@ -78,4 +78,17 @@ class Boxes {
     }
     return false;
   }
+
+  boolean present(Long a, Long b) {
+    if (a != null || b != null) {
+      return a == b;
+    }
+    return false;
+  }
+
+  boolean atMost(Integer a, Integer b) { return a.compareTo(b) < 0 || a == b; }
+  boolean atMostStatic(Long a, Long b) { return Long.compare(a, b) < 0 || a == b; }
+  boolean changed(Long a, Long b) { return a != b && !a.equals(b); }
+  boolean sameOrdered(Long a, Long b) { return Long.compare(a, b) == 0 || a == b; }
+  boolean both(Long a, Long b) { return a == b && a.equals(b); }
 }

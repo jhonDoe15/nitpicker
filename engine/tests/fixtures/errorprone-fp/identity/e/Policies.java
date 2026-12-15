@@ -37,4 +37,8 @@ class Policies {
     }
     return false;
   }
+
+  boolean either(Policy a, Policy b) { if (a != null || b != null) { return a == b; } return false; }
+  boolean atMost(Date a, Date b) { return a.compareTo(b) < 0 || a == b; }
+  boolean changed(Policy a, Policy b) { return a != b && !a.equals(b); }
 }

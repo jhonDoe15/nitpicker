@@ -28,7 +28,7 @@ pub fn in_guard(node: Node) -> bool {
     std::iter::successors(Some(node), |node| parent(*node)).any(|node| node.kind() == "guard")
 }
 
-fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
+pub fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     (same_variable(context, first, lhs) && same_variable(context, second, rhs)) || (same_variable(context, first, rhs) && same_variable(context, second, lhs))
 }
 
@@ -85,67 +85,6 @@ pub fn equality_fixes(context: &Context, tree: Node) -> Option<Vec<Fix>> {
         fixes.push(Fix::replace(start, end, format!("{prefix}{shown}.equals({right})")));
     }
     Some(fixes)
-}
-
-/// Whether a call compares the same two operands by value: `a.equals(b)`, `a.compareTo(b)`, `Objects.equals(a, b)`,
-/// in either order.
-fn compares_pair<'t>(context: &Context<'t>, call: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
-    let name = super::parts::name_text(context, call);
-    let args = arguments(call);
-    match (call.child_by_field_name("object"), args.as_slice()) {
-        (Some(receiver), [only]) if matches!(name, "equals" | "compareTo") => pair_matches(context, unwrap(receiver), unwrap(*only), lhs, rhs),
-        (_, [first, second]) if matches!(name, "equals" | "equal" | "compare") => pair_matches(context, unwrap(*first), unwrap(*second), lhs, rhs),
-        _ => false,
-    }
-}
-
-/// The operand of `x == null` or `null == x`.
-fn null_tested(node: Node) -> Option<Node> {
-    let node = unwrap(node);
-    let (left, right) = (unwrap(node.child_by_field_name("left")?), unwrap(node.child_by_field_name("right")?));
-    match (left.kind(), right.kind()) {
-        (_, "null_literal") => Some(left),
-        ("null_literal", _) => Some(right),
-        _ => None,
-    }
-}
-
-/// Whether an operand names a local variable or parameter: a field or a call may hold another value by the time the
-/// comparison runs.
-fn local<'t>(context: &Context<'t>, operand: Node<'t>) -> bool {
-    operand.kind() == "identifier" && matches!(crate::java::javac::locals::declaration(context.resolver, context.scopes(), operand, context.text(operand)), Some(Found::Local(_)))
-}
-
-/// Whether a condition is `a == null || b == null` for the pair.
-fn either_null<'t>(context: &Context<'t>, condition: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
-    let condition = unwrap(condition);
-    if condition.kind() != "binary_expression" || operator(condition).is_none_or(|op| context.text(op) != "||") {
-        return false;
-    }
-    let tested = |side: &str| condition.child_by_field_name(side).and_then(null_tested);
-    matches!((tested("left"), tested("right")), (Some(first), Some(second)) if pair_matches(context, first, second, lhs, rhs))
-}
-
-/// Whether `==` or `!=` on two objects is meant as identity: the expression around it also compares the same pair by
-/// value (`a == b || a.compareTo(b) == 0`, the fast path before `equals`), or it sits in the branch an `if` or `?:`
-/// takes when one of the pair is null (`if (a == null || b == null) return a != b;`), where it only tells which one.
-/// ReferenceEquality and BoxedPrimitiveEquality both skip these.
-pub fn deliberate_identity<'t>(context: &Context<'t>, node: Node<'t>) -> bool {
-    let (Some(lhs), Some(rhs)) = (node.child_by_field_name("left").map(unwrap), node.child_by_field_name("right").map(unwrap)) else { return false };
-    let mut top = node;
-    while let Some(above) = parent(top).filter(|above| matches!(above.kind(), "binary_expression" | "parenthesized_expression" | "unary_expression")) {
-        top = above;
-    }
-    let mut backed = false;
-    crate::engine::source::walk(top, |part| backed |= part.kind() == "method_invocation" && compares_pair(context, part, lhs, rhs));
-    let mut inner = node;
-    while let Some(above) = parent(inner).filter(|above| !matches!(above.kind(), "method_declaration" | "lambda_expression" | "class_body")) {
-        let branch = matches!(above.kind(), "if_statement" | "ternary_expression") && above.child_by_field_name("consequence").is_some_and(|taken| taken.id() == inner.id());
-        let fixed = |side: Node<'t>| local(context, side) && !reassigned(context, inner, side);
-        backed |= branch && fixed(lhs) && fixed(rhs) && above.child_by_field_name("condition").is_some_and(|condition| either_null(context, condition, lhs, rhs));
-        inner = above;
-    }
-    backed
 }
 
 const ELEMENT_STEPS: [&str; 8] = ["filter", "anyMatch", "allMatch", "noneMatch", "forEach", "peek", "takeWhile", "dropWhile"];
@@ -260,7 +199,7 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     let cached = cached_box(context, left, 0) && cached_box(context, right, 0);
     let created = |side: Node| unwrap(side).kind() == "object_creation_expression";
     let canonical = (boolean_constant(context, left) && !created(right)) || (boolean_constant(context, right) && !created(left));
-    if canonical || cached || deliberate_identity(context, node) {
+    if canonical || cached || super::identity::deliberate_identity(context, node) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };

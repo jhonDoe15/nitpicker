@@ -70,6 +70,7 @@ mod docplaced;
 mod doctagged;
 mod doctags;
 mod equality;
+mod identity;
 mod equals_methods;
 mod equals_broken_for_null;
 pub(crate) mod nodes;
