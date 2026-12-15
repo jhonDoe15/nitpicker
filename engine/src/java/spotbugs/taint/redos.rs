@@ -116,7 +116,10 @@ pub fn redos(context: &Context) {
             return;
         }
         let line = super::lines::line(context, node);
-        let (message, priority) = said(&shown(&text), hardened().then(|| capped(context, node)).flatten());
+        // A cap bounds the cost only when the growth is known: just for a pattern `shape.rs` proves linear. Nothing here
+        // proves a polynomial bound, and an exponential pattern behind a 64-character cap still runs for seconds.
+        let proven = hardened() && shape::unambiguous(&text) == Some(true);
+        let (message, priority) = said(&shown(&text), proven.then(|| capped(context, node)).flatten());
         for label in place::methods(context, node) {
             let finding = (node, line, label.clone(), message.clone(), priority, shown(&text));
             match at.get(&(line, label.clone())) {

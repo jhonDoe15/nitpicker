@@ -199,23 +199,11 @@ function defect(message: Message): Defect {
 const ATTACK_END = 'at least polynomial backtracking.';
 const EXPONENTIAL = 'This is going to cause exponential';
 
-/**
- * A report's own subject and attack sentence, and the severity sentence after them. Both plugin
- * templates (a trade between two quantifiers, a loop reaching itself) end the attack with
- * `ATTACK_END` and then give one of two severity sentences.
- */
 function reportParts(description: string): { readonly said: string; readonly severity: string } {
   const cut = description.indexOf(ATTACK_END) + ATTACK_END.length;
   return { said: description.slice(0, cut), severity: description.slice(cut).trim() };
 }
 
-/**
- * One backtracking defect per pattern (#4048): the plugin reports each quantifier pair and attack
- * string apart, so one pattern gave several findings at one site. The merged defect lists each
- * report's own subject and attack, sorted so the text does not depend on quantifier order, and ends
- * with the strongest severity sentence among them: the certain exponential one when any report has
- * it, otherwise the possible one all the others carry.
- */
 function mergedBacktracking(defects: readonly Defect[]): Defect[] {
   const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
   const [first] = backtracking;

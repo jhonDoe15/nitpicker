@@ -81,12 +81,13 @@ describe('patternDefects', () => {
 
     expect(more).toEqual([]);
     expect(said('^(b+)*a*a*$')).toEqual([forward]);
-    expect(forward).toContain(
-      "'a*' can exchange characters with 'a*'. Using any string accepted by /a+/",
+    expect(forward).toBe(
+      [
+        "The quantifier 'a*' can exchange characters with 'a*'. Using any string accepted by /a+/, this can be exploited to cause at least polynomial backtracking.",
+        "This quantifier can reach itself via the loop '(b+)*'. Using any string accepted by /b+/, this can be exploited to cause at least polynomial backtracking.",
+        'This is going to cause exponential backtracking resulting in exponential worst-case runtime behavior.',
+      ].join(' '),
     );
-    expect(forward).toContain("'(b+)*'. Using any string accepted by /b+/");
-    expect(forward).toMatch(/This is going to cause exponential[^.]*\.$/);
-    expect(forward).not.toContain('This might cause');
   });
 
   it('keeps the possible-exponential sentence when no report is certain', () => {
@@ -95,12 +96,18 @@ describe('patternDefects', () => {
     ).filter(({ kind }) => kind === 'backtracking');
 
     expect(more).toEqual([]);
-    expect(merged?.description?.match(/can exchange characters/g)).toHaveLength(3);
-    expect(merged?.description).toMatch(/\. This might cause exponential backtracking\.$/);
+    expect(merged?.description).toBe(
+      [
+        "The quantifier '[a-z0-9]*' can exchange characters with '[0-9a-z]*'. Using any string accepted by /[\\da-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        "The quantifier '[a-z]*' can exchange characters with '[0-9a-z]*'. Using any string accepted by /[a-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        "The quantifier '[a-z]*' can exchange characters with '[a-z0-9]*'. Using any string accepted by /[a-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        'This might cause exponential backtracking.',
+      ].join(' '),
+    );
   });
 
-  it("reduces #4048's example to one backtracking defect", () => {
-    const found = patternDefects('^(.*\\s+.*)+$', { flags: '', dialect: java }).defects ?? [];
+  it("reduces #4048's shape to one backtracking defect", () => {
+    const found = patternDefects('^(.*;+.*)+$', { flags: '', dialect: java }).defects ?? [];
 
     expect(found.filter(({ kind }) => kind === 'backtracking')).toHaveLength(1);
   });

@@ -1274,7 +1274,9 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   Anything short of that keeps FindSecBugs' verdict. `text.matches(p)`, `text` a parameter or local nothing
   reassigns, after a check that caps `text.length()` or `text.getBytes(..).length` at 256 or less on every path
   (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if` that returns or throws),
-  placed after `text`'s declaration, is reported at priority 3; a line keeps its most urgent call. The message
+  placed after `text`'s declaration, is reported at priority 3 when `shape.rs` proves the pattern linear (one the
+  other conditions still keep, such as one with a character past ASCII); without that proof a cap bounds nothing, as
+  an exponential pattern behind 64 characters still runs for seconds. A line keeps its most urgent call. The message
   says the time grows at least polynomially with the input length and asks for a cap.
   `tests/redos_false_positives.rs` holds the cases.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok

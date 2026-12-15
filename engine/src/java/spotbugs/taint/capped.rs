@@ -2,7 +2,8 @@
 //! `text.length()` or `text.getBytes(..).length` with a constant that every path to the call passes, as the left
 //! side of `&&` or `||` (not `|`, `^`, `==` or `!=`, which run the match anyway), the condition of the `if` or
 //! `else` around the call, or an earlier `if` of the same block that returns or throws. Only a cap of at most
-//! `SMALL` counts: there even a cubic pattern stays in milliseconds.
+//! `SMALL` counts, and `redos.rs` applies it only to a pattern `shape.rs` proves linear: for the others no growth
+//! bound is known, and an exponential pattern behind a 64-character cap still runs for seconds.
 //! The text must be a parameter or local variable of the enclosing method or lambda that nothing in it assigns
 //! again, so the length checked is the length matched; a field can change between the check and the match.
 use crate::engine::source::{ancestor, named_children, parent, walk};
