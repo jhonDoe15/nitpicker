@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defined } from '../../builds/test-support/defined.mts';
 import { runMavenPreset } from '../maven-build.mts';
 import { readReactor } from '../maven-project.mts';
-import { isInside, mavenScope } from './maven-scope.mts';
+import { holdsWholeReactor, isInside, mavenScope } from './maven-scope.mts';
 
 const roots: string[] = [];
 
@@ -155,5 +155,35 @@ describe('isInside', () => {
     expect(isInside(root, path.join(root, '..odd'))).toBe(true);
     expect(isInside(path.join(root, 'other'), path.join(root, '..odd'))).toBe(false);
     expect(isInside(root, root)).toBe(true);
+  });
+});
+
+describe('a run that holds the whole reactor', () => {
+  function wholeOf(projectDirectory: string, changedFiles?: string[], failed?: string) {
+    const { root, effective } = reactorOn(MODULES);
+    const projectRoot = path.join(root, projectDirectory);
+    const reactor = readReactor(root, effective);
+    const scope = mavenScope({ modules: reactor, projectRoot, mavenRoot: root, changedFiles });
+    const checked = scope.reported.filter(
+      (module) => !module.basedir.endsWith(`/${String(failed)}`),
+    );
+    return holdsWholeReactor({ reactor, checked });
+  }
+
+  it('is a run from the reactor root that checks every module', () => {
+    expect(wholeOf('.')).toBe(true);
+  });
+
+  it('is not a run of one module folder, of the affected modules, or with a failed module', () => {
+    expect(wholeOf('app')).toBe(false);
+    expect(wholeOf('.', ['web/src/main/java/demo/Web.java'])).toBe(false);
+    expect(wholeOf('.', undefined, 'tools')).toBe(false);
+  });
+
+  it('is a single-module project', () => {
+    const { root, effective } = reactorOn({ '.': {} });
+    const reactor = readReactor(root, effective);
+
+    expect(holdsWholeReactor({ reactor, checked: reactor })).toBe(true);
   });
 });

@@ -213,7 +213,9 @@ Each is a known difference from PMD, kept on purpose ([#3900](https://github.com
 | `GeneratedOnHandWrittenCode` (new)    | No annotation whose name contains `Generated` on a class, method or constructor (JaCoCo skips them all, PIT skips `@Generated`); put JPA `@GeneratedValue` on the field.                                                                                                                                             |
 | `MutationIgnoreMarker` (new)          | No `@DoNotMutate` or `@CoverageIgnore`: PIT does not mutate what they mark.                                                                                                                                                                                                                                          |
 | `DontCallThreadRun`                   | `super.run()` inside a `Thread` subclass's `run()`; any other `run()` call on a `Thread` is `start()`.                                                                                                                                                                                                               |
+| `NonThreadSafeSingleton`              | A lazy block that is one assignment of a `String`, boxed or enum field from a literal, an enum constant, an unshadowed `static final` `String`/boxed/enum field, `System.getProperty`/`getenv`, or `valueOf`/`getInteger`/`getLong`/`getBoolean`/`parse*` of those: a race computes an equal value twice.            |
 | `AvoidFileStream`                     | A stream, reader or writer over a `FileDescriptor` (`new FileInputStream(FileDescriptor.in)`), which `Files` has no form for.                                                                                                                                                                                        |
+| `CloseResource`                       | A local the method does not own, on evidence at a fixed position in the code, and only when the local is never reassigned and nothing else in its block (a nested class or a lambda) declares the same name. Owned elsewhere: a Mockito mock (`Mockito.mock`, or `mock` under a single-static import of `org.mockito.Mockito.mock` when the file declares no method named `mock` and no enclosing class has `extends` or `implements`; `spy` wraps a real object and stays reported), also returned by a helper that is private, static or final, the only method of that name in a top-level class with no `extends` or `implements`, and returns `mock(...)` or its single local of that name initialised by one; a `get` or `peek` on a `ThreadLocal`, map, list, queue or atomic reference held in a field or parameter that the method never reassigns and otherwise only reads (`get`, `peek`, `contains*`, `size`, `isEmpty`); a reflective `Field.get`; a field read; Log4j's `LogManager.getContext`, Hibernate's `Session.getSessionFactory()` or JPA's `EntityManager.getEntityManagerFactory()`; a chain on a parameter where every call returns its receiver (Gson `JsonWriter`, or a method of the receiver's own class in the file, a class with no `extends` that implements only `Closeable` or `AutoCloseable`, that cannot be overridden and only returns `this`). Holding nothing of its own: a JDK wrapper whose only resource is its delegate and whose constructor cannot throw (one-argument `BufferedReader`, `BufferedInputStream`, `InputStreamReader`, `DataInputStream`, `PushbackInputStream`, `PushbackReader`, `LineNumberReader`, `Scanner`, or `InputStreamReader` with a `Charset`) over a resource of the method's own enclosing `try`, or over another such wrapper of a stream the caller passed in. Handed off by the statement right after a single-declarator declaration: put in a map, added to a list or deque, pushed onto a deque or set on a `ThreadLocal`, atomic reference or list held in a field or parameter that the method never reassigns and otherwise only reads, or wrapped by one of those JDK wrappers assigned to a field. Closed by the first statement of the `finally` of the `try` right after that declaration (or after `null` declarations, with the local assigned once directly in the try's block): the class's helper, as above, called unqualified, on `this` or on the class's own name, whose first action on it is `close()` inside an optional null check, or a metric timer's `observeDuration()`. Everything else stays reported, including another class's `close*`/`release*`/`dispose*` helper (no body to check), a project's own factory getter, `ZipInputStream` (its `Inflater` is freed only by its own `close()`), `GZIPInputStream` and charset-name wrappers (their constructors can throw), constructors that only read the stream, output-side wrappers (closing what they wrap neither flushes them nor writes a trailer), stores the method may undo, and closes after another statement or in a nested `try`.|
 | `AvoidArrayLoops`                     | A copy loop that subtracts the loop variable in an index (a reversed copy), which `System.arraycopy` cannot do.                                                                                                                                                                                                      |
 | `UseArraysAsList`                     | A loop that filters, steps by more than one or does more than add each element; the loop that only adds is `Collections.addAll(target, array)`.                                                                                                                                                                      |
 | `SimplifiedTernary`                   | A ternary whose other branch is not a boolean (`Object o = c ? true : name`), which has no `\|\|` or `&&` form.                                                                                                                                                                                                      |
@@ -234,3 +236,46 @@ Each is a known difference from PMD, kept on purpose ([#3900](https://github.com
 | `UnitTestShouldIncludeAssert`         | A test with a Java `assert` statement, or one that calls a method of its class with the same number of arguments (up to three calls deep) that asserts.                                                                                                                                                              |
 | `DetachedTestCase`                    | A `test*` method of a JUnit 3 class (`extends TestCase`), which runs by its name, and a public method that another method of the class calls without arguments (a helper).                                                                                                                                           |
 | `AvoidUsingHardCodedIP`               | Every address in test sources (input data for a parser, a fake peer), and the loopback addresses (`127.0.0.1`, `::1`) in main sources.                                                                                                                                                                               |
+
+**Shared-state findings on startup-only state.** SpotBugs' `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`
+and PMD's `AtomicGetThenSet` are not reported on a line that runs only inside a start hook, and
+`MutableStaticCollection` is not reported on a private static collection that is filled at startup
+(`adapters/reporting/startup-state/`). This needs every caller in view, so it applies only to a run
+known to hold the whole build: a Maven run that checks every module of the reactor (none failed,
+none left out by a project folder inside the reactor or by the affected-module scope), or a Gradle
+build of one project whose settings include no other project or build and that no settings script
+above the folder makes part of a larger build. Any other run, every Gradle
+multi-project build included, keeps every finding.
+
+A start hook is a `@PostConstruct` method with no other annotation, in a class that extends and
+implements nothing and whose only annotations are Spring stereotypes (`@Component`, `@Service`,
+`@Repository`, `@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
+`@RestControllerAdvice`, `@SpringBootApplication`) plus `@SuppressWarnings` or `@Deprecated`. No
+main source of any module, Kotlin and other languages included, may call the method by name or by
+method reference, construct or extend the class, or name it by a class literal outside the class
+itself (a bean factory can build a new instance from `Name.class`), and the class never uses `this`
+as a value. A source that is not Java counts if it mentions the method or the class at all. A hook
+whose body holds a lambda, a method reference, an anonymous or local class, a new `Thread` or
+`Timer`, or a `.start(`, `.parallel(`, `submit(`, `execute(`, `schedule…(`, `runAsync(`,
+`supplyAsync(`, `invoke(`, `invokeAll(`, `invokeAny(`, `fork(` or `parallelStream(` call is not a
+start hook. That guard is best effort: a thread started inside a method the hook calls is not seen.
+Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play jobs and plugins and any
+overriding method are not start hooks. A static initializer counts only for the fields of its own
+class. Code in a lambda, an anonymous or local class, a constructor, and any other method may run
+again on a request thread, so it stays reported.
+
+A collection is filled at startup only when all of these hold. It is declared alone, as the only
+variable of its declaration; when another field starts on the reported line, the finding's column
+must say which one, and without a column the finding stays. Its initializer is literally `new` of
+a JDK `ArrayDeque`, `ArrayList`, `EnumMap`, `HashMap`, `HashSet`, `LinkedHashMap`, `LinkedHashSet`,
+`LinkedList`, `TreeMap` or `TreeSet` with no argument or one (a capacity or a collection to copy); a
+helper, a factory, a subclass, a `WeakHashMap` or a three-argument `LinkedHashMap` keeps the report.
+The field has no annotation but `@SuppressWarnings` or `@Deprecated`, and its class and enclosing
+classes carry no Lombok annotation. Startup code changes it. Outside startup code it is only called:
+calls that return a primitive (`size`, `isEmpty`, `contains…` and the like) always pass, and calls
+that hand out elements (`get`, `getOrDefault`, `forEach`, `stream`, `first`, `toArray`, a for-each
+loop and the like) pass only when every declared type argument is a `String`, a boxed primitive or
+an enum declared in the same file that holds no state (no field and no constant body). A raw type
+or a wildcard keeps the report, as does passing, returning or assigning the field, or any view
+(`keySet`, `values`, `entrySet`, `iterator`, `subList` and the like), since a view writes through to
+the collection.

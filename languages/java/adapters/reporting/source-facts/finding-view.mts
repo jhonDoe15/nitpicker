@@ -5,7 +5,7 @@ export type Finding = {
   readonly rule?: unknown;
   readonly path?: unknown;
   readonly message?: unknown;
-  readonly location?: { readonly line?: unknown } | undefined;
+  readonly location?: { readonly line?: unknown; readonly column?: unknown } | undefined;
   readonly variable?: string | undefined;
   readonly owner?: string | undefined;
   readonly field?: string | undefined;
@@ -37,7 +37,10 @@ function sarifView(result: unknown): Finding {
     tool: 'spotbugs',
     rule,
     path: fieldOf(fieldOf(physical, 'artifactLocation'), 'uri'),
-    location: { line: fieldOf(fieldOf(physical, 'region'), 'startLine') },
+    location: {
+      line: fieldOf(fieldOf(physical, 'region'), 'startLine'),
+      column: fieldOf(fieldOf(physical, 'region'), 'startColumn'),
+    },
     variable: logicalOf(result, 'variable') ?? args[0],
     owner,
     field: dotted?.split('.').at(-1),
@@ -54,6 +57,6 @@ export function viewOf(value: unknown): Finding {
     rule: fieldOf(value, 'rule'),
     path: fieldOf(value, 'path'),
     message: fieldOf(value, 'message'),
-    location: { line: fieldOf(location, 'line') },
+    location: { line: fieldOf(location, 'line'), column: fieldOf(location, 'column') },
   };
 }

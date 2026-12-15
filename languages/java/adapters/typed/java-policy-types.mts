@@ -43,7 +43,12 @@ export type RunnerConfig = {
   readonly exceptions?: readonly ExceptionEntry[] | undefined;
   readonly kotlin?: { readonly formatter?: string; readonly detektConfig?: string } | undefined;
   readonly java?:
-    { readonly buildTool?: string; readonly analyzeGeneratedSources: boolean } | undefined;
+    | {
+        readonly buildTool?: string;
+        readonly analyzeGeneratedSources: boolean;
+        readonly neverReturns?: readonly string[];
+      }
+    | undefined;
   readonly mutationOff?: true | false;
   readonly buildOff?: true | false;
   readonly duplicates?: { readonly skippedFolders?: unknown } | undefined;

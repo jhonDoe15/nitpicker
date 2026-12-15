@@ -6,7 +6,7 @@ type Defects = {
   pattern?: string;
   lineAnchor?: unknown;
   skipped?: string;
-  defects?: { rule: string; kind: string }[];
+  defects?: { rule: string; kind: string; description?: string }[];
 };
 
 const patternDefects: (source: string, options: { flags: string; dialect: Dialect }) => Defects =
@@ -70,6 +70,46 @@ describe('patternDefects', () => {
     ['a Python named group', '(?P<id>a)|a', '', python, 'syntax outside the shared subset'],
   ])('skips %s', (_name, pattern, flags, dialect, skipped) => {
     expect(patternDefects(pattern, { flags, dialect })).toEqual({ skipped });
+  });
+
+  it('reports one backtracking defect per pattern, worded the same whatever the order', () => {
+    const said = (pattern: string) =>
+      (patternDefects(pattern, { flags: '', dialect: java }).defects ?? [])
+        .filter(({ kind }) => kind === 'backtracking')
+        .map(({ description }) => description ?? '');
+    const [forward, ...more] = said('^a*a*(b+)*c$');
+
+    expect(more).toEqual([]);
+    expect(said('^(b+)*a*a*$')).toEqual([forward]);
+    expect(forward).toBe(
+      [
+        "The quantifier 'a*' can exchange characters with 'a*'. Using any string accepted by /a+/, this can be exploited to cause at least polynomial backtracking.",
+        "This quantifier can reach itself via the loop '(b+)*'. Using any string accepted by /b+/, this can be exploited to cause at least polynomial backtracking.",
+        'This is going to cause exponential backtracking resulting in exponential worst-case runtime behavior.',
+      ].join(' '),
+    );
+  });
+
+  it('keeps the possible-exponential sentence when no report is certain', () => {
+    const [merged, ...more] = (
+      patternDefects('^[a-z]*[a-z0-9]*[0-9a-z]*$', { flags: '', dialect: java }).defects ?? []
+    ).filter(({ kind }) => kind === 'backtracking');
+
+    expect(more).toEqual([]);
+    expect(merged?.description).toBe(
+      [
+        "The quantifier '[a-z0-9]*' can exchange characters with '[0-9a-z]*'. Using any string accepted by /[\\da-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        "The quantifier '[a-z]*' can exchange characters with '[0-9a-z]*'. Using any string accepted by /[a-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        "The quantifier '[a-z]*' can exchange characters with '[a-z0-9]*'. Using any string accepted by /[a-z]+/, this can be exploited to cause at least polynomial backtracking.",
+        'This might cause exponential backtracking.',
+      ].join(' '),
+    );
+  });
+
+  it("reduces #4048's shape to one backtracking defect", () => {
+    const found = patternDefects('^(.*;+.*)+$', { flags: '', dialect: java }).defects ?? [];
+
+    expect(found.filter(({ kind }) => kind === 'backtracking')).toHaveLength(1);
   });
 
   it('reads a dot as Python does', () => {

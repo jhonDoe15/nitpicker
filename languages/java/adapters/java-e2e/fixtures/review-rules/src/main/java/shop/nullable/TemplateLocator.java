@@ -47,7 +47,7 @@ public final class TemplateLocator {
   public File fallback(URL location) {
     try {
       return new File(location.toURI());
-    } catch (URISyntaxException ex) { // violation: CatchOnlyLogsOrReturnsDefault
+    } catch (URISyntaxException ex) {
       return new File(location.getFile());
     }
   }

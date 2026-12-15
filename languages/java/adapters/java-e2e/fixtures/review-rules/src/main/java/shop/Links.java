@@ -113,7 +113,7 @@ public final class Links {
   public static Optional<URI> encoded(String host, String path) {
     try {
       return Optional.of(new URI("https", host, path, null));
-    } catch (URISyntaxException e) { // violation: CatchOnlyLogsOrReturnsDefault
+    } catch (URISyntaxException e) {
       return Optional.empty();
     }
   }

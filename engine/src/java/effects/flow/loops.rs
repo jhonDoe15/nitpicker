@@ -1,6 +1,10 @@
 //! `flow/Loop.java`: a backward jump makes the nodes from its target to itself a loop. A loop is a paging loop
-//! when a condition that leaves it depends on I/O done inside it, and it has retry attempts where a `try` inside
-//! it leaves the loop on success and comes back to it from the handler.
+//! when a condition that leaves it depends on I/O done inside it by a call that takes no element of the loop other
+//! than one out of that call's own result (the last row of the page as the next cursor); and it has retry attempts
+//! where a `try` inside it leaves the loop on success and comes back to it from the handler. A loop is over a fixed
+//! collection when every element it takes comes from one the code fixes and every exit tests a bound of one (its
+//! `hasNext`, `size` or `length`; `flow::fixed`): a loop that runs until data says so is not fixed, whatever it
+//! reads.
 use super::method::MethodFlow;
 use super::origins::Origins;
 use crate::java::bytecode::code::opcodes::{GOTO, IRETURN, JSR, RETURN};
@@ -13,6 +17,7 @@ pub struct Loop {
     pub paging: bool,
     /// Node ranges `[from, to)` of the retry attempts.
     pub attempts: Vec<(usize, usize)>,
+    pub fixed: bool,
 }
 
 impl Loop {
@@ -69,10 +74,15 @@ impl Region<'_> {
             return false;
         }
         let origins = Origins::new(self.flow);
-        let elements = |index: usize| self.inside(index) && element(index);
-        let takes_element =
-            |call: usize| self.flow.operands(call).iter().any(|operand| origins.depends_on(Some(operand), elements));
-        let inside = |index: usize| self.inside(index) && io(index) && !takes_element(index);
+        let from = |call: usize, at: usize| self.flow.operands(at).iter().any(|operand| {
+            origins.depends_on(Some(operand), |source| source == call)
+        });
+        let other_element = |call: usize, at: usize| self.inside(at) && element(at) && !from(call, at);
+        let takes_other = |call: usize| {
+            let operands = self.flow.operands(call);
+            operands.iter().any(|operand| origins.depends_on(Some(operand), |at| other_element(call, at)))
+        };
+        let inside = |index: usize| self.inside(index) && io(index) && !takes_other(index);
         for index in self.start..=self.end {
             if !self.conditional(index) || !self.exits(index) {
                 continue;
@@ -82,6 +92,15 @@ impl Region<'_> {
             }
         }
         false
+    }
+
+    /// Whether the loop takes elements, each from a collection the code fixes, and leaves only on a bound of one.
+    fn fixed(&self, tests: [&dyn Fn(usize) -> bool; 3]) -> bool {
+        let [element, fixed, bound] = tests;
+        let mut taken = (self.start..=self.end).filter(|index| element(*index)).peekable();
+        let exit = |index: &usize| self.conditional(*index) && self.exits(*index);
+        let mut exits = (self.start..=self.end).filter(exit).peekable();
+        taken.peek().is_some() && taken.all(fixed) && exits.peek().is_some() && exits.all(bound)
     }
 
     fn leaves_on_success(&self, from: usize, to: usize) -> bool {
@@ -108,8 +127,10 @@ impl Region<'_> {
     }
 }
 
-/// `Loop.find`: the loops of a method, by start.
-pub fn find(flow: &MethodFlow, io: &dyn Fn(usize) -> bool, element: &dyn Fn(usize) -> bool) -> Vec<Loop> {
+/// `Loop.find`: the loops of a method, by start. `fixed` tells whether an element node takes from a fixed collection,
+/// `bound` whether a conditional exit tests the bound of one.
+pub fn find(flow: &MethodFlow, tests: [&dyn Fn(usize) -> bool; 4]) -> Vec<Loop> {
+    let [io, element, fixed, bound] = tests;
     let mut regions: BTreeMap<usize, usize> = BTreeMap::new();
     for index in 0..flow.len() {
         if let Some(target) = flow.jump(index).filter(|target| *target <= index) {
@@ -119,7 +140,8 @@ pub fn find(flow: &MethodFlow, io: &dyn Fn(usize) -> bool, element: &dyn Fn(usiz
     }
     let found = |(start, end): (&usize, &usize)| {
         let region = Region { flow, start: *start, end: *end };
-        Loop { start: *start, end: *end, paging: region.paging(io, element), attempts: region.attempts() }
+        let (paging, attempts) = (region.paging(io, element), region.attempts());
+        Loop { start: *start, end: *end, paging, attempts, fixed: region.fixed([element, fixed, bound]) }
     };
     regions.iter().map(found).collect()
 }

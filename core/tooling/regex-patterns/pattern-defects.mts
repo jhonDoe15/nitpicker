@@ -196,6 +196,39 @@ function defect(message: Message): Defect {
   };
 }
 
+const ATTACK_END = 'at least polynomial backtracking.';
+const EXPONENTIAL = 'This is going to cause exponential';
+
+function reportParts(description: string): { readonly said: string; readonly severity: string } {
+  const cut = description.indexOf(ATTACK_END) + ATTACK_END.length;
+  return { said: description.slice(0, cut), severity: description.slice(cut).trim() };
+}
+
+function mergedBacktracking(defects: readonly Defect[]): Defect[] {
+  const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
+  const [first] = backtracking;
+  if (first === undefined || backtracking.length === 1) {
+    return [...defects];
+  }
+  const parts = backtracking.map(({ description }) => reportParts(description));
+  const said = [...new Set(parts.map((part) => part.said))].sort().join(' ');
+  const severity =
+    parts.find((part) => part.severity.startsWith(EXPONENTIAL))?.severity ??
+    reportParts(first.description).severity;
+  const description = `${said} ${severity}`;
+  const merged: Defect = {
+    ...first,
+    description,
+    message: `${description}${first.message.slice(first.description.length)}`,
+  };
+  return defects.flatMap((found) => {
+    if (found.kind !== 'backtracking') {
+      return [found];
+    }
+    return found === first ? [merged] : [];
+  });
+}
+
 function dialectDependent(
   { ruleId }: Message,
   { lineAnchor, loopedGroup }: { readonly lineAnchor: boolean; readonly loopedGroup: boolean },
@@ -218,9 +251,11 @@ function lint(
   }
   const loopedGroup = QUANTIFIED_GROUP.test(pattern);
   return {
-    defects: messages
-      .filter((message) => !dialectDependent(message, { lineAnchor, loopedGroup }))
-      .map(defect),
+    defects: mergedBacktracking(
+      messages
+        .filter((message) => !dialectDependent(message, { lineAnchor, loopedGroup }))
+        .map(defect),
+    ),
   };
 }
 

@@ -91,6 +91,9 @@ function runnerArguments({
     ...(buildOff ? ['--build', 'off'] : []),
     ...(java.buildTool === undefined ? [] : ['--build-tool', java.buildTool]),
     ...(java.analyzeGeneratedSources ? ['--analyze-generated-sources', 'true'] : []),
+    ...(java.neverReturns === undefined
+      ? []
+      : ['--never-returns', JSON.stringify(java.neverReturns)]),
     ...(kotlin.detektConfig === undefined ? [] : ['--kotlin-detekt-config', kotlin.detektConfig]),
     ...(duplicates.skippedFolders === undefined
       ? []

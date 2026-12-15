@@ -3,12 +3,14 @@ import { configError } from '../../../../shared/config.mts';
 import { pathInside } from '../../../../shared/filesystem.mts';
 import { validateJvmSection } from './jvm-section.mts';
 import { GRADLE_BUILD_FILES, JAVA_BUILD_TOOLS } from '../java-build.mts';
-import { fieldOf, fieldsOf, optionalText } from '../../../../shared/values/readers.mts';
+import { BINARY_NAME } from './spring-roles.mts';
+import { fieldOf, fieldsOf, optionalText, textOf } from '../../../../shared/values/readers.mts';
 
 const BUILD_TOOL = 'buildTool';
 const ANALYZE_GENERATED = 'analyzeGeneratedSources';
+const NEVER_RETURNS = 'neverReturns';
 
-export const JAVA_KEYS = [BUILD_TOOL, ANALYZE_GENERATED];
+export const JAVA_KEYS = [BUILD_TOOL, ANALYZE_GENERATED, NEVER_RETURNS];
 
 const BUILD_FILES: Readonly<Record<string, readonly string[]>> = {
   maven: ['pom.xml'],
@@ -25,6 +27,17 @@ export function validateJavaBuildSetting(config: unknown): void {
   if (analyzeGenerated !== undefined && typeof analyzeGenerated !== 'boolean') {
     throw configError('"java.analyzeGeneratedSources" must be true or false');
   }
+  const neverReturns = fieldOf(java, NEVER_RETURNS);
+  if (neverReturns !== undefined && !isBinaryNameList(neverReturns)) {
+    throw configError(
+      '"java.neverReturns" must be an array of "<class>.<method>" names, ' +
+        'such as "com.example.web.Responses.fail"',
+    );
+  }
+}
+
+function isBinaryNameList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((name) => BINARY_NAME.test(textOf(name)));
 }
 
 export function rejectMissingConfiguredBuild(config: unknown, projectRoot: string): void {

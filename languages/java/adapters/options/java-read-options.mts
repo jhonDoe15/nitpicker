@@ -18,6 +18,7 @@ export function readOptions(policy: JavaPolicy = {}): Readonly<Record<string, un
     baselineRoot: policy.baselineRoot,
     baselineMovesFile: policy.baselineMovesFile,
     analyzeGeneratedSources: policy.analyzeGeneratedSources === true,
+    neverReturns: Array.isArray(policy['neverReturns']) ? policy['neverReturns'] : [],
     baseline: { snapshot: policy.snapshot, baselineRoot: policy.baselineRoot },
   };
 }

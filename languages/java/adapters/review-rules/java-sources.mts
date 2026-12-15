@@ -235,7 +235,7 @@ export function projectSourceFiles<Project extends SourceProject>(
 export type MainSourceOptions = {
   projects: readonly SourceProject[];
   kotlin: boolean;
-  policy?: { readonly exclude?: readonly string[] };
+  policy?: { readonly exclude?: readonly string[]; readonly neverReturns?: readonly string[] };
 };
 
 export function mainSourceTexts(

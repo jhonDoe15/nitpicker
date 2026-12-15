@@ -29,15 +29,19 @@
 //! - A sink in a method that its parameter reaches is reported at priority 1 when some call in the run hands that
 //!   parameter a tainted value, directly or through the parameters of other methods; `new`, `this(...)` and
 //!   `super(...)` hand constructors their parameters the same way.
+mod alike;
 mod calls;
+mod capped;
 mod derived;
 mod flow;
 mod hashes;
 mod injection;
 pub(crate) mod jdk;
 pub mod lines;
+mod pattern;
 mod redos;
 mod servlet;
+mod shape;
 mod sinks;
 mod statics;
 

@@ -1,0 +1,46 @@
+//! The nodes a method can run when some of its conditional jumps are known to go one way: those the entry reaches
+//! along jumps, fall-through and into the handler of each `try` it reaches, as an exception can be the usual path.
+use super::method::MethodFlow;
+use crate::java::bytecode::code::{Operand, TryCatch};
+use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RET, RETURN};
+
+/// Which nodes the entry reaches. `decided` answers, for a conditional jump, whether it always jumps
+/// (`Some(true)`) or never does (`Some(false)`); `None` follows both ways. A method with `ret` (old subroutines)
+/// is taken as reached everywhere, as its jumps back are not in the node list.
+pub fn reach(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>) -> Vec<bool> {
+    let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
+    let mut reached = vec![false; flow.len()];
+    let mut stack = vec![0];
+    while let Some(index) = stack.pop() {
+        if index >= reached.len() || reached[index] {
+            continue;
+        }
+        reached[index] = true;
+        let covers = |block: &&TryCatch| (block.start as usize..block.end as usize).contains(&index);
+        stack.extend(blocks.iter().filter(covers).map(|block| block.handler as usize));
+        let Some(insn) = flow.insn(index) else {
+            stack.push(index + 1);
+            continue;
+        };
+        match &insn.operand {
+            Operand::Var(_) if insn.opcode == RET => return vec![true; flow.len()],
+            Operand::Jump(target) if insn.opcode == GOTO => stack.push(*target as usize),
+            Operand::Jump(target) => {
+                let jumps = if insn.opcode == JSR { None } else { decided(index) };
+                if jumps != Some(false) {
+                    stack.push(*target as usize);
+                }
+                if jumps != Some(true) {
+                    stack.push(index + 1);
+                }
+            }
+            Operand::Switch(switch) => {
+                stack.push(switch.default as usize);
+                stack.extend(switch.targets.iter().map(|target| *target as usize));
+            }
+            _ if (IRETURN..=RETURN).contains(&insn.opcode) || insn.opcode == ATHROW => {}
+            _ => stack.push(index + 1),
+        }
+    }
+    reached
+}

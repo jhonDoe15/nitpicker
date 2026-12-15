@@ -1,5 +1,5 @@
 //! Reference equality of boxed primitives, and the fixes AbstractReferenceEquality offers.
-use super::consts::constant;
+use super::consts::{constant, Const};
 use super::fixes::Fix;
 use super::operators::operator;
 use super::parts::arguments;
@@ -8,7 +8,8 @@ use super::Context;
 use super::flow_nullness::{self, Answer, Nullness};
 use super::symbol_key::same_symbol as same_variable;
 use crate::engine::source::parent;
-use crate::java::types::expr::unwrap;
+use crate::java::javac::locals::Found;
+use crate::java::types::expr::{unwrap, Binding, Receiver};
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -27,7 +28,7 @@ pub fn in_guard(node: Node) -> bool {
     std::iter::successors(Some(node), |node| parent(*node)).any(|node| node.kind() == "guard")
 }
 
-fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
+pub fn pair_matches<'t>(context: &Context<'t>, first: Node<'t>, second: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     (same_variable(context, first, lhs) && same_variable(context, second, rhs)) || (same_variable(context, first, rhs) && same_variable(context, second, lhs))
 }
 
@@ -86,6 +87,160 @@ pub fn equality_fixes(context: &Context, tree: Node) -> Option<Vec<Fix>> {
     Some(fixes)
 }
 
+const ELEMENT_STEPS: [&str; 8] = ["filter", "anyMatch", "allMatch", "noneMatch", "forEach", "peek", "takeWhile", "dropWhile"];
+const CACHED_BOXES: [&str; 5] = ["java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character"];
+
+/// `Boolean.TRUE` or `Boolean.FALSE`, written as such. `==` against one of them tests the value only when the other
+/// side is one of these two instances too (see `canonical_boolean`): `new Boolean(...)` and deserialization make
+/// others.
+fn boolean_constant(context: &Context, operand: Node) -> bool {
+    let operand = unwrap(operand);
+    let named = |written: Node| matches!(context.text(written), "TRUE" | "FALSE");
+    match operand.kind() {
+        "field_access" => {
+            let owner = operand.child_by_field_name("object").and_then(|object| context.resolver.receiver(object));
+            operand.child_by_field_name("field").is_some_and(named) && matches!(owner, Some(Receiver::Static(owner)) if owner == "java.lang.Boolean")
+        }
+        "identifier" => named(operand) && matches!(context.resolver.binding(operand, context.text(operand)), Some(Binding::Field(_, info, _)) if info.name == "java.lang.Boolean"),
+        _ => false,
+    }
+}
+
+/// Whether a `Boolean` can only be `Boolean.TRUE` or `Boolean.FALSE`: one of them written out, `Boolean.valueOf(...)`,
+/// a `boolean` being autoboxed, or a local never reassigned that starts as one of those. A parameter, a field, a call
+/// returning `Boolean` or a cast may hold any instance.
+fn canonical_boolean(context: &Context, operand: Node, depth: usize) -> bool {
+    let operand = unwrap(operand);
+    if depth > 8 {
+        return false;
+    }
+    if boolean_constant(context, operand) || matches!(context.resolver.type_of(operand), Some(Type::Primitive("boolean"))) {
+        return true;
+    }
+    match operand.kind() {
+        "method_invocation" => {
+            let declared = context.resolver.resolve_call(operand).is_some_and(|call| call.method.is_static && call.declaring == "java.lang.Boolean");
+            declared && super::parts::name_text(context, operand) == "valueOf"
+        }
+        "identifier" => match crate::java::javac::locals::declaration(context.resolver, context.scopes(), operand, context.text(operand)) {
+            Some(Found::Local(declared)) => fixed_value(context, declared, operand).is_some_and(|value| canonical_boolean(context, value, depth + 1)),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The initial value of a local declared with one that nothing in its scope reassigns. A local declared in a case
+/// group of an old-style `switch` stays in scope in the later groups, so the whole switch block is its scope.
+fn fixed_value<'t>(context: &Context<'t>, declared: Node<'t>, usage: Node<'t>) -> Option<Node<'t>> {
+    let scope = parent(declared).filter(|_| declared.kind() == "variable_declarator").and_then(parent)?;
+    if scope.kind() == "switch_block_statement_group" {
+        // Later groups see the local too, and a name there may not resolve to it: any write to the name counts.
+        let name = declared.child_by_field_name("name").map(|name| context.text(name))?;
+        let mut written = false;
+        crate::engine::source::walk(parent(scope)?, |part| {
+            written |= written_variable(part).is_some_and(|target| context.text(target) == name);
+        });
+        return (!written).then(|| declared.child_by_field_name("value")).flatten();
+    }
+    (!reassigned(context, scope, usage)).then(|| declared.child_by_field_name("value")).flatten()
+}
+
+/// Whether a constant fits the box cache of `Integer.valueOf` and its siblings (-128 to 127).
+fn small(value: Option<Const>) -> bool {
+    match value {
+        Some(Const::Int(value)) => (-128..=127).contains(&value),
+        Some(Const::Long(value)) => (-128..=127).contains(&value),
+        Some(Const::Char(value)) => value <= 127,
+        _ => false,
+    }
+}
+
+/// Whether anything in `scope` assigns or increments the variable `usage` reads.
+pub fn reassigned<'t>(context: &Context<'t>, scope: Node<'t>, usage: Node<'t>) -> bool {
+    let mut written = false;
+    crate::engine::source::walk(scope, |part| {
+        written |= written_variable(part).is_some_and(|target| same_variable(context, target, usage));
+    });
+    written
+}
+
+/// The variable an assignment or `++`/`--` writes when it names one, also through parentheses (`(x)++`, `(x) = v`).
+fn written_variable(part: Node) -> Option<Node> {
+    let target = match part.kind() {
+        "assignment_expression" => part.child_by_field_name("left"),
+        "update_expression" => part.named_child(0),
+        _ => None,
+    };
+    target.map(unwrap).filter(|target| target.kind() == "identifier")
+}
+
+/// Whether a boxed operand can only hold a value of the box cache: a small constant, `Integer.valueOf(3)`, a local
+/// that is never reassigned and starts as one, or the parameter of a lambda handed to a call on `Stream.of(...)`,
+/// `List.of(...)` or `Arrays.asList(...)` of such values. `==` on two of them is value equality.
+fn cached_box(context: &Context, operand: Node, depth: usize) -> bool {
+    let operand = unwrap(operand);
+    if depth > 8 {
+        return false;
+    }
+    if small(constant(context, operand)) {
+        return true;
+    }
+    match operand.kind() {
+        "method_invocation" => {
+            let declared = context.resolver.resolve_call(operand).is_some_and(|call| call.method.is_static && CACHED_BOXES.contains(&call.declaring.as_str()));
+            let args = arguments(operand);
+            super::parts::name_text(context, operand) == "valueOf" && declared && args.len() == 1 && small(constant(context, args[0]))
+        }
+        "identifier" => match crate::java::javac::locals::declaration(context.resolver, context.scopes(), operand, context.text(operand)) {
+            Some(Found::Local(declared)) => cached_local(context, declared, operand, depth),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+fn cached_local(context: &Context, declared: Node, usage: Node, depth: usize) -> bool {
+    if declared.kind() == "variable_declarator" {
+        return fixed_value(context, declared, usage).is_some_and(|value| cached_box(context, value, depth + 1));
+    }
+    let Some((lambda, step)) = element_step(context, declared) else { return false };
+    let source = step.child_by_field_name("object").map(unwrap);
+    let listed = source.filter(|source| source.kind() == "method_invocation" && matches!(super::parts::name_text(context, *source), "of" | "asList"));
+    let values = listed.is_some_and(|source| {
+        let owner = context.resolver.resolve_call(source).map(|call| call.declaring);
+        let args = arguments(source);
+        matches!(owner.as_deref(), Some("java.util.stream.Stream" | "java.util.List" | "java.util.Set" | "java.util.Arrays")) && !args.is_empty() && args.iter().all(|arg| cached_box(context, *arg, depth + 1))
+    });
+    values && lambda.child_by_field_name("body").is_some_and(|body| !reassigned(context, body, usage))
+}
+
+/// The lambda and the call it is the one argument of, when `declared` is that lambda's parameter and the call is a step
+/// that hands it each element as it is: `reduce` and `collect` hand it other values too.
+pub fn element_step<'t>(context: &Context<'t>, declared: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+    let lambda = crate::engine::source::ancestor(declared, &["lambda_expression"])?;
+    let parameter = lambda.child_by_field_name("parameters").is_some_and(|list| list.start_byte() <= declared.start_byte() && declared.end_byte() <= list.end_byte());
+    let step = parent(lambda).filter(|list| parameter && list.named_child_count() == 1).and_then(parent).filter(|call| call.kind() == "method_invocation");
+    step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call))).map(|call| (lambda, call))
+}
+
+/// Whether `==` on two boxes can only compare values: one side is `Boolean.TRUE` or `Boolean.FALSE` and the other can
+/// only be one of those two instances, or both can only be cached boxes.
+pub fn value_safe_boxes(context: &Context, node: Node) -> bool {
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    if !boxed(context, left) || !boxed(context, right) {
+        return false;
+    }
+    let canonical = (boolean_constant(context, left) && canonical_boolean(context, right, 0)) || (boolean_constant(context, right) && canonical_boolean(context, left, 0));
+    canonical || (cached_box(context, left, 0) && cached_box(context, right, 0))
+}
+
+/// The one decision BoxedPrimitiveEquality, ReferenceEquality and the hardened SpotBugs port share: `==` or `!=` that
+/// can only compare values, or that is meant as identity (the fast path and the null branch of `identity.rs`).
+pub fn equality_skipped(context: &Context, node: Node) -> bool {
+    value_safe_boxes(context, node) || super::identity::deliberate_identity(context, node)
+}
+
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
     if node.kind() != "binary_expression" {
         return;
@@ -100,6 +255,9 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
         return context.hand_back("BoxedPrimitiveEquality", node);
     }
     if !boxed(context, left) || !boxed(context, right) {
+        return;
+    }
+    if equality_skipped(context, node) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };

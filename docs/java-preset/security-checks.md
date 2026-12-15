@@ -48,7 +48,11 @@ from SpotBugs"): `PREDICTABLE_RANDOM` is reported only where the generated numbe
 secret (a token, password, key, salt, nonce, session, code, id and similar names), never for
 `new Random(seed)` with a literal or constant seed, so jitter, sampling, benchmarks and test data
 pass; `PATH_TRAVERSAL_IN` and `URLCONNECTION_SSRF_FD` are reported only for a value traced to
-request input, not for a directory or endpoint that comes from a parameter, a field or configuration.
+request input, not for a directory or endpoint that comes from a parameter, a field or configuration;
+`REDOS` is dropped only for an anchored pattern (`String.matches` or a leading `^`) that both regex
+engines read alike, that matches every input in one way only (a deterministic position automaton,
+no double empty match) and that `BacktrackingRegex`'s check finds linear, and a `text.matches(p)` after a check that caps `text`'s length at 256 or less is
+reported at priority 3 instead of 2 when that automaton check proves the pattern linear.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the
 other Java e2e tests) runs the plugin through Gradle on the `gradle-project` fixture and expects
