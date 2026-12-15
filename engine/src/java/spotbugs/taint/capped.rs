@@ -63,7 +63,7 @@ fn in_scope(context: &Context, call: Node, scope: Node, name: &str) -> Option<us
                 .take_while(|child| *child != current)
                 .filter(|child| child.kind() == "local_variable_declaration")
                 .flat_map(named_children)
-                .find(|part| part.kind() == "variable_declarator" && named(context, part, "name", name)),
+                .find(|part| part.kind() == "variable_declarator" && named(context, *part, "name", name)),
             "enhanced_for_statement" => {
                 let holds = around.child_by_field_name("body") == Some(current) && named(context, around, "name", name);
                 around.child_by_field_name("name").filter(|_| holds)

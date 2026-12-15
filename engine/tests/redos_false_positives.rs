@@ -111,6 +111,15 @@ class Shapes {
   boolean laterLocal(String other) { if (kept.length() > 80) return false; String kept = other; return kept.matches(DOTTED); }
   boolean innerLocal(String other) { if (kept.length() <= 80) { String kept = other; return kept.matches(DOTTED); } return false; }
   boolean laterLoop(java.util.List<String> all) { if (kept.length() > 80) return false; for (String kept : all) { if (kept.matches(DOTTED)) return true; } return false; }
+  boolean abRuns(String s) { return s.matches("^((ab)+)*(ab)+$"); }
+  boolean cells(String s) { return s.matches("^((?:[a-z][0-9])+)*(?:[a-z][0-9])+$"); }
+  boolean starred(String s) { return s.matches("^((ab)*)+$"); }
+  boolean dots(String s) { return s.matches("^(([a-z]+\\.)+)+$"); }
+  boolean dashes(String s) { return s.matches("^(?:(?:-[a-z]+)+)+$"); }
+  static final Pattern LOOSE = Pattern.compile("(#[0-9]+;)*[0-9]+");
+  static final Pattern TAILED = Pattern.compile("(#[0-9]+;)*[0-9]+$");
+  static final Pattern HEADED = Pattern.compile("^(#[0-9]+;)*[0-9]+$");
+  boolean tryBoth(String s) { return LOOSE.matcher(s).find() || HEADED.matcher(s).find(); }
 
   void fail() {}
 }
@@ -120,8 +129,8 @@ class Shapes {
 fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     let found = redos(SHAPES, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert!(![6, 11, 12].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([13, 15, 53, 58, 59, 60, 61, 62].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!(![6, 11, 12, 90].iter().any(|line| lines.contains(line)), "{found:?}");
+    assert!([13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
 #[test]
@@ -138,5 +147,5 @@ fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
     let found = redos(SHAPES, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
 }

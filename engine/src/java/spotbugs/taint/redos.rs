@@ -11,14 +11,16 @@
 //! closed by `)` also hands its mark to the level around it. So `([a-z]+)+`, `((a)+)+` and `(([a-z]+))+` report, and
 //! `(a+)+`, `([a-z])+`, `[a]+[b]+` and `([a-z]+){2}` do not.
 //!
-//! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped when `regexp/no-super-linear-backtracking`,
-//! the check behind `BacktrackingRegex`, reads it the same way and finds no quantifier that can trade characters,
-//! so a repetition that must consume a separator its inner classes exclude (`(?::[A-F]+)*`, `(#[0-9]+;)*`) is not
-//! reported. A pattern with syntax not known to read alike in Java and JavaScript (`alike.rs`) keeps the verdict
-//! above. A `matches` call on a text whose length the method caps at a small constant first is reported at priority
+//! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped only on closed evidence of linear time: its
+//! syntax reads alike in Java and JavaScript (`alike.rs`), its shape is safe and its site anchored (`shape.rs`: every
+//! nested repetition fenced by a separator nothing else in it matches, as in `(?::[A-F]+)*` or `(#[0-9]+;)*`, and a
+//! `matches` call or a leading `^`), and `regexp/no-super-linear-backtracking`, the check behind
+//! `BacktrackingRegex`, finds no quantifier that can trade characters within one attempt. Anything short of that
+//! keeps the verdict above. A `matches` call on a text whose length the method caps at a small constant first is reported at priority
 //! 3, and the message says what the fix is: a cap on the input length.
 use super::alike::read_alike;
 use super::capped::capped;
+use super::shape;
 use crate::engine::source::walk;
 use crate::java::spotbugs::hardened;
 use crate::typescript::rules::regexp::super_linear;
@@ -55,15 +57,18 @@ pub fn vulnerable(text: &str) -> bool {
     false
 }
 
-/// Whether the backtracking check finds a quantifier that can trade characters once the whole input must match, as
-/// `matches` asks and as a failing `find` costs: the check only reports where a suffix can reject.
+/// Whether the backtracking check finds a quantifier that can trade characters within one attempt once the whole
+/// input must match: the check only reports where a suffix can reject. It says nothing of retries from other starts.
 fn backtracks(text: &str) -> Option<bool> {
     super_linear(&format!("(?:{text})$"))
 }
 
-/// Whether REDOS reports the text: FindSecBugs' verdict, unless hardened and the backtracking check clears it.
-pub fn reported(text: &str) -> bool {
-    vulnerable(text) && !(hardened() && read_alike(text) && backtracks(text) == Some(false))
+/// Whether REDOS reports the text: FindSecBugs' verdict, unless hardened and every piece of the module doc's evidence
+/// holds. `matched` says the site is a `String.matches` call, anchored at both ends.
+pub fn reported(text: &str, matched: bool) -> bool {
+    let anchored = matched || shape::anchored(text);
+    let linear = read_alike(text) && anchored && shape::delimited(text) == Some(true) && backtracks(text) == Some(false);
+    vulnerable(text) && !(hardened() && linear)
 }
 
 /// The text as FindSecBugs prints it in the message and lists it with the finding: backslashes doubled and line feeds written as `\n`.
@@ -71,15 +76,16 @@ fn shown(text: &str) -> String {
     text.replace('\\', "\\\\").replace('\n', "\\n")
 }
 
-fn compiles(context: &Context, node: Node) -> bool {
-    let Some(call) = context.resolver.resolve_call(node) else { return false };
+/// Whether the call is one REDOS reads, and if so whether it is `String.matches`.
+fn compiles(context: &Context, node: Node) -> Option<bool> {
+    let call = context.resolver.resolve_call(node)?;
     let single = call.method.parameters.len() == 1 && call.method.parameters[0].erased().name() == "java.lang.String";
     let named = match call.declaring.as_str() {
         "java.util.regex.Pattern" => call.method.name == "compile" && call.method.is_static,
         "java.lang.String" => call.method.name == "matches" && !call.method.is_static,
         _ => false,
     };
-    single && named
+    (single && named).then_some(call.declaring == "java.lang.String")
 }
 
 /// The message and priority: FindSecBugs' when exact; hardened, what the backtracking costs and what bounds it.
@@ -103,12 +109,10 @@ pub fn redos(context: &Context) {
     let mut kept: Vec<(Node, usize, String, String, u8, String)> = Vec::new();
     let mut at: HashMap<(usize, String), usize> = HashMap::new();
     walk(context.file.tree.root_node(), |node| {
-        if node.kind() != "method_invocation" || !compiles(context, node) {
-            return;
-        }
+        let Some(matched) = (node.kind() == "method_invocation").then(|| compiles(context, node)).flatten() else { return };
         let argument = node.child_by_field_name("arguments").and_then(|arguments| arguments.named_children(&mut arguments.walk()).find(|part| !part.kind().ends_with("comment")));
         let Some(Held::Text(text)) = argument.map(|argument| held(context, argument)) else { return };
-        if !reported(&text) {
+        if !reported(&text, matched) {
             return;
         }
         let line = super::lines::line(context, node);

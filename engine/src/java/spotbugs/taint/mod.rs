@@ -38,8 +38,10 @@ mod hashes;
 mod injection;
 pub(crate) mod jdk;
 pub mod lines;
+mod pattern;
 mod redos;
 mod servlet;
+mod shape;
 mod sinks;
 mod statics;
 
