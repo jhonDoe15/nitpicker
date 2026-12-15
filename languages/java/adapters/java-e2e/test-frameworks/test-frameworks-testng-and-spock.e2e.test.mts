@@ -12,6 +12,7 @@ import { mavenFrameworkFindings } from '../../test-support/maven-framework.mts';
 import {
   ARCHUNIT_FINDING,
   CALC_FINDINGS,
+  PRESET_CALC_FINDINGS,
   enabled,
   maven,
   summary,
@@ -29,7 +30,7 @@ describe.skipIf(!enabled)('Java preset on TestNG and Spock test frameworks', () 
   const { projectOf, findingsOf } = useFrameworkProjects();
   it('measures coverage and mutants of a TestNG project on Gradle and runs its archunit-junit5 rules on the Platform', () => {
     expect(summary(findingsOf('testng', 'gradle'))).toEqual(
-      [...CALC_FINDINGS, ARCHUNIT_FINDING].sort(),
+      [...PRESET_CALC_FINDINGS, ARCHUNIT_FINDING].sort(),
     );
   });
 
@@ -102,8 +103,9 @@ describe.skipIf(!enabled)('Java preset on TestNG and Spock test frameworks', () 
         .filter(({ rule }) => rule === 'slow-test')
         .map(({ path: file, identity, location }) => ({ file, identity, location }));
 
+      const testToolsOnly = build === 'maven';
       expect(summary(findings.filter(({ tool }) => tool !== 'test-runtime'))).toEqual(
-        [...CALC_FINDINGS, ARCHUNIT_FINDING].sort(),
+        [...(testToolsOnly ? CALC_FINDINGS : PRESET_CALC_FINDINGS), ARCHUNIT_FINDING].sort(),
       );
       expect(slow).toEqual([
         {
