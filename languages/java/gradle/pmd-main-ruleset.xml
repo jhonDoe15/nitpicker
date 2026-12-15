@@ -563,9 +563,9 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        $lookup := count($work) le 2
                   and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
                                       or self::ExpressionStatement[AssignmentExpression])]),
-       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+       $sentinel := data($work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
                       /*[1][self::VariableAccess]/@Name
-                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name]),
        $absent := function($test) as xs:boolean {
          exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
                       or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
@@ -5984,6 +5984,7 @@ return (
       <property name="xpath">
         <value><![CDATA[
 let $timeouts := ('orTimeout', 'completeOnTimeout'),
+    $fields := //FieldDeclaration/VariableDeclarator/VariableId/@Name,
     $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
     $literal := function($a) {
       exists($a[self::NumericLiteral][matches(@Image, '^(([1-9][0-9_]*|0)(\.[0-9_]*)?|\.[0-9][0-9_]*)[lLfFdD]?$')]
@@ -6030,7 +6031,7 @@ return //MethodCall[ArgumentList[@Size = 0]
      and $declared[. << $call][$reaches(parent::LocalVariableDeclaration, $call)][$bounded(*[last()])])]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and count($scope(.)//VariableId[@Name = $name]) = 1
-     and empty(ancestor::CompilationUnit//FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])
+     and not($name = $fields)
      and empty($scope(.)//AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess][@Name = $name])
      and (some $wait in $scope(.)//MethodCall[@MethodName = 'await'][*[1][self::ArgumentList][@Size = 1]][. << $call]
                           [pmd-java:matchesSig('play.mvc.Controller#await(java.util.concurrent.Future)')]
@@ -6076,6 +6077,7 @@ let $closeable := 'java.lang.AutoCloseable',
                or exists($call[*[1][self::ArgumentList]]/ancestor::ClassDeclaration[1][pmd-java:typeIs($type)]
                            [empty(ClassBody/MethodDeclaration[@Name = $call/@MethodName])])))
     },
+    $borrowed := $borrowedFactories,
     $fresh := function($n, $self) {
       exists($n[self::MethodCall or self::ConstructorCall][pmd-java:typeIs($closeable)])
       and not(some $t in $skipped satisfies exists($n[pmd-java:typeIs($t)]))
@@ -6091,7 +6093,7 @@ let $closeable := 'java.lang.AutoCloseable',
            else (matches($n/@MethodName, $opening)
                  and not(some $t in $owners satisfies exists($n/*[1][pmd-java:typeIs($t)]))
                  and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])
-                 and not($calls($n, $borrowedFactories))))
+                 and not($calls($n, $borrowed))))
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]

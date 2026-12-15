@@ -5,6 +5,7 @@
       <property name="xpath">
         <value><![CDATA[
 let $timeouts := ('orTimeout', 'completeOnTimeout'),
+    $fields := //FieldDeclaration/VariableDeclarator/VariableId/@Name,
     $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
     $literal := function($a) {
       exists($a[self::NumericLiteral][matches(@Image, '^(([1-9][0-9_]*|0)(\.[0-9_]*)?|\.[0-9][0-9_]*)[lLfFdD]?$')]
@@ -51,7 +52,7 @@ return //MethodCall[ArgumentList[@Size = 0]
      and $declared[. << $call][$reaches(parent::LocalVariableDeclaration, $call)][$bounded(*[last()])])]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and count($scope(.)//VariableId[@Name = $name]) = 1
-     and empty(ancestor::CompilationUnit//FieldDeclaration/VariableDeclarator/VariableId[@Name = $name])
+     and not($name = $fields)
      and empty($scope(.)//AssignmentExpression/*[1][self::VariableAccess or self::FieldAccess][@Name = $name])
      and (some $wait in $scope(.)//MethodCall[@MethodName = 'await'][*[1][self::ArgumentList][@Size = 1]][. << $call]
                           [pmd-java:matchesSig('play.mvc.Controller#await(java.util.concurrent.Future)')]
