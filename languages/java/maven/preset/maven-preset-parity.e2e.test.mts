@@ -24,6 +24,7 @@ import {
   twinProjects,
   comparable,
 } from '../__tests__/maven-preset-project.mts';
+import { withoutEngine } from '../../adapters/effects/test-support/effects-not-run.mts';
 
 const MODE_TEST = `package demo;
 
@@ -106,6 +107,7 @@ describe.skipIf(!enabled)('Java preset on Maven builds', () => {
       'checkstyle',
       'coupling',
       'crap',
+      ...withoutEngine('effects'),
       'errorprone',
       'forbiddenapis',
       'google-java-format',
