@@ -1,6 +1,6 @@
 import { escapeRegExp as untypedEscapeRegExp } from '../../../../shared/paths/glob.mts';
 import { closingIndex } from '../../source/brackets.mts';
-import type { Member, OutlineType } from '../java-members.mts';
+import type { Member, OutlineType } from '../../source/frames/java-members.mts';
 
 const escapeRegExp: (value: string) => string = untypedEscapeRegExp;
 

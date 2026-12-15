@@ -434,6 +434,7 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
   </rule>
   <rule ref="category/java/multithreading.xml">
     <exclude name="DontCallThreadRun"/>
+    <exclude name="NonThreadSafeSingleton"/>
     <!-- volatile is a valid visibility primitive. -->
     <exclude name="AvoidUsingVolatile"/>
     <!-- The J2EE container restriction does not apply to most applications. -->
@@ -476,6 +477,66 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
     <properties>
       <!-- super.run() in a Thread subclass's run() runs the parent body on the same thread. -->
       <property name="violationSuppressXPath" value=".[*[1][self::SuperExpression]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/multithreading.xml/NonThreadSafeSingleton">
+    <properties>
+      <!-- A lazy initialisation whose block is one assignment of a field of an immutable value
+           type (String, a boxed primitive, an enum), from a value every computation gives equally,
+           only computes that value twice in a race. Equal means a literal; a static final field of
+           the class whose type is String, a boxed primitive or an enum, and that no parameter or
+           local of the method shadows; an enum constant; System.getProperty or System.getenv; or
+           valueOf, getInteger, getLong, getBoolean or a parse method of String, a boxed type or
+           an enum, over such values. Anything else, such as a random id, a counter, any other
+           statement in the block, or a field built in several steps, stays: racing threads would
+           see different values, repeat a side effect, or see a half-built value. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $values := ('java.lang.String', 'java.lang.Boolean', 'java.lang.Byte', 'java.lang.Character',
+                'java.lang.Short', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Float',
+                'java.lang.Double', 'java.lang.Enum'),
+    $constants := ancestor::ClassBody[1]/FieldDeclaration
+      [pmd-java:modifiers() = 'static'][pmd-java:modifiers() = 'final']/VariableDeclarator/VariableId/@Name,
+    $leaf := function($value) as xs:boolean {
+      exists($value[self::StringLiteral or self::NumericLiteral or self::BooleanLiteral
+                    or self::CharLiteral
+                    or self::VariableAccess[@Name = $constants]
+                         [some $type in $values satisfies pmd-java:typeIs($type)]
+                         [not(ancestor::*[parent::ClassBody][1]//VariableId/@Name = $value/@Name)]
+                    or self::FieldAccess[*[1][self::TypeExpression][pmd-java:typeIs('java.lang.Enum')]]])
+    },
+    $read := function($value) as xs:boolean {
+      exists($value[self::MethodCall]
+        [*[1][self::TypeExpression][pmd-java:typeIs('java.lang.System')]
+           [../@MethodName = ('getProperty', 'getenv')]
+         or *[1][self::TypeExpression][some $type in $values satisfies pmd-java:typeIs($type)]
+           [../@MethodName = ('valueOf', 'getInteger', 'getLong', 'getBoolean', 'parseBoolean',
+                              'parseByte', 'parseShort', 'parseInt', 'parseLong', 'parseFloat',
+                              'parseDouble')]])
+    },
+    $shallow := function($value) as xs:boolean {
+      $leaf($value)
+      or ($read($value) and (every $argument in $value/ArgumentList/* satisfies $leaf($argument)))
+    },
+    $assignments := .//AssignmentExpression,
+    $body := *[2]
+return .[count(*) = 2
+         and exists(($body[self::ExpressionStatement],
+                     $body[self::Block][count(*) = 1]/ExpressionStatement)/AssignmentExpression)
+         and count($assignments) = 1
+         and not(.//UnaryExpression[@Operator = ('++', '--')])
+         and (every $assignment in $assignments satisfies
+                $assignment[@Operator = '='][not(ancestor::SynchronizedStatement)]
+                  [*[1][self::VariableAccess or self::FieldAccess]
+                       [@Name = ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator
+                                  /VariableId/@Name]
+                       [some $type in $values satisfies pmd-java:typeIs($type)]]
+                  [let $value := *[2] return
+                     $leaf($value)
+                     or ($read($value)
+                         and (every $argument in $value/ArgumentList/* satisfies $shallow($argument)))])]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>
