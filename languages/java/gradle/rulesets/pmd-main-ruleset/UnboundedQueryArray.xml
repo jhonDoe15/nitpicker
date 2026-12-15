@@ -1,5 +1,5 @@
   <rule name="UnboundedQueryArray" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This collection is bound as one query parameter per element (an in list): an empty collection renders in (), which some databases reject, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty, and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
+        message="This collection is bound as one query parameter per element (an in list): PostgreSQL, and MySQL with server-side prepared statements (for example when cursor fetch is on), take at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. An empty collection depends on the dialect: some databases reject in (), and Hibernate 5 renders in (null) where the dialect has no empty list, so in matches no rows and not in also matches no rows instead of all of them, a silent wrong result. Return early when it is empty (for not in, leave the condition out), and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -21,7 +21,37 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     [*[1][self::TypeExpression/ClassType[@SimpleName = 'EnumSet']]])
   or exists($value/descendant-or-self::MethodCall[@MethodName = ('subList', 'partition', 'limit')])
 },
-    $guarded := function($argument) {
+    $enumSet := function($type) {
+  exists($type/self::ClassType[pmd-java:typeIs('java.util.Set')]/TypeArguments/ClassType[pmd-java:typeIs('java.lang.Enum')])
+},
+    $declaredEnumSet := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $declared := ($scope($argument)//(LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
+                                        | FormalParameter[VariableId/@Name = $name]),
+                    $argument/ancestor::ClassBody[1]/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name])[1],
+      $methods := $argument/self::MethodCall/ancestor::CompilationUnit//MethodDeclaration
+                    [@Name = $argument/@MethodName][count(FormalParameters/FormalParameter) = count($argument/ArgumentList/*)]
+  return (exists($declared) and $enumSet($declared/ClassType))
+    or (exists($methods) and (every $method in $methods satisfies $enumSet($method/ClassType)))
+},
+    $readOnly := ('size', 'isEmpty', 'stream', 'get', 'contains', 'iterator', 'forEach', 'getFirst'),
+    $untouched := function($access) {
+  let $name := $access/@Name
+  return not($scope($access)//AssignmentExpression/*[1][self::VariableAccess[@Name = $name]])
+    and (every $call in $scope($access)//MethodCall[*[1][self::VariableAccess[@Name = $name]]]
+         satisfies $call/@MethodName = $readOnly)
+},
+    $spine := ('stream', 'map', 'mapToLong', 'mapToInt', 'mapToObj', 'boxed', 'filter', 'distinct', 'sorted', 'toList', 'collect'),
+    $paged := function($argument) {
+  let $value := $initial($argument),
+      $source := $value/descendant-or-self::VariableAccess[not(ancestor::LambdaExpression)][1]
+  return exists($source) and $untouched($argument) and $untouched($source)
+    and exists($initial($source)/self::MethodCall[@MethodName = 'getResultList']
+                 /*[1]/descendant-or-self::MethodCall[@MethodName = 'setMaxResults'])
+    and (every $call in $value/descendant-or-self::MethodCall[descendant::VariableAccess[. is $source]]
+         satisfies $call/@MethodName = $spine)
+},
+    $bounded := function($argument) {
   let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1],
       $body := $scope($argument)
   return empty($name)
@@ -30,6 +60,30 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     or exists($body//ForeachStatement/LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name])
     or exists($argument/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter[VariableId/@Name = $name])
     or $fixed($initial($argument[self::VariableAccess]))
+    or $declaredEnumSet($argument)
+    or $paged($argument[self::VariableAccess])
+},
+    $capped := function($argument) {
+  let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1]
+  return $fixed($initial($argument[self::VariableAccess]))
+    or $declaredEnumSet($argument)
+    or exists($scope($argument)//MethodCall[@MethodName = 'size']
+                [*[1][self::VariableAccess[@Name = $name] or self::MethodCall[@MethodName = $name][not(ArgumentList/*)]]]
+                [parent::InfixExpression[@Operator = ('>', '>=', '<', '<=')]])
+    or exists($scope($argument)//ForeachStatement[LocalVariableDeclaration/VariableDeclarator/VariableId/@Name = $name]
+                /*[2]/descendant-or-self::MethodCall[@MethodName = ('partition', 'subList')])
+},
+    $guarded := function($argument) {
+  $bounded($argument)
+  or (let $method := $argument/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'private'],
+          $parameter := $method/FormalParameters/FormalParameter[VariableId/@Name = $argument/self::VariableAccess/@Name],
+          $position := count($parameter/preceding-sibling::FormalParameter) + 1,
+          $named := $argument/ancestor::CompilationUnit//MethodCall[@MethodName = $method/@Name],
+          $calls := $named[count(ArgumentList/*) = count($method/FormalParameters/FormalParameter)]
+      return exists($parameter) and exists($calls)
+        and not($argument/ancestor::CompilationUnit//MethodReference[@MethodName = $method/@Name])
+        and (every $call in $named satisfies (empty($call/*[1][not(self::ArgumentList)]) or exists($call/*[1][self::ThisExpression])))
+        and (every $call in $calls satisfies $capped($call/ArgumentList/*[$position])))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (

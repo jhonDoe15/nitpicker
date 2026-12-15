@@ -82,3 +82,20 @@ fn every_method_level_request_mapping_is_reported() {
 fn existence_checks_key_lookups_and_counts_need_no_order() {
     assert_eq!(lines_of("UnorderedQuery", "queries"), [50, 56, 62, 70, 70, 75, 80, 86, 92]);
 }
+
+/// An in list declared as a `Set` of an enum type, a constant of another class in the file, an unchanged list mapped
+/// from a `setMaxResults` page and a parameter of a private method that every caller in the file size-caps or chunks
+/// are not reported; a list from an unknown call or an enum method that returns ids, a public or method-referenced
+/// method, a parameter with an unchecked or no caller, a `not in` list, a list filled in a loop, a page expanded with
+/// `flatMap` and a page list that gets more elements still are.
+#[test]
+fn constant_paged_and_caller_bounded_in_lists_are_not_reported() {
+    assert_eq!(lines_of("UnboundedQueryArray", "in-lists"), [98, 110, 115, 120, 128, 135, 140, 151, 163, 171]);
+}
+
+/// An entity mapped to a database system schema is only read by the application and needs no `@Version`; an entity in
+/// an application schema, or whose table only shares a system schema's name, is still reported.
+#[test]
+fn system_schema_entities_need_no_version() {
+    assert_eq!(lines_of("JpaVersion", "versions"), [7, 7]);
+}
