@@ -4,6 +4,7 @@
 mod casts;
 mod equals;
 mod hashcode;
+mod identity;
 mod incompatible;
 
 use super::Context;
