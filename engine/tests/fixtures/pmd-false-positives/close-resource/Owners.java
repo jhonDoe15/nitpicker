@@ -1,5 +1,6 @@
 import static org.mockito.Mockito.mock;
 
+import com.google.gson.stream.JsonWriter;
 import io.prometheus.client.Histogram;
 import java.io.ByteArrayInputStream;
 import java.io.Closeable;
@@ -15,7 +16,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.apache.logging.log4j.LogManager;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
@@ -26,7 +26,6 @@ class Owners {
   final ThreadLocal<Reader> current = new ThreadLocal<>();
   final Map<String, Reader> open = new java.util.HashMap<>();
   final List<Reader> pool = new java.util.ArrayList<>();
-  Supplier<Session> sessions;
   Reader installed;
   Pipe installedPipe;
   Holder held;
@@ -43,7 +42,7 @@ class Owners {
     Holder(Reader reader) {}
   }
 
-  static class Pipe implements Closeable {
+  static final class Pipe implements Closeable {
     Pipe(AutoCloseable inner) {}
     Pipe self() { return this; }
     Pipe next() { return this; }
@@ -55,7 +54,7 @@ class Owners {
   void use(Object value) {}
   void work() {}
 
-  Connection fakeConnection() {
+  private Connection fakeConnection() {
     Connection connection = Mockito.mock(Connection.class);
     return connection;
   }
@@ -75,11 +74,10 @@ class Owners {
 
   void borrowed(Object transaction) throws Exception {
     Session session = (Session) HANDLE.get(transaction);
-    Session supplied = sessions.get();
     Reader local = current.get();
-    Reader mapped = open.remove("k");
+    Reader mapped = open.get("k");
     Reader field = installed;
-    use(session); use(supplied); use(local); use(mapped); use(field);
+    use(session); use(local); use(mapped); use(field);
   }
 
   void notBorrowed(String name) throws IOException {
@@ -183,19 +181,19 @@ class Owners {
     }
   }
 
-  void callerStream(InputStream in, Pipe outer) {
+  void callerStream(InputStream in, Pipe outer, JsonWriter json) throws IOException {
     InputStreamReader reader = new InputStreamReader(in);
     Pipe pipe = new Pipe(reader);
     Pipe same = outer.self().next();
     Reader branched = outer.branch();
-    use(pipe); use(same); use(branched);
+    JsonWriter written = json.beginObject().name("id").value(1L);
+    use(pipe); use(same); use(branched); use(written);
   }
 
   Owners(String name) throws IOException {
     source = new Pipe(file(name));
-    Reader child = source.branch();
     Pipe same = installedPipe;
-    use(child); use(same);
+    use(same);
   }
 
   void closeSource() {

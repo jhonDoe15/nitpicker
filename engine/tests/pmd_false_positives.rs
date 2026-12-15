@@ -140,15 +140,22 @@ fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
 }
 
-/// A local that the method borrows (a mock, a holder or reflective lookup, a field, a process-wide getter, a fluent
-/// call on a parameter of its own type), hands to an owner (`set`, `put`, `add`, a kept constructor argument), closes
-/// through a same-class helper, a one-argument `Closeable` helper or a timer's `observeDuration()` in `finally`, or
-/// that only wraps memory, a resource of the enclosing try or a caller's stream is not reported (#4054). A connection
-/// opened and used, a resource passed to a plain call or a discarded constructor, one a helper keeps without closing,
-/// a wrapper closed outside `finally`, a timer observed outside `finally`, a statement opened on the try's resource,
-/// a child derived per call from a field, and a wrapper over a file still are.
+/// A local that the method provably does not own is not reported (#4054): a Mockito mock (also from a sealed helper),
+/// a `get` on a holder field or a reflective lookup, a field it never reassigns, a process-wide getter, a
+/// self-returning chain on a parameter; one handed to a field or parameter (`set`, `put`, `add`) or a kept constructor; one closed in
+/// `finally` by a sealed same-class helper, a `Closeable` close helper or a timer's `observeDuration()`; and one that
+/// only wraps memory, a resource of the enclosing try or a caller's stream. In `Owners.java` a connection opened and
+/// used, a discarded constructor, a helper that keeps it, a close outside `finally`, a statement on the try's resource,
+/// a child derived from a field and a wrapper over a file stay reported; every local in `Leaks.java` is the nearest
+/// real leak to one of the shapes let through (an own `mock`, an overridable helper, a removed or supplied value, a
+/// local list, a field moved out, a conditional or overridable closer, a non-closing helper, a copy, a reassigned or
+/// mixed stream, a path parameter, a resource nested in an argument) and stays reported too.
 #[test]
-fn close_resource_skips_borrowed_handed_off_and_closed_elsewhere() {
-    let expected = [100, 110, 112, 130, 160, 177, 181, 190, 206, 72, 86].map(|line| format!("Owners.java:{line}"));
+fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
+    let leaks = [105, 106, 111, 114, 120, 126, 52, 53, 58, 59, 60, 63, 64, 66, 72, 74, 80, 81, 82];
+    let owners = [108, 110, 128, 158, 175, 179, 188, 204, 71, 84, 98];
+    let expected: Vec<String> = (leaks.iter().map(|line| format!("Leaks.java:{line}")))
+        .chain(owners.iter().map(|line| format!("Owners.java:{line}")))
+        .collect();
     assert_eq!(lines("close-resource", "CloseResource"), expected);
 }
