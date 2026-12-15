@@ -338,3 +338,80 @@ describe('static writes during one-shot startup', () => {
     ]);
   });
 });
+
+const COLLECTIONS = {
+  'Lists.java': `package demo;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class Lists {
+  private static final Set<String> DENY = new HashSet<>();
+  private static final List<String> ZONES = new ArrayList<>();
+  private static final List<String> LAZY = new ArrayList<>();
+  public static final List<String> SHARED = new ArrayList<>();
+  private static final List<String> MIXED = new ArrayList<>();
+  private static final List<String> HIDDEN = new ArrayList<>();
+  private final List<String> own = new ArrayList<>();
+
+  static {
+    fill();
+    java.util.Collections.addAll(HIDDEN, "h");
+  }
+
+  private static void fill() {
+    DENY.add("a");
+    Lists.MIXED.add("x");
+    SHARED.add("s");
+  }
+
+  public void loadZones() {
+    ZONES.add("utc");
+    own.add("o");
+  }
+
+  public List<String> lazy() {
+    if (LAZY.isEmpty()) {
+      LAZY.add("late");
+    }
+    return LAZY;
+  }
+
+  public void more() {
+    this.MIXED.add("y");
+  }
+}
+`,
+  'Boot.java': `package demo;
+
+import javax.annotation.PostConstruct;
+
+public class Boot {
+  @PostConstruct
+  void start() {
+    new Lists().loadZones();
+  }
+}
+`,
+};
+
+describe('static collections filled only during one-shot startup', () => {
+  it('drops a private collection that only startup code changes and keeps the others', () => {
+    const collection = (line: number) =>
+      ruleWrite('pmd', 'MutableStaticCollection', 'Lists.java', line);
+    const found = [9, 10, 11, 12, 13, 14, 15, 18].map(collection);
+    const missing = ruleWrite('pmd', 'MutableStaticCollection', 'Gone.java', 3);
+
+    expect(kept(COLLECTIONS, [...found, missing])).toEqual([
+      'Lists.java:11',
+      'Lists.java:12',
+      'Lists.java:13',
+      'Lists.java:14',
+      'Lists.java:15',
+      'Lists.java:18',
+      'Gone.java:3',
+    ]);
+  });
+});

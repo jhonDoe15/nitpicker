@@ -1,6 +1,9 @@
 import { javaOutline, type Member, type OutlineType } from '../../../messages/java-members.mts';
 import { closing, lastCode, offsetOfLine } from './java-model.mts';
 import type { SourceIndex } from './source-index.mts';
+import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
+
+const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
 /**
  * Which code of a project runs only during one-shot startup, read from the sources: class
@@ -15,6 +18,11 @@ import type { SourceIndex } from './source-index.mts';
 export type StartupFacts = {
   /** Whether the code at the line runs only during startup. */
   readonly atStartup: (file: string, line: number) => boolean;
+  /**
+   * Whether the private static field declared at the line is changed only by startup code: every
+   * call of a collection mutator on it in its class is startup code, and there is at least one.
+   */
+  readonly mutatedOnlyAtStartup: (file: string, line: number) => boolean;
 };
 
 type Hook = { readonly type: string; readonly methods: readonly string[] };
@@ -68,6 +76,28 @@ const MAX_SUPERTYPE_DEPTH = 8;
 const ROOT: Context = { root: true, key: undefined };
 const LATER: Context = { root: false, key: undefined };
 const NEW = 'new:';
+const MUTATORS = [
+  'add',
+  'addAll',
+  'addFirst',
+  'addLast',
+  'clear',
+  'compute',
+  'computeIfAbsent',
+  'merge',
+  'offer',
+  'poll',
+  'pop',
+  'push',
+  'put',
+  'putAll',
+  'putIfAbsent',
+  'remove',
+  'removeIf',
+  'replaceAll',
+  'sort',
+].join('|');
+const PRIVATE = /\bprivate\b/u;
 
 const PACKAGE = /^\s*package\s+([\w$.]+)\s*;/mu;
 const IMPORT = /^\s*import\s+([\w$.]+?)(\.\*)?\s*;/gmu;
@@ -287,8 +317,11 @@ type Calls = {
 };
 
 function addSite(calls: Calls, key: string, context: Context | undefined): void {
-  if (context !== undefined) {
-    calls.sites.set(key, [...(calls.sites.get(key) ?? []), context]);
+  const known = calls.sites.get(key);
+  if (context !== undefined && known !== undefined) {
+    known.push(context);
+  } else if (context !== undefined) {
+    calls.sites.set(key, [context]);
   }
 }
 
@@ -409,6 +442,16 @@ function firstCode(clean: string, line: number): number {
   return found === -1 ? start : start + found;
 }
 
+/** The calls of a collection mutator on a field of a type, by the field's name alone. */
+function mutationsOf(facts: FileFacts, type: OutlineType, name: string): number[] {
+  const owner = `(?:(?:this|${escapeRegExp(type.name)})\\s*\\.\\s*)?`;
+  const call = `${escapeRegExp(name)}\\s*\\.\\s*(?:${MUTATORS})\\s*\\(`;
+  const pattern = new RegExp(`(?<![\\w$.])${owner}${call}`, 'gu');
+  return [...facts.clean.matchAll(pattern)]
+    .map((match) => match.index)
+    .filter((offset) => contains(type, offset));
+}
+
 export function startupFacts(index: SourceIndex): StartupFacts {
   const project = projectOf(index);
   const startup = startupCallables(project);
@@ -417,14 +460,35 @@ export function startupFacts(index: SourceIndex): StartupFacts {
     const source = known === undefined ? index.source(file) : undefined;
     return known ?? (source === undefined ? undefined : factsOf(source.clean));
   }
+  function startupAt(facts: FileFacts, offset: number): boolean {
+    return isStartup(contextAt(project, facts, offset), startup);
+  }
   return {
     atStartup(file, line) {
       const facts = factsFor(file);
-      const ends =
-        facts === undefined ? [] : [firstCode(facts.clean, line), lastCode(facts.clean, line)];
       return (
         facts !== undefined &&
-        ends.every((offset) => isStartup(contextAt(project, facts, offset), startup))
+        [firstCode(facts.clean, line), lastCode(facts.clean, line)].every((offset) =>
+          startupAt(facts, offset),
+        )
+      );
+    },
+    mutatedOnlyAtStartup(file, line) {
+      const facts = factsFor(file);
+      const offset = facts === undefined ? 0 : firstCode(facts.clean, line);
+      const type = facts?.types.filter((candidate) => contains(candidate, offset)).at(-1);
+      const field = type?.members.find(
+        (member) => member.kind === 'field' && contains(member, offset),
+      );
+      if (facts === undefined || type === undefined || field === undefined) {
+        return false;
+      }
+      const sites = mutationsOf(facts, type, String(field.name));
+      return (
+        field.isStatic &&
+        PRIVATE.test(memberHeader(facts.clean, field)) &&
+        sites.length > 0 &&
+        sites.every((site) => startupAt(facts, site))
       );
     },
   };

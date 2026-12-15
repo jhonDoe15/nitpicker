@@ -13,18 +13,27 @@ const WRITE_RULES: Readonly<Record<string, readonly string[]>> = {
   errorprone: ['StaticAssignmentInConstructor'],
 };
 
-function isWriteFinding(finding: Finding): boolean {
-  return WRITE_RULES[String(finding.tool)]?.includes(String(finding.rule)) === true;
+/** The rules that report a static collection on the line of its declaration, by tool. */
+const FIELD_RULES: Readonly<Record<string, readonly string[]>> = {
+  pmd: ['MutableStaticCollection'],
+};
+
+function isListed(rules: Readonly<Record<string, readonly string[]>>, finding: Finding): boolean {
+  return rules[String(finding.tool)]?.includes(String(finding.rule)) === true;
+}
+
+function isStateFinding(finding: Finding): boolean {
+  return isListed(WRITE_RULES, finding) || isListed(FIELD_RULES, finding);
 }
 
 function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
   const line = finding.location?.line;
-  return (
-    isWriteFinding(finding) &&
-    typeof finding.path === 'string' &&
-    typeof line === 'number' &&
-    facts.atStartup(finding.path, line)
-  );
+  if (typeof finding.path !== 'string' || typeof line !== 'number') {
+    return false;
+  }
+  return isListed(WRITE_RULES, finding)
+    ? facts.atStartup(finding.path, line)
+    : isListed(FIELD_RULES, finding) && facts.mutatedOnlyAtStartup(finding.path, line);
 }
 
 /**
@@ -35,7 +44,7 @@ export function withoutStartupOnlyState(
   findings: readonly unknown[],
   roots: IndexRoots,
 ): unknown[] {
-  if (!findings.some((finding) => isWriteFinding(viewOf(finding)))) {
+  if (!findings.some((finding) => isStateFinding(viewOf(finding)))) {
     return [...findings];
   }
   const facts = startupFacts(sourceIndex(roots));
