@@ -33,20 +33,23 @@
     <properties>
       <property name="allowedResourceTypes"
                 value="java.io.ByteArrayOutputStream,java.io.ByteArrayInputStream,java.io.StringWriter,java.io.CharArrayWriter,java.io.StringReader,java.io.CharArrayReader,java.util.stream.Stream,java.util.stream.IntStream,java.util.stream.LongStream,java.util.stream.DoubleStream,java.util.concurrent.ExecutorService,java.util.concurrent.ScheduledExecutorService,java.util.concurrent.ThreadPoolExecutor,java.util.concurrent.ScheduledThreadPoolExecutor,java.util.concurrent.ForkJoinPool"/>
-      <!-- A local is not reported only on positive evidence that the method does not own it: a Mockito mock (also
-           from a private, static or final same-class helper that returns one); a get or peek on a ThreadLocal, map,
-           list, queue or atomic reference held in a field or parameter, or a reflective Field.get; a field read the
-           method never reassigns; a process-wide context; or a chain of calls on a parameter where each call returns
-           its receiver (a Gson JsonWriter, or a method of the receiver's own class in this file that cannot be
-           overridden and only returns this). It is also not
-           reported when it is handed to a field or parameter through set, put, add, offer, push or register, or to a
-           constructor whose object is returned, stored or itself closeable; when finally passes it to a private,
-           static or final same-class helper that closes that parameter unconditionally (a null check aside), or to a
-           close, release or dispose helper of another class that takes a Closeable; when finally calls a metric
-           timer's observeDuration(); or when it only wraps in-memory streams, or a stream the caller passed in, or
-           is a JDK wrapper that closes its delegate (BufferedReader, InputStreamReader, GZIPInputStream, ...) over
-           a resource of the enclosing try. A closer helper must reach close() with no return, throw, break or
-           continue before it. -->
+      <!-- A local is not reported only on positive evidence that the method does not own it. When the local is
+           never reassigned: a Mockito mock (also from a private, static or final same-class helper that returns
+           one); a get or peek on a ThreadLocal, map, list, queue or atomic reference held in a field or parameter,
+           or a reflective Field.get; a field read; a process-wide context; a chain of calls on a parameter where each
+           call returns its receiver (a Gson JsonWriter, or a method of the receiver's own class in this file that
+           cannot be overridden and only returns this); a reader or input stream over in-memory streams only; and an
+           input-side JDK wrapper (BufferedReader, BufferedInputStream, InputStreamReader, DataInputStream,
+           PushbackInputStream, PushbackReader, LineNumberReader, GZIPInputStream, ZipInputStream, Scanner) over a
+           resource of the method's own enclosing try, or over another such wrapper whose every closeable argument
+           is a stream the caller passed in. It is also not reported when it is put in a map, added to a list or
+           deque, pushed onto a deque or set on a ThreadLocal, atomic reference or list held in a field or parameter;
+           when it is passed to a constructor assigned to a field, or to an input-side JDK wrapper that is itself
+           closed; or when a statement of its own directly in finally passes it to a private, static or final
+           same-class helper whose first action on that parameter is close() (a null check aside, nothing that can
+           return, throw or call before it), to a close, release or dispose helper of another class that takes a
+           Closeable, or ends a metric timer with observeDuration(). Output-side wrappers stay reported: closing
+           what they wrap neither flushes them nor writes their trailer. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name),
@@ -63,7 +66,8 @@ let $name := string(@Name),
                   /VariableId/@Name,
     $reassigned := $method//AssignmentExpression/*[1]/@Name,
     $uses := $scope//VariableAccess[@Name = $name],
-    $twr := ancestor::TryStatement/ResourceList//VariableId/@Name,
+    $twr := ancestor::TryStatement[count(ancestor::ClassBody[1] | $class) = 1]/ResourceList//VariableId/@Name,
+    $fixed := not($name = $reassigned),
     $mockito := exists($unit/ImportDeclaration[@Static = true()]
                   [@ImportedName = ('org.mockito.Mockito', 'org.mockito.Mockito.mock', 'org.mockito.Mockito.spy')]),
     $field := function($n) {
@@ -100,37 +104,38 @@ let $name := string(@Name),
                          or (some $d in $declared($a) satisfies $self($d, $depth - 1, $self)))))
     },
     $closesDelegate := function($n) {
-      some $type in ('java.io.BufferedReader', 'java.io.BufferedWriter', 'java.io.BufferedInputStream',
-                     'java.io.BufferedOutputStream', 'java.io.InputStreamReader', 'java.io.OutputStreamWriter',
-                     'java.io.PrintWriter', 'java.io.PrintStream', 'java.io.DataInputStream',
-                     'java.io.DataOutputStream', 'java.io.PushbackInputStream', 'java.io.PushbackReader',
-                     'java.io.LineNumberReader', 'java.util.zip.GZIPInputStream', 'java.util.zip.GZIPOutputStream',
-                     'java.util.zip.ZipInputStream', 'java.util.zip.ZipOutputStream', 'java.util.Scanner')
+      some $type in ('java.io.BufferedReader', 'java.io.BufferedInputStream', 'java.io.InputStreamReader',
+                     'java.io.DataInputStream', 'java.io.PushbackInputStream', 'java.io.PushbackReader',
+                     'java.io.LineNumberReader', 'java.util.zip.GZIPInputStream', 'java.util.zip.ZipInputStream',
+                     'java.util.Scanner')
       satisfies exists($n[self::ConstructorCall][pmd-java:typeIsExactly($type)])
     },
     $kept := function($c) {
-      exists($c[parent::ReturnStatement or parent::VariableDeclarator[parent::FieldDeclaration]])
-      or $field($c/parent::AssignmentExpression/*[1])
-      or exists($c[parent::VariableDeclarator][pmd-java:typeIs('java.lang.AutoCloseable')])
-      or (some $holder in $c/parent::VariableDeclarator/VariableId/@Name
-          satisfies exists($scope//VariableAccess[@Name = $holder][parent::ReturnStatement]))
+      $field($c/parent::AssignmentExpression/*[1])
+      or (some $wrapper in $c[$closesDelegate(.)]/parent::VariableDeclarator
+          satisfies exists($wrapper/parent::LocalVariableDeclaration/parent::Resource)
+            or exists($scope//MethodCall[@MethodName = 'close']
+                        [*[1][self::VariableAccess][@Name = $wrapper/VariableId/@Name]]))
     },
-    $guarded := function($node, $p) {
-      exists($node[self::Block or self::ExpressionStatement or self::TryStatement
-        or self::IfStatement[*[1][self::InfixExpression[@Operator = '!='][VariableAccess/@Name = $p][NullLiteral]]]])
+    $direct := function($call) {
+      exists($call/parent::ExpressionStatement/parent::Block/parent::FinallyClause)
+    },
+    $first := function($node, $p) {
+      exists($node[self::Block or self::ExpressionStatement or self::TryStatement or self::IfStatement]
+                  [parent::IfStatement[*[1][self::InfixExpression[@Operator = '!='][VariableAccess/@Name = $p]
+                                                                [NullLiteral]]]
+                     [not(*[3])]
+                   or empty(preceding-sibling::*)])
     },
     $closes := function($call, $at) {
       exists($helpers($call)) and (every $m in $helpers($call) satisfies $sealed($m)
         and (some $p in $m/FormalParameters/FormalParameter[$at]/VariableId/@Name satisfies
               empty($m//AssignmentExpression/*[1][@Name = $p])
               and (some $close in $m/Block//MethodCall[@MethodName = 'close'][*[1][self::VariableAccess[@Name = $p]]]
-                   satisfies (every $a in $close/ancestor::*[count(. | $m/Block/ancestor::*)
-                                                             != count($m/Block/ancestor::*)]
-                              satisfies $guarded($a, $p))
-                     and empty($close/preceding::*[self::ReturnStatement or self::ThrowStatement
-                                                   or self::BreakStatement or self::ContinueStatement
-                                                   or self::YieldStatement]
-                                                  [count(ancestor::MethodDeclaration[1] | $m) = 1]))))
+                   satisfies $close[empty(preceding-sibling::*)]
+                     and (every $a in $close/ancestor::*[count(. | $m/Block/ancestor-or-self::*)
+                                                         != count($m/Block/ancestor-or-self::*)]
+                          satisfies $first($a, $p)))))
     },
     $selfReturning := function($c) {
       exists($c[pmd-java:typeIs('com.google.gson.stream.JsonWriter')]
@@ -161,46 +166,52 @@ return .[
   or exists($scope//AssignmentExpression[*[2][self::VariableAccess[@Name = $name]]]
        [*[1][self::FieldAccess[*[1][self::ThisExpression]]]
         or *[1][self::VariableAccess[@Name = $fields]]])
-  or $mock($value)
-  or (let $call := $value[self::MethodCall][*[1][self::ArgumentList or self::ThisExpression]]
+  or $fixed and $mock($value)
+  or $fixed and (let $call := $value[self::MethodCall][*[1][self::ArgumentList or self::ThisExpression]]
       return exists($helpers($call)) and (every $m in $helpers($call) satisfies $sealed($m)
         and exists($m//ReturnStatement)
         and (every $r in $m//ReturnStatement/*[1] satisfies $mock($r)
              or exists($r[self::VariableAccess][not(@Name = $m//AssignmentExpression/*[1]/@Name)]
                          [@Name = $m//VariableDeclarator[$mock(*[2])]/VariableId/@Name]))))
-  or exists($value[self::MethodCall][@MethodName = ('get', 'peek')]
+  or $fixed and exists($value[self::MethodCall][@MethodName = ('get', 'peek')]
        [*[1][$owner(.)][pmd-java:typeIs('java.lang.ThreadLocal') or pmd-java:typeIs('java.util.Map')
              or pmd-java:typeIs('java.util.List') or pmd-java:typeIs('java.util.Queue')
              or pmd-java:typeIs('java.util.concurrent.atomic.AtomicReference')]])
-  or exists($value[self::MethodCall][@MethodName = 'get'][*[1][pmd-java:typeIs('java.lang.reflect.Field')]])
-  or $field($value) and not($value/@Name = $reassigned)
-  or exists($value[self::MethodCall][pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext(boolean)')
+  or $fixed and exists($value[self::MethodCall][@MethodName = 'get']
+                             [*[1][pmd-java:typeIs('java.lang.reflect.Field')]])
+  or $fixed and $field($value) and not($value/@Name = $reassigned)
+  or $fixed and exists($value[self::MethodCall][pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext(boolean)')
        or pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext()')
        or starts-with(@MethodName, 'get') and (pmd-java:typeIs('org.hibernate.SessionFactory')
          or pmd-java:typeIs('jakarta.persistence.EntityManagerFactory')
          or pmd-java:typeIs('javax.persistence.EntityManagerFactory'))])
-  or (let $calls := $chain($value, $chain)
+  or $fixed and (let $calls := $chain($value, $chain)
       return exists($calls[last()]/*[1][self::VariableAccess][@Name = $params][not(@Name = $reassigned)])
         and (every $c in $calls satisfies $selfReturning($c)))
-  or exists($uses[parent::ArgumentList[matches(../@MethodName, '^(?:add\w*|put\w*|offer\w*|push|register\w*|set)$')]
-                                      [../*[1][$owner(.)]]])
+  or exists($uses/parent::ArgumentList/parent::MethodCall[parent::ExpressionStatement][*[1][$owner(.)]]
+       [@MethodName = 'put' and *[1][pmd-java:typeIs('java.util.Map')]
+        or @MethodName = 'add' and *[1][pmd-java:typeIs('java.util.List') or pmd-java:typeIs('java.util.Deque')]
+        or @MethodName = ('addFirst', 'addLast', 'push') and *[1][pmd-java:typeIs('java.util.Deque')]
+        or @MethodName = 'set' and *[1][pmd-java:typeIs('java.lang.ThreadLocal') or pmd-java:typeIs('java.util.List')
+                                        or pmd-java:typeIs('java.util.concurrent.atomic.AtomicReference')]])
   or exists($uses[parent::ArgumentList/parent::ConstructorCall[$kept(.)]])
-  or (some $u in $uses[ancestor::FinallyClause]
-                      [parent::ArgumentList/parent::MethodCall[*[1][self::ArgumentList or self::ThisExpression]]]
+  or (some $u in $uses[parent::ArgumentList/parent::MethodCall[$direct(.)]
+                                                         [*[1][self::ArgumentList or self::ThisExpression]]]
       satisfies $closes($u/../.., count($u/preceding-sibling::*) + 1))
-  or exists($uses[ancestor::FinallyClause][parent::ArgumentList[count(*) = 1]]/../..[*[1][self::TypeExpression]]
+  or exists($uses[parent::ArgumentList[count(*) = 1]]/../..[$direct(.)][*[1][self::TypeExpression]]
        [matches(@MethodName, '^(?:close|release|dispose)')]
        [pmd-java:matchesSig('_#_(java.io.Closeable)') or pmd-java:matchesSig('_#_(java.lang.AutoCloseable)')])
-  or exists($uses[ancestor::FinallyClause][not(preceding-sibling::*)]
-               /parent::MethodCall[@MethodName = 'observeDuration'])
+  or exists($uses[not(preceding-sibling::*)]/parent::MethodCall[@MethodName = 'observeDuration'][$direct(.)])
      and exists(.[pmd-java:typeIs('io.prometheus.client.Histogram.Timer')
                   or pmd-java:typeIs('io.prometheus.client.Summary.Timer')
                   or pmd-java:typeIs('io.prometheus.metrics.core.datapoints.Timer')])
-  or not($name = $reassigned) and $memory($value, 8, $memory)
-  or exists($value[$closesDelegate(.)]/ArgumentList/VariableAccess[@Name = $twr])
-  or exists($value[self::ConstructorCall]/ArgumentList/VariableAccess[not(@Name = $reassigned)]
-       [@Name = $scope//VariableDeclarator[*[2][self::ConstructorCall]/ArgumentList/VariableAccess/@Name = $streams]
-                 /VariableId/@Name])
+  or $fixed and $memory($value, 8, $memory)
+  or $fixed and exists($value[$closesDelegate(.)]/ArgumentList/VariableAccess[@Name = $twr])
+  or $fixed and (some $inner in (for $v in $value[$closesDelegate(.)]/ArgumentList/VariableAccess
+                                 return $declared($v))[$closesDelegate(.)]
+                 satisfies (every $a in $inner/ArgumentList/*[pmd-java:typeIs('java.lang.AutoCloseable')]
+                            satisfies exists($a[self::VariableAccess][@Name = $streams][not(@Name = $reassigned)]))
+                   and exists($inner/ArgumentList/*[pmd-java:typeIs('java.lang.AutoCloseable')]))
 ]
 ]]></value>
       </property>

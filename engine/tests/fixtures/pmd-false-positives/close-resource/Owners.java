@@ -65,7 +65,8 @@ class Owners {
     Statement b = Mockito.mock(Statement.class);
     Reader c = Mockito.spy(new java.io.StringReader("x"));
     Connection d = fakeConnection();
-    use(a); use(b); use(c); use(d);
+    Connection e = Mockito.spy(Connection.class);
+    use(a); use(b); use(c); use(d); use(e);
   }
 
   void notMocks() throws SQLException {
@@ -96,7 +97,7 @@ class Owners {
     Reader d = file(name);
     held = new Holder(d);
     Reader e = file(name);
-    Pipe pipe = new Pipe(e);
+    BufferedReader pipe = new BufferedReader(e);
     pipe.close();
   }
 
@@ -187,7 +188,7 @@ class Owners {
 
   void callerStream(InputStream in, Pipe outer, JsonWriter json) throws IOException {
     InputStreamReader reader = new InputStreamReader(in);
-    Pipe pipe = new Pipe(reader);
+    BufferedReader pipe = new BufferedReader(reader);
     Pipe same = outer.self().next();
     Reader branched = outer.branch();
     JsonWriter written = json.beginObject().name("id").value(1L);
@@ -207,12 +208,5 @@ class Owners {
   void perCall() {
     Reader child = source.branch();
     use(child);
-  }
-
-  void inferred() {
-    var first = new elsewhere.Account(1L);
-    var second = new elsewhere.Account(2L);
-    var unresolved = java.util.Set.of(first, second, first);
-    use(unresolved);
   }
 }

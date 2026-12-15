@@ -61,13 +61,15 @@ class Leaks {
   SessionFactory buildFactory() { return null; }
 
   Connection mock(Class<?> type) throws SQLException { return DriverManager.getConnection("jdbc:x"); }
+  Connection spy(Class<?> type) throws SQLException { return DriverManager.getConnection("jdbc:y"); }
 
   protected Connection fakeConnection() { return org.mockito.Mockito.mock(Connection.class); }
 
   void notMocks() throws SQLException {
     Connection own = mock(Connection.class);
     Connection overridable = fakeConnection();
-    use(own); use(overridable);
+    Connection spied = spy(Connection.class);
+    use(own); use(overridable); use(spied);
   }
 
   void notBorrowed(int index) throws IOException {
