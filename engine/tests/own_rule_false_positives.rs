@@ -72,3 +72,12 @@ fn a_held_context_without_bean_lookups_is_not_a_service_locator() {
 fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
+
+/// A closeable passed to a constructor or create factory whose object is returned or stored in a field, a connection
+/// from a borrowed factory, a stream handed to a closing sink and a stream built over a byte array are not reported
+/// (#4083); a constructor kept in a local or used inline, a factory that is not a create call, a stream passed to a
+/// plain helper and a stream over a file still are.
+#[test]
+fn inline_resources_handed_off_bound_or_in_memory_are_not_reported() {
+    assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), [52, 52, 53, 54, 54, 65, 71]);
+}
