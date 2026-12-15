@@ -9,6 +9,7 @@ import { writeFiles } from '../../diff/git/test-support/fixture-files.mts';
 import { spawnInvocation } from '../run-fix.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
 import {
+  GOOGLE_JAVA_CONFIG,
   fakeJvmTools,
   fakePythonTools,
   jvmRecipes,
@@ -66,7 +67,7 @@ function run(
 
 function javaRepository() {
   const repository = createRepository({
-    'nitpicker.config.json': '{ "preset": "java" }\n',
+    'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
     'build.gradle': "plugins { id 'java' }\n",
     'quality-policy.json': policy(),
   });
