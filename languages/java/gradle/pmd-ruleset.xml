@@ -33,12 +33,50 @@
     <properties>
       <property name="allowedResourceTypes"
                 value="java.io.ByteArrayOutputStream,java.io.ByteArrayInputStream,java.io.StringWriter,java.io.CharArrayWriter,java.io.StringReader,java.io.CharArrayReader,java.util.stream.Stream,java.util.stream.IntStream,java.util.stream.LongStream,java.util.stream.DoubleStream,java.util.concurrent.ExecutorService,java.util.concurrent.ScheduledExecutorService,java.util.concurrent.ThreadPoolExecutor,java.util.concurrent.ScheduledThreadPoolExecutor,java.util.concurrent.ForkJoinPool"/>
+      <!-- A local is not reported when the method does not own it: a mock (also from a same-class helper), a value
+           looked up in a holder, a supplier, a field or by reflection, a process-wide context, or a fluent call on a
+           parameter of the local's own type; when it is handed to an owner (set, put, add, offer, push, register, or
+           a constructor whose object is returned, stored or itself closeable); when finally passes it to a same-class
+           helper that closes that parameter or to a one-argument Closeable helper of another class, or calls a
+           metric timer's observeDuration(); when a constructor takes it from a field the class closes elsewhere; or
+           when it only wraps an in-memory stream, a resource of the enclosing try, or a caller's stream. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name),
     $scope := ancestor::Block[1],
     $init := parent::VariableDeclarator/*[2],
-    $fields := ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name
+    $value := ($init/self::CastExpression/*[last()], $init)[1],
+    $class := ancestor::ClassBody[1],
+    $method := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1],
+    $fields := $class/FieldDeclaration/VariableDeclarator/VariableId/@Name,
+    $locals := $method//VariableId/@Name,
+    $params := $method/FormalParameters/FormalParameter/VariableId/@Name,
+    $type := string(ancestor::LocalVariableDeclaration[1]/ClassType/@SimpleName),
+    $uses := $scope//VariableAccess[@Name = $name],
+    $twr := ancestor::TryStatement/ResourceList//VariableId/@Name,
+    $mock := function($n) {
+      exists($n[self::MethodCall][@MethodName = ('mock', 'spy')]
+        [*[1][self::ArgumentList] or *[1][pmd-java:typeIs('org.mockito.Mockito')] or ArgumentList/*[1][self::ClassLiteral]])
+    },
+    $memory := function($n, $self) {
+      exists($n[self::ConstructorCall or self::VariableAccess][pmd-java:typeIs('java.io.ByteArrayInputStream')
+        or pmd-java:typeIs('java.io.StringReader') or pmd-java:typeIs('java.io.CharArrayReader')])
+      or (some $first in $n[self::ConstructorCall]/ArgumentList/*[1] satisfies ($self($first, $self)
+            or (some $d in $scope//VariableDeclarator[VariableId/@Name = $first[self::VariableAccess]/@Name]/*[2]
+                satisfies $self($d, $self))))
+    },
+    $kept := function($c) {
+      exists($c[parent::ReturnStatement or parent::VariableDeclarator[parent::FieldDeclaration]])
+      or exists($c/parent::AssignmentExpression/*[1][self::FieldAccess or self::VariableAccess[@Name = $fields]])
+      or exists($c[parent::VariableDeclarator][pmd-java:typeIs('java.lang.AutoCloseable')])
+      or (some $holder in $c/parent::VariableDeclarator/VariableId/@Name satisfies
+            exists($scope//VariableAccess[@Name = $holder][parent::ReturnStatement or parent::ArgumentList]))
+    },
+    $closes := function($call, $at) {
+      some $m in $class/MethodDeclaration[@Name = $call/@MethodName] satisfies
+        (some $p in $m/FormalParameters/FormalParameter[$at]/VariableId/@Name satisfies
+          exists($m/Block//MethodCall[@MethodName = 'close'][*[1][self::VariableAccess[@Name = $p]]]))
+    }
 return .[
   $init[self::ConstructorCall][pmd-java:typeIsExactly('java.util.Formatter')]
     [empty(ArgumentList/*) or ArgumentList/*[1][pmd-java:typeIs('java.lang.StringBuilder')
@@ -54,6 +92,45 @@ return .[
   or exists($scope//AssignmentExpression[*[2][self::VariableAccess[@Name = $name]]]
        [*[1][self::FieldAccess[*[1][self::ThisExpression]]]
         or *[1][self::VariableAccess[@Name = $fields]]])
+  or $mock($value)
+  or (some $m in $class/MethodDeclaration[@Name = $value[self::MethodCall][*[1][self::ArgumentList]]/@MethodName]
+      satisfies exists($m//ReturnStatement/*[1][$mock(.)
+        or self::VariableAccess[@Name = $m//VariableDeclarator[$mock(*[2])]/VariableId/@Name]]))
+  or exists($value[self::MethodCall][@MethodName = ('get', 'remove', 'poll', 'peek', 'take')]
+       [*[1][pmd-java:typeIs('java.lang.ThreadLocal') or pmd-java:typeIs('java.util.Map')
+             or pmd-java:typeIs('java.util.Collection') or pmd-java:typeIs('java.util.function.Supplier')
+             or pmd-java:typeIs('java.util.concurrent.atomic.AtomicReference')
+             or pmd-java:typeIs('java.lang.reflect.Field')]])
+  or exists($value[self::FieldAccess or self::VariableAccess[@Name = $fields][not(@Name = $locals)]])
+  or exists($value[self::MethodCall][pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext(boolean)')
+       or pmd-java:matchesSig('org.apache.logging.log4j.LogManager#getContext()')
+       or starts-with(@MethodName, 'get') and (pmd-java:typeIs('org.hibernate.SessionFactory')
+         or pmd-java:typeIs('jakarta.persistence.EntityManagerFactory')
+         or pmd-java:typeIs('javax.persistence.EntityManagerFactory'))])
+  or exists($value[self::MethodCall]/descendant-or-self::MethodCall[*[1][not(self::MethodCall)]][1]/*[1]
+       [self::VariableAccess][@Name = $method/FormalParameters/FormalParameter[ClassType/@SimpleName = $type]
+                                        /VariableId/@Name])
+  or exists($uses[parent::ArgumentList[matches(../@MethodName, '^(?:add\w*|put\w*|offer\w*|push|register\w*|set)$')]])
+  or exists($uses[parent::ArgumentList/parent::ConstructorCall[$kept(.)]])
+  or (some $u in $uses[ancestor::FinallyClause]
+                      [parent::ArgumentList/parent::MethodCall[*[1][self::ArgumentList or self::ThisExpression]]]
+      satisfies $closes($u/../.., count($u/preceding-sibling::*) + 1))
+  or exists($uses[ancestor::FinallyClause][parent::ArgumentList[count(*) = 1]]/../..[*[1][self::TypeExpression]]
+       [pmd-java:matchesSig('_#_(java.io.Closeable)') or pmd-java:matchesSig('_#_(java.lang.AutoCloseable)')])
+  or exists($uses[ancestor::FinallyClause][not(preceding-sibling::*)]/parent::MethodCall[@MethodName = 'observeDuration'])
+     and exists(.[pmd-java:typeIs('io.prometheus.client.Histogram.Timer')
+                  or pmd-java:typeIs('io.prometheus.client.Summary.Timer')
+                  or pmd-java:typeIs('io.prometheus.metrics.core.datapoints.Timer')])
+  or exists($method[self::ConstructorDeclaration])
+     and (some $f in $value[self::MethodCall]/*[1][self::FieldAccess[*[1][self::ThisExpression]]
+                                                  or self::VariableAccess[@Name = $fields][not(@Name = $locals)]]/@Name
+          satisfies exists($class//MethodCall[@MethodName = 'close']
+                            [*[1][(self::FieldAccess or self::VariableAccess) and @Name = $f]]))
+  or $memory($value, $memory)
+  or exists($init//VariableAccess[parent::ArgumentList][@Name = $twr])
+  or exists($value[self::ConstructorCall]/ArgumentList/VariableAccess
+       [@Name = $scope//VariableDeclarator[*[2][self::ConstructorCall]/ArgumentList/VariableAccess/@Name = $params]
+                 /VariableId/@Name])
 ]
 ]]></value>
       </property>

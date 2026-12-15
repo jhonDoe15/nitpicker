@@ -139,3 +139,16 @@ fn constructor_calls_skip_gradle_managed_getters() {
 fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
 }
+
+/// A local that the method borrows (a mock, a holder or reflective lookup, a field, a process-wide getter, a fluent
+/// call on a parameter of its own type), hands to an owner (`set`, `put`, `add`, a kept constructor argument), closes
+/// through a same-class helper, a one-argument `Closeable` helper or a timer's `observeDuration()` in `finally`, or
+/// that only wraps memory, a resource of the enclosing try or a caller's stream is not reported (#4054). A connection
+/// opened and used, a resource passed to a plain call or a discarded constructor, one a helper keeps without closing,
+/// a wrapper closed outside `finally`, a timer observed outside `finally`, a statement opened on the try's resource,
+/// a child derived per call from a field, and a wrapper over a file still are.
+#[test]
+fn close_resource_skips_borrowed_handed_off_and_closed_elsewhere() {
+    let expected = [100, 110, 112, 130, 160, 177, 181, 190, 206, 72, 86].map(|line| format!("Owners.java:{line}"));
+    assert_eq!(lines("close-resource", "CloseResource"), expected);
+}
