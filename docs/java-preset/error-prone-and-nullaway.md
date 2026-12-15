@@ -53,13 +53,19 @@ Part of the [Java preset guide](../java-preset.md).
 - **A check that crashes.** When a check throws, Error Prone reports an unhandled exception with
   the `BugPattern: <Check>` it came from; the runner then turns that check off with
   `-Xep:<Check>:OFF` and compiles the source set again, for as many checks as crash, so the other
-  checks' findings are kept. Each crashed check is one more report entry,
-  `{crash, cause, file, line, ...}`, and one `errorprone/check-crashed` tool error that names the
-  check, the file and line it crashed on and the exception, and says that it is an Error Prone bug.
+  checks' findings are kept. It then compiles the source set once more with only the crashed
+  checks on and the files they crashed on in `-XepExcludedPaths`, so a crashed check still checks
+  every other file; a file it crashes on in that compile is excluded too. Each file a check
+  crashed on is one more report entry, `{crash, cause, file, line, ...}`, and each crashed check
+  one `errorprone/check-crashed` tool error that names the check, the files and lines it crashed
+  on (and so did not check) and the exception, and says that it is an Error Prone bug.
   A crash nitpicker knows as an Error Prone bug is a descriptive notice instead, so it does not
   change the exit code of a clean project: `UnnecessarilyFullyQualified` throwing a
   `ClassCastException` (`JCIdent` cannot be cast to `MemberSelectTree`), seen on classes with fully
-  qualified Lombok annotations. Any other crash of that check stays a tool error.
+  qualified Lombok annotations, and `IdentifierName` throwing a `SourcePositionException` while it
+  builds the rename of a private enum whose name is not UpperCamelCase and that has a constant.
+  For the latter nitpicker reports the `IdentifierName` finding itself, on the nearest enum
+  declaration above the line of the crash. Any other crash of those checks stays a tool error.
   The two checks seen crashing on real projects, `ForEachIterable` and `FieldCanBeStatic`, are
   off (see below); a project that turns one back on gets this tool error where it crashes.
 - **Which JDK.** Error Prone needs JDK 21 or newer. On Gradle the runner uses the JVM that runs

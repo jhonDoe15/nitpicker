@@ -236,8 +236,9 @@ describe('readErrorProneFindings', () => {
     ]);
     expect(fieldOf(findings[1], 'message')).toBe(
       "Error Prone's ForEachIterable check crashed on src/main/java/demo/QueryVisitor.java:59 " +
-        '(java.lang.AssertionError: isSameType UNKNOWN), so it was turned off for this run and the ' +
-        'findings of the other checks are kept. The crash is an Error Prone bug, not a problem in this code.',
+        '(java.lang.AssertionError: isSameType UNKNOWN), so it did not check that file; its findings in the ' +
+        'other files and the findings of the other checks are kept. The crash is an Error Prone bug, not a ' +
+        'problem in this code.',
     );
   });
 
@@ -264,22 +265,22 @@ describe('readErrorProneFindings', () => {
         identity: 'check-crashed:UnnecessarilyFullyQualified',
         message:
           "Error Prone's UnnecessarilyFullyQualified check crashed on src/main/java/demo/Registration.java:17 " +
-          `(${cause}), a known Error Prone bug, so it was turned off for this run and only its findings are ` +
-          'missing. The crash is not a problem in this code.',
+          `(${cause}), a known Error Prone bug, so it did not check that file and only its findings there ` +
+          'are missing. The crash is not a problem in this code.',
         classification: 'descriptive',
       },
     ]);
   });
 
-  it('keeps an unknown crash of the same check a tool error', () => {
-    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
-      {
+  it('keeps an unknown crash of the same check a tool error, one note naming every file it crashed on', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) =>
+      ['A', 'B'].map((name) => ({
         crash: 'UnnecessarilyFullyQualified',
-        file: path.join(root, 'src/main/java/demo/A.java'),
+        file: path.join(root, `src/main/java/demo/${name}.java`),
         line: 3,
-        cause: 'java.lang.NullPointerException',
-      },
-    ]);
+        cause: '',
+      })),
+    );
 
     const findings = readErrorProneFindings({
       reportRoot,
@@ -290,6 +291,107 @@ describe('readErrorProneFindings', () => {
     expect(findings.map(({ identity, classification }) => [identity, classification])).toEqual([
       ['check-crashed:UnnecessarilyFullyQualified', 'tool-error'],
     ]);
+    expect(fieldOf(findings[0], 'message')).toBe(
+      "Error Prone's UnnecessarilyFullyQualified check crashed on src/main/java/demo/A.java:3, " +
+        'src/main/java/demo/B.java:3, so it did not check those files; its findings in the other files and ' +
+        'the findings of the other checks are kept. The crash is an Error Prone bug, not a problem in this code.',
+    );
+  });
+
+  it('reports the private enum IdentifierName crashed on as its finding, and the crash as a notice', () => {
+    const cause =
+      'com.google.errorprone.SourcePositionException: invalid source position: [65, -1)';
+    const source = [
+      'public class Migration {',
+      '',
+      '    private enum PARENT_KIND {',
+      '        FIRST,',
+      '        SECOND,',
+      '        THIRD;',
+      '    }',
+      '}',
+      '',
+    ].join('\n');
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => {
+      const file = path.join(root, 'src/main/java/demo/Migration.java');
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, source);
+      return [{ crash: 'IdentifierName', file, line: 4, cause }];
+    });
+
+    const findings = readErrorProneFindings({
+      reportRoot,
+      roots: [projectRoot],
+      lintedRoots: ['src/main/java'],
+    });
+
+    expect(
+      findings.map((finding) => [
+        finding['rule'],
+        finding['path'],
+        fieldOf(finding['location'], 'line'),
+        finding['classification'],
+      ]),
+    ).toEqual([
+      ['IdentifierName', 'src/main/java/demo/Migration.java', 3, 'enforceable'],
+      ['check-crashed', '.', undefined, 'descriptive'],
+    ]);
+    expect(fieldOf(findings[1], 'message')).toBe(
+      "Error Prone's IdentifierName check crashed on src/main/java/demo/Migration.java:4 " +
+        `(${cause}), a known Error Prone bug, so it did not check that file and only its findings there are ` +
+        "missing. nitpicker reports the enum's name itself. The crash is not a problem in this code.",
+    );
+  });
+
+  it('leaves the known IdentifierName crash a notice alone when no enum is above the line', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      {
+        crash: 'IdentifierName',
+        file: path.join(root, 'src/main/java/demo/Gone.java'),
+        line: 4,
+        cause: 'com.google.errorprone.SourcePositionException: invalid source position: [65, -1)',
+      },
+    ]);
+
+    const findings = readErrorProneFindings({
+      reportRoot,
+      roots: [projectRoot],
+      lintedRoots: ['src/main/java'],
+    });
+
+    expect(findings.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['check-crashed', 'descriptive'],
+    ]);
+  });
+
+  it('keeps any other IdentifierName crash a tool error and reports no finding for it', () => {
+    const { projectRoot, reportRoot } = reportRootWith((root: string) => [
+      {
+        crash: 'IdentifierName',
+        file: path.join(root, 'src/main/java/demo/A.java'),
+        line: 2,
+        cause: 'java.lang.NullPointerException',
+      },
+    ]);
+
+    const findings = readErrorProneFindings({
+      reportRoot,
+      roots: [projectRoot],
+      lintedRoots: ['src/main/java'],
+    });
+
+    expect(findings.map(({ rule, classification }) => [rule, classification])).toEqual([
+      ['check-crashed', 'tool-error'],
+    ]);
+  });
+
+  it('leaves a report that is not an array to the ingest, which rejects it', () => {
+    const { projectRoot, reportRoot } = reportRootWith();
+    writeFileSync(path.join(reportRoot, 'errorprone.json'), '{"diagnostics":[]}');
+
+    expect(() =>
+      readErrorProneFindings({ reportRoot, roots: [projectRoot], lintedRoots: ['src/main/java'] }),
+    ).toThrow('Error Prone report must be a JSON array of diagnostics');
   });
 
   it('drops a stream that Flux.using closes and keeps one that nothing closes', () => {

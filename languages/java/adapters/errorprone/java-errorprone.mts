@@ -15,7 +15,11 @@ import { errorProneChecks } from './checks/checks-docs.mts';
 import type { ErrorProneChecks } from './checks/checks-shape.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
-import { withEngineDiagnostics } from '../../builds/errorprone/engine-diagnostics.mts';
+import {
+  nextColumn,
+  positionIn,
+  withEngineDiagnostics,
+} from '../../builds/errorprone/engine-diagnostics.mts';
 
 type ReportContext = Readonly<Record<string, unknown>> & { readonly reportRoot: string };
 type Placement = {
@@ -50,8 +54,8 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
     JSON.parse(readFileSync(reportPath, 'utf8')),
     context.reportRoot,
   );
-  const { diagnostics, crashes } = splitCrashes(report);
-  const readSource: unknown = sourceReader(context.reportRoot);
+  const readSource = sourceReader(context.reportRoot);
+  const { diagnostics, crashes, enumsReported } = splitCrashes(report, readSource);
   const checks = errorProneChecks();
   const exempted = withoutExemptCode(diagnostics, readSource, checks);
   const reportRoots = projectReportRoots(context.reportRoot, context['modules']);
@@ -71,7 +75,7 @@ export function readErrorProneFindings(context: ReportContext): Finding[] {
       (file) => inRoots(file, testRoots),
     ).map((finding) => withExceptionRoute(finding, testRoots, checks)),
     ...(placement.outside.size === 0 ? [] : [unmappedError(placement.outside, roots)]),
-    ...crashes.map((crash) => crashError(crash, roots)),
+    ...crashNotes(crashes, roots, enumsReported),
   ];
 }
 
@@ -79,45 +83,108 @@ function isCrash(diagnostic: unknown): boolean {
   return typeof fieldOf(diagnostic, 'crash') === 'string';
 }
 
-function splitCrashes(diagnostics: unknown): { diagnostics: unknown; crashes: unknown[] } {
+/** The diagnostics, with the findings recovered from known crashes, apart from the crashes themselves. */
+function splitCrashes(
+  diagnostics: unknown,
+  readSource: (file: unknown) => string,
+): { diagnostics: unknown; crashes: unknown[]; enumsReported: boolean } {
   if (!Array.isArray(diagnostics)) {
-    return { diagnostics, crashes: [] };
+    return { diagnostics, crashes: [], enumsReported: false };
   }
   const all = listOf(diagnostics);
+  const crashes = all.filter((diagnostic) => isCrash(diagnostic));
+  const recovered = crashes.flatMap((crash) => crashedEnumName(crash, readSource));
   return {
-    diagnostics: all.filter((diagnostic) => !isCrash(diagnostic)),
-    crashes: all.filter((diagnostic) => isCrash(diagnostic)),
+    diagnostics: [...all.filter((diagnostic) => !isCrash(diagnostic)), ...recovered],
+    crashes,
+    enumsReported: recovered.length > 0,
   };
 }
 
+const IDENTIFIER_NAME = 'IdentifierName';
 const KNOWN_CRASHES = new Map([
   [
     'UnnecessarilyFullyQualified',
     /JCIdent cannot be cast to (?:class )?com\.sun\.source\.tree\.MemberSelectTree/u,
   ],
+  // Building the rename of a private enum whose name is not UpperCamelCase: the type javac writes for each
+  // constant has no end position.
+  [IDENTIFIER_NAME, /SourcePositionException: invalid source position/u],
 ]);
+const ENUM_DECLARATION = /\benum\s+[\p{L}_$][\p{L}\p{N}_$]*/u;
 
 function isKnownCrash(check: string, cause: unknown): boolean {
   return typeof cause === 'string' && KNOWN_CRASHES.get(check)?.test(cause) === true;
 }
 
-function crashError(crash: unknown, roots: readonly string[]): Finding {
-  const file = textOf(fieldOf(crash, 'file'));
-  const [relative = file] = projectRelative(file, roots);
-  const cause = fieldOf(crash, 'cause');
-  const why = typeof cause === 'string' && cause !== '' ? ` (${cause})` : '';
+/**
+ * The IdentifierName finding Error Prone crashed on, as a diagnostic: the known crash comes from a constant of a
+ * private enum whose name is not UpperCamelCase, so the nearest enum declaration above it is the one it names.
+ */
+function crashedEnumName(crash: unknown, readSource: (file: unknown) => string): Finding[] {
   const check = textOf(fieldOf(crash, 'crash'));
-  const line = textOf(fieldOf(crash, 'line'));
-  const known = isKnownCrash(check, cause);
+  if (check !== IDENTIFIER_NAME || !isKnownCrash(check, fieldOf(crash, 'cause'))) {
+    return [];
+  }
+  const file = textOf(fieldOf(crash, 'file'));
+  const text = readSource(file);
+  const lines = text.split('\n').slice(0, Number(fieldOf(crash, 'line')));
+  const index = lines.findLastIndex((line) => ENUM_DECLARATION.test(line));
+  if (index === -1) {
+    return [];
+  }
+  const before = textOf(lines[index]).slice(0, textOf(lines[index]).search(ENUM_DECLARATION));
+  const column = before.split('').reduce(nextColumn, 1);
+  return [
+    {
+      file,
+      line: index + 1,
+      endLine: index + 1,
+      column,
+      position: positionIn(text, index + 1, column),
+      kind: 'WARNING',
+      message: `[${IDENTIFIER_NAME}] Classes should be named in UpperCamelCase`,
+      classAnnotations: [],
+    },
+  ];
+}
+
+/** One note per crashed check, naming the files it crashed on and so did not check. */
+function crashNotes(
+  crashes: readonly unknown[],
+  roots: readonly string[],
+  enumsReported: boolean,
+): Finding[] {
+  const byCheck = Map.groupBy(crashes, (crash) => textOf(fieldOf(crash, 'crash')));
+  return [...byCheck].map(([check, crashed]) => crashError(check, crashed, roots, enumsReported));
+}
+
+function crashError(
+  check: string,
+  crashed: readonly unknown[],
+  roots: readonly string[],
+  enumsReported: boolean,
+): Finding {
+  const places = crashed.map((crash) => {
+    const file = textOf(fieldOf(crash, 'file'));
+    const [relative = file] = projectRelative(file, roots);
+    return `${relative}:${textOf(fieldOf(crash, 'line'))}`;
+  });
+  const cause = fieldOf(crashed[0], 'cause');
+  const why = typeof cause === 'string' && cause !== '' ? ` (${cause})` : '';
+  const known = crashed.every((crash) => isKnownCrash(check, fieldOf(crash, 'cause')));
+  const files = places.length === 1 ? 'that file' : 'those files';
+  const reported =
+    enumsReported && check === IDENTIFIER_NAME ? " nitpicker reports the enum's name itself." : '';
   const consequence = known
-    ? ', a known Error Prone bug, so it was turned off for this run and only its findings are missing. ' +
-      'The crash is not a problem in this code.'
-    : ', so it was turned off for this run and the findings of the other checks are kept. ' +
-      'The crash is an Error Prone bug, not a problem in this code.';
+    ? `, a known Error Prone bug, so it did not check ${files} and only its findings there are missing.` +
+      `${reported} The crash is not a problem in this code.`
+    : `, so it did not check ${files}; its findings in the other files and the findings of the other ` +
+      'checks are kept. The crash is an Error Prone bug, not a problem in this code.';
   return {
     ...toolError(
       'check-crashed',
-      `Error Prone's ${check} check crashed on ${relative}:${line}${why}${consequence}`,
+      `Error Prone's ${check} check crashed on ${places.join(', ')}${why}${consequence}`,
     ),
     identity: `check-crashed:${check}`,
     ...(known ? { classification: 'descriptive' } : {}),
