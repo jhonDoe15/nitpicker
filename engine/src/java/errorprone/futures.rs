@@ -1,5 +1,7 @@
 //! FutureReturnValueIgnored: a future is dropped, nested in another future, or handed on as a plain `Object`.
+//! Departs from Error Prone (#4063): see `future_outcomes` for the dropped futures that cannot hide a failure.
 use super::Context;
+use super::future_outcomes::handles_own_outcome;
 use super::ignored_fix::report_dropped;
 use super::hierarchy::super_methods;
 use super::returns::referenced;
@@ -154,7 +156,8 @@ fn call(context: &Context, node: Node) {
     let allowed = || mocking(context, node) || exception_testing(context, node);
     if matched {
         if let Some(place) = dropped(node) {
-            if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() {
+            let unseen = !handles_own_outcome(context, node);
+            if (place.id() == node.id() || function_returns_void(context, place) == Some(true)) && !allowed() && unseen {
                 report_dropped(context, NAME, node, at, SUMMARY, Vec::new());
                 return;
             }
