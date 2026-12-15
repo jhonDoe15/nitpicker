@@ -3,14 +3,16 @@
 //! documentation; everything not on it keeps FindSecBugs' verdict.
 //!
 //! Allowed through:
-//! - characters: any literal that is no metacharacter; `\t \n \r \f`; `\xhh`; `\uhhhh`; a backslash before ASCII
-//!   punctuation (`\.`, `\\`, `\/`, ..).
+//! - characters: an ASCII literal that is no metacharacter; `\t \n \r \f`; `\xhh` and `\uhhhh` up to `7F`; a
+//!   backslash before ASCII punctuation (`\.`, `\\`, `\/`, ..). Above ASCII the two part ways: Java matches code
+//!   points and the check, without the `u` flag, UTF-16 units, so a quantifier after an astral character or a
+//!   surrogate escape covers half of it in JavaScript; case and class semantics past ASCII are not shown to agree.
 //! - classes: `[..]` and `[^..]` of those characters, ranges, and `\d \D \w \W`, ASCII in both without flags.
 //! - boundaries: `^` and `$`.
 //! - quantifiers: `* + ?`, `{n}`, `{n,}` and `{n,m}`, greedy or lazy (a `?` after).
 //! - groups: `( )`, `(?: )`, `(?= )`, `(?! )`, `(?<= )`, `(?<! )` and `(?<name> )`; alternation `|`.
 //!
-//! Not allowed, as the two engines read them differently: octal `\0n`, `\x{h..h}`, `\a \e \cX \N{..}`, back
+//! Not allowed, as the two engines read them differently: any character above ASCII, written or escaped; octal `\0n`, `\x{h..h}`, `\a \e \cX \N{..}`, back
 //! references; `\s \S` (Java's set is ASCII, JavaScript's adds Unicode spaces) and `\b` (a backspace in a JavaScript
 //! class); `\p{..} \h \H \v \V \R \X`; a leading `]` in a class, a nested class, `&&`; `\b \B \A \z \Z \G`;
 //! possessive quantifiers and a `{` or `}` that is no quantifier; inline flags (`(?i)`, `(?x)` and so comments mode,
@@ -33,7 +35,7 @@ pub fn read_alike(text: &str) -> bool {
                 in_class = false;
                 (Some(1), false)
             }
-            _ if in_class => (Some(1), false),
+            literal if in_class => (literal.is_ascii().then_some(1), false),
             '[' => {
                 in_class = true;
                 let first = at + 1 + usize::from(chars.get(at + 1) == Some(&'^'));
@@ -43,7 +45,7 @@ pub fn read_alike(text: &str) -> bool {
             '{' => (braces(&chars, at), true),
             '}' => (None, false),
             '*' | '+' | '?' => (Some(1), true),
-            _ => (Some(1), false),
+            literal => (literal.is_ascii().then_some(1), false),
         };
         let Some(step) = step else { return false };
         at += step;
@@ -60,11 +62,14 @@ pub fn read_alike(text: &str) -> bool {
 /// The length of an allowed escape at `at`.
 fn escape(chars: &[char], at: usize) -> Option<usize> {
     let next = *chars.get(at + 1)?;
-    let hex = |count: usize| (at + 2..at + 2 + count).all(|index| chars.get(index).is_some_and(char::is_ascii_hexdigit));
+    let ascii = |count: usize| {
+        let digits: String = chars.get(at + 2..at + 2 + count)?.iter().collect();
+        u32::from_str_radix(&digits, 16).ok().filter(|code| *code <= 0x7F && digits.chars().all(|digit| digit.is_ascii_hexdigit())).map(|_| count + 2)
+    };
     match next {
         _ if next.is_ascii_punctuation() || CHARACTER_ESCAPES.contains(next) || CLASS_ESCAPES.contains(next) => Some(2),
-        'x' if hex(2) => Some(4),
-        'u' if hex(4) => Some(6),
+        'x' => ascii(2),
+        'u' => ascii(4),
         _ => None,
     }
 }
@@ -117,7 +122,9 @@ mod tests {
         let different = [
             r"(\p{Alpha}+)+", "([a-z[0-9]]+)+", "([a-z&&[^q]]+)+", "(?i)([a-z]+[A-Z]+)+", "(?>[a-z]+)+",
             r"^([a-z]+\0056?)+$", r"^([a-z]+\x{2E}?)+$", "^([]a-z]+)+$", "[^]a]", r"\s+", r"\bx", r"(a)\1", r"\Qa\E",
-            r"\xg1", r"\u12", "a++", "a{2}+", "a+?+", "a{,2}", "a{2", "a}", "(?<1>x)", "(?<ab", "(?", r"a\", "[a-z",
+            r"\xg1", r"\u12", r"\x+1", r"\x80", r"\u00e9", r"\uD83C\uDF35", "é", "[é]", "🌵?",
+            r"^([a-z]+\uD83C\uDF35?)*[a-z]+$", "a++", "a{2}+", "a+?+", "a{,2}", "a{2", "a}", "(?<1>x)", "(?<ab", "(?",
+            r"a\", "[a-z",
         ];
         for text in different {
             assert!(!read_alike(text), "{text}");
