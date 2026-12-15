@@ -138,6 +138,24 @@ class Owners {
     }
   }
 
+  /** A harmless annotation on the class, and clears of other thread-locals before the clear: not reported. */
+  @SuppressWarnings("unused")
+  static class Heron {
+    private final ThreadLocal<Duration> plume = new ThreadLocal<>();
+    private final ThreadLocal<Duration> wingspan = new ThreadLocal<>();
+
+    void glide(Duration time, Runnable flight) {
+      try {
+        plume.set(time);
+        wingspan.set(time);
+        flight.run();
+      } finally {
+        plume.remove();
+        wingspan.set(null);
+      }
+    }
+  }
+
   /** The holder class is not private, so another class may count on more instances. */
   static final class Sextant {
     private final ThreadLocal<Duration> tilt = new ThreadLocal<>(); // reported
@@ -338,5 +356,56 @@ class Owners {
     private final ThreadLocal<Duration> gust = new ThreadLocal<>(); // reported
 
     private Breeze() {}
+  }
+
+  /** A generated getter on the field, or on its class, hands the value out. */
+  static class Greenhouse {
+    @lombok.Getter private final ThreadLocal<Duration> sprout = new ThreadLocal<>(); // reported
+
+    void water(Duration time, Runnable drip) {
+      try {
+        sprout.set(time);
+        drip.run();
+      } finally {
+        sprout.remove();
+      }
+    }
+  }
+
+  @lombok.Data
+  static class Gazebo {
+    private final ThreadLocal<Duration> vine = new ThreadLocal<>(); // reported
+
+    void climb(Duration time, Runnable twist) {
+      try {
+        vine.set(time);
+        twist.run();
+      } finally {
+        vine.remove();
+      }
+    }
+  }
+
+  /** One instance, but an annotated field may let a framework copy it. */
+  static final class Easel {
+    static final Easel SOLE = new Easel();
+    @Dated private final Duration awning = Duration.ZERO;
+    private final ThreadLocal<Duration> mural = new ThreadLocal<>(); // reported
+
+    private Easel() {}
+  }
+
+  /** A call before the clear in the finally may throw and skip it. */
+  static class Garland {
+    private final ThreadLocal<Duration> bloom = new ThreadLocal<>(); // reported
+
+    void hang(Duration time, AutoCloseable out) throws Exception {
+      try {
+        bloom.set(time);
+      } finally {
+        out.close();
+        bloom.remove();
+      }
+    }
   }
 }

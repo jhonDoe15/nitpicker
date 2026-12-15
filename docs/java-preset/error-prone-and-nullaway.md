@@ -877,9 +877,11 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
   thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
   `remove` anywhere in its top-level class, whose every `set` sits in a `try` of the same method whose `finally`
-  calls `remove()` or `set(null)` on it as a top-level statement with no `return`, `throw`, `break`, `continue` or
-  `yield` before it. It is also spared when the class owns its only instances: an enum, or a class with only private
-  constructors, no annotation on the class or a constructor, not `Serializable` or `Cloneable`, and no subclass,
+  calls `remove()` or `set(null)` on it, preceded in that block only by such clears of other `ThreadLocal`s; the
+  field carries no annotation, and its class and the classes around it none beyond `@SuppressWarnings`,
+  `@Deprecated` and `@FunctionalInterface` (another one, such as Lombok's `@Getter`, may hand the field out). It is
+  also spared when the class owns its only instances: an enum, or a class with only private constructors, no
+  annotation on the class, a constructor or a field, not `Serializable` or `Cloneable`, and no subclass,
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).

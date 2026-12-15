@@ -75,8 +75,8 @@ fn fast_thread_local_remove_all_clears_every_fast_thread_local() {
 /// only called with a value (`Rake`), restored through with a saved value (`Plot`), one that wraps its argument so
 /// `null` still leaves a value (`Hose`), one that gives `null` on a test other than a null check (`Pail`), an
 /// overloaded setter (`Shed`), an instance setter a subclass may override (`Trowel`), null calls only in a lambda or
-/// an anonymous class, which may run on another thread (`Sprinkler`), and a list that request code fills and nothing
-/// clears (`Almanac`) are.
+/// an anonymous class, which may run on another thread (`Sprinkler`), and a list and a map that request code fills
+/// and nothing clears (`Almanac`, `Orchard`) are.
 #[test]
 fn a_setter_called_with_null_anywhere_clears_the_field() {
     assert_eq!(
@@ -84,6 +84,7 @@ fn a_setter_called_with_null_anywhere_clears_the_field() {
         expected(&[
             ("shop/scope/Almanac.java", 8, 52),
             ("shop/scope/Hose.java", 5, 46),
+            ("shop/scope/Orchard.java", 8, 60),
             ("shop/scope/Pail.java", 5, 46),
             ("shop/scope/Plot.java", 5, 46),
             ("shop/scope/Rake.java", 5, 44),
