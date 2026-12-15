@@ -1,6 +1,8 @@
 //! The equals patterns: EQ_DOESNT_OVERRIDE_EQUALS (a class adds fields but keeps the `equals(Object)` of its
 //! superclass) and EQ_COMPARETO_USE_OBJECT_EQUALS (a class defines `compareTo` and no `equals(Object)` at all).
+//! Outside `--spotbugs-exact`, an inherited `equals` that `identity.rs` finds identity by design is not reported.
 use super::super::{Context, names, place};
+use super::identity;
 use super::super::classes::{Shape, lines};
 use crate::java::helpers::has_modifier;
 use crate::java::types::index::TypeIndex;
@@ -36,7 +38,9 @@ enum Above<'i> {
     Unknown,
     /// The class declares it, or javac writes a bridge for it into the class.
     Own,
-    Declared(&'i ClassInfo, &'i Method),
+    /// The class the message names (a public subclass stands in for a hidden one that declares it, as javac's
+    /// bridge does), the method, and the class whose source declares it.
+    Declared(&'i ClassInfo, &'i Method, &'i ClassInfo),
 }
 
 fn above<'i>(index: &'i TypeIndex, own: &str) -> Above<'i> {
@@ -63,8 +67,8 @@ fn walk<'i>(index: &'i TypeIndex, own: &str, view: bool) -> Above<'i> {
             let open = method.detail.access & 5 != 0 && hidden;
             return match (open, below.name == start.name) {
                 (true, true) => Above::Own,
-                (true, false) => Above::Declared(below, method),
-                _ => Above::Declared(info, method),
+                (true, false) => Above::Declared(below, method, info),
+                _ => Above::Declared(info, method, info),
             };
         }
         below = info;
@@ -101,8 +105,11 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
     if declares_equals(context, shape) || methods(context, shape, "equals").iter().any(typed) {
         return;
     }
-    let Above::Declared(info, method) = above_seen(context.resolver.index, &shape.own) else { return };
+    let Above::Declared(info, method, declaring) = above_seen(context.resolver.index, &shape.own) else { return };
     if info.flags & flag::ABSTRACT != 0 || method.is_abstract || method.detail.access & 0x10 != 0 {
+        return;
+    }
+    if super::super::hardened() && identity::by_design(context, &shape.own, declaring) {
         return;
     }
     let owner = names::binary(context, &info.name);
