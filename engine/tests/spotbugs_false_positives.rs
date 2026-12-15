@@ -334,11 +334,12 @@ fn exposure_patterns_report_only_values_the_caller_could_copy() {
 
 const BASE_RECORD: &str = "package e;
 
+import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 
 @MappedSuperclass
 public class BaseRecord {
-  Long id;
+  @Id Long id;
 
   public Object key() { return id; }
 
@@ -359,6 +360,133 @@ import jakarta.persistence.Entity;
 @Entity
 public class Invoice extends BaseRecord {
   public String number;
+}
+";
+
+const ADDRESS: &str = "package e;
+
+@jakarta.persistence.Embeddable
+public class Address extends BaseRecord {
+  public String street;
+}
+";
+
+const AUDITED: &str = "package e;
+
+@jakarta.persistence.MappedSuperclass
+public class Audited extends BaseRecord {
+  public String by;
+}
+";
+
+const LEGACY_BASE: &str = "package e;
+
+@javax.persistence.MappedSuperclass
+public class LegacyBase {
+  @javax.persistence.Id
+  public Long id;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof LegacyBase && id != null && id.equals(((LegacyBase) o).id);
+  }
+
+  @Override public int hashCode() { return id == null ? 0 : id.hashCode(); }
+}
+";
+
+const LEGACY_INVOICE: &str = "package e;
+
+@javax.persistence.Entity
+public class LegacyInvoice extends LegacyBase {
+  public String number;
+}
+";
+
+const HIDDEN: &str = "package e;
+
+import jakarta.persistence.Id;
+import jakarta.persistence.MappedSuperclass;
+
+@MappedSuperclass
+class Hidden {
+  @Id Long id;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof Hidden && id != null && id.equals(((Hidden) o).id);
+  }
+
+  @Override public int hashCode() { return id == null ? 0 : id.hashCode(); }
+}
+";
+
+const EXPOSED_BASE: &str = "package e;
+
+public class Exposed extends Hidden {}
+";
+
+const ORDER: &str = "package e;
+
+@jakarta.persistence.Entity
+public class Order extends Exposed {
+  public String note;
+}
+";
+
+const STAND_IN: &str = "package e;
+
+public class StandIn extends BaseRecord {
+  public String kind;
+}
+";
+
+const NAMED: &str = "package e;
+
+@jakarta.persistence.MappedSuperclass
+public class Named {
+  public String name;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof Named && name.equals(((Named) o).name);
+  }
+
+  @Override public int hashCode() { return name.hashCode(); }
+}
+";
+
+const PRODUCT: &str = "package e;
+
+@jakarta.persistence.Entity
+public class Product extends Named {
+  @jakarta.persistence.Id
+  public Long id;
+}
+";
+
+const VALUE: &str = "package e;
+
+public class Value {
+  @jakarta.persistence.Id
+  public Long id;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof Value && id != null && id.equals(((Value) o).id);
+  }
+
+  @Override public int hashCode() { return id == null ? 0 : id.hashCode(); }
+}
+";
+
+const MID: &str = "package e;
+
+@jakarta.persistence.MappedSuperclass
+public class Mid extends Value {}
+";
+
+const ITEM: &str = "package e;
+
+@jakarta.persistence.Entity
+public class Item extends Mid {
+  public String label;
 }
 ";
 
@@ -387,13 +515,6 @@ public class OverrideRule extends Rule {
 }
 ";
 
-const STAND_IN: &str = "package e;
-
-public class StandIn extends BaseRecord {
-  public String kind;
-}
-";
-
 const REF: &str = "package e;
 
 import java.util.Objects;
@@ -418,6 +539,30 @@ public class NodeRef extends Ref {
 }
 ";
 
+const HANDLE: &str = "package e;
+
+public class Handle {
+  private String id;
+  private String name;
+
+  public String getId() { return id; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    return getId().equals(((Handle) o).getId());
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+";
+
+const NAMED_HANDLE: &str = "package e;
+
+public class NamedHandle extends Handle {
+  String extra;
+}
+";
+
 const POINT: &str = "package e;
 
 class Point {
@@ -437,27 +582,96 @@ class ColorPoint extends Point {
 }
 ";
 
-const NAMED: &str = "package e;
+const TAGGED: &str = "package e;
 
-public class Named {
+public class Tagged {
   public String id, name;
 
   @Override public boolean equals(Object o) {
-    return o instanceof Named && id.equals(((Named) o).id);
+    return o instanceof Tagged && id.equals(((Tagged) o).id);
   }
 
   @Override public int hashCode() { return id.hashCode(); }
 }
 
-class Labeled extends Named {
+class Labeled extends Tagged {
   String label;
 }
 ";
 
-const PERSISTENCE: [(&str, &str); 3] = [
+const PERSON: &str = "package e;
+
+public class Person {
+  private String id;
+  private String name;
+
+  String getName() { return name; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Person p = (Person) o;
+    return id.equals(p.id) && getName().equals(p.getName());
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class Employee extends Person {
+  String dept;
+}
+";
+
+const MONEY: &str = "package e;
+
+public class Money {
+  long amount;
+  String currency;
+  private transient int hash;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Money m = (Money) o;
+    return amount == m.amount && currency.equals(m.currency);
+  }
+
+  @Override public int hashCode() { return hash == 0 ? hash = currency.hashCode() : hash; }
+}
+
+class TaxedMoney extends Money {
+  int rate;
+}
+";
+
+const SLOT: &str = "package e;
+
+public class Slot {
+  String id;
+  String label;
+
+  boolean near(Slot other) { return label.length() == other.label.length(); }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Slot s = (Slot) o;
+    return id.equals(s.id) && near(s);
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class Gadget extends Slot {
+  int size;
+}
+";
+
+const PERSISTENCE: [(&str, &str); 7] = [
     ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
     ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
     ("jakarta/persistence/Embeddable.java", "package jakarta.persistence;\n\npublic @interface Embeddable {}\n"),
+    ("jakarta/persistence/Id.java", "package jakarta.persistence;\n\npublic @interface Id {}\n"),
+    ("javax/persistence/Entity.java", "package javax.persistence;\n\npublic @interface Entity {}\n"),
+    ("javax/persistence/MappedSuperclass.java", "package javax.persistence;\n\npublic @interface MappedSuperclass {}\n"),
+    ("javax/persistence/Id.java", "package javax.persistence;\n\npublic @interface Id {}\n"),
 ];
 
 fn equality_files() -> Vec<(&'static str, &'static str)> {
@@ -465,26 +679,54 @@ fn equality_files() -> Vec<(&'static str, &'static str)> {
     files.extend([
         ("e/BaseRecord.java", BASE_RECORD),
         ("e/Invoice.java", INVOICE),
+        ("e/Address.java", ADDRESS),
+        ("e/Audited.java", AUDITED),
+        ("e/LegacyBase.java", LEGACY_BASE),
+        ("e/LegacyInvoice.java", LEGACY_INVOICE),
+        ("e/Hidden.java", HIDDEN),
+        ("e/Exposed.java", EXPOSED_BASE),
+        ("e/Order.java", ORDER),
+        ("e/StandIn.java", STAND_IN),
+        ("e/Named.java", NAMED),
+        ("e/Product.java", PRODUCT),
+        ("e/Value.java", VALUE),
+        ("e/Mid.java", MID),
+        ("e/Item.java", ITEM),
         ("e/Rule.java", RULES),
         ("e/OverrideRule.java", OVERRIDE_RULE),
-        ("e/StandIn.java", STAND_IN),
         ("e/Ref.java", REF),
         ("e/NodeRef.java", NODE_REF),
+        ("e/Handle.java", HANDLE),
+        ("e/NamedHandle.java", NAMED_HANDLE),
         ("e/Point.java", POINT),
-        ("e/Named.java", NAMED),
+        ("e/Tagged.java", TAGGED),
+        ("e/Person.java", PERSON),
+        ("e/Money.java", MONEY),
+        ("e/Slot.java", SLOT),
     ]);
     files
 }
 
-/// #4044: entities inherit an id-based `equals` from their mapped base, and a key `equals` guarded by `getClass()`
-/// leaves fields out on purpose. A class that borrows the entity base unmarked, a `getClass()` equals over all of
-/// its class's fields and an `instanceof` equals over a key are still reported.
+fn classes(names: &[&str]) -> Vec<(String, u64)> {
+    let mut found: Vec<(String, u64)> = names.iter().map(|name| (name.to_string(), 1)).collect();
+    found.sort();
+    found
+}
+
+const EQUALS_REPORTED: &[&str] = &["Item.java", "Money.java", "OverrideRule.java", "Person.java", "Point.java", "Product.java", "Slot.java", "StandIn.java", "Tagged.java"];
+const EQUALS_BY_DESIGN: &[&str] = &["Address.java", "Audited.java", "Invoice.java", "LegacyInvoice.java", "NamedHandle.java", "NodeRef.java", "Order.java"];
+
+/// #4044, read closed from the source of the class that declares `equals`. No longer reported: an `@Entity`,
+/// `@Embeddable` or `@MappedSuperclass` (jakarta or javax) inheriting an `equals` that a mapped class declares and
+/// that compares only its `@Id` field (directly or through a getter), also when javac names a public subclass for a
+/// hidden declaring base; and a `getClass()` equals over a strict subset of its class's state, directly or through
+/// a getter. Still reported: an unmarked class on the entity base, a value `equals` on a mapped base, an id
+/// `equals` declared above the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one over
+/// all fields (directly, through a getter, or all but a `transient` cache), an `instanceof` key, and one that calls
+/// a method it cannot read through.
 #[test]
 fn equals_inherited_by_identity_design_is_not_reported() {
-    let mut expected = at("Named.java", &[1]);
-    expected.extend(at("Point.java", &[1]));
-    expected.extend(at("StandIn.java", &[1]));
-    assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), expected);
+    assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), classes(EQUALS_REPORTED));
 }
 
 const COUNTERS: &str = "package e;
@@ -594,7 +836,7 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     let exact = lines_with("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)], &["--spotbugs-exact"]);
     assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
     let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
-    assert_eq!(equals.len(), 6, "{equals:?}");
+    assert_eq!(equals, classes(&[EQUALS_REPORTED, EQUALS_BY_DESIGN].concat()));
     let counters = lines_with("AT_", &[("e/Counters.java", COUNTERS)], &["--spotbugs-exact"]);
     assert_eq!(counters, at("Counters.java", &[15, 24, 35, 39]));
     assert_eq!(lines_with("AT_", &[("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), at("Flags.java", &[16, 20, 28]));

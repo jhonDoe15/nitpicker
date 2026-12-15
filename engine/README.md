@@ -1281,10 +1281,14 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
-- `EQ_DOESNT_OVERRIDE_EQUALS` (#4044): an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
-  whose `equals` comes from a mapped class of its own hierarchy is not reported: entity identity is the primary key.
-  Neither is a class whose inherited `equals` tests `getClass()` against the argument's and compares only some of
-  its class's own fields: it is defined by a key. An unmarked class that extends an entity base is still reported.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4044): judged from the source of the class that declares the inherited `equals`,
+  read closed: every field it reads is one of that class's own, directly or through a getter that only returns
+  it, and every other call only compares (`getClass`, `isAssignableFrom`, `equals`, `compare`, `deepEquals`, not
+  on `super`). Not reported then: an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
+  whose `equals` a mapped class declares and compares only `@Id` fields; and a class whose `equals` tests
+  `getClass()` against the argument's and compares a strict subset of its class's non-`transient` instance fields.
+  A class read only from a class file, a value `equals` on a mapped base, a `super.equals` call or any other call
+  keeps the finding.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read counts against a write only when the two can run under different entries. A method other
   code can call is an entry; a private method runs under the entries of the class's methods that call it, unless a
