@@ -12,7 +12,8 @@ formatter). It comes, in this order, from:
 1. A pin in `"conventions": { "java.formatter": "..." }`.
 2. The build files, with no opt-in: Spotless `googleJavaFormat()` or `palantirJavaFormat()` in
    Gradle, `spotless-maven-plugin` with `<googleJavaFormat>` or `<palantirJavaFormat>`,
-   `fmt-maven-plugin`, the `com.palantir.java-format` plugin, or either formatter's artifact in a
+   `fmt-maven-plugin`, `git-code-format-maven-plugin` or `googleformatter-maven-plugin` (they run
+   google-java-format), the `com.palantir.java-format` plugin, or either formatter's artifact in a
    version catalog. `googleJavaFormat().aosp()`, `.style("AOSP")` and a `<style>aosp</style>` read as
    google-java-format with 4 spaces; `palantirJavaFormat().style("GOOGLE")` reads as google (with
    `"AOSP"`, google with 4 spaces); `eclipse()` and `prettier()` in a Spotless `java` block read as
@@ -27,14 +28,16 @@ formatter). It comes, in this order, from:
    removed by a reader that knows string literals (`//` and `/* */` only outside quotes in Gradle
    files, `#` in TOML; the XML parser skips pom comments), so a glob such as `'**/*.java'` or
    `**/*Test.java` around the plugin does not hide it. Within a file palantir wins when both are
-   named; across files the most common declaration wins and a tie declares nothing.
+   named; across files the most common declaration wins, and a tie goes to the formatter more Java
+   files follow, then to palantir as within a file.
 3. The Java files, when the build names nothing: each file votes from a call the formatter wrapped
    after `(`, never from its longest line, and a file with no such call votes for nothing. Two spaces
    or four spaces wrapped at 100 vote `google`, four spaces wrapped at 120 `palantir`, and block
    indentation with tabs, 140 columns or two spaces at 120 vote `none` (tabs inside text blocks and
-   comments do not count). The winner needs at least 10 voting files and 90% of the votes: code a
+   comments do not count). The winner needs at least 10 voting files and 75% of the votes: code a
    formatter rewrote votes for it in 94% or more of its voting files, while hand-written code gives
-   any formatter little more than half. With weaker or no evidence no formatter runs (`none`), and
+   any formatter little more than half, and the margin leaves room for vendored or generated
+   tab-indented files, which vote `none`. With weaker or no evidence no formatter runs (`none`), and
    the run prints the vote counts and how to pin `java.formatter` to check one. A project without
    Java files keeps the default and prints nothing. An IntelliJ project with four spaces and 120
    columns looks like palantir-java-format to the measure; pin `java.formatter` to `none` for it.
@@ -104,7 +107,8 @@ parses every Java 25 form.
 
 With `java.formatter` set to `none`, `java.lineLength` is measured from wrapped
 code the way `kotlin.lineLength` is (unbreakable lines, such as imports, URLs, string literals and
-text blocks, do not vote). When no width can be measured it is 120, the limit of the other presets
+text blocks, do not vote). A file votes only when it breaks 100 columns, so the width needs at least
+10 voting files, and a few long test lines do not set it. When no width can be measured it is 120, the limit of the other presets
 (100 is only google-java-format's width), and the run says how to pin `java.lineLength`.
 
 When `tools.checkstyle.precedence` lists `"project"` and `config/checkstyle/checkstyle.xml` has a

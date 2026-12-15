@@ -30,7 +30,7 @@ describe('evidence for the formatter', () => {
   const NONE_CODE = wrappedCall({ step: 2, last: 105 });
   const WIDE_CODE = wrappedCall({ step: 4, last: 120 });
   const AOSP_CODE = wrappedCall({ step: 4, last: 77 });
-  const NEEDS = 'a formatter needs 90% of at least 10';
+  const NEEDS = 'a formatter needs 75% of at least 10';
   const PIN_FORMATTER = 'pin "conventions.java.formatter" to "google" or "palantir" to check one';
   const unclear = (tally: string) =>
     `  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (${tally}; ${NEEDS}); ${PIN_FORMATTER})\n`;
@@ -166,6 +166,75 @@ describe('evidence for the formatter', () => {
       'java.indentation': '4',
       'java.lineLength': '120',
     });
+  });
+
+  it('needs ten width votes before a few long lines set the width without a formatter', () => {
+    const files = {
+      ...javaFiles(SHORT, 20),
+      ...filesOf({ w: [WIDE_CODE, 4], p: [AOSP_CODE, 3] }),
+    };
+
+    expect(follow({ preset: 'java' }, files).conventions).toEqual({
+      'java.formatter': 'none',
+      'java.indentation': '4',
+      'java.lineLength': '120',
+    });
+  });
+
+  it('follows google-java-format (the default, so nothing prints) on 75% of the votes beside tab-indented files', () => {
+    const tabs = 'class A {\n\tvoid run() {\n\t\trun();\n\t}\n}\n';
+    const files = filesOf({ g: [GOOGLE_CODE, 12], t: [tabs, 2] });
+
+    expect(follow({ preset: 'java' }, files)).toEqual({ conventions: undefined, printed: '' });
+  });
+
+  it('checks one of two formatters that the build files declare as often', () => {
+    const declared = {
+      'alpha/build.gradle': 'spotless { java { palantirJavaFormat() } }',
+      'beta/build.gradle': 'spotless { java { googleJavaFormat() } }',
+    };
+
+    expect(
+      follow(
+        { preset: 'java' },
+        { ...declared, ...filesOf({ p: [PALANTIR_CODE, 4], g: [GOOGLE_CODE, 6] }) },
+      ).conventions,
+    ).toEqual({ 'java.formatterOptions': GOOGLE_OPTIONS });
+    expect(follow({ preset: 'java' }, { ...declared, ...split }).conventions).toEqual({
+      'java.formatter': 'palantir',
+      'java.formatterOptions': ['skipJavadocFormatting', 'skipReflowingLongStrings'],
+      'java.indentation': '4',
+      'java.lineLength': '120',
+    });
+  });
+
+  it('reads a Maven plugin that runs google-java-format as a declared google (the default, so nothing prints)', () => {
+    const pom = `<project><build><plugins><plugin><groupId>com.example.format</groupId><artifactId>git-code-format-maven-plugin</artifactId></plugin></plugins></build></project>`;
+
+    expect(follow({ preset: 'java' }, { 'pom.xml': pom, ...split })).toEqual({
+      conventions: undefined,
+      printed: '',
+    });
+  });
+
+  it('says that a pinned formatter version waits for a formatter on an unclear vote', () => {
+    expect(
+      follow({ preset: 'java', conventions: { 'java.formatterVersion': '1.22.0' } }, split).printed,
+    ).toBe(
+      HEADER +
+        unclear('palantir 4, google 3, none 3 of 10 voting files').replace(
+          ')\n',
+          '; "conventions.java.formatterVersion" applies only once a formatter runs)\n',
+        ) +
+        '  Java line length: 120 columns (used by 7 of 10 measured files)\n',
+    );
+  });
+
+  it('adds no width to a pinned none in a project without Java files', () => {
+    expect(
+      follow({ preset: 'java', conventions: { 'java.formatter': 'none' } }, { 'README.md': 'x' })
+        .conventions,
+    ).toEqual({ 'java.formatter': 'none' });
   });
 
   it('prints nothing for the formatter of a project without Java files', () => {

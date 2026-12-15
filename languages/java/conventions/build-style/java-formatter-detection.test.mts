@@ -244,9 +244,10 @@ describe('declaredJavaFormatter', () => {
     ).toBeUndefined();
   });
 
-  it('follows the most common declaration and has no answer for a tie', () => {
+  it('follows the most common declaration, and breaks a tie by the vote, then by preference', () => {
     const google = 'spotless { java { googleJavaFormat() } }';
     const palantir = 'spotless { java { palantirJavaFormat() } }';
+    const tie = sourceWith({ 'a/build.gradle': google, 'b/build.gradle': palantir });
 
     expect(
       declared({ 'a/build.gradle': google, 'b/build.gradle': google, 'c/build.gradle': palantir }),
@@ -254,7 +255,16 @@ describe('declaredJavaFormatter', () => {
       formatter: 'google',
       aosp: false,
     });
-    expect(declared({ 'a/build.gradle': google, 'b/build.gradle': palantir })).toBeUndefined();
+    expect(declaredJavaFormatter(tie, { google: 6, palantir: 4 })).toEqual({
+      declared: { formatter: 'google', aosp: false, options: [SKIP_REFLOW] },
+      notes: [
+        'The build files declare google and palantir as often; checking google, which more Java files follow or a single build file prefers',
+      ],
+    });
+    expect(declared({ 'a/build.gradle': google, 'b/build.gradle': palantir })).toEqual({
+      formatter: 'palantir',
+      aosp: false,
+    });
   });
 
   it('survives a pom that is not well-formed', () => {
