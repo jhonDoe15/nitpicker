@@ -208,27 +208,34 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return false;
   }
 
+  // A local that holds a lambda ends the branch only when it is assigned once, so it holds that lambda
+  // on every path, and the lambda's body has no `return` and ends in `throw` or a never-returning call.
   function lambdaEnds(place: At, variable: string): boolean | undefined {
     const method = methodAt(place.source, place.at);
     if (method === undefined) {
       return undefined;
     }
-    const before = place.source.clean.slice(method.bodyStart, place.at);
-    const binding = new RegExp(
-      `(?<![\\w$.])${escapeRegExp(variable)}\\s*=\\s*(?:\\([^()]*\\)|[A-Za-z_$][\\w$]*)\\s*->\\s*`,
-      'gu',
-    );
-    const last = [...before.matchAll(binding)].at(-1);
+    const { clean } = place.source;
+    const name = `(?<![\\w$.])${escapeRegExp(variable)}\\s*=`;
+    const lambda = `\\s*(?:\\([^()]*\\)|[A-Za-z_$][\\w$]*)\\s*->\\s*`;
+    const before = clean.slice(method.bodyStart, place.at);
+    const last = [...before.matchAll(new RegExp(name + lambda, 'gu'))].at(-1);
     if (last === undefined) {
       return undefined;
     }
-    const start = method.bodyStart + last.index + last[0].length;
-    const { clean } = place.source;
-    if (clean[start] === '{') {
-      const end = closing(clean, start);
-      return lastEnds({ ...place, at: start + 1 }, clean.slice(start + 1, end));
+    const body = clean.slice(method.bodyStart, method.end);
+    if ([...body.matchAll(new RegExp(`${name}(?!=)`, 'gu'))].length !== 1) {
+      return false;
     }
-    return callEnds({ ...place, at: start }, clean.slice(start, clean.indexOf(';', start)).trim());
+    const start = method.bodyStart + last.index + last[0].length;
+    if (clean[start] !== '{') {
+      return callEnds(
+        { ...place, at: start },
+        clean.slice(start, clean.indexOf(';', start)).trim(),
+      );
+    }
+    const text = clean.slice(start + 1, closing(clean, start));
+    return !/\breturn\b/u.test(text) && lastEnds({ ...place, at: start + 1 }, text);
   }
 
   function qualifiedEnds(place: At, receiver: string, name: string): boolean {

@@ -63,6 +63,30 @@ describe('endingCalls', () => {
     expect(endsAt(text, 4)).toBe(true);
   });
 
+  it.each([
+    [
+      'returns early on some path',
+      'Runnable halt = () -> { if (lenient) { log(); return; } throw new IllegalStateException(); };',
+    ],
+    [
+      'is reassigned to a method reference',
+      'Runnable halt = () -> { throw new IllegalStateException(); }; if (lenient) { halt = this::warn; }',
+    ],
+    [
+      'is reassigned to another variable',
+      'Runnable halt = () -> { throw new IllegalStateException(); }; if (lenient) { halt = quiet; }',
+    ],
+  ])('does not take a lambda in a local as an exit when it %s', (_, declaration) => {
+    const text = `class Ctl {
+  void show(Object value) {
+    ${declaration}
+    if (value == null) { halt.run(); }
+  }
+}
+`;
+    expect(endsAt(text, 4)).toBe(false);
+  });
+
   it('resolves a configured class through a wildcard import or the default package', () => {
     const wildcard = branch('Halt.stop();', '', 'package demo;\nimport demo.web.*;');
     const bare = branch('Halt.stop();', '', '');
