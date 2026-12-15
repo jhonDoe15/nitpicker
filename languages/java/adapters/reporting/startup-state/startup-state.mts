@@ -1,6 +1,5 @@
-import { sourceIndex, type IndexRoots } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
-import { startupFacts, type StartupFacts } from './startup-only.mts';
+import type { StartupFacts } from './startup-only.mts';
 
 /**
  * The rules that report a write to shared state on the line of the write, by tool. Constructors
@@ -37,15 +36,16 @@ function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
 /**
  * Drops the findings of the shared-state rules on state that only one-shot startup code writes
  * (see `startup-only.mts`): the startup ordering publishes it before any other thread reads it.
- * The roots are the main source roots of every module, so a caller in another module counts.
+ * The facts are read from the sources of every module once per run, and only when some finding
+ * needs them, so a caller in another module counts.
  */
 export function withoutStartupOnlyState(
   findings: readonly unknown[],
-  roots: IndexRoots,
+  startup: () => StartupFacts,
 ): unknown[] {
   if (!findings.some((finding) => isStateFinding(viewOf(finding)))) {
     return [...findings];
   }
-  const facts = startupFacts(sourceIndex(roots));
+  const facts = startup();
   return findings.filter((finding) => !writtenAtStartup(viewOf(finding), facts));
 }

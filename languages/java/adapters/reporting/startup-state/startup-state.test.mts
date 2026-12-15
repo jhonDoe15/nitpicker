@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
+import { lazyStartupFacts } from './startup-only.mts';
 import { withoutStartupOnlyState } from './startup-state.mts';
 
 const { temporaryRoot } = useGitFixtures();
@@ -34,21 +35,23 @@ function kept(files: Files, probes: readonly Probe[], roots: readonly string[] =
   const root = temporaryRoot('startup-state-');
   writeFiles(root, Object.fromEntries(Object.entries(files).map(([f, t]) => [pathOf(f), t])));
   const findings = probes.map((probe) => findingOf(files, probe));
-  return withoutStartupOnlyState(findings, { projectRoot: root, sourceRoots: roots }).map(
+  const startup = lazyStartupFacts({ projectRoot: root, sourceRoots: roots });
+  return withoutStartupOnlyState(findings, startup).map(
     (finding) => (finding as { marker: string }).marker,
   );
 }
 
 const PLUGIN = `package demo;
 import java.util.List; import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicBoolean; import play.PlayPlugin;
-public class AuthPlugin extends PlayPlugin {
+import java.util.concurrent.atomic.AtomicBoolean; import javax.annotation.PostConstruct;
+@org.springframework.stereotype.Component
+public class AuthPlugin {
   static List<String> ranges;
   static boolean enabled;
   static final AtomicBoolean loaded = new AtomicBoolean();
   static ExecutorService pool;
-  @Override
-  public void afterApplicationStart() {
+  @PostConstruct
+  public void warm() {
     ranges = List.of();
     if (!loaded.get()) {
       loaded.set(true);
@@ -78,7 +81,16 @@ public class AuthPlugin extends PlayPlugin {
       default -> null;
     };
     pool.execute(() -> loaded.compareAndSet(true, false));
-    new Thread(new Runnable() { public void run() { enabled = ranges.size() > 3; } }).start();
+    new Thread(new Runnable() {
+      public void run() {
+        enabled = ranges.size() > 3;
+      }
+    }).start();
+    class Local {
+      void go() {
+        enabled = ranges.size() > 6;
+      }
+    }
   }
   public void toggle(boolean on) {
     enabled = on;
@@ -97,7 +109,6 @@ public class Deny {
     DENY.addAll(List.of("a"));
     fill();
   }
-  private static void unused() {}
   private static void fill() {
     ALLOW.add("b");
   }
@@ -110,27 +121,16 @@ public class Deny {
 const HOOKS: Files = {
   'Catalog.java': `package demo;
 import jakarta.annotation.PostConstruct; import org.springframework.stereotype.Component;
-@Component
+@SuppressWarnings({"unused", "rawtypes"}) @Component @Deprecated
 public class Catalog {
-  static String loaded, later, early, referenced;
+  static String loaded, later;
   @PostConstruct
-  void prepare() {
+  private void prepare() {
+    loaded = "x";
     load();
-    new Thread(new Runnable() { public void run() { defer(); } }).start();
-    class Local { void go() { local(); } }
-    Runnable task = this::reference;
   }
   private void load() {
-    loaded = "x";
-  }
-  private void defer() {
     later = "y";
-  }
-  private void local() {
-    early = "z";
-  }
-  private void reference() {
-    referenced = "w";
   }
 }
 `,
@@ -149,17 +149,20 @@ public class Later extends play.jobs.Job { static int warmed; public void doJob(
   }
 }
 `,
-  'Base.java': `package demo;
-public abstract class Base extends play.PlayPlugin
-    implements Comparable<java.util.List<String>> {
-  abstract void tick();
-}
-`,
   'Traced.java': `package demo;
-public class Traced extends Base {
+public class Traced extends play.PlayPlugin {
   static String mode; @Override public void onApplicationStart() {
     mode = "on";
   }
+}
+`,
+  'Kept.java': `package demo;
+@org.springframework.stereotype.Component
+public class Kept implements Comparable<Kept> { static int seen; @javax.annotation.PostConstruct
+  void ready() {
+    seen = 1;
+  }
+  public int compareTo(Kept other) { return 0; }
 }
 `,
 };
@@ -347,8 +350,9 @@ public class Outer {
 `;
 
 const GATE = `package demo;
-public class Gate extends play.PlayPlugin {
-  static boolean open; @Override public void onApplicationStart() {
+@org.springframework.stereotype.Service
+public class Gate {
+  static boolean open; @javax.annotation.PostConstruct public void prepare() {
     open = true;
   }
 }
@@ -375,7 +379,7 @@ describe('writes in start hooks', () => {
       at('write', 'pool.submit(() -> enabled = false)'),
       at('write', 'enabled = ranges.isEmpty()'),
       at('write', 'pool.execute(() -> enabled = !enabled)'),
-      ...[4, 5, 9, 3].map((size) => at('write', `enabled = ranges.size() > ${String(size)}`)),
+      ...[4, 5, 9, 3, 6].map((size) => at('write', `enabled = ranges.size() > ${String(size)}`)),
       at('atomic', 'loaded.compareAndSet'),
       at('write', 'enabled = on'),
     ];
@@ -383,29 +387,26 @@ describe('writes in start hooks', () => {
     expect(check({ 'AuthPlugin.java': PLUGIN }, once, deferred)).toEqual(markers(deferred));
   });
 
-  it('recognises hooks by annotation, job and supertype, but not an asynchronous job', () => {
+  it('recognises a @PostConstruct bean method and a synchronous start job, nothing else', () => {
     const once: Probe[] = [
       ['write', 'Catalog.java', 'loaded = "x"'],
       ['write', 'Warm.java', 'ready = 1'],
-      ['write', 'Traced.java', 'mode = "on"'],
     ];
     const later: Probe[] = [
       ['write', 'Catalog.java', 'later = "y"'],
-      ['write', 'Catalog.java', 'early = "z"'],
-      ['write', 'Catalog.java', 'referenced = "w"'],
       ['write', 'Later.java', 'warmed = 1'],
+      ['write', 'Traced.java', 'mode = "on"'],
+      ['write', 'Kept.java', 'seen = 1'],
     ];
 
     expect(check(HOOKS, once, later)).toEqual(markers(later));
   });
 
-  it('counts a once-per-instance hook only on a singleton bean', () => {
-    const singletons: Probe[] = [
-      ['write', 'Good.java', 'ok = 4'],
+  it('counts a hook only on a bean whose every annotation is a Spring stereotype', () => {
+    const singletons: Probe[] = [['write', 'Good.java', 'ok = 4']];
+    const others: Probe[] = [
       ['write', 'Single.java', 'set = 5'],
       ['write', 'App.java', 'up = 7'],
-    ];
-    const others: Probe[] = [
       ['write', 'Req.java', 'last = "x"'],
       ['atomic', 'Req.java', 'warmed.set(true)'],
       ['write', 'Ctx.java', 'made = 1'],
@@ -435,8 +436,7 @@ describe('writes in start hooks', () => {
 
   it('counts callers in every module it is given', () => {
     const gate = 'core/src/main/java/demo/Gate.java';
-    const caller =
-      'package demo;\nclass Ctl { Gate gate; void h() { gate.onApplicationStart(); } }\n';
+    const caller = 'package demo;\nclass Ctl { Gate gate; void h() { gate.prepare(); } }\n';
     const files = { [gate]: GATE, 'web/src/main/java/demo/Ctl.java': caller };
     const probe: Probe = ['write', gate, 'open = true'];
 
@@ -449,11 +449,9 @@ describe('writes in start hooks', () => {
 
 describe('static collections filled at startup', () => {
   it('drops a collection only its own class initialisation fills', () => {
-    const filled: Probe[] = [
-      ['collection', 'Deny.java', 'Set<String> DENY'],
-      ['collection', 'Deny.java', 'Set<String> ALLOW'],
-    ];
+    const filled: Probe[] = [['collection', 'Deny.java', 'Set<String> DENY']];
     const others: Probe[] = [
+      ['collection', 'Deny.java', 'Set<String> ALLOW'],
       ['collection', 'Deny.java', 'Set<String> SHARED'],
       ['collection', 'Deny.java', 'public class Deny'],
     ];
@@ -485,7 +483,7 @@ describe('findings the filter cannot place', () => {
     ]);
     const root = temporaryRoot('startup-state-');
     writeFiles(root, { [write.path]: PLUGIN });
-    const roots = { projectRoot: root, sourceRoots: [MAIN] };
+    const roots = lazyStartupFacts({ projectRoot: root, sourceRoots: [MAIN] });
     const other = { ...write, rule: 'Other' };
     const unplaced = [
       { ...write, location: undefined },

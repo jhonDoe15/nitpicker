@@ -237,15 +237,20 @@ Each is a known difference from PMD, kept on purpose ([#3900](https://github.com
 | `AvoidUsingHardCodedIP`               | Every address in test sources (input data for a parser, a fake peer), and the loopback addresses (`127.0.0.1`, `::1`) in main sources.                                                                                                                                                                               |
 
 **Shared-state findings on startup-only state.** SpotBugs' `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`
-and PMD's `AtomicGetThenSet` are not reported on a line that runs only inside a framework start
-hook, and `MutableStaticCollection` is not reported on a private static collection that only
-startup code changes (`adapters/reporting/startup-state/`). A start hook is a `@PostConstruct`
-method or `afterPropertiesSet` of a singleton bean (a Spring stereotype or a CDI or EJB singleton,
-with no other scope), `afterSingletonsInstantiated`, a Spring Boot runner, `contextInitialized`, a
-Play plugin's start methods, or the job method of a Play `@OnApplicationStart` job that is not
-asynchronous; it carries no other annotation, and no code in any module's main sources calls it
-by name. A private method with no annotation whose every call site is in such a hook counts too,
-and a static initializer counts only for the fields of its own class. Code in a lambda, an
-anonymous or local class, a constructor, and any other method may run again on a request thread,
-so it stays reported, and so does a collection used outside startup code for anything but a
-read-only call (`get`, `contains`, `size`, `stream` and the like).
+and PMD's `AtomicGetThenSet` are not reported on a line that runs only inside a start hook, and
+`MutableStaticCollection` is not reported on a private static collection that only startup code
+changes (`adapters/reporting/startup-state/`). A start hook is one of two shapes. The first is a
+`@PostConstruct` method with no other annotation, in a class that extends and implements nothing
+and whose only annotations are Spring stereotypes (`@Component`, `@Service`, `@Repository`,
+`@Controller`, `@Configuration`, `@RestController`, `@ControllerAdvice`,
+`@RestControllerAdvice`, `@SpringBootApplication`) plus `@SuppressWarnings` or `@Deprecated`.
+The second is the job method of a Play job whose only annotation is an `@OnApplicationStart` that
+is not asynchronous. In both, no main source of any module, Kotlin and other languages included,
+calls the method by name or by method reference, constructs or extends the class, and the class
+never uses `this` as a value. Spring Boot runners, `afterPropertiesSet`, CDI and EJB beans, Play
+plugin methods and any overriding method are not start hooks. A static initializer counts only for
+the fields of its own class. Code in a lambda, an anonymous or local class, a constructor, and any
+other method may run again on a request thread, so it stays reported. So does a collection that is
+declared with other variables, built as an access-ordered `LinkedHashMap` or a `WeakHashMap`, or
+used outside startup code for anything but a read-only call (`get`, `contains`, `size`, `stream`
+and the like), or whose element from such a read is then called or passed on.
