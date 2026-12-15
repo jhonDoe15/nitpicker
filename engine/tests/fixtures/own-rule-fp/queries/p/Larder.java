@@ -125,6 +125,37 @@ public class Larder {
         return two.isEmpty() ? null : two.get(0);
     }
 
+    Shelf strictlyOne(long owner, boolean strict) {
+        List<Shelf> two = em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(2).getResultList();
+        if (strict) {
+            if (two.size() > 1) {
+                throw new IllegalStateException("twofold");
+            }
+        }
+        return two.isEmpty() ? null : two.get(0);
+    }
+
+    int nestedLimit() {
+        return em.createNativeQuery("select s.id from shelf s join (select id from aisle limit 10) a on s.aisle_id = a.id")
+                .getResultList().size();
+    }
+
+    boolean firstPresent(long owner) {
+        return em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList().stream().findFirst().isPresent();
+    }
+
+    boolean anyPresent(long owner) {
+        return em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList().stream().findAny().isPresent();
+    }
+
+    Shelf firstOrNothing(long owner) {
+        return em.createQuery("select s from Shelf s where s.owner.id = :owner", Shelf.class)
+                .setParameter("owner", owner).setMaxResults(1).getResultList().stream().findFirst().orElse(null);
+    }
+
     static class Jar {
     }
 

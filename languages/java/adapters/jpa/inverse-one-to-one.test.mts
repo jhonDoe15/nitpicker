@@ -22,6 +22,7 @@ class Lodger {
   // @OneToOne(mappedBy = "lodger")
   @OneToOne Rosette rosette;
   @JsonIgnore @OneToOne(mappedBy = "lodger") Owner owner;
+  @OneToOne(fetch = FetchType.LAZY, mappedBy = "lodger") Gourd gourd;
 }
 `;
 
@@ -56,6 +57,7 @@ describe('withInverseOneToOneAdvice', () => {
   it.each([
     ['a mappedBy one-to-one', 5],
     ['a mappedBy one-to-one whose arguments span lines', 7],
+    ['a mappedBy one-to-one that already says LAZY', 18],
   ])('gives %s the inverse-side advice', (_name, line) => {
     expect(messageAt(line)).toBe(INVERSE_ONE_TO_ONE_ADVICE);
   });
@@ -71,6 +73,10 @@ describe('withInverseOneToOneAdvice', () => {
   it('reads from the finding column when another annotation shares the line', () => {
     expect(messageAt(17, undefined, undefined, 15)).toBe(INVERSE_ONE_TO_ONE_ADVICE);
     expect(messageAt(17, undefined, undefined, 3)).toBe('original');
+  });
+
+  it('keeps the rule message when the finding line is past the end of the file', () => {
+    expect(messageAt(40)).toBe('original');
   });
 
   it('leaves other rules and missing files alone', () => {

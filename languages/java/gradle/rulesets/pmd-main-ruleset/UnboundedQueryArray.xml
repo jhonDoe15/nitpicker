@@ -42,9 +42,13 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     or (count($owner) = 1 and exists($methods) and (every $method in $methods satisfies $enumSet($method/ClassType)))
 },
     $creators := ('createQuery', 'createNativeQuery'),
+    $unassigned := function($access) {
+  not($scope($access)//AssignmentExpression/*[1][self::VariableAccess[@Name = $access/@Name]])
+},
     $queryText := function($query) {
-  let $value := ($query/self::StringLiteral, $initial($query/self::VariableAccess)/self::StringLiteral,
-                 $query/self::InfixExpression[@Operator = '+']
+  let $held := $query/self::VariableAccess[$unassigned(.)],
+      $value := ($query/self::StringLiteral, $initial($held)/self::StringLiteral,
+                 ($query, $initial($held))/self::InfixExpression[@Operator = '+']
                    [not(descendant::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])])[1]
   return if (exists($value/self::StringLiteral)) then string($value/@ConstValue)
          else if (exists($value)) then string-join($value//StringLiteral/@ConstValue, '')
@@ -53,45 +57,36 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     $open := function($argument) {
   let $call := $argument/parent::ArgumentList/parent::MethodCall[@MethodName = ('setParameter', 'setParameterList')],
       $name := $call/ArgumentList/*[1]/self::StringLiteral/@ConstValue,
+      $holder := ($call/*[1]/descendant-or-self::VariableAccess)[1],
       $creator := ($call/*[1]/descendant-or-self::MethodCall[@MethodName = $creators],
-                   $initial(($call/*[1]/descendant-or-self::VariableAccess)[1])/descendant-or-self::MethodCall[@MethodName = $creators])[1],
+                   $initial($holder[$unassigned(.)])/descendant-or-self::MethodCall[@MethodName = $creators])[1],
       $text := $queryText($creator/ArgumentList/*[1])
   return exists($name) and exists($text)
-    and not(matches($text, concat('(^|\W)not\s+in\s*\(?\s*:', $name, '(\W|$)'), 'i'))
+    and matches($text, concat('(^|\W)in\s*\(?\s*:', $name, '(\W|$)'), 'i')
+    and not(matches($text, '(^|\W)not(\W|$)', 'i'))
 },
-    $endsPath := function($branch) {
-  exists($branch/self::ThrowStatement | $branch/self::ReturnStatement
-         | $branch/self::Block/*[last()][self::ThrowStatement or self::ReturnStatement])
-},
-    $limit := function($bound) {
-  exists($bound/self::NumericLiteral[matches(@Image, '^([2-9]|[1-9][0-9_]+)[lL]?$')])
-  or exists($bound/ancestor::ClassBody[last()]//FieldDeclaration[pmd-java:modifiers() = 'final']
-              /VariableDeclarator[VariableId/@Name = $bound/self::VariableAccess/@Name]
-              /NumericLiteral[matches(@Image, '^([2-9]|[1-9][0-9_]+)[lL]?$')])
-},
-    $sizeOf := function($size, $argument) {
-  let $of := $size/*[1]
-  return ($argument/self::VariableAccess and $of/self::VariableAccess/@Name = $argument/@Name)
-    or ($argument/self::MethodCall[not(ArgumentList/*)] and $of/self::MethodCall[not(ArgumentList/*)]/@MethodName = $argument/@MethodName
-        and $argument/*[1]/self::VariableAccess and $of/*[1]/self::VariableAccess/@Name = $argument/*[1]/@Name)
-},
-    $within := function($check, $guard, $operator) {
-  every $step in $check/ancestor::InfixExpression[exists(ancestor::IfStatement[. is $guard])] satisfies $step/@Operator = $operator
+    $pageSize := function($size) {
+  let $literal := ($size/self::NumericLiteral,
+                   $size/ancestor::CompilationUnit//FieldDeclaration[pmd-java:modifiers() = 'final']
+                     /VariableDeclarator[VariableId/@Name = $size/self::VariableAccess/@Name]/NumericLiteral)[1]
+  return matches(replace(string($literal/@Image), '[_lL]', ''),
+                 '^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$')
 },
     $readOnly := ('size', 'isEmpty', 'stream', 'get', 'contains', 'iterator', 'forEach', 'getFirst'),
     $untouched := function($access) {
   let $name := $access/@Name
-  return not($scope($access)//AssignmentExpression/*[1][self::VariableAccess[@Name = $name]])
+  return $unassigned($access)
     and (every $call in $scope($access)//MethodCall[*[1][self::VariableAccess[@Name = $name]]]
          satisfies $call/@MethodName = $readOnly)
 },
     $spine := ('stream', 'map', 'mapToLong', 'mapToInt', 'mapToObj', 'boxed', 'filter', 'distinct', 'sorted', 'toList', 'collect'),
     $paged := function($argument) {
   let $value := $initial($argument),
-      $source := $value/descendant-or-self::VariableAccess[not(ancestor::LambdaExpression)][1]
+      $source := $value/descendant-or-self::VariableAccess[not(ancestor::LambdaExpression)][1],
+      $limits := $initial($source)/self::MethodCall[@MethodName = 'getResultList']
+                   /*[1]/descendant-or-self::MethodCall[@MethodName = 'setMaxResults']
   return exists($source) and $untouched($argument) and $untouched($source)
-    and exists($initial($source)/self::MethodCall[@MethodName = 'getResultList']
-                 /*[1]/descendant-or-self::MethodCall[@MethodName = 'setMaxResults'])
+    and exists($limits) and (every $limit in $limits satisfies $pageSize($limit/ArgumentList/*[1]))
     and (every $call in $value/descendant-or-self::MethodCall[descendant::VariableAccess[. is $source]]
          satisfies $call/@MethodName = $spine)
 },
@@ -105,38 +100,10 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     or exists($argument/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter[VariableId/@Name = $name])
     or $fixed($initial($argument[self::VariableAccess]))
 },
-    $capped := function($argument, $invocation) {
-  let $name := $argument/self::VariableAccess/@Name,
-      $body := $scope($argument)
-  return $fixed($initial($argument[self::VariableAccess]))
-    or $declaredEnumSet($argument)
-    or exists($body//ForeachStatement[LocalVariableDeclaration/VariableDeclarator/VariableId/@Name = $name]
-                /*[2]/descendant-or-self::MethodCall[@MethodName = ('partition', 'subList')])
-    or (not($body//AssignmentExpression/*[1][self::VariableAccess[@Name = $name]])
-        and ((some $guard in $body//IfStatement[$endsPath(*[2])],
-                   $check in $guard/*[1]/descendant-or-self::InfixExpression[@Operator = ('>', '>=')]
-                     [*[1][self::MethodCall[@MethodName = 'size'][$sizeOf(., $argument)]]][$limit(*[2])]
-              satisfies $within($check, $guard, '||') and exists($guard/following::MethodCall[. is $invocation]))
-             or (some $guard in $invocation/ancestor::IfStatement[*[2]//MethodCall[. is $invocation]],
-                      $check in $guard/*[1]/descendant-or-self::InfixExpression[@Operator = ('<', '<=')]
-                        [*[1][self::MethodCall[@MethodName = 'size'][$sizeOf(., $argument)]]][$limit(*[2])]
-                 satisfies $within($check, $guard, '&&'))))
-},
-    $callersCap := function($argument) {
-  let $method := $argument/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'private'],
-      $parameter := $method/FormalParameters/FormalParameter[VariableId/@Name = $argument/self::VariableAccess/@Name],
-      $position := count($parameter/preceding-sibling::FormalParameter) + 1,
-      $named := $argument/ancestor::CompilationUnit//MethodCall[@MethodName = $method/@Name],
-      $calls := $named[count(ArgumentList/*) = count($method/FormalParameters/FormalParameter)]
-  return exists($parameter) and exists($calls)
-    and not($argument/ancestor::CompilationUnit//MethodReference[@MethodName = $method/@Name])
-    and (every $call in $named satisfies (empty($call/*[1][not(self::ArgumentList)]) or exists($call/*[1][self::ThisExpression])))
-    and (every $call in $calls satisfies $capped($call/ArgumentList/*[$position], $call))
-},
     $guarded := function($argument) {
   $bounded($argument)
   or ($open($argument)
-      and ($declaredEnumSet($argument) or $paged($argument[self::VariableAccess]) or $callersCap($argument)))
+      and ($declaredEnumSet($argument) or $paged($argument[self::VariableAccess])))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (

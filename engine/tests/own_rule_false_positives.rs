@@ -92,29 +92,70 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A limit of 1 or 2 whose result is only tested with `isEmpty()`, `size()` or `findAny().isPresent()` (also when
-/// `setMaxResults` is its own statement), a `setMaxResults(2)` whose `size() > 1` check throws or returns before a row
-/// is read, and an SQL `limit` whose rows are only counted are not reported. The first row of a filter that is not
-/// unique (also on the id together with another column), a query that is also read in another way, an `anyMatch` over
-/// the rows, a size check that only logs, a size check that is not about a second row and offset paging still are.
+/// A limit of 1 or 2 whose result is only tested with `isEmpty()`, `size()`, `findAny().isPresent()` or
+/// `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL `limit` in a query with a
+/// single `select` whose rows are only counted are not reported. The first row of a filter that is not unique (also on
+/// the id together with another column), a query that is also read in another way, `anyMatch` or `findFirst().orElse`
+/// over the rows, any `size() > 1` check on two rows (the rule cannot prove it runs on every path), a `limit` inside a
+/// subquery and offset paging still are.
 #[test]
 fn existence_checks_and_counts_need_no_order() {
-    assert_eq!(lines_of("UnorderedQuery", "queries"), [30, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121]);
+    assert_eq!(
+        lines_of("UnorderedQuery", "queries"),
+        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+    );
 }
 
-/// An in list declared as a `Set` of an enum type, returned by a method of a same-file type whose overloads all return
-/// one, a constant of another class in the file, an unchanged list mapped from a `setMaxResults` page and a parameter of
-/// a private method that every caller in the file chunks or caps from above (a `size()` check that throws or returns,
-/// or a call inside `size() <= N`) are not reported. A list from an unknown call, an enum method that returns ids, a
-/// same-named method on another receiver, a public or method-referenced method, a caller that checks another list,
-/// checks only for emptiness or only logs, any `not in` list, a list filled in a loop, a page expanded with `flatMap`
-/// and a page list that gets more elements still are.
+/// An `in` list whose query text is a literal held directly or in a variable that is never reassigned and holds
+/// no `not`, bound to a value declared as a `Set` of an enum type, returned by a method of a same-file type whose
+/// overloads all return one, or mapped unchanged from a page whose `setMaxResults` is a literal or same-file constant
+/// from 1 to 65,535, is not reported. A list from an unknown call, an enum method that returns ids, a same-named
+/// method on another receiver, every caller-capped parameter of a private method (a cap needs control flow the rule
+/// does not have), any text with `not` or built at runtime or reassigned, a page sized by a parameter,
+/// `Integer.MAX_VALUE` or a constant above 65,535, a list filled in a loop, a page expanded with `flatMap` and a page
+/// list that gets more elements still are.
 #[test]
-fn constant_paged_and_caller_bounded_in_lists_are_not_reported() {
+fn enum_and_page_bounded_in_lists_are_not_reported() {
     assert_eq!(
-        lines_of("UnboundedQueryArray", "in-lists"),
-        [100, 112, 117, 122, 130, 137, 142, 153, 165, 173, 178, 185, 196, 207, 217, 228, 247]
+        locations_of("UnboundedQueryArray", "in-lists"),
+        [
+            "Bins.java:100",
+            "Bins.java:112",
+            "Bins.java:117",
+            "Bins.java:122",
+            "Bins.java:130",
+            "Bins.java:137",
+            "Bins.java:142",
+            "Bins.java:153",
+            "Bins.java:165",
+            "Bins.java:173",
+            "Bins.java:178",
+            "Bins.java:185",
+            "Bins.java:196",
+            "Bins.java:207",
+            "Bins.java:217",
+            "Bins.java:228",
+            "Bins.java:238",
+            "Bins.java:247",
+            "Bins.java:77",
+            "Bins.java:87",
+            "Bins.java:95",
+            "Crates.java:107",
+            "Crates.java:30",
+            "Crates.java:36",
+            "Crates.java:44",
+            "Crates.java:79",
+            "Crates.java:91",
+            "Crates.java:99"
+        ]
     );
+}
+
+/// The inverse side of a `@OneToOne` (`mappedBy`) stays reported even when it says `fetch = FetchType.LAZY`, since LAZY
+/// does nothing there without bytecode enhancement; an owning to-one with LAZY is not reported, one without it is.
+#[test]
+fn inverse_one_to_one_stays_reported_with_lazy() {
+    assert_eq!(lines_of("JpaLazyFetching", "one-to-one"), [13, 15, 21]);
 }
 
 /// An entity mapped to a database system schema is only read by the application and needs no `@Version`; an entity in
