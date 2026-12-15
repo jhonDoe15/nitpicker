@@ -70,9 +70,10 @@ fn formatjs_rules_report_what_the_preset_rules_report() {
     let found = engine_rows(&rules, &all_settings());
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("expected").join("typescript-formatjs.json");
     let expected: Vec<Row> = serde_json::from_str(&std::fs::read_to_string(path).expect("expected")).expect("json");
-    let reporting: std::collections::BTreeSet<&str> = expected.iter().filter_map(|row| row[1].as_str()).filter(|rule| rule.starts_with("formatjs/")).collect();
+    // Counted before `expected` moves into `sorted`: the set borrows its rule names from it.
+    let reporting = expected.iter().filter_map(|row| row[1].as_str()).filter(|rule| rule.starts_with("formatjs/")).collect::<std::collections::BTreeSet<&str>>().len();
     assert_eq!(sorted(found), sorted(expected));
-    assert_eq!(reporting.len(), OPTIONS.len(), "every rule reports in the fixtures");
+    assert_eq!(reporting, OPTIONS.len(), "every rule reports in the fixtures");
 }
 
 #[test]
@@ -81,7 +82,9 @@ fn a_file_without_a_rules_options_does_not_run_it() {
     let (offset, given) = OPTIONS[9];
     let found = engine_rows(&rules, &[format!("{offset}.options={given}")]);
     assert!(!found.is_empty());
-    assert!(found.iter().all(|row| row[1] == offset));
+    // A file the rule hands back to JavaScript has a `_HandBack` row, whose message names the rules it goes back for.
+    assert!(found.iter().all(|row| row[1] == offset || (row[1] == "_HandBack" && row[4] == offset)));
+    assert!(found.iter().any(|row| row[1] == offset));
 }
 
 /// Without the preset's name list, `t(...)` is no message call, and the doubled space in its message goes unreported.
