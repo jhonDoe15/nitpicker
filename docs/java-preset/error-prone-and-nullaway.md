@@ -873,6 +873,10 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when code of its class (nested
+  classes included) calls `remove()` on it, so the class clears what it sets, or when the class owns its only
+  instances: an enum, or a class whose constructors are all private and that creates itself only in its own static
+  fields. A field the class never removes, in a class that creates itself in a factory method, stays reported.
 
 ## Checks spared in annotated classes
 
