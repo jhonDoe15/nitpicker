@@ -54,7 +54,7 @@ describe('withInitCyclesGrouped', () => {
         partialFingerprints: { 'nitpicker/subject': 'first pair' },
       })),
     );
-    expect(backward?.partialFingerprints).toEqual(forward?.partialFingerprints);
+    expect(backward?.['partialFingerprints']).toEqual(forward?.['partialFingerprints']);
     expect(backward?.locations).toEqual(forward?.locations);
     expect(backward?.message).toEqual(forward?.message);
   });
@@ -87,10 +87,10 @@ describe('withInitCyclesGrouped', () => {
       circular('p.Axle', 'p.Lever', 'p/Lever.java'),
       circular('p.Axle', 'p.Pulley', 'p/Pulley.java'),
     ]);
-    expect(before?.partialFingerprints).toEqual({
+    expect(before?.['partialFingerprints']).toEqual({
       'nitpicker/subject': 'p.Axle p.Gear p.Lever',
     });
-    expect(after?.partialFingerprints).toEqual({
+    expect(after?.['partialFingerprints']).toEqual({
       'nitpicker/subject': 'p.Axle p.Gear p.Lever p.Pulley',
     });
   });

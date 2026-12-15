@@ -9,18 +9,19 @@
 //! `@MappedSuperclass`, `@Embeddable`) inheriting an `equals` that a mapped class declares and that compares only
 //! `@Id` or `@EmbeddedId` fields: entity identity is the primary key. And an `equals` that tests `getClass()` of
 //! the receiver against the argument's and leaves out of its own instance fields (not `transient`) at least one that
-//! holds state of its own: it is defined by a key. A field left out holds state when the class writes it from a
-//! parameter of the writing method that no other field takes, and no compared field is computed from that
-//! parameter or from the field itself; one written inside `hashCode()` or `toString()` is a cache, and one written
-//! only from the class's other fields is derived, neither of which counts. Any other field left out, one never
-//! written in the class among them, keeps the finding. Neither shape applies when the reported class, or one
-//! between it and the declaring class, declares a `hashCode()` of its own.
+//! holds state of its own, beside a key the class keeps apart from it: it is defined by a key. The key is closed
+//! only when every compared field is private or final, of a primitive, boxed or `String` type, initialised by
+//! nothing or a literal, and written only with `=` from a literal or from a parameter its method uses nowhere else.
+//! A left-out field then holds state when it is private or final and written the same way; one written in
+//! `hashCode()` or `toString()` is a cache, which does not count. Any other write, to a compared field or to a
+//! left-out one, keeps the finding, as does a left-out field the class never writes. Neither shape applies when the
+//! reported class, or one between it and the declaring class, declares a `hashCode()` of its own.
 use super::super::Context;
 use super::equals::takes;
 use crate::engine::source::{named_children, walk};
 use crate::java::helpers::{declarators, has_modifier};
 use crate::java::types::expr::unwrap;
-use crate::java::types::model::{ClassInfo, OBJECT, flag};
+use crate::java::types::model::{ClassInfo, OBJECT, Type, flag};
 use std::collections::{HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -55,12 +56,10 @@ fn persistence(names: &[String], kinds: &[&str]) -> bool {
 /// What the class's own writes to an instance field show it holds.
 #[derive(Clone, Copy, PartialEq)]
 enum Held {
-    /// A value of its own: written from a parameter no other field takes.
+    /// A value of its own: stored from a parameter used for nothing else, beside a closed key.
     State,
     /// A cache: written inside `hashCode()` or `toString()`.
     Cache,
-    /// A value computed only from the class's other fields.
-    Derived,
     /// Nothing the class's code shows: never written in it, or written from something else.
     Unknown,
 }
@@ -145,7 +144,7 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
             _ => {}
         }
     });
-    reading.fields = held(context, &members, name, names, &reading.compared);
+    reading.fields = held(context, class, &members, name, names, &reading.compared);
     closed.then_some(reading)
 }
 
@@ -158,89 +157,87 @@ fn comparing(context: &Context, call: Node) -> bool {
     equals || COMPARING.contains(&(resolved.declaring.as_str(), resolved.method.name.as_str()))
 }
 
-/// What each of `names`, instance fields of the class `name`, holds, by the writes in the class's methods and
-/// constructors.
-fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<String>, compared: &HashSet<String>) -> HashMap<String, Held> {
-    let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
-    // Each write with what it holds and, for one from a parameter, the method and the parameters it stores.
-    let mut seen: Vec<(String, Held, usize, Vec<String>)> = Vec::new();
-    // The method and parameter of every value a compared field is written from.
-    let mut flows: HashSet<(usize, String)> = HashSet::new();
-    // The fields a compared field is written or initialized from, and whether one is written from a local.
-    let mut fed: HashSet<String> = HashSet::new();
-    let mut opaque = false;
-    let none = HashSet::new();
+/// The types whose value no code can change in place, so a compared field of one changes only by a write.
+const VALUES: &[&str] = &[
+    "java.lang.String",
+    "java.lang.Boolean",
+    "java.lang.Byte",
+    "java.lang.Character",
+    "java.lang.Short",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Float",
+    "java.lang.Double",
+];
+
+/// What each of `names`, instance fields of the class `name`, holds, read closed from every write in the class body.
+/// A left-out field holds state only while the compared fields are a key apart from it: each compared field is
+/// private or final, of a primitive, boxed or `String` type, initialised by nothing or a literal, and written only
+/// with `=` from a literal or from a parameter that its method uses nowhere else. Any other write to a compared
+/// field (compound, `++`, an expression, a call, a field, inside a lambda or a nested class) makes
+/// every left-out field unknown. A left-out field then holds state when it is private or final and the class
+/// writes it with `=` from a parameter its method uses nowhere else; a write in `hashCode()` or `toString()` is a
+/// cache; any other write leaves it unknown.
+fn held<'a>(context: &Context<'a>, class: Node<'a>, members: &[Node<'a>], name: &str, names: Vec<String>, compared: &HashSet<String>) -> HashMap<String, Held> {
+    let index = context.resolver.index;
+    let declared = |field: &str| index.field(name, field).filter(|(owner, _)| owner.name == name).map(|(_, found)| found);
+    let sealed = |field: &str| declared(field).is_some_and(|found| found.is_private || found.flags & flag::FINAL != 0);
+    let value = |field: &str| {
+        declared(field).is_some_and(|found| match &found.kind {
+            Type::Primitive(_) => true,
+            Type::Class(kind, _) => VALUES.contains(&kind.as_str()),
+            _ => false,
+        })
+    };
+    let mut closed = compared.iter().all(|field| sealed(field) && value(field));
     for member in members.iter().filter(|member| member.kind() == "field_declaration") {
         for declarator in declarators(*member) {
-            let field = declarator.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default();
-            let Some(value) = declarator.child_by_field_name("value").filter(|_| compared.contains(&field)) else { continue };
-            let read = reads(context, name, &none, value);
-            fed.extend(read.fields);
-            opaque |= read.local;
+            let field = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
+            let initial = declarator.child_by_field_name("value").filter(|_| compared.contains(field));
+            closed &= initial.is_none_or(|initial| literal(unwrap(initial)));
         }
     }
-    let own = |node: Node| super::super::fields::field_key(context, unwrap(node)).filter(|(holder, _)| holder == name).map(|(_, field)| field);
-    for member in members.iter().filter(|member| matches!(member.kind(), "method_declaration" | "constructor_declaration")) {
-        let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
-        let parameters: HashSet<&str> = list.iter().filter_map(|parameter| parameter.child_by_field_name("name")).map(|name| context.text(name)).collect();
-        let method = member.child_by_field_name("name").map(|name| context.text(name));
-        let cache = list.is_empty() && matches!(method, Some("hashCode" | "toString"));
-        let Some(body) = member.child_by_field_name("body") else { continue };
-        let mut found: Vec<(String, Option<Node>)> = Vec::new();
-        walk(body, |node| match node.kind() {
+    let own = |node: Node| super::super::fields::field_key(context, node).filter(|(holder, _)| holder == name).map(|(_, field)| field);
+    let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
+    let Some(body) = class.child_by_field_name("body") else { return HashMap::new() };
+    walk(body, |node| {
+        let (target, written) = match node.kind() {
             "assignment_expression" => {
                 let plain = node.child_by_field_name("operator").is_some_and(|operator| operator.kind() == "=");
-                let Some(field) = node.child_by_field_name("left").and_then(own) else { return };
-                found.push((field, node.child_by_field_name("right").filter(|_| plain)));
+                (node.child_by_field_name("left"), node.child_by_field_name("right").filter(|_| plain).map(unwrap))
             }
-            "update_expression" => found.extend(named_children(node).into_iter().find_map(own).map(|field| (field, None))),
-            _ => {}
-        });
-        // A parameter the method stores in a field as it is: a value another field takes, not one of its own.
-        let taken: Vec<(&str, &str)> = found
-            .iter()
-            .filter_map(|(field, value)| value.map(unwrap).filter(|value| value.kind() == "identifier").map(|value| (field.as_str(), context.text(value))))
-            .filter(|(_, value)| parameters.contains(value))
-            .collect();
-        for (field, value) in &found {
-            let read = value.map(|value| reads(context, name, &parameters, value));
-            if compared.contains(field) {
-                flows.extend(read.iter().flat_map(|read| read.parameters.iter().map(|parameter| (member.id(), parameter.clone()))));
-                fed.extend(read.iter().flat_map(|read| read.fields.iter().cloned()));
-                opaque |= read.as_ref().is_some_and(|read| read.local);
-            }
-            let free: Vec<String> = read
-                .iter()
-                .flat_map(|read| read.parameters.iter())
-                .filter(|parameter| !taken.iter().any(|(other, taken)| other != field && taken == parameter))
-                .cloned()
-                .collect();
-            let kind = match read {
-                _ if cache => Held::Cache,
-                None => Held::Unknown,
-                Some(_) if !free.is_empty() => Held::State,
-                Some(read) if !read.other && (read.own || !read.parameters.is_empty()) => Held::Derived,
-                Some(_) => Held::Unknown,
-            };
-            seen.push((field.clone(), kind, member.id(), free));
+            "update_expression" => (named_children(node).into_iter().next(), None),
+            _ => return,
+        };
+        let Some(target) = target.map(unwrap) else { return };
+        let Some(field) = own(target) else { return };
+        let (member, nested) = enclosing(body, node);
+        let written = written.filter(|_| !nested);
+        let stored = written.is_some_and(|written| member.is_some_and(|member| sole_parameter(context, member, written)));
+        if compared.contains(&field) {
+            closed &= stored || written.is_some_and(literal);
+        } else if let Some(kinds) = writes.get_mut(&field) {
+            let cache = member.is_some_and(|member| {
+                let named = member.child_by_field_name("name").is_some_and(|name| matches!(context.text(name), "hashCode" | "toString"));
+                let bare = member.child_by_field_name("parameters").is_some_and(|list| list.named_child_count() == 0);
+                member.kind() == "method_declaration" && named && bare
+            });
+            kinds.push(if cache {
+                Held::Cache
+            } else if stored && sealed(&field) {
+                Held::State
+            } else {
+                Held::Unknown
+            });
         }
-    }
-    // A value stored from a parameter that also goes into a compared field, or read by one, may be determined by the
-    // compared ones; so may any field when a compared one is written from a local.
-    for (field, kind, member, free) in seen {
-        let computed = opaque || fed.contains(&field) || free.iter().all(|parameter| flows.contains(&(member, parameter.clone())));
-        let mixed = kind == Held::State && computed;
-        writes.entry(field).and_modify(|kinds| kinds.push(if mixed { Held::Unknown } else { kind }));
-    }
+    });
     writes
         .into_iter()
         .map(|(field, kinds)| {
             let held = if kinds.contains(&Held::Cache) {
                 Held::Cache
-            } else if kinds.contains(&Held::State) {
+            } else if closed && kinds.contains(&Held::State) {
                 Held::State
-            } else if !kinds.is_empty() && kinds.iter().all(|kind| *kind == Held::Derived) {
-                Held::Derived
             } else {
                 Held::Unknown
             };
@@ -249,53 +246,40 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
         .collect()
 }
 
-/// What a value written to a field reads.
-#[derive(Default)]
-struct Reads {
-    /// The class's own instance fields, on `this`.
-    own: bool,
-    /// Their names.
-    fields: HashSet<String>,
-    /// A name that is no field, parameter or constant: a local, which may hold any field.
-    local: bool,
-    /// The writing method's parameters.
-    parameters: HashSet<String>,
-    /// Anything else: a call, a local, another object's field.
-    other: bool,
+fn literal(node: Node) -> bool {
+    node.kind().ends_with("_literal") || matches!(node.kind(), "true" | "false")
 }
 
-fn reads(context: &Context, name: &str, parameters: &HashSet<&str>, value: Node) -> Reads {
-    let mut found = Reads::default();
-    let mut pending = vec![value];
-    while let Some(node) = pending.pop() {
-        let key = super::super::fields::field_key(context, node);
-        let constant = key.as_ref().is_some_and(|(holder, field)| context.resolver.index.field(holder, field).is_some_and(|(_, found)| found.flags & flag::STATIC != 0));
-        let on_this = node.kind() == "identifier" || node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
-        match node.kind() {
-            "identifier" | "field_access" if constant => {}
-            "identifier" | "field_access" if on_this && key.as_ref().is_some_and(|(holder, _)| holder == name) => {
-                found.own = true;
-                found.fields.extend(key.map(|(_, field)| field));
-            }
-            "identifier" if parameters.contains(context.text(node)) => {
-                found.parameters.insert(context.text(node).to_string());
-            }
-            "identifier" => {
-                found.other = true;
-                found.local = true;
-            }
-            "field_access" => {
-                found.other = true;
-                pending.extend(node.child_by_field_name("object"));
-            }
-            kind => {
-                found.other |= matches!(kind, "method_invocation" | "object_creation_expression" | "lambda_expression" | "method_reference" | "array_access");
-                let skipped = node.child_by_field_name("name").filter(|_| kind == "method_invocation").map(|name| name.id());
-                pending.extend(named_children(node).into_iter().filter(|child| Some(child.id()) != skipped));
-            }
+/// The member of the class body that holds `node`, and whether a lambda or a nested class body lies between them.
+fn enclosing<'a>(body: Node<'a>, node: Node<'a>) -> (Option<Node<'a>>, bool) {
+    let mut nested = false;
+    let mut current = node;
+    while let Some(parent) = current.parent() {
+        if parent.id() == body.id() {
+            return (Some(current), nested);
         }
+        nested |= matches!(current.kind(), "lambda_expression" | "class_body" | "enum_body" | "interface_body");
+        current = parent;
     }
-    found
+    (None, nested)
+}
+
+/// Whether `value` is a bare parameter of `member` (a method or constructor) that appears nowhere else in its body.
+fn sole_parameter(context: &Context, member: Node, value: Node) -> bool {
+    let named = value.kind() == "identifier" && matches!(member.kind(), "method_declaration" | "constructor_declaration");
+    let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let parameter = named && list.iter().filter_map(|parameter| parameter.child_by_field_name("name")).any(|name| context.text(name) == context.text(value));
+    let Some(body) = member.child_by_field_name("body").filter(|_| parameter) else { return false };
+    let mut uses = 0;
+    walk(body, |node| {
+        let member_name = node.parent().is_some_and(|parent| {
+            let field = parent.kind() == "field_access" && parent.child_by_field_name("field").is_some_and(|field| field.id() == node.id());
+            let method = parent.kind() == "method_invocation" && parent.child_by_field_name("name").is_some_and(|name| name.id() == node.id());
+            field || method
+        });
+        uses += usize::from(node.kind() == "identifier" && !member_name && context.text(node) == context.text(value));
+    });
+    uses == 1
 }
 
 /// The field a call without arguments to a method of `class` reads, when its whole body is `return field;`.

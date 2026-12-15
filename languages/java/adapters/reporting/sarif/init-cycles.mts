@@ -10,8 +10,7 @@ function isPair(pair: Pair | undefined): pair is Pair {
   return pair !== undefined;
 }
 
-/** The two classes of a SpotBugs circularity finding: its message arguments, else the names its text gives. */
-function pairOf(result: SarifResult): Pair | undefined {
+function circularPairOf(result: SarifResult): Pair | undefined {
   if (result.ruleId !== RULE) {
     return undefined;
   }
@@ -26,39 +25,33 @@ function pairOf(result: SarifResult): Pair | undefined {
 }
 
 function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
-  let current = name;
-  let next = parents.get(current);
-  while (next !== undefined && next !== current) {
-    current = next;
-    next = parents.get(current);
-  }
-  return current;
+  const parent = parents.get(name);
+  return parent === undefined || parent === name ? name : rootOf(parents, parent);
 }
 
-/** The pair's classes in order, the key that picks a cycle's place independent of report order. */
-function keyOf(pair: Pair): string {
+function sortedPairKey(pair: Pair): string {
   return [...pair].sort().join(' ');
 }
 
 type Member = { readonly member: SarifResult; readonly key: string };
 
-/**
- * Whether a pair's result is the cycle's place ahead of another: by sorted pair names, then, for the same pair
- * reported twice, by file and by the whole result, so the choice never depends on report order.
- */
-function before(next: Member, least: Member): boolean {
-  // NUL sorts below every other character, so the joined strings compare part by part.
-  const order = (member: Member): string =>
-    [
-      member.key,
-      member.member.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? '\uffff',
-      JSON.stringify(member.member),
-    ].join('\u0000');
-  return order(next) < order(least);
+const PART_SEPARATOR_BELOW_ANY_CHARACTER = '\u0000';
+const NO_FILE_SORTS_LAST = '\uffff';
+
+function placeOrderByPairThenFileThenResult(member: Member): string {
+  return [
+    member.key,
+    member.member.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? NO_FILE_SORTS_LAST,
+    JSON.stringify(member.member),
+  ].join(PART_SEPARATOR_BELOW_ANY_CHARACTER);
+}
+
+function placedBefore(next: Member, least: Member): boolean {
+  return placeOrderByPairThenFileThenResult(next) < placeOrderByPairThenFileThenResult(least);
 }
 
 function grouped(results: readonly SarifResult[]): SarifResult[] {
-  const pairs = results.map(pairOf);
+  const pairs = results.map(circularPairOf);
   const read = pairs.filter(isPair);
   const parents = new Map<string, string>();
   for (const [first, second] of read) {
@@ -78,12 +71,14 @@ function grouped(results: readonly SarifResult[]): SarifResult[] {
     const members = results.flatMap((member, index) => {
       const of = pairs[index];
       return of !== undefined && rootOf(parents, of[0]) === root
-        ? [{ member, key: keyOf(of) }]
+        ? [{ member, key: sortedPairKey(of) }]
         : [];
     });
-    const place = members.reduce((least, next) => (before(next, least) ? next : least)).member;
+    const place = members.reduce((least, next) =>
+      placedBefore(next, least) ? next : least,
+    ).member;
     const cycle = [...new Set(members.flatMap(({ key }) => key.split(' ')))].sort();
-    const text = `Initialization circularity among ${cycle.length} classes: ${cycle.join(', ')}`;
+    const text = `Initialization circularity among ${String(cycle.length)} classes: ${cycle.join(', ')}`;
     const subject = stableName(cycle.join(' '));
     return [
       {

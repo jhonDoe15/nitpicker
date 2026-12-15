@@ -526,7 +526,7 @@ const REF: &str = "package e;
 import java.util.Objects;
 
 public class Bond {
-  public String id, name, genre;
+  private String id, name, genre;
 
   void retitle(String name) { this.name = name; }
 
@@ -796,20 +796,20 @@ class WideSector extends Sector {
 
 const SAMPLE: &str = "package e;
 
-import java.util.Arrays;
+import java.util.Objects;
 
 public class Specimen {
-  long at;
-  double rank;
-  Object[][] lattice;
-  String wellspring;
+  private long at;
+  private double rank;
+  private String motto;
+  private String wellspring;
 
   void relabel(String wellspring) { this.wellspring = wellspring; }
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
     Specimen s = (Specimen) o;
-    return Long.compare(at, s.at) == 0 && Double.compare(rank, s.rank) == 0 && Arrays.deepEquals(lattice, s.lattice);
+    return Long.compare(at, s.at) == 0 && Double.compare(rank, s.rank) == 0 && Objects.deepEquals(motto, s.motto);
   }
 
   @Override public int hashCode() { return Long.hashCode(at); }
@@ -1001,6 +1001,444 @@ public class Sconce extends BaseRecord {
 }
 ";
 
+const QUOIN: &str = "package e;
+
+public class Quoin {
+  private int start;
+  private int end;
+  private int width;
+
+  Quoin(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Quoin q = (Quoin) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideQuoin extends Quoin {
+  int heft;
+
+  WideQuoin() { super(0, 1, 2); }
+}
+";
+const TENON: &str = "package e;
+
+public class Tenon {
+  private int start;
+  private int end;
+  private int width;
+
+  Tenon(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void deferTo(int to) {
+    Runnable task = () -> { end = to; };
+    task.run();
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Tenon q = (Tenon) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideTenon extends Tenon {
+  int heft;
+
+  WideTenon() { super(0, 1, 2); }
+}
+";
+const MORTISE: &str = "package e;
+
+public class Mortise {
+  private int start;
+  private int end;
+  private int width;
+
+  Mortise(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = end;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Mortise q = (Mortise) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideMortise extends Mortise {
+  int heft;
+
+  WideMortise() { super(0, 1, 2); }
+}
+";
+const PURLIN: &str = "package e;
+
+public class Purlin {
+  private int start = 0;
+  private int hash;
+  private int end;
+  private int width;
+
+  Purlin(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void zeroEnd() { end = 0; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Purlin q = (Purlin) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() {
+    hash = 31 * start + end;
+    return hash;
+  }
+}
+
+class WidePurlin extends Purlin {
+  int heft;
+
+  WidePurlin() { super(0, 1, 2); }
+}
+";
+const SLUICE: &str = "package e;
+
+public class Sluice {
+  private int start;
+  private int end;
+  private int width;
+
+  Sluice(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void stretch() { end += 1; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Sluice q = (Sluice) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideSluice extends Sluice {
+  int heft;
+
+  WideSluice() { super(0, 1, 2); }
+}
+";
+const WEIR: &str = "package e;
+
+public class Weir {
+  private int start;
+  private int end;
+  private int width;
+
+  Weir(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void nudge() { end++; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Weir q = (Weir) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideWeir extends Weir {
+  int heft;
+
+  WideWeir() { super(0, 1, 2); }
+}
+";
+const CULVERT: &str = "package e;
+
+public class Culvert {
+  private int start;
+  private int end;
+  private int width;
+
+  Culvert(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void snug() { end = tilt(); }
+
+  private int tilt() { return start + width; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Culvert q = (Culvert) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideCulvert extends Culvert {
+  int heft;
+
+  WideCulvert() { super(0, 1, 2); }
+}
+";
+const FLUME: &str = "package e;
+
+public class Flume {
+  private int start;
+  private int end;
+  private int width;
+
+  Flume(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void brim(int roof) { end = Math.min(roof, 9); }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Flume q = (Flume) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideFlume extends Flume {
+  int heft;
+
+  WideFlume() { super(0, 1, 2); }
+}
+";
+const DOWEL: &str = "package e;
+
+public class Dowel {
+  private int start;
+  private int end;
+  private int width;
+
+  Dowel(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  void slide(int by) {
+    int next = by;
+    end = next;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Dowel q = (Dowel) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideDowel extends Dowel {
+  int heft;
+
+  WideDowel() { super(0, 1, 2); }
+}
+";
+const SPILLWAY: &str = "package e;
+
+public class Spillway {
+  private int start;
+  private int end;
+  private int width;
+
+  Spillway(int start, int end, int width) {
+    this.width = width;
+    cleat(start, width);
+  }
+
+  private void cleat(int low, int wide) {
+    this.start = low;
+    this.end = low + wide;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Spillway q = (Spillway) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideSpillway extends Spillway {
+  int heft;
+
+  WideSpillway() { super(0, 1, 2); }
+}
+";
+const PENSTOCK: &str = "package e;
+
+public class Penstock {
+  private int start;
+  private int width;
+  private int end = width;
+
+  Penstock(int start, int end, int width) {
+    this.start = start;
+    this.width = width;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Penstock q = (Penstock) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WidePenstock extends Penstock {
+  int heft;
+
+  WidePenstock() { super(0, 1, 2); }
+}
+";
+const GUSSET: &str = "package e;
+
+public class Gusset {
+  private int start;
+  int end;
+  private int width;
+
+  Gusset(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Gusset q = (Gusset) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideGusset extends Gusset {
+  int heft;
+
+  WideGusset() { super(0, 1, 2); }
+}
+";
+const JOIST: &str = "package e;
+
+public class Joist {
+  private int start;
+  private int end;
+  int width;
+
+  Joist(int start, int end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Joist q = (Joist) o;
+    return start == q.start && end == q.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideJoist extends Joist {
+  int heft;
+
+  WideJoist() { super(0, 1, 2); }
+}
+";
+const LINTEL: &str = "package e;
+
+public class Lintel {
+  private int start;
+  private int[] end;
+  private int width;
+
+  Lintel(int start, int[] end, int width) {
+    this.start = start;
+    this.end = end;
+    this.width = width;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Lintel q = (Lintel) o;
+    return start == q.start && java.util.Arrays.equals(end, q.end);
+  }
+
+  @Override public int hashCode() { return 31 * start + java.util.Arrays.hashCode(end); }
+}
+
+class WideLintel extends Lintel {
+  int heft;
+
+  WideLintel() { super(0, null, 2); }
+}
+";
+const BUSHING: &str = "package e;
+
+public class Bushing extends Quoin {
+  private int size;
+
+  Bushing() { super(0, 1, 2); }
+
+  @Override public int hashCode() { return 31 * super.hashCode() + size; }
+}
+";
+const COLLAR: &str = "package e;
+
+public class Collar extends Bushing {
+  int bore;
+}
+";
+
 const PERSISTENCE: [(&str, &str); 8] = [
     ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
     ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
@@ -1058,6 +1496,22 @@ fn equality_files() -> Vec<(&'static str, &'static str)> {
         ("e/Pennon.java", PENNON),
         ("e/Grommet.java", GROMMET),
         ("e/Sconce.java", SCONCE),
+        ("e/Quoin.java", QUOIN),
+        ("e/Tenon.java", TENON),
+        ("e/Mortise.java", MORTISE),
+        ("e/Purlin.java", PURLIN),
+        ("e/Sluice.java", SLUICE),
+        ("e/Weir.java", WEIR),
+        ("e/Culvert.java", CULVERT),
+        ("e/Flume.java", FLUME),
+        ("e/Dowel.java", DOWEL),
+        ("e/Spillway.java", SPILLWAY),
+        ("e/Penstock.java", PENSTOCK),
+        ("e/Gusset.java", GUSSET),
+        ("e/Joist.java", JOIST),
+        ("e/Lintel.java", LINTEL),
+        ("e/Bushing.java", BUSHING),
+        ("e/Collar.java", COLLAR),
     ]);
     files
 }
@@ -1069,25 +1523,29 @@ fn classes(names: &[&str]) -> Vec<(String, u64)> {
 }
 
 const EQUALS_REPORTED: &[&str] = &[
+    "Bushing.java", "Collar.java", "Culvert.java", "Dowel.java", "Flume.java", "Gusset.java", "Joist.java", "Lintel.java", "Mortise.java", "Penstock.java", "Sluice.java", "Spillway.java", "Tenon.java", "Weir.java",
     "Almanac.java", "Grommet.java", "Locket.java", "Pennon.java", "Sconce.java", "Streamer.java",
     "Badge.java", "Grade.java", "Gizmo.java", "Cog.java", "LooseLine.java", "Money.java", "OverridePrecept.java", "Person.java", "Point.java", "Merch.java", "Nook.java", "Sector.java", "StandIn.java", "Lapis.java", "Vec.java",
 ];
-const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
+const EQUALS_BY_DESIGN: &[&str] = &["Purlin.java", "Quoin.java", "Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
 
 /// #4044, read closed from the source of the class that declares `equals`. No longer reported: an `@Entity`,
 /// `@Embeddable` or `@MappedSuperclass` (jakarta or javax) inheriting an `equals` that a mapped class declares and
 /// that compares only its `@Id` or `@EmbeddedId` field (directly or through a getter), also when javac names a
 /// public subclass for a hidden declaring base; and an `equals` testing `getClass()` of the receiver against the
-/// argument's that leaves out a field the class writes from a parameter no compared field takes, comparing
-/// directly, through a getter, or through the JDK's `compare` and `deepEquals`. Still reported: an unmarked class
-/// on the entity base, a value `equals` on a mapped base, an unannotated key on one, an id `equals` declared above
-/// the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one over all fields (directly,
-/// through a getter, or all but a cache, `transient` or written in `hashCode()`), one leaving out only a field
-/// derived from the others, one the class never writes, or one stored from a parameter a compared field is also
-/// computed from or that a compared field reads, an `instanceof` key (also one comparing the classes of two field
-/// values), a subclass that hashes with a `hashCode()` of its own (key or entity), one that calls a
-/// method it cannot read through, a project overload of `equals` or `compare` among them, and an `equals` read only
-/// from a class file.
+/// argument's over a closed key (private or final value fields, written only from a literal or a parameter used
+/// nowhere else) that leaves out a private field stored the same way, comparing directly, through a getter, or
+/// through the JDK's `compare` and `deepEquals`, also beside a literal initialiser, a literal write and a cache.
+/// Still reported: an unmarked class on the entity base, a value `equals` on a mapped base, an unannotated key on
+/// one, an id `equals` declared above the mapped classes in an unmarked one, an `equals` that calls `super.equals`,
+/// one over all fields (directly, through a getter, or all but a cache), one leaving out only a derived field or
+/// one the class never writes; a key written by a compound assignment, `++`, an expression, a call (also the
+/// class's own), a local, a helper the parameter is passed to, or inside a lambda, or initialised from a field;
+/// a key field that is not private or final, or of an array type; a left-out field that is not private or final,
+/// or stored from a parameter that also goes into the key; an `instanceof` key (also one comparing the classes of
+/// two field values); a subclass, or a class between it and the declaring one, that hashes with a `hashCode()` of
+/// its own (key or entity); one that calls a method it cannot read through, a project overload of `equals` or
+/// `compare` among them; and an `equals` read only from a class file.
 #[test]
 fn equals_inherited_by_identity_design_is_not_reported() {
     assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), classes(EQUALS_REPORTED));

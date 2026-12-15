@@ -1287,14 +1287,16 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   `Class.isAssignableFrom`, `Objects.equals`/`deepEquals`, `Arrays.equals`/`deepEquals`, a boxed type's
   `compare`). Not reported then: an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
   whose `equals` a mapped class declares and compares only `@Id` or `@EmbeddedId` fields; and a class whose
-  `equals` tests `getClass()` of the receiver against the argument's and leaves out a field of its own state: one
-  the class writes from a parameter of the writing method that no other field takes and no compared field is
-  computed from or reads (directly, or possibly through a local). Neither shape applies when the reported class, or
-  a class between it and the declaring one, declares its own `hashCode()`. A field written in `hashCode()` or
-  `toString()` (a cache) or only from the other fields (derived)
-  does not count; any other field left out, one never written in the class among them, keeps the finding, as do a
-  class read only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method
-  named like a JDK comparison, or any other call.
+  `equals` tests `getClass()` of the receiver against the argument's and keeps a closed key apart from a field of
+  its own state. The key is closed when every compared field is private or final, of a primitive, boxed or
+  `String` type, initialised by nothing or a literal, and written only with `=` from a literal or from a parameter
+  its method uses nowhere else; a left-out field holds state when it is private or final and written the same way.
+  Any other write to a compared field (compound, `++`, an expression, a call, a field or a local, inside a lambda or
+  a nested class) keeps the finding. Neither shape applies when the reported class, or a class between it and the
+  declaring one, declares its own `hashCode()`. A field written in `hashCode()` or `toString()` (a cache) does not
+  count; any other field left out, one never written in the class among them, keeps the finding, as do a class read
+  only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method named like a
+  JDK comparison, or any other call.
 - `AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE`, `AT_STALE_THREAD_WRITE_OF_PRIMITIVE`, `AT_NONATOMIC_64BIT_PRIMITIVE`
   (#4057, #4058): a read does not count against a write when both run under one job entry, `run()` of a
   `Runnable` (a `Thread` is one) or `call()` of a `Callable`, found by type, and nothing else can touch the field:
