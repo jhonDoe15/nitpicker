@@ -1281,6 +1281,10 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `EQ_DOESNT_OVERRIDE_EQUALS` (#4044): an `@Entity`, `@MappedSuperclass` or `@Embeddable` class (javax or jakarta)
+  whose `equals` comes from a mapped class of its own hierarchy is not reported: entity identity is the primary key.
+  Neither is a class whose inherited `equals` tests `getClass()` against the argument's and compares only some of
+  its class's own fields: it is defined by a key. An unmarked class that extends an entity base is still reported.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

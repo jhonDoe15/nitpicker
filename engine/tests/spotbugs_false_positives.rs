@@ -8,7 +8,9 @@ fn lines(rule: &str, files: &[(&str, &str)]) -> Vec<(String, u64)> {
 }
 
 fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(String, u64)> {
-    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-false-positives-{rule}-{}-{}", flags.len(), std::process::id()));
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-false-positives-{rule}-{run}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (name, source) in files {
         let path = dir.join(name);
@@ -330,10 +332,167 @@ fn exposure_patterns_report_only_values_the_caller_could_copy() {
     assert_eq!(returned, at("Exposed.java", &[37, 38, 39, 40]));
 }
 
+const BASE_RECORD: &str = "package e;
+
+import jakarta.persistence.MappedSuperclass;
+
+@MappedSuperclass
+public class BaseRecord {
+  Long id;
+
+  public Object key() { return id; }
+
+  @Override public boolean equals(Object o) {
+    if (this == o) return true;
+    if (o == null || key() == null || !getClass().isAssignableFrom(o.getClass())) return false;
+    return key().equals(((BaseRecord) o).key());
+  }
+
+  @Override public int hashCode() { return key() == null ? 0 : key().hashCode(); }
+}
+";
+
+const INVOICE: &str = "package e;
+
+import jakarta.persistence.Entity;
+
+@Entity
+public class Invoice extends BaseRecord {
+  public String number;
+}
+";
+
+const RULES: &str = "package e;
+
+import jakarta.persistence.Entity;
+
+@Entity
+public class Rule extends BaseRecord {
+  public int scope;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass() || !super.equals(o)) return false;
+    return scope == ((Rule) o).scope;
+  }
+
+  @Override public int hashCode() { return 31 * super.hashCode() + scope; }
+}
+";
+
+const OVERRIDE_RULE: &str = "package e;
+
+@jakarta.persistence.Entity
+public class OverrideRule extends Rule {
+  public Invoice owner;
+}
+";
+
+const STAND_IN: &str = "package e;
+
+public class StandIn extends BaseRecord {
+  public String kind;
+}
+";
+
+const REF: &str = "package e;
+
+import java.util.Objects;
+
+public class Ref {
+  public String id, name, kind;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Ref r = (Ref) o;
+    return Objects.equals(id, r.id) && Objects.equals(kind, r.kind);
+  }
+
+  @Override public int hashCode() { return Objects.hash(id, kind); }
+}
+";
+
+const NODE_REF: &str = "package e;
+
+public class NodeRef extends Ref {
+  private String version;
+}
+";
+
+const POINT: &str = "package e;
+
+class Point {
+  int x, y;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || !getClass().equals(o.getClass())) return false;
+    Point p = (Point) o;
+    return x == p.x && y == p.y;
+  }
+
+  @Override public int hashCode() { return 31 * x + y; }
+}
+
+class ColorPoint extends Point {
+  int color;
+}
+";
+
+const NAMED: &str = "package e;
+
+public class Named {
+  public String id, name;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof Named && id.equals(((Named) o).id);
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class Labeled extends Named {
+  String label;
+}
+";
+
+const PERSISTENCE: [(&str, &str); 3] = [
+    ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
+    ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
+    ("jakarta/persistence/Embeddable.java", "package jakarta.persistence;\n\npublic @interface Embeddable {}\n"),
+];
+
+fn equality_files() -> Vec<(&'static str, &'static str)> {
+    let mut files = PERSISTENCE.to_vec();
+    files.extend([
+        ("e/BaseRecord.java", BASE_RECORD),
+        ("e/Invoice.java", INVOICE),
+        ("e/Rule.java", RULES),
+        ("e/OverrideRule.java", OVERRIDE_RULE),
+        ("e/StandIn.java", STAND_IN),
+        ("e/Ref.java", REF),
+        ("e/NodeRef.java", NODE_REF),
+        ("e/Point.java", POINT),
+        ("e/Named.java", NAMED),
+    ]);
+    files
+}
+
+/// #4044: entities inherit an id-based `equals` from their mapped base, and a key `equals` guarded by `getClass()`
+/// leaves fields out on purpose. A class that borrows the entity base unmarked, a `getClass()` equals over all of
+/// its class's fields and an `instanceof` equals over a key are still reported.
+#[test]
+fn equals_inherited_by_identity_design_is_not_reported() {
+    let mut expected = at("Named.java", &[1]);
+    expected.extend(at("Point.java", &[1]));
+    expected.extend(at("StandIn.java", &[1]));
+    assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), expected);
+}
+
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert_eq!(lines_with("CT_CONSTRUCTOR_THROW", &[("e/Cache.java", CONSTRUCTORS)], &["--spotbugs-exact"]), at("Cache.java", &[8]));
     let exact = lines_with("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)], &["--spotbugs-exact"]);
     assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
+    let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
+    assert_eq!(equals.len(), 6, "{equals:?}");
 }

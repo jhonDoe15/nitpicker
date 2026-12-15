@@ -1,6 +1,8 @@
 //! The equals patterns: EQ_DOESNT_OVERRIDE_EQUALS (a class adds fields but keeps the `equals(Object)` of its
 //! superclass) and EQ_COMPARETO_USE_OBJECT_EQUALS (a class defines `compareTo` and no `equals(Object)` at all).
+//! Outside `--spotbugs-exact`, an inherited `equals` that `identity.rs` finds identity by design is not reported.
 use super::super::{Context, names, place};
+use super::identity;
 use super::super::classes::{Shape, lines};
 use crate::java::helpers::has_modifier;
 use crate::java::types::index::TypeIndex;
@@ -103,6 +105,10 @@ fn doesnt_override(context: &Context, shape: &Shape, binary: &str) {
     }
     let Above::Declared(info, method) = above_seen(context.resolver.index, &shape.own) else { return };
     if info.flags & flag::ABSTRACT != 0 || method.is_abstract || method.detail.access & 0x10 != 0 {
+        return;
+    }
+    let index = context.resolver.index;
+    if super::super::hardened() && (identity::persistent(index, &shape.own, &info.name) || identity::keyed(context, info)) {
         return;
     }
     let owner = names::binary(context, &info.name);
