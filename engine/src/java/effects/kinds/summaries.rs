@@ -13,6 +13,8 @@
 //! sees the target without the branch the test skips (`pruned`). Every other rule reads the plain view.
 mod pruned;
 mod resolve;
+#[cfg(test)]
+mod trace_tests;
 
 use super::imports::{Table, Which};
 use super::literals::{Fixed, Literal};
@@ -22,6 +24,7 @@ use resolve::Known;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -64,6 +67,64 @@ struct Seen {
     len: usize,
 }
 
+/// What a call site read: a summary it read itself, or all an entry of the pruning memo read, kept by reference.
+enum Read {
+    One(Seen),
+    Entry(Rc<[Seen]>),
+}
+
+/// The summaries a call site read while it was classified, in the order it read them: each it read itself once, at
+/// the shortest length it was read at, and each entry of the pruning memo it took in once, shared with every other
+/// site that took it in. A summary only grows, so the site would give the same answer again exactly when each of
+/// them is still that long; keeping every read instead repeats a callee's reads once per call to it, which grows
+/// with the product of the calls on a path, and copying an entry's reads into each site grows with sites times
+/// entry (`pruned`).
+#[derive(Default)]
+struct Trace {
+    reads: Vec<Read>,
+    at: HashMap<String, usize>,
+}
+
+impl Trace {
+    fn record(&mut self, seen: Cow<'_, Seen>) {
+        match self.at.get(&seen.key).map(|at| &mut self.reads[*at]) {
+            Some(Read::One(known)) => known.len = known.len.min(seen.len),
+            _ => {
+                self.at.insert(seen.key.clone(), self.reads.len());
+                self.reads.push(Read::One(seen.into_owned()));
+            }
+        }
+    }
+
+    /// Takes in what an entry of the pruning memo read, once.
+    fn take_in(&mut self, entry: &Rc<[Seen]>) {
+        let known = |read: &Read| matches!(read, Read::Entry(known) if Rc::ptr_eq(known, entry));
+        if !self.reads.iter().any(known) {
+            self.reads.push(Read::Entry(entry.clone()));
+        }
+    }
+
+    /// Every summary read, once each, for an entry of the pruning memo: entries a caller takes in stay flat.
+    fn flat(self) -> Rc<[Seen]> {
+        let mut flat = Self::default();
+        for read in &self.reads {
+            match read {
+                Read::One(seen) => flat.record(Cow::Borrowed(seen)),
+                Read::Entry(entry) => entry.iter().for_each(|seen| flat.record(Cow::Borrowed(seen))),
+            }
+        }
+        flat.reads.into_iter().filter_map(|read| if let Read::One(seen) = read { Some(seen) } else { None }).collect()
+    }
+}
+
+/// Every summary a site's reads hold, in the order it read them.
+fn each(reads: &[Read]) -> impl Iterator<Item = &Seen> {
+    reads.iter().flat_map(|read| match read {
+        Read::One(seen) => std::slice::from_ref(seen),
+        Read::Entry(entry) => &entry[..],
+    })
+}
+
 pub struct Summaries {
     which: Which,
     /// Whether a call that passes literals sees its target without the branches they rule out.
@@ -73,8 +134,8 @@ pub struct Summaries {
     memo: RefCell<HashMap<String, Known>>,
     /// What `pruned` worked out this round for a target and the literals passed to it at a depth, with the summaries
     /// it read, so a second call with the same literals reads them too.
-    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Vec<Seen>)>>,
-    trace: RefCell<Option<Vec<Seen>>>,
+    pruned: RefCell<HashMap<(String, Fixed, usize), (Option<Sum>, Rc<[Seen]>)>>,
+    trace: RefCell<Option<Trace>>,
     targets: Targets,
     imports: RefCell<HashMap<String, Rc<Sum>>>,
     /// While the rounds run: the longest path of another module's summary that this round reads, and whether a
@@ -85,6 +146,9 @@ pub struct Summaries {
     positions: OnceCell<HashMap<String, usize>>,
     /// Whether a literal left a site out since the flag was last cleared.
     cut: Cell<bool>,
+    /// The most summaries one site read, for the tests.
+    #[cfg(test)]
+    longest: Cell<usize>,
 }
 
 /// `Summaries.label`: `Type.method()` as paths show a call.
@@ -126,6 +190,8 @@ impl Summaries {
             held: Cell::new(false),
             positions: OnceCell::new(),
             cut: Cell::new(false),
+            #[cfg(test)]
+            longest: Cell::new(0),
         }
     }
 
@@ -135,7 +201,7 @@ impl Summaries {
     /// no project class declares always reads as empty, so it is not looked up again.
     pub fn compute(&self, program: &Program) {
         let sites = program.summary_sites.get_or_init(|| Rc::new(sites(program))).clone();
-        let mut seen: Vec<Vec<Vec<Seen>>> =
+        let mut seen: Vec<Vec<Vec<Read>>> =
             sites.iter().map(|(_, calls)| calls.iter().map(|_| Vec::new()).collect()).collect();
         let mut changed = true;
         for round in 0..ROUNDS {
@@ -152,9 +218,11 @@ impl Summaries {
                     if round > 0 && self.unchanged(program, seen) {
                         continue;
                     }
-                    *self.trace.borrow_mut() = Some(Vec::new());
+                    *self.trace.borrow_mut() = Some(Trace::default());
                     let found = self.at(program, call);
-                    *seen = self.trace.borrow_mut().take().unwrap_or_default();
+                    *seen = self.trace.borrow_mut().take().map(|trace| trace.reads).unwrap_or_default();
+                    #[cfg(test)]
+                    self.longest.set(self.longest.get().max(each(seen).count()));
                     for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
                     }
@@ -167,8 +235,8 @@ impl Summaries {
     }
 
     /// Whether every summary a site read is as long as it was; looks them up in the order the site did.
-    fn unchanged(&self, program: &Program, seen: &[Seen]) -> bool {
-        seen.iter().all(|Seen { key, target: (owner, name, desc), len }| {
+    fn unchanged(&self, program: &Program, reads: &[Read]) -> bool {
+        each(reads).all(|Seen { key, target: (owner, name, desc), len }| {
             self.known(program, key, owner, name, desc).len() == *len
         })
     }
@@ -215,7 +283,7 @@ impl Summaries {
         let missing = || matches!(*self.targets.get(program, &key, owner, name, desc), Target::Missing);
         if let Some(trace) = self.trace.borrow_mut().as_mut().filter(|_| !missing()) {
             let target = (owner.to_string(), name.to_string(), desc.to_string());
-            trace.push(Seen { key, target, len: sum.0.len() });
+            trace.record(Cow::Owned(Seen { key, target, len: sum.0.len() }));
         }
         sum
     }
