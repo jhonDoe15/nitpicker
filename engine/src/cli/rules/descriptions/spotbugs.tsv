@@ -192,7 +192,7 @@ RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	spotbugs/RCN_REDUNDANT_NULLCHECK_W
 RC_REF_COMPARISON	spotbugs/RC_REF_COMPARISON	Suspicious reference comparison
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	spotbugs/RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	Suspicious reference comparison of boolean values
 REC_CATCH_EXCEPTION	spotbugs/REC_CATCH_EXCEPTION	Exception is caught when exception is not thrown
-REDOS	own	A regular expression with nested repetition that can take exponential time on some inputs.
+REDOS	own	A regular expression with nested or overlapping repetition whose matching time grows at least polynomially with the input length, unless the input is capped before the match.
 RR_NOT_CHECKED	spotbugs/RR_NOT_CHECKED	Method ignores results of inputstream read
 RSA_KEY_SIZE	own	An RSA key generator set up with fewer than 2048 bits.
 RSA_NO_PADDING	own	RSA asked for with NoPadding, which encrypts without any padding; use OAEP.
