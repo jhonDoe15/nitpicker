@@ -1,4 +1,6 @@
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
@@ -8,6 +10,7 @@ public class Lazy {
 
   private static final String FALLBACK = "none";
   private static final AtomicLong COUNTER = new AtomicLong();
+  private static final List<String> LISTENERS = new ArrayList<>();
 
   private static String rule;
   private static Long limit;
@@ -21,6 +24,10 @@ public class Lazy {
   private static String fallback;
   private static Mode start;
   private static String session;
+  private static String stamp;
+  private static Boolean started;
+  private static String label;
+  private static String name;
 
   static String rule() {
     if (rule == null) {
@@ -118,4 +125,36 @@ public class Lazy {
   private static String open() {
     return "s";
   }
+
+  static String stamp() {
+    if (stamp == null) {
+      stamp = String.valueOf(COUNTER);
+    }
+    return stamp;
+  }
+
+  static Boolean started() {
+    if (started == null) {
+      startDaemon();
+      started = true;
+    }
+    return started;
+  }
+
+  static String label() {
+    if (label == null) {
+      label = System.getProperty("app.label");
+      LISTENERS.add("registered");
+    }
+    return label;
+  }
+
+  static String name(String FALLBACK) {
+    if (name == null) {
+      name = FALLBACK;
+    }
+    return name;
+  }
+
+  private static void startDaemon() {}
 }
