@@ -61,7 +61,7 @@ struct Facts {
     remove_all: bool,
     /// Setters that only pass their one parameter on to the field's `set`.
     setters: HashMap<MethodKey, Key>,
-    /// One-argument methods called with `null`, or inside a `finally` block: through a setter, a clear.
+    /// One-argument methods called with `null`: through a setter, a clear.
     resets: HashSet<MethodKey>,
 }
 

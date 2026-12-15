@@ -874,12 +874,14 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
 - `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
-  a call: a private field created as a plain `new ThreadLocal<>()` (no initial value for `get` to store), used only
-  through `get`, `set` and `remove` anywhere in its top-level class, whose every `set` sits in a `try` of the same
-  method whose `finally` calls `remove()` or `set(null)` on it as an unconditional top-level statement. It is also
-  spared when the class owns its only instances: an enum, or a class with only private constructors, no annotation,
-  not `Serializable` or `Cloneable`, and no subclass, constructor reference or class literal in the file, which the
-  file creates exactly once, in its own static final field. Everything else keeps the finding
+  a call: a private field created as a plain `new ThreadLocal<>()` (not an `InheritableThreadLocal`, whose value a
+  thread started meanwhile copies, and no initial value for `get` to store), used only through `get`, `set` and
+  `remove` anywhere in its top-level class, whose every `set` sits in a `try` of the same method whose `finally`
+  calls `remove()` or `set(null)` on it as a top-level statement with no `return`, `throw`, `break`, `continue` or
+  `yield` before it. It is also spared when the class owns its only instances: an enum, or a class with only private
+  constructors, no annotation on the class or a constructor, not `Serializable` or `Cloneable`, and no subclass,
+  constructor reference or class literal in the file, which the file creates exactly once, in a static final field
+  of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
 
 ## Checks spared in annotated classes

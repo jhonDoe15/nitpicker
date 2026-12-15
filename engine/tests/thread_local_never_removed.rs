@@ -71,25 +71,25 @@ fn fast_thread_local_remove_all_clears_every_fast_thread_local() {
 }
 
 /// A static or private setter that only passes its parameter on to `set` clears the field where any file calls it
-/// with `null`, at a reset hook or in a `finally` block (#4051): `Order` and `Lookup` are not reported. A setter only
-/// called with a value (`Customer`), restored through with a saved value (`Tenant`), one that wraps its argument so
-/// `null` still leaves a value (`Session`), one that gives `null` on a test other than a null check (`Currency`), an
-/// overloaded setter (`Region`), an instance setter a subclass may override (`Basket`), null calls only in a lambda
-/// or an anonymous class, which may run on another thread (`Courier`), and a map that request code fills and nothing
-/// clears (`Values`) are.
+/// with `null`, at a reset hook or in a `finally` block (#4051): `Acorn` and `Forecast` are not reported. A setter
+/// only called with a value (`Rake`), restored through with a saved value (`Plot`), one that wraps its argument so
+/// `null` still leaves a value (`Hose`), one that gives `null` on a test other than a null check (`Pail`), an
+/// overloaded setter (`Shed`), an instance setter a subclass may override (`Trowel`), null calls only in a lambda or
+/// an anonymous class, which may run on another thread (`Sprinkler`), and a list that request code fills and nothing
+/// clears (`Almanac`) are.
 #[test]
 fn a_setter_called_with_null_anywhere_clears_the_field() {
     assert_eq!(
         rows("setters", &[]),
         expected(&[
-            ("shop/scope/Basket.java", 5, 46),
-            ("shop/scope/Courier.java", 7, 47),
-            ("shop/scope/Currency.java", 5, 46),
-            ("shop/scope/Customer.java", 5, 48),
-            ("shop/scope/Region.java", 5, 46),
-            ("shop/scope/Session.java", 5, 46),
-            ("shop/scope/Tenant.java", 5, 46),
-            ("shop/scope/Values.java", 8, 59),
+            ("shop/scope/Almanac.java", 8, 52),
+            ("shop/scope/Hose.java", 5, 46),
+            ("shop/scope/Pail.java", 5, 46),
+            ("shop/scope/Plot.java", 5, 46),
+            ("shop/scope/Rake.java", 5, 44),
+            ("shop/scope/Shed.java", 5, 46),
+            ("shop/scope/Sprinkler.java", 7, 49),
+            ("shop/scope/Trowel.java", 5, 46),
         ])
     );
 }

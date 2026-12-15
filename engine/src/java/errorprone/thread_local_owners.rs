@@ -1,11 +1,14 @@
 //! When an instance `ThreadLocal` field cannot pile up values, so `ThreadLocalUsage` leaves it alone (#4070). Both
 //! cases rest on what the file shows; anything it cannot rule out keeps the finding:
-//! - a private field created as a plain `new ThreadLocal<>()` (so `get` stores nothing), used only through `get`,
+//! - a private field created as a plain `new ThreadLocal<>()` (so `get` stores nothing, and unlike an
+//!   `InheritableThreadLocal` no thread started meanwhile copies the value), used only through `get`,
 //!   `set` and `remove` anywhere in its top-level class, whose every `set` runs inside a `try` of the same method
-//!   whose `finally` removes it (or sets `null`) as an unconditional top-level statement: no value outlives the call;
-//! - the class owns its only instances: an enum, or a class with only private constructors, no annotation, not
-//!   `Serializable` or `Cloneable`, no subclass, constructor reference or class literal of it in the file, that the
-//!   file creates exactly once, in its own static final field.
+//!   whose `finally` removes it (or sets `null`) as a top-level statement with no exit anywhere before it: no value
+//!   outlives the call;
+//! - the class owns its only instances: an enum, or a class with only private constructors, no annotation on the
+//!   class or a constructor, not `Serializable` or `Cloneable`, no subclass, constructor reference or class literal
+//!   of it in the file, that the file creates exactly once, in a static final field of the class itself or of a
+//!   private static class nested in it (the lazy holder).
 use super::Context;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::{has_modifier, modifiers};
@@ -23,13 +26,13 @@ pub fn spared(context: &Context, declaration: Node, declarator: Node) -> bool {
     single_instances(context, &field) || (private && plain_creation(context, declarator) && cleared_after_every_set(context, &field))
 }
 
-/// The field starts as `new ThreadLocal<>()` or `new InheritableThreadLocal<>()` with no class body: no initial value
-/// that a `get` would store.
+/// The field starts as `new ThreadLocal<>()` with no class body: no initial value that a `get` would store, and no
+/// copy in a thread started while it is set, as an `InheritableThreadLocal` would make.
 fn plain_creation(context: &Context, declarator: Node) -> bool {
     let Some(value) = declarator.child_by_field_name("value").filter(|value| value.kind() == "object_creation_expression") else { return false };
     let body = named_children(value).iter().any(|part| part.kind() == "class_body");
     let created = value.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
-    let plain = matches!(created, Some(Type::Class(name, _)) if name == "java.lang.ThreadLocal" || name == "java.lang.InheritableThreadLocal");
+    let plain = matches!(created, Some(Type::Class(name, _)) if name == "java.lang.ThreadLocal");
     plain && !body
 }
 
@@ -72,12 +75,14 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     if class.kind() == "enum_declaration" {
         return true;
     }
-    let annotated = modifiers(class).is_some_and(|list| named_children(list).iter().any(|part| part.kind().ends_with("annotation")));
+    // A framework or generated code may create an annotated class, or call an annotated private constructor.
+    let annotated = |member: Node| modifiers(member).is_some_and(|list| named_children(list).iter().any(|part| part.kind().ends_with("annotation")));
     let index = context.resolver.index;
     let copied = index.is_subtype(field.name, "java.io.Serializable") || index.is_subtype(field.name, "java.lang.Cloneable");
     let body = class.child_by_field_name("body").map(named_children).unwrap_or_default();
     let constructors: Vec<&Node> = body.iter().filter(|member| member.kind() == "constructor_declaration").collect();
-    if annotated || copied || constructors.is_empty() || !constructors.iter().all(|constructor| has_modifier(**constructor, "private")) {
+    let closed = constructors.iter().all(|constructor| has_modifier(**constructor, "private") && !annotated(**constructor));
+    if annotated(class) || copied || constructors.is_empty() || !closed {
         return false;
     }
     let simple = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
@@ -96,13 +101,18 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     held == 1 && elsewhere == 0
 }
 
-/// Part of the initializer of a static final field of `class` itself.
+/// Part of the initializer of a static final field of `class` itself, or of a private static class nested in it.
 fn in_own_static_field(node: Node, class: Node) -> bool {
     let mut current = parent(node);
     while let Some(above) = current {
         match above.kind() {
             "field_declaration" => {
-                let own = parent(above).and_then(parent).is_some_and(|holder| holder.id() == class.id());
+                let holder = parent(above).and_then(parent);
+                let nested = |holder: Node| {
+                    let private_static = holder.kind() == "class_declaration" && has_modifier(holder, "private") && has_modifier(holder, "static");
+                    private_static && parent(holder).and_then(parent).is_some_and(|outer| outer.id() == class.id())
+                };
+                let own = holder.is_some_and(|holder| holder.id() == class.id() || nested(holder));
                 return own && has_modifier(above, "static") && has_modifier(above, "final");
             }
             "class_body" | "method_declaration" | "constructor_declaration" | "lambda_expression" => return false,
@@ -155,15 +165,18 @@ fn clears(context: &Context, field: &Field, call: Node) -> bool {
     shape && call.child_by_field_name("object").is_some_and(|object| refers(context, field, object) == Some(true))
 }
 
-/// The `finally` block clears the field in one of its own statements, before any `return`, `throw`, `break` or
-/// `continue`: a clear under a condition, a loop or a nested `try` may not run.
+/// The `finally` block clears the field in one of its own statements, with no `return`, `throw`, `break`, `continue`
+/// or `yield` at any depth before it: a clear under a condition, a loop or a nested `try` may not run.
 fn finally_clears(context: &Context, field: &Field, finally: Node) -> bool {
     let block = named_children(finally).into_iter().find(|part| part.kind() == "block");
     for statement in block.map(named_children).unwrap_or_default() {
-        match statement.kind() {
-            "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => return false,
-            "expression_statement" if statement.named_child(0).is_some_and(|call| call.kind() == "method_invocation" && clears(context, field, call)) => return true,
-            _ => {}
+        if statement.kind() == "expression_statement" && statement.named_child(0).is_some_and(|call| call.kind() == "method_invocation" && clears(context, field, call)) {
+            return true;
+        }
+        let mut exits = false;
+        walk(statement, |node| exits |= matches!(node.kind(), "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement"));
+        if exits {
+            return false;
         }
     }
     false
