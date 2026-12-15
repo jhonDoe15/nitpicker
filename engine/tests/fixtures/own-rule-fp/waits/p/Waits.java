@@ -171,7 +171,7 @@ public class Waits extends Controller {
         return request.setRequestTimeout(NO_TIMEOUT).execute().get().getResponseBody();
     }
 
-    String boundedByConstant() throws Exception {
+    String namedPositiveConstant() throws Exception { // a name needs constant resolution from the engine
         return request.setRequestTimeout(TEN_SECONDS).execute().get().getResponseBody();
     }
 
