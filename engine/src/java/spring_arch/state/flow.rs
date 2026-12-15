@@ -253,3 +253,25 @@ pub fn created(values: &[Flow]) -> Ids {
 pub fn static_field(owner: &str, name: &str) -> Id {
     id(format!("{STATIC}{}.{name}", owner.rsplit('/').next().unwrap_or(owner)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Flow, Ids, field_of, held, id};
+
+    fn ids(found: &[&str]) -> Ids {
+        found.iter().map(|one| id(*one)).collect()
+    }
+
+    /// #4049: the map a static singleton's method hands out of its own state is reachable from the static, so request
+    /// data put into it (`Services.registry.map().put(userId, details)`) still reaches it; nothing in the bytecode tells
+    /// a constant key meant to be shared from a request-derived one.
+    #[test]
+    fn a_field_handed_out_by_a_method_of_a_static_singleton_stays_the_static() {
+        let receiver = Flow::new(1, Ids::new(), ids(&["static:Services.registry"]));
+        let plain = |_: &str| false;
+        assert_eq!(held(&ids(&["field:entries"]), std::slice::from_ref(&receiver), true, "Registry", &plain), ids(&["static:Services.registry"]));
+        assert_eq!(field_of(receiver.alias(), "Holder", "current", &plain), ids(&["static:Services.registry"]));
+        let own = Flow::new(1, Ids::new(), ids(&["new:4"]));
+        assert_eq!(held(&ids(&["field:entries"]), &[own], true, "Registry", &plain), ids(&["new:4"]));
+    }
+}
