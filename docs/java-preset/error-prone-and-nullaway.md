@@ -843,6 +843,17 @@ The maintainers decided in #3900 to harden checks against false positives even w
 from Error Prone. Each difference below has a fixture and a still-reported twin in
 `engine/tests/errorprone_false_positives.rs`.
 
+- `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
+  body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
+  `Throwable` is not reported where losing the interrupt costs nothing, the shapes `pmd/SwallowedInterrupt` also
+  leaves alone: the catch calls `shutdownNow()` on an `ExecutorService` or `cancel(true)` on a `Future`, every call
+  of the `try` that can throw the interruption is `get()` on the future a completion callback of that future was
+  handed, the `try` sits in a `while` or `do` loop whose condition reads a `volatile` field (not a local of the same
+  name) or an `AtomicBoolean` and not the interrupt flag, or the `try` holds a loop in the `run()` of a `Thread`
+  subclass and ends it. A `Runnable`'s `run()` stays reported, as its caller may carry on. In a loop the message says
+  what the swallow costs: a loop that stops on the interrupt flag or never stops keeps the thread running, a loop
+  over items keeps working through them. Error Prone findings carry no severity of their own, so this ranking lives
+  in the message.
 - `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
