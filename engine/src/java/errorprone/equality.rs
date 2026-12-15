@@ -180,6 +180,18 @@ pub fn element_step<'t>(context: &Context<'t>, declared: Node<'t>) -> Option<(No
     step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call))).map(|call| (lambda, call))
 }
 
+/// Whether `==` on two boxes can only compare values: one side is `Boolean.TRUE` or `Boolean.FALSE` and the other is
+/// not made with `new`, or both can only be cached boxes. BoxedPrimitiveEquality and ReferenceEquality both skip it.
+pub fn value_safe_boxes(context: &Context, node: Node) -> bool {
+    let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
+    if !boxed(context, left) || !boxed(context, right) {
+        return false;
+    }
+    let created = |side: Node| unwrap(side).kind() == "object_creation_expression";
+    let canonical = (boolean_constant(context, left) && !created(right)) || (boolean_constant(context, right) && !created(left));
+    canonical || (cached_box(context, left, 0) && cached_box(context, right, 0))
+}
+
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
     if node.kind() != "binary_expression" {
         return;
@@ -196,10 +208,7 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     if !boxed(context, left) || !boxed(context, right) {
         return;
     }
-    let cached = cached_box(context, left, 0) && cached_box(context, right, 0);
-    let created = |side: Node| unwrap(side).kind() == "object_creation_expression";
-    let canonical = (boolean_constant(context, left) && !created(right)) || (boolean_constant(context, right) && !created(left));
-    if canonical || cached || super::identity::deliberate_identity(context, node) {
+    if value_safe_boxes(context, node) || super::identity::deliberate_identity(context, node) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };

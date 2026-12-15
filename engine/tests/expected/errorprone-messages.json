@@ -644,7 +644,6 @@
 ["e/B3Numeric.java", "ReferenceEquality", 86, 32, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'boolean o = new Integer(p).equals(a);'?"],
 ["e/B3Numeric.java", "ReferenceEquality", 89, 19, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'boolean m = a.equals(obj);'?"],
 ["e/B3Numeric.java", "ReferenceEquality", 90, 21, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'boolean l = (a).equals((b));'?"],
-["e/B3Numeric.java", "ReferenceEquality", 92, 30, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'boolean j = Objects.equals(Boolean.TRUE, Boolean.valueOf(true));' or 'boolean j = Boolean.TRUE.equals(Boolean.valueOf(true));'?"],
 ["e/B3Numeric.java", "ReturnValueIgnored", 117, 18, "[ReturnValueIgnored] Return value of 'format' must be used\n  Did you mean 'var unused = String.format(\"a\", new Object[] {1, 2});' or to remove this line?"],
 ["e/B3Numeric.java", "ReturnValueIgnored", 118, 18, "[ReturnValueIgnored] Return value of 'format' must be used\n  Did you mean 'var unused = String.format(\"a\", new Object[] {});' or to remove this line?"],
 ["e/B3Numeric.java", "ReturnValueIgnored", 119, 18, "[ReturnValueIgnored] Return value of 'format' must be used\n  Did you mean 'var unused = String.format(\"a\", new Object[2]);' or to remove this line?"],

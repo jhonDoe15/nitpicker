@@ -644,7 +644,6 @@
 ["e/B3Numeric.java", "ReferenceEquality", 86, 32],
 ["e/B3Numeric.java", "ReferenceEquality", 89, 19],
 ["e/B3Numeric.java", "ReferenceEquality", 90, 21],
-["e/B3Numeric.java", "ReferenceEquality", 92, 30],
 ["e/B3Numeric.java", "ReturnValueIgnored", 117, 18],
 ["e/B3Numeric.java", "ReturnValueIgnored", 118, 18],
 ["e/B3Numeric.java", "ReturnValueIgnored", 119, 18],

@@ -31,6 +31,26 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
     found
 }
 
+/// The rule and line of every Error Prone and SpotBugs finding on `wanted` lines of a fixture, every check running, so
+/// a test sees a line one rule stops reporting come back under another rule's name.
+fn rules_on(fixture: &str, wanted: &[u64]) -> Vec<(String, u64)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-fp").join(fixture);
+    let out = std::env::temp_dir().join(format!("nitpicker-ep-value-fp-{}-{fixture}-all.json", std::process::id()));
+    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&root).args(["--rules", "_ErrorProne,_SpotBugs", "--out"]).arg(&out).status();
+    let text = if ran.is_ok_and(|status| status.success()) { std::fs::read_to_string(&out).unwrap_or_default() } else { String::new() };
+    let _ = std::fs::remove_file(&out);
+    let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let mut found: Vec<(String, u64)> = report["findings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|finding| Some((finding["rule"].as_str()?.to_string(), finding["line"].as_u64()?)))
+        .filter(|(_, line)| wanted.contains(line))
+        .collect();
+    found.sort();
+    found
+}
+
 /// `==` against `Boolean.TRUE`, between two values that can only be cached boxes, as the fast path before `equals` or
 /// `compareTo` of the same pair, and in the branch taken when one of two locals is null is not reported. Two `Boolean`
 /// variables, ids read from objects, a large or reassigned value, a map value, a `reduce` accumulator, `new Boolean`,
@@ -39,6 +59,19 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
 #[test]
 fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
     assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93]);
+}
+
+/// The `Boolean.TRUE` and cached-box lines come back under no other Error Prone check, while a comparison of two large
+/// boxes is still reported by the checks that reported it before. The SpotBugs port still reports the skipped lines,
+/// as SpotBugs does: it keeps its own parity, and its matching skip is left open on #4076.
+#[test]
+fn value_safe_boxes_are_skipped_by_every_error_prone_check() {
+    let skipped = rules_on("boxed", &[11, 12, 20, 36]);
+    let row = |rule: &str, line: u64| (rule.to_string(), line);
+    let still = [row("RC_REF_COMPARISON", 20), row("RC_REF_COMPARISON", 36), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 11), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 12)];
+    assert_eq!(skipped, still);
+    let large = rules_on("boxed", &[33]);
+    assert_eq!(large, [row("BoxedPrimitiveEquality", 33), row("RC_REF_COMPARISON", 33), row("ReferenceEquality", 33)]);
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same

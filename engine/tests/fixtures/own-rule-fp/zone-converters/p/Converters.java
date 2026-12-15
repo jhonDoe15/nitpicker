@@ -20,7 +20,7 @@ class StampDescriptor extends AbstractTypeDescriptor<LocalDateTime> {
     return GregorianCalendar.from(value.atZone(ZoneId.systemDefault()));
   }
 
-  LocalDateTime fromDate(Date value) {
+  LocalDateTime fromLegacy(Date value) {
     return LocalDateTime.ofInstant(value.toInstant(), ZoneId.systemDefault());
   }
 }

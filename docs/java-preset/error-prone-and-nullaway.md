@@ -876,7 +876,8 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 - `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
   (AssertJ, or Truth's `that`) chained to `isFalse()` is not reported: the test checks on purpose that `equals`
   rejects a foreign type. The same call asserted true or used anywhere else stays reported.
-- `ReferenceEquality` (#4082): not reported when `this` meets each element of a scan (`p != this` on the parameter
+- `ReferenceEquality` (#4082): not reported on the two boxes `BoxedPrimitiveEquality` below leaves alone, nor
+  when `this` meets each element of a scan (`p != this` on the parameter
   of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
   reassign), when `==` is OR'ed (`!=` AND'ed) with a value test of the same pair (`a.equals(b)`,
   `Objects.equals(a, b)`, `a.compareTo(b) == 0`, also behind guards), or in the branch an `if` or `?:` takes when
@@ -890,7 +891,8 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   called on `Stream.of`, `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch
   of `ReferenceEquality` above are not reported either. Two `Boolean` variables, `new Boolean(...)`, boxed ids read
   from objects, constants outside the cache, `reduce` accumulators, an ordering next to `==`, the branch of
-  `a != null || b != null` and fields in the null branch stay reported.
+  `a != null || b != null` and fields in the null branch stay reported. The SpotBugs port still reports
+  the two boxes (`RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`), as SpotBugs does.
 
 ## Checks spared in annotated classes
 

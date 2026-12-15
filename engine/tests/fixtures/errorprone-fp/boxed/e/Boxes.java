@@ -4,14 +4,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 class Boxes {
-  static class Usage { Long ownerId; Boolean enabled; }
-  static class Owner { Long id; }
+  static class Meter { Long lenderId; Boolean enabled; }
+  static class Lender { Long id; }
   static final Integer DEFAULT_LEASE = 259200;
 
   boolean flag(Boolean enabled) { return enabled == Boolean.TRUE; }
-  boolean off(Usage usage) { return Boolean.FALSE != usage.enabled; }
+  boolean off(Meter meter) { return Boolean.FALSE != meter.enabled; }
   boolean flags(Boolean a, Boolean b) { return a == b; }
-  boolean ids(Usage usage, Owner owner) { return usage.ownerId == owner.id; }
+  boolean ids(Meter meter, Lender lender) { return meter.lenderId == lender.id; }
   boolean lease(Integer lease) { return lease != DEFAULT_LEASE; }
 
   boolean small() {
@@ -90,5 +90,5 @@ class Boxes {
   boolean atMostStatic(Long a, Long b) { return Long.compare(a, b) < 0 || a == b; }
   boolean changed(Long a, Long b) { return a != b && !a.equals(b); }
   boolean sameOrdered(Long a, Long b) { return Long.compare(a, b) == 0 || a == b; }
-  boolean both(Long a, Long b) { return a == b && a.equals(b); }
+  boolean joint(Long a, Long b) { return a == b && a.equals(b); }
 }
