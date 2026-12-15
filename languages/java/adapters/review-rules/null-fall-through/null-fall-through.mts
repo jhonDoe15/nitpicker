@@ -5,6 +5,8 @@ import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { findFallThroughs } from './branches.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
+import { endingCalls } from '../../reporting/null-findings/ending-calls.mts';
+import { textIndex } from '../../reporting/source-facts/source-index.mts';
 
 function fallThroughMessage(name: string, kotlin: boolean, use?: string): string {
   const target = use === undefined ? 'code that uses' : `\`${use}\`, which uses`;
@@ -20,17 +22,26 @@ export function readNullFallThroughFindings(
   options: MainSourceOptions,
 ): ReviewFinding[] {
   const finding = findingFactory();
-  return mainSourceTexts(projectRoot, options).flatMap(({ file, text, kotlin }) =>
-    findFallThroughs(parseSource(text, { file, kotlin })).map(({ line, use, name, method }) =>
-      finding({
-        rule: NULL_FALL_THROUGH_RULE,
-        file,
-        line,
-        symbol: name,
-        key: `${file}:${method}:${name}`,
-        message: fallThroughMessage(name, kotlin, use),
-      }),
-    ),
+  const texts = mainSourceTexts(projectRoot, options);
+  // A null branch that ends in a call which never returns (a Play render, a helper that always throws)
+  // does not fall through.
+  const ending = endingCalls(
+    textIndex(texts.filter(({ kotlin }) => !kotlin)),
+    options.policy?.neverReturns ?? [],
+  );
+  return texts.flatMap(({ file, text, kotlin }) =>
+    findFallThroughs(parseSource(text, { file, kotlin }))
+      .filter(({ line }) => !ending.endsIfAt(file, line))
+      .map(({ line, use, name, method }) =>
+        finding({
+          rule: NULL_FALL_THROUGH_RULE,
+          file,
+          line,
+          symbol: name,
+          key: `${file}:${method}:${name}`,
+          message: fallThroughMessage(name, kotlin, use),
+        }),
+      ),
   );
 }
 
