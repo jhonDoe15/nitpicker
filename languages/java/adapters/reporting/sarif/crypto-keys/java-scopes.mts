@@ -1,4 +1,5 @@
 import { escapeRegExp } from '../../../typed/regex-escape.mts';
+import { blanked } from '../../source-facts/java-model.mts';
 export type Scopes = { initializers(name: string): string[] | undefined };
 type Blocks = {
   readonly depths: Int32Array;
@@ -11,13 +12,8 @@ type Method = {
   readonly parameters: ReadonlySet<string>;
 };
 
-const BLANKED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
 const CONTROL = /^(?:if|for|while|switch|catch|synchronized|try|else|do)\b/u;
 const ASSIGN = '\\s*(?:[-+*/|&^%]|<<|>>>?)?=(?!=)([^;]*);';
-
-export function blanked(source: string): string {
-  return source.replaceAll(BLANKED, (text) => text.replaceAll(/[^\r\n]/gu, ' '));
-}
 
 function blocks(clean: string, offset: number): Blocks {
   const open: number[] = [];

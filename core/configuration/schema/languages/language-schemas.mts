@@ -1,4 +1,5 @@
 import { FORMATTERS as GO_FORMATTERS } from '../../../../languages/go/catalog/go-formatter-names.mts';
+import { BINARY_NAME } from '../../../../languages/java/catalog/settings/spring-roles.mts';
 import { JAVA_KEYS } from '../../../../languages/java/catalog/settings/build-tool-setting.mts';
 import { JAVA_BUILD_TOOLS } from '../../../../languages/java/catalog/java-build.mts';
 import {
@@ -81,6 +82,21 @@ export const java = scope('Java and Kotlin build settings (java and kotlin prese
       'Set to true to also analyze generated sources (build-directory roots such as protobuf output, ' +
       'and annotation processor output); default false.',
     type: 'boolean',
+  },
+  neverReturns: {
+    description:
+      'Methods that never return normally (they always throw), as "<binary class name>.<method name>", ' +
+      'such as "com.example.web.Responses.fail"; a nested class may be written with $ or a dot. A call ' +
+      'statement to one ends the path: unqualified from a class that extends that class, or qualified ' +
+      "by that class's name. An entry wins over what the body of a project method shows, and it is " +
+      'needed for a helper a subclass inherits or may override, and for super calls. Added to the ' +
+      'built-in Play 1.x list (play.mvc.Controller methods such as renderJSON, notFound, forbidden, ' +
+      'redirect). NP_NULL_ON_SOME_PATH, NP_NULL_ON_SOME_PATH_EXCEPTION, NP_NULL_PARAM_DEREF, ' +
+      'NP_NULL_PARAM_DEREF_NONVIRTUAL, NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS and the review rule ' +
+      'pmd/NullBranchFallThrough treat such a call as an exit. Default: only the built-ins.',
+    type: 'array',
+    uniqueItems: true,
+    items: { type: 'string', pattern: BINARY_NAME.source },
   },
 });
 
