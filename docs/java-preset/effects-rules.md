@@ -134,15 +134,20 @@ a literal `null`, `true` or `false` passed by the caller rules out, in a `static
 `pinNote(m, null)` that tests `author != null`; a value through a local, a method a subclass may override, a
 parameter set again before the test, or a method of another module does not count); a loop or stream over a
 `static final` field, read as the field itself, that every store of the class initializer sets to `List.of`,
-`Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`/`setOf`/`mapOf` or an array of constant length, when every
-exit of the loop tests that collection's bound (an array argument from elsewhere, as in `List.of(pickColumns())`,
-or a property read through its getter does not count; this rule only: `JobLoopWithoutItemIsolation` still wants
-each item kept apart); a query that a `setParameter` of its own gives a slice in a loop that steps through slices:
-a `subList` from a local the loop moves by more than one each time round (whole, or element by element in a loop of
-its own), or the element of a `for` loop over what `partition`, `chunked` or `windowed` returns, when no other item
-is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call given
-the group of a map (`map.forEach((key, group) -> ...)`, `entry.getValue()`, also through
-`stream().map(...).toList()`); and a loop that leaves on what its I/O call returned when that call takes no item of
+`Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`/`setOf`/`mapOf` or an array initializer of at most 16
+constants, when every exit of the loop tests that collection's bound (an array argument from elsewhere, as in
+`List.of(pickColumns())`, a larger array or one not set to constants, or a property read through its getter does
+not count; a `Map.of` field counts through `forEach`, `keySet()` and `values()`, while a `for` loop over its
+`entrySet()` that reads `getKey`/`getValue` still counts per item; this rule only: `JobLoopWithoutItemIsolation`
+still wants each item kept apart); a query that a `setParameter` of its own gives a slice in the one loop that
+repeats it, when that loop steps through slices: a `subList` from the loop's own counter that it moves by more than
+one each time round, once, by a constant or by the slice's width (whole, or element by element in a loop of its
+own), or the element the loop takes itself from what `partition`, `chunked` or `windowed` returns, when no other
+item is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call
+given the element of the one loop that repeats it, or of the lambda run per element with no loop of its own around
+the call, such as the group of a map (`map.forEach((key, group) -> ...)`, `entry.getValue()`, also through
+`stream().map(...).toList()`; an element of an outer loop or a split string, copied inside an inner loop over other
+items, still counts); and a loop that leaves on what its I/O call returned when that call takes no item of
 the loop but the cursor it took from its own result (the last id of the page). I/O that only a `catch` reaches still
 counts, as an exception can be the usual path. A loop the rule misjudges (a
 count-then-page loop, a cursor held in an object or an array, an exit through a flag set from the page) is not

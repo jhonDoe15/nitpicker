@@ -1,14 +1,17 @@
 //! Collections that the code fixes: a `static final` field that every store of its class initializer sets to a
-//! literal list (`List.of`, `Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`, a one-dimensional array of
-//! constant length). A loop or a stream over one runs a number of times the source decides, not the data, so its
-//! calls are not calls per item. A field set to a list that is filled later, to another method's result, or to an
-//! array whose length or elements come from elsewhere (`List.of(pickColumns())`) is not fixed.
+//! literal list (`List.of`, `Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`, an array initializer of at most
+//! `LONGEST_ARRAY` constants). A loop or a stream over one runs a number of times the source decides, not the data,
+//! so its calls are not calls per item. A field set to a list that is filled later, to another method's result, or
+//! to an array whose length or elements come from elsewhere (`List.of(pickColumns())`, `new int[4096]`) is not
+//! fixed.
 use super::method::{MethodFlow, Sources};
 use super::origins::Origins;
 use super::program::Program;
 use crate::java::bytecode::class::ACC_STATIC;
+use crate::java::bytecode::code::Operand;
 use crate::java::bytecode::code::opcodes::{
-    ANEWARRAY, ARRAYLENGTH, BIPUSH, GETSTATIC, IALOAD, ICONST_5, ICONST_M1, NEWARRAY, PUTSTATIC, SALOAD, SIPUSH,
+    ACONST_NULL, ANEWARRAY, ARRAYLENGTH, BIPUSH, GETSTATIC, IALOAD, IASTORE, ICONST_0, ICONST_5, ICONST_M1, LDC,
+    NEWARRAY, PUTSTATIC, SALOAD, SASTORE, SIPUSH,
 };
 use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
@@ -25,6 +28,8 @@ const LITERALS: &[(&str, &str)] = &[
     ("kotlin/collections/SetsKt", "setOf"),
     ("kotlin/collections/MapsKt", "mapOf"),
 ];
+/// The most elements an array initializer may have to count as fixed: a handful of names, not a table of rows.
+const LONGEST_ARRAY: i32 = 16;
 /// The calls that give the elements of the collection they are called on.
 const VIEWS: &[&str] = &[
     "iterator", "listIterator", "spliterator", "stream", "keySet", "values", "entrySet", "map", "filter", "sorted",
@@ -90,6 +95,50 @@ fn stores_into(init: &MethodFlow, index: usize, field: &Member) -> bool {
     target.is_some_and(|target| target.owner == field.owner && target.name == field.name)
 }
 
+/// The `int` a node pushes as a constant.
+pub fn int_constant(init: &MethodFlow, at: usize) -> Option<i32> {
+    let opcode = init.opcode(at);
+    if (i32::from(ICONST_M1)..=i32::from(ICONST_5)).contains(&opcode) {
+        return Some(opcode - i32::from(ICONST_0));
+    }
+    match init.insn(at).map(|insn| &insn.operand) {
+        Some(Operand::Int(value)) if init.is(at, BIPUSH) || init.is(at, SIPUSH) => Some(*value),
+        _ => None,
+    }
+}
+
+/// Whether the node makes an array of at most `LONGEST_ARRAY` elements that the initializer sets, each at a constant
+/// index to a constant: what `{"daily", "weekly"}` compiles to.
+fn array_initializer(init: &MethodFlow, origins: &Origins<'_>, at: usize) -> bool {
+    let only = |value: Option<Sources<'_>>| -> Option<usize> {
+        let terminals = origins.identity(value).terminals;
+        let [single] = terminals.items() else { return None };
+        Some(*single as usize)
+    };
+    let made = init.is(at, ANEWARRAY) || init.is(at, NEWARRAY);
+    let Some(length) = only(init.top(at)).and_then(|length| int_constant(init, length)).filter(|_| made) else {
+        return false;
+    };
+    let element = |store: usize| {
+        let opcode = init.opcode(store);
+        let array = only(init.operands(store).first().copied());
+        (i32::from(IASTORE)..=i32::from(SASTORE)).contains(&opcode) && array == Some(at)
+    };
+    let literal = |value: Option<Sources<'_>>| {
+        only(value).is_some_and(|value| (i32::from(ACONST_NULL)..=i32::from(LDC)).contains(&init.opcode(value)))
+    };
+    let mut set = Vec::new();
+    for store in (0..init.len()).filter(|store| element(*store)) {
+        let operands = init.operands(store);
+        let index = only(operands.get(1).copied()).and_then(|index| int_constant(init, index));
+        let Some(index) = index.filter(|_| literal(operands.get(2).copied())) else { return false };
+        set.push(index);
+    }
+    set.sort_unstable();
+    set.dedup();
+    (0..=LONGEST_ARRAY).contains(&length) && set.len() == length as usize
+}
+
 /// Whether the store puts a literal list into its field.
 fn literal_store(init: &MethodFlow, index: usize) -> bool {
     let origins = Origins::new(init);
@@ -97,11 +146,7 @@ fn literal_store(init: &MethodFlow, index: usize) -> bool {
         let terminals = origins.identity(value).terminals;
         !terminals.is_empty() && terminals.items().iter().all(|at| test(*at as usize))
     };
-    let constant = |at: usize| {
-        let opcode = init.opcode(at);
-        (i32::from(ICONST_M1)..=i32::from(ICONST_5)).contains(&opcode) || init.is(at, BIPUSH) || init.is(at, SIPUSH)
-    };
-    let array = |at: usize| (init.is(at, ANEWARRAY) || init.is(at, NEWARRAY)) && all(init.top(at), &constant);
+    let array = |at: usize| array_initializer(init, &origins, at);
     let factory = |at: usize| {
         let Some(call) = init.call(at).filter(|call| LITERALS.contains(&(&*call.owner, &*call.name))) else {
             return false;

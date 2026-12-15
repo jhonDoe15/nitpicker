@@ -12,6 +12,8 @@ public class Batches {
     private static final List<String> TABLES = List.of("drafts", "shelf", "trash");
     private static final String[] KINDS = {"daily", "weekly"};
     private static final String[] COLUMNS = {"tagged", "pinned"};
+    private static final int[] BUCKETS = new int[4096];
+    private static final Map<String, String> SHELVES = Map.of("drafts", "d", "trash", "t");
     private static final List<String> FILLED = new ArrayList<>();
     private static final List<String> EITHER;
     private static final String[] SIZED = new String[Integer.getInteger("tables", 2)];
@@ -55,6 +57,24 @@ public class Batches {
     public void eachRowNamed(List<Long> rows) {
         for (int at = 0; at < rows.size(); at++) {
             em.createNativeQuery("poke " + TABLES.get(0) + " set pinned = 1 where row = " + at).executeUpdate();
+        }
+    }
+
+    public void eachShelfName() {
+        for (String shelf : SHELVES.keySet()) {
+            em.createNativeQuery("purge " + shelf).executeUpdate();
+        }
+    }
+
+    public void eachShelfEntry() {
+        for (Map.Entry<String, String> shelf : SHELVES.entrySet()) {
+            em.createNativeQuery("purge " + shelf.getKey()).executeUpdate();
+        }
+    }
+
+    public void eachBucket() {
+        for (int pail : BUCKETS) {
+            em.createNativeQuery("select count(*) from note where pail = " + pail).getResultList();
         }
     }
 

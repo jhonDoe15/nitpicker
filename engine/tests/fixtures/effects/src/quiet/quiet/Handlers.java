@@ -4,8 +4,8 @@ import java.util.List;
 import org.springframework.web.client.RestOperations;
 
 /**
- * I/O that only a `catch` reaches is not I/O of the loop; I/O in the `try` or in a `finally` is. Under a lock, a
- * remote call in a `catch` still holds the lock.
+ * I/O a `catch` reaches is I/O of the loop, like I/O in the `try` or in a `finally`: the exception can be the usual
+ * path. Under a lock, a remote call in a `catch` still holds the lock.
  */
 public class Handlers {
     private final NoteRepository notes;

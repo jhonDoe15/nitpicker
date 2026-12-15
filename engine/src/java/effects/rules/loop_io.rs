@@ -7,7 +7,7 @@ use crate::java::bytecode::descriptor;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::batch::Batching;
 use crate::java::effects::flow::lambdas::Use;
-use crate::java::effects::flow::method::{MethodFlow, Sources};
+use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
@@ -29,11 +29,6 @@ const BATCH: &[&str] = &[
     "executeLargeBatch", "executePipelined", "mget", "mset", "hmget", "hmset", "findAllByIdIn",
 ];
 const WRITE_BEHIND: &[&str] = &["EntityManager.persist()", "EntityManager.remove()"];
-const CHUNKS: &[&str] = &["subList", "partition", "chunked", "windowed", "split"];
-const COPIES: &[&str] = &[
-    "copyOf", "toList", "toSet", "toMutableList", "unmodifiableList", "asList", "copyOfRange", "stream", "map",
-    "filter", "distinct", "sorted", "collect", "boxed", "mapToObj", "mapToLong", "mapToInt",
-];
 const COLLECTIONS: &[&str] = &["java/util/Collection", "java/lang/Iterable", "java/util/Map"];
 
 struct LoopIo<'a> {
@@ -42,16 +37,19 @@ struct LoopIo<'a> {
     memo: Memo<'a>,
     summaries: &'a Summaries,
     report: &'a mut Report,
-    /// Whether the body the walk is in was entered once per item of something.
-    per_item: bool,
+    /// Whether the walk entered each body once per item of something, by flow id.
+    entered: HashMap<usize, bool>,
+    /// Whether the method that makes each function-object body runs per item where it makes it, by flow id.
+    outer: HashMap<usize, bool>,
     /// How many parameters each function-object body declares, by flow id; the ones before are captured locals.
     declared: HashMap<usize, usize>,
 }
 
 pub fn run(program: &Program, summaries: &Summaries, report: &mut Report) {
     let walker = Walker::new(program, true).sparing_fixed();
-    let (batching, memo, declared) = (Batching::new(program), Memo::new(program), HashMap::new());
-    let mut rule = LoopIo { program, batching, memo, summaries, report, per_item: false, declared };
+    let (batching, memo) = (Batching::new(program), Memo::new(program));
+    let (entered, outer, declared) = (HashMap::new(), HashMap::new(), HashMap::new());
+    let mut rule = LoopIo { program, batching, memo, summaries, report, entered, outer, declared };
     for entry in program.entries() {
         walker.walk(&entry, Ctx::NONE, &mut rule);
     }
@@ -79,7 +77,11 @@ impl Visitor for LoopIo<'_> {
     }
 
     fn skips(&mut self, flow: &Rc<MethodFlow>, lambda: &Use) -> bool {
+        let at = lambda.index;
+        let looped = self.program.loops(flow).iter().any(|found| found.contains(at) && !found.paging && !found.fixed);
+        let outer = looped || self.entered.get(&flow.id).copied().unwrap_or(false);
         for body in &lambda.bodies {
+            self.outer.insert(body.id, outer);
             let all = descriptor::argument_count(&body.def().desc);
             let receiver = usize::from(body.def().access & ACC_STATIC == 0);
             let anonymous = self.program.anonymous(body.owner_name());
@@ -89,8 +91,8 @@ impl Visitor for LoopIo<'_> {
         self.memo.once(flow, lambda)
     }
 
-    fn enter(&mut self, _flow: &Rc<MethodFlow>, ctx: Ctx) {
-        self.per_item = ctx.element;
+    fn enter(&mut self, flow: &Rc<MethodFlow>, ctx: Ctx) {
+        self.entered.insert(flow.id, ctx.element);
     }
 }
 
@@ -131,28 +133,35 @@ impl LoopIo<'_> {
         self.report.add(RULE, flow, index, detail, extra);
     }
 
-    /// Whether the call gets a collection that is one element of the loop or that the loop fills.
+    /// Whether the call gets a collection that is the element of the loop that repeats it (or a slice it strides
+    /// through, or the element of the lambda run per element), or that the loop fills.
     fn chunked(&self, flow: &MethodFlow, index: usize, call: &Member) -> bool {
         if !flow.analyzed() {
             return false;
         }
         let origins = Origins::new(flow);
+        let repeat = self.repeat(flow, &origins, index);
+        let element = |value| match &repeat {
+            Some(repeat) => repeat.element(value),
+            None => self.lambda_element(flow, &origins, index, value),
+        };
         let passes_chunk = |(position, kind): (usize, &&str)| {
             let argument = flow.argument(index, position);
-            self.collection(kind)
-                && (self.element(flow, &origins, argument) || self.batching.accumulated(flow, index, argument))
+            self.collection(kind) && (element(argument) || self.batching.accumulated(flow, index, argument))
         };
         descriptor::arguments(&call.desc).iter().enumerate().any(passes_chunk)
     }
 
-    /// Whether the call ends a query chain that takes a chunk as a parameter or that pages with an offset that
-    /// moves and a page size above one, or runs a query that a statement of its own in the loop gives a chunk.
+    /// Whether the call ends a query chain that pages with an offset that moves and a page size above one, or runs a
+    /// query that a `setParameter` in the chain or a statement of its own gives a slice of the loop (`Repeat::slices`).
     fn stepped(&self, flow: &MethodFlow, index: usize) -> bool {
         if !flow.analyzed() {
             return false;
         }
         let origins = Origins::new(flow);
         let (mut first, mut max, mut current) = (false, false, index);
+        let terminals = |at: usize| origins.identity(flow.receiver(at)).terminals.items().to_vec();
+        let mut query: Vec<usize> = terminals(index).into_iter().map(|at| at as usize).collect();
         for _ in 0..8 {
             if flow.call(current).is_none() || flow.is(current, INVOKESTATIC) {
                 break;
@@ -165,22 +174,13 @@ impl LoopIo<'_> {
             };
             let previous = *previous as usize;
             let Some(step) = flow.call(previous) else { break };
-            if &*step.name == "setParameter" && self.chunk_argument(flow, &origins, previous, step) {
-                return true;
-            }
+            query.push(previous);
+            query.extend(terminals(previous).into_iter().map(|at| at as usize));
             first |= &*step.name == "setFirstResult" && self.advancing_argument(flow, &origins, previous, step);
             max |= &*step.name == "setMaxResults" && !self.single(flow, &origins, previous);
             current = previous;
         }
-        (first && max) || self.chunk_set(flow, &origins, index)
-    }
-
-    fn chunk_argument(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize, step: &Member) -> bool {
-        let chunk = |position: usize| {
-            let terminals = origins.identity(flow.argument(index, position)).terminals;
-            terminals.items().iter().any(|terminal| self.chunk(flow, origins, *terminal as usize, 0))
-        };
-        (0..descriptor::argument_count(&step.desc)).any(chunk)
+        (first && max) || self.repeat(flow, &origins, index).is_some_and(|repeat| repeat.slices(index, &query))
     }
 
     fn advancing_argument(&self, flow: &MethodFlow, origins: &Origins<'_>, index: usize, step: &Member) -> bool {
@@ -209,36 +209,5 @@ impl LoopIo<'_> {
     fn collection(&self, kind: &str) -> bool {
         let class = kind.strip_prefix('L').and_then(|name| name.strip_suffix(';'));
         kind.starts_with('[') || class.is_some_and(|name| self.program.index.is_subtype_of_any(name, COLLECTIONS))
-    }
-
-    /// Whether the value is an element of the loop, a chunk or a copy of one, or the last parameter a function-object
-    /// body declares (the element, or the group of a `Map.forEach`); a captured local is none of these.
-    fn element(&self, flow: &MethodFlow, origins: &Origins<'_>, value: Option<Sources<'_>>) -> bool {
-        self.element_at(flow, origins, value, 0)
-    }
-
-    fn element_at(&self, flow: &MethodFlow, origins: &Origins<'_>, value: Option<Sources<'_>>, depth: usize) -> bool {
-        let identity = origins.identity(value);
-        let taken = |terminal: &u32| {
-            self.program.element(flow, *terminal as usize) || self.chunk(flow, origins, *terminal as usize, depth)
-        };
-        if identity.terminals.items().iter().any(taken) {
-            return true;
-        }
-        let declared = self.declared.get(&flow.id).copied().unwrap_or(0);
-        let parameters = descriptor::argument_count(&flow.def().desc);
-        declared > 0 && parameters > 0 && identity.parameters.contains(flow.parameter_slot(parameters - 1))
-    }
-
-    /// Whether the node makes a chunk of a collection, or a copy of one or a stream over one that keeps it an
-    /// element, a chunk or a group (`entry.getValue().stream().map(...).toList()`).
-    fn chunk(&self, flow: &MethodFlow, origins: &Origins<'_>, terminal: usize, depth: usize) -> bool {
-        let Some(source) = flow.call(terminal).filter(|_| depth <= 6) else { return false };
-        if CHUNKS.contains(&&*source.name) {
-            return true;
-        }
-        let operands = flow.operands(terminal);
-        let Some(copied) = operands.first().filter(|_| COPIES.contains(&&*source.name)) else { return false };
-        self.element_at(flow, origins, Some(copied), depth + 1)
     }
 }

@@ -85,8 +85,9 @@ fn a_wait_on_a_fan_out_or_from_the_twin_itself_is_not_reported() {
 
 /// A loop over a `static final` list or array set to literal elements, itself or as a stream, runs a number of
 /// times the code fixes; one over a list filled at run time, set on one path only, given an array from elsewhere,
-/// made by a look-alike `of`, or an array whose length is read at run time still counts, and so does a loop that runs
-/// until data says so and only reads a fixed list. A job over a fixed list still needs each item kept apart.
+/// made by a look-alike `of`, an array whose length is read at run time, or a large array not filled with constants
+/// still counts, and so do a loop that runs until data says so and only reads a fixed list and a loop over the entries
+/// of a fixed map (its keys are fixed). A job over a fixed list still needs each item kept apart.
 #[test]
 fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     assert!(!reported("IoCallInLoop", "Sweeper.scour"), "{:?}", rows());
@@ -95,21 +96,25 @@ fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     assert!(!reported("IoCallInLoop", "Batches.eachTable"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachKind"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachTableStream"), "{:?}", rows());
-    for method in ["eachFilled", "eachEither", "eachSized", "eachSpread", "eachNamed", "drain", "eachRowNamed"] {
+    assert!(!reported("IoCallInLoop", "Batches.eachShelfName"), "{:?}", rows());
+    let still = ["eachFilled", "eachEither", "eachSized", "eachSpread", "eachNamed", "drain", "eachRowNamed"];
+    for method in still.into_iter().chain(["eachBucket", "eachShelfEntry"]) {
         assert!(reported("IoCallInLoop", &format!("Batches.{method}")), "{method}: {:?}", rows());
     }
 }
 
 /// A query that a statement of its own gives a slice is the batching when the loop steps through slices: a stride it
 /// moves itself (whole or element by element) or the parts of a partition. A query given one item, a fixed slice
-/// next to an item of the loop or of a queue drain, a stride of one, a piece of a split string, a slice query inside
-/// a loop or a lambda over other items, or a query run for each element of a slice or part still counts.
+/// next to an item of the loop or of a queue drain (also from a start set again each pass, or one part taken by a fixed
+/// index), a stride of one, a piece of a split string, a slice query inside a loop or a lambda over other items, or a
+/// query run for each element of a slice or part still counts.
 #[test]
 fn a_query_given_a_slice_by_its_own_statement_is_batched() {
     for method in ["Batches.eachSlice", "Batches.eachSliceRow", "Slices.eachPart", "Slices.eachSpan"] {
         assert!(!reported("IoCallInLoop", method), "{method}: {:?}", rows());
     }
-    for method in ["eachIdOfPart", "drainSliced", "eachSingle", "eachOwnerStrided"] {
+    let still = ["eachIdOfPart", "drainSliced", "eachSingle", "eachOwnerStrided"];
+    for method in still.into_iter().chain(["drainStartLocal", "drainFirstPart"]) {
         assert!(reported("IoCallInLoop", &format!("Slices.{method}")), "{method}: {:?}", rows());
     }
     assert!(reported("IoCallInLoop", "Batches.eachId"), "{:?}", rows());
@@ -120,12 +125,15 @@ fn a_query_given_a_slice_by_its_own_statement_is_batched() {
 }
 
 /// A call given a group of a map (through a stream over it) is one call per group; a call given a list that each
-/// item carries, or a copy of a list a lambda captured, still is one call per item.
+/// item carries, a copy of a list a lambda captured, or a copy of an outer loop's or lambda's element or of a split
+/// string, made in an inner loop over other items, still is one call per item.
 #[test]
 fn a_call_per_group_of_a_map_is_batched() {
     assert!(!reported("IoCallInLoop", "Batches.eachGroup"), "{:?}", rows());
     assert!(reported("IoCallInLoop", "Batches.eachNoteOwnIds"), "{:?}", rows());
-    assert!(reported("IoCallInLoop", "Slices.eachOwnerCopy"), "{:?}", rows());
+    for method in ["eachOwnerCopy", "eachNoteTagged", "eachGroupNote", "eachOwnerNote", "eachOwnerNoteLambda"] {
+        assert!(reported("IoCallInLoop", &format!("Slices.{method}")), "{method}: {:?}", rows());
+    }
 }
 
 /// A loop that leaves on what its call returned and passes on a cursor taken from that result pages; one that moves
