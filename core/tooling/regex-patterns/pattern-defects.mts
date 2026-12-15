@@ -197,49 +197,37 @@ function defect(message: Message): Defect {
 }
 
 const ATTACK_END = 'at least polynomial backtracking.';
-const SEVERITIES = ['This is going to cause exponential', 'This might cause exponential'];
+const EXPONENTIAL = 'This is going to cause exponential';
 
-/** A report's own subject and attack sentence, and the severity sentence after them, when it has that form. */
-function reportParts(
-  description: string,
-): { readonly said: string; readonly severity: string } | undefined {
-  const end = description.indexOf(ATTACK_END);
-  if (end < 0) {
-    return undefined;
-  }
-  const cut = end + ATTACK_END.length;
+/**
+ * A report's own subject and attack sentence, and the severity sentence after them. Both plugin
+ * templates (a trade between two quantifiers, a loop reaching itself) end the attack with
+ * `ATTACK_END` and then give one of two severity sentences.
+ */
+function reportParts(description: string): { readonly said: string; readonly severity: string } {
+  const cut = description.indexOf(ATTACK_END) + ATTACK_END.length;
   return { said: description.slice(0, cut), severity: description.slice(cut).trim() };
-}
-
-/** Lower is stronger: the plugin's exponential sentences first, any other after. */
-function severityRank(severity: string): number {
-  const rank = SEVERITIES.findIndex((start) => severity.startsWith(start));
-  return rank < 0 ? SEVERITIES.length : rank;
 }
 
 /**
  * One backtracking defect per pattern (#4048): the plugin reports each quantifier pair and attack
  * string apart, so one pattern gave several findings at one site. The merged defect lists each
  * report's own subject and attack, sorted so the text does not depend on quantifier order, and ends
- * with the strongest severity sentence among them. Reports of another form are left as they are.
+ * with the strongest severity sentence among them: the certain exponential one when any report has
+ * it, otherwise the possible one all the others carry.
  */
 function mergedBacktracking(defects: readonly Defect[]): Defect[] {
   const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
-  const parts = backtracking.map(({ description }) => reportParts(description));
   const [first] = backtracking;
-  if (
-    first === undefined ||
-    backtracking.length === 1 ||
-    parts.some((part) => part === undefined)
-  ) {
+  if (first === undefined || backtracking.length === 1) {
     return [...defects];
   }
-  const known = parts.filter((part) => part !== undefined);
-  const said = [...new Set(known.map((part) => part.said))].sort().join(' ');
-  const [severity] = known
-    .map((part) => part.severity)
-    .sort((left, right) => severityRank(left) - severityRank(right) || left.localeCompare(right));
-  const description = [said, severity].filter(Boolean).join(' ');
+  const parts = backtracking.map(({ description }) => reportParts(description));
+  const said = [...new Set(parts.map((part) => part.said))].sort().join(' ');
+  const severity =
+    parts.find((part) => part.severity.startsWith(EXPONENTIAL))?.severity ??
+    reportParts(first.description).severity;
+  const description = `${said} ${severity}`;
   const merged: Defect = {
     ...first,
     description,

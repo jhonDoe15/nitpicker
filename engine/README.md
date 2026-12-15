@@ -1262,11 +1262,12 @@ SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compa
 SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
 
 - `REDOS` (#4047): a pattern is dropped only on closed evidence that it runs in linear time, all four of: it is
-  built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is one-unambiguous
-  (`shape.rs`): its Glushkov position automaton is deterministic, no two positions that can follow the start or
-  the same position overlap, and no follow edge is reached in two ways (which rules out a repetition directly
-  around another, such as `(a+)+`); a counted repetition with a variable count sits on one atom outside every
-  repeated group, and a repeated group whose body can be empty, a lazy or possessive quantifier, lookaround or a
+  built from constructs both engines read alike (`src/java/spotbugs/taint/alike.rs`); it is strongly
+  one-unambiguous, every input having one derivation per match (`shape.rs` states the claim and checks each
+  construct): its Glushkov position automaton is deterministic, no follow edge is reached in two ways (which rules
+  out a repetition directly around another, such as `(a+)+`), and no sub-expression matches empty in two ways
+  (`(?:y?)?`, `(?:|)`); a counted repetition with a variable count sits on one atom outside every repeated group,
+  and a repeated group whose body can be empty, a lazy or possessive quantifier, lookaround or a
   backreference leaves it undecided; as in `(#[0-9]+;)*` and `(?::[A-F]+)*`; the site is anchored, a
   `matches` call or a pattern starting with `^`, so a `find()` cannot retry from every start; and
   `regexp/no-super-linear-backtracking` (the check behind `BacktrackingRegex`) finds no trade within one attempt.

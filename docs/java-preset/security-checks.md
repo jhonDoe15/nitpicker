@@ -50,8 +50,8 @@ secret (a token, password, key, salt, nonce, session, code, id and similar names
 pass; `PATH_TRAVERSAL_IN` and `URLCONNECTION_SSRF_FD` are reported only for a value traced to
 request input, not for a directory or endpoint that comes from a parameter, a field or configuration;
 `REDOS` is dropped only for an anchored pattern (`String.matches` or a leading `^`) that both regex
-engines read alike, whose position automaton is deterministic and that `BacktrackingRegex`'s check
-finds linear, and a `text.matches(p)` after a check that caps `text`'s length at 256 or less is
+engines read alike, that matches every input in one way only (a deterministic position automaton,
+no double empty match) and that `BacktrackingRegex`'s check finds linear, and a `text.matches(p)` after a check that caps `text`'s length at 256 or less is
 reported at priority 3 instead of 2.
 
 `languages/java/adapters/java-e2e/preset/security/java-preset-security.e2e.test.mts` (gated like the

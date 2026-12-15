@@ -89,6 +89,16 @@ describe('patternDefects', () => {
     expect(forward).not.toContain('This might cause');
   });
 
+  it('keeps the possible-exponential sentence when no report is certain', () => {
+    const [merged, ...more] = (
+      patternDefects('^[a-z]*[a-z0-9]*[0-9a-z]*$', { flags: '', dialect: java }).defects ?? []
+    ).filter(({ kind }) => kind === 'backtracking');
+
+    expect(more).toEqual([]);
+    expect(merged?.description?.match(/can exchange characters/g)).toHaveLength(3);
+    expect(merged?.description).toMatch(/\. This might cause exponential backtracking\.$/);
+  });
+
   it("reduces #4048's example to one backtracking defect", () => {
     const found = patternDefects('^(.*\\s+.*)+$', { flags: '', dialect: java }).defects ?? [];
 

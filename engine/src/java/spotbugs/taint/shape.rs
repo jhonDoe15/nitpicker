@@ -2,15 +2,26 @@
 //! check only builds attacks from one character set and models one match attempt, so its silence alone proves
 //! nothing. REDOS drops a pattern only when this module also finds it unambiguous and the site anchored.
 //!
-//! Unambiguous: the pattern's Glushkov position automaton is deterministic and every follow edge has one
-//! derivation. Each character or class occurrence is a position; nullable, first, last and follow are computed the
-//! usual way, a repetition adding last to first edges. From the start and from every position, no two positions
-//! that can come next may share a character, so a backtracking matcher has one way to take each character; and no
-//! edge may come from two constructs (`(a+)+` loops `a` to `a` twice), so it has one way to account for it.
+//! Claim: every accepted pattern is strongly one-unambiguous, so for each input and each match there is one
+//! derivation. Then a backtracking matcher at any input position has at most one branch that can take the next
+//! character; every other branch fails before taking one, after a walk over empty matches that is itself unique,
+//! so the work per character is bounded by the pattern's size. Three properties give the claim:
+//! - deterministic: of the positions that can come first, or next after the same position, no two share a
+//!   character (`apart`; classes are read as supersets, so sharing is never missed);
+//! - one derivation per edge: no follow edge is added by two constructs (`twice`; `(a+)+` loops `a` to `a` twice);
+//! - one empty derivation per sub-expression: a character set has none; a sequence has the product of its items'; an
+//!   alternation the sum, so at most one alternative may match empty; `?` adds one to its node's, so the node must
+//!   not match empty; a repetition's body must not match empty, and `*` then adds exactly one.
 //!
-//! Undecided, so reported: a repeated group whose body can match empty; a counted repetition with a variable count
-//! (`{n,m}`, `{n,}`) other than on a single character or class outside any repeated group, where it is read as `+`
-//! or `*`; an exact count on a group; a lazy or possessive quantifier; a lookaround; anything not parsed.
+//! With the last property, a position is in a sub-expression's first or last set by one route and every edge a
+//! construct adds has one derivation, so `twice` sees every second route. Arm by arm in `item`: `{1}` is its node;
+//! `?` needs a node that cannot match empty; `{n}` with n up to 64 on one character or class is n positions in a row;
+//! `*`, `+` and `{0,}`, and on one character or class outside any repeated group also `{n,m}` and `{n,}`, need a
+//! body that cannot match empty and add last to first edges (a bounded count adds a subset of the paths of the
+//! unbounded one over the same set, so its follow sets are the same); every other count is undecided.
+//!
+//! Undecided, so reported: anything outside the arms above, a group with two alternatives that can match empty, a
+//! lazy or possessive quantifier, a lookaround, and anything not parsed.
 //!
 //! Anchored: `String.matches`, or a pattern whose text starts with `^` outside any alternation, so a `find()` tries
 //! one start only.
@@ -55,6 +66,9 @@ impl Automaton {
         let mut part = Part { nullable: false, first: Vec::new(), last: Vec::new() };
         for alternative in alternatives {
             let found = self.sequence(alternative, looped)?;
+            if part.nullable && found.nullable {
+                return None;
+            }
             part.nullable |= found.nullable;
             part.first.extend(found.first);
             part.last.extend(found.last);
@@ -85,7 +99,7 @@ impl Automaton {
         let plain_loop = item.max.is_none() && item.min <= 1;
         match (item.min, item.max) {
             (1, Some(1)) => self.node(&item.node, looped),
-            (0, Some(1)) => self.node(&item.node, looped).map(|part| Part { nullable: true, ..part }),
+            (0, Some(1)) => self.node(&item.node, looped).filter(|part| !part.nullable).map(|part| Part { nullable: true, ..part }),
             (count, Some(max)) if count == max && (2..=COPIES).contains(&count) => {
                 let set = set?;
                 let mut part = self.position(set);
@@ -124,7 +138,7 @@ impl Automaton {
     }
 }
 
-/// Whether the pattern is unambiguous as the module doc says; `None` when it cannot tell.
+/// Whether the pattern is strongly one-unambiguous as the module doc says; `None` when it cannot tell.
 pub fn unambiguous(text: &str) -> Option<bool> {
     let mut automaton = Automaton::default();
     let start = automaton.alternation(&parse(text)?, false)?;
@@ -152,6 +166,8 @@ mod tests {
             r"^(?:ab|cd)+;$",
             "^x{3}-[0-9]+$",
             r"^[\d]+\t(?<tag>;[a-z]+)+\x2E\u0041.$",
+            "^(?:(?:xy?)+z)+$",
+            "^(?:a|b?)c$",
         ];
         for text in accepted {
             assert_eq!(unambiguous(text), Some(true), "{text}");
@@ -173,6 +189,7 @@ mod tests {
             "^(#((?:ab)+)(?:ab)+;)*$",
             "^a*a*(b+)*c$",
             "(a+)+",
+            "^(?:(?:x+)+z)+$",
         ];
         for text in rejected {
             assert_eq!(unambiguous(text), Some(false), "{text}");
@@ -188,6 +205,20 @@ mod tests {
             "(?=a)(b+;)+",
             "(a",
             r"\q",
+            "^(?:(?:(?:[a]*)?b)+;)+$",
+            "^(?:(?:(?:[a]?)?b)+;)+$",
+            "^(?:(?:(?:a?)?b)+;)+$",
+            "^(?:(?:(?:|)b)+;)+$",
+            "^(?:(?:(?:[a-z]*)?[0-9])+;)+",
+            "^(?:(?:(?:[a]*)?b)+;)+",
+            "^(?:(?:x(?:y?)?)+z)+$",
+            "^(?:(?:x(?:|))+z)+$",
+            "^(?:(?:x(?:y?|))+z)+$",
+            "^(?:(?:x(?:)?)+z)+$",
+            "^(?:x(?:y?)?)+$",
+            "^(?:(?:x(?:y*)?)+z)+$",
+            "^(?:)?x$",
+            "^^?x$",
         ];
         for text in undecided {
             assert_eq!(unambiguous(text), None, "{text}");

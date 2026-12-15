@@ -126,6 +126,20 @@ class Shapes {
   boolean countedInLoop(String s) { return s.matches("^(?:(?:[a-f]{1,9}_?)+:)+[A-F]+$"); }
   boolean nullableBody(String s) { return s.matches("^(?:(?:(?:ab)?(?:ab)?)+;)+$"); }
   boolean lazyPair(String s) { return s.matches("^(?:(?:ab)?(?:ab)?)+?$"); }
+  boolean starOptional(String s) { return s.matches("^(?:(?:(?:[a]*)?b)+;)+$"); }
+  boolean optionalOptional(String s) { return s.matches("^(?:(?:(?:[a]?)?b)+;)+$"); }
+  boolean plainOptional(String s) { return s.matches("^(?:(?:(?:a?)?b)+;)+$"); }
+  boolean emptyChoice(String s) { return s.matches("^(?:(?:(?:|)b)+;)+$"); }
+  static final Pattern DIGIT_RUNS = Pattern.compile("^(?:(?:(?:[a-z]*)?[0-9])+;)+");
+  boolean openEnded(String s) { return s.matches("^(?:(?:(?:[a]*)?b)+;)+"); }
+  boolean yOptional(String s) { return s.matches("^(?:(?:x(?:y?)?)+z)+$"); }
+  boolean xEmptyChoice(String s) { return s.matches("^(?:(?:x(?:|))+z)+$"); }
+  boolean xOptionalChoice(String s) { return s.matches("^(?:(?:x(?:y?|))+z)+$"); }
+  boolean xEmptyOptional(String s) { return s.matches("^(?:(?:x(?:)?)+z)+$"); }
+  boolean singleLevel(String s) { return s.matches("^(?:x(?:y?)?)+$"); }
+  boolean xStarOptional(String s) { return s.matches("^(?:(?:x(?:y*)?)+z)+$"); }
+  boolean nestedPlus(String s) { return s.matches("^(?:(?:x+)+z)+$"); }
+  boolean optionalTail(String s) { return s.matches("^(?:(?:xy?)+z)+$"); }
 
   void fail() {}
 }
@@ -135,8 +149,8 @@ class Shapes {
 fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     let found = redos(SHAPES, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert!(![11, 12, 90].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!(![11, 12, 90, 111].iter().any(|line| lines.contains(line)), "{found:?}");
+    assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
 #[test]
@@ -153,5 +167,5 @@ fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
     let found = redos(SHAPES, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
 }
