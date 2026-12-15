@@ -62,7 +62,9 @@ describe('conventions in a run', () => {
     expect(exitCode, out).toBe(0);
     expect(out).toContain(
       "Following this project's conventions:\n" +
-        '  Java indentation: 4 spaces (used by 1 of 1 measured files)\n',
+        '  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (no file votes; a formatter needs 90% of at least 10); pin "conventions.java.formatter" to "google" or "palantir" to check one)\n' +
+        '  Java indentation: 4 spaces (used by 1 of 1 measured files)\n' +
+        '  Java line length: 120 columns (from nitpicker\'s default with no formatter: no clear width in 1 measured files; pin "conventions.java.lineLength" to change it)\n',
     );
   });
 

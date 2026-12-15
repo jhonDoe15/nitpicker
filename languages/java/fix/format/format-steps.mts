@@ -42,7 +42,7 @@ const KOTLIN_FILE = /\.kt$/u;
 const CONVENTIONS = 'conventions';
 const FORMATTER = 'formatter';
 const NO_JAVA_FORMATTER =
-  'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten';
+  'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them';
 const BUILD_JAVA_FORMATTER =
   'The build enforces Spring Java Format (conventions "java.formatter" is "spring"), which nitpicker does not run, so Java files were not rewritten: run its apply goal or format task';
 const NO_KOTLIN_FORMATTER =

@@ -4,6 +4,7 @@ import { runCli as nitpickerCli } from '../../cli.mts';
 import { exactText } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit } from '../../diff/git/test-support/git-repository.mts';
 import {
+  JAVA_CONFIG,
   unusedFieldConsoleEntry,
   unusedFieldFields,
   unusedFieldMessage,
@@ -100,7 +101,7 @@ Full diagnostics: /tmp/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/report.txt
   });
   it('honours a custom inventory path from "legacyInventory"', () => {
     const root = repository({
-      'nitpicker.config.json': '{ "preset": "java", "legacyInventory": "config/legacy.json" }\n',
+      'nitpicker.config.json': `${JSON.stringify({ ...JAVA_CONFIG, legacyInventory: 'config/legacy.json' })}\n`,
       'config/legacy.json': inventory(site('added', 1)),
     });
     writeFiles(root, {

@@ -15,6 +15,7 @@ export type Convention = ConventionDefinition & {
   readonly minFiles?: number;
   readonly minUnit?: string;
   readonly minVotes?: number;
+  readonly minShare?: number;
   readonly strictMajority?: unknown;
   measure?(text: string | undefined, file: string): unknown;
   readonly choose?: (counts: Counts, definition: Convention) => readonly string[];

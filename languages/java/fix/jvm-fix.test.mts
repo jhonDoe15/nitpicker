@@ -117,7 +117,7 @@ describe('--fix for Java', () => {
       fixedFindings: [],
       toolErrors: [],
       notes: [
-        'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten',
+        'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them',
       ],
     });
     expect(tools.calls).toEqual([]);

@@ -3,10 +3,11 @@
 Part of the [Java preset guide](../java-preset.md).
 
 The formatter owns layout, and nitpicker follows the formatter the project uses. The
-`java.formatter` convention is `google` (google-java-format, the default), `palantir`
+`java.formatter` convention is `google` (google-java-format), `palantir`
 (palantir-java-format, Apache-2.0, pinned like google-java-format and resolved the same way on Gradle
 and Maven), `spring` (Spring Java Format, which the build runs and nitpicker does not) or `none` (no
-format check, and nitpicker's layout checks stay on). It comes, in this order, from:
+format check, and nitpicker's layout checks stay on; what a project gets when nothing below names a
+formatter). It comes, in this order, from:
 
 1. A pin in `"conventions": { "java.formatter": "..." }`.
 2. The build files, with no opt-in: Spotless `googleJavaFormat()` or `palantirJavaFormat()` in
@@ -31,10 +32,12 @@ format check, and nitpicker's layout checks stay on). It comes, in this order, f
    after `(`, never from its longest line, and a file with no such call votes for nothing. Two spaces
    or four spaces wrapped at 100 vote `google`, four spaces wrapped at 120 `palantir`, and block
    indentation with tabs, 140 columns or two spaces at 120 vote `none` (tabs inside text blocks and
-   comments do not count). The winner needs at least 3 voting files and more than half of the
-   votes. With weaker or no evidence the choice stays `google`, and the measured indentation picks
-   `--aosp`. An IntelliJ project with four spaces and 120 columns looks like palantir-java-format to
-   the measure; pin `java.formatter` to `none` for it.
+   comments do not count). The winner needs at least 10 voting files and 90% of the votes: code a
+   formatter rewrote votes for it in 94% or more of its voting files, while hand-written code gives
+   any formatter little more than half. With weaker or no evidence no formatter runs (`none`), and
+   the run prints the vote counts and how to pin `java.formatter` to check one. A project without
+   Java files keeps the default and prints nothing. An IntelliJ project with four spaces and 120
+   columns looks like palantir-java-format to the measure; pin `java.formatter` to `none` for it.
 
 The formatter a build file declares (`googleJavaFormat()`, `palantirJavaFormat()`, `aosp()`, a style
 name, the Maven plugins) is a fact about which formatter the project uses, so it is detected without
@@ -85,7 +88,7 @@ any whole number of columns from 10 to 999 (`"100"`, `"120"` and `"140"` are the
 it drives the limit of `line-length-limit` for Java files. When the formatter comes from a pin or the
 build file, a pin that contradicts what it fixes is a config error that names where the formatter
 came from (`"conventions.java.lineLength" is "120", but google-java-format (declared in your build
-file) fixes it at "100"`). When the formatter is only the default or was measured, the contradiction
+file) fixes it at "100"`). When the formatter was measured, the contradiction
 means the project does not use it: the formatter becomes `none` and the run prints why (`from your
 conventions.java.lineLength pin in nitpicker.config.json`). A repository without Java files never
 fails on this.
@@ -101,12 +104,13 @@ parses every Java 25 form.
 
 With `java.formatter` set to `none`, `java.lineLength` is measured from wrapped
 code the way `kotlin.lineLength` is (unbreakable lines, such as imports, URLs, string literals and
-text blocks, do not vote).
+text blocks, do not vote). When no width can be measured it is 120, the limit of the other presets
+(100 is only google-java-format's width), and the run says how to pin `java.lineLength`.
 
 When `tools.checkstyle.precedence` lists `"project"` and `config/checkstyle/checkstyle.xml` has a
 `LineLength` module, its `max` (any number; Checkstyle's default 80 for a module without one) wins
 over the formatter and the files (the project overrides only what it sets). A formatter that was
-only the default or measured gives way to it and becomes `none`; a declared or pinned one stays, and
+measured gives way to it and becomes `none`; a declared or pinned one stays, and
 runs at the Checkstyle width, because listing `"project"` is the project's own decision about the
 width. A `LineLength` module with `severity` `ignore` is not read, and a `max` outside 10 to 999 is
 ignored with a printed note. Checkstyle's own `LineLength` stays suppressed, so the limit is checked once, by

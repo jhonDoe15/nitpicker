@@ -21,6 +21,13 @@ const fourSpaces = 'class B {\n    void b() {\n        run();\n    }\n}\n';
 
 const resolveHeadPolicy: (config: NitpickerConfig, root: string) => unknown = untypedHeadPolicy;
 
+// Files with no wrapped call give no formatter vote and no width: no formatter, and 120 columns.
+const NO_FORMATTER = { 'java.formatter': 'none', 'java.lineLength': '120' };
+const UNCLEAR_FORMATTER =
+  '  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (no file votes; a formatter needs 90% of at least 10); pin "conventions.java.formatter" to "google" or "palantir" to check one)\n';
+const defaultWidth = (files: number) =>
+  `  Java line length: 120 columns (from nitpicker's default with no formatter: no clear width in ${String(files)} measured files; pin "conventions.java.lineLength" to change it)\n`;
+
 type Files = Readonly<Record<string, string>>;
 
 function commitBranch(root: string, files: Files) {
@@ -69,10 +76,12 @@ describe('conventions in the head policy', () => {
 
     const policy = compare(root, { preset: 'java' }, { stdout });
 
-    expect(policy['conventions']).toEqual({ 'java.indentation': '4' });
+    expect(policy['conventions']).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
     expect(stdout.text()).toBe(
       "Following this project's conventions:\n" +
-        '  Java indentation: 4 spaces (used by 2 of 2 measured files)\n',
+        UNCLEAR_FORMATTER +
+        '  Java indentation: 4 spaces (used by 2 of 2 measured files)\n' +
+        defaultWidth(2),
     );
   });
 
@@ -84,15 +93,15 @@ describe('conventions in the head policy', () => {
     const atBase = compare(root, { preset: 'java' });
     const snapshot = snapshotPolicy(runOf({ preset: 'java' }, root));
 
-    expect(atBase['conventions']).toEqual({ 'java.indentation': '4' });
-    expect(snapshot['conventions']).toEqual({ 'java.indentation': '4' });
+    expect(atBase['conventions']).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
+    expect(snapshot['conventions']).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
   });
 
-  it('keeps the default when the base has files that give no evidence', () => {
+  it('keeps the default indentation when the base has files that give no evidence', () => {
     const { root } = createGitRepository({ 'src/A.java': 'interface A {}\n' });
     commitBranch(root, { 'src/C.java': fourSpaces });
 
-    expect(compare(root, { preset: 'java' })).not.toHaveProperty('conventions');
+    expect(compare(root, { preset: 'java' })['conventions']).toEqual(NO_FORMATTER);
   });
 
   it('measures only the analyzed project and leaves excluded paths out', () => {
@@ -114,7 +123,7 @@ describe('conventions in the head policy', () => {
       { projectRoot: path.join(root, 'service') },
     );
 
-    expect(policy['conventions']).toEqual({ 'java.indentation': '4' });
+    expect(policy['conventions']).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
   });
 
   it('keeps a pin and carries only choices that differ from the preset default', () => {
@@ -123,8 +132,10 @@ describe('conventions in the head policy', () => {
 
     expect(
       compare(root, { preset: 'java', conventions: { 'java.indentation': '4' } })['conventions'],
-    ).toEqual({ 'java.indentation': '4' });
-    expect(compare(root, { preset: 'java' }, { stdout })).not.toHaveProperty('conventions');
+    ).toEqual({ ...NO_FORMATTER, 'java.indentation': '4' });
+    expect(
+      compare(root, { preset: 'java', conventions: { 'java.formatter': 'google' } }, { stdout }),
+    ).not.toHaveProperty('conventions');
     expect(stdout.text()).toBe('');
     expect(compare(root, { preset: 'python' })).not.toHaveProperty('conventions');
   });
@@ -134,6 +145,7 @@ describe('conventions in the head policy', () => {
     writeFiles(root, { 'src/B.java': twoSpaces, 'src/C.java': twoSpaces });
 
     expect(publishHeadPolicy({ preset: 'java' }, root)['conventions']).toEqual({
+      ...NO_FORMATTER,
       'java.indentation': '4',
     });
   });
@@ -153,7 +165,9 @@ describe('reading the measured files', () => {
 
     expect(stdout.text()).toBe(
       "Following this project's conventions:\n" +
-        '  Java indentation: 4 spaces (used by 2 of 3 measured files)\n',
+        UNCLEAR_FORMATTER +
+        '  Java indentation: 4 spaces (used by 2 of 3 measured files)\n' +
+        defaultWidth(3),
     );
   });
 
@@ -171,11 +185,14 @@ describe('reading the measured files', () => {
     const policy = compare(root, { preset: 'java' }, { stdout });
 
     expect(policy['conventions']).toEqual({
+      ...NO_FORMATTER,
       'java.wildcardImports': 'wildcard',
       'java.testStaticImports': 'wildcard',
     });
     expect(stdout.text()).toBe(
       "Following this project's conventions:\n" +
+        UNCLEAR_FORMATTER +
+        defaultWidth(3) +
         '  Java imports: wildcards allowed (used by 2 of 3 measured files)\n' +
         '  Java static imports in tests: wildcards allowed (used by 1 of 1 measured files)\n',
     );

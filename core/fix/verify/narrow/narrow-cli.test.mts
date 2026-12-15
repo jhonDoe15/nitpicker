@@ -8,7 +8,7 @@ import { writeFiles } from '../../../diff/git/test-support/fixture-files.mts';
 import { captureOutput } from '../../../diff/reporting/test-support/output-capture.mts';
 import { defineRecipes } from '../../test-support/engine-views.mts';
 import type { PlanContext, RecipeSpec } from '../../test-support/engine-views.mts';
-import { fakeJvmTools } from '../../test-support/tool-views.mts';
+import { GOOGLE_JAVA_CONFIG, fakeJvmTools } from '../../test-support/tool-views.mts';
 import type { FixCliInput } from '../../test-support/tool-views.mts';
 import { loadLanguages } from '../../../languages/language-table.mts';
 
@@ -68,7 +68,7 @@ function sourceWith(comments: readonly string[], indent = '  ') {
 
 function fix() {
   const created = createRepository({
-    'nitpicker.config.json': '{ "preset": "java" }\n',
+    'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
     'build.gradle': "plugins { id 'java' }\n",
     'quality-policy.json': policy(),
   });

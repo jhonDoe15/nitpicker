@@ -1,48 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { resolveComparison } from '../../diff/git/repository/git.mts';
-import { branchOff } from '../../diff/git/test-support/branch-off.mts';
-import { useGitFixtures } from '../../diff/git/test-support/git-repository.mts';
 import { wrappedCall } from '../../../languages/java/conventions/measures/test-support/wrapped-call.mts';
-import { resolveHeadPolicy } from '../../../languages/typescript/preset/head-policy.mts';
-import { comparedConventions, followedConventions } from '../test-support/compare-policy.mts';
-import type { NitpickerConfig } from '../../../shared/values/config-types.mts';
+import {
+  CHECKSTYLE_PATH,
+  GOOGLE_CODE,
+  GOOGLE_OPTIONS,
+  HEADER,
+  PALANTIR_CODE,
+  javaFiles,
+  useJavaStyleFixtures,
+} from '../test-support/java-style-fixtures.mts';
 import { loadAllLanguages } from '../../languages/language-table.mts';
 
 await loadAllLanguages();
 
-type Files = Readonly<Record<string, string>>;
-
-const { createGitRepository } = useGitFixtures();
-const HEADER = "Following this project's conventions:\n";
-const PALANTIR_CODE = wrappedCall({ step: 4, last: 100 });
-const GOOGLE_CODE = wrappedCall({ step: 2, last: 85 });
+const { follow, compare } = useJavaStyleFixtures();
 const PALANTIR_OPTIONS = ['skipJavadocFormatting', 'skipReflowingLongStrings'];
-const GOOGLE_OPTIONS = ['skipReflowingLongStrings'];
 const SPOTLESS_PALANTIR = 'spotless { java { palantirJavaFormat() } }';
-const CHECKSTYLE_PATH = 'config/checkstyle/checkstyle.xml';
 const CHECKSTYLE_120 =
   '<module name="Checker"><module name="TreeWalker"><module name="LineLength"><property name="max" value="120"/></module></module></module>';
-
-function follow(config: NitpickerConfig, files: Files) {
-  const { root } = createGitRepository(files);
-  return followedConventions({
-    config,
-    currentProjectRoot: root,
-    headPolicy: resolveHeadPolicy(config, root),
-  });
-}
-
-function compare(config: NitpickerConfig, base: Files, branch: Files) {
-  const { root } = createGitRepository(base);
-  branchOff(root, branch);
-  return comparedConventions({ root, config, resolvers: { resolveComparison, resolveHeadPolicy } });
-}
-
-function javaFiles(code: string, count = 3) {
-  return Object.fromEntries(
-    Array.from({ length: count }, (_, index) => [`src/main/java/a/A${String(index)}.java`, code]),
-  );
-}
 
 describe('the Java formatter and line length', () => {
   it('follows the formatter the build file names and fixes the width and indentation by it', () => {
@@ -72,7 +47,7 @@ describe('the Java formatter and line length', () => {
       },
       printed:
         HEADER +
-        '  Java formatter: palantir-java-format (used by 3 of 3 measured files)\n' +
+        '  Java formatter: palantir-java-format (used by 10 of 10 measured files)\n' +
         '  Java indentation: 4 spaces (from palantir-java-format)\n' +
         '  Java line length: 120 columns (from palantir-java-format)\n',
     });
@@ -99,8 +74,8 @@ describe('the Java formatter and line length', () => {
       printed:
         HEADER +
         '  Java formatter: no Java formatter runs (set in nitpicker.config.json)\n' +
-        '  Java indentation: 4 spaces (used by 3 of 3 measured files)\n' +
-        '  Java line length: 120 columns (used by 3 of 3 measured files)\n',
+        '  Java indentation: 4 spaces (used by 10 of 10 measured files)\n' +
+        '  Java line length: 120 columns (used by 10 of 10 measured files)\n',
     });
     expect(
       follow(
@@ -169,7 +144,7 @@ describe('the Java formatter and line length', () => {
       printed:
         HEADER +
         '  Java formatter: no Java formatter runs (from your conventions.java.indentation pin in nitpicker.config.json)\n' +
-        '  Java line length: 120 columns (used by 3 of 3 measured files)\n',
+        '  Java line length: 120 columns (used by 10 of 10 measured files)\n',
     });
   });
 
@@ -206,51 +181,6 @@ describe('the Java formatter and line length', () => {
       'java.formatter': 'palantir',
       'java.formatterOptions': PALANTIR_OPTIONS,
       'java.indentation': '4',
-      'java.lineLength': '120',
-    });
-  });
-});
-
-describe('evidence for the formatter', () => {
-  const LONG_STATEMENTS = [
-    'class A {',
-    '    void run() {',
-    `        int first = ${'a + '.repeat(22)}b;`,
-    `        int second = ${'c + '.repeat(22)}d;`,
-    '    }',
-    '}',
-    '',
-  ].join('\n');
-
-  it('keeps google-java-format for four-space files with long lines and no wrapped call', () => {
-    expect(follow({ preset: 'java' }, javaFiles(LONG_STATEMENTS))).toEqual({
-      conventions: { 'java.indentation': '4' },
-      printed: HEADER + '  Java indentation: 4 spaces (used by 3 of 3 measured files)\n',
-    });
-  });
-
-  it('keeps google-java-format when one file has a wrapped call', () => {
-    const files = { ...javaFiles(LONG_STATEMENTS), 'src/main/java/a/Wrapped.java': PALANTIR_CODE };
-
-    expect(follow({ preset: 'java' }, files).conventions).toEqual({ 'java.indentation': '4' });
-  });
-
-  it('keeps google-java-format when the wrapped calls are not a clear majority', () => {
-    const files = {
-      ...javaFiles(PALANTIR_CODE, 3),
-      'src/main/java/b/B0.java': wrappedCall({ step: 2, last: 85 }),
-      'src/main/java/b/B1.java': wrappedCall({ step: 2, last: 85 }),
-      'src/main/java/b/B2.java': wrappedCall({ step: 2, last: 85 }),
-    };
-
-    expect(follow({ preset: 'java' }, files).conventions).toBeUndefined();
-  });
-
-  it('reads two spaces at 120 columns as no formatter', () => {
-    expect(
-      follow({ preset: 'java' }, javaFiles(wrappedCall({ step: 2, last: 105 }))).conventions,
-    ).toEqual({
-      'java.formatter': 'none',
       'java.lineLength': '120',
     });
   });
