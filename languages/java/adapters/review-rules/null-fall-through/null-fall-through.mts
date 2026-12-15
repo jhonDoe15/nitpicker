@@ -31,7 +31,7 @@ export function readNullFallThroughFindings(
   );
   return texts.flatMap(({ file, text, kotlin }) =>
     findFallThroughs(parseSource(text, { file, kotlin }))
-      .filter(({ line }) => !ending.endsIfAt(file, line))
+      .filter(({ line, name }) => !ending.endsIfAt(file, line, name))
       .map(({ line, use, name, method }) =>
         finding({
           rule: NULL_FALL_THROUGH_RULE,

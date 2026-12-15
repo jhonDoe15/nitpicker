@@ -1,22 +1,21 @@
 // Which call statements never return normally, so a branch that ends in one is an exit for every null
 // rule alike (the SpotBugs null findings and NullBranchFallThrough both read this). Only calls that the
 // source closes by construction count:
-// A. a configured "<class>.<method>" (`java.neverReturns`), which wins over anything the code shows;
+// A. a configured "<class>.<method>" (`java.neverReturns`) the call binds to, which wins over anything
+//    the code shows;
 // B. a Play 1 `play.mvc.Controller` method that throws to end the request, called from a `static void`
 //    method in a project that shows no Play 2 result type anywhere;
 // C. a project method no subclass can replace and no overload can intercept: the call sits directly in
 //    a named class body, names a method that class (or the class it is qualified by) declares exactly
 //    once, `static`, `private` or `final` (or in a `final` class), with as many parameters as the call
-//    has arguments and no same-named method in a project supertype, and whose body has no `return` and
-//    ends in `throw` or another such call;
-// D. a lambda local declared once in the method's outermost block, never reassigned or shadowed, whose
-//    block body has no `return` and ends the same way.
+//    has arguments and no same-named method in a supertype (a library one counts as having it, unless
+//    its methods are known), and whose body has no `return` and ends in `throw` or another such call;
+// D. the functional method of a JDK-typed lambda local declared once in the method's outermost block,
+//    never reassigned or shadowed, whose block body has no `return` and ends the same way.
 // Anything else, overridable instance helpers included, needs a `java.neverReturns` entry.
 import {
   closing,
-  lineText,
   methodAt,
-  offsetOfLine,
   type JavaClass,
   type JavaSource,
   type Member,
@@ -28,8 +27,17 @@ import {
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
 import { classTable, type Lineage, type Located } from './class-lineage.mts';
-import { playOneCalls } from './play-one.mts';
-import { listLength, modifiersBefore, parameterCount, topLevel } from './type-text.mts';
+import { runsLambda } from './jdk-functions.mts';
+import { knownMembers, OBJECT_METHODS, playOneCalls } from './play-one.mts';
+import {
+  branchEnds,
+  guardAt,
+  listLength,
+  owners,
+  modifiersBefore,
+  parameterCount,
+  topLevel,
+} from './type-text.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
@@ -40,48 +48,19 @@ const FIXED = /\b(?:static|private|final)\b/u;
 const FINAL = /\bfinal\b/u;
 const CALL =
   /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
-const IF_KEYWORD = /\bif\s*\(/u;
 const TYPE = String.raw`[A-Za-z_$][\w$.]*(?:\s*<[^;{}=]*>)?(?:\s*\[\s*\])*`;
 const LAMBDA = String.raw`\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*->\s*\{`;
 const NOT_A_TYPE = new Set('return throw new case else yield assert instanceof'.split(' '));
-// Methods of a functional interface value that do not run the lambda.
-const NOT_INVOKING = new Set(
-  'and andThen compose equals getClass hashCode negate or toString'.split(' '),
-);
 
 type At = { readonly file: string; readonly source: JavaSource; readonly at: number };
 
 export type EndingCalls = {
   /** Whether a top-level statement of a branch whose text starts at `at` never returns. */
   readonly endsBranch: (place: At, text: string) => boolean;
-  /** Whether the branch of the `if` on the line ends in a call that never returns. */
-  readonly endsIfAt: (file: string, line: number) => boolean;
+  /** Whether the branch of the `if` on the line ends in a call that never returns. With more than one
+   * `if` on the line, `checked` names the value whose null check the finding is about. */
+  readonly endsIfAt: (file: string, line: number, checked?: string) => boolean;
 };
-
-/** The branch an `if` or `else` runs from `from`: a block, or one statement. */
-export function branchEnds(
-  clean: string,
-  from: number,
-): { text: string; start: number; end: number } {
-  const start = clean.slice(from).search(/\S/u) + from;
-  if (clean[start] === '{') {
-    const end = closing(clean, start);
-    return { text: clean.slice(start + 1, end), start: start + 1, end };
-  }
-  const end = clean.indexOf(';', start);
-  return { text: clean.slice(start, end), start, end };
-}
-
-/** `"a.b.C.m"` entries by their class, nested classes spelled with `.` or `$`: `a.b.C` -> `m`. */
-function owners(configured: readonly string[]): Map<string, Set<string>> {
-  const found = new Map<string, Set<string>>();
-  for (const entry of configured) {
-    const cut = entry.lastIndexOf('.');
-    const owner = entry.slice(0, cut).replaceAll('$', '.');
-    found.set(owner, new Set([...(found.get(owner) ?? []), entry.slice(cut + 1)]));
-  }
-  return found;
-}
 
 function declared(type: JavaClass, name: string): Member[] {
   return type.members.filter((member) => member.kind === 'method' && member.name === name);
@@ -97,10 +76,28 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return listed.get(owner)?.has(name) === true;
   }
 
-  function listedIn(found: Lineage, name: string): boolean {
+  // Where a call to `name` binds in a lineage, for `java.neverReturns`: `true` at a configured method,
+  // `false` at an unconfigured declaration or a superclass it cannot read, `undefined` when no class
+  // there has the name, so an unqualified call goes on to the enclosing class.
+  function boundListed(found: Lineage, name: string): boolean | undefined {
+    for (const step of found.classes) {
+      if (isListed(step.name, name) || classes.declarations(step, name) > 0) {
+        return isListed(step.name, name);
+      }
+    }
+    if (found.outside.some((owner) => isListed(owner, name))) {
+      return true;
+    }
+    return found.ambiguous || found.outside.length > 0 ? false : undefined;
+  }
+
+  // A superclass outside the sources may declare an overload javac picks instead, unless its methods
+  // are known; `Object`'s methods are inherited by every class.
+  function outsideOverloads(found: Lineage, name: string): boolean {
+    const known = found.outside.map(knownMembers).find((members) => members !== undefined);
     return (
-      found.classes.some((step) => isListed(step.name, name)) ||
-      found.outside.some((owner) => isListed(owner, name))
+      OBJECT_METHODS.has(name) ||
+      (found.outside.length > 0 && (known === undefined || known.has(name)))
     );
   }
 
@@ -123,11 +120,12 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return (
       member !== undefined &&
       classes.declarations(found, name) === 1 &&
-      (FIXED.test(member.header) ||
+      (FIXED.test(member.header.slice(0, member.header.indexOf('('))) ||
         FINAL.test(modifiersBefore(found.source.clean, found.type.start))) &&
       parameterCount(member.header) === count &&
       !lineage.ambiguous &&
       !classes.inherits(lineage, name) &&
+      !outsideOverloads(lineage, name) &&
       memberEnds(found, member)
     );
   }
@@ -135,9 +133,14 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   // An unqualified call reaches the innermost class with a member of that name; a name it does not
   // declare may still be a Play 1 controller method it inherits from outside the sources.
   function unqualifiedEnds(place: At, name: string, count: number): boolean {
-    const callers = classes.at(place.file, place.source, place.at);
-    if (callers.some((caller) => listedIn(classes.lineage(caller), name))) {
-      return true;
+    for (const caller of classes.at(place.file, place.source, place.at)) {
+      const bound = boundListed(classes.lineage(caller), name);
+      if (bound !== undefined) {
+        if (bound) {
+          return true;
+        }
+        break;
+      }
     }
     const site = classes.member(place.file, place.source, place.at);
     if (site === undefined) {
@@ -158,12 +161,20 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   function superEnds(place: At, name: string): boolean {
     const caller = classes.at(place.file, place.source, place.at)[0];
     const found = caller === undefined ? undefined : classes.lineage(caller);
-    return found !== undefined && listedIn({ ...found, classes: found.classes.slice(1) }, name);
+    return (
+      found !== undefined &&
+      boundListed({ ...found, classes: found.classes.slice(1) }, name) === true
+    );
   }
 
   // `undefined` when the method declares no such local in its outermost block, so the name may be a
   // field or a class.
-  function lambdaEnds(place: At, variable: string, name: string): boolean | undefined {
+  function lambdaEnds(
+    place: At,
+    site: Located,
+    variable: string,
+    name: string,
+  ): boolean | undefined {
     const method = methodAt(place.source, place.at);
     if (method === undefined) {
       return undefined;
@@ -172,7 +183,7 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     const id = escapeRegExp(variable);
     const outermost = topLevel(clean.slice(method.bodyStart + 1, place.at));
     const declaration = new RegExp(
-      `(?:^|[;{}])\\s*(?:final\\s+)?${TYPE}\\s+${id}\\s*=${LAMBDA}`,
+      `(?:^|[;{}])\\s*(?:final\\s+)?(${TYPE})\\s+${id}\\s*=${LAMBDA}`,
       'u',
     );
     const found = declaration.exec(outermost);
@@ -191,7 +202,7 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     const start = method.bodyStart + 1 + found.index + found[0].length - 1;
     const body = clean.slice(start + 1, closing(clean, start));
     return (
-      !NOT_INVOKING.has(name) &&
+      runsLambda(String(found[1]), name, (written) => classes.resolve(site, written)) &&
       assigned === 1 &&
       declarations === 1 &&
       !parameter.test(whole) &&
@@ -203,7 +214,9 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
   function qualifiedEnds(place: At, receiver: string, name: string, count: number): boolean {
     const site = classes.member(place.file, place.source, place.at);
     const lambda =
-      site === undefined || receiver.includes('.') ? undefined : lambdaEnds(place, receiver, name);
+      site === undefined || receiver.includes('.')
+        ? undefined
+        : lambdaEnds(place, site, receiver, name);
     if (lambda !== undefined) {
       return lambda;
     }
@@ -212,7 +225,7 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
       from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
     if ('found' in target) {
       return (
-        listedIn(classes.lineage(target.found), name) ||
+        boundListed(classes.lineage(target.found), name) === true ||
         (site !== undefined && closedEnds(target.found, name, count))
       );
     }
@@ -258,14 +271,17 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return statements(text, /[;{}]/u).some((statement) => callEnds(place, statement));
   }
 
-  function endsIfAt(file: string, line: number): boolean {
+  function endsIfAt(file: string, line: number, checked?: string): boolean {
     const source = index.source(file);
-    const keyword = source === undefined ? null : IF_KEYWORD.exec(lineText(source.clean, line));
-    if (source === undefined || keyword === null) {
+    if (source === undefined) {
       return false;
     }
-    const open = offsetOfLine(source.clean, line) + keyword.index + keyword[0].length - 1;
-    const branch = branchEnds(source.clean, balancedEnd(source.clean, open, PARENTHESES) + 1);
+    const open = guardAt(source.clean, line, checked);
+    if (open === undefined) {
+      return false;
+    }
+    const { clean } = source;
+    const branch = branchEnds(clean, balancedEnd(clean, open, PARENTHESES) + 1);
     return endsBranch({ file, source, at: branch.start }, branch.text);
   }
 

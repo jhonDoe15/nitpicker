@@ -14,6 +14,30 @@ const PLAY_ENDING_CALLS = new Set(
     .join(' ')
     .split(' '),
 );
+// Every method name the Play 1 `play.mvc.Controller` declares (its interfaces are empty markers), and
+// `Object`'s, which every class inherits. A project helper of another name in a class that extends the
+// controller cannot be outvoted by an inherited overload.
+const PLAY_CONTROLLER_MEMBERS = new Set(
+  [
+    ...PLAY_ENDING_CALLS,
+    'await checkAuthenticity flash getActionAnnotation getControllerAnnotation getControllerClass',
+    'getControllerInheritedAnnotation notFoundIfNull parent registerTemplateNameResolver',
+    'resolveTemplateName reverse shouldBeCheckedForEnhancement',
+    'storeOrRestoreDataStateForContinuations suspend template templateExists',
+    'verifyContinuationsEnhancement waitFor',
+  ]
+    .join(' ')
+    .split(' '),
+);
+export const OBJECT_METHODS = new Set(
+  'clone equals finalize getClass hashCode notify notifyAll toString wait'.split(' '),
+);
+
+/** The method names of a known class outside the sources, or `undefined` when they are unknown. */
+export function knownMembers(owner: string): ReadonlySet<string> | undefined {
+  return owner === PLAY_OWNER ? PLAY_CONTROLLER_MEMBERS : undefined;
+}
+
 // Play 2 sources name `play.mvc.Result(s)`, or use a `Result` type under `import play.mvc.*`.
 const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b/u;
 const PLAY_MVC_ALL = /^\s*import\s+play\s*\.\s*mvc\s*\.\s*\*\s*;/mu;

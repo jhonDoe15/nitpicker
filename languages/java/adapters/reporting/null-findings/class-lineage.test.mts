@@ -31,7 +31,7 @@ class Ctl extends Controller implements Api {
   }
 }
 `;
-    const known = textIndex([{ file: FILE, text }]);
+    const known = textIndex([{ file: FILE, text: `${text}interface Api { }\n` }]);
     const ending = endingCalls({ files: () => ['Gone.java', FILE], source: known.source }, []);
 
     expect(ending.endsIfAt(FILE, 6)).toBe(true);
@@ -264,6 +264,64 @@ ${inner}
       const member = `  static class Part { private static void fail(String m) { throw new Error(m); }
   void run(Object v) {\n if (v == null) { fail("x"); } } }`;
       expect(endsAt(outer(member), 5)).toBe(true);
+    });
+  });
+
+  describe('java.neverReturns applies where the call binds', () => {
+    const responses =
+      'package demo;\npublic class Responses { public static void fail(String m) { } }\n';
+    const ctl = (own: string, nested: string) => `package demo;
+class Ctl extends Responses {
+  ${own}
+  ${nested} void show(Object value) {
+    if (value == null) { fail("x"); }
+  }${nested === '' ? '' : ' }'}
+}
+`;
+    const lenient = 'void fail(String m) { log(m); }';
+    it.each([
+      ['a nested class declares its own method of that name', '', `class Row { ${lenient}`],
+      ['the calling class hides it with its own', `public static ${lenient}`, ''],
+    ])('keeps reporting when %s', (_, own, nested) => {
+      const at = ['demo/Ctl.java', 5] as const;
+      const files = { 'demo/Responses.java': responses };
+      const config = ['demo.Responses.fail'];
+      expect(endsIn({ ...files, 'demo/Ctl.java': ctl(own, nested) }, at, config)).toBe(false);
+      const plain = ctl('', nested.replace(lenient, ''));
+      expect(endsIn({ ...files, 'demo/Ctl.java': plain }, at, config)).toBe(true);
+    });
+  });
+
+  describe('supertypes outside the sources', () => {
+    const helper = (header: string, name = 'log') => `package demo;
+import javax.servlet.http.HttpServlet;
+import play.mvc.Controller;
+${header} {
+  private void ${name}(String m, int code) { throw new IllegalStateException(m); }
+  void show(Object value, Exception e) {
+    if (value == null) { ${name}("missing", e); }
+  }
+}
+`;
+    it.each([
+      [
+        'a library superclass may declare an overload',
+        'public class Ctl extends HttpServlet',
+        'log',
+      ],
+      [
+        'a library interface may declare one',
+        'public class Ctl implements java.io.Serializable',
+        'log',
+      ],
+      ['the Play controller declares the name', 'public class Ctl extends Controller', 'flash'],
+      ['Object declares the name', 'public class Ctl', 'wait'],
+    ])('keeps reporting a private helper when %s', (_, header, name) => {
+      expect(endsAt(helper(header, name), 7)).toBe(false);
+    });
+
+    it('takes a private helper of a Play controller with a name the controller lacks', () => {
+      expect(endsAt(helper('public class Ctl extends Controller'), 7)).toBe(true);
     });
   });
 });

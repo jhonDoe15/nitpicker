@@ -14,7 +14,8 @@ import {
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import { sourceIndex, type IndexRoots, type SourceIndex } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
-import { branchEnds, endingCalls, type EndingCalls } from './ending-calls.mts';
+import { endingCalls, type EndingCalls } from './ending-calls.mts';
+import { branchEnds } from './type-text.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
@@ -104,6 +105,19 @@ function isGuarded(finding: Finding, index: SourceIndex, ending: EndingCalls): b
   );
 }
 
+// Every module of a run shares one index (see sharedSourceIndex), so the class facts endingCalls
+// gathers over it are kept with it too.
+const endings = new WeakMap<SourceIndex, Map<string, EndingCalls>>();
+
+function sharedEnding(index: SourceIndex, neverReturns: readonly string[]): EndingCalls {
+  const byConfig = endings.get(index) ?? new Map<string, EndingCalls>();
+  const key = JSON.stringify(neverReturns);
+  const ending = byConfig.get(key) ?? endingCalls(index, neverReturns);
+  byConfig.set(key, ending);
+  endings.set(index, byConfig);
+  return ending;
+}
+
 function isNullFinding(finding: Finding): boolean {
   return finding.tool === 'spotbugs' && NULL_RULES.has(String(finding.rule));
 }
@@ -114,15 +128,15 @@ function isNullFinding(finding: Finding): boolean {
  */
 export function withoutNeverReturningNulls(
   findings: readonly unknown[],
-  roots: IndexRoots,
+  roots: IndexRoots | SourceIndex,
   neverReturns: readonly string[] = [],
 ): unknown[] {
   const candidates = findings.filter((finding) => isNullFinding(viewOf(finding)));
   if (candidates.length === 0) {
     return [...findings];
   }
-  const index = sourceIndex(roots);
-  const ending = endingCalls(index, neverReturns);
+  const index = 'files' in roots ? roots : sourceIndex(roots);
+  const ending = sharedEnding(index, neverReturns);
   return findings.filter(
     (finding) => !candidates.includes(finding) || !isGuarded(viewOf(finding), index, ending),
   );

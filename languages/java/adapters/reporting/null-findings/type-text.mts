@@ -1,6 +1,7 @@
 // Facts read off Java source text around type bodies: the statements of a block, the methods a body
 // declares, the supertypes a header names, and whether a `{` opens a type body. class-lineage.mts and
 // ending-calls.mts use them to tell whether a call can only reach one method.
+import { closing, lineText, offsetOfLine } from '../source-facts/java-model.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import {
   PARENTHESES as PARENTHESES_UNTYPED,
@@ -9,6 +10,7 @@ import {
 
 const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
+const IF_KEYWORD = /\bif\s*\(/gu;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
   balancedEndUntyped;
 
@@ -107,4 +109,47 @@ export function modifiersBefore(clean: string, start: number): string {
   const before = clean.slice(0, start);
   const cut = Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}'));
   return before.slice(cut + 1);
+}
+
+/** The branch an `if` or `else` runs from `from`: a block, or one statement. */
+export function branchEnds(
+  clean: string,
+  from: number,
+): { text: string; start: number; end: number } {
+  const start = clean.slice(from).search(/\S/u) + from;
+  if (clean[start] === '{') {
+    const end = closing(clean, start);
+    return { text: clean.slice(start + 1, end), start: start + 1, end };
+  }
+  const end = clean.indexOf(';', start);
+  return { text: clean.slice(start, end), start, end };
+}
+
+/** The `(` of the `if` on the line a null finding is about. With two guards on one line only the one
+ * that checks `checked` against `null` is, and when that cannot be told, there is none. */
+export function guardAt(clean: string, line: number, checked?: string): number | undefined {
+  const start = offsetOfLine(clean, line);
+  const opens = [...lineText(clean, line).matchAll(IF_KEYWORD)].map(
+    (keyword) => start + keyword.index + keyword[0].length - 1,
+  );
+  const value = String.raw`(?:this\s*\.\s*)?${escapeRegExp(checked ?? '')}`;
+  const named = new RegExp(String.raw`^\s*(?:${value}\s*==\s*null|null\s*==\s*${value})\s*$`, 'u');
+  const candidates =
+    opens.length > 1 && checked !== undefined
+      ? opens.filter((open) =>
+          named.test(clean.slice(open + 1, balancedEnd(clean, open, PARENTHESES))),
+        )
+      : opens;
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+/** `"a.b.C.m"` entries by their class, nested classes spelled with `.` or `$`: `a.b.C` -> `m`. */
+export function owners(configured: readonly string[]): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>();
+  for (const entry of configured) {
+    const cut = entry.lastIndexOf('.');
+    const owner = entry.slice(0, cut).replaceAll('$', '.');
+    found.set(owner, new Set([...(found.get(owner) ?? []), entry.slice(cut + 1)]));
+  }
+  return found;
 }

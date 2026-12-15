@@ -63,3 +63,21 @@ export function textIndex(texts: readonly { file: string; text: string }[]): Sou
   }
   return { files: () => [...byFile.keys()], source };
 }
+
+const shared = new WeakMap<object, SourceIndex>();
+
+/** One index over every module's source roots per run: the modules of a run share the same root list,
+ * so an index built for the first module serves the rest. Without that list, the module's own roots. */
+export function sharedSourceIndex(
+  projectRoot: string,
+  allRoots: unknown,
+  moduleRoots: readonly string[],
+): SourceIndex {
+  if (!Array.isArray(allRoots)) {
+    return sourceIndex({ projectRoot, sourceRoots: moduleRoots });
+  }
+  const roots = allRoots.filter((root): root is string => typeof root === 'string');
+  const found = shared.get(allRoots) ?? sourceIndex({ projectRoot, sourceRoots: roots });
+  shared.set(allRoots, found);
+  return found;
+}

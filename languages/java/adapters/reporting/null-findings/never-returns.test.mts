@@ -4,6 +4,7 @@ import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-re
 import { fieldOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
 import { withoutNeverReturningNulls } from './never-returns.mts';
 import { withoutSourceBackedSpotbugs } from './spotbugs-log.mts';
+import { sharedSourceIndex, type SourceIndex } from '../source-facts/source-index.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const FILE = 'src/main/java/demo/Ctl.java';
@@ -292,12 +293,16 @@ class Ctl extends Base {
       });
       const module = { projectRoot: root, sourceRoots: ['src/main/java'] };
       const log = { runs: [{ results: [finding(8)] }] };
-      const kept = (sourceRoots: readonly string[]) => {
-        const filtered = withoutSourceBackedSpotbugs(log, module, [], { ...module, sourceRoots });
+      const kept = (everySource: SourceIndex) => {
+        const filtered = withoutSourceBackedSpotbugs(log, module, [], everySource);
         return listOf(fieldOf(listOf(fieldOf(filtered, 'runs'))[0], 'results')).length;
       };
-      expect(kept(['src/main/java'])).toBe(0);
-      expect(kept(['src/main/java', 'web/src/main/java'])).toBe(1);
+      const all = ['src/main/java', 'web/src/main/java'];
+      const shared = sharedSourceIndex(root, all, module.sourceRoots);
+      expect(sharedSourceIndex(root, all, [])).toBe(shared);
+      expect(kept(sharedSourceIndex(root, undefined, module.sourceRoots))).toBe(0);
+      expect(kept(shared)).toBe(1);
+      expect(kept(shared)).toBe(1);
     });
   });
 

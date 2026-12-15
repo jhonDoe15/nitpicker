@@ -59,6 +59,11 @@ describe('endingCalls', () => {
     ],
     ['an instance helper a subclass may override', 'stop();', 'void stop() { throw new Error(); }'],
     [
+      'an instance helper with a final parameter',
+      'stop("x");',
+      'protected void stop(final String m) { throw new Error(m); }',
+    ],
+    [
       'a helper with an overload',
       'stop();',
       'static void stop() { throw new Error(); } static void stop(int code) { log(code); }',
@@ -113,6 +118,9 @@ describe('endingCalls', () => {
       'Runnable halt = () -> { throw new IllegalStateException(); }; if (lenient) { halt = quiet; }',
     ],
     ['has an expression body', 'Runnable halt = () -> stop();'],
+    ['only logs', 'Runnable halt = () -> { log(); };'],
+    ['is not a JDK functional interface', 'Check halt = () -> { throw new Error(); };'],
+    ['is held in a var', 'var halt = (Runnable) () -> { throw new Error(); };'],
     [
       'shares its name with a catch parameter',
       'Runnable halt = () -> { throw new Error(); }; try { log(); } catch (Error halt) { }',
@@ -172,6 +180,60 @@ describe('endingCalls', () => {
     expect(endsAt(text, 5)).toBe(false);
   });
 
+  it.each([
+    ['a default method of a project functional interface', 'Check halt', 'halt.describe();'],
+    ['a method Object declares', 'Runnable halt', 'halt.notifyAll();'],
+    [
+      'the abstract method of a Consumer it cannot resolve',
+      'Consumer<String> halt',
+      'halt.accept("x");',
+    ],
+    ['a Runnable that names a project class', 'Runnable halt', 'halt.run();', 'class Runnable { }'],
+  ])('keeps reporting a lambda local called through %s', (_, declared, call, extra = '') => {
+    const text = `package demo;
+class Ctl {
+  void show(Object value) {
+    ${declared} = s -> { throw new IllegalStateException(); };
+    if (value == null) { ${call} }
+  }
+}
+${extra}
+`;
+    expect(endsAt(text, 5)).toBe(false);
+  });
+
+  it.each([
+    ['import java.util.function.Consumer;', 'Consumer<String>'],
+    ['import java.util.function.*;', 'BiConsumer<String, Integer>'],
+    ['', 'java.util.function.Consumer<String>'],
+  ])('runs a JDK functional interface lambda through %s %s', (imports, declared) => {
+    const text = `package demo;
+${imports}
+class Ctl {
+  void show(Object value) {
+    ${declared} halt = (a) -> { throw new IllegalStateException(); };
+    if (value == null) { halt.accept("x"); }
+  }
+}
+`;
+    expect(endsAt(text, 6)).toBe(true);
+  });
+
+  it('picks the guard a finding names when one line holds two', () => {
+    const text = `class Ctl {
+  private static void fail(String m) { throw new IllegalStateException(m); }
+  void show(Config cfg, Order order) {
+    if (cfg == null) { fail("cfg"); } if (order == null) { log("no order"); }
+    order.ship();
+  }
+}
+`;
+    const ending = endingCalls(textIndex([{ file: FILE, text }]), []);
+    expect(ending.endsIfAt(FILE, 4, 'order')).toBe(false);
+    expect(ending.endsIfAt(FILE, 4, 'cfg')).toBe(true);
+    expect(ending.endsIfAt(FILE, 4)).toBe(false);
+  });
+
   it('resolves a configured class through a wildcard import or the default package', () => {
     const wildcard = branch('Halt.stop();', '', 'package demo;\nimport demo.web.*;');
     const bare = branch('Halt.stop();', '', '');
@@ -189,9 +251,14 @@ describe('endingCalls', () => {
   });
 
   it.each([
-    ['a nested class', 'static class Part'],
-    ['a nested class whose superclass is outside the sources', 'static class Job extends lib.Task'],
-  ])('keeps reporting a helper of the enclosing class called from %s', (_, header) => {
+    ['a nested class', 'static class Part', true],
+    // A library superclass may declare the name itself, so even a configured outer helper is unknown.
+    [
+      'a nested class whose superclass is outside the sources',
+      'static class Job extends lib.Task',
+      false,
+    ],
+  ])('keeps reporting a helper of the enclosing class called from %s', (_, header, configured) => {
     const text = `class Ctl {
   static void stop() { throw new IllegalStateException(); }
   ${header} {
@@ -202,7 +269,7 @@ describe('endingCalls', () => {
 }
 `;
     expect(endsAt(text, 5)).toBe(false);
-    expect(endsAt(text, 5, ['Ctl.stop'])).toBe(true);
+    expect(endsAt(text, 5, ['Ctl.stop'])).toBe(configured);
   });
 
   it('reads an if without braces', () => {

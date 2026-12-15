@@ -347,12 +347,20 @@ class Orders extends Base {
   ])('still reports a null branch that %s', (_, branch) => {
     const extra = 'static void maybeFail(String why) { if (strict) { renderJSON(why); } }';
     const lambda = branch.startsWith('onError')
-      ? 'java.util.function.Consumer<String> onError = message -> log.warn(message);'
+      ? 'java.util.function.Consumer<String> onError = message -> { log.warn(message); };'
       : '';
     const body = orders(branch, extra).replace(
       'Order order = Order.findById(id);',
       `${lambda} Order order = Order.findById(id);`,
     );
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+  });
+
+  it('still reports the second of two null guards on one line when only the first leaves', () => {
+    const body = orders(
+      'log("none");',
+      'private static void fail(String m) { throw new IllegalStateException(m); }',
+    ).replace('if (order == null) {', 'if (id == 0) { fail("id"); } if (order == null) {');
     expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
   });
 

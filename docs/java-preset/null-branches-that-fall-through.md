@@ -46,7 +46,9 @@ these holds:
 - **`java.neverReturns` lists it:** entries written as `"<binary class name>.<method name>"` (a nested class written
   with `$` or a dot), such as `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call counts
   unqualified from a class that is or extends that class, qualified by its name, or as `super.name()` from a
-  subclass. An entry wins over what the body of a project method shows. This is the answer for every call the code
+  subclass, as long as the call binds there: when a nearer class (a nested class around the call, or the calling
+  class itself) declares its own method of that name, or a library superclass on the way may, the entry does not
+  apply. An entry wins over what the body of a project method shows. This is the answer for every call the code
   cannot prove, and it is required for a helper a subclass inherits, a helper a subclass may override (an
   instance method that is not `private` or `final`, in a class that is not `final`) and any `super.name()` call.
 - **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderHtml`, `renderXml`, `renderBinary`,
@@ -62,16 +64,25 @@ these holds:
   imports, the package, then wildcard imports; a name two wildcard imports or two source files offer counts as
   unresolved). The call sits directly in the body of a named class, not inside an anonymous class, a local class,
   an enum or an interface. The method is declared in that innermost class (or the class the call names) and is
-  `static`, `private` or `final`, or its class is `final`. That class declares exactly one method of that name, the
-  call has as many arguments as it has parameters, and no project superclass, and no project interface any of these
-  classes implements, declares a method of that name. Its body has no `return`, and its last statement is a `throw`
-  or another call that ends the path by these same rules.
+  `static`, `private` or `final` (its own modifiers; a `final` parameter does not count), or its class is `final`.
+  That class declares exactly one method of that name, the call has as many arguments as it has parameters, and no
+  project superclass or interface of these classes declares a method of that name. A superclass or interface
+  outside the sources may declare an overload javac picks instead, so a helper whose lineage has one does not
+  count, private ones included; the exception is Play 1's `play.mvc.Controller`, whose method names are known. A
+  name `Object` declares never counts. Its body has no `return`, and its last statement is a `throw` or another
+  call that ends the path by these same rules.
 - **A lambda in a local variable:** `Consumer<String> fail = m -> { ... };` declared with its initializer in the
   method's outermost block before the call, assigned only there, with no other variable, parameter or lambda
   parameter of that name anywhere in the method, and a block body with no `return` that ends in a `throw` or
-  another such call.
+  another such call. The call must be the single abstract method of a JDK functional interface the declared type
+  resolves to (`Runnable.run`, `Callable.call`, and `accept`, `apply`, `get`, `test` and their primitive forms in
+  `java.util.function`); a default method, an `Object` method or a project interface's method does not run it.
 
-A superclass outside the sources (a library class) cannot be read, so a method it declares with the same name is
-not seen: a `static`, `private` or `final` helper of a class that extends a library class still counts. Not
-covered: a call on a value (`responses.fail()`), since its type is not known here; a branch that throws only on
-some paths (`if (strict) { renderJSON(...); }`); and a method with any `return`.
+A wrapper such as `protected static void renderJson(Object o) { renderJSON(o); }` in a base
+controller called from a subclass, is still reported until you list it:
+`"java": { "neverReturns": ["controllers.BaseController.renderJson"] }`.
+
+When two `if` statements share a line, a NullBranchFallThrough finding is checked against the one that tests its
+value against `null`; when that cannot be told, the finding is kept. Not covered: a call on a value
+(`responses.fail()`), since its type is not known here; a branch that throws only on some paths
+(`if (strict) { renderJSON(...); }`); and a method with any `return`.

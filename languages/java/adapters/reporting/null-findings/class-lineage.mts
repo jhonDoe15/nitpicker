@@ -30,7 +30,7 @@ export type Lineage = {
   readonly ambiguous: boolean;
 };
 /** What a written class name stands for: a project class, or the names of a class outside the sources. */
-type Resolved =
+export type Resolved =
   | { readonly found: Located }
   | { readonly outside: readonly string[] }
   | { readonly ambiguous: true };
@@ -129,14 +129,19 @@ export function classTable(index: SourceIndex): ClassTable {
     return interfaces.get(name) ?? [];
   }
 
+  // An interface outside the sources may declare any name, so it counts as declaring it.
   function interfaceDeclares(simple: string, name: string, seen: Set<string>): boolean {
     seen.add(simple);
-    return interfacesNamed(simple).some(
-      ({ clean, open, header }) =>
-        declaredIn(clean, [open, closing(clean, open)], name) > 0 ||
-        implemented(header, EXTENDS_LIST).some(
-          (parent) => !seen.has(parent) && interfaceDeclares(parent, name, seen),
-        ),
+    const found = interfacesNamed(simple);
+    return (
+      found.length === 0 ||
+      found.some(
+        ({ clean, open, header }) =>
+          declaredIn(clean, [open, closing(clean, open)], name) > 0 ||
+          implemented(header, EXTENDS_LIST).some(
+            (parent) => !seen.has(parent) && interfaceDeclares(parent, name, seen),
+          ),
+      )
     );
   }
 
@@ -170,8 +175,8 @@ export function classTable(index: SourceIndex): ClassTable {
     return declaredIn(found.source.clean, [found.type.open, found.type.end], name);
   }
 
-  /** Whether a project superclass, or a project interface any class of the lineage implements,
-   * declares a method of that name. */
+  /** Whether a project superclass, or an interface any class of the lineage implements, declares (or,
+   * for an interface outside the sources, may declare) a method of that name. */
   function inherits(found: Lineage, name: string): boolean {
     const seen = new Set<string>();
     return (

@@ -47,6 +47,7 @@ import {
 import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
+import { sharedSourceIndex } from './source-facts/source-index.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -106,13 +107,14 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
   const skipped = skippedSet(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
-  const everyRoot = [...new Set([...sources.sourceRoots, ...textsOf(context['allSourceRoots'])])];
+  const everySource = sharedSourceIndex(
+    projectRoot,
+    context['allSourceRoots'],
+    sources.sourceRoots,
+  );
   function spotbugsFilter(log: unknown): unknown {
     const neverReturns = textsOf(context['neverReturns']);
-    return withoutSourceBackedSpotbugs(log, sources, neverReturns, {
-      projectRoot,
-      sourceRoots: everyRoot,
-    });
+    return withoutSourceBackedSpotbugs(log, sources, neverReturns, everySource);
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {
