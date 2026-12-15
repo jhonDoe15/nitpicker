@@ -1300,7 +1300,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   - no code of the top-level class calls the entry directly, on the class, a supertype or an unresolved receiver
     (not `super`), since that runs it on the caller's thread too;
   - the job class holds no lambda, method reference, anonymous class or local class, which may run elsewhere;
-  - the field is private, and the top-level class names it nowhere but bare or on `this` in the job class itself.
+  - no class of the file extends the job class, which could call its `run()` through `super`;
+  - the field is a private instance field (a static one is shared by every job instance, each on its own thread),
+    and the top-level class names it nowhere but bare or on `this` in the job class itself.
+
+  The rest of the file is read once per top-level class, and only for a class that has a job entry.
 
   Any other public method of a shared object may run on several threads, so it still counts. Missed on purpose:
   one job instance handed to several threads at once. A field read by a public getter is still reported, since the

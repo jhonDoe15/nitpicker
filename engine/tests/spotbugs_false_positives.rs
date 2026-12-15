@@ -1097,7 +1097,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 class Cycler {
   final AtomicInteger rungs = new AtomicInteger();
-  int strides;
+  private int strides;
 
   public void run() {
     stride();
@@ -1165,56 +1165,6 @@ class Toiler extends Thread {
 }
 ";
 
-const FLAGS: &str = "package e;
-
-import java.util.concurrent.Executor;
-
-class Banners implements Runnable {
-  boolean concluded;
-  boolean pennant;
-  boolean cocked;
-  boolean spotted;
-  boolean vetted;
-  Executor gang;
-
-  public void run() {
-    wrapUp();
-    imbibe(concluded);
-    cocked = true;
-    stir();
-    gang.execute(() -> stir());
-    spotted = true;
-    glimpse();
-    gang.execute(this::glimpse);
-    vetted = true;
-    glance();
-    gang.execute(new Runnable() {
-      public void run() { glance(); }
-    });
-  }
-
-  private void wrapUp() {
-    concluded = true;
-  }
-
-  public void toil() {
-    pennant = true;
-  }
-
-  public void sift() { vet(); }
-
-  private void vet() { imbibe(pennant); }
-
-  private void stir() { imbibe(cocked); }
-
-  private void glimpse() { imbibe(spotted); }
-
-  private void glance() { imbibe(vetted); }
-
-  private void imbibe(boolean value) {}
-}
-";
-
 /// #4057: a private helper only a job's entry calls, `run()` of a `Runnable` or `call()` of a `Callable`, updates a
 /// field the entry reads, on the job's thread. Still reported: a plain public entry (`rap()`), a helper two entries
 /// call, a counter another public method reads, and `run()` of a class that is no `Runnable`.
@@ -1230,12 +1180,11 @@ fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
     assert_eq!(lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[])].concat()));
 }
 
-/// #4058: a flag a private helper of `run()` sets and `run()` reads, in a `Runnable` or a `Thread`, is one thread.
-/// Still reported: every flag of a class that holds a lambda, a method reference or an anonymous class, which may
-/// run on another thread, even the one only `run()`'s own helper sets.
+/// #4058: a private flag a private helper of `run()` sets and `run()` reads, in a `Thread`, is one thread. Its
+/// still-reported twins are in `job_twins_with_one_condition_changed_are_reported`.
 #[test]
 fn stale_writes_read_on_the_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)]), sorted([at("Banners.java", &[16, 19, 22, 30, 34]), at("Toiler.java", &[])].concat()));
+    assert_eq!(lines("AT_", &[("e/Toiler.java", WORKER)]), at("Toiler.java", &[]));
 }
 
 const OUTER: &str = "package e;
@@ -1530,6 +1479,197 @@ fn job_fields_other_code_can_reach_are_reported() {
     }
 }
 
+const FLARE: &str = "package e;
+
+class Flare extends Thread {
+  private boolean stilled;
+
+  @Override public void run() {
+    wane();
+    Runnable spark = () -> {};
+    imbibe(stilled);
+  }
+
+  private void wane() {
+    stilled = true;
+  }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const BEACON: &str = "package e;
+
+class Beacon extends Thread {
+  private boolean stilled;
+
+  @Override public void run() {
+    wane();
+    Runnable spark = Thread::yield;
+    imbibe(stilled);
+  }
+
+  private void wane() {
+    stilled = true;
+  }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const SIGNAL: &str = "package e;
+
+class Signal extends Thread {
+  private boolean stilled;
+
+  @Override public void run() {
+    wane();
+    Object spark = new Object() {};
+    imbibe(stilled);
+  }
+
+  private void wane() {
+    stilled = true;
+  }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const ENSIGN: &str = "package e;
+
+class Ensign extends Thread {
+  private boolean stilled;
+
+  @Override public void run() {
+    wane();
+    class Whorl {}
+    imbibe(stilled);
+  }
+
+  private void wane() {
+    stilled = true;
+  }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const HERALD: &str = "package e;
+
+class Herald extends Thread {
+  private boolean stilled;
+
+  @Override public void run() {
+    wane();
+    imbibe(stilled);
+  }
+
+  private void wane() {
+    stilled = true;
+  }
+
+  public void espy() { douse(); }
+
+  private void douse() { stilled = false; }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const LEDGER: &str = "package e;
+
+class Ledger implements Runnable {
+  private static int total;
+
+  public void run() {
+    tally();
+    imbibe(total);
+  }
+
+  private void tally() {
+    total++;
+  }
+
+  private void imbibe(int value) {}
+}
+";
+
+const SENTRY: &str = "package e;
+
+class Sentry extends Thread {
+  private static boolean spotted;
+
+  @Override public void run() {
+    wane();
+    imbibe(spotted);
+  }
+
+  private void wane() {
+    spotted = true;
+  }
+
+  private void imbibe(boolean value) {}
+}
+";
+
+const SHROUD: &str = "package e;
+
+public class Shroud {
+  static class Lamp implements Runnable {
+    private int count;
+
+    public void run() {
+      tally();
+      imbibe(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void imbibe(int value) {}
+  }
+
+  static class Hooded extends Lamp {
+    @Override public void run() { super.run(); }
+  }
+
+  final Hooded hooded = new Hooded();
+
+  public void now() { hooded.run(); }
+}
+";
+
+fn twin_files() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("e/Flare.java", FLARE),
+        ("e/Beacon.java", BEACON),
+        ("e/Signal.java", SIGNAL),
+        ("e/Ensign.java", ENSIGN),
+        ("e/Herald.java", HERALD),
+        ("e/Ledger.java", LEDGER),
+        ("e/Sentry.java", SENTRY),
+        ("e/Shroud.java", SHROUD),
+    ]
+}
+
+/// #4057, #4058: each twin is the exempt `Toiler` or `Tallies` shape with one thing changed, reported as SpotBugs
+/// reports it: a lambda, a method reference, an anonymous class or a local class in the job class; the flag also
+/// written under another entry through a private method; a private static counter or flag, shared by every job
+/// instance; and a job class that a class of the file extends and calls through `super.run()`.
+#[test]
+fn job_twins_with_one_condition_changed_are_reported() {
+    let hardened = lines("AT_", &twin_files());
+    // Herald's write in the helper only `run()` calls stays exempt; the write under `espy()` is the twin.
+    let exact = lines_with("AT_", &twin_files(), &["--spotbugs-exact"]);
+    assert_eq!(hardened, exact.into_iter().filter(|found| *found != ("Herald.java".to_string(), 12)).collect::<Vec<_>>());
+    for (file, _) in twin_files() {
+        let name = file.trim_start_matches("e/");
+        assert!(hardened.iter().any(|(found, _)| found == name), "{name} not reported: {hardened:?}");
+    }
+}
+
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
@@ -1540,6 +1680,6 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert_eq!(equals, classes(&[EQUALS_REPORTED, EQUALS_BY_DESIGN].concat()));
     assert_eq!(lines_with("AT_", &[("e/Tallies.java", COUNTERS), ("e/Gauger.java", MEASURE), ("e/Cycler.java", LOOP)], &["--spotbugs-exact"]), sorted([at("Tallies.java", &[15, 24, 35, 39]), at("Cycler.java", &[15]), at("Gauger.java", &[16])].concat()));
     assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)], &["--spotbugs-exact"]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[12])].concat()));
-    assert_eq!(lines_with("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)], &["--spotbugs-exact"]), sorted([at("Banners.java", &[16, 19, 22, 30, 34]), at("Toiler.java", &[12])].concat()));
+    assert_eq!(lines_with("AT_", &[("e/Toiler.java", WORKER)], &["--spotbugs-exact"]), at("Toiler.java", &[12]));
     assert_eq!(lines_with("AT_", &reached_files(), &["--spotbugs-exact"]), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Hushbox.java", &[19]), at("Dock.java", &[19])].concat()));
 }
