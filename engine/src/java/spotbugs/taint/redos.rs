@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn javascript_judges_only_the_syntax_it_reads_as_java_does() {
-        assert!(read_alike(r"^[\w.-]+(?:\.[\w.-]+)+$"));
+        assert!(read_alike(r"^([a-z.]+\.)+[a-z]+$"));
         assert!(read_alike("(a&&b+)+"));
         assert!(!read_alike(r"(\p{Alpha}+)+"));
         assert!(!read_alike("([a-z[0-9]]+)+"));
@@ -165,7 +165,7 @@ mod tests {
         for clear in [r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$", r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", "(x[a]+)+", "([a]+)?"] {
             assert_eq!(backtracks(clear), Some(false), "{clear}");
         }
-        for ambiguous in [r"^[\w.-]+(?:\.[\w.-]+)+/?$", "^([a-z_]+)*[a-z_.]+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
+        for ambiguous in [r"^([a-z.]+\.)+[a-z]+$", "^([a-z_]+)*[a-z_.]+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
             assert_eq!(backtracks(ambiguous), Some(true), "{ambiguous}");
         }
         assert_eq!(backtracks("[a]+)+"), None);

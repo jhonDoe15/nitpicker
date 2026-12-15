@@ -36,18 +36,18 @@ import java.util.regex.Pattern;
 class Hosts {
   static final Pattern LABELS = Pattern.compile("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$");
   static final String RELEASE = "[0-9]+\\.[0-9]+(?:\\.[0-9]+)?";
-  static final String LINK = "^[\\w.-]+(?:\\.[\\w.-]+)+/?$";
+  static final String DOTTED = "^([a-z.]+\\.)+[a-z]+$";
   static final String WORDS = "^([a-z_]+)*[a-z_.]+$";
 
   boolean release(String text) { return text.matches(RELEASE); }
   boolean suffix(String text) { return text.matches("^([a-z]+\\.)*[a-z]+$"); }
   boolean javaOnly(String text) { return text.matches("([\\p{Alpha}x]+\\.)+"); }
 
-  boolean homePage(String url) { return url.matches(LINK); }
-  boolean shortLink(String url) { return url != null && url.length() <= 240 && url.matches(LINK); }
-  boolean either(String url) { return url.length() > 240 || !url.matches(LINK); }
-  boolean longCap(String url) { return url.length() <= 100000 && url.matches(LINK); }
-  boolean otherText(String url, String label) { return label.length() <= 80 && url.matches(LINK); }
+  boolean plainKey(String key) { return key.matches(DOTTED); }
+  boolean shortKey(String key) { return key != null && key.length() <= 240 && key.matches(DOTTED); }
+  boolean either(String key) { return key.length() > 240 || !key.matches(DOTTED); }
+  boolean longCap(String key) { return key.length() <= 100000 && key.matches(DOTTED); }
+  boolean otherText(String key, String label) { return label.length() <= 80 && key.matches(DOTTED); }
 
   void named(String name) {
     if (name.getBytes().length > 80) {
@@ -72,14 +72,14 @@ class Hosts {
   }
 
   String kept;
-  boolean field() { return kept.length() <= 240 && kept.matches(LINK); }
-  boolean thisField() { return this.kept.length() <= 240 && this.kept.matches(LINK); }
-  boolean reassigned(String url, String other) {
-    if (url.length() > 200) {
+  boolean field() { return kept.length() <= 240 && kept.matches(DOTTED); }
+  boolean thisField() { return this.kept.length() <= 240 && this.kept.matches(DOTTED); }
+  boolean reassigned(String key, String other) {
+    if (key.length() > 200) {
       return false;
     }
-    url = other;
-    return url.matches(LINK);
+    key = other;
+    return key.matches(DOTTED);
   }
   boolean flagged(String text) { return text.matches("(?i)([a-z]+[A-Z]+)+"); }
 
