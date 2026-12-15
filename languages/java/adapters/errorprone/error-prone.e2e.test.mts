@@ -124,6 +124,28 @@ public class Names {
 }
 `;
 
+// A private enum whose name is not UpperCamelCase: Error Prone 2.50.0's IdentifierName crashes building its rename.
+const MIGRATION = `package demo;
+
+public class Migration {
+
+    private enum PARENT_KIND {
+        FIRST,
+        SECOND,
+        THIRD;
+    }
+}
+`;
+
+const STEPS = `package demo;
+
+public class Steps {
+  public static int Count() {
+    return 1;
+  }
+}
+`;
+
 const DEPENDENCIES = `
 repositories { mavenCentral() }
 dependencies {
@@ -465,8 +487,38 @@ describe.skipIf(!enabled)('Error Prone through the init script', () => {
         .map((finding) => finding['message']),
     ).toEqual([
       "Error Prone's ForEachIterable check crashed on src/main/java/demo/Segments.java:13 " +
-        '(java.lang.AssertionError: isSameType UNKNOWN), so it was turned off for this run and the ' +
-        'findings of the other checks are kept. The crash is an Error Prone bug, not a problem in this code.',
+        '(java.lang.AssertionError: isSameType UNKNOWN), so it did not check that file; its findings in the ' +
+        'other files and the findings of the other checks are kept. The crash is an Error Prone bug, not a ' +
+        'problem in this code.',
+    ]);
+  }, 180_000);
+
+  it('keeps IdentifierName on the other files when it crashes on a private enum, and reports the enum', () => {
+    const crashing = writeProject(DEPENDENCIES, {
+      'src/main/java/demo/Migration.java': MIGRATION,
+      'src/main/java/demo/Steps.java': STEPS,
+    });
+    const result = runGradle(crashing, 'nitpickerErrorProne');
+    const findings = readErrorProneFindings({
+      reportRoot: path.join(crashing, 'build/nitpicker'),
+      roots: [crashing],
+      lintedRoots: ['src/main/java'],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      findings
+        .filter((finding) => ['IdentifierName', 'check-crashed'].includes(textOf(finding['rule'])))
+        .map((finding) => [
+          finding['rule'],
+          finding['path'],
+          fieldOf(finding['location'], 'line'),
+          finding['classification'],
+        ]),
+    ).toEqual([
+      ['IdentifierName', 'src/main/java/demo/Migration.java', 5, 'enforceable'],
+      ['IdentifierName', 'src/main/java/demo/Steps.java', 4, 'enforceable'],
+      ['check-crashed', '.', undefined, 'descriptive'],
     ]);
   }, 180_000);
 
