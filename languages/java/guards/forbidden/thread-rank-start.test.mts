@@ -82,6 +82,9 @@ describe('threadNote for new-thread', () => {
   it.each([
     ['a plain class', 'class Work {'],
     ['a prototype bean', '@Component @Scope("prototype") class Work {'],
+    ['a request-scoped bean', '@Component @RequestScope class Work {'],
+    ['a session-scoped bean', '@Service @SessionScope class Work {'],
+    ['a bean with an annotation it cannot resolve', '@Component @PerTenant class Work {'],
   ])('keeps a thread started per instance of %s failing', (_, header) => {
     expect(started(['  Work() {', '    worker.start(); // here', '  }'], header)).toBeUndefined();
     expect(
@@ -185,6 +188,30 @@ describe('threadNote for new-thread', () => {
         '    bus.on(this::boot);',
         '  }',
         '  private void boot() {',
+        '    worker.start(); // here',
+        '  }',
+      ],
+    ],
+    [
+      'in a private method a handler calls through this',
+      [
+        '  @PostConstruct',
+        '  void init() {',
+        '    listen();',
+        '  }',
+        '  void onEvent(String e) {',
+        '    this.listen();',
+        '  }',
+        '  private void listen() {',
+        '    new Thread(this::poll).start(); // here',
+        '  }',
+      ],
+    ],
+    [
+      'in a handler with an annotated parameter',
+      [
+        '  @PostMapping("/x/{id}")',
+        '  void post(@PathVariable("id") String id) {',
         '    worker.start(); // here',
         '  }',
       ],

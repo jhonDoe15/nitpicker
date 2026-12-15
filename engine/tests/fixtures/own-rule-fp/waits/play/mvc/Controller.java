@@ -1,4 +1,4 @@
-package p;
+package play.mvc;
 
 import java.util.concurrent.Future;
 

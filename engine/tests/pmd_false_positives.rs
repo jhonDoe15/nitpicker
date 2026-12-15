@@ -141,44 +141,58 @@ fn empty_collection_not_asked_of_a_nullable_method() {
 }
 
 /// A synchronized method whose calls stay in memory (JDK values, collections the class built, its own private
-/// helpers) is a short critical section. One that writes a file, calls a repository directly, through its own
-/// helper or a method reference, calls a supplier, changes a map handed in from outside, or calls an overridable
-/// method or a name an inherited overload may answer is still reported.
+/// helpers, inline lambdas) is a short critical section. One that writes a file, calls a repository directly,
+/// through its own helper or a method reference, calls a supplier or hands an injected function or supplier to a
+/// collection or `Optional`, changes a map handed in from outside, or calls an overridable method or a name an
+/// inherited overload may answer is still reported.
 #[test]
 fn synchronized_methods_reported_only_when_they_may_do_io() {
     let expected = [
-        "Breaker.java:41",
         "Breaker.java:47",
-        "Breaker.java:51",
-        "Breaker.java:59",
-        "Breaker.java:63",
-        "Breaker.java:67",
-        "Breaker.java:71",
-        "Breaker.java:79",
+        "Breaker.java:53",
+        "Breaker.java:57",
+        "Breaker.java:65",
+        "Breaker.java:69",
+        "Breaker.java:73",
+        "Breaker.java:77",
+        "Breaker.java:85",
+        "Breaker.java:93",
+        "Breaker.java:97",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }
 
-/// A double-checked init of a private volatile field and an in-memory block on a lock the class owns are correct,
-/// also when a concurrent map lock is read outside the block. A double-checked init of a plain or non-private field
-/// or one that changes the value after setting it, a lock on a non-final field, an enum, another class's `Class`,
-/// a local or a parameter named like the lock field, a lock field changed or handed out outside the lock, and a
-/// block that calls a repository are still reported.
+/// A double-checked init of a private volatile field under a lock of its scope, and an in-memory block whose lock
+/// and fields are used only under the same lock (or synchronized methods on it, or as reads of a concurrent map),
+/// are correct. Still reported: a double-checked init of a plain or non-private field, of a static field under
+/// `this`, or one that changes, fills or hands out the value after publishing it; a lock on a non-final field, an
+/// enum, another class's `Class`, a local or a parameter named like the lock field; a lock field changed or handed
+/// out outside the lock; a check-then-act whose write is outside the lock; a field guarded by two locks or a static
+/// field by an instance lock; and a block that calls a repository or an injected loader.
 #[test]
 fn synchronized_blocks_reported_for_shared_or_replaced_locks_half_locked_state_and_io() {
     let expected = [
-        "Caches.java:102",
-        "Caches.java:115",
-        "Caches.java:121",
-        "Caches.java:139",
-        "Caches.java:151",
+        "Caches.java:117",
+        "Caches.java:127",
+        "Caches.java:133",
+        "Caches.java:143",
+        "Caches.java:149",
+        "Caches.java:155",
         "Caches.java:162",
+        "Caches.java:168",
         "Caches.java:174",
-        "Caches.java:36",
-        "Caches.java:74",
-        "Caches.java:80",
-        "Caches.java:90",
-        "Caches.java:96",
+        "Caches.java:186",
+        "Caches.java:197",
+        "Caches.java:207",
+        "Caches.java:213",
+        "Caches.java:219",
+        "Caches.java:225",
+        "Caches.java:232",
+        "Caches.java:244",
+        "Caches.java:255",
+        "Caches.java:266",
+        "Caches.java:278",
+        "Caches.java:294",
     ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedStatement"), expected);
 }

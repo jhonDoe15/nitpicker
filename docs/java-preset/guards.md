@@ -169,19 +169,24 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   note that does not fail the change: in a static initializer, `static main`, or an overriding
   `contextInitialized`, `onStartup` or `onApplicationStart`; in a constructor, instance initializer,
   `@PostConstruct` method or overriding no-argument `start` or `afterPropertiesSet` only of a
-  singleton bean (`@Component`, `@Service`, `@Singleton` and similar, with no `@Scope`); or in a
-  private method that only such code calls and no method reference names, outside any loop, lambda
-  or anonymous class. One started per call, per event, per instance of any other class or in a loop
-  still fails it. A `thread-sleep` is a note too when it paces a `while` loop on a stop flag
-  (`true`, a flag, `!flag.get()`, an interrupt check) in `run()` or in a task handed to `submit`,
-  `execute`, `new Thread` and the like; a `for (int i = A; i < B; i++)` retry of 10 rounds or less,
-  where `B` is a literal or a `static final int` of the file and the body never changes `i`; or a
-  `while` drain in a `@PreDestroy`, `destroy` or `contextDestroyed` method. It still fails when it
-  holds a lock (a `synchronized` block or method, or an explicit `lock()` earlier in the method),
-  runs in a request handler (`@...Mapping`, JAX-RS verbs, `@Path`, a `@Transactional` method, or a
-  class marked `@RestController`, `@Controller`, `@Path` or `@Transactional`), or sits in a
-  `CacheLoader`; a sleep in no loop, in a `do` loop, in a loop over items, in a poll a caller runs
-  or in a lambda still fails. `legacy-date-time` skips a `Date`
+  singleton bean (`@Component`, `@Service`, `@Singleton` and similar, and no class annotation that
+  could scope it: `@Scope`, `@RequestScope` or any annotation not known to be neutral); or in a
+  private method that only such code calls, qualified or not, and no method reference names, outside
+  any loop, lambda or anonymous class. One started per call, per event, per instance of any other
+  class or in a loop still fails it. A `thread-sleep` is a note too when it paces a `while` loop on
+  a stop flag (`true`, a flag, `!flag.get()`, an interrupt check) in an overriding `run()` or in a
+  task handed to `new Thread`, `CompletableFuture.runAsync` or an executor (a receiver declared as
+  an `Executor`, `ExecutorService`, `ForkJoinPool` or `TaskScheduler`); a
+  `for (int i = A; i < B; i++)` retry of 10 rounds or less, where `B` is a literal or a
+  `static final int` of the file and the body never changes `i`; or a `while` drain in a
+  `@PreDestroy` method or an overriding `destroy` or `contextDestroyed`. It still fails when it
+  holds a lock (a `synchronized` block or method, or an explicit `lock()` earlier in the method), a
+  connection, session or transaction (try-with-resources over one, `getConnection()` earlier, or a
+  lambda or anonymous class run inline such as a `TransactionTemplate` callback), or answers a
+  request: a `@...Mapping`, JAX-RS, `@Transactional` or servlet `doGet`/`doPost`/`service` method, a
+  class marked `@RestController`, `@Controller`, `@Path` or `@Transactional`, or a private helper
+  such a method calls or a method reference names. A sleep in no loop, in a `do` loop, in a loop
+  over items or in a poll a caller runs still fails. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is

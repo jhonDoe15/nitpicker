@@ -5808,9 +5808,17 @@ return (
         <value><![CDATA[
 let $timeouts := ('orTimeout', 'completeOnTimeout'),
     $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
+    $positive := function($a) {
+      not($a[self::UnaryExpression or self::NullLiteral or self::BooleanLiteral])
+      and not($a[self::NumericLiteral][translate(@Image, '0_lLdDfF.', '') = ''])
+      and not($a[self::StringLiteral][starts-with(substring(@Image, 2), '0') or starts-with(substring(@Image, 2), '-')
+                                      or string-length(@Image) = 2]) },
+    $sends := ('getAsync', 'postAsync', 'putAsync', 'deleteAsync', 'execute', 'executeAsync', 'send', 'sendAsync'),
     $bounded := function($e) {
-      exists($chain($e, $chain)[@MethodName = ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout')]
-        [ArgumentList[@Size >= 1]]) },
+      let $stages := $chain($e, $chain)
+      return some $limit in $stages[@MethodName = ('timeout', 'withTimeout', 'requestTimeout', 'setRequestTimeout')]
+                               [ArgumentList[@Size >= 1]][$positive(ArgumentList/*[1])]
+             satisfies (every $later in $stages[. << $limit] satisfies $later/@MethodName = $sends) },
     $scope := function($e) { $e/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration][1] },
     $reassigned := function($e, $name) { exists($scope($e)//AssignmentExpression/*[1][self::VariableAccess][@Name = $name]) },
     $reaches := function($statement, $call) {
@@ -5845,8 +5853,8 @@ return //MethodCall[ArgumentList[@Size = 0]
      and $declared[. << $call][$reaches(parent::LocalVariableDeclaration, $call)][$bounded(*[last()])])]
   [let $call := ., $name := *[1][self::VariableAccess]/@Name
    return not(exists($name) and not($reassigned(., $name))
-     and not(ancestor::ClassBody[last()]//MethodDeclaration[@Name = 'await'])
      and (some $wait in $scope(.)//MethodCall[@MethodName = 'await'][*[1][self::ArgumentList][@Size = 1]][. << $call]
+                          [pmd-java:matchesSig('play.mvc.Controller#await(java.util.concurrent.Future)')]
        satisfies ($wait/ArgumentList/*[1][self::VariableAccess][@Name = $name]
                     [pmd-java:typeIs('java.util.concurrent.Future')]
          and $reaches($wait/parent::ExpressionStatement, $call))))]

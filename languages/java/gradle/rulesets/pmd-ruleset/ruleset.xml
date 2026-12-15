@@ -481,9 +481,9 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
            initialized with `new` of a JDK collection), a logger, a few System clock calls, or the class's own
            private, static or final method (or any method of a final class) that is itself in memory; an
            overload is followed only without arguments or in a class that neither extends nor implements
-           anything. Everything else, including suppliers, interfaces filled from outside, method references
-           and overridable methods, may do network, file or database I/O while it holds the lock and stays
-           reported. -->
+           anything. Everything else, including suppliers or other functions passed as values, collections
+           handed in, method references and overridable methods, may do network, file or database I/O while it
+           holds the lock and stays reported. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -508,7 +508,30 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
               'java.lang.IllegalArgumentException', 'java.lang.NullPointerException',
               'java.lang.UnsupportedOperationException', 'java.lang.IndexOutOfBoundsException',
               'java.util.NoSuchElementException'),
+    $functional := ('java.util.function.Function', 'java.util.function.BiFunction', 'java.util.function.Supplier',
+                    'java.util.function.Consumer', 'java.util.function.BiConsumer', 'java.util.function.Predicate',
+                    'java.util.function.BiPredicate', 'java.util.function.IntFunction', 'java.util.function.LongFunction',
+                    'java.util.function.DoubleFunction', 'java.util.function.ToIntFunction',
+                    'java.util.function.ToLongFunction', 'java.util.function.ToDoubleFunction',
+                    'java.util.function.ToIntBiFunction', 'java.util.function.ToLongBiFunction',
+                    'java.util.function.ToDoubleBiFunction', 'java.util.function.IntUnaryOperator',
+                    'java.util.function.LongUnaryOperator', 'java.util.function.DoubleUnaryOperator',
+                    'java.util.function.IntBinaryOperator', 'java.util.function.LongBinaryOperator',
+                    'java.util.function.DoubleBinaryOperator', 'java.util.function.IntPredicate',
+                    'java.util.function.LongPredicate', 'java.util.function.DoublePredicate',
+                    'java.util.function.IntConsumer', 'java.util.function.LongConsumer',
+                    'java.util.function.DoubleConsumer', 'java.util.function.ObjIntConsumer',
+                    'java.util.function.ObjLongConsumer', 'java.util.function.ObjDoubleConsumer',
+                    'java.util.function.IntSupplier', 'java.util.function.LongSupplier',
+                    'java.util.function.DoubleSupplier', 'java.util.function.BooleanSupplier',
+                    'java.util.function.IntToLongFunction', 'java.util.function.IntToDoubleFunction',
+                    'java.util.function.LongToIntFunction', 'java.util.function.LongToDoubleFunction',
+                    'java.util.function.DoubleToIntFunction', 'java.util.function.DoubleToLongFunction',
+                    'java.lang.Runnable', 'java.util.concurrent.Callable', 'java.util.Comparator',
+                    'org.apache.logging.log4j.util.Supplier', 'org.apache.logging.log4j.util.MessageSupplier'),
+    $primitives := ('int', 'long', 'short', 'byte', 'char', 'boolean', 'double', 'float'),
     $exactly := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIsExactly($t)]) },
+    $typed := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIs($t)]) },
     $class := ancestor::ClassBody[1],
     $declaration := $class/parent::*,
     $open := not($declaration[self::ClassDeclaration or self::RecordDeclaration]) or exists($declaration/ExtendsList)
@@ -534,6 +557,12 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $pure := function($body, $depth, $self) {
       (every $new in $body//ConstructorCall satisfies (not($new/AnonymousClassDeclaration) and $exactly($new, $made)))
       and (every $ref in $body//MethodReference satisfies $safe($ref/*[1]))
+      and (every $argument in $body//ArgumentList/*[not(self::LambdaExpression or self::MethodReference)] satisfies
+             ((exists($argument[self::NullLiteral]) or $exactly($argument, $primitives)
+               or exists($argument[pmd-java:typeIs('java.lang.Object')]))
+              and not($typed($argument, $functional))
+              and (not($typed($argument, ('java.lang.Iterable', 'java.util.Map', 'java.util.Iterator')))
+                   or $safe($argument))))
       and (every $call in $body//MethodCall satisfies
              (if ($call/*[1][not(self::ArgumentList or self::ThisExpression)])
               then $safe($call/*[1])
@@ -553,11 +582,12 @@ return .[$pure(Block, 0, $pure)]
     <properties>
       <!-- A synchronized block on a lock the class owns (this, its own Class, or a private final field no local
            or parameter shadows) that stays in memory as for AvoidSynchronizedAtMethodLevel, and a double-checked
-           lazy init of a private volatile field (== null outside and inside, nothing else in the block, no call
-           on the field after it is set), are correct. Still reported: any other lock (an enum, string, boxed
-           value, local, parameter, non-final or non-private field, another class's Class object), a lock field
-           used outside a block on it (only reads of a concurrent collection the field was built with are
-           allowed), and a block that may do I/O. -->
+           lazy init of a private volatile field (a lock of the field's scope, == null outside and inside,
+           nothing else in the block, no use of the field after it is set), are correct. Still reported: any
+           other lock (an enum, string, boxed value, local, parameter, non-final or non-private field, another
+           class's Class object), a block whose lock or touched fields are used outside the same lock (only
+           reads of a concurrent collection a final field was built with, and final immutable values, are
+           allowed), a static field guarded by an instance lock, and a block that may do I/O. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -582,7 +612,30 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
               'java.lang.IllegalArgumentException', 'java.lang.NullPointerException',
               'java.lang.UnsupportedOperationException', 'java.lang.IndexOutOfBoundsException',
               'java.util.NoSuchElementException'),
+    $functional := ('java.util.function.Function', 'java.util.function.BiFunction', 'java.util.function.Supplier',
+                    'java.util.function.Consumer', 'java.util.function.BiConsumer', 'java.util.function.Predicate',
+                    'java.util.function.BiPredicate', 'java.util.function.IntFunction', 'java.util.function.LongFunction',
+                    'java.util.function.DoubleFunction', 'java.util.function.ToIntFunction',
+                    'java.util.function.ToLongFunction', 'java.util.function.ToDoubleFunction',
+                    'java.util.function.ToIntBiFunction', 'java.util.function.ToLongBiFunction',
+                    'java.util.function.ToDoubleBiFunction', 'java.util.function.IntUnaryOperator',
+                    'java.util.function.LongUnaryOperator', 'java.util.function.DoubleUnaryOperator',
+                    'java.util.function.IntBinaryOperator', 'java.util.function.LongBinaryOperator',
+                    'java.util.function.DoubleBinaryOperator', 'java.util.function.IntPredicate',
+                    'java.util.function.LongPredicate', 'java.util.function.DoublePredicate',
+                    'java.util.function.IntConsumer', 'java.util.function.LongConsumer',
+                    'java.util.function.DoubleConsumer', 'java.util.function.ObjIntConsumer',
+                    'java.util.function.ObjLongConsumer', 'java.util.function.ObjDoubleConsumer',
+                    'java.util.function.IntSupplier', 'java.util.function.LongSupplier',
+                    'java.util.function.DoubleSupplier', 'java.util.function.BooleanSupplier',
+                    'java.util.function.IntToLongFunction', 'java.util.function.IntToDoubleFunction',
+                    'java.util.function.LongToIntFunction', 'java.util.function.LongToDoubleFunction',
+                    'java.util.function.DoubleToIntFunction', 'java.util.function.DoubleToLongFunction',
+                    'java.lang.Runnable', 'java.util.concurrent.Callable', 'java.util.Comparator',
+                    'org.apache.logging.log4j.util.Supplier', 'org.apache.logging.log4j.util.MessageSupplier'),
+    $primitives := ('int', 'long', 'short', 'byte', 'char', 'boolean', 'double', 'float'),
     $exactly := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIsExactly($t)]) },
+    $typed := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIs($t)]) },
     $class := ancestor::ClassBody[1],
     $declaration := $class/parent::*,
     $open := not($declaration[self::ClassDeclaration or self::RecordDeclaration]) or exists($declaration/ExtendsList)
@@ -608,6 +661,12 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $pure := function($body, $depth, $self) {
       (every $new in $body//ConstructorCall satisfies (not($new/AnonymousClassDeclaration) and $exactly($new, $made)))
       and (every $ref in $body//MethodReference satisfies $safe($ref/*[1]))
+      and (every $argument in $body//ArgumentList/*[not(self::LambdaExpression or self::MethodReference)] satisfies
+             ((exists($argument[self::NullLiteral]) or $exactly($argument, $primitives)
+               or exists($argument[pmd-java:typeIs('java.lang.Object')]))
+              and not($typed($argument, $functional))
+              and (not($typed($argument, ('java.lang.Iterable', 'java.util.Map', 'java.util.Iterator')))
+                   or $safe($argument))))
       and (every $call in $body//MethodCall satisfies
              (if ($call/*[1][not(self::ArgumentList or self::ThisExpression)])
               then $safe($call/*[1])
@@ -632,16 +691,41 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $shared := $exactly($lock, ('java.lang.String', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Short',
                                 'java.lang.Byte', 'java.lang.Boolean', 'java.lang.Character'))
                or exists($lock[pmd-java:typeIs('java.lang.Enum')]),
-    $concurrent := exists($member/*[last()][self::ConstructorCall][$exactly(., ('java.util.concurrent.ConcurrentHashMap',
-                     'java.util.concurrent.ConcurrentSkipListMap', 'java.util.concurrent.ConcurrentSkipListSet',
-                     'java.util.concurrent.CopyOnWriteArrayList', 'java.util.concurrent.CopyOnWriteArraySet',
-                     'java.util.concurrent.ConcurrentLinkedQueue', 'java.util.concurrent.ConcurrentLinkedDeque'))]),
-    $halfLocked := some $use in $top//*[self::VariableAccess or self::FieldAccess][@Name = $name]
-                     [not(parent::SynchronizedStatement or ancestor::SynchronizedStatement[*[1][@Name = $name]])]
-                     [not(ancestor::ConstructorDeclaration or ancestor::Initializer)]
-                   satisfies not($concurrent and exists($use/parent::MethodCall[*[1] is $use]
-                     [@MethodName = ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'size',
-                                     'isEmpty', 'peek')])),
+    $concurrentTypes := ('java.util.concurrent.ConcurrentHashMap', 'java.util.concurrent.ConcurrentSkipListMap',
+                         'java.util.concurrent.ConcurrentSkipListSet', 'java.util.concurrent.CopyOnWriteArrayList',
+                         'java.util.concurrent.CopyOnWriteArraySet', 'java.util.concurrent.ConcurrentLinkedQueue',
+                         'java.util.concurrent.ConcurrentLinkedDeque'),
+    $static := function($n) { exists($n/ancestor-or-self::FieldDeclaration[pmd-java:modifiers() = 'static']) },
+    $instanceLock := exists($lock[self::ThisExpression]) or (exists($member) and not($static($member))),
+    $sameLock := function($s) {
+      (exists($lock[self::ThisExpression]) and exists($s/*[1][self::ThisExpression]) and $s/ancestor::ClassBody[1] is $class)
+      or exists($lock[self::ClassLiteral][ClassType/@SimpleName = $s/*[1][self::ClassLiteral]/ClassType/@SimpleName])
+      or (exists($name) and exists($s/*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+                                     [@Name = $name])) },
+    $locked := function($use) {
+      exists($use/ancestor::SynchronizedStatement[$sameLock(.)])
+      or (exists($lock[self::ThisExpression]) and exists($use/ancestor::MethodDeclaration[1]
+            [pmd-java:modifiers() = 'synchronized'][not(pmd-java:modifiers() = 'static')][ancestor::ClassBody[1] is $class]))
+      or (exists($lock[self::ClassLiteral]) and exists($use/ancestor::MethodDeclaration[1]
+            [pmd-java:modifiers() = 'synchronized'][pmd-java:modifiers() = 'static'][ancestor::ClassBody[1] is $class])) },
+    $touched := Block//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]/@Name,
+    $guarded := $class/FieldDeclaration/VariableDeclarator[VariableId/@Name = ($touched, $name)],
+    $halfLocked := some $field in $guarded satisfies (
+      let $fields := $field/parent::FieldDeclaration,
+          $immutable := exists($fields[pmd-java:modifiers() = 'final'])
+                        and (exists($fields/PrimitiveType)
+                             or $exactly($fields/ClassType, ('java.lang.String', 'java.lang.Integer', 'java.lang.Long',
+                                 'java.lang.Short', 'java.lang.Byte', 'java.lang.Boolean', 'java.lang.Character',
+                                 'java.lang.Double', 'java.lang.Float'))),
+          $concurrent := exists($fields[pmd-java:modifiers() = 'final'])
+                         and exists($field/*[last()][self::ConstructorCall][$exactly(., $concurrentTypes)])
+      return not($immutable) and (($static($field) and $instanceLock)
+        or (some $use in $top//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+                              [@Name = $field/VariableId/@Name]
+                              [not(ancestor::ConstructorDeclaration or ancestor::Initializer)]
+            satisfies not($locked($use)) and not($concurrent and exists($use/parent::MethodCall[*[1] is $use]
+              [@MethodName = ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'size', 'isEmpty',
+                              'peek')]))))),
     $isNull := function($condition, $field) {
       exists($condition[self::InfixExpression][@Operator = '=='][NullLiteral]
         [*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression or self::TypeExpression]]]
@@ -650,11 +734,17 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $outer := $branch/parent::IfStatement[*[2] is $branch],
     $lazy := $class/FieldDeclaration[pmd-java:modifiers() = 'private'][pmd-java:modifiers() = 'volatile']
                /VariableDeclarator/VariableId/@Name,
-    $dcl := some $field in $lazy satisfies ($isNull($outer/*[1], $field)
+    $dcl := some $field in $lazy satisfies (
+      (if ($static($class/FieldDeclaration/VariableDeclarator[VariableId/@Name = $field]))
+       then exists($lock[self::ClassLiteral][ClassType/@SimpleName = $declaration/@SimpleName])
+       else $instanceLock and not($shadowed))
+      and $isNull($outer/*[1], $field)
       and (some $inner in Block[count(*) = 1]/IfStatement[count(*) = 2] satisfies ($isNull($inner/*[1], $field)
+        and count($inner//AssignmentExpression[*[1][@Name = $field]]) = 1
         and (some $set in $inner//AssignmentExpression[*[1][@Name = $field]] satisfies
-               not($inner//MethodCall[*[1][self::VariableAccess or self::FieldAccess][@Name = $field]][. >> $set])))))
-return .[$owned and not($shared or $halfLocked)][$pure(Block, 0, $pure) or $dcl]
+               not($inner//*[self::VariableAccess or self::FieldAccess][@Name = $field][. >> $set]
+                     [not(ancestor::AssignmentExpression[. is $set])])))))
+return .[$owned and not($shared)][($pure(Block, 0, $pure) and not($halfLocked)) or $dcl]
 ]]></value>
       </property>
     </properties>

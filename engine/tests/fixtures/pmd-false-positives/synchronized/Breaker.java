@@ -4,18 +4,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 public class Breaker extends Base {
     private final Map<String, Integer> counts = new HashMap<>();
     private final List<Long> history = new ArrayList<>();
     private final Map<String, Integer> shared;
     private final int max = 3;
+    private final Map<String, String> names = new HashMap<>();
+    private final Function<String, String> loader;
     private int failures;
     private long openUntil;
 
-    Breaker(Map<String, Integer> shared) {
+    Breaker(Map<String, Integer> shared, Function<String, String> loader) {
         this.shared = shared;
+        this.loader = loader;
     }
 
     synchronized boolean isOpen() {
@@ -82,5 +88,17 @@ public class Breaker extends Base {
 
     private void note(String text) {
         counts.put(text, 0);
+    }
+
+    synchronized String throughAnInjectedLoader(String key) {
+        return names.computeIfAbsent(key, loader);
+    }
+
+    synchronized String throughASuppliedFallback(String value, Supplier<String> fetch) {
+        return Optional.ofNullable(value).orElseGet(fetch);
+    }
+
+    synchronized void throughAnInlineLambda(String key) {
+        names.computeIfAbsent(key, k -> k.trim());
     }
 }

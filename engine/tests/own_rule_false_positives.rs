@@ -73,18 +73,19 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A future whose wait is bounded by something the code shows is not reported: a timeout with an argument in the
-/// receiver chain that made it (directly or through a local assigned once), an earlier inherited `await` of the
-/// same unreassigned future in an enclosing block, and the future handed to its own `onRedeem` or `addListener`
-/// callback. An async HTTP client future (its default timeout is configuration, not code), a JDK `HttpClient`
+/// A future whose wait is bounded by something the code shows is not reported: a timeout with a positive or
+/// computed argument in the receiver chain, followed only by the stage that sends the request (directly or through
+/// a local assigned once), an earlier `play.mvc.Controller.await` of the same unreassigned future in an enclosing
+/// block, and the future handed to its own `onRedeem` or `addListener` callback. Still reported: an async HTTP
+/// client future, a disabled (`-1`) or zero timeout, an unbounded stage after the timeout, a JDK `HttpClient`
 /// future, an `await` of another future, of a getter result, in a branch, after the `get()`, followed by a
-/// reassignment or declared in the file itself, another future in a callback, a `whenComplete` value, a timeout
-/// only inside the submitted task, a bounded local replaced later, a future from a loop lambda, a latch counted
-/// down by tasks and a nested wait on the same pool still are.
+/// reassignment, or declared by the class, an enum or a project base class, another future in a callback, a
+/// `whenComplete` value, a timeout only inside the submitted task, a bounded local replaced later, a future from a
+/// loop lambda, a latch counted down by tasks and a nested wait on the same pool.
 #[test]
 fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported() {
     assert_eq!(
         lines_of("UnboundedWait", "waits"),
-        [19, 21, 25, 38, 48, 53, 60, 64, 82, 92, 110, 114, 114, 120, 126, 134, 142]
+        [8, 19, 21, 23, 27, 40, 50, 55, 62, 66, 84, 94, 112, 116, 116, 122, 128, 136, 144, 152, 156, 161]
     );
 }

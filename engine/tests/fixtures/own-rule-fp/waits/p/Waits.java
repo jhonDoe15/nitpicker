@@ -9,9 +9,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import org.asynchttpclient.BoundRequestBuilder;
 import org.asynchttpclient.ListenableFuture;
 import org.asynchttpclient.Response;
+import play.mvc.Controller;
 
 public class Waits extends Controller {
     private BoundRequestBuilder request;
@@ -144,5 +146,22 @@ public class Waits extends Controller {
 
     String timeoutInTheChain(Requests requests) throws Exception {
         return requests.url("https://example.test").timeout("10s").getAsync().get();
+    }
+
+    String disabledClientTimeout() throws Exception {
+        return request.setRequestTimeout(-1).execute().get().getResponseBody();
+    }
+
+    String zeroTimeout(Requests requests) throws Exception {
+        return requests.url("https://example.test").timeout("0s").getAsync().get();
+    }
+
+    String unboundedStageAfterTheTimeout(Requests requests, Function<String, CompletableFuture<String>> lookup)
+            throws Exception {
+        return requests.url("https://example.test").timeout("10s").sendAsync().thenCompose(lookup).get();
+    }
+
+    String timeoutBeforeTheSend(Requests requests) throws Exception {
+        return requests.url("https://example.test").timeout("10s").sendAsync().get();
     }
 }
