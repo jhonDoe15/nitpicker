@@ -20,19 +20,18 @@ const EXITS: &[&str] = &["return_statement", "throw_statement"];
 pub fn capped(context: &Context, call: Node) -> Option<i64> {
     let receiver = call.child_by_field_name("object").filter(|object| object.kind() == "identifier")?;
     let text = context.text(receiver);
-    if !settled(context, call, text) {
-        return None;
-    }
+    let since = settled(context, call, text)?;
     let mut current = call;
     while let Some(around) = parent(current).filter(|around| !BOUNDARIES.contains(&around.kind())) {
         let found = match around.kind() {
+            "binary_expression" | "if_statement" if around.start_byte() < since => None,
             "binary_expression" if around.child_by_field_name("right") == Some(current) => around
                 .child_by_field_name("left")
                 .zip(operator(context, around).filter(|operator| SHORT_CIRCUITS.contains(operator)))
                 .and_then(|(left, operator)| bound(context, left, text, operator == "&&")),
             "if_statement" if around.child_by_field_name("consequence") == Some(current) => condition(context, around, text, true),
             "if_statement" if around.child_by_field_name("alternative") == Some(current) => condition(context, around, text, false),
-            "block" => guarded(context, around, current, text),
+            "block" => guarded(context, around, current, text, since),
             _ => None,
         };
         if let Some(cap) = found.filter(|cap| *cap <= SMALL) {
@@ -43,18 +42,19 @@ pub fn capped(context: &Context, call: Node) -> Option<i64> {
     None
 }
 
-/// Whether `name` is a parameter or local in scope at the call, of the method or lambda around it, that nothing in
-/// it assigns.
-fn settled(context: &Context, call: Node, name: &str) -> bool {
-    let Some(scope) = ancestor(call, BOUNDARIES).filter(|scope| scope.kind() != "class_body") else { return false };
+/// Where the declaration the receiver resolves to starts, when it is a parameter or local in scope at the call, of
+/// the method or lambda around it, that nothing in it assigns. A length check before it reads something else.
+fn settled(context: &Context, call: Node, name: &str) -> Option<usize> {
+    let scope = ancestor(call, BOUNDARIES).filter(|scope| scope.kind() != "class_body")?;
     let mut assigned = false;
     walk(scope, |node| assigned |= node.kind() == "assignment_expression" && named(context, node, "left", name));
-    !assigned && in_scope(context, call, scope, name)
+    if assigned { None } else { in_scope(context, call, scope, name) }
 }
 
-/// Whether a declaration of `name` encloses the call: a local declared earlier in a block around it, the variable of
-/// an enhanced `for` whose body holds it, or a parameter of the scope. A local of a closed sibling block does not.
-fn in_scope(context: &Context, call: Node, scope: Node, name: &str) -> bool {
+/// The start of the declaration of `name` that encloses the call: a local declared earlier in a block around it, the
+/// variable of an enhanced `for` whose body holds it, or a parameter of the scope. A local of a closed sibling block
+/// does not.
+fn in_scope(context: &Context, call: Node, scope: Node, name: &str) -> Option<usize> {
     let mut current = call;
     while let Some(around) = parent(current) {
         let declared = match around.kind() {
@@ -63,16 +63,22 @@ fn in_scope(context: &Context, call: Node, scope: Node, name: &str) -> bool {
                 .take_while(|child| *child != current)
                 .filter(|child| child.kind() == "local_variable_declaration")
                 .flat_map(named_children)
-                .any(|part| part.kind() == "variable_declarator" && named(context, part, "name", name)),
-            "enhanced_for_statement" => around.child_by_field_name("body") == Some(current) && named(context, around, "name", name),
-            _ => false,
+                .find(|part| part.kind() == "variable_declarator" && named(context, part, "name", name)),
+            "enhanced_for_statement" => {
+                let holds = around.child_by_field_name("body") == Some(current) && named(context, around, "name", name);
+                around.child_by_field_name("name").filter(|_| holds)
+            }
+            _ => None,
         };
-        if declared || around == scope {
-            return declared || parameter(context, scope, name);
+        if let Some(declaration) = declared {
+            return Some(declaration.start_byte());
+        }
+        if around == scope {
+            return parameter(context, scope, name).then_some(scope.start_byte());
         }
         current = around;
     }
-    false
+    None
 }
 
 /// Whether `name` is a parameter of a method, constructor or lambda: `(String x)`, `x -> ..` or `(x, y) -> ..`.
@@ -98,9 +104,9 @@ fn condition(context: &Context, statement: Node, text: &str, holds: bool) -> Opt
 }
 
 /// The cap an earlier statement of the block sets: `if (too long) { ...; return; }` with no `else`.
-fn guarded(context: &Context, block: Node, statement: Node, text: &str) -> Option<i64> {
-    let before = named_children(block).into_iter().take_while(|child| *child != statement).collect::<Vec<_>>();
-    before.into_iter().filter(|child| child.kind() == "if_statement" && child.child_by_field_name("alternative").is_none()).find_map(|guard| {
+fn guarded(context: &Context, block: Node, statement: Node, text: &str, since: usize) -> Option<i64> {
+    let before = named_children(block).into_iter().take_while(|child| *child != statement).filter(|child| child.start_byte() > since);
+    before.filter(|child| child.kind() == "if_statement" && child.child_by_field_name("alternative").is_none()).find_map(|guard| {
         let leaves = guard.child_by_field_name("consequence").is_some_and(exits);
         leaves.then(|| condition(context, guard, text, false)).flatten()
     })

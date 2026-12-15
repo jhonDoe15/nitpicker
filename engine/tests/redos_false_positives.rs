@@ -108,6 +108,9 @@ class Shapes {
   boolean inside(String key) { if (key.length() <= 80) { return key.matches(DOTTED); } return false; }
   boolean variableCap(String key, int max) { return key.length() <= max && key.matches(DOTTED); }
   boolean chars(String key) { return key.toCharArray().length <= 80 && key.matches(DOTTED); }
+  boolean laterLocal(String other) { if (kept.length() > 80) return false; String kept = other; return kept.matches(DOTTED); }
+  boolean innerLocal(String other) { if (kept.length() <= 80) { String kept = other; return kept.matches(DOTTED); } return false; }
+  boolean laterLoop(java.util.List<String> all) { if (kept.length() > 80) return false; for (String kept : all) { if (kept.matches(DOTTED)) return true; } return false; }
 
   void fail() {}
 }
@@ -125,7 +128,7 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
 fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() {
     let found = redos(SHAPES, &[]);
     let capped = [16, 17, 24, 33, 64, 65, 68, 72, 74, 75, 76, 77];
-    let uncapped = [15, 18, 19, 40, 44, 45, 51, 54, 55, 56, 57, 63, 66, 67, 69, 78, 79];
+    let uncapped = [15, 18, 19, 40, 44, 45, 51, 54, 55, 56, 57, 63, 66, 67, 69, 78, 79, 80, 81, 82];
     for (line, priority) in capped.iter().map(|line| (*line, 3)).chain(uncapped.iter().map(|line| (*line, 2))) {
         assert!(found.contains(&(line, priority)), "line {line} at {priority}: {found:?}");
     }
