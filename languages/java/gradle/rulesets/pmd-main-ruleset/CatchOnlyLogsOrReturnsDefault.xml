@@ -47,9 +47,9 @@
        $lookup := count($work) le 2
                   and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
                                       or self::ExpressionStatement[AssignmentExpression])]),
-       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+       $sentinel := data($work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
                       /*[1][self::VariableAccess]/@Name
-                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name]),
        $absent := function($test) as xs:boolean {
          exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
                       or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]

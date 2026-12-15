@@ -25,8 +25,14 @@ function circularPairOf(result: SarifResult): Pair | undefined {
 }
 
 function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
-  const parent = parents.get(name);
-  return parent === undefined || parent === name ? name : rootOf(parents, parent);
+  const chain = [name];
+  for (const current of chain) {
+    const parent = parents.get(current);
+    if (parent !== undefined && parent !== current) {
+      chain.push(parent);
+    }
+  }
+  return chain.at(-1) ?? name;
 }
 
 function sortedPairKey(pair: Pair): string {

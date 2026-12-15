@@ -28,6 +28,7 @@ let $closeable := 'java.lang.AutoCloseable',
                or exists($call[*[1][self::ArgumentList]]/ancestor::ClassDeclaration[1][pmd-java:typeIs($type)]
                            [empty(ClassBody/MethodDeclaration[@Name = $call/@MethodName])])))
     },
+    $borrowed := $borrowedFactories,
     $fresh := function($n, $self) {
       exists($n[self::MethodCall or self::ConstructorCall][pmd-java:typeIs($closeable)])
       and not(some $t in $skipped satisfies exists($n[pmd-java:typeIs($t)]))
@@ -43,7 +44,7 @@ let $closeable := 'java.lang.AutoCloseable',
            else (matches($n/@MethodName, $opening)
                  and not(some $t in $owners satisfies exists($n/*[1][pmd-java:typeIs($t)]))
                  and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])
-                 and not($calls($n, $borrowedFactories))))
+                 and not($calls($n, $borrowed))))
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
