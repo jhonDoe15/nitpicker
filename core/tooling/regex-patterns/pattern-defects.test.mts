@@ -72,6 +72,16 @@ describe('patternDefects', () => {
     expect(patternDefects(pattern, { flags, dialect })).toEqual({ skipped });
   });
 
+  it('reports one backtracking defect per pattern, naming every quantifier pair once', () => {
+    const found = patternDefects('^(.*;+.*)+$', { flags: '', dialect: java }).defects ?? [];
+    const backtracking = found.filter(({ kind }) => kind === 'backtracking');
+    const [only] = backtracking as { description?: string }[];
+
+    expect(backtracking).toHaveLength(1);
+    expect(only?.description?.split('; ').length).toBeGreaterThan(1);
+    expect(only?.description).toContain('. Using any string accepted by ');
+  });
+
   it('reads a dot as Python does', () => {
     expect(rules('[^\\n]+.', '', pythonAscii)).toEqual([
       'part regexp/optimal-quantifier-concatenation',

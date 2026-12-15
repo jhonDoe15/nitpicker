@@ -196,6 +196,40 @@ function defect(message: Message): Defect {
   };
 }
 
+const ATTACK_SENTENCE = '. Using any string accepted by ';
+
+/** The quantifiers a backtracking message names, before the sentence on the attack string. */
+function quantifierPair(description: string): string {
+  return description.split(ATTACK_SENTENCE, 1).join('');
+}
+
+/**
+ * One backtracking defect per pattern (#4048): the plugin reports each quantifier pair and each
+ * attack string apart, so one pattern gave many findings at one site. The merged defect names every
+ * pair once and keeps the attack sentence and hint of the first message.
+ */
+function mergedBacktracking(defects: readonly Defect[]): Defect[] {
+  const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
+  const [first] = backtracking;
+  if (first === undefined || backtracking.length === 1) {
+    return [...defects];
+  }
+  const pairs = [...new Set(backtracking.map(({ description }) => quantifierPair(description)))];
+  const named = pairs.join('; ');
+  const after = quantifierPair(first.description).length;
+  const merged: Defect = {
+    ...first,
+    description: `${named}${first.description.slice(after)}`,
+    message: `${named}${first.message.slice(after)}`,
+  };
+  return defects.flatMap((found) => {
+    if (found.kind !== 'backtracking') {
+      return [found];
+    }
+    return found === first ? [merged] : [];
+  });
+}
+
 function dialectDependent(
   { ruleId }: Message,
   { lineAnchor, loopedGroup }: { readonly lineAnchor: boolean; readonly loopedGroup: boolean },
@@ -218,9 +252,11 @@ function lint(
   }
   const loopedGroup = QUANTIFIED_GROUP.test(pattern);
   return {
-    defects: messages
-      .filter((message) => !dialectDependent(message, { lineAnchor, loopedGroup }))
-      .map(defect),
+    defects: mergedBacktracking(
+      messages
+        .filter((message) => !dialectDependent(message, { lineAnchor, loopedGroup }))
+        .map(defect),
+    ),
   };
 }
 
