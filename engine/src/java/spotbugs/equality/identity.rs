@@ -7,10 +7,11 @@
 //! `deepEquals`, or a boxed type's static `compare`. A project method of one of those names, anything else, or a
 //! class read only from a class file keeps the finding. Two shapes then count. A persistent class (`@Entity`,
 //! `@MappedSuperclass`, `@Embeddable`) inheriting an `equals` that a mapped class declares and that compares only
-//! `@Id` or `@EmbeddedId` fields: entity identity is the primary key. And an `equals` that tests `getClass()`
-//! against the argument's and leaves out of its own instance fields (not `transient`) at least one that holds state
-//! of its own: it is defined by a key. A field left out holds state when the class writes it from a parameter of
-//! the writing method that no other field takes; one written inside `hashCode()` or `toString()` is a cache, and
+//! `@Id` or `@EmbeddedId` fields: entity identity is the primary key. And an `equals` that tests `getClass()` of
+//! the receiver against the argument's and leaves out of its own instance fields (not `transient`) at least one that
+//! holds state of its own: it is defined by a key. A field left out holds state when the class writes it from a
+//! parameter of the writing method that no other field takes and no compared field is computed from; one written
+//! inside `hashCode()` or `toString()` is a cache, and
 //! one written only from the class's other fields is derived, neither of which counts. Any other field left out,
 //! one never written in the class among them, keeps the finding.
 use super::super::Context;
@@ -103,17 +104,18 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
         .flat_map(|member| declarators(*member))
         .filter_map(|declarator| declarator.child_by_field_name("name").map(|written| context.text(written).to_string()))
         .collect();
-    let fields = held(context, &members, name, names);
     let equals = members.iter().find(|member| {
         let parameters = member.child_by_field_name("parameters");
         let named = member.child_by_field_name("name").is_some_and(|written| context.text(written) == "equals");
         member.kind() == "method_declaration" && named && takes(&context.resolver.parameters(parameters).0, OBJECT)
     });
-    let body = equals?.child_by_field_name("body")?;
-    let mut reading = Reading { compared: HashSet::new(), exact: false, fields };
+    let equals = equals?;
+    let body = equals.child_by_field_name("body")?;
+    let argument = argument_names(context, *equals, body);
+    let mut reading = Reading { compared: HashSet::new(), exact: false, fields: HashMap::new() };
     let mut closed = true;
     walk(body, |node| {
-        reading.exact |= compares_classes(context, node);
+        reading.exact |= compares_classes(context, &argument, node);
         match node.kind() {
             "method_invocation" => match getter(context, class, node) {
                 Some(field) => {
@@ -133,6 +135,7 @@ fn read_in<'a>(context: &Context<'a>, class: Node<'a>, name: &str) -> Option<Rea
             _ => {}
         }
     });
+    reading.fields = held(context, &members, name, names, &reading.compared);
     closed.then_some(reading)
 }
 
@@ -147,8 +150,12 @@ fn comparing(context: &Context, call: Node) -> bool {
 
 /// What each of `names`, instance fields of the class `name`, holds, by the writes in the class's methods and
 /// constructors.
-fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<String>) -> HashMap<String, Held> {
+fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<String>, compared: &HashSet<String>) -> HashMap<String, Held> {
     let mut writes: HashMap<String, Vec<Held>> = names.iter().map(|field| (field.clone(), Vec::new())).collect();
+    // Each write with what it holds and, for one from a parameter, the method and the parameters it stores.
+    let mut seen: Vec<(String, Held, usize, Vec<String>)> = Vec::new();
+    // The method and parameter of every value a compared field is written from.
+    let mut flows: HashSet<(usize, String)> = HashSet::new();
     let own = |node: Node| super::super::fields::field_key(context, unwrap(node)).filter(|(holder, _)| holder == name).map(|(_, field)| field);
     for member in members.iter().filter(|member| matches!(member.kind(), "method_declaration" | "constructor_declaration")) {
         let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
@@ -173,23 +180,30 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
             .filter(|(_, value)| parameters.contains(value))
             .collect();
         for (field, value) in &found {
-            let kind = match value {
+            let read = value.map(|value| reads(context, name, &parameters, value));
+            if compared.contains(field) {
+                flows.extend(read.iter().flat_map(|read| read.parameters.iter().map(|parameter| (member.id(), parameter.clone()))));
+            }
+            let free: Vec<String> = read
+                .iter()
+                .flat_map(|read| read.parameters.iter())
+                .filter(|parameter| !taken.iter().any(|(other, taken)| other != field && taken == parameter))
+                .cloned()
+                .collect();
+            let kind = match read {
                 _ if cache => Held::Cache,
                 None => Held::Unknown,
-                Some(value) => {
-                    let read = reads(context, name, &parameters, *value);
-                    let free = read.parameters.iter().any(|parameter| !taken.iter().any(|(other, taken)| other != field && taken == parameter));
-                    if free {
-                        Held::State
-                    } else if !read.other && (read.own || !read.parameters.is_empty()) {
-                        Held::Derived
-                    } else {
-                        Held::Unknown
-                    }
-                }
+                Some(_) if !free.is_empty() => Held::State,
+                Some(read) if !read.other && (read.own || !read.parameters.is_empty()) => Held::Derived,
+                Some(_) => Held::Unknown,
             };
-            writes.entry(field.clone()).and_modify(|kinds| kinds.push(kind));
+            seen.push((field.clone(), kind, member.id(), free));
         }
+    }
+    // A value stored from a parameter that also goes into a compared field may be determined by the compared ones.
+    for (field, kind, member, free) in seen {
+        let mixed = kind == Held::State && free.iter().all(|parameter| flows.contains(&(member, parameter.clone())));
+        writes.entry(field).and_modify(|kinds| kinds.push(if mixed { Held::Unknown } else { kind }));
     }
     writes
         .into_iter()
@@ -265,26 +279,58 @@ fn getter(context: &Context, class: Node, call: Node) -> Option<String> {
     (resolved.declaring == holder).then_some(field)
 }
 
-fn class_call(context: &Context, node: Option<Node>) -> bool {
-    let Some(node) = node.map(unwrap).filter(|node| node.kind() == "method_invocation") else { return false };
-    let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getClass");
-    named && node.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0)
+/// Which object a `getClass()` call asks: the receiver of `equals` (`this` or bare), or its argument (the
+/// parameter, a local cast from it, or a cast of it).
+#[derive(PartialEq)]
+enum Side {
+    Receiver,
+    Argument,
 }
 
-/// `getClass() != o.getClass()`, `==` or `getClass().equals(o.getClass())`: only objects of one class are equal.
-fn compares_classes(context: &Context, node: Node) -> bool {
-    match node.kind() {
-        "binary_expression" => {
-            let operator = node.child_by_field_name("operator").map(|operator| operator.kind());
-            matches!(operator, Some("==" | "!="))
-                && class_call(context, node.child_by_field_name("left"))
-                && class_call(context, node.child_by_field_name("right"))
-        }
-        "method_invocation" => {
-            let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "equals");
-            let argument = node.child_by_field_name("arguments").and_then(|list| list.named_child(0));
-            named && class_call(context, node.child_by_field_name("object")) && class_call(context, argument)
-        }
-        _ => false,
+fn class_call(context: &Context, argument: &HashSet<String>, node: Option<Node>) -> Option<Side> {
+    let node = node.map(unwrap).filter(|node| node.kind() == "method_invocation")?;
+    let named = node.child_by_field_name("name").is_some_and(|name| context.text(name) == "getClass");
+    let bare = node.child_by_field_name("arguments").is_some_and(|list| list.named_child_count() == 0);
+    if !(named && bare) {
+        return None;
     }
+    let Some(object) = node.child_by_field_name("object").map(unwrap) else { return Some(Side::Receiver) };
+    let object = if object.kind() == "cast_expression" { object.child_by_field_name("value").map(unwrap)? } else { object };
+    match object.kind() {
+        "this" => Some(Side::Receiver),
+        "identifier" if argument.contains(context.text(object)) => Some(Side::Argument),
+        _ => None,
+    }
+}
+
+/// `getClass() != o.getClass()`, `==` or `getClass().equals(o.getClass())`, one side on the receiver and the other
+/// on the argument: only objects of one class are equal.
+fn compares_classes(context: &Context, argument: &HashSet<String>, node: Node) -> bool {
+    let (left, right) = match node.kind() {
+        "binary_expression" if matches!(node.child_by_field_name("operator").map(|operator| operator.kind()), Some("==" | "!=")) => {
+            (node.child_by_field_name("left"), node.child_by_field_name("right"))
+        }
+        "method_invocation" if node.child_by_field_name("name").is_some_and(|name| context.text(name) == "equals") => {
+            (node.child_by_field_name("object"), node.child_by_field_name("arguments").and_then(|list| list.named_child(0)))
+        }
+        _ => return false,
+    };
+    let sides = [class_call(context, argument, left), class_call(context, argument, right)];
+    sides.contains(&Some(Side::Receiver)) && sides.contains(&Some(Side::Argument))
+}
+
+/// The names that stand for the argument of `equals`: its parameter and every local initialized with a cast of it.
+fn argument_names(context: &Context, equals: Node, body: Node) -> HashSet<String> {
+    let list = equals.child_by_field_name("parameters").map(named_children).unwrap_or_default();
+    let mut names: HashSet<String> = list.iter().filter_map(|parameter| parameter.child_by_field_name("name")).map(|name| context.text(name).to_string()).collect();
+    let parameter = names.clone();
+    walk(body, |node| {
+        let Some(value) = node.child_by_field_name("value").map(unwrap).filter(|_| node.kind() == "variable_declarator") else { return };
+        let cast = value.kind() == "cast_expression"
+            && value.child_by_field_name("value").map(unwrap).is_some_and(|inner| inner.kind() == "identifier" && parameter.contains(context.text(inner)));
+        if cast {
+            names.extend(node.child_by_field_name("name").map(|name| context.text(name).to_string()));
+        }
+    });
+    names
 }

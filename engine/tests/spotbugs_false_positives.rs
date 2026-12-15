@@ -875,6 +875,67 @@ public class Pk {
 }
 ";
 
+const STREAMER: &str = "package e;
+
+public class Streamer {
+  int prow, stern, beam;
+
+  Streamer(int prow, int beam) {
+    this.prow = prow;
+    this.beam = beam;
+    this.stern = prow + beam;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Streamer s = (Streamer) o;
+    return prow == s.prow && stern == s.stern;
+  }
+
+  @Override public int hashCode() { return 31 * prow + stern; }
+}
+
+class GiltStreamer extends Streamer {
+  int heft;
+
+  GiltStreamer() { super(0, 1); }
+}
+";
+
+const LOCKET: &str = "package e;
+
+public class Locket {
+  private Object nub;
+  private String motto;
+
+  Locket(Object nub, String motto) {
+    this.nub = nub;
+    this.motto = motto;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (!(o instanceof Locket)) return false;
+    Locket l = (Locket) o;
+    return nub.getClass() == l.nub.getClass() && nub.equals(l.nub);
+  }
+
+  @Override public int hashCode() { return nub.hashCode(); }
+}
+
+class Bauble extends Locket {
+  private String kernel;
+
+  Bauble() { super(1, null); }
+}
+";
+
+const ALMANAC: &str = "package e;
+
+public class Almanac extends java.util.Date {
+  int lull;
+}
+";
+
 const PERSISTENCE: [(&str, &str); 8] = [
     ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
     ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
@@ -926,6 +987,9 @@ fn equality_files() -> Vec<(&'static str, &'static str)> {
         ("e/LooseBase.java", LOOSE_BASE),
         ("e/LooseLine.java", LOOSE_LINE),
         ("e/Pk.java", PK),
+        ("e/Streamer.java", STREAMER),
+        ("e/Locket.java", LOCKET),
+        ("e/Almanac.java", ALMANAC),
     ]);
     files
 }
@@ -937,6 +1001,7 @@ fn classes(names: &[&str]) -> Vec<(String, u64)> {
 }
 
 const EQUALS_REPORTED: &[&str] = &[
+    "Almanac.java", "Locket.java", "Streamer.java",
     "Badge.java", "Grade.java", "Gizmo.java", "Cog.java", "LooseLine.java", "Money.java", "OverridePrecept.java", "Person.java", "Point.java", "Merch.java", "Nook.java", "Sector.java", "StandIn.java", "Lapis.java", "Vec.java",
 ];
 const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
@@ -944,13 +1009,16 @@ const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice
 /// #4044, read closed from the source of the class that declares `equals`. No longer reported: an `@Entity`,
 /// `@Embeddable` or `@MappedSuperclass` (jakarta or javax) inheriting an `equals` that a mapped class declares and
 /// that compares only its `@Id` or `@EmbeddedId` field (directly or through a getter), also when javac names a
-/// public subclass for a hidden declaring base; and a `getClass()` equals that leaves out a field the class writes
-/// from a parameter, comparing directly, through a getter, or through the JDK's `compare` and `deepEquals`. Still
-/// reported: an unmarked class on the entity base, a value `equals` on a mapped base, an unannotated key on one,
-/// an id `equals` declared above the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one
-/// over all fields (directly, through a getter, or all but a cache, `transient` or written in `hashCode()`), one
-/// leaving out only a field derived from the others or one the class never writes, an `instanceof` key, and one
-/// that calls a method it cannot read through, a project overload of `equals` or `compare` among them.
+/// public subclass for a hidden declaring base; and an `equals` testing `getClass()` of the receiver against the
+/// argument's that leaves out a field the class writes from a parameter no compared field takes, comparing
+/// directly, through a getter, or through the JDK's `compare` and `deepEquals`. Still reported: an unmarked class
+/// on the entity base, a value `equals` on a mapped base, an unannotated key on one, an id `equals` declared above
+/// the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one over all fields (directly,
+/// through a getter, or all but a cache, `transient` or written in `hashCode()`), one leaving out only a field
+/// derived from the others, one the class never writes, or one stored from a parameter a compared field is also
+/// computed from, an `instanceof` key (also one comparing the classes of two field values), one that calls a
+/// method it cannot read through, a project overload of `equals` or `compare` among them, and an `equals` read only
+/// from a class file.
 #[test]
 fn equals_inherited_by_identity_design_is_not_reported() {
     assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), classes(EQUALS_REPORTED));
