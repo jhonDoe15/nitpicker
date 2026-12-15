@@ -42,6 +42,16 @@ fn a_catch_that_recovers_or_exits_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-recovery"), [40, 50, 60]);
 }
 
+/// A catch that records the failure (a listed failure sink, a counter), parses or looks up with a default, is
+/// followed by an exiting null or empty check of what the `try` assigned, answers a positive check with `false`, only
+/// cleans up, or falls through to another source is not reported (#4046). The defects each one looks like still are: a
+/// parse that also writes, a broad catch that answers `null` or an empty list, a check that only some callers make, a
+/// `has...` or `true` answer, a writer close, cleanup after work and an empty default after the `try`.
+#[test]
+fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
+    assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-shapes"), [63, 87, 124, 140, 170, 179, 196, 205, 222, 236]);
+}
+
 /// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose
 /// type name ends in `Dao`, `Client` or `Connection` are not database or network calls; a lookup, a custom write and a
 /// create call that takes the item still are.

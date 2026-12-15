@@ -6,6 +6,31 @@
         <value><![CDATA[
 //CatchClause
   [CatchParameter//ClassType[pmd-java:typeIs('java.lang.InterruptedException')]]
+  [let $try := parent::TryStatement,
+       $test := (parent::TryStatement/(parent::WhileStatement | parent::Block/parent::WhileStatement)/*[1]
+                 | parent::TryStatement/(parent::DoStatement | parent::Block/parent::DoStatement)/*[2]),
+       $volatile := ancestor::ClassBody[1]/FieldDeclaration[pmd-java:modifiers() = 'volatile']//VariableId/@Name,
+       $runner := ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
+                    [self::MethodDeclaration][@Name = 'run'][FormalParameters/@Size = 0]
+                    [ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration][1]
+                       [pmd-java:typeIs('java.lang.Runnable')]],
+       $blocking := ('sleep', 'join', 'await', 'awaitTermination', 'take', 'put', 'poll', 'offer', 'acquire',
+                     'tryAcquire', 'tryLock', 'lockInterruptibly', 'invokeAll', 'invokeAny', 'exchange', 'wait', 'get'),
+       $done := function($call) as xs:boolean {
+         exists($call[@MethodName = 'get'][*[1][self::VariableAccess][pmd-java:typeIs('java.util.concurrent.Future')]
+           [@Name = ancestor::LambdaExpression[1][parent::ArgumentList/parent::MethodCall
+                      [*[1][pmd-java:typeIs('java.util.concurrent.Future')]]]/LambdaParameterList//VariableId/@Name]])
+       }
+   return not(
+     exists($test[descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $volatile]
+                  or descendant-or-self::MethodCall[@MethodName = 'get']
+                       [*[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicBoolean')]]]
+                 [empty(descendant-or-self::MethodCall[@MethodName = ('isInterrupted', 'interrupted')])])
+     or (count($try/Block/*) = 1 and exists($try/Block//MethodCall[$done(.)])
+         and empty($try/Block//MethodCall[@MethodName = $blocking][not($done(.))]))
+     or (exists($runner) and exists($try/Block//*[self::WhileStatement or self::DoStatement or self::ForStatement
+                                                  or self::ForeachStatement])
+         and ($try is $runner/Block/*[last()] or exists(Block/*[last()][self::ReturnStatement]))))]
   [let $caught := string(CatchParameter/VariableId/@Name),
        $levels := ('trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'severe', 'fine', 'finer',
                    'finest', 'config', 'log', 'atTrace', 'atDebug', 'atInfo', 'atWarn', 'atError', 'v', 'd', 'i',
@@ -24,6 +49,8 @@
               [*[1][self::ArgumentList] or *[1][self::TypeExpression][pmd-java:typeIs('java.lang.Thread')]]
             or (*[1][self::ArgumentList] or *[1][self::ThisExpression])
               and ancestor::ClassDeclaration[1][pmd-java:typeIs('java.lang.Thread')]]
+         or $call[self::MethodCall][@MethodName = 'shutdownNow'][ArgumentList/@Size = 0]
+         or $call[self::MethodCall][@MethodName = 'cancel'][ArgumentList[@Size = 1]/BooleanLiteral[@True = true()]]
          or $call[self::MethodCall][pmd-java:matchesSig('org.junit.jupiter.api.Assertions#fail(_*)')
               or pmd-java:matchesSig('org.junit.Assert#fail(_*)')
               or pmd-java:matchesSig('org.assertj.core.api.Assertions#fail(_*)')
