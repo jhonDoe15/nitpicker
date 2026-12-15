@@ -5,6 +5,7 @@ import { afterAll } from 'vitest';
 import type { JavaFinding, JavaPolicy } from '../../typed/java-values.mts';
 import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
+import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 
 export const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 export const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -20,6 +21,7 @@ export const ARCHUNIT_FINDING = `archunit servicesOnly ${CALC} demo.Calc`;
 export const NAMING_ARCH_TEST = 'src/test/java/demo/NamingArchTest.java';
 
 export const CALC_FINDINGS = [
+  ...withoutEngine('effects effects-unavailable . effects-unavailable'),
   `jacoco line-coverage ${CALC} line-coverage 66.67`,
   `jacoco uncovered-method ${CALC} cov:demo.Calc#half(I)I`,
   `pit mutant-nocoverage ${CALC} Calc|half(I)I|MathMutator|Replaced integer division with multiplication#1`,

@@ -188,9 +188,12 @@ describe('Java definitions from an engine line', () => {
       analyzeGeneratedSources: false,
     });
 
-    expect(facts.definitions.map((found) => [found.file, found['name']])).toEqual([
-      [file, name],
-      [handedBack, 'B'],
+    const found = facts.definitions.map(
+      (definition) => `${definition.file} ${String(definition['name'])}`,
+    );
+    expect(found.toSorted((left, right) => left.localeCompare(right))).toEqual([
+      `${file} ${name}`,
+      `${handedBack} B`,
     ]);
   });
 });
