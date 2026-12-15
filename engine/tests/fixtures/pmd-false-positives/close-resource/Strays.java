@@ -1,0 +1,195 @@
+import static org.mockito.Mockito.mock;
+
+import java.io.BufferedReader;
+import java.io.Closeable;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+
+// Leaks that the positional conditions of the CloseResource exemptions must keep: a store or close that does not run
+// on every path, a local reassigned after it was stored or before it was closed, a same-named local of a nested class
+// body or lambda, a helper call that binds elsewhere, and a wrapper constructor that can throw. Each local declared
+// at the top of a method here stays reported, except where a comment says otherwise.
+final class Strays {
+  private Map<String, InputStream> kept;
+  private List<InputStream> spare;
+
+  private static void release(Closeable closeable) throws IOException {
+    if (closeable != null) {
+      closeable.close();
+    }
+  }
+
+  static class Base {
+    protected void release(InputStream stream) {}
+  }
+
+  static class Offshoot extends Base {
+    private static void release(Closeable closeable) throws IOException {
+      closeable.close();
+    }
+
+    int boundToBase(String path) throws IOException {
+      InputStream in = new FileInputStream(path);
+      try {
+        return in.read();
+      } finally {
+        release(in);
+      }
+    }
+  }
+
+  enum Mode {
+    ONLY;
+
+    void release(Closeable closeable) {}
+
+    int boundToEnum(String path) throws IOException {
+      InputStream in = new FileInputStream(path);
+      try {
+        return in.read();
+      } finally {
+        release(in);
+      }
+    }
+  }
+
+  int storedThenReplaced(String key, String first, String second) throws IOException {
+    InputStream in = new FileInputStream(first);
+    kept.put(key, in);
+    in = new FileInputStream(second);
+    return in.read();
+  }
+
+  int replacedInsideTry(String first, String second) throws IOException {
+    InputStream in = new FileInputStream(first);
+    try {
+      if (in.read() < 0) {
+        in = new FileInputStream(second);
+      }
+      return in.read();
+    } finally {
+      release(in);
+    }
+  }
+
+  int storedSometimes(String key, String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    int read = in.read();
+    if (read > 0) {
+      kept.put(key, in);
+    }
+    return read;
+  }
+
+  int storedOnFailure(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    try {
+      return in.read();
+    } catch (IOException e) {
+      spare.add(in);
+      throw e;
+    }
+  }
+
+  int closedInBranch(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    if (in.available() > 0) {
+      try {
+        return in.read();
+      } finally {
+        release(in);
+      }
+    }
+    return -1;
+  }
+
+  int storedByNested(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    Runnable task = new Runnable() {
+      @Override public void run() {
+        InputStream in = System.in;
+        kept.put("k", in);
+      }
+    };
+    task.run();
+    return in.read();
+  }
+
+  private static Connection connection(boolean fake, String url) throws SQLException {
+    if (fake) {
+      Connection c = mock(Connection.class);
+      return c;
+    }
+    Connection c = DriverManager.getConnection(url);
+    return c;
+  }
+
+  int realFromHelper(String url) throws SQLException {
+    Connection conn = connection(false, url);
+    return conn.getTransactionIsolation();
+  }
+
+  // The wrapper is closed in finally; PMD itself does not report the stream when the wrapper is a try resource.
+  int headerCanThrow(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    GZIPInputStream unzipped = new GZIPInputStream(in);
+    try {
+      return unzipped.read();
+    } finally {
+      unzipped.close();
+    }
+  }
+
+  int charsetNameCanThrow(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    InputStreamReader reader = new InputStreamReader(in, "UTF-8");
+    try {
+      return reader.read();
+    } finally {
+      reader.close();
+    }
+  }
+
+  int inflaterOverTry(String path) throws IOException {
+    try (InputStream raw = new FileInputStream(path)) {
+      GZIPInputStream unzipped = new GZIPInputStream(raw);
+      return unzipped.read();
+    }
+  }
+
+  int charsetNameOverCaller(InputStream in) throws IOException {
+    InputStreamReader namedReader = new InputStreamReader(in, "UTF-8");
+    BufferedReader lines = new BufferedReader(namedReader);
+    return lines.read();
+  }
+
+  int closedBesideLambda(String path) throws IOException {
+    Runnable task = () -> {
+      InputStream in = System.in;
+      kept.put("k", in);
+    };
+    task.run();
+    InputStream in = new FileInputStream(path);
+    try {
+      return in.read();
+    } finally {
+      release(in);
+    }
+  }
+
+  // Remainder: closing the try's resource releases this chain, but only a wrapper directly over it is exempt.
+  int nestedOverTry(String path) throws IOException {
+    try (InputStream raw = new FileInputStream(path)) {
+      BufferedReader lines = new BufferedReader(new InputStreamReader(raw));
+      return lines.read();
+    }
+  }
+}

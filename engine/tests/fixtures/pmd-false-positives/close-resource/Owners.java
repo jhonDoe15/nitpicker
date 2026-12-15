@@ -97,8 +97,9 @@ class Owners {
     Reader d = file(name);
     held = new Holder(d);
     Reader e = file(name);
-    BufferedReader pipe = new BufferedReader(e);
-    pipe.close();
+    try (BufferedReader pipe = new BufferedReader(e)) {
+      use(pipe);
+    }
   }
 
   Holder returnedHolder(String name) throws IOException {
