@@ -8,6 +8,15 @@ function endsAt(text: string, line: number, neverReturns: readonly string[] = []
   return endingCalls(textIndex([{ file: FILE, text }]), neverReturns).endsIfAt(FILE, line);
 }
 
+function endsIn(
+  files: Readonly<Record<string, string>>,
+  [file, line]: readonly [string, number],
+  neverReturns: readonly string[] = [],
+): boolean {
+  const texts = Object.entries(files).map(([name, text]) => ({ file: name, text }));
+  return endingCalls(textIndex(texts), neverReturns).endsIfAt(file, line);
+}
+
 function branch(statement: string, members = '', header = 'package demo;'): string {
   return `${header}
 class Ctl {
@@ -150,5 +159,131 @@ describe('endingCalls', () => {
 class B extends A { }
 `;
     expect(endsAt(text, 1)).toBe(false);
+  });
+
+  describe('class names', () => {
+    const helper = (pkg: string, body: string) => `package ${pkg};
+public class Helper { protected static void fail(String m) { ${body} } }
+`;
+    const helpers = {
+      'a/Helper.java': helper('a', 'System.out.println(m);'),
+      'b/Helper.java': helper('b', 'throw new RuntimeException(m);'),
+    };
+    const caller = (imports: string) => `package c;
+${imports}
+class Ctl extends Helper {
+  void show(Object value) {
+    if (value == null) { fail("x"); }
+  }
+}
+`;
+
+    it('resolves a superclass through the imports, not by its simple name alone', () => {
+      expect(
+        endsIn({ ...helpers, 'c/Ctl.java': caller('import a.Helper;') }, ['c/Ctl.java', 5]),
+      ).toBe(false);
+      expect(
+        endsIn({ ...helpers, 'c/Ctl.java': caller('import b.Helper;') }, ['c/Ctl.java', 5]),
+      ).toBe(true);
+    });
+
+    it('keeps reporting when two wildcard imports offer the superclass', () => {
+      const files = { ...helpers, 'c/Ctl.java': caller('import a.*;\nimport b.*;') };
+      expect(endsIn(files, ['c/Ctl.java', 6])).toBe(false);
+      expect(endsIn({ ...helpers, 'c/Ctl.java': caller('import b.*;') }, ['c/Ctl.java', 5])).toBe(
+        true,
+      );
+    });
+
+    it('takes the superclass after a type parameter bound', () => {
+      const text = `package web;
+import play.mvc.Controller;
+public class Api<T extends Model> extends Controller {
+  public static void show(long id) {
+    if (find(id) == null) { notFound("missing"); }
+  }
+}
+`;
+      expect(endsAt(text, 5)).toBe(true);
+    });
+
+    it('follows a project class named like the framework class it extends', () => {
+      const files = {
+        'web/Controller.java':
+          'package web;\npublic class Controller extends play.mvc.Controller { }\n',
+        'web/Orders.java': `package web;
+class Orders extends Controller {
+  static void show(long id) {
+    if (find(id) == null) { notFound("missing"); }
+  }
+}
+`,
+      };
+      expect(endsIn(files, ['web/Orders.java', 4])).toBe(true);
+    });
+
+    it('resolves a class name from a class nested two levels deep', () => {
+      const text = `class Ctl {
+  static void stop() { throw new IllegalStateException(); }
+  static class Outer {
+    static class Inner {
+      void show(Object value) {
+        if (value == null) { Ctl.stop(); }
+      }
+    }
+  }
+}
+`;
+      expect(endsAt(text, 6)).toBe(true);
+    });
+
+    it('looks up no class for a call made outside a class it knows', () => {
+      const text = `enum Mode {
+  ON;
+  void show(Object value) {
+    if (value == null) { Halt.stop(); }
+  }
+}
+`;
+      expect(endsAt(text, 4, ['Halt.stop'])).toBe(false);
+    });
+  });
+
+  describe('java.neverReturns for project classes and nested classes', () => {
+    const responses = {
+      'com/example/web/Responses.java': `package com.example.web;
+public class Responses { public static void fail(String m) { Errors.raise(m); } }
+`,
+    };
+    const caller = `package shop;
+import com.example.web.Responses;
+class Ctl {
+  void show(Object value) {
+    if (value == null) { Responses.fail("x"); }
+  }
+}
+`;
+
+    it('lets a configured entry win over the body of a project method', () => {
+      const files = { ...responses, 'shop/Ctl.java': caller };
+      expect(endsIn(files, ['shop/Ctl.java', 5], ['com.example.web.Responses.fail'])).toBe(true);
+      expect(endsIn(files, ['shop/Ctl.java', 5])).toBe(false);
+    });
+
+    it.each([
+      ['import com.example.Web.Responses;', 'Responses', 'com.example.Web$Responses.fail'],
+      ['import com.example.Web;', 'Web.Responses', 'com.example.Web$Responses.fail'],
+      ['import com.example.Web;', 'Web.Responses', 'com.example.Web.Responses.fail'],
+    ])('matches a nested class: %s %s.fail with %s', (imports, receiver, entry) => {
+      const text = `package shop;
+${imports}
+class Ctl {
+  void show(Object value) {
+    if (value == null) { ${receiver}.fail("x"); }
+  }
+}
+`;
+      expect(endsAt(text, 5, [entry])).toBe(true);
+    });
   });
 });

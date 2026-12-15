@@ -18,6 +18,7 @@ import {
 } from '../../../../../shared/source-text/brackets/balanced.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import type { SourceIndex } from '../source-facts/source-index.mts';
+import { classTable, type Lineage, type Located } from './class-lineage.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
@@ -50,14 +51,9 @@ const PLAY_ENDING_CALLS = new Set([
 const PLAY_2 = /\bplay\s*\.\s*mvc\s*\.\s*Results?\b|\bResult\s+[A-Za-z_$][\w$]*\s*\(/u;
 const CALL =
   /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
-const EXTENDS = /\bextends\s+([\w$.]+)/u;
-const IMPORT = /^\s*import\s+([\w$.]+?)(\.\*)?\s*;/gmu;
-const PACKAGE = /^\s*package\s+([\w$.]+)\s*;/mu;
 const IF_KEYWORD = /\bif\s*\(/u;
 const OWN_RECEIVERS = new Set(['this', 'super']);
 
-type Located = { readonly file: string; readonly source: JavaSource; readonly type: JavaClass };
-type Lineage = { readonly classes: readonly Located[]; readonly outside: readonly string[] };
 type At = { readonly file: string; readonly source: JavaSource; readonly at: number };
 
 export type EndingCalls = {
@@ -94,74 +90,25 @@ export function branchEnds(
   return { text: clean.slice(start, end), start, end };
 }
 
-/** `"a.b.C.m"` entries by their class: `a.b.C` -> `m`. */
+/** `"a.b.C.m"` entries by their class, nested classes spelled with `.` or `$`: `a.b.C` -> `m`. */
 function owners(configured: readonly string[]): Map<string, Set<string>> {
   const found = new Map<string, Set<string>>();
   for (const entry of configured) {
     const cut = entry.lastIndexOf('.');
-    const owner = entry.slice(0, cut);
+    const owner = entry.slice(0, cut).replaceAll('$', '.');
     found.set(owner, new Set([...(found.get(owner) ?? []), entry.slice(cut + 1)]));
   }
   return found;
-}
-
-/** The full names a class name written in a file can stand for, from its imports and package. */
-function qualified(source: JavaSource, written: string): string[] {
-  if (written.includes('.')) {
-    return [written];
-  }
-  const imports = [...source.clean.matchAll(IMPORT)];
-  const exact = imports.find((match) => !match[2] && match[1]?.split('.').at(-1) === written);
-  if (exact?.[1] !== undefined) {
-    return [exact[1]];
-  }
-  const local = PACKAGE.exec(source.clean)?.[1];
-  return [
-    ...imports.filter((match) => match[2]).map((match) => `${String(match[1])}.${written}`),
-    local === undefined ? written : `${local}.${written}`,
-  ];
 }
 
 function declared(type: JavaClass, name: string): Member[] {
   return type.members.filter((member) => member.kind === 'method' && member.name === name);
 }
 
-function classIndex(index: SourceIndex): Map<string, Located[]> {
-  const byName = new Map<string, Located[]>();
-  for (const file of index.files()) {
-    const source = index.source(file);
-    const types =
-      source === undefined ? [] : source.classes.map((type) => ({ file, source, type }));
-    for (const found of types) {
-      byName.set(found.type.name, [...(byName.get(found.type.name) ?? []), found]);
-    }
-  }
-  return byName;
-}
-
 export function endingCalls(index: SourceIndex, configured: readonly string[]): EndingCalls {
-  const byName = classIndex(index);
+  const classes = classTable(index);
   const listed = owners(configured);
   const known = new Map<Member, boolean>();
-
-  function lineage(start: Located): Lineage {
-    const classes: Located[] = [];
-    const outside: string[] = [];
-    const pending = [start];
-    for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-      if (classes.some((seen) => seen.type === next?.type)) {
-        continue;
-      }
-      classes.push(next);
-      const written = EXTENDS.exec(next.source.clean.slice(next.type.start, next.type.open))?.[1];
-      const inSource = byName.get(written?.split('.').at(-1) ?? '') ?? [];
-      pending.push(...inSource);
-      outside.push(
-        ...(written === undefined || inSource.length > 0 ? [] : qualified(next.source, written)),
-      );
-    }
-    return { classes, outside };
-  }
 
   function listedEnds(owner: string, name: string, callers: readonly Located[]): boolean {
     const play =
@@ -184,25 +131,34 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     return ends;
   }
 
-  function declaredEnds(lineageOf: Lineage, name: string): boolean | undefined {
-    const declaring = lineageOf.classes.find(({ type }) => declared(type, name).length > 0);
-    return declaring === undefined
-      ? undefined
-      : declared(declaring.type, name).every((member) => memberEnds(declaring, member));
+  /** Whether the call reaches a method that never returns, walking the lineage from its first class;
+   * a configured entry for a class on the way wins over what its body shows. */
+  function lineageEnds(
+    found: Lineage,
+    name: string,
+    callers: readonly Located[],
+  ): boolean | undefined {
+    for (const step of found.classes) {
+      if (listed.get(step.name)?.has(name) === true) {
+        return true;
+      }
+      const methods = declared(step.type, name);
+      if (methods.length > 0) {
+        return methods.every((member) => memberEnds(step, member));
+      }
+    }
+    if (found.ambiguous) {
+      return false;
+    }
+    return found.outside.some((owner) => listedEnds(owner, name, callers)) || undefined;
   }
 
   function unqualifiedEnds({ file, source, at }: At, name: string): boolean {
-    const enclosing = source.classes
-      .filter((type) => type.start <= at && at <= type.end)
-      .sort((left, right) => right.start - left.start);
-    for (const type of enclosing) {
-      const found = lineage({ file, source, type });
-      const own = declaredEnds(found, name);
-      if (own !== undefined) {
-        return own;
-      }
-      if (found.outside.some((owner) => listedEnds(owner, name, found.classes))) {
-        return true;
+    for (const caller of classes.at(file, source, at)) {
+      const found = classes.lineage(caller);
+      const ends = lineageEnds(found, name, found.classes);
+      if (ends !== undefined) {
+        return ends;
       }
     }
     return false;
@@ -243,15 +199,14 @@ export function endingCalls(index: SourceIndex, configured: readonly string[]): 
     if (lambda !== undefined) {
       return lambda;
     }
-    const classes = byName.get(receiver.slice(receiver.lastIndexOf('.') + 1)) ?? [];
-    if (classes.length > 0) {
-      return classes.every((type) => declaredEnds(lineage(type), name) === true);
+    const callers = classes.at(place.file, place.source, place.at);
+    const from = callers[0];
+    const target =
+      from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
+    if ('found' in target) {
+      return lineageEnds(classes.lineage(target.found), name, callers) === true;
     }
-    const caller = place.source.classes.filter(
-      (type) => type.start <= place.at && place.at <= type.end,
-    );
-    const callers = caller.map((type) => ({ file: place.file, source: place.source, type }));
-    return qualified(place.source, receiver).some((owner) => listedEnds(owner, name, callers));
+    return 'outside' in target && target.outside.some((owner) => listedEnds(owner, name, callers));
   }
 
   function callEnds(place: At, statement: string): boolean {
