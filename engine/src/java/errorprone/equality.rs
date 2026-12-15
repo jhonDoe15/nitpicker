@@ -110,6 +110,12 @@ fn null_tested(node: Node) -> Option<Node> {
     }
 }
 
+/// Whether an operand names a local variable or parameter: a field or a call may hold another value by the time the
+/// comparison runs.
+fn local<'t>(context: &Context<'t>, operand: Node<'t>) -> bool {
+    operand.kind() == "identifier" && matches!(crate::java::javac::locals::declaration(context.resolver, context.scopes(), operand, context.text(operand)), Some(Found::Local(_)))
+}
+
 /// Whether a condition is `a == null || b == null` for the pair.
 fn either_null<'t>(context: &Context<'t>, condition: Node<'t>, lhs: Node<'t>, rhs: Node<'t>) -> bool {
     let condition = unwrap(condition);
@@ -135,16 +141,19 @@ pub fn deliberate_identity<'t>(context: &Context<'t>, node: Node<'t>) -> bool {
     let mut inner = node;
     while let Some(above) = parent(inner).filter(|above| !matches!(above.kind(), "method_declaration" | "lambda_expression" | "class_body")) {
         let branch = matches!(above.kind(), "if_statement" | "ternary_expression") && above.child_by_field_name("consequence").is_some_and(|taken| taken.id() == inner.id());
-        backed |= branch && above.child_by_field_name("condition").is_some_and(|condition| either_null(context, condition, lhs, rhs));
+        let fixed = |side: Node<'t>| local(context, side) && !reassigned(context, inner, side);
+        backed |= branch && fixed(lhs) && fixed(rhs) && above.child_by_field_name("condition").is_some_and(|condition| either_null(context, condition, lhs, rhs));
         inner = above;
     }
     backed
 }
 
+const ELEMENT_STEPS: [&str; 8] = ["filter", "anyMatch", "allMatch", "noneMatch", "forEach", "peek", "takeWhile", "dropWhile"];
 const CACHED_BOXES: [&str; 5] = ["java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character"];
 
 /// `Boolean.TRUE` or `Boolean.FALSE`: autoboxing, `Boolean.valueOf` and the usual binders hand back these two
-/// instances, so `==` against one of them is a null-safe value test.
+/// instances, so `==` against one of them is a null-safe value test. Only `new Boolean(...)` makes another instance,
+/// and that side is checked by the caller.
 fn boolean_constant(context: &Context, operand: Node) -> bool {
     let operand = unwrap(operand);
     let named = |written: Node| matches!(context.text(written), "TRUE" | "FALSE");
@@ -214,7 +223,10 @@ fn cached_local(context: &Context, declared: Node, usage: Node, depth: usize) ->
     }
     let Some(lambda) = crate::engine::source::ancestor(declared, &["lambda_expression"]) else { return false };
     let parameter = lambda.child_by_field_name("parameters").is_some_and(|list| list.start_byte() <= declared.start_byte() && declared.end_byte() <= list.end_byte());
-    let source = parent(lambda).and_then(parent).filter(|call| call.kind() == "method_invocation").and_then(|call| call.child_by_field_name("object")).map(unwrap);
+    // Only steps whose one lambda sees each element as it is: `reduce` and `collect` hand it other values too.
+    let step = parent(lambda).filter(|list| list.named_child_count() == 1).and_then(parent).filter(|call| call.kind() == "method_invocation");
+    let step = step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call)));
+    let source = step.and_then(|call| call.child_by_field_name("object")).map(unwrap);
     let listed = source.filter(|source| source.kind() == "method_invocation" && matches!(super::parts::name_text(context, *source), "of" | "asList"));
     let values = listed.is_some_and(|source| {
         let owner = context.resolver.resolve_call(source).map(|call| call.declaring);
@@ -241,7 +253,9 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
         return;
     }
     let cached = cached_box(context, left, 0) && cached_box(context, right, 0);
-    if boolean_constant(context, left) || boolean_constant(context, right) || cached || deliberate_identity(context, node) {
+    let created = |side: Node| unwrap(side).kind() == "object_creation_expression";
+    let canonical = (boolean_constant(context, left) && !created(right)) || (boolean_constant(context, right) && !created(left));
+    if canonical || cached || deliberate_identity(context, node) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };
