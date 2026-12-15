@@ -41,7 +41,8 @@ struct Limits {
 }
 
 const DECIDING: Limits = Limits { scale: 1, rounds: PRODUCT_ROUNDS };
-const EXPLAINING: Limits = Limits { scale: 10, rounds: 2 * PRODUCT_ROUNDS };
+/// Three times the rounds: refuting `a * b !== 3` over unsigned 8-bit numbers takes 28 of them, the signed claim 19.
+const EXPLAINING: Limits = Limits { scale: 10, rounds: 3 * PRODUCT_ROUNDS };
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Options {

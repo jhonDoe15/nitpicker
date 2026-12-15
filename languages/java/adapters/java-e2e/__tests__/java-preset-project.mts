@@ -2,6 +2,7 @@ import path from 'node:path';
 import { writeFileSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
 import { beforeAll, afterAll } from 'vitest';
 import { tmpdir } from 'node:os';
+import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 import {
   LEGACY,
   BRANCHY,
@@ -55,6 +56,7 @@ const BASELINED_FINDINGS = [
   'coupling module-coupling Wide.java',
   'coupling package-coupling .',
   'coupling test-only-export Greeter.java',
+  ...withoutEngine('effects effects-unavailable .'),
   'errorprone UnnecessarilyFullyQualified Greeter.java',
   'jacoco changed-branch-coverage Branchy.java',
   'jacoco line-coverage Branchy.java',
@@ -78,6 +80,7 @@ const BASELINED_FINDINGS_WITHOUT_GREETER_LINE_COVERAGE = [
   'coupling module-coupling Wide.java',
   'coupling package-coupling .',
   'coupling test-only-export Greeter.java',
+  ...withoutEngine('effects effects-unavailable .'),
   'errorprone UnnecessarilyFullyQualified Greeter.java',
   'jacoco changed-branch-coverage Branchy.java',
   'jacoco line-coverage Branchy.java',

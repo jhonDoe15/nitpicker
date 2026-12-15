@@ -76,6 +76,7 @@ mod equals_methods;
 mod equals_broken_for_null;
 pub(crate) mod nodes;
 mod inference;
+mod thread_local_owners;
 mod threads;
 mod symbols;
 mod dcl;

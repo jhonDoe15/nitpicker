@@ -191,6 +191,8 @@ describe('Java units without a working engine', () => {
     [`${JAVA_ROOT}/p/B.java`]: 'package p;\n\npublic class B {\n  int put() { return 2; }\n}\n',
   };
   const NAMES = ['A.get()', 'B.put()'];
+  const STRUCTURE_SWITCH = 'NITPICKER_STRUCTURE_ENGINE';
+  const NOT_REQUIRED_SO_FALLBACK_ALLOWED = '';
   const NO_DEFINITIONS = {
     packageName: 'p',
     imports: [],
@@ -254,12 +256,15 @@ describe('Java units without a working engine', () => {
       exclude: [],
       analyzeGeneratedSources: false,
     });
-    return facts.nearDuplicateUnits.map((unit) => textOf(fieldOf(unit, 'name')));
+    return facts.nearDuplicateUnits
+      .map((unit) => textOf(fieldOf(unit, 'name')))
+      .toSorted((left, right) => left.localeCompare(right));
   }
 
   it('reads the units with web-tree-sitter when the engine fails', () => {
     const root = project(files);
     vi.stubEnv('NITPICKER_ENGINE', failingEngine());
+    vi.stubEnv(STRUCTURE_SWITCH, NOT_REQUIRED_SO_FALLBACK_ALLOWED);
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(true);
@@ -269,6 +274,7 @@ describe('Java units without a working engine', () => {
   it('makes no engine call when the engine is off', () => {
     const root = project(files);
     vi.stubEnv('NITPICKER_ENGINE', 'off');
+    vi.stubEnv(STRUCTURE_SWITCH, NOT_REQUIRED_SO_FALLBACK_ALLOWED);
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(unitNames(root)).toEqual(NAMES);
@@ -277,7 +283,7 @@ describe('Java units without a working engine', () => {
   it('makes no engine call when the structure engine is off', () => {
     const root = project(files);
     vi.stubEnv('NITPICKER_ENGINE', failingEngine());
-    vi.stubEnv('NITPICKER_STRUCTURE_ENGINE', 'off');
+    vi.stubEnv(STRUCTURE_SWITCH, 'off');
 
     expect(engineJavaFiles(root, Object.keys(files))).toBeUndefined();
     expect(existsSync(marker)).toBe(false);
@@ -291,6 +297,6 @@ describe('Java units without a working engine', () => {
     vi.stubEnv('NITPICKER_ENGINE', answeringEngine([unit]));
 
     expect(engineJavaFiles(root, Object.keys(files))?.get(first)?.units).toEqual([unit]);
-    expect(unitNames(root)).toEqual(['FromEngine', NAMES[1]]);
+    expect(unitNames(root)).toEqual([NAMES[1], 'FromEngine']);
   });
 });

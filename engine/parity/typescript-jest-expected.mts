@@ -4,6 +4,7 @@
 // test-structure rules.
 // Usage: node engine/parity/typescript-jest-expected.mts <fixture folder> <out.json> [parity|tests|blocks]
 // Rows are [file, rule, line, column, message, endLine, endColumn] with ESLint's one-based columns in UTF-16 units.
+// A report with a fix the engine ports (`FIXED`) adds what the engine's row adds: null, then [start, end, text].
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as parser from '@typescript-eslint/parser';
@@ -32,6 +33,9 @@ const BLOCK_OPTIONS: Record<string, unknown[]> = {
   'jest/valid-expect-in-promise': [],
   'jest/valid-title': [],
 };
+
+// The rules whose fix the engine ports, so their rows carry it.
+const FIXED = new Set(['jest/valid-title']);
 
 const SETS: Record<string, Record<string, unknown[]>> = {
   parity: JEST_OPTIONS,
@@ -71,7 +75,9 @@ for (const name of readdirSync(folder).toSorted()) {
       throw new Error(`${name}: ${message.message}`);
     }
     const row = [name, message.ruleId, message.line, message.column, message.message];
-    rows.push([...row, message.endLine, message.endColumn]);
+    const fixed = message.fix !== undefined && FIXED.has(message.ruleId);
+    const fix = fixed ? [null, [...message.fix.range, message.fix.text]] : [];
+    rows.push([...row, message.endLine, message.endColumn, ...fix]);
   }
 }
 writeFileSync(out, JSON.stringify(rows.toSorted(), undefined, 1));

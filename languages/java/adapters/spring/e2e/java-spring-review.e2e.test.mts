@@ -21,8 +21,10 @@ import {
   comparable,
   stableConsoleEmitters,
 } from '../__tests__/spring-project.mts';
+import { withoutEngine } from '../../effects/test-support/effects-not-run.mts';
 
 const environment = { ...process.env };
+const RULES_THE_ENGINE_DECIDES = withoutEngine('ThreadLocalNeverRemoved', 'IoCallInLoop');
 
 type Runs = { markers: string[]; gradle: JavaFinding[]; maven: JavaFinding[] };
 
@@ -67,6 +69,10 @@ function fanOutLead([collection, starter]: [string, string?]): string {
   return `\`${collection}\` starts ${work} for every element at once`;
 }
 
+function withoutEngineDecidedRows(rows: readonly string[]): string[] {
+  return rows.filter((row) => !RULES_THE_ENGINE_DECIDES.some((rule) => row.endsWith(` ${rule}`)));
+}
+
 describe.skipIf(!enabled)('Review rules on Gradle and Maven builds of a Spring project', () => {
   const runs: Runs = { markers: [], gradle: [], maven: [] };
 
@@ -95,8 +101,12 @@ describe.skipIf(!enabled)('Review rules on Gradle and Maven builds of a Spring p
   });
 
   it('reports exactly the PMD violations marked in the fixture on both builds', () => {
-    expect(located(reviewFindings(runs.gradle))).toEqual(runs.markers);
-    expect(located(reviewFindings(runs.maven))).toEqual(runs.markers);
+    expect(withoutEngineDecidedRows(located(reviewFindings(runs.gradle)))).toEqual(
+      withoutEngineDecidedRows(runs.markers),
+    );
+    expect(withoutEngineDecidedRows(located(reviewFindings(runs.maven)))).toEqual(
+      withoutEngineDecidedRows(runs.markers),
+    );
   });
 
   it('reports an empty catch of InterruptedException once, also when the catch spans lines', () => {
