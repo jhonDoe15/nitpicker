@@ -24,7 +24,7 @@ const resolveHeadPolicy: (config: NitpickerConfig, root: string) => unknown = un
 // Files with no wrapped call give no formatter vote and no width: no formatter, and 120 columns.
 const NO_FORMATTER = { 'java.formatter': 'none', 'java.lineLength': '120' };
 const UNCLEAR_FORMATTER =
-  '  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (no file votes; a formatter needs 90% of at least 10); pin "conventions.java.formatter" to "google" or "palantir" to check one)\n';
+  '  Java formatter: no Java formatter runs (from the Java files: no formatter is declared and the vote is not clear (no file votes; a formatter needs 75% of at least 10); pin "conventions.java.formatter" to "google" or "palantir" to check one)\n';
 const defaultWidth = (files: number) =>
   `  Java line length: 120 columns (from nitpicker's default with no formatter: no clear width in ${String(files)} measured files; pin "conventions.java.lineLength" to change it)\n`;
 

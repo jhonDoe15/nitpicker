@@ -33,9 +33,9 @@ const LEGACY = [
   { file: `${JAVA}/B.java`, rule: 'OtherTodo', source: 'fp:todo', count: 1 },
 ];
 
-function javaRepository() {
+function javaRepository(config = GOOGLE_JAVA_CONFIG) {
   return createRepository({
-    'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
+    'nitpicker.config.json': config,
     'build.gradle': "plugins { id 'java' }\n",
     'quality-policy.json': policy(),
     'nitpicker.legacy.json': `${JSON.stringify({ sites: LEGACY }, undefined, 2)}\n`,
@@ -108,6 +108,24 @@ Fix notes:
   nitpicker.legacy.json: lowered the allowance for UpperEll in ${JAVA}/A.java from 2 to 0 (entry removed)
   nitpicker.legacy.json: lowered the allowance for UpperEll in ${JAVA}/B.java from 1 to 0 (entry removed)
 `);
+  });
+  it.each([
+    ['an unclear vote', '{ "preset": "java" }\n'],
+    ['a pinned none', '{ "preset": "java", "conventions": { "java.formatter": "none" } }\n'],
+  ])('rewrites no Java file with a formatter on %s', (_case, config) => {
+    const repository = javaRepository(config);
+
+    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+
+    expect({
+      a: source(repository, 'A.java'),
+      c: source(repository, 'C.java'),
+      formatted: result.stdout.includes('google-java-format'),
+    }).toEqual({
+      a: 'class  A { long a = 1L; long b = 2L; long c = 3L; }\n',
+      c: 'class  C {}\n',
+      formatted: false,
+    });
   });
   it('keeps the allowance of a site that is only partly fixed above zero', () => {
     const repository = createRepository({

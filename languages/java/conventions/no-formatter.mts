@@ -23,12 +23,24 @@ function tallyOf(counts: Readonly<Record<string, number>>): string {
   return votes === 0 ? 'no file votes' : `${named} of ${String(votes)} voting files`;
 }
 
+function unusedPins(pins: readonly string[]): string {
+  const named = pins.map((id) => `"conventions.${id}"`).join(' and ');
+  const verb = pins.length === 1 ? 'applies' : 'apply';
+  return pins.length === 0 ? '' : `; ${named} ${verb} only once a formatter runs`;
+}
+
 /**
- * No Java formatter, when no build file declares one and the files give no decisive vote: the tally and how
- * to pin one.
+ * No Java formatter, when no build file declares one and the files give no decisive vote: the tally, how
+ * to pin one, and any formatter version or options pin that therefore does nothing.
  */
-export function unclearFormatterVote(counts: Readonly<Record<string, number>>): Choice {
-  return { choice: 'none', from: `${UNCLEAR} (${tallyOf(counts)}; ${NEEDED}); ${PIN_FORMATTER}` };
+export function unclearFormatterVote(
+  counts: Readonly<Record<string, number>>,
+  pins: readonly string[] = [],
+): Choice {
+  return {
+    choice: 'none',
+    from: `${UNCLEAR} (${tallyOf(counts)}; ${NEEDED}); ${PIN_FORMATTER}${unusedPins(pins)}`,
+  };
 }
 
 /**

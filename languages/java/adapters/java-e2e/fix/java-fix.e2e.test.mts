@@ -277,7 +277,8 @@ describe.skipIf(!enabled)('nitpicker --fix behind a company mirror', () => {
           '',
         ].join('\n'),
         'build.gradle.kts': 'plugins { java }\n',
-        'nitpicker.config.json': '{ "preset": "java" }\n',
+        'nitpicker.config.json':
+          '{ "preset": "java", "conventions": { "java.formatter": "google" } }\n',
         [`${SOURCES}/Changed.java`]: FORMATTED,
       },
       changed: { [`${SOURCES}/Changed.java`]: messy('Changed') },

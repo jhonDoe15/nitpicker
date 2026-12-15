@@ -212,11 +212,17 @@ function derivedChoices(
   const { declared, notes: found } =
     entry.source === PINNED
       ? { declared: undefined, notes: undefined }
-      : declaredJavaFormatter(source);
+      : declaredJavaFormatter(source, entry.counts);
   appendAll(notes, found ?? []);
   declaration.current = declared;
   if (declared === undefined && entry.source === 'default' && entry.files > 0) {
-    return { [JAVA_FORMATTER]: unclearFormatterVote(entry.counts), ...noFormatterWidth(detected) };
+    const pins = [JAVA_FORMATTER_VERSION, JAVA_FORMATTER_OPTIONS].filter(
+      (id) => detected[id]?.source === PINNED,
+    );
+    return {
+      [JAVA_FORMATTER]: unclearFormatterVote(entry.counts, pins),
+      ...noFormatterWidth(detected),
+    };
   }
   const origin = formatterOrigin(entry, declared);
   const choices: Record<string, Choice> = {

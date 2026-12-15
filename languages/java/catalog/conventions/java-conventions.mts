@@ -29,9 +29,10 @@ const JAVA_INDENTATION = {
 export const JAVA_FORMATTER_MIN_VOTES = 10;
 /**
  * Share of the votes a measured Java formatter needs: formatted code votes 94% or more for its formatter,
- * hand-written code 56% at most.
+ * hand-written code 56% at most. The middle of that gap leaves room for vendored or generated tab-indented
+ * files, which vote `none` inside a formatted project.
  */
-export const JAVA_FORMATTER_MIN_SHARE = 0.9;
+export const JAVA_FORMATTER_MIN_SHARE = 0.75;
 
 const JAVA_FORMATTERS = {
   id: JAVA_FORMATTER,
@@ -78,6 +79,7 @@ const JAVA_LINE_WIDTH = {
   options: ['100', '120', '140'],
   optionLabels: { 100: '100 columns', 120: '120 columns', 140: '140 columns' },
   fallback: '100',
+  minVotes: JAVA_FORMATTER_MIN_VOTES,
   ...COLUMNS,
   files: [JAVA_FILE_GLOB],
 };
