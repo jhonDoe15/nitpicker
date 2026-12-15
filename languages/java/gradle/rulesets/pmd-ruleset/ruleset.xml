@@ -434,6 +434,7 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
   </rule>
   <rule ref="category/java/multithreading.xml">
     <exclude name="DontCallThreadRun"/>
+    <exclude name="NonThreadSafeSingleton"/>
     <!-- volatile is a valid visibility primitive. -->
     <exclude name="AvoidUsingVolatile"/>
     <!-- The J2EE container restriction does not apply to most applications. -->
@@ -476,6 +477,26 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
     <properties>
       <!-- super.run() in a Thread subclass's run() runs the parent body on the same thread. -->
       <property name="violationSuppressXPath" value=".[*[1][self::SuperExpression]]"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/multithreading.xml/NonThreadSafeSingleton">
+    <properties>
+      <!-- A lazily set field of an immutable value type (String, a boxed primitive, an enum) holds
+           an equal value whichever thread sets it: a race computes the value twice and nothing
+           else. A field of a mutable or identity-bearing type, such as a singleton, stays. -->
+      <property name="violationSuppressXPath">
+        <value><![CDATA[
+let $values := ('java.lang.String', 'java.lang.Boolean', 'java.lang.Byte', 'java.lang.Character',
+                'java.lang.Short', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Float',
+                'java.lang.Double', 'java.lang.Enum'),
+    $targets := .//AssignmentExpression[not(ancestor::SynchronizedStatement)]
+      /*[1][self::VariableAccess or self::FieldAccess]
+      [@Name = ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator/VariableId/@Name]
+return .[exists($targets)
+         and (every $target in $targets satisfies
+                (some $type in $values satisfies $target[pmd-java:typeIs($type)]))]
+]]></value>
+      </property>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/AvoidCatchingGenericException"/>

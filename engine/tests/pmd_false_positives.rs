@@ -1,7 +1,7 @@
 //! The suppressions the Java preset adds to PMD rules that reported code with nothing to change (#3790 #3806 #3816
-//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883). Each fixture under `tests/fixtures/pmd-false-positives`
-//! holds the shapes that are no longer reported next to the ones that still are; PMD 7.16.0 with the same
-//! ruleset reports the same rows. The suppressions are read from the ruleset a Java run sends, since the rule lists
+//! #3820 #3840 #3847 #3861 #3868 #3869 #3873 #3881 #3883 #4067). Each fixture under
+//! `tests/fixtures/pmd-false-positives` holds the shapes that are no longer reported next to the ones that still are;
+//! PMD 7.16.0 with the same ruleset reports the same rows. The suppressions are read from the ruleset a Java run sends, since the rule lists
 //! under `tests/rules` keep the queries the port parity fixtures were recorded with.
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -138,4 +138,10 @@ fn constructor_calls_skip_gradle_managed_getters() {
 #[test]
 fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
+}
+
+#[test]
+fn non_thread_safe_singleton_skips_lazy_immutable_values() {
+    let expected = ["Lazy.java:36", "Lazy.java:43", "Lazy.java:50", "Lazy.java:57"];
+    assert_eq!(lines("lazy-values", "NonThreadSafeSingleton"), expected);
 }
