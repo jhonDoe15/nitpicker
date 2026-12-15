@@ -224,3 +224,12 @@ fn inverse_one_to_one_stays_reported_with_lazy() {
 fn system_schema_entities_need_no_version() {
     assert_eq!(locations_of("JpaVersion", "versions"), ["Ledger.java:7", "Shipment.java:7"]);
 }
+
+/// In a class that is an ORM type descriptor or a JPA attribute converter and names a legacy `java.sql` or `java.util`
+/// date, the default zone is the contract of the dates it maps, so only the first default-zone read of the class is
+/// reported. The same conversions in any other class, in an anonymous or local class inside a converter, and in a
+/// converter between `java.time` and text are each reported (#4062).
+#[test]
+fn a_type_converter_is_reported_once_for_the_default_zone() {
+    assert_eq!(lines_of("DefaultTimeZone", "zone-converters"), [16, 30, 40, 44, 50, 51, 55, 62, 66]);
+}

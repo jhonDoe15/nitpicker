@@ -70,6 +70,8 @@ mod docplaced;
 mod doctagged;
 mod doctags;
 mod equality;
+pub use equality::equality_skipped;
+mod identity;
 mod equals_methods;
 mod equals_broken_for_null;
 pub(crate) mod nodes;
@@ -443,6 +445,13 @@ pub struct Context<'a> {
 pub type MethodSlots = std::collections::HashMap<(String, usize), Vec<usize>>;
 
 impl<'a> Context<'a> {
+    /// A context for one file, reporting the `selected` checks (all when `None`).
+    pub fn of(resolver: &'a Resolver<'a>, project: &'a JavaProject, file: &'a SourceFile, selected: Option<&'a [String]>) -> Self {
+        let mut line_starts = vec![0];
+        line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
+        Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() }
+    }
+
     /// Where the methods of the class sit by name and parameter count, worked out once per class and file.
     pub fn method_slots(&self, owner: &str, info: &crate::java::types::model::ClassInfo) -> std::rc::Rc<MethodSlots> {
         if let Some(found) = self.method_slots.borrow().get(owner) {
@@ -1359,9 +1368,7 @@ impl ErrorProne {
         }
         let resolver = &Resolver::exact(&project.index, file, scope);
         let _parents = ParentTable::of(file.tree.root_node());
-        let mut line_starts = vec![0];
-        line_starts.extend(file.text.bytes().enumerate().filter(|(_, byte)| *byte == b'\n').map(|(at, _)| at + 1));
-        let context = Context { resolver, project, file, line_starts, selected, out: std::cell::RefCell::new(Vec::new()), handed: std::cell::RefCell::new(Vec::new()), named: std::cell::RefCell::new(std::collections::HashMap::new()), quiet_generated: generated::quiet_checks(), nullness: Default::default(), spelled: spelled(file), suppressions: Default::default(), token_counts: Default::default(), constant_nodes: Default::default(), scopes: crate::java::javac::locals::Scopes::of(file, file.tree.root_node()), method_slots: Default::default() };
+        let context = Context::of(resolver, project, file, selected);
         let wanted = |names: &[&str]| {
             !names.iter().all(|name| context.skipped(name))
                 && (context.selected.is_some() || !names.iter().all(|name| ONLY_WHEN_SELECTED.contains(name)))
