@@ -147,3 +147,13 @@ fn synchronized_methods_reported_only_when_they_may_do_io() {
     let expected = ["Breaker.java:37", "Breaker.java:43", "Breaker.java:47"];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }
+
+/// A double-checked init of a volatile field and an in-memory block on a lock only it changes are correct. A
+/// double-checked init of a plain field, a lock on a reassigned field, on an enum or on another class's `Class`, a
+/// lock on a map the class also changes outside the lock, and a block that calls a repository are still reported.
+#[test]
+fn synchronized_blocks_reported_for_shared_or_replaced_locks_half_locked_state_and_io() {
+    let expected =
+        ["Caches.java:100", "Caches.java:34", "Caches.java:72", "Caches.java:78", "Caches.java:88", "Caches.java:94"];
+    assert_eq!(lines("synchronized", "AvoidSynchronizedStatement"), expected);
+}
