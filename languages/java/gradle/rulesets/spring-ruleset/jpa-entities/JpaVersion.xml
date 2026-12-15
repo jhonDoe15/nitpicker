@@ -1,5 +1,5 @@
   <rule name="JpaVersion" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Add a @Version field next to the @Id, so concurrent updates fail instead of overwriting each other. Mark entities that are never updated with @Immutable.">
+        message="Add a @Version field next to the @Id when this entity is updated after it is inserted, so concurrent updates fail instead of overwriting each other; mark it @Immutable instead when it is only inserted and read. On a @MappedSuperclass that most entities extend, @Version turns silent overwrites into OptimisticLockException errors for all of them, so decide it for the whole model rather than as a drop-in fix.">
     <priority>2</priority>
     <properties><property name="xpath"><value><![CDATA[
 //ClassDeclaration[ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Entity') or pmd-java:typeIs('javax.persistence.Entity')) or (pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass'))]]
@@ -7,6 +7,9 @@
    or ClassBody/(FieldDeclaration | MethodDeclaration)/ModifierList/Annotation[
      (pmd-java:typeIs('jakarta.persistence.Id') or pmd-java:typeIs('javax.persistence.Id')) or (pmd-java:typeIs('jakarta.persistence.EmbeddedId') or pmd-java:typeIs('javax.persistence.EmbeddedId'))]]
   [not(ModifierList/Annotation[pmd-java:typeIs('org.hibernate.annotations.Immutable')])]
+  [not(ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.Table') or pmd-java:typeIs('javax.persistence.Table')]
+     /AnnotationMemberList/MemberValuePair[@Name = 'schema']/StringLiteral
+       [lower-case(@ConstValue) = ('mysql', 'information_schema', 'performance_schema', 'sys', 'pg_catalog')])]
   [not(ClassBody/(FieldDeclaration | MethodDeclaration)/ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Version') or pmd-java:typeIs('javax.persistence.Version'))])]
   /ModifierList/Annotation[(pmd-java:typeIs('jakarta.persistence.Entity') or pmd-java:typeIs('javax.persistence.Entity'))
     or (pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass'))]
