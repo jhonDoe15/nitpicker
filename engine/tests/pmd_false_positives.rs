@@ -139,3 +139,11 @@ fn constructor_calls_skip_gradle_managed_getters() {
 fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
 }
+
+/// A synchronized method whose calls stay in memory, also through the class's own methods, is a short critical
+/// section; one that writes a file, calls a repository or reaches one through its own helper is still reported.
+#[test]
+fn synchronized_methods_reported_only_when_they_may_do_io() {
+    let expected = ["Breaker.java:37", "Breaker.java:43", "Breaker.java:47"];
+    assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
+}
