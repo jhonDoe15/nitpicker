@@ -46,3 +46,9 @@ export function sourceIndex({ projectRoot, sourceRoots }: IndexRoots): SourceInd
   }
   return { files, source };
 }
+
+/** An index over texts already read, such as the main sources a review rule scans. */
+export function textIndex(texts: readonly { file: string; text: string }[]): SourceIndex {
+  const parsed = new Map(texts.map(({ file, text }) => [file, parseJava(text)]));
+  return { files: () => [...parsed.keys()], source: (file) => parsed.get(file) };
+}

@@ -11,8 +11,8 @@ printed as a PMD rule, so it runs the same on Gradle and Maven builds. The findi
 - **The branch:** `if (x == null)` (also `null == x`, `this.x == null`; Kotlin `x == null`) with no `else`,
   where `x` is a local, a parameter or a field, and the condition is only that comparison. The branch does
   something with the null case (a call, an append, a log, an assignment to another variable) and does not leave:
-  no `return`, `throw`, `break`, `continue`, `System.exit`, Kotlin `exitProcess`, `error(...)` or `TODO(...)`, and no
-  assignment to `x`.
+  no `return`, `throw`, `break`, `continue`, `System.exit`, Kotlin `exitProcess`, `error(...)` or `TODO(...)`, no
+  Java call that never returns (see [Never-returning calls](#never-returning-calls)), and no assignment to `x`.
 - **The use:** the first of these in the same block after the `if`: a member access `x.m()` or `x.f` (in Kotlin
   `x!!`, or `x.m()` for a platform type), an array access `x[i]`, unboxing (`x + 1`, `x < limit`, `x++`),
   iteration (`for (T e : x)`), `Objects.requireNonNull(x)`, or `x` passed to a call with the same name as a call
@@ -33,3 +33,29 @@ The message names the value, the first later use (shortened to 40 characters) an
 `adapters/review-rules/null-fall-through/null-fall-through.test.mts`. The Go counterpart is
 `go-rules/nil-branch-fall-through`; the TypeScript, JavaScript and Python counterparts are listed in their
 presets.
+
+## Never-returning calls
+
+Some calls are declared `void` and still never return: they always throw. A Java branch that has such a call as one
+of its statements ends there, for this rule and for the SpotBugs null findings `NP_NULL_ON_SOME_PATH`,
+`NP_NULL_ON_SOME_PATH_EXCEPTION` and the `NP_NULL_PARAM_DEREF` family: a null value that only such a branch could
+carry is not reported. One module, `adapters/reporting/null-findings/ending-calls.mts`, decides it for all of them:
+
+- **Project methods:** a method of the main sources with no `return` whose last statement is a `throw` or another
+  never-returning call, followed through any number of helpers. An unqualified call resolves in its class, the
+  project superclasses of that class and the enclosing classes, the way Java resolves it; a call qualified by a class
+  name (`Checks.reject(...)`, `Outer.Checks.reject(...)`) uses that class. Every overload of the name in the class
+  that declares it must never return. A local variable that holds a lambda (`Consumer<String> fail = m -> ...;`
+  then `fail.accept("...")`) counts when the lambda's body ends that way.
+- **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderBinary`, `renderTemplate`, `notFound`, `forbidden`,
+  `badRequest`, `unauthorized`, `ok`, `redirect`, `error`, `todo` and other `play.mvc.Controller` methods that end
+  the request by throwing its result, called from a class that extends `play.mvc.Controller` directly or through
+  project superclasses. They do not count when one of those classes uses Play 2's `play.mvc.Result` or `Results`,
+  where the same names return a value.
+- **`java.neverReturns`:** your own entries, as `"<binary class name>.<method name>"`, for methods outside the
+  sources, such as a framework's: `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call counts
+  unqualified from a class that extends that class or qualified by its name. The entries add to the Play list.
+
+Not covered: a call on a value (`responses.fail()`), since its type is not known here; a branch that throws only on
+some paths (`if (strict) { renderJSON(...); }`); a method with any `return`; and a subclass that overrides a
+never-returning instance method with one that returns.

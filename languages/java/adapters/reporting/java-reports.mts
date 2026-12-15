@@ -107,7 +107,7 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
   function spotbugsFilter(log: unknown): unknown {
-    return withoutSourceBackedSpotbugs(log, sources);
+    return withoutSourceBackedSpotbugs(log, sources, textsOf(context['neverReturns']));
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {
@@ -179,6 +179,7 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...run,
     kotlin: preset === KOTLIN && fieldOf(moduleManifest, KOTLIN) === true,
     quick: options['quick'] === true,
+    neverReturns: options['neverReturns'],
     mutationOff: options['mutationOff'] === true,
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),

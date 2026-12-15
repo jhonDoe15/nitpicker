@@ -25,13 +25,22 @@ function lineOf(result: unknown): number {
   return numberOr(fieldOf(fieldOf(location, 'region'), 'startLine'), 0);
 }
 
-function kept(source: string, ...lines: number[]): number[] {
+function keptIn(
+  files: Readonly<Record<string, string>>,
+  lines: readonly number[],
+  neverReturns: readonly string[] = [],
+): number[] {
   const root = temporaryRoot('never-returns-');
-  writeFiles(root, { [FILE]: source });
+  writeFiles(root, files);
   return withoutNeverReturningNulls(
     lines.map((line) => finding(line)),
     { projectRoot: root, sourceRoots: ['src/main/java'] },
+    neverReturns,
   ).map(lineOf);
+}
+
+function kept(source: string, ...lines: number[]): number[] {
+  return keptIn({ [FILE]: source }, lines);
 }
 
 const PROJECT_METHOD = `package demo;
@@ -181,6 +190,41 @@ class Orders extends Controller {
     expect(kept(source, 7, 13)).toEqual([13]);
   });
 
+  it('returns the findings untouched when none is a null finding, and keeps one without its source', () => {
+    const roots = { projectRoot: temporaryRoot('never-returns-'), sourceRoots: ['src/main/java'] };
+    const other = finding(10, 'DM_DEFAULT_ENCODING');
+
+    expect(withoutNeverReturningNulls([other], roots)).toEqual([other]);
+    expect(withoutNeverReturningNulls([finding(10)], roots).map(lineOf)).toEqual([10]);
+    const nowhere = { ruleId: 'NP_NULL_ON_SOME_PATH', message: { arguments: ['order'] } };
+    expect(withoutNeverReturningNulls([nowhere], roots)).toEqual([nowhere]);
+  });
+
+  it('reads a reversed null test and a finding that names no variable', () => {
+    const source = `class Ctl {
+    static void stop() { throw new IllegalStateException(); }
+    static String show(Order order) {
+        if (null == order) {
+            stop();
+        }
+        return order.name;
+    }
+}
+`;
+    const root = temporaryRoot('never-returns-');
+    writeFiles(root, { [FILE]: source });
+    const unnamed = {
+      ruleId: 'NP_NULL_ON_SOME_PATH',
+      message: { arguments: [] },
+      locations: [
+        { physicalLocation: { artifactLocation: { uri: FILE }, region: { startLine: 7 } } },
+      ],
+    };
+    const roots = { projectRoot: root, sourceRoots: ['src/main/java'] };
+
+    expect(withoutNeverReturningNulls([finding(7), unnamed], roots)).toEqual([]);
+  });
+
   it('keeps other rules and findings about another variable', () => {
     const root = temporaryRoot('never-returns-');
     writeFiles(root, { [FILE]: PROJECT_METHOD });
@@ -192,5 +236,122 @@ class Orders extends Controller {
     expect(
       withoutNeverReturningNulls(others, { projectRoot: root, sourceRoots: ['src/main/java'] }),
     ).toHaveLength(2);
+  });
+
+  describe('a Play 1.x controller reached through a project base class', () => {
+    const base = {
+      'src/main/java/demo/Base.java': `package demo;
+import play.mvc.Controller;
+import play.mvc.results.Result;
+public class Base extends Controller {
+    static void fail(String reason) { renderJSON(reason); }
+}
+`,
+    };
+    const ctl = (branch: string) => `package demo;
+class Ctl extends Base {
+    static void show(long id) {
+        Order order = find(id);
+        if (order == null) {
+            ${branch}
+        }
+        renderJSON(order.name);
+    }
+}
+`;
+
+    it.each([
+      ['renders', 'renderJSON("none");'],
+      ['calls a helper of the base class that renders', 'fail("none");'],
+      ['answers with forbidden', 'forbidden();'],
+    ])('drops the finding when the null branch %s', (_, branch) => {
+      expect(keptIn({ ...base, [FILE]: ctl(branch) }, [8])).toEqual([]);
+    });
+
+    it.each([
+      ['only sets an error value', 'response.error = "none";'],
+      ['only logs', 'Logger.error("none");'],
+      ['renders on some paths only', 'if (strict) { renderJSON("none"); }'],
+    ])('keeps the finding when the null branch %s', (_, branch) => {
+      expect(keptIn({ ...base, [FILE]: ctl(branch) }, [8])).toEqual([8]);
+    });
+  });
+
+  it('resolves a helper name in its own class, not in another class that declares it', () => {
+    const quiet = `package demo;
+class Quiet {
+    static void fail(String reason) { log(reason); }
+    static String show(Order order) {
+        if (order == null) {
+            fail("none");
+        }
+        return order.name;
+    }
+}
+`;
+    const loud = `package demo;
+class Ctl {
+    static void fail(String reason) { log(reason); throw new IllegalStateException(reason); }
+    static String show(Order order) {
+        if (order == null) {
+            fail("none");
+        }
+        return order.name;
+    }
+}
+`;
+    const files = { [FILE]: loud, 'src/main/java/demo/Quiet.java': quiet };
+
+    expect(keptIn(files, [8])).toEqual([]);
+    expect(keptIn({ [FILE]: quiet, 'src/main/java/demo/Ctl2.java': loud }, [8])).toEqual([8]);
+  });
+
+  it('accepts a nested class as receiver of a helper that always throws', () => {
+    const source = `package demo;
+class Ctl {
+    static class Checks { static void reject(String why) { throw new IllegalArgumentException(why); } }
+    static String show(Order order) {
+        if (order == null) {
+            Ctl.Checks.reject("none");
+        }
+        return order.name;
+    }
+}
+`;
+
+    expect(kept(source, 8)).toEqual([]);
+  });
+
+  describe('java.neverReturns', () => {
+    const source = `package demo;
+import demo.web.Halt;
+class Ctl extends demo.web.Page {
+    static String show(Order order) {
+        if (order == null) {
+            Halt.stop("none");
+        }
+        return order.name;
+    }
+    static String list(Order order) {
+        if (order == null) {
+            abort();
+        }
+        return order.name;
+    }
+}
+`;
+    const configured = ['demo.web.Halt.stop', 'demo.web.Page.abort'];
+
+    it('treats a configured method, called on its class or inherited, as an exit', () => {
+      expect(keptIn({ [FILE]: source }, [8, 14], configured)).toEqual([]);
+    });
+
+    it('keeps both findings without the setting, since the methods live outside the sources', () => {
+      expect(keptIn({ [FILE]: source }, [8, 14])).toEqual([8, 14]);
+    });
+
+    it('keeps a call to a configured method name on another class', () => {
+      expect(keptIn({ [FILE]: source }, [8, 14], ['demo.web.Other.stop'])).toEqual([8, 14]);
+    });
   });
 });

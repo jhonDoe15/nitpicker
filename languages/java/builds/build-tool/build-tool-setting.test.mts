@@ -39,6 +39,44 @@ describe('java.analyzeGeneratedSources', () => {
   });
 });
 
+describe('java.neverReturns', () => {
+  it('accepts <class>.<method> names', () => {
+    const config = { preset: 'java', java: { neverReturns: ['com.example.web.Responses.fail'] } };
+
+    expect(validateConfig(config)).toEqual(config);
+  });
+
+  it('rejects anything that is not a list of <class>.<method> names', () => {
+    for (const neverReturns of ['com.example.Responses.fail', ['fail'], [3]]) {
+      expect(() => {
+        validateJavaBuildSetting({ preset: 'java', java: { neverReturns } });
+      }).toThrow(/"java.neverReturns" must be an array of "<class>.<method>" names/);
+    }
+  });
+
+  it('reaches the runner as --never-returns and into the policy', () => {
+    const base = {
+      name: 'java',
+      configurationHash: 'hash',
+      createInvocation: () => ({ args: [] }),
+    };
+    const names = ['com.example.web.Responses.fail'];
+    const { args } = configureJavaAnalyzer(base, {
+      java: { analyzeGeneratedSources: false, neverReturns: names },
+    }).createInvocation({ projectRoot: '.', toolRoot: '.' });
+
+    expect(
+      parseJavaRunnerArguments(['--project-root', '.', ...args]).policy['neverReturns'],
+    ).toEqual(names);
+    expect(
+      parseJavaRunnerArguments(['--project-root', '.']).policy['neverReturns'],
+    ).toBeUndefined();
+    expect(() =>
+      parseJavaRunnerArguments(['--project-root', '.', '--never-returns', '[3]']),
+    ).toThrow('--never-returns must be a JSON array of strings');
+  });
+});
+
 describe('java.buildTool', () => {
   it.each(['java', 'kotlin'])('is accepted with the %s preset', (preset) => {
     const config = { preset, java: { buildTool: 'maven' } };

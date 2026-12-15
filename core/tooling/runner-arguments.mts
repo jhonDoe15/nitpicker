@@ -32,6 +32,7 @@ export type RunnerPolicy = {
   readonly kotlinFormatter: string | undefined;
   readonly buildTool: string | undefined;
   readonly analyzeGeneratedSources?: true;
+  readonly neverReturns?: string[];
   readonly mutationOff?: true;
   readonly buildOff?: true;
   readonly kotlinDetektConfig: string | undefined;
@@ -47,6 +48,7 @@ function isTextList(value: unknown): value is string[] {
 const PROJECT_ROOT_OPTION = '--project-root';
 const CRAP_LIMIT_OPTION = '--crap-limit';
 const EXCLUDE_OPTION = '--exclude';
+const NEVER_RETURNS_OPTION = '--never-returns';
 const EXCEPTION_OPTION = '--exception';
 const FILE_LIMITS_OPTION = '--file-limits';
 const TEST_SECONDS_OPTION = '--test-seconds';
@@ -206,6 +208,7 @@ export function parseRunnerArguments(
       ...(values.get('--analyze-generated-sources') === 'true'
         ? { analyzeGeneratedSources: true }
         : {}),
+      ...neverReturnsOf(values),
       ...(switchedOff(values, MUTATION_OPTION) ? { mutationOff: true } : {}),
       ...(switchedOff(values, BUILD_OPTION) ? { buildOff: true } : {}),
       kotlinDetektConfig: values.get('--kotlin-detekt-config'),
@@ -226,6 +229,17 @@ function parseCrapLimit(values: ReadonlyMap<string, string>): number | undefined
     throw new Error('--crap-limit must be a positive number');
   }
   return crapLimit;
+}
+
+function neverReturnsOf(values: ReadonlyMap<string, string>): { neverReturns?: string[] } {
+  const list = parseJsonArray(values.get(NEVER_RETURNS_OPTION), NEVER_RETURNS_OPTION);
+  if (list === undefined) {
+    return {};
+  }
+  if (!isTextList(list)) {
+    throw new Error(`${NEVER_RETURNS_OPTION} must be a JSON array of strings`);
+  }
+  return { neverReturns: list };
 }
 
 function switchedOff(values: ReadonlyMap<string, string>, option: string): boolean {
@@ -276,6 +290,7 @@ const RUNNER_OPTIONS = [
   '--kotlin-formatter',
   '--build-tool',
   '--analyze-generated-sources',
+  NEVER_RETURNS_OPTION,
   MUTATION_OPTION,
   BUILD_OPTION,
   '--kotlin-detekt-config',
