@@ -70,7 +70,7 @@ mod docplaced;
 mod doctagged;
 mod doctags;
 mod equality;
-pub use equality::value_safe_boxes;
+pub use equality::equality_skipped;
 mod identity;
 mod equals_methods;
 mod equals_broken_for_null;

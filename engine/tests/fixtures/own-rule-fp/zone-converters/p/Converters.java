@@ -44,3 +44,15 @@ class Reminders {
     return Date.from(local.atZone(ZoneId.systemDefault()).toInstant());
   }
 }
+
+class LegacyBridge implements AttributeConverter<LocalDateTime, Date> {
+  public Date convertToDatabaseColumn(LocalDateTime attribute) {
+    Runnable warm = new Runnable() { public void run() { TimeZone.getDefault(); } };
+    return Date.from(attribute.atZone(ZoneId.systemDefault()).toInstant());
+  }
+
+  public LocalDateTime convertToEntityAttribute(Date dbData) {
+    class Pinned { ZoneId zone() { return ZoneId.systemDefault(); } }
+    return LocalDateTime.ofInstant(dbData.toInstant(), new Pinned().zone());
+  }
+}

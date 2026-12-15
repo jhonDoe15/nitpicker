@@ -31,13 +31,21 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
     found
 }
 
-/// The rule and line of every Error Prone and SpotBugs finding on `wanted` lines of a fixture, every check running, so
-/// a test sees a line one rule stops reporting come back under another rule's name.
+/// The rule and line of every Error Prone, SpotBugs and PMD equality finding on `wanted` lines of a fixture, every check
+/// running, so a test sees a line one rule stops reporting come back under another rule's name.
 fn rules_on(fixture: &str, wanted: &[u64], exact: bool) -> Vec<(String, u64)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-fp").join(fixture);
     let out = std::env::temp_dir().join(format!("nitpicker-ep-value-fp-{}-{fixture}-all-{exact}.json", std::process::id()));
     let mode: &[&str] = if exact { &["--spotbugs-exact"] } else { &[] };
-    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&root).args(["--rules", "_ErrorProne,_SpotBugs", "--out"]).arg(&out).args(mode).status();
+    let pmd = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("all.json");
+    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
+        .arg(&root)
+        .args(["--rules", "_ErrorProne,_SpotBugs,_XPath", "--out"])
+        .arg(&out)
+        .arg("--xpath-rules")
+        .arg(&pmd)
+        .args(mode)
+        .status();
     let text = if ran.is_ok_and(|status| status.success()) { std::fs::read_to_string(&out).unwrap_or_default() } else { String::new() };
     let _ = std::fs::remove_file(&out);
     let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
@@ -46,35 +54,85 @@ fn rules_on(fixture: &str, wanted: &[u64], exact: bool) -> Vec<(String, u64)> {
         .into_iter()
         .flatten()
         .filter_map(|finding| Some((finding["rule"].as_str()?.to_string(), finding["line"].as_u64()?)))
-        .filter(|(_, line)| wanted.contains(line))
+        .filter(|(rule, line)| wanted.contains(line) && equality_rule(rule))
         .collect();
     found.sort();
     found
 }
 
-/// `==` against `Boolean.TRUE`, between two values that can only be cached boxes, as the fast path before `equals` or
-/// `compareTo` of the same pair, and in the branch taken when one of two locals is null is not reported. Two `Boolean`
-/// variables, ids read from objects, a large or reassigned value, a map value, a `reduce` accumulator, `new Boolean`,
+/// `==` against `Boolean.TRUE` of `Boolean.valueOf(..)` or of a local that starts as an autoboxed `boolean`, between
+/// two values that can only be cached boxes, as the fast path before `equals` or `compareTo` of the same pair, and in
+/// the branch taken when one of two locals is null is not reported. A `Boolean` parameter, field, deserialized value or
+/// `new Boolean` local against `Boolean.TRUE`, two `Boolean` variables, ids read from objects, a large or reassigned value, a map value, a `reduce` accumulator, `new Boolean`,
 /// a fast path before another pair, a local reassigned in the null branch, fields, a non-null pair, the branch of
 /// `a != null || b != null`, an ordering such as `a.compareTo(b) < 0 || a == b` and `a == b && a.equals(b)` still are.
 #[test]
 fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
-    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93]);
+    assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [11, 12, 13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93, 102, 107]);
 }
 
-/// The `Boolean.TRUE` and cached-box lines come back under no other rule: the SpotBugs port skips them too in its
-/// default hardened mode and reports them only with `--spotbugs-exact`. A comparison of two large boxes is reported
-/// by the same rules in both modes.
+/// The checks the engine hands back to Error Prone for a fixture folder, every Error Prone check running.
+fn handed_back(fixture: &str) -> Vec<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-fp").join(fixture);
+    let out = std::env::temp_dir().join(format!("nitpicker-ep-value-fp-{}-{fixture}-handed.json", std::process::id()));
+    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&root).args(["--rules", "_ErrorProne", "--out"]).arg(&out).status();
+    let text = if ran.is_ok_and(|status| status.success()) { std::fs::read_to_string(&out).unwrap_or_default() } else { String::new() };
+    let _ = std::fs::remove_file(&out);
+    let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
+    let mut rules: Vec<String> = report["handBacks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|hand_back| hand_back["rules"].as_array().cloned().unwrap_or_default())
+        .filter_map(|rule| rule.as_str().map(String::from))
+        .collect();
+    rules.sort();
+    rules
+}
+
+/// A local declared in a case group of an old-style `switch` and reassigned in a later group is not taken as a cached
+/// box: its comparison goes on to be reported (the engine cannot place nulls inside a switch, so it hands the file to
+/// Error Prone, which reports it). The same local never reassigned is skipped, and nothing is handed back.
+#[test]
+fn boxed_local_reassigned_in_a_later_case_group_stays_reported() {
+    assert_eq!(handed_back("boxed-switch"), ["BoxedPrimitiveEquality", "ReferenceEquality"]);
+    assert_eq!(handed_back("boxed-switch-kept"), Vec::<String>::new());
+    assert_eq!(lines("BoxedPrimitiveEquality", "boxed-switch-kept", &[]), Vec::<u64>::new());
+}
+
+/// Whether a rule reports `==` between objects: the Error Prone, PMD and SpotBugs rules the boxed fixtures pin.
+fn equality_rule(rule: &str) -> bool {
+    rule.ends_with("Equality") || rule == "CompareObjectsWithEquals" || rule.starts_with("RC_REF_COMPARISON") || rule.starts_with("ES_COMPARING")
+}
+
+/// The rows `rules_on` should find: each line paired with each rule.
+fn rows(lines: &[u64], rules: &[&str]) -> Vec<(String, u64)> {
+    let mut rows: Vec<(String, u64)> = lines.iter().flat_map(|line| rules.iter().map(move |rule| (rule.to_string(), *line))).collect();
+    rows.sort();
+    rows
+}
+
+/// The skipped box lines come back under no other Error Prone or SpotBugs rule: the SpotBugs port makes the same
+/// decision in its default hardened mode and answers as SpotBugs only with `--spotbugs-exact`. PMD's
+/// CompareObjectsWithEquals still reports the cached boxes, the fast path and the null branch (a known remainder); it
+/// skips `Boolean.TRUE` by its all-caps name. A `Boolean` read back from a stream or made with `new Boolean` is reported
+/// by all three rules in both modes.
 #[test]
 fn value_safe_boxes_are_skipped_by_every_rule() {
-    let row = |rule: &str, line: u64| (rule.to_string(), line);
-    let safe = [11, 12, 20, 36];
-    assert_eq!(rules_on("boxed", &safe, false), []);
-    let exact = [row("RC_REF_COMPARISON", 20), row("RC_REF_COMPARISON", 36), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 11), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 12)];
-    assert_eq!(rules_on("boxed", &safe, true), exact);
-    let large = [row("BoxedPrimitiveEquality", 33), row("RC_REF_COMPARISON", 33), row("ReferenceEquality", 33)];
-    assert_eq!(rules_on("boxed", &[33], false), large);
-    assert_eq!(rules_on("boxed", &[33], true), large);
+    let pmd = "CompareObjectsWithEquals";
+    let skipped = [20, 36, 39, 40, 45, 91, 92, 95, 98];
+    assert_eq!(rules_on("boxed", &skipped, false), rows(&[20, 36, 39, 40, 45, 91, 92], &[pmd]));
+    let mut exact = rows(&[20, 36, 39, 40, 45, 91, 92], &[pmd]);
+    exact.extend(rows(&[20, 36, 40, 92], &["RC_REF_COMPARISON"]));
+    exact.extend(rows(&[95, 98], &["RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN"]));
+    exact.sort();
+    assert_eq!(rules_on("boxed", &skipped, true), exact);
+    let made = rows(&[102, 107], &["BoxedPrimitiveEquality", "RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", "ReferenceEquality"]);
+    assert_eq!(rules_on("boxed", &[102, 107], false), made);
+    assert_eq!(rules_on("boxed", &[102, 107], true), made);
+    let identity = [14, 18, 23, 24, 29, 43];
+    assert_eq!(rules_on("identity", &identity, false), rows(&identity, &[pmd]));
+    assert_eq!(rules_on("identity", &identity, true), rows(&identity, &[pmd]));
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same

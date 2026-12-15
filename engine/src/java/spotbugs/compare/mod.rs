@@ -136,16 +136,16 @@ pub fn ref_comparisons(context: &Context) {
 
 const NO_CHECKS: &[String] = &[];
 
-/// Hardened mode departs from SpotBugs (#4076): a `Boolean` or boxed comparison that Error Prone's checks leave alone
-/// as value-safe (`flag == Boolean.TRUE`, two values that can only be cached boxes) is not reported either, so the
-/// finding does not come back under SpotBugs' name. `--spotbugs-exact` keeps SpotBugs' answer.
+/// Hardened mode departs from SpotBugs (#4076, #4082): a `Boolean` or boxed comparison that Error Prone's checks leave
+/// alone (`equality_skipped`: value-safe boxes, the fast path before a value test, the null branch) is not reported
+/// either, so the finding does not come back under SpotBugs' name. `--spotbugs-exact` keeps SpotBugs' answer.
 fn value_safe(context: &Context, found: &mut Vec<(Node, Vec<Note>, values::Hit)>) {
     let boxes = |hit: &values::Hit| matches!(hit, values::Hit::Boolean | values::Hit::Boxed(_));
     if !crate::java::spotbugs::hardened() || !found.iter().any(|(_, _, hit)| boxes(hit)) {
         return;
     }
     let checks = crate::java::errorprone::Context::of(context.resolver, context.project, context.file, Some(NO_CHECKS));
-    found.retain(|(node, _, hit)| !(boxes(hit) && crate::java::errorprone::value_safe_boxes(&checks, *node)));
+    found.retain(|(node, _, hit)| !(boxes(hit) && crate::java::errorprone::equality_skipped(&checks, *node)));
 }
 
 /// Initializers run in each constructor before its body: they come first there.

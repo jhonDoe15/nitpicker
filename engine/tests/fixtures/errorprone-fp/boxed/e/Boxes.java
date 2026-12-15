@@ -91,4 +91,19 @@ class Boxes {
   boolean changed(Long a, Long b) { return a != b && !a.equals(b); }
   boolean sameOrdered(Long a, Long b) { return Long.compare(a, b) == 0 || a == b; }
   boolean joint(Long a, Long b) { return a == b && a.equals(b); }
+
+  boolean parsed(String text) { return Boolean.valueOf(text) == Boolean.TRUE; }
+  boolean stored(boolean on) {
+    Boolean kept = on;
+    return kept == Boolean.FALSE;
+  }
+  boolean deserialized(java.io.ObjectInputStream in) throws Exception {
+    Boolean read = (Boolean) in.readObject();
+    return read == Boolean.TRUE;
+  }
+  @SuppressWarnings("removal")
+  boolean made(String text) {
+    Boolean fresh = new Boolean(text);
+    return fresh == Boolean.TRUE;
+  }
 }

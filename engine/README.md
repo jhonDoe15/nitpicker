@@ -1281,11 +1281,12 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
-- `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076): `==` or `!=` against `Boolean.TRUE` or
-  `Boolean.FALSE` (the other side not made with `new`), or between two values that can only be cached boxes, is not
-  reported, through the predicate Error Prone's `BoxedPrimitiveEquality` and `ReferenceEquality` share
-  (`value_safe_boxes`): such a comparison can only compare values. `tests/errorprone_value_false_positives.rs` holds
-  the fixture, with a comparison of two large boxes as the still-reported twin.
+- `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076, #4082): a comparison Error Prone's
+  `BoxedPrimitiveEquality` and `ReferenceEquality` leave alone is not reported either, through the decision they
+  share (`equality_skipped`): `Boolean.TRUE` or `Boolean.FALSE` against a value that can only be one of them, two
+  values that can only be cached boxes, `==` OR'ed with a value test of the same pair, and the branch where one of
+  two locals is null. `tests/errorprone_value_false_positives.rs` holds the fixture; a deserialized `Boolean`, a
+  `new Boolean` local and two large boxes are the still-reported twins.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,

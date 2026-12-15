@@ -884,15 +884,20 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   `a == null || b == null` for two locals that branch does not reassign. `this` against a parameter, field or call,
   an ordering next to `==` (`a.compareTo(b) < 0 || a == b`), the branch of `a != null || b != null`, strings and
   other types that declare `equals` compared alone, and fields in the null branch, stay reported.
-- `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported (autoboxing and
-  `Boolean.valueOf` hand back those two instances), nor `==` between two values that can only be cached boxes: a
-  constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one, or the parameter
-  of the one lambda of `filter`, `anyMatch`, `allMatch`, `noneMatch`, `forEach`, `peek`, `takeWhile` or `dropWhile`
-  called on `Stream.of`, `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch
-  of `ReferenceEquality` above are not reported either. Two `Boolean` variables, `new Boolean(...)`, boxed ids read
-  from objects, constants outside the cache, `reduce` accumulators, an ordering next to `==`, the branch of
-  `a != null || b != null` and fields in the null branch stay reported. The SpotBugs port still reports
-  the two boxes (`RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`), as SpotBugs does.
+- `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported when the other
+  side can only be one of those two instances: one of them written out, `Boolean.valueOf(...)`, an autoboxed
+  `boolean`, or a local never reassigned that starts as one of those. Nor is `==` between two values that can only be
+  cached boxes: a constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one
+  (in an old-style `switch`, never assigned in any case group), or the parameter of the one lambda of `filter`,
+  `anyMatch`, `allMatch`, `noneMatch`, `forEach`, `peek`, `takeWhile` or `dropWhile` called on `Stream.of`,
+  `List.of`, `Set.of` or `Arrays.asList` of such values. The fast path and the null branch of `ReferenceEquality`
+  above are not reported either. A `Boolean` parameter, field, call result, cast or deserialized value against
+  `Boolean.TRUE`, `new Boolean(...)` directly or through a local, two `Boolean` variables, boxed ids read from
+  objects, constants outside the cache, `reduce` accumulators, an ordering next to `==`, the branch of
+  `a != null || b != null` and fields in the null branch stay reported. The same decision (`equality_skipped`)
+  holds for `ReferenceEquality` and, in the engine's default hardened mode, for SpotBugs `RC_REF_COMPARISON` and
+  `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN`; `--spotbugs-exact` reports them as SpotBugs does. PMD
+  `CompareObjectsWithEquals` has no such skip and still reports the cached boxes, the fast path and the null branch.
 
 ## Checks spared in annotated classes
 

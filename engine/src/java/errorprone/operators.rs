@@ -221,7 +221,7 @@ pub fn reference_equality(context: &Context, node: Node) {
             }
         }
     }
-    if excludes_self(context, node) || super::equality::value_safe_boxes(context, node) || super::identity::deliberate_identity(context, node) {
+    if excludes_self(context, node) || super::equality::equality_skipped(context, node) {
         return;
     }
     let Some(fixes) = super::equality::equality_fixes(context, node) else {

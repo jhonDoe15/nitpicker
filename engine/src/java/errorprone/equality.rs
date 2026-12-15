@@ -90,9 +90,9 @@ pub fn equality_fixes(context: &Context, tree: Node) -> Option<Vec<Fix>> {
 const ELEMENT_STEPS: [&str; 8] = ["filter", "anyMatch", "allMatch", "noneMatch", "forEach", "peek", "takeWhile", "dropWhile"];
 const CACHED_BOXES: [&str; 5] = ["java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte", "java.lang.Character"];
 
-/// `Boolean.TRUE` or `Boolean.FALSE`: autoboxing, `Boolean.valueOf` and the usual binders hand back these two
-/// instances, so `==` against one of them is a null-safe value test. Only `new Boolean(...)` makes another instance,
-/// and that side is checked by the caller.
+/// `Boolean.TRUE` or `Boolean.FALSE`, written as such. `==` against one of them tests the value only when the other
+/// side is one of these two instances too (see `canonical_boolean`): `new Boolean(...)` and deserialization make
+/// others.
 fn boolean_constant(context: &Context, operand: Node) -> bool {
     let operand = unwrap(operand);
     let named = |written: Node| matches!(context.text(written), "TRUE" | "FALSE");
@@ -104,6 +104,51 @@ fn boolean_constant(context: &Context, operand: Node) -> bool {
         "identifier" => named(operand) && matches!(context.resolver.binding(operand, context.text(operand)), Some(Binding::Field(_, info, _)) if info.name == "java.lang.Boolean"),
         _ => false,
     }
+}
+
+/// Whether a `Boolean` can only be `Boolean.TRUE` or `Boolean.FALSE`: one of them written out, `Boolean.valueOf(...)`,
+/// a `boolean` being autoboxed, or a local never reassigned that starts as one of those. A parameter, a field, a call
+/// returning `Boolean` or a cast may hold any instance.
+fn canonical_boolean(context: &Context, operand: Node, depth: usize) -> bool {
+    let operand = unwrap(operand);
+    if depth > 8 {
+        return false;
+    }
+    if boolean_constant(context, operand) || matches!(context.resolver.type_of(operand), Some(Type::Primitive("boolean"))) {
+        return true;
+    }
+    match operand.kind() {
+        "method_invocation" => {
+            let declared = context.resolver.resolve_call(operand).is_some_and(|call| call.method.is_static && call.declaring == "java.lang.Boolean");
+            declared && super::parts::name_text(context, operand) == "valueOf"
+        }
+        "identifier" => match crate::java::javac::locals::declaration(context.resolver, context.scopes(), operand, context.text(operand)) {
+            Some(Found::Local(declared)) => fixed_value(context, declared, operand).is_some_and(|value| canonical_boolean(context, value, depth + 1)),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The initial value of a local declared with one that nothing in its scope reassigns. A local declared in a case
+/// group of an old-style `switch` stays in scope in the later groups, so the whole switch block is its scope.
+fn fixed_value<'t>(context: &Context<'t>, declared: Node<'t>, usage: Node<'t>) -> Option<Node<'t>> {
+    let scope = parent(declared).filter(|_| declared.kind() == "variable_declarator").and_then(parent)?;
+    if scope.kind() == "switch_block_statement_group" {
+        // Later groups see the local too, and a name there may not resolve to it: any write to the name counts.
+        let name = declared.child_by_field_name("name").map(|name| context.text(name))?;
+        let mut written = false;
+        crate::engine::source::walk(parent(scope)?, |part| {
+            let target = match part.kind() {
+                "assignment_expression" => part.child_by_field_name("left"),
+                "update_expression" => part.named_child(0),
+                _ => None,
+            };
+            written |= target.is_some_and(|target| target.kind() == "identifier" && context.text(target) == name);
+        });
+        return (!written).then(|| declared.child_by_field_name("value")).flatten();
+    }
+    (!reassigned(context, scope, usage)).then(|| declared.child_by_field_name("value")).flatten()
 }
 
 /// Whether a constant fits the box cache of `Integer.valueOf` and its siblings (-128 to 127).
@@ -157,8 +202,7 @@ fn cached_box(context: &Context, operand: Node, depth: usize) -> bool {
 
 fn cached_local(context: &Context, declared: Node, usage: Node, depth: usize) -> bool {
     if declared.kind() == "variable_declarator" {
-        let scope = parent(declared).and_then(parent);
-        return scope.is_some_and(|scope| !reassigned(context, scope, usage)) && declared.child_by_field_name("value").is_some_and(|value| cached_box(context, value, depth + 1));
+        return fixed_value(context, declared, usage).is_some_and(|value| cached_box(context, value, depth + 1));
     }
     let Some((lambda, step)) = element_step(context, declared) else { return false };
     let source = step.child_by_field_name("object").map(unwrap);
@@ -180,16 +224,21 @@ pub fn element_step<'t>(context: &Context<'t>, declared: Node<'t>) -> Option<(No
     step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call))).map(|call| (lambda, call))
 }
 
-/// Whether `==` on two boxes can only compare values: one side is `Boolean.TRUE` or `Boolean.FALSE` and the other is
-/// not made with `new`, or both can only be cached boxes. BoxedPrimitiveEquality and ReferenceEquality both skip it.
+/// Whether `==` on two boxes can only compare values: one side is `Boolean.TRUE` or `Boolean.FALSE` and the other can
+/// only be one of those two instances, or both can only be cached boxes.
 pub fn value_safe_boxes(context: &Context, node: Node) -> bool {
     let (Some(left), Some(right)) = (node.child_by_field_name("left"), node.child_by_field_name("right")) else { return false };
     if !boxed(context, left) || !boxed(context, right) {
         return false;
     }
-    let created = |side: Node| unwrap(side).kind() == "object_creation_expression";
-    let canonical = (boolean_constant(context, left) && !created(right)) || (boolean_constant(context, right) && !created(left));
+    let canonical = (boolean_constant(context, left) && canonical_boolean(context, right, 0)) || (boolean_constant(context, right) && canonical_boolean(context, left, 0));
     canonical || (cached_box(context, left, 0) && cached_box(context, right, 0))
+}
+
+/// The one decision BoxedPrimitiveEquality, ReferenceEquality and the hardened SpotBugs port share: `==` or `!=` that
+/// can only compare values, or that is meant as identity (the fast path and the null branch of `identity.rs`).
+pub fn equality_skipped(context: &Context, node: Node) -> bool {
+    value_safe_boxes(context, node) || super::identity::deliberate_identity(context, node)
 }
 
 pub fn boxed_primitive_equality(context: &Context, node: Node) {
@@ -208,7 +257,7 @@ pub fn boxed_primitive_equality(context: &Context, node: Node) {
     if !boxed(context, left) || !boxed(context, right) {
         return;
     }
-    if value_safe_boxes(context, node) || super::identity::deliberate_identity(context, node) {
+    if equality_skipped(context, node) {
         return;
     }
     let Some(fixes) = equality_fixes(context, node) else { return context.hand_back("BoxedPrimitiveEquality", node) };

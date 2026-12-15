@@ -75,8 +75,9 @@ fn every_method_level_request_mapping_is_reported() {
 
 /// In a class that is an ORM type descriptor or a JPA attribute converter, the default zone is the contract of the
 /// legacy `java.sql` and `java.util` dates it maps, so only the first default-zone read of the class is reported; the
-/// same conversions in any other class are each reported (#4062).
+/// same conversions in any other class, and in an anonymous or local class inside a converter, are each reported
+/// (#4062).
 #[test]
 fn a_type_converter_is_reported_once_for_the_default_zone() {
-    assert_eq!(lines_of("DefaultTimeZone", "zone-converters"), [16, 30, 40, 44]);
+    assert_eq!(lines_of("DefaultTimeZone", "zone-converters"), [16, 30, 40, 44, 50, 51, 55]);
 }
