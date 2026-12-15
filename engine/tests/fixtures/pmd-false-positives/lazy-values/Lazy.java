@@ -6,155 +6,155 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class Lazy {
-  enum Mode { ON, OFF }
+  enum Gear { BRISK, SLUGGISH }
 
-  private static final String FALLBACK = "none";
-  private static final AtomicLong COUNTER = new AtomicLong();
-  private static final List<String> LISTENERS = new ArrayList<>();
+  private static final String SPARREL = "blank";
+  private static final AtomicLong TALLIES = new AtomicLong();
+  private static final List<String> EARS = new ArrayList<>();
 
-  private static String rule;
-  private static Long limit;
-  private static Mode mode;
-  private static Map<String, String> cache;
-  private static Lazy instance;
-  private static Object handle;
-  private static String token;
-  private static Long sequence;
-  private static String header;
-  private static String fallback;
-  private static Mode start;
-  private static String session;
-  private static String stamp;
-  private static Boolean started;
-  private static String label;
-  private static String name;
+  private static String motto;
+  private static Long zorbit;
+  private static Gear gear;
+  private static Map<String, String> stash;
+  private static Lazy lonestar;
+  private static Object knobble;
+  private static String tikket;
+  private static Long tally;
+  private static String salutem;
+  private static String sparrel;
+  private static Gear dialle;
+  private static String vortle;
+  private static String seal;
+  private static Boolean whirled;
+  private static String plume;
+  private static String moniker;
 
-  static String rule() {
-    if (rule == null) {
-      rule = System.getProperty("app.rule");
+  static String motto() {
+    if (motto == null) {
+      motto = System.getProperty("quokka.motto");
     }
-    return rule;
+    return motto;
   }
 
-  static Long limit() {
-    if (limit == null) {
-      limit = Long.getLong("app.limit", 10L);
+  static Long zorbit() {
+    if (zorbit == null) {
+      zorbit = Long.getLong("quokka.zorbit", 10L);
     }
-    return limit;
+    return zorbit;
   }
 
-  static Mode mode() {
-    if (mode == null) {
-      mode = Mode.valueOf(System.getProperty("app.mode", "ON"));
+  static Gear gear() {
+    if (gear == null) {
+      gear = Gear.valueOf(System.getProperty("quokka.gear", "BRISK"));
     }
-    return mode;
+    return gear;
   }
 
-  static Map<String, String> cache() {
-    if (cache == null) {
-      cache = new HashMap<>();
+  static Map<String, String> stash() {
+    if (stash == null) {
+      stash = new HashMap<>();
     }
-    return cache;
+    return stash;
   }
 
-  static Lazy instance() {
-    if (instance == null) {
-      instance = new Lazy();
+  static Lazy lonestar() {
+    if (lonestar == null) {
+      lonestar = new Lazy();
     }
-    return instance;
+    return lonestar;
   }
 
-  static Object handle() {
-    if (handle == null) {
-      handle = System.getProperty("app.handle");
+  static Object knobble() {
+    if (knobble == null) {
+      knobble = System.getProperty("quokka.knobble");
     }
-    return handle;
+    return knobble;
   }
 
-  static String both() {
-    if (rule == null) {
-      rule = "fixed";
-      cache = new HashMap<>();
+  static String pair() {
+    if (motto == null) {
+      motto = "pinned";
+      stash = new HashMap<>();
     }
-    return rule;
+    return motto;
   }
 
-  static String token() {
-    if (token == null) {
-      token = UUID.randomUUID().toString();
+  static String tikket() {
+    if (tikket == null) {
+      tikket = UUID.randomUUID().toString();
     }
-    return token;
+    return tikket;
   }
 
-  static Long sequence() {
-    if (sequence == null) {
-      sequence = COUNTER.incrementAndGet();
+  static Long tally() {
+    if (tally == null) {
+      tally = TALLIES.incrementAndGet();
     }
-    return sequence;
+    return tally;
   }
 
-  static String header() {
-    if (header == null) {
-      header = "Bearer ";
-      header += System.getenv("APP_TOKEN");
+  static String salutem() {
+    if (salutem == null) {
+      salutem = "Hi ";
+      salutem += System.getenv("QUOKKA_TIKKET");
     }
-    return header;
+    return salutem;
   }
 
-  static String fallback() {
-    if (fallback == null) {
-      fallback = FALLBACK;
+  static String sparrel() {
+    if (sparrel == null) {
+      sparrel = SPARREL;
     }
-    return fallback;
+    return sparrel;
   }
 
-  static Mode start() {
-    if (start == null) {
-      start = Mode.ON;
+  static Gear dialle() {
+    if (dialle == null) {
+      dialle = Gear.BRISK;
     }
-    return start;
+    return dialle;
   }
 
-  static String session() {
-    if (session == null) {
-      session = open();
+  static String vortle() {
+    if (vortle == null) {
+      vortle = brew();
     }
-    return session;
+    return vortle;
   }
 
-  private static String open() {
+  private static String brew() {
     return "s";
   }
 
-  static String stamp() {
-    if (stamp == null) {
-      stamp = String.valueOf(COUNTER);
+  static String seal() {
+    if (seal == null) {
+      seal = String.valueOf(TALLIES);
     }
-    return stamp;
+    return seal;
   }
 
-  static Boolean started() {
-    if (started == null) {
-      startDaemon();
-      started = true;
+  static Boolean whirled() {
+    if (whirled == null) {
+      spinUp();
+      whirled = true;
     }
-    return started;
+    return whirled;
   }
 
-  static String label() {
-    if (label == null) {
-      label = System.getProperty("app.label");
-      LISTENERS.add("registered");
+  static String plume() {
+    if (plume == null) {
+      plume = System.getProperty("quokka.plume");
+      EARS.add("eared");
     }
-    return label;
+    return plume;
   }
 
-  static String name(String FALLBACK) {
-    if (name == null) {
-      name = FALLBACK;
+  static String moniker(String SPARREL) {
+    if (moniker == null) {
+      moniker = SPARREL;
     }
-    return name;
+    return moniker;
   }
 
-  private static void startDaemon() {}
+  private static void spinUp() {}
 }

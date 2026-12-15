@@ -6,18 +6,18 @@ import { withoutStartupOnlyState } from './startup-state.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const MAIN = 'src/main/java';
-const RULES = {
+const ENTRIES = {
   write: ['spotbugs', 'ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
   atomic: ['pmd', 'AtomicGetThenSet'],
   collection: ['pmd', 'MutableStaticCollection'],
 } as const;
 
-/** A finding of one of the rules on the line of a file holding the marker text. */
-type Probe = readonly [keyof typeof RULES, string, string];
+/** A finding of one of the almanac on the line of a file holding the marker text. */
+type Probe = readonly [keyof typeof ENTRIES, string, string];
 type Files = Readonly<Record<string, string>>;
 
 function pathOf(file: string): string {
-  return file.includes('/') ? file : `${MAIN}/demo/${file}`;
+  return file.includes('/') ? file : `${MAIN}/quokka/${file}`;
 }
 
 function findingOf(files: Files, [kind, file, marker]: Probe) {
@@ -26,7 +26,7 @@ function findingOf(files: Files, [kind, file, marker]: Probe) {
   if (line === 0) {
     throw new Error(`no ${marker} in ${file}`);
   }
-  const [tool, rule] = RULES[kind];
+  const [tool, rule] = ENTRIES[kind];
   return { tool, rule, path: pathOf(file), location: { line }, marker };
 }
 
@@ -41,318 +41,319 @@ function kept(files: Files, probes: readonly Probe[], roots: readonly string[] =
   );
 }
 
-const PLUGIN = `package demo;
+const LANTERN = `package quokka;
 import java.util.List; import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean; import javax.annotation.PostConstruct;
 @org.springframework.stereotype.Component
-public class AuthPlugin {
-  static List<String> ranges;
-  static boolean enabled;
-  static final AtomicBoolean loaded = new AtomicBoolean();
-  static ExecutorService pool;
+public class Lantern {
+  static List<String> petals;
+  static boolean lit;
+  static final AtomicBoolean stocked = new AtomicBoolean();
+  static ExecutorService oven;
   @PostConstruct
-  public void warm() {
-    ranges = List.of();
-    if (!loaded.get()) {
-      loaded.set(true);
+  public void kindle() {
+    petals = List.of();
+    if (!stocked.get()) {
+      stocked.set(true);
     }
-    switch (ranges.size()) {
-      case 0 -> enabled = true;
-      case 1 -> pool.submit(() -> enabled = false);
+    switch (petals.size()) {
+      case 0 -> lit = true;
+      case 1 -> oven.submit(() -> lit = false);
       default -> {
-        pool.submit(() -> {
-          enabled = ranges.isEmpty();
+        oven.submit(() -> {
+          lit = petals.isEmpty();
         });
       }
     }
-    switch (ranges.size()) {
+    switch (petals.size()) {
       case 2:
-        pool.execute(() -> enabled = !enabled);
+        oven.execute(() -> lit = !lit);
         break;
       case 3:
-        Runnable later = () -> enabled = ranges.size() > 4;
-        Runnable other = ranges.isEmpty() ? null : () -> enabled = ranges.size() > 5;
+        Runnable aftwards = () -> lit = petals.size() > 4;
+        Runnable other = petals.isEmpty() ? null : () -> lit = petals.size() > 5;
         break;
       default:
         break;
     }
-    Runnable chosen = switch (ranges.size()) {
-      case 9 -> () -> enabled = ranges.size() > 9;
+    Runnable plucky = switch (petals.size()) {
+      case 9 -> () -> lit = petals.size() > 9;
       default -> null;
     };
-    pool.execute(() -> loaded.compareAndSet(true, false));
+    oven.execute(() -> stocked.compareAndSet(true, false));
     new Thread(new Runnable() {
       public void run() {
-        enabled = ranges.size() > 3;
+        lit = petals.size() > 3;
       }
     }).start();
-    class Local {
+    class Nook {
       void go() {
-        enabled = ranges.size() > 6;
+        lit = petals.size() > 6;
       }
     }
   }
-  public void toggle(boolean on) {
-    enabled = on;
+  public void flipflop(boolean on) {
+    lit = on;
   }
 }
 `;
 
-const DENY = `package demo;
+const BARRED = `package quokka;
 import java.util.HashSet; import java.util.List; import java.util.Set;
-public class Deny {
-  private static final Set<String> DENY = new HashSet<>();
-  private static final Set<String> ALLOW = new HashSet<>();
-  static final Set<String> SHARED = new HashSet<>();
-  private final boolean empty = DENY.isEmpty();
+public class Pantry {
+  private static final Set<String> BARRED = new HashSet<>();
+  private static final Set<String> WELCOME = new HashSet<>();
+  static final Set<String> COMMON = new HashSet<>();
+  private final boolean empty = BARRED.isEmpty();
   static {
-    DENY.addAll(List.of("a"));
-    fill();
+    BARRED.addAll(List.of("a"));
+    stockUp();
   }
-  private static void fill() {
-    ALLOW.add("b");
+  private static void stockUp() {
+    WELCOME.add("b");
   }
-  static boolean denied(String name) {
-    return DENY.contains(name) && !ALLOW.isEmpty();
+  static boolean barred(String name) {
+    return BARRED.contains(name) && !WELCOME.isEmpty();
   }
 }
 `;
 
-const HOOKS: Files = {
-  'Catalog.java': `package demo;
+const HOOKSET: Files = {
+  'Orchard.java': `package quokka;
 import jakarta.annotation.PostConstruct; import org.springframework.stereotype.Component;
 @SuppressWarnings({"unused", "rawtypes"}) @Component @Deprecated
-public class Catalog {
-  static String loaded, later;
+public class Orchard {
+  static String stocked, aftwards;
   @PostConstruct
-  private void prepare() {
-    loaded = "x";
-    load();
+  private void ripen() {
+    stocked = "x";
+    gather();
   }
-  private void load() {
-    later = "y";
+  private void gather() {
+    aftwards = "y";
   }
 }
 `,
-  'Warm.java': `package demo;
+  'Kettle.java': `package quokka;
 import play.jobs.*;
 @OnApplicationStart
-public class Warm extends Job { static int ready; public void doJob() {
-    ready = 1;
+public class Kettle extends Job { static int poised; public void doJob() {
+    poised = 1;
   }
 }
 `,
-  'Later.java': `package demo;
+  'Dawdle.java': `package quokka;
 @play.jobs.OnApplicationStart(async = true)
-public class Later extends play.jobs.Job { static int warmed; public void doJob() {
-    warmed = 1;
+public class Dawdle extends play.jobs.Job { static int steeped; public void doJob() {
+    steeped = 1;
   }
 }
 `,
-  'Traced.java': `package demo;
-public class Traced extends play.PlayPlugin {
-  static String mode; @Override public void onApplicationStart() {
-    mode = "on";
+  'Mimic.java': `package quokka;
+public class Mimic extends play.PlayPlugin {
+  static String gear; @Override public void onApplicationStart() {
+    gear = "on";
   }
 }
 `,
-  'Kept.java': `package demo;
+  'Ledger.java': `package quokka;
 @org.springframework.stereotype.Component
-public class Kept implements Comparable<Kept> { static int seen; @javax.annotation.PostConstruct
-  void ready() {
-    seen = 1;
+public class Ledger implements Comparable<Ledger> {
+  static int spotted; @javax.annotation.PostConstruct void poised() {
+    spotted = 1;
   }
-  public int compareTo(Kept other) { return 0; }
+  public int compareTo(Ledger other) { return 0; }
 }
 `,
 };
 
-const SCOPES: Files = {
-  'Req.java': `package demo;
+const BEANS: Files = {
+  'Bramble.java': `package quokka;
 import java.util.concurrent.atomic.AtomicBoolean;
 @org.springframework.stereotype.Component
 @org.springframework.context.annotation.Scope("prototype")
-public class Req {
-  static String last;
-  static final AtomicBoolean warmed = new AtomicBoolean();
+public class Bramble {
+  static String plinth;
+  static final AtomicBoolean steeped = new AtomicBoolean();
   @javax.annotation.PostConstruct
-  void prepare() {
-    last = "x";
-    if (!warmed.get()) {
-      warmed.set(true);
+  void ripen() {
+    plinth = "x";
+    if (!steeped.get()) {
+      steeped.set(true);
     }
   }
 }
 `,
-  'Ctx.java': `package demo;
+  'Fennel.java': `package quokka;
 @org.springframework.web.context.annotation.RequestScope
 @org.springframework.stereotype.Component
-public class Ctx { static int made; @jakarta.annotation.PostConstruct void make() {
-    made = 1;
+public class Fennel { static int mintle; @jakarta.annotation.PostConstruct void mintify() {
+    mintle = 1;
   }
 }
 `,
-  'Plain.java': `package demo;
-public class Plain { static int count; @jakarta.annotation.PostConstruct void setUp() {
+  'Pebble.java': `package quokka;
+public class Pebble { static int count; @jakarta.annotation.PostConstruct void tuneUp() {
     count = 2;
   }
 }
 `,
-  'Res.java': `package demo;
-@jakarta.ws.rs.Path("/r")
+  'Thicket.java': `package quokka;
+@jakarta.ws.rs.Path("/zq")
 @org.springframework.stereotype.Component
-public class Res { static int seen; @jakarta.annotation.PostConstruct void open() {
-    seen = 3;
+public class Thicket { static int spotted; @jakarta.annotation.PostConstruct void open() {
+    spotted = 3;
   }
 }
 `,
-  'Idle.java': `package demo;
+  'Drowse.java': `package quokka;
 @org.springframework.context.annotation.Lazy
 @org.springframework.stereotype.Component
-public class Idle { static int woke; @jakarta.annotation.PostConstruct void wake() {
-    woke = 8;
+public class Drowse { static int stirred; @jakarta.annotation.PostConstruct void stir() {
+    stirred = 8;
   }
 }
 `,
-  'Good.java': `package demo;
+  'Sunny.java': `package quokka;
 @org.springframework.stereotype.Service
-public class Good { static int ok; @jakarta.annotation.PostConstruct void ready() {
+public class Sunny { static int ok; @jakarta.annotation.PostConstruct void poised() {
     ok = 4;
   }
 }
 `,
-  'Single.java': `package demo;
+  'Monolith.java': `package quokka;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 @org.springframework.stereotype.Service
 @org.springframework.context.annotation.Scope(ConfigurableBeanFactory.SCOPE_SINGLETON)
-public class Single implements org.springframework.beans.factory.InitializingBean {
+public class Monolith implements org.springframework.beans.factory.InitializingBean {
   static int set; public void afterPropertiesSet() {
     set = 5;
   }
 }
 `,
-  'Loose.java': `import org.springframework.beans.factory.InitializingBean;
-public class Loose implements InitializingBean {
+  'Driftwood.java': `import org.springframework.beans.factory.InitializingBean;
+public class Driftwood implements InitializingBean {
   static int set; @Override public void afterPropertiesSet() {
     set = 6;
   }
 }
 `,
-  'App.java': `package demo;
+  'Hearth.java': `package quokka;
 @jakarta.enterprise.context.ApplicationScoped
-public class App { static int up; @jakarta.annotation.PostConstruct void up() {
+public class Hearth { static int up; @jakarta.annotation.PostConstruct void up() {
     up = 7;
   }
 }
 `,
 };
 
-const CALLED: Files = {
-  'Rules.java': `package demo;
+const REACHED: Files = {
+  'Almanac.java': `package quokka;
 import java.util.HashMap; import java.util.Map;
 @org.springframework.stereotype.Service
-public class Rules {
-  private static final Map<String, String> RULES = new HashMap<>();
+public class Almanac {
+  private static final Map<String, String> ENTRIES = new HashMap<>();
   @jakarta.annotation.PostConstruct
-  public void reload() {
-    RULES.clear();
+  public void rewhirl() {
+    ENTRIES.clear();
   }
 }
 `,
-  'Admin.java': 'public class Admin { Rules rules; public void handle() { rules.reload(); } }\n',
-  'Rates.java': `package demo;
+  'Steward.java':
+    'public class Steward { Almanac almanac; public void tend() { almanac.rewhirl(); } }\n',
+  'Tariff.java': `package quokka;
 import java.util.HashMap; import java.util.Map;
 import org.springframework.scheduling.annotation.Scheduled;
 @org.springframework.stereotype.Component
-public class Rates {
-  private static final Map<String, Double> RATES = new HashMap<>();
-  static long refreshedAt;
+public class Tariff {
+  private static final Map<String, Double> FARES = new HashMap<>();
+  static long polledAt;
   @jakarta.annotation.PostConstruct
-  void prime() { refresh(); }
+  void coax() { poll(); }
   @Scheduled(fixedDelay = 60000)
-  private void refresh() {
-    RATES.put("usd", 1.0);
-    refreshedAt = System.currentTimeMillis();
+  private void poll() {
+    FARES.put("zork", 1.0);
+    polledAt = System.currentTimeMillis();
   }
 }
 `,
-  'Feed.java': `package demo;
+  'Brook.java': `package quokka;
 import java.util.ArrayList; import java.util.List;
 @org.springframework.stereotype.Component
-public class Feed implements jakarta.jms.MessageListener {
-  private static final List<String> LAST = new ArrayList<>();
-  static Object latest;
+public class Brook implements jakarta.jms.MessageListener {
+  private static final List<String> TAIL = new ArrayList<>();
+  static Object freshling;
   @jakarta.annotation.PostConstruct
-  void start() { onMessage(null); new Task().run(); }
+  void start() { onMessage(null); new Chore().run(); }
   public void onMessage(jakarta.jms.Message message) {
-    LAST.add("m");
-    latest = message;
+    TAIL.add("m");
+    freshling = message;
   }
 }
 `,
-  'Task.java': `package demo;
-class Task implements Runnable { static boolean ran; public void run() {
-    ran = true;
+  'Chore.java': `package quokka;
+class Chore implements Runnable { static boolean jogged; public void run() {
+    jogged = true;
   }
 }
 `,
-  'Settings.java': `package demo;
-public class Settings { public static final Settings DEFAULT = new Settings(); static int created;
-  public Settings() {
-    created++;
+  'Dials.java': `package quokka;
+public class Dials { public static final Dials DEFAULT = new Dials(); static int hatched;
+  public Dials() {
+    hatched++;
   }
 }
 `,
 };
 
-const ZONES = `package demo;
+const QUILT = `package quokka;
 import java.util.*;
-public class Zones {
-  private static final Map<String, Integer> HITS = new HashMap<>();
-  private static final List<String> SLOTS = new ArrayList<>();
-  private static final Map<String, Integer> KEYS = new HashMap<>();
-  private static final List<String> ALIASED = new ArrayList<>();
-  private static final List<String> EXPOSED = new ArrayList<>();
-  private static final List<String> COPIED = new ArrayList<>();
-  private static final List<String> READ = new ArrayList<>();
+public class Quilt {
+  private static final Map<String, Integer> TAPS = new HashMap<>();
+  private static final List<String> BINS = new ArrayList<>();
+  private static final Map<String, Integer> PEGS = new HashMap<>();
+  private static final List<String> NICKED = new ArrayList<>();
+  private static final List<String> BARED = new ArrayList<>();
+  private static final List<String> MIMEO = new ArrayList<>();
+  private static final List<String> LOOKED = new ArrayList<>();
   static {
-    HITS.put("a", 0); SLOTS.add("x"); KEYS.put("k", 1); ALIASED.add("y");
-    EXPOSED.add("z"); COPIED.add("w"); READ.add("r");
+    TAPS.put("a", 0); BINS.add("x"); PEGS.put("k", 1); NICKED.add("y");
+    BARED.add("z"); MIMEO.add("w"); LOOKED.add("r");
   }
-  public static void hit(String k) { HITS.computeIfPresent(k, (key, v) -> v + 1); }
-  public static void take(int i, String w) { SLOTS.set(i, w); }
-  public static void drop(String k) { KEYS.keySet().remove(k); }
-  public static void alias(String v) { Collections.addAll(ALIASED, v); }
-  public static List<String> exposed() { return EXPOSED; }
-  public static void copy() { List<String> other = COPIED; other.clear(); }
-  public static boolean has(String r) { return READ.contains(r) && READ.size() > 1; }
+  public static void tap(String k) { TAPS.computeIfPresent(k, (key, v) -> v + 1); }
+  public static void grab(int i, String w) { BINS.set(i, w); }
+  public static void shed(String k) { PEGS.keySet().remove(k); }
+  public static void nick(String v) { Collections.addAll(NICKED, v); }
+  public static List<String> bared() { return BARED; }
+  public static void copy() { List<String> other = MIMEO; other.clear(); }
+  public static boolean has(String r) { return LOOKED.contains(r) && LOOKED.size() > 1; }
 }
 `;
 
-const OUTER = `package demo;
+const SHELLFIX = `package quokka;
 import java.util.ArrayList; import java.util.List;
-public class Outer {
-  private static final List<String> OWN = new ArrayList<>();
-  static class Holder {
-    private static final List<String> NAMES = new ArrayList<>();
-    static { NAMES.add("seed"); }
+public class Shell {
+  private static final List<String> MYNE = new ArrayList<>();
+  static class Pouch {
+    private static final List<String> GLYPHS = new ArrayList<>();
+    static { GLYPHS.add("pipkin"); }
   }
-  static class Seeded {
-    private static final List<String> SEEDS = new ArrayList<>();
-    static { SEEDS.add("seed"); }
+  static class Sprout {
+    private static final List<String> PIPS = new ArrayList<>();
+    static { PIPS.add("pipkin"); }
   }
-  static class First { static { register("a"); } }
-  static class Second { static { register("b"); } }
-  static { Seeded.SEEDS.add("outer"); }
-  private static void register(String name) { OWN.add(name); }
-  public void handle(String s) { Holder.NAMES.add(s); }
+  static class Tulip { static { enlist("a"); } }
+  static class Daisy { static { enlist("b"); } }
+  static { Sprout.PIPS.add("rind"); }
+  private static void enlist(String name) { MYNE.add(name); }
+  public void tend(String s) { Pouch.GLYPHS.add(s); }
 }
 `;
 
-const GATE = `package demo;
+const WICKET = `package quokka;
 @org.springframework.stereotype.Service
-public class Gate {
-  static boolean open; @javax.annotation.PostConstruct public void prepare() {
+public class Wicket {
+  static boolean open; @javax.annotation.PostConstruct public void ripen() {
     open = true;
   }
 }
@@ -369,76 +370,77 @@ function markers(probes: readonly Probe[]): string[] {
 
 describe('writes in start hooks', () => {
   it('drops writes a hook makes itself and keeps those deferred to other threads', () => {
-    const at = (kind: Probe[0], marker: string): Probe => [kind, 'AuthPlugin.java', marker];
+    const at = (kind: Probe[0], marker: string): Probe => [kind, 'Lantern.java', marker];
     const once = [
-      at('write', 'ranges = List.of()'),
-      at('atomic', 'loaded.set(true)'),
-      at('write', 'case 0 -> enabled = true'),
+      at('write', 'petals = List.of()'),
+      at('atomic', 'stocked.set(true)'),
+      at('write', 'case 0 -> lit = true'),
     ];
     const deferred = [
-      at('write', 'pool.submit(() -> enabled = false)'),
-      at('write', 'enabled = ranges.isEmpty()'),
-      at('write', 'pool.execute(() -> enabled = !enabled)'),
-      ...[4, 5, 9, 3, 6].map((size) => at('write', `enabled = ranges.size() > ${String(size)}`)),
-      at('atomic', 'loaded.compareAndSet'),
-      at('write', 'enabled = on'),
+      at('write', 'oven.submit(() -> lit = false)'),
+      at('write', 'lit = petals.isEmpty()'),
+      at('write', 'oven.execute(() -> lit = !lit)'),
+      ...[4, 5, 9, 3, 6].map((size) => at('write', `lit = petals.size() > ${String(size)}`)),
+      at('atomic', 'stocked.compareAndSet'),
+      at('write', 'lit = on'),
     ];
 
-    expect(check({ 'AuthPlugin.java': PLUGIN }, once, deferred)).toEqual(markers(deferred));
+    expect(check({ 'Lantern.java': LANTERN }, once, deferred)).toEqual(markers(deferred));
   });
 
   it('recognises a @PostConstruct bean method and a synchronous start job, nothing else', () => {
     const once: Probe[] = [
-      ['write', 'Catalog.java', 'loaded = "x"'],
-      ['write', 'Warm.java', 'ready = 1'],
+      ['write', 'Orchard.java', 'stocked = "x"'],
+      ['write', 'Kettle.java', 'poised = 1'],
     ];
-    const later: Probe[] = [
-      ['write', 'Catalog.java', 'later = "y"'],
-      ['write', 'Later.java', 'warmed = 1'],
-      ['write', 'Traced.java', 'mode = "on"'],
-      ['write', 'Kept.java', 'seen = 1'],
+    const aftwards: Probe[] = [
+      ['write', 'Orchard.java', 'aftwards = "y"'],
+      ['write', 'Dawdle.java', 'steeped = 1'],
+      ['write', 'Mimic.java', 'gear = "on"'],
+      ['write', 'Ledger.java', 'spotted = 1'],
     ];
 
-    expect(check(HOOKS, once, later)).toEqual(markers(later));
+    expect(check(HOOKSET, once, aftwards)).toEqual(markers(aftwards));
   });
 
   it('counts a hook only on a bean whose every annotation is a Spring stereotype', () => {
-    const singletons: Probe[] = [['write', 'Good.java', 'ok = 4']];
+    const singletons: Probe[] = [['write', 'Sunny.java', 'ok = 4']];
     const others: Probe[] = [
-      ['write', 'Single.java', 'set = 5'],
-      ['write', 'App.java', 'up = 7'],
-      ['write', 'Req.java', 'last = "x"'],
-      ['atomic', 'Req.java', 'warmed.set(true)'],
-      ['write', 'Ctx.java', 'made = 1'],
-      ['write', 'Plain.java', 'count = 2'],
-      ['write', 'Res.java', 'seen = 3'],
-      ['write', 'Loose.java', 'set = 6'],
-      ['write', 'Idle.java', 'woke = 8'],
+      ['write', 'Monolith.java', 'set = 5'],
+      ['write', 'Hearth.java', 'up = 7'],
+      ['write', 'Bramble.java', 'plinth = "x"'],
+      ['atomic', 'Bramble.java', 'steeped.set(true)'],
+      ['write', 'Fennel.java', 'mintle = 1'],
+      ['write', 'Pebble.java', 'count = 2'],
+      ['write', 'Thicket.java', 'spotted = 3'],
+      ['write', 'Driftwood.java', 'set = 6'],
+      ['write', 'Drowse.java', 'stirred = 8'],
     ];
 
-    expect(check(SCOPES, singletons, others)).toEqual(markers(others));
+    expect(check(BEANS, singletons, others)).toEqual(markers(others));
   });
 
   it('keeps hooks other code calls and methods a framework may call at runtime', () => {
     const open: Probe[] = [
-      ['write', 'Rules.java', 'RULES.clear()'],
-      ['collection', 'Rules.java', 'Map<String, String> RULES'],
-      ['write', 'Rates.java', 'refreshedAt = System'],
-      ['collection', 'Rates.java', 'Map<String, Double> RATES'],
-      ['write', 'Feed.java', 'latest = message'],
-      ['collection', 'Feed.java', 'List<String> LAST'],
-      ['write', 'Task.java', 'ran = true'],
-      ['write', 'Settings.java', 'created++'],
+      ['write', 'Almanac.java', 'ENTRIES.clear()'],
+      ['collection', 'Almanac.java', 'Map<String, String> ENTRIES'],
+      ['write', 'Tariff.java', 'polledAt = System'],
+      ['collection', 'Tariff.java', 'Map<String, Double> FARES'],
+      ['write', 'Brook.java', 'freshling = message'],
+      ['collection', 'Brook.java', 'List<String> TAIL'],
+      ['write', 'Chore.java', 'jogged = true'],
+      ['write', 'Dials.java', 'hatched++'],
     ];
 
-    expect(check(CALLED, [], open)).toEqual(markers(open));
+    expect(check(REACHED, [], open)).toEqual(markers(open));
   });
 
   it('counts callers in every module it is given', () => {
-    const gate = 'core/src/main/java/demo/Gate.java';
-    const caller = 'package demo;\nclass Ctl { Gate gate; void h() { gate.prepare(); } }\n';
-    const files = { [gate]: GATE, 'web/src/main/java/demo/Ctl.java': caller };
-    const probe: Probe = ['write', gate, 'open = true'];
+    const wicket = 'core/src/main/java/quokka/Wicket.java';
+    const caller =
+      'package quokka;\nclass Porter { Wicket wicket; void h() { wicket.ripen(); } }\n';
+    const files = { [wicket]: WICKET, 'web/src/main/java/quokka/Porter.java': caller };
+    const probe: Probe = ['write', wicket, 'open = true'];
 
     expect(kept(files, [probe], ['core/src/main/java'])).toEqual([]);
     expect(kept(files, [probe], ['core/src/main/java', 'web/src/main/java'])).toEqual([
@@ -449,45 +451,41 @@ describe('writes in start hooks', () => {
 
 describe('static collections filled at startup', () => {
   it('drops a collection only its own class initialisation fills', () => {
-    const filled: Probe[] = [['collection', 'Deny.java', 'Set<String> DENY']];
+    const filled: Probe[] = [['collection', 'Pantry.java', 'Set<String> BARRED']];
     const others: Probe[] = [
-      ['collection', 'Deny.java', 'Set<String> ALLOW'],
-      ['collection', 'Deny.java', 'Set<String> SHARED'],
-      ['collection', 'Deny.java', 'public class Deny'],
+      ['collection', 'Pantry.java', 'Set<String> WELCOME'],
+      ['collection', 'Pantry.java', 'Set<String> COMMON'],
+      ['collection', 'Pantry.java', 'public class Pantry'],
     ];
 
-    expect(check({ 'Deny.java': DENY }, filled, others)).toEqual(markers(others));
+    expect(check({ 'Pantry.java': BARRED }, filled, others)).toEqual(markers(others));
   });
 
   it('keeps a collection any use outside startup code may change', () => {
-    const field = (name: string): Probe => ['collection', 'Zones.java', `> ${name} =`];
-    const changed = ['HITS', 'SLOTS', 'KEYS', 'ALIASED', 'EXPOSED', 'COPIED'].map(field);
+    const field = (name: string): Probe => ['collection', 'Quilt.java', `> ${name} =`];
+    const changed = ['TAPS', 'BINS', 'PEGS', 'NICKED', 'BARED', 'MIMEO'].map(field);
 
-    expect(check({ 'Zones.java': ZONES }, [field('READ')], changed)).toEqual(markers(changed));
+    expect(check({ 'Quilt.java': QUILT }, [field('LOOKED')], changed)).toEqual(markers(changed));
   });
 
   it('counts class initialisation only for the initialised class', () => {
-    const field = (name: string): Probe => ['collection', 'Outer.java', `> ${name} =`];
-    const shared = ['NAMES', 'SEEDS', 'OWN'].map(field);
+    const field = (name: string): Probe => ['collection', 'Shell.java', `> ${name} =`];
+    const shared = ['GLYPHS', 'PIPS', 'MYNE'].map(field);
 
-    expect(check({ 'Outer.java': OUTER }, [], shared)).toEqual(markers(shared));
+    expect(check({ 'Shell.java': SHELLFIX }, [], shared)).toEqual(markers(shared));
   });
 });
 
 describe('findings the filter cannot place', () => {
-  it('keeps them and leaves other rules alone', () => {
-    const write = findingOf({ 'AuthPlugin.java': PLUGIN }, [
-      'write',
-      'AuthPlugin.java',
-      'ranges =',
-    ]);
+  it('keeps them and leaves other almanac alone', () => {
+    const write = findingOf({ 'Lantern.java': LANTERN }, ['write', 'Lantern.java', 'petals =']);
     const root = temporaryRoot('startup-state-');
-    writeFiles(root, { [write.path]: PLUGIN });
+    writeFiles(root, { [write.path]: LANTERN });
     const roots = lazyStartupFacts({ projectRoot: root, sourceRoots: [MAIN] });
     const other = { ...write, rule: 'Other' };
     const unplaced = [
       { ...write, location: undefined },
-      { ...write, path: `${MAIN}/demo/Missing.java` },
+      { ...write, path: `${MAIN}/quokka/Missing.java` },
       { ...write, location: { line: 999 } },
     ];
 

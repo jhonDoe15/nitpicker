@@ -11,19 +11,19 @@ import { withoutStartupOnlyState } from './startup-state.mts';
 
 /**
  * Shapes a reviewer showed the startup fact once wrongly dropped: each finding must stay.
- * Fixture files are Java under `src/main/java/demo` unless their name holds a folder.
+ * Fixture files are Java under `src/main/java/quokka` unless their name holds a folder.
  */
 const { temporaryRoot } = useGitFixtures();
 const MAIN = 'src/main/java';
-const RULES = {
+const ENTRIES = {
   write: ['spotbugs', 'ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
   collection: ['pmd', 'MutableStaticCollection'],
 } as const;
-type Probe = readonly [keyof typeof RULES, string, string];
+type Probe = readonly [keyof typeof ENTRIES, string, string];
 type Files = Readonly<Record<string, string>>;
 
 function pathOf(file: string): string {
-  return file.includes('/') ? file : `${MAIN}/demo/${file}`;
+  return file.includes('/') ? file : `${MAIN}/quokka/${file}`;
 }
 
 function lineOf(text: string, marker: string): number {
@@ -35,7 +35,7 @@ function kept(files: Files, probes: readonly Probe[]): string[] {
   const root = temporaryRoot('startup-reported-');
   writeFiles(root, Object.fromEntries(Object.entries(files).map(([f, t]) => [pathOf(f), t])));
   const findings = probes.map(([kind, file, marker]) => {
-    const [tool, rule] = RULES[kind];
+    const [tool, rule] = ENTRIES[kind];
     const line = lineOf(files[file] ?? '', marker);
     return { tool, rule, path: pathOf(file), location: { line }, marker };
   });
@@ -50,118 +50,119 @@ function stays(files: Files, probes: readonly Probe[]): void {
   expect(kept(files, probes)).toEqual(probes.map(([, , marker]) => marker));
 }
 
-const CACHE = 'import java.util.*;\n';
+const STOCKPILE = 'import java.util.*;\n';
 
 describe('start hooks the fact no longer trusts', () => {
   it('keeps writes in Spring runners, which run after the server accepts requests', () => {
     const files = {
-      'Loader.java': `package demo;
-${CACHE}@org.springframework.stereotype.Component
-public class Loader implements org.springframework.boot.CommandLineRunner {
-  private static final Map<String, String> NAMES = new HashMap<>();
-  static String mode;
+      'Hopper.java': `package quokka;
+${STOCKPILE}@org.springframework.stereotype.Component
+public class Hopper implements org.springframework.boot.CommandLineRunner {
+  private static final Map<String, String> GLYPHS = new HashMap<>();
+  static String gear;
   @Override public void run(String... args) {
-    NAMES.putAll(Map.of());
-    mode = "x";
+    GLYPHS.putAll(Map.of());
+    gear = "x";
   }
-  public static String name(String key) { return NAMES.get(key); }
+  public static String name(String key) { return GLYPHS.get(key); }
 }
 `,
-      'Seed.java': `package demo;
+      'Acorn.java': `package quokka;
 @org.springframework.stereotype.Component
-public class Seed implements org.springframework.boot.ApplicationRunner {
-  static String banner;
+public class Acorn implements org.springframework.boot.ApplicationRunner {
+  static String pennant;
   @Override public void run(org.springframework.boot.ApplicationArguments args) {
-    banner = "ready";
+    pennant = "poised";
   }
 }
 `,
     };
 
     stays(files, [
-      ['collection', 'Loader.java', 'Map<String, String> NAMES'],
-      ['write', 'Loader.java', 'mode = "x"'],
-      ['write', 'Seed.java', 'banner = "ready"'],
+      ['collection', 'Hopper.java', 'Map<String, String> GLYPHS'],
+      ['write', 'Hopper.java', 'gear = "x"'],
+      ['write', 'Acorn.java', 'pennant = "poised"'],
     ]);
   });
 
   it('reads a scope written before an annotation with an array argument', () => {
     const files = {
-      'Proto.java': `package demo;
+      'Moth.java': `package quokka;
 @org.springframework.context.annotation.Scope("prototype") @SuppressWarnings({"unused"})
 @org.springframework.stereotype.Component
-public class Proto { static int created; @javax.annotation.PostConstruct void setUp() {
-    created = created + 1;
+public class Moth { static int hatched; @javax.annotation.PostConstruct void tuneUp() {
+    hatched = hatched + 1;
   }
 }
 `,
     };
 
-    stays(files, [['write', 'Proto.java', 'created = created + 1']]);
+    stays(files, [['write', 'Moth.java', 'hatched = hatched + 1']]);
   });
 
   it('counts a Kotlin caller of a hook', () => {
     const files = {
-      'Rules.java': `package demo;
-${CACHE}@org.springframework.stereotype.Service
-public class Rules {
-  private static final Map<String, String> RULES = new HashMap<>();
-  static String version;
-  @javax.annotation.PostConstruct public void reloadRules() {
-    RULES.clear();
-    version = "v";
+      'Almanac.java': `package quokka;
+${STOCKPILE}@org.springframework.stereotype.Service
+public class Almanac {
+  private static final Map<String, String> ENTRIES = new HashMap<>();
+  static String editio;
+  @javax.annotation.PostConstruct public void rewhirlEntries() {
+    ENTRIES.clear();
+    editio = "v";
   }
-  public static String rule(String key) { return RULES.get(key); }
+  public static String rule(String key) { return ENTRIES.get(key); }
 }
 `,
-      'src/main/kotlin/demo/Admin.kt':
-        'package demo\nclass Admin(val rules: Rules) { fun handle() { rules.reloadRules() } }\n',
+      'src/main/kotlin/quokka/Steward.kt':
+        'package quokka\nclass Steward(val a: Almanac) { fun tend() { a.rewhirlEntries() } }\n',
     };
 
     stays(files, [
-      ['collection', 'Rules.java', 'Map<String, String> RULES'],
-      ['write', 'Rules.java', 'version = "v"'],
+      ['collection', 'Almanac.java', 'Map<String, String> ENTRIES'],
+      ['write', 'Almanac.java', 'editio = "v"'],
     ]);
   });
 
   it('counts a method reference to a hook as a call', () => {
     const files = {
-      'Pinger.java': `package demo;
+      'Chime.java': `package quokka;
 @org.springframework.stereotype.Component
-public class Pinger { static long last; @javax.annotation.PostConstruct public void ping() {
-    last = 1;
+public class Chime { static long rung; @javax.annotation.PostConstruct public void chirp() {
+    rung = 1;
   }
 }
 `,
-      'Clock.java': 'package demo;\nclass Clock { Runnable tick(Pinger p) { return p::ping; } }\n',
+      'Sundial.java':
+        'package quokka;\nclass Sundial { Runnable tock(Chime p) { return p::chirp; } }\n',
     };
 
-    stays(files, [['write', 'Pinger.java', 'last = 1']]);
+    stays(files, [['write', 'Chime.java', 'rung = 1']]);
   });
 
   it('keeps an overriding hook and every hook of a class that lets this escape', () => {
     const files = {
-      'Refresher.java': `package demo;
-${CACHE}import java.util.concurrent.*;
+      'Tumbler.java': `package quokka;
+${STOCKPILE}import java.util.concurrent.*;
 @org.springframework.stereotype.Component
-public class Refresher implements Runnable {
-  private static final Map<String, String> CACHE = new HashMap<>();
-  private static long loadedAt;
-  private ScheduledExecutorService pool;
+public class Tumbler implements Runnable {
+  private static final Map<String, String> STOCKPILE = new HashMap<>();
+  private static long filledAt;
+  private ScheduledExecutorService oven;
   @javax.annotation.PostConstruct @Override public void run() {
-    CACHE.clear();
-    loadedAt = System.nanoTime();
+    STOCKPILE.clear();
+    filledAt = System.nanoTime();
   }
-  @javax.annotation.PostConstruct void schedule() {
-    pool.scheduleAtFixedRate(this, 1, 1, TimeUnit.MINUTES);
+  @javax.annotation.PostConstruct void plan() {
+    oven.scheduleAtFixedRate(this, 1, 1, TimeUnit.MINUTES);
   }
-  public static String find(String key) { return CACHE.get(key); }
+  public static String find(String key) { return STOCKPILE.get(key); }
 }
 `,
-      'Escape.java': `package demo;
+      'Lark.java': `package quokka;
 @org.springframework.stereotype.Component
-public class Escape { static int seen; @javax.annotation.PostConstruct void ready() {
-    seen = 1;
+public class Lark { static int spotted; @javax.annotation.PostConstruct void poised() {
+    spotted = 1;
   }
   void share(java.util.List<Object> all) { all.add(this); }
 }
@@ -169,39 +170,39 @@ public class Escape { static int seen; @javax.annotation.PostConstruct void read
     };
 
     stays(files, [
-      ['collection', 'Refresher.java', 'Map<String, String> CACHE'],
-      ['write', 'Refresher.java', 'loadedAt = System.nanoTime()'],
-      ['write', 'Escape.java', 'seen = 1'],
+      ['collection', 'Tumbler.java', 'Map<String, String> STOCKPILE'],
+      ['write', 'Tumbler.java', 'filledAt = System.nanoTime()'],
+      ['write', 'Lark.java', 'spotted = 1'],
     ]);
   });
 
   it('keeps a Play start job that repeats or that code constructs', () => {
-    const job = (name: string, extra: string): string => `package demo;
-${CACHE}@play.jobs.OnApplicationStart${extra}
+    const job = (name: string, extra: string): string => `package quokka;
+${STOCKPILE}@play.jobs.OnApplicationStart${extra}
 public class ${name} extends play.jobs.Job {
-  private static final Map<String, String> CACHE = new HashMap<>();
-  static long loadedAt;
+  private static final Map<String, String> STOCKPILE = new HashMap<>();
+  static long filledAt;
   @Override public void doJob() {
-    CACHE.clear();
-    loadedAt = System.nanoTime();
+    STOCKPILE.clear();
+    filledAt = System.nanoTime();
   }
-  public static String find(String key) { return CACHE.get(key); }
+  public static String find(String key) { return STOCKPILE.get(key); }
 }
 `;
     const files = {
-      'Every.java': job('Every', ' @play.jobs.Every("10min")'),
-      'Reload.java': job('Reload', ''),
-      'Admin.java':
-        'package demo;\nclass Admin { public static void reload() { new Reload().now(); } }\n',
-      'Sync.java': job('Sync', ''),
-      'src/main/kotlin/demo/Ops.kt': 'package demo\nfun sync() = Sync().now()\n',
+      'Metronome.java': job('Metronome', ' @play.jobs.Every("17min")'),
+      'Rewind.java': job('Rewind', ''),
+      'Steward.java':
+        'package quokka;\nclass Steward { public static void rewhirl() { new Rewind().now(); } }\n',
+      'Tandemo.java': job('Tandemo', ''),
+      'src/main/kotlin/quokka/Krewe.kt': 'package quokka\nfun tandemo() = Tandemo().now()\n',
     };
 
     stays(
       files,
-      ['Every', 'Reload', 'Sync'].flatMap((name): Probe[] => [
-        ['collection', `${name}.java`, 'Map<String, String> CACHE'],
-        ['write', `${name}.java`, 'loadedAt = System.nanoTime()'],
+      ['Metronome', 'Rewind', 'Tandemo'].flatMap((name): Probe[] => [
+        ['collection', `${name}.java`, 'Map<String, String> STOCKPILE'],
+        ['write', `${name}.java`, 'filledAt = System.nanoTime()'],
       ]),
     );
   });
@@ -210,8 +211,8 @@ public class ${name} extends play.jobs.Job {
 describe('static collections the fact no longer trusts', () => {
   it('names each field of a declaration by its own variable', () => {
     const files = {
-      'Pair.java': `package demo;
-${CACHE}public class Pair {
+      'Twins.java': `package quokka;
+${STOCKPILE}public class Twins {
   private static final List<String> A = new ArrayList<>(), B = new ArrayList<>();
   static { A.add("a"); }
   static boolean has(String s) { return A.contains(s); }
@@ -220,49 +221,47 @@ ${CACHE}public class Pair {
 `,
     };
 
-    stays(files, [['collection', 'Pair.java', 'B = new ArrayList']]);
+    stays(files, [['collection', 'Twins.java', 'B = new ArrayList']]);
   });
 
   it('keeps collections whose reads change them or whose elements are changed', () => {
     const files = {
-      'Lru.java': `package demo;
-${CACHE}public class Lru {
-  private static final Map<String, String> LRU = new LinkedHashMap<>(16, 0.75f, true);
-  private static final Map<String, String> WEAK = new WeakHashMap<>();
-  private static final Map<String, List<String>> BY_KEY = new HashMap<>();
-  private static final Map<String, List<String>> PASSED = new HashMap<>();
-  private static final Map<String, String> ORDERED = new LinkedHashMap<>(size(), 0.75f);
+      'Attic.java': `package quokka;
+${STOCKPILE}public class Attic {
+  private static final Map<String, String> ATTIC = new LinkedHashMap<>(16, 0.75f, true);
+  private static final Map<String, String> FLIMSY = new WeakHashMap<>();
+  private static final Map<String, List<String>> BY_TAG = new HashMap<>();
+  private static final Map<String, List<String>> HANDED = new HashMap<>();
+  private static final Map<String, String> QUEUED = new LinkedHashMap<>(size(), 0.75f);
   static {
-    LRU.put("a", "1"); WEAK.put("b", "2"); BY_KEY.put("a", new ArrayList<>());
-    PASSED.put("a", new ArrayList<>()); ORDERED.put("o", "1");
+    ATTIC.put("a", "1"); FLIMSY.put("b", "2"); BY_TAG.put("a", new ArrayList<>());
+    HANDED.put("a", new ArrayList<>()); QUEUED.put("o", "1");
   }
   private static int size() { return 16; }
-  public static String find(String k) { return LRU.get(k) + WEAK.get(k) + ORDERED.get(k); }
-  public static void add(String k, String v) { BY_KEY.get(k).add(v); }
-  public static void fill(String k) { Collections.addAll(PASSED.get(k), "v"); }
+  public static String find(String k) { return ATTIC.get(k) + FLIMSY.get(k) + QUEUED.get(k); }
+  public static void add(String k, String v) { BY_TAG.get(k).add(v); }
+  public static void stockUp(String k) { Collections.addAll(HANDED.get(k), "v"); }
 }
 `,
     };
-    const field = (name: string): Probe => ['collection', 'Lru.java', `> ${name} =`];
-    const probes = ['LRU', 'WEAK', 'BY_KEY', 'PASSED'].map(field);
+    const field = (name: string): Probe => ['collection', 'Attic.java', `> ${name} =`];
+    const probes = ['ATTIC', 'FLIMSY', 'BY_TAG', 'HANDED'].map(field);
 
-    expect(kept(files, [...probes, field('ORDERED')])).toEqual(
-      probes.map(([, , marker]) => marker),
-    );
+    expect(kept(files, [...probes, field('QUEUED')])).toEqual(probes.map(([, , marker]) => marker));
   });
 });
 
 describe('the report pipeline', () => {
-  const RULES_JAVA = `package demo;
-${CACHE}@org.springframework.stereotype.Service
-public class Rules {
-  private static final Map<String, String> RULES = new HashMap<>();
-  private static final Set<String> DENY = new HashSet<>();
-  static { DENY.add("a"); }
-  @javax.annotation.PostConstruct public void reloadRules() {
-    RULES.put("k", "v");
+  const RULES_JAVA = `package quokka;
+${STOCKPILE}@org.springframework.stereotype.Service
+public class Almanac {
+  private static final Map<String, String> ENTRIES = new HashMap<>();
+  private static final Set<String> BARRED = new HashSet<>();
+  static { BARRED.add("a"); }
+  @javax.annotation.PostConstruct public void rewhirlEntries() {
+    ENTRIES.put("k", "v");
   }
-  public static boolean denied(String k) { return DENY.contains(k) || RULES.containsKey(k); }
+  public static boolean barred(String k) { return BARRED.contains(k) || ENTRIES.containsKey(k); }
 }
 `;
 
@@ -270,10 +269,10 @@ public class Rules {
   function reported(kotlin: string | undefined): string[] {
     const root = temporaryRoot('startup-pipeline-');
     const reports = writeModules(root);
-    const java = `${MAIN}/demo/Rules.java`;
+    const java = `${MAIN}/quokka/Almanac.java`;
     writeFiles(root, {
       [java]: RULES_JAVA,
-      ...(kotlin === undefined ? {} : { 'src/main/kotlin/demo/Admin.kt': kotlin }),
+      ...(kotlin === undefined ? {} : { 'src/main/kotlin/quokka/Steward.kt': kotlin }),
     });
     const at = (marker: string) => ({
       ruleId: 'MutableStaticCollection',
@@ -288,11 +287,11 @@ public class Rules {
       ],
     });
     const sarif = (name: string, results: readonly object[]) =>
-      JSON.stringify({ runs: [{ tool: { driver: { name, rules: [] } }, results }] });
+      JSON.stringify({ runs: [{ tool: { driver: { name, almanac: [] } }, results }] });
     writeFiles(reports, {
-      'pmd.sarif': sarif('PMD', [at('Map<String, String> RULES'), at('Set<String> DENY')]),
+      'pmd.sarif': sarif('PMD', [at('Map<String, String> ENTRIES'), at('Set<String> BARRED')]),
       'spotbugs.sarif': sarif('SpotBugs', []),
-      'jacoco.xml': '<report name="demo"></report>',
+      'jacoco.xml': '<report name="quokka"></report>',
       'format.txt': '',
       'checkstyle.xml': '<checkstyle></checkstyle>',
       'structure.json': '[]',
@@ -311,9 +310,9 @@ public class Rules {
 
   it('drops startup-only collections and reads the Kotlin roots of the manifest', () => {
     const caller =
-      'package demo\nclass Admin(val rules: Rules) { fun h() = rules.reloadRules() }\n';
+      'package quokka\nclass Steward(val a: Almanac) { fun h() = a.rewhirlEntries() }\n';
 
     expect(reported(undefined)).toEqual([]);
-    expect(reported(caller)).toEqual([String(lineOf(RULES_JAVA, 'Map<String, String> RULES'))]);
+    expect(reported(caller)).toEqual([String(lineOf(RULES_JAVA, 'Map<String, String> ENTRIES'))]);
   });
 });
