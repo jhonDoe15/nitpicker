@@ -40,6 +40,23 @@ function keyOf(pair: Pair): string {
   return [...pair].sort().join(' ');
 }
 
+type Member = { readonly member: SarifResult; readonly key: string };
+
+/**
+ * Whether a pair's result is the cycle's place ahead of another: by sorted pair names, then, for the same pair
+ * reported twice, by file and by the whole result, so the choice never depends on report order.
+ */
+function before(next: Member, least: Member): boolean {
+  const order = (member: Member): readonly string[] => [
+    member.key,
+    member.member.locations?.[0]?.physicalLocation?.artifactLocation?.uri ?? '\uffff',
+    JSON.stringify(member.member),
+  ];
+  const [first, second] = [order(next), order(least)];
+  const at = first.findIndex((part, index) => part !== second[index]);
+  return at >= 0 && (first[at] ?? '') < (second[at] ?? '');
+}
+
 function grouped(results: readonly SarifResult[]): SarifResult[] {
   const pairs = results.map(pairOf);
   const read = pairs.filter(isPair);
@@ -64,7 +81,7 @@ function grouped(results: readonly SarifResult[]): SarifResult[] {
         ? [{ member, key: keyOf(of) }]
         : [];
     });
-    const place = members.reduce((least, next) => (next.key < least.key ? next : least)).member;
+    const place = members.reduce((least, next) => (before(next, least) ? next : least)).member;
     const cycle = [...new Set(members.flatMap(({ key }) => key.split(' ')))].sort();
     const text = `Initialization circularity among ${cycle.length} classes: ${cycle.join(', ')}`;
     const subject = stableName(cycle.join(' '));

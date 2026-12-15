@@ -59,6 +59,24 @@ describe('withInitCyclesGrouped', () => {
     expect(backward?.message).toEqual(forward?.message);
   });
 
+  it('places a pair reported twice the same way whatever order the copies come in', () => {
+    const copies = [
+      circular('p.Gear', 'p.Lever', 'p/Gear.java'),
+      circular('p.Lever', 'p.Gear', 'p/Lever.java'),
+      circular('p.Gear', 'p.Lever', 'p/Gear.java'),
+      {
+        ruleId: 'IC_INIT_CIRCULARITY',
+        message: { text: 'Initialization circularity between p.Gear and p.Lever' },
+      },
+    ];
+    const [forward] = resultsOf(copies);
+    const [backward] = resultsOf([...copies].reverse());
+    expect(forward?.locations).toEqual([
+      { physicalLocation: { artifactLocation: { uri: 'p/Gear.java' } } },
+    ]);
+    expect(backward).toEqual(forward);
+  });
+
   it('gives a cycle that gains a class a new identity', () => {
     const [before] = resultsOf([
       circular('p.Axle', 'p.Gear', 'p/Gear.java'),
