@@ -204,30 +204,45 @@ function quantifierPair(description: string): string {
 }
 
 /**
- * One backtracking defect per pattern (#4048): the plugin reports each quantifier pair and each
- * attack string apart, so one pattern gave many findings at one site. The merged defect names every
- * pair once and keeps the attack sentence and hint of the first message.
+ * Backtracking reports that say the same thing, merged (#4048): the plugin reports each quantifier
+ * pair apart, so one pattern gave many findings at one site. Reports merge only when their attack
+ * string and severity sentences match, so the merged text holds for every pair named and does not
+ * depend on order; a pair whose subject is "This quantifier" stays apart, as it names no quantifier.
  */
 function mergedBacktracking(defects: readonly Defect[]): Defect[] {
-  const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
-  const [first] = backtracking;
-  if (first === undefined || backtracking.length === 1) {
-    return [...defects];
+  const groups = new Map<string, Defect[]>();
+  for (const found of defects.filter(({ kind }) => kind === 'backtracking')) {
+    const pair = quantifierPair(found.description);
+    const key = pair.startsWith('This ') ? found.description : found.description.slice(pair.length);
+    groups.set(key, [...(groups.get(key) ?? []), found]);
   }
-  const pairs = [...new Set(backtracking.map(({ description }) => quantifierPair(description)))];
-  const named = pairs.join('; ');
-  const after = quantifierPair(first.description).length;
-  const merged: Defect = {
-    ...first,
-    description: `${named}${first.description.slice(after)}`,
-    message: `${named}${first.message.slice(after)}`,
-  };
+  const merged = new Map<Defect, Defect>();
+  for (const [first, ...rest] of groups.values()) {
+    if (first !== undefined) {
+      merged.set(first, rest.length === 0 ? first : joined(first, rest));
+    }
+  }
   return defects.flatMap((found) => {
     if (found.kind !== 'backtracking') {
       return [found];
     }
-    return found === first ? [merged] : [];
+    const kept = merged.get(found);
+    return kept === undefined ? [] : [kept];
   });
+}
+
+/** One defect naming the pairs of reports whose attack and severity sentences are the same. */
+function joined(first: Defect, rest: readonly Defect[]): Defect {
+  const pairs = [
+    ...new Set([first, ...rest].map(({ description }) => quantifierPair(description))),
+  ];
+  const named = pairs.join('; ');
+  const after = quantifierPair(first.description).length;
+  return {
+    ...first,
+    description: `${named}${first.description.slice(after)}`,
+    message: `${named}${first.message.slice(after)}`,
+  };
 }
 
 function dialectDependent(

@@ -72,14 +72,28 @@ describe('patternDefects', () => {
     expect(patternDefects(pattern, { flags, dialect })).toEqual({ skipped });
   });
 
-  it('reports one backtracking defect per pattern, naming every quantifier pair once', () => {
-    const found = patternDefects('^(.*;+.*)+$', { flags: '', dialect: java }).defects ?? [];
-    const backtracking = found.filter(({ kind }) => kind === 'backtracking');
-    const [only] = backtracking as { description?: string }[];
+  it('words merged backtracking reports the same whatever their order', () => {
+    const said = (pattern: string) =>
+      (patternDefects(pattern, { flags: '', dialect: java }).defects ?? [])
+        .filter(({ kind }) => kind === 'backtracking')
+        .map(({ description }) => description ?? '')
+        .sort();
+    const forward = said('^a*a*(b+)*c$');
 
-    expect(backtracking).toHaveLength(1);
-    expect(only?.description?.split('; ').length).toBeGreaterThan(1);
-    expect(only?.description).toContain('. Using any string accepted by ');
+    expect(forward).toEqual(said('^(b+)*a*a*$'));
+    expect(forward.some((text) => text.includes('This is going to cause exponential'))).toBe(true);
+  });
+
+  it('merges backtracking reports whose attack and severity are the same, naming each pair', () => {
+    const found =
+      patternDefects('^[a-z]*[a-z0-9]*[0-9a-z]*$', { flags: '', dialect: java }).defects ?? [];
+    const backtracking = found.filter(({ kind }) => kind === 'backtracking') as {
+      description?: string;
+    }[];
+
+    expect(backtracking).toHaveLength(2);
+    expect(backtracking[0]?.description?.split('; ')).toHaveLength(2);
+    expect(backtracking[1]?.description).toContain('. Using any string accepted by ');
   });
 
   it('reads a dot as Python does', () => {
