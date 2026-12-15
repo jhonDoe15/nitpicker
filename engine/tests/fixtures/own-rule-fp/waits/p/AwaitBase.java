@@ -1,0 +1,16 @@
+package p;
+
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/** A project base class whose await gives up after a second. */
+public abstract class AwaitBase {
+    protected static void await(Future<String> future) throws Exception {
+        try {
+            future.get(1, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            return;
+        }
+    }
+}

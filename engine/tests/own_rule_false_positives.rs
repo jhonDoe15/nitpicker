@@ -233,3 +233,25 @@ fn system_schema_entities_need_no_version() {
 fn a_type_converter_is_reported_once_for_the_default_zone() {
     assert_eq!(lines_of("DefaultTimeZone", "zone-converters"), [16, 30, 40, 44, 50, 51, 55, 62, 66]);
 }
+
+/// A future whose wait is bounded by something the code shows is not reported: a timeout in the receiver chain
+/// whose argument is a positive decimal number, or a duration string, written at the call site, followed only by
+/// the stage that sends the request (directly or through a local assigned once), an earlier
+/// `play.mvc.Controller.await` of the same local or parameter, declared once and never assigned, in an enclosing
+/// block, and the future handed to its own `onRedeem` or `addListener` callback. Still reported: an async HTTP
+/// client future, a disabled (`-1`) or zero timeout, also as `0x0`/`0b0`, a timeout through any name (a same-file
+/// constant, a static import, an inherited or interface constant, a record component), a computed timeout, an
+/// unbounded stage after the timeout, a JDK `HttpClient` future, an `await` of another future, of a getter result,
+/// in a branch, after the `get()`, followed by a reassignment, of a field (replaced through `this.`, in another
+/// method, or shadowed by a later local, a loop or a lambda parameter), or declared by the class, an enum or a
+/// project base class, another future in a callback, a listener on a source that is not the future, a listener
+/// parameter reassigned before the `get()`, a `whenComplete` value, a timeout only inside the submitted task, a
+/// bounded local replaced later, a future from a loop lambda, a latch counted down by tasks and a nested wait on
+/// the same pool.
+#[test]
+fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported() {
+    assert_eq!(
+        lines_of("UnboundedWait", "waits"),
+        [8, 19, 21, 22, 25, 28, 29, 34, 42, 42, 51, 52, 57, 59, 64, 64, 68, 70, 76, 86, 96, 114, 118, 118, 124, 130, 138, 146, 154, 158, 163, 171, 175, 179, 199, 210, 218, 222]
+    );
+}
