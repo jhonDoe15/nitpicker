@@ -873,6 +873,10 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `ReferenceEquality` (#4082): not reported when one side is `this` (`o != this` in a scan of siblings), when the
+  same expression also compares the pair with `equals`, `compareTo` or `Objects.equals` (the fast path), or in the
+  branch an `if` or `?:` takes when `a == null || b == null`. Strings and other types that declare `equals`
+  compared alone stay reported.
 - `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported (autoboxing and
   `Boolean.valueOf` hand back those two instances), nor `==` between two values that can only be cached boxes: a
   constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one, or the parameter

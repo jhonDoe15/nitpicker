@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn lines(check: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<u64> {
-    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{check}", std::process::id()));
+    // Keyed by the first file too: two tests of one check run at the same time.
+    let first = files.first().map_or("", |(name, _)| name).replace('/', "-");
+    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{check}-{first}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (name, source) in files {
         let path = root.join(name);
@@ -419,4 +421,52 @@ class Boxes {
 #[test]
 fn boxed_primitive_equality_skips_boolean_constants_cached_values_and_fast_paths() {
     assert_eq!(lines("BoxedPrimitiveEquality", &[("e/Boxes.java", BOXES)], &[]), vec![13, 14, 15, 27, 33, 37, 41, 52]);
+}
+
+const POLICIES: &str = "package e;
+
+import java.util.Date;
+import java.util.List;
+
+class Policies {
+  static class Policy {
+    String name;
+    Policy stored;
+
+    @Override public boolean equals(Object o) { return o instanceof Policy; }
+    @Override public int hashCode() { return 1; }
+
+    boolean duplicate(List<Policy> siblings) { return siblings.stream().anyMatch(p -> p != this && p.name.equals(name)); }
+    boolean self() { return this == stored; }
+    boolean names(Policy other) { return other.name == name; }
+    boolean same(Policy other) { return stored == other; }
+  }
+
+  boolean dates(Date a, Date b) { return a == b || (a != null && b != null && a.compareTo(b) == 0); }
+  boolean equal(Policy a, Policy b) { return a == b || a.equals(b); }
+  boolean mixed(Policy a, Policy b, Policy c) { return a == b || a.equals(c); }
+
+  boolean changed(Policy before, Policy after) {
+    if (before == null || after == null) {
+      return before != after;
+    }
+    return !before.equals(after);
+  }
+
+  boolean present(Policy before, Policy after) {
+    if (before != null && after != null) {
+      return before != after;
+    }
+    return false;
+  }
+}
+";
+
+/// `==` on a type that compares by value is not reported when one side is `this` (excluding the object from a scan of
+/// its siblings), when the same expression also compares the pair with `equals` or `compareTo` (the fast path), or in
+/// the branch taken when one of the pair is null (#4082). Strings, a field against another object, a fast path before
+/// another pair and a pair known to be non-null still are.
+#[test]
+fn reference_equality_skips_self_exclusion_fast_paths_and_null_branches() {
+    assert_eq!(lines("ReferenceEquality", &[("e/Policies.java", POLICIES)], &[]), vec![16, 17, 22, 33]);
 }

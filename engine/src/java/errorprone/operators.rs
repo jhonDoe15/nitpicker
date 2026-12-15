@@ -199,6 +199,11 @@ pub fn reference_equality(context: &Context, node: Node) {
             }
         }
     }
+    // `o != this` excludes the object itself from a scan of its siblings: identity is the point.
+    let this = |side: &str| node.child_by_field_name(side).is_some_and(|operand| stripped(operand).kind() == "this");
+    if this("left") || this("right") || super::equality::deliberate_identity(context, node) {
+        return;
+    }
     let Some(fixes) = super::equality::equality_fixes(context, node) else {
         context.hand_back("ReferenceEquality", node);
         return;
