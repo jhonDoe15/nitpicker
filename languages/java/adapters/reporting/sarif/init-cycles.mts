@@ -1,4 +1,5 @@
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
+import { stableName } from '../../security/security-advice.mts';
 
 const RULE = 'IC_INIT_CIRCULARITY';
 const BETWEEN = /between (\S+) and (\S+?)\.?$/u;
@@ -34,6 +35,11 @@ function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
   return current;
 }
 
+/** The pair's classes in order, the key that picks a cycle's place independent of report order. */
+function keyOf(pair: Pair): string {
+  return [...pair].sort().join(' ');
+}
+
 function grouped(results: readonly SarifResult[]): SarifResult[] {
   const pairs = results.map(pairOf);
   const read = pairs.filter(isPair);
@@ -52,17 +58,37 @@ function grouped(results: readonly SarifResult[]): SarifResult[] {
       return [];
     }
     emitted.add(root);
-    const members = read.filter(([first]) => rootOf(parents, first) === root).flat();
-    const cycle = [...new Set(members)].sort();
+    const members = results.flatMap((member, index) => {
+      const of = pairs[index];
+      return of !== undefined && rootOf(parents, of[0]) === root
+        ? [{ member, key: keyOf(of) }]
+        : [];
+    });
+    const place = members.reduce((least, next) => (next.key < least.key ? next : least)).member;
+    const cycle = [...new Set(members.flatMap(({ key }) => key.split(' ')))].sort();
     const text = `Initialization circularity among ${cycle.length} classes: ${cycle.join(', ')}`;
-    return [{ ...result, message: { ...result.message, text, arguments: cycle } }];
+    const subject = stableName(cycle.join(' '));
+    return [
+      {
+        ...place,
+        message: { ...place.message, text, arguments: cycle },
+        partialFingerprints: { ...fingerprintsOf(place), 'nitpicker/subject': subject },
+      },
+    ];
   });
+}
+
+function fingerprintsOf(result: SarifResult): Record<string, unknown> {
+  const fingerprints = result['partialFingerprints'];
+  return typeof fingerprints === 'object' && fingerprints !== null ? { ...fingerprints } : {};
 }
 
 /**
  * SpotBugs reports a static initialization cycle as one finding per pair of classes in the cycle (#4064), each
- * with the same advice. The classes the pairs connect make one cycle, reported once, at the place of its first
- * pair, naming every class in it. A finding whose classes cannot be read stays as it is.
+ * with the same advice. The classes the pairs connect make one cycle, reported once, naming every class in it.
+ * The cycle is its own finding: its identity (`nitpicker/subject`) is its sorted class names, and it sits at the
+ * place of the pair whose sorted names come first, so neither moves when SpotBugs lists the pairs in another
+ * order. A finding whose classes cannot be read stays as it is.
  */
 export function withInitCyclesGrouped(log: SarifLog): SarifLog {
   return {

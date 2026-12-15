@@ -30,14 +30,51 @@ describe('withInitCyclesGrouped', () => {
     ]);
     expect(grouped).toEqual([
       {
-        ...circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
+        ...circular('p.Alpha', 'p.Beta', 'p/Beta.java'),
         message: {
           text: 'Initialization circularity among 3 classes: p.Alpha, p.Beta, p.Services',
           arguments: ['p.Alpha', 'p.Beta', 'p.Services'],
         },
+        partialFingerprints: { 'nitpicker/subject': 'p.Alpha p.Beta p.Services' },
       },
       other,
     ]);
+  });
+
+  it('gives the cycle one identity and place whatever order the pairs come in', () => {
+    const pairs = [
+      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
+      circular('p.Services', 'p.Beta', 'p/Beta.java'),
+      circular('p.Alpha', 'p.Beta', 'p/Beta.java'),
+    ];
+    const [forward] = resultsOf(pairs);
+    const [backward] = resultsOf(
+      [...pairs].reverse().map((pair) => ({
+        ...pair,
+        partialFingerprints: { 'nitpicker/subject': 'first pair' },
+      })),
+    );
+    expect(backward?.partialFingerprints).toEqual(forward?.partialFingerprints);
+    expect(backward?.locations).toEqual(forward?.locations);
+    expect(backward?.message).toEqual(forward?.message);
+  });
+
+  it('gives a cycle that gains a class a new identity', () => {
+    const [before] = resultsOf([
+      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
+      circular('p.Services', 'p.Beta', 'p/Beta.java'),
+    ]);
+    const [after] = resultsOf([
+      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
+      circular('p.Services', 'p.Beta', 'p/Beta.java'),
+      circular('p.Services', 'p.Gamma', 'p/Gamma.java'),
+    ]);
+    expect(before?.partialFingerprints).toEqual({
+      'nitpicker/subject': 'p.Alpha p.Beta p.Services',
+    });
+    expect(after?.partialFingerprints).toEqual({
+      'nitpicker/subject': 'p.Alpha p.Beta p.Gamma p.Services',
+    });
   });
 
   it('keeps two unrelated cycles apart', () => {
