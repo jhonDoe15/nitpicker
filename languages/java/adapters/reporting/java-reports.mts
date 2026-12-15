@@ -48,6 +48,7 @@ import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
+import { withoutStartupOnlyState } from './startup-state/startup-state.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
@@ -136,7 +137,8 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
     }),
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
-  return withoutBoundFields(listOf(callUntyped(withEffectsFindings, context, findings)), sources);
+  const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+  return withoutStartupOnlyState(withoutBoundFields(effects, sources), sources);
 }
 
 function reportingOf(options: Options, module: unknown, preset: string): Options {
