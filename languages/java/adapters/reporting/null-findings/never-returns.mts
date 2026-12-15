@@ -26,6 +26,8 @@ const NULL_RULES = new Set([
   'NP_NULL_ON_SOME_PATH',
   'NP_NULL_ON_SOME_PATH_EXCEPTION',
   'NP_NULL_PARAM_DEREF',
+  'NP_NULL_PARAM_DEREF_NONVIRTUAL',
+  'NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS',
 ]);
 const IF_KEYWORD = /\bif\s*\(/gu;
 const NULL_TERM = /^\(*\s*(?:([\w$.]+)\s*==\s*null|null\s*==\s*([\w$.]+))\s*\)*$/u;

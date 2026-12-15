@@ -355,3 +355,48 @@ class Ctl extends demo.web.Page {
     });
   });
 });
+
+describe('NP_NULL_PARAM_DEREF after a branch that never returns', () => {
+  const source = `package demo;
+import play.mvc.Controller;
+class Ctl extends Controller {
+    static void register(String ip) {
+        Long machine = lookup(ip);
+        if (machine == null) {
+            renderJSON("no machine");
+        }
+        create(ip, machine);
+    }
+    static void audit(String ip) {
+        Long machine = lookup(ip);
+        if (machine == null) {
+            log("no machine");
+        }
+        create(ip, machine);
+    }
+}
+`;
+
+  const RULES = [
+    'NP_NULL_PARAM_DEREF',
+    'NP_NULL_PARAM_DEREF_NONVIRTUAL',
+    'NP_NULL_PARAM_DEREF_ALL_TARGETS_DANGEROUS',
+  ];
+
+  function keptParameters(...lines: number[]): number[] {
+    const root = temporaryRoot('never-returns-');
+    writeFiles(root, { [FILE]: source });
+    return withoutNeverReturningNulls(
+      lines.flatMap((line) => RULES.map((rule) => finding(line, rule, 'machine'))),
+      { projectRoot: root, sourceRoots: ['src/main/java'] },
+    ).map(lineOf);
+  }
+
+  it('drops the null argument that only a rendering branch could pass', () => {
+    expect(keptParameters(9)).toEqual([]);
+  });
+
+  it('keeps the null argument when the null branch only logs and goes on', () => {
+    expect(keptParameters(16)).toEqual([16, 16, 16]);
+  });
+});
