@@ -7,7 +7,7 @@ import { policy } from '../diff/execution/test-support/analyzer-findings.mts';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { fixtureGit } from '../diff/git/test-support/git-repository.mts';
 import { captureOutput } from '../diff/reporting/test-support/output-capture.mts';
-import { fakeJvmTools, fakePythonTools } from './test-support/tool-views.mts';
+import { GOOGLE_JAVA_CONFIG, fakeJvmTools, fakePythonTools } from './test-support/tool-views.mts';
 import type { ToolSet } from './test-support/tool-views.mts';
 import type { FixtureRepository } from '../command/test-support/fixture-types.mts';
 import { loadLanguages } from '../languages/language-table.mts';
@@ -148,7 +148,7 @@ describe('nitpicker --fix for a Python project', () => {
 describe('nitpicker --fix with a recipe', () => {
   it('lists the findings a recipe fixed with the recipe that fixed them', () => {
     const repository = createRepository({
-      'nitpicker.config.json': '{ "preset": "java" }\n',
+      'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
       'quality-policy.json': policy(),
     });

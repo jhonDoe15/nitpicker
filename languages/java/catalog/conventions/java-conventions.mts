@@ -25,6 +25,14 @@ const JAVA_INDENTATION = {
   files: [JAVA_FILE_GLOB],
 };
 
+/** Voting files a measured Java formatter needs: below 10, a few hand-written files reach the share by chance. */
+export const JAVA_FORMATTER_MIN_VOTES = 10;
+/**
+ * Share of the votes a measured Java formatter needs: formatted code votes 94% or more for its formatter,
+ * hand-written code 56% at most.
+ */
+export const JAVA_FORMATTER_MIN_SHARE = 0.9;
+
 const JAVA_FORMATTERS = {
   id: JAVA_FORMATTER,
   label: 'Java formatter',
@@ -36,8 +44,8 @@ const JAVA_FORMATTERS = {
     none: 'no Java formatter runs',
   },
   fallback: 'google',
-  minVotes: 3,
-  strictMajority: true,
+  minVotes: JAVA_FORMATTER_MIN_VOTES,
+  minShare: JAVA_FORMATTER_MIN_SHARE,
   files: [JAVA_FILE_GLOB],
 };
 
