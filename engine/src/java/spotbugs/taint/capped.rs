@@ -1,7 +1,8 @@
 //! The length cap a method puts on a text before `text.matches(..)` reads it (#4047): a comparison of
 //! `text.length()` or `text.getBytes(..).length` with a constant that every path to the call passes, as the left
-//! side of `&&` or `||`, the condition of the `if` or `else` around the call, or an earlier `if` of the same block
-//! that returns or throws. Only a cap of at most `SMALL` counts: there even a cubic pattern stays in milliseconds.
+//! side of `&&` or `||` (not `|`, `^`, `==` or `!=`, which run the match anyway), the condition of the `if` or
+//! `else` around the call, or an earlier `if` of the same block that returns or throws. Only a cap of at most
+//! `SMALL` counts: there even a cubic pattern stays in milliseconds.
 //! The text must be a parameter or local variable of the enclosing method or lambda that nothing in it assigns
 //! again, so the length checked is the length matched; a field can change between the check and the match.
 use crate::engine::source::{ancestor, named_children, parent, walk};
@@ -11,6 +12,8 @@ use tree_sitter::Node;
 
 const SMALL: i64 = 256;
 const BOUNDARIES: &[&str] = &["method_declaration", "constructor_declaration", "lambda_expression", "class_body"];
+/// Only these skip their right side: `|`, `^`, `==` and `!=` run the match whatever the length test says.
+const SHORT_CIRCUITS: &[&str] = &["&&", "||"];
 const EXITS: &[&str] = &["return_statement", "throw_statement"];
 const DECLARATIONS: &[&str] = &["formal_parameter", "variable_declarator", "catch_formal_parameter", "enhanced_for_statement"];
 
@@ -26,7 +29,7 @@ pub fn capped(context: &Context, call: Node) -> Option<i64> {
         let found = match around.kind() {
             "binary_expression" if around.child_by_field_name("right") == Some(current) => around
                 .child_by_field_name("left")
-                .zip(operator(context, around))
+                .zip(operator(context, around).filter(|operator| SHORT_CIRCUITS.contains(operator)))
                 .and_then(|(left, operator)| bound(context, left, text, operator == "&&")),
             "if_statement" if around.child_by_field_name("consequence") == Some(current) => condition(context, around, text, true),
             "if_statement" if around.child_by_field_name("alternative") == Some(current) => condition(context, around, text, false),

@@ -82,6 +82,9 @@ class Hosts {
     return key.matches(DOTTED);
   }
   boolean flagged(String text) { return text.matches("(?i)([a-z]+[A-Z]+)+"); }
+  boolean bits(String key) { return key.length() > 240 | !key.matches(DOTTED); }
+  boolean same(String key) { return key.length() > 240 == key.matches(DOTTED); }
+  boolean other(String key) { return key.length() > 240 ^ key.matches(DOTTED); }
 
   void fail() {}
 }
@@ -98,7 +101,7 @@ fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
 #[test]
 fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() {
     let found = redos(HOSTS, &[]);
-    for (line, priority) in [(15, 2), (16, 3), (17, 3), (18, 2), (19, 2), (24, 3), (33, 3), (40, 2), (44, 2), (45, 2), (51, 2)] {
+    for (line, priority) in [(15, 2), (16, 3), (17, 3), (18, 2), (19, 2), (24, 3), (33, 3), (40, 2), (44, 2), (45, 2), (51, 2), (54, 2), (55, 2), (56, 2)] {
         assert!(found.contains(&(line, priority)), "line {line} at {priority}: {found:?}");
     }
 }
