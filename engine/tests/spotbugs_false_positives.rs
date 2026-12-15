@@ -541,6 +541,52 @@ fn non_atomic_operations_on_one_thread_are_not_reported() {
     assert_eq!(lines("AT_", &[("e/Counters.java", COUNTERS)]), at("Counters.java", &[35, 39]));
 }
 
+const FLAGS: &str = "package e;
+
+import java.util.concurrent.Executor;
+
+class Flags implements Runnable {
+  boolean done;
+  boolean flag;
+  boolean ready;
+
+  public void run() {
+    finish();
+    use(done);
+  }
+
+  private void finish() {
+    done = true;
+  }
+
+  public void work() {
+    flag = true;
+  }
+
+  public void poll() { check(); }
+
+  private void check() { use(flag); }
+
+  public void start(Executor pool) {
+    ready = true;
+    watch();
+    pool.execute(() -> watch());
+  }
+
+  private void watch() { use(ready); }
+
+  private void use(boolean value) {}
+}
+";
+
+/// #4058: a flag a private helper of `run()` sets and `run()` then reads is written and read on one thread. A
+/// flag another entry reads through a private method, and one a lambda may read on another thread, are still
+/// reported.
+#[test]
+fn stale_writes_read_on_the_writing_thread_are_not_reported() {
+    assert_eq!(lines("AT_", &[("e/Flags.java", FLAGS)]), at("Flags.java", &[20, 28]));
+}
+
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
@@ -551,4 +597,5 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert_eq!(equals.len(), 6, "{equals:?}");
     let counters = lines_with("AT_", &[("e/Counters.java", COUNTERS)], &["--spotbugs-exact"]);
     assert_eq!(counters, at("Counters.java", &[15, 24, 35, 39]));
+    assert_eq!(lines_with("AT_", &[("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), at("Flags.java", &[16, 20, 28]));
 }
