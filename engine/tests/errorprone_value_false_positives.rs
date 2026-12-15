@@ -33,10 +33,11 @@ fn lines(check: &str, fixture: &str, flags: &[&str]) -> Vec<u64> {
 
 /// The rule and line of every Error Prone and SpotBugs finding on `wanted` lines of a fixture, every check running, so
 /// a test sees a line one rule stops reporting come back under another rule's name.
-fn rules_on(fixture: &str, wanted: &[u64]) -> Vec<(String, u64)> {
+fn rules_on(fixture: &str, wanted: &[u64], exact: bool) -> Vec<(String, u64)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("errorprone-fp").join(fixture);
-    let out = std::env::temp_dir().join(format!("nitpicker-ep-value-fp-{}-{fixture}-all.json", std::process::id()));
-    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&root).args(["--rules", "_ErrorProne,_SpotBugs", "--out"]).arg(&out).status();
+    let out = std::env::temp_dir().join(format!("nitpicker-ep-value-fp-{}-{fixture}-all-{exact}.json", std::process::id()));
+    let mode: &[&str] = if exact { &["--spotbugs-exact"] } else { &[] };
+    let ran = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&root).args(["--rules", "_ErrorProne,_SpotBugs", "--out"]).arg(&out).args(mode).status();
     let text = if ran.is_ok_and(|status| status.success()) { std::fs::read_to_string(&out).unwrap_or_default() } else { String::new() };
     let _ = std::fs::remove_file(&out);
     let report: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
@@ -61,17 +62,19 @@ fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
     assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77, 84, 89, 90, 93]);
 }
 
-/// The `Boolean.TRUE` and cached-box lines come back under no other Error Prone check, while a comparison of two large
-/// boxes is still reported by the checks that reported it before. The SpotBugs port still reports the skipped lines,
-/// as SpotBugs does: it keeps its own parity, and its matching skip is left open on #4076.
+/// The `Boolean.TRUE` and cached-box lines come back under no other rule: the SpotBugs port skips them too in its
+/// default hardened mode and reports them only with `--spotbugs-exact`. A comparison of two large boxes is reported
+/// by the same rules in both modes.
 #[test]
-fn value_safe_boxes_are_skipped_by_every_error_prone_check() {
-    let skipped = rules_on("boxed", &[11, 12, 20, 36]);
+fn value_safe_boxes_are_skipped_by_every_rule() {
     let row = |rule: &str, line: u64| (rule.to_string(), line);
-    let still = [row("RC_REF_COMPARISON", 20), row("RC_REF_COMPARISON", 36), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 11), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 12)];
-    assert_eq!(skipped, still);
-    let large = rules_on("boxed", &[33]);
-    assert_eq!(large, [row("BoxedPrimitiveEquality", 33), row("RC_REF_COMPARISON", 33), row("ReferenceEquality", 33)]);
+    let safe = [11, 12, 20, 36];
+    assert_eq!(rules_on("boxed", &safe, false), []);
+    let exact = [row("RC_REF_COMPARISON", 20), row("RC_REF_COMPARISON", 36), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 11), row("RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN", 12)];
+    assert_eq!(rules_on("boxed", &safe, true), exact);
+    let large = [row("BoxedPrimitiveEquality", 33), row("RC_REF_COMPARISON", 33), row("ReferenceEquality", 33)];
+    assert_eq!(rules_on("boxed", &[33], false), large);
+    assert_eq!(rules_on("boxed", &[33], true), large);
 }
 
 /// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same

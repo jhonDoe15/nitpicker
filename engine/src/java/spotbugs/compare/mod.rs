@@ -125,12 +125,27 @@ pub fn ref_comparisons(context: &Context) {
         walk.member(member);
     }
     let calls = std::mem::take(&mut walk.equals);
+    value_safe(context, &mut walk.found);
     let (boolean, mut other): (Vec<_>, Vec<_>) = walk.found.into_iter().partition(|found| matches!(found.2, values::Hit::Boolean));
     other.retain(|(node, _, hit)| !others::after_equals(context, *node, hit, &calls));
     if booleans {
         report(context, boolean.into_iter().map(|(node, notes, _)| (node, notes)).collect());
     }
     others::report(context, other);
+}
+
+const NO_CHECKS: &[String] = &[];
+
+/// Hardened mode departs from SpotBugs (#4076): a `Boolean` or boxed comparison that Error Prone's checks leave alone
+/// as value-safe (`flag == Boolean.TRUE`, two values that can only be cached boxes) is not reported either, so the
+/// finding does not come back under SpotBugs' name. `--spotbugs-exact` keeps SpotBugs' answer.
+fn value_safe(context: &Context, found: &mut Vec<(Node, Vec<Note>, values::Hit)>) {
+    let boxes = |hit: &values::Hit| matches!(hit, values::Hit::Boolean | values::Hit::Boxed(_));
+    if !crate::java::spotbugs::hardened() || !found.iter().any(|(_, _, hit)| boxes(hit)) {
+        return;
+    }
+    let checks = crate::java::errorprone::Context::of(context.resolver, context.project, context.file, Some(NO_CHECKS));
+    found.retain(|(node, _, hit)| !(boxes(hit) && crate::java::errorprone::value_safe_boxes(&checks, *node)));
 }
 
 /// Initializers run in each constructor before its body: they come first there.

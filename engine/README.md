@@ -1281,6 +1281,11 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   executors, streams or `InetAddress`), a library's or the project's collections and maps, and another class
   outside the JDK that is not an interface and offers a copy route (a public copy constructor, `clone()`, `copy()`
   or `copyOf`). Services, entities and nested configuration beans are shared on purpose.
+- `RC_REF_COMPARISON`, `RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN` (#4076): `==` or `!=` against `Boolean.TRUE` or
+  `Boolean.FALSE` (the other side not made with `new`), or between two values that can only be cached boxes, is not
+  reported, through the predicate Error Prone's `BoxedPrimitiveEquality` and `ReferenceEquality` share
+  (`value_safe_boxes`): such a comparison can only compare values. `tests/errorprone_value_false_positives.rs` holds
+  the fixture, with a comparison of two large boxes as the still-reported twin.
 
 When every detector a default SpotBugs run enables (the 283 of the observed execution plan) is omitted, a Gradle run starts no SpotBugs and writes an empty SpotBugs report next to the engine's; `NITPICKER_SPOTBUGS_DETECTORS=<detector,...>` narrows the enabled set, for tests. A module the engine cannot report on, or an engine failure, starts SpotBugs as before. The 18 early passes that report nothing and only feed later detectors (`SILENT_PASSES` in
 `languages/java/builds/spotbugs/detectors/spotbugs-plan.mts`: `FindNoSideEffectMethods`, `FieldItemSummary`,
