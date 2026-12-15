@@ -178,7 +178,7 @@ fn small(value: Option<Const>) -> bool {
 }
 
 /// Whether anything in `scope` assigns or increments the variable `usage` reads.
-fn reassigned<'t>(context: &Context<'t>, scope: Node<'t>, usage: Node<'t>) -> bool {
+pub fn reassigned<'t>(context: &Context<'t>, scope: Node<'t>, usage: Node<'t>) -> bool {
     let mut written = false;
     crate::engine::source::walk(scope, |part| {
         let target = match part.kind() {
@@ -221,19 +221,24 @@ fn cached_local(context: &Context, declared: Node, usage: Node, depth: usize) ->
         let scope = parent(declared).and_then(parent);
         return scope.is_some_and(|scope| !reassigned(context, scope, usage)) && declared.child_by_field_name("value").is_some_and(|value| cached_box(context, value, depth + 1));
     }
-    let Some(lambda) = crate::engine::source::ancestor(declared, &["lambda_expression"]) else { return false };
-    let parameter = lambda.child_by_field_name("parameters").is_some_and(|list| list.start_byte() <= declared.start_byte() && declared.end_byte() <= list.end_byte());
-    // Only steps whose one lambda sees each element as it is: `reduce` and `collect` hand it other values too.
-    let step = parent(lambda).filter(|list| list.named_child_count() == 1).and_then(parent).filter(|call| call.kind() == "method_invocation");
-    let step = step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call)));
-    let source = step.and_then(|call| call.child_by_field_name("object")).map(unwrap);
+    let Some((lambda, step)) = element_step(context, declared) else { return false };
+    let source = step.child_by_field_name("object").map(unwrap);
     let listed = source.filter(|source| source.kind() == "method_invocation" && matches!(super::parts::name_text(context, *source), "of" | "asList"));
     let values = listed.is_some_and(|source| {
         let owner = context.resolver.resolve_call(source).map(|call| call.declaring);
         let args = arguments(source);
         matches!(owner.as_deref(), Some("java.util.stream.Stream" | "java.util.List" | "java.util.Set" | "java.util.Arrays")) && !args.is_empty() && args.iter().all(|arg| cached_box(context, *arg, depth + 1))
     });
-    parameter && values && lambda.child_by_field_name("body").is_some_and(|body| !reassigned(context, body, usage))
+    values && lambda.child_by_field_name("body").is_some_and(|body| !reassigned(context, body, usage))
+}
+
+/// The lambda and the call it is the one argument of, when `declared` is that lambda's parameter and the call is a step
+/// that hands it each element as it is: `reduce` and `collect` hand it other values too.
+pub fn element_step<'t>(context: &Context<'t>, declared: Node<'t>) -> Option<(Node<'t>, Node<'t>)> {
+    let lambda = crate::engine::source::ancestor(declared, &["lambda_expression"])?;
+    let parameter = lambda.child_by_field_name("parameters").is_some_and(|list| list.start_byte() <= declared.start_byte() && declared.end_byte() <= list.end_byte());
+    let step = parent(lambda).filter(|list| parameter && list.named_child_count() == 1).and_then(parent).filter(|call| call.kind() == "method_invocation");
+    step.filter(|call| ELEMENT_STEPS.contains(&super::parts::name_text(context, *call))).map(|call| (lambda, call))
 }
 
 pub fn boxed_primitive_equality(context: &Context, node: Node) {

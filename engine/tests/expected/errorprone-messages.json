@@ -17923,6 +17923,7 @@
 ["refactorswitch/ReviewCases.java", "StatementSwitchToExpressionSwitch", 86, 5, "[StatementSwitchToExpressionSwitch] This statement switch can be converted to a new-style arrow switch\n  Did you mean 'Box<String> l;'?"],
 ["refactorswitch/ReviewCases.java", "StatementSwitchToExpressionSwitch", 98, 5, "[StatementSwitchToExpressionSwitch] This statement switch can be converted to a new-style arrow switch\n  Did you mean 'switch (c) {'?"],
 ["refactorswitch/ReviewCases.java", "UnnecessarySemicolon", 77, 15, "[UnnecessarySemicolon] Unnecessary semicolons should be omitted. For empty block statements, prefer {}.\n  Did you mean 'int x = 0;'?"],
+["refeq/Certain.java", "ReferenceEquality", 12, 17, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return this.equals(other);'?"],
 ["refeq/Certain.java", "ReferenceEquality", 16, 26, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return !new Certain().equals(other);'?"],
 ["refeq/Certain.java", "ReferenceEquality", 20, 17, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return \"x\".equals(name);'?"],
 ["refeq/Certain.java", "ReferenceEquality", 24, 18, "[ReferenceEquality] Comparison using reference equality instead of value equality\n  Did you mean 'return (a + b).equals(b);'?"],

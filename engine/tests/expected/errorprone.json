@@ -17923,6 +17923,7 @@
 ["refactorswitch/ReviewCases.java", "StatementSwitchToExpressionSwitch", 86, 5],
 ["refactorswitch/ReviewCases.java", "StatementSwitchToExpressionSwitch", 98, 5],
 ["refactorswitch/ReviewCases.java", "UnnecessarySemicolon", 77, 15],
+["refeq/Certain.java", "ReferenceEquality", 12, 17],
 ["refeq/Certain.java", "ReferenceEquality", 16, 26],
 ["refeq/Certain.java", "ReferenceEquality", 20, 17],
 ["refeq/Certain.java", "ReferenceEquality", 24, 18],

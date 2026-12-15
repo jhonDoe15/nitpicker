@@ -15,6 +15,9 @@ class Policies {
     boolean self() { return this == stored; }
     boolean names(Policy other) { return other.name == name; }
     boolean same(Policy other) { return stored == other; }
+    int others(List<Policy> all) { int n = 0; for (Policy p : all) { if (p != this) n++; } return n; }
+    boolean rebound(List<Policy> all) { for (Policy p : all) { p = p.stored; if (p == this) return true; } return false; }
+    boolean first(List<Policy> all) { return all.get(0) == this; }
   }
 
   boolean dates(Date a, Date b) { return a == b || (a != null && b != null && a.compareTo(b) == 0); }

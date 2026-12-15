@@ -40,12 +40,13 @@ fn boxed_primitive_equality_skips_canonical_and_cached_boxes_and_fast_paths() {
     assert_eq!(lines("BoxedPrimitiveEquality", "boxed", &[]), [13, 14, 15, 27, 33, 37, 41, 53, 63, 71, 73, 77]);
 }
 
-/// `==` on a type that compares by value is not reported when one side is `this`, when the same expression also
-/// compares the pair with `equals` or `compareTo`, or in the branch taken when one of the pair is null. Strings, a
-/// field against another object, a fast path before another pair and a pair known to be non-null still are.
+/// `==` on a type that compares by value is not reported when `this` meets each element of a scan, when the same
+/// expression also compares the pair with `equals` or `compareTo`, or in the branch taken when one of the pair is null.
+/// `this` against a field, a call or a reassigned loop variable, strings, a field against another object, a fast path
+/// before another pair and a pair known to be non-null still are.
 #[test]
 fn reference_equality_skips_self_exclusion_fast_paths_and_null_branches() {
-    assert_eq!(lines("ReferenceEquality", "identity", &[]), [16, 17, 22, 33]);
+    assert_eq!(lines("ReferenceEquality", "identity", &[]), [15, 16, 17, 19, 20, 25, 36]);
 }
 
 /// `assertThat(a.equals(b)).isFalse()`, also after `as(...)`, checks on purpose that `equals` rejects a foreign type;
@@ -54,3 +55,4 @@ fn reference_equality_skips_self_exclusion_fast_paths_and_null_branches() {
 fn equals_incompatible_type_skips_equals_asserted_false() {
     assert_eq!(lines("EqualsIncompatibleType", "asserted-false", &["--test-only"]), [14, 15, 18]);
 }
+

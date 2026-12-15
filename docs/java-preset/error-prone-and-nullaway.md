@@ -876,10 +876,12 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
 - `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
   (AssertJ, or Truth's `that`) chained to `isFalse()` is not reported: the test checks on purpose that `equals`
   rejects a foreign type. The same call asserted true or used anywhere else stays reported.
-- `ReferenceEquality` (#4082): not reported when one side is `this` (`o != this` in a scan of siblings), when the
-  same expression also compares the pair with `equals`, `compareTo` or `Objects.equals` (the fast path), or in the
-  branch an `if` or `?:` takes when `a == null || b == null` for two locals that branch does not reassign. Strings
-  and other types that declare `equals` compared alone, and fields in the null branch, stay reported.
+- `ReferenceEquality` (#4082): not reported when `this` meets each element of a scan (`p != this` on the parameter
+  of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
+  reassign), when the same expression also compares the pair with `equals`, `compareTo` or `Objects.equals` (the
+  fast path), or in the branch an `if` or `?:` takes when `a == null || b == null` for two locals that branch does
+  not reassign. `this` against a parameter, field or call, strings and other types that declare `equals` compared
+  alone, and fields in the null branch, stay reported.
 - `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported (autoboxing and
   `Boolean.valueOf` hand back those two instances), nor `==` between two values that can only be cached boxes: a
   constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one, or the parameter
