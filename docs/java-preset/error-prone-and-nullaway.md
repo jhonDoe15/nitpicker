@@ -873,6 +873,13 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `BoxedPrimitiveEquality` (#4076): `==` against `Boolean.TRUE` or `Boolean.FALSE` is not reported (autoboxing and
+  `Boolean.valueOf` hand back those two instances), nor `==` between two values that can only be cached boxes: a
+  constant from -128 to 127, `Integer.valueOf` of one, a local never reassigned that starts as one, or the parameter
+  of a lambda over `Stream.of`, `List.of`, `Set.of` or `Arrays.asList` of such values. A comparison is not reported
+  either when the same expression also compares the pair by value (`a == b || a.equals(b)`, `a.compareTo(b) == 0`),
+  or in the branch an `if` or `?:` takes when `a == null || b == null`. Two `Boolean` variables, boxed ids read from
+  objects and constants outside the cache stay reported.
 
 ## Checks spared in annotated classes
 

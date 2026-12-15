@@ -353,3 +353,70 @@ class T {
 fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
     assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
 }
+
+const BOXES: &str = "package e;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+class Boxes {
+  static class Usage { Long ownerId; Boolean enabled; }
+  static class Owner { Long id; }
+  static final Integer DEFAULT_LEASE = 259200;
+
+  boolean flag(Boolean enabled) { return enabled == Boolean.TRUE; }
+  boolean off(Usage usage) { return Boolean.FALSE != usage.enabled; }
+  boolean flags(Boolean a, Boolean b) { return a == b; }
+  boolean ids(Usage usage, Owner owner) { return usage.ownerId == owner.id; }
+  boolean lease(Integer lease) { return lease != DEFAULT_LEASE; }
+
+  boolean small() {
+    Integer first = 1;
+    Integer second = Integer.valueOf(2);
+    return first == second;
+  }
+
+  boolean moved(int extra) {
+    Integer first = 1;
+    first = first + extra;
+    Integer second = 1;
+    return first == second;
+  }
+
+  boolean large() {
+    Integer first = 1000;
+    Integer second = 1000;
+    return first == second;
+  }
+
+  boolean literals() { return Stream.of(0, 1, 2).anyMatch(i -> i == Integer.valueOf(1)); }
+  boolean indexes(List<Integer> found) { return Stream.of(0, 1, 2).anyMatch(i -> i == found.get(i)); }
+
+  boolean fast(Long a, Long b) { return a == b || a.equals(b); }
+  boolean ordered(Long a, Long b) { return a == b || (a != null && a.compareTo(b) == 0); }
+  boolean other(Long a, Long b, Long c) { return a == b || a.equals(c); }
+
+  boolean nulls(Long a, Long b) {
+    if (a == null || b == null) {
+      return a != b;
+    }
+    return a.equals(b);
+  }
+
+  boolean both(Long a, Long b) {
+    if (a != null && b != null) {
+      return a == b;
+    }
+    return false;
+  }
+}
+";
+
+/// `==` against `Boolean.TRUE` or `Boolean.FALSE`, between two values that can only be small cached constants, as the
+/// fast path before `equals` or `compareTo` of the same pair, and in the branch taken when one of the pair is null is
+/// not reported (#4076). Two `Boolean` variables, boxed ids read from objects, a large constant, a reassigned local, a
+/// map value against a small index, a fast path before another pair and a pair known to be non-null still are.
+#[test]
+fn boxed_primitive_equality_skips_boolean_constants_cached_values_and_fast_paths() {
+    assert_eq!(lines("BoxedPrimitiveEquality", &[("e/Boxes.java", BOXES)], &[]), vec![13, 14, 15, 27, 33, 37, 41, 52]);
+}
