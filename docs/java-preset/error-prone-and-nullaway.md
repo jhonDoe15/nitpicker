@@ -873,10 +873,13 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
-- `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when code of its class (nested
-  classes included) calls `remove()` on it, so the class clears what it sets, or when the class owns its only
-  instances: an enum, or a class whose constructors are all private and that creates itself only in its own static
-  fields. A field the class never removes, in a class that creates itself in a factory method, stays reported.
+- `ThreadLocalUsage` (#4070): an instance `ThreadLocal` field is not reported when the file proves no value outlives
+  a call: the class uses it only through `get`, `set` and `remove`, and every `set` sits in a `try` of the same
+  method whose `finally` calls `remove()` or `set(null)` on it, with no lambda or class body in between. It is also
+  spared when the class owns its only instances: an enum, or a class with only private constructors, no annotation,
+  not `Serializable` or `Cloneable`, no subclass in the file, that the file creates only in its own static fields.
+  A remove in a callback, a field handed out, a remove in a lambda, a factory method or a class with no instance in
+  the file keep the finding (`engine/tests/errorprone_thread_local_usage.rs`).
 
 ## Checks spared in annotated classes
 

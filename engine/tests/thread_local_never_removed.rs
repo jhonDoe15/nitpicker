@@ -74,14 +74,18 @@ fn fast_thread_local_remove_all_clears_every_fast_thread_local() {
 /// reset hook or in a `finally` block, or restores a value through it in a `finally` block (#4051): `Order`, `Lookup`
 /// and `Tenant` are not reported. A setter only called with a value (`Customer`), one that wraps its argument so
 /// `null` still leaves a value (`Session`), one that gives `null` on a test other than a null check (`Currency`), an
-/// overloaded setter (`Region`), and a map that request code fills and nothing clears (`Values`) are.
+/// overloaded setter (`Region`), an instance setter a subclass may override (`Account`), null calls only in a lambda
+/// or an anonymous class, which may run on another thread (`Job`), and a map that request code fills and nothing
+/// clears (`Values`) are.
 #[test]
 fn a_setter_called_with_null_anywhere_clears_the_field() {
     assert_eq!(
         rows("setters", &[]),
         expected(&[
+            ("shop/scope/Account.java", 5, 47),
             ("shop/scope/Currency.java", 5, 46),
             ("shop/scope/Customer.java", 5, 48),
+            ("shop/scope/Job.java", 7, 43),
             ("shop/scope/Region.java", 5, 46),
             ("shop/scope/Session.java", 5, 46),
             ("shop/scope/Values.java", 8, 59),

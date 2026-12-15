@@ -3,7 +3,7 @@ use super::fixes::Fix;
 use super::inference::created_arguments;
 use super::nodes::{enclosing, name_position, position, statements, token};
 use super::Context;
-use crate::engine::source::{children, named_children, parent, walk};
+use crate::engine::source::{children, named_children, parent};
 use crate::java::helpers::{has_modifier, in_interface_or_annotation, modifiers};
 use crate::java::types::expr::Call;
 use crate::java::types::model::Type;
@@ -42,61 +42,6 @@ fn is_singleton(context: &Context, class: Node) -> bool {
     })
 }
 
-/// The class that declares a field owns the only instances (#4070): an enum, whose constants are its instances, or a
-/// class whose constructors are all private and that creates itself only in its own static fields.
-fn single_instances(context: &Context, class: Node) -> bool {
-    if class.kind() == "enum_declaration" {
-        return true;
-    }
-    let Some(body) = class.child_by_field_name("body").filter(|_| class.kind() == "class_declaration") else { return false };
-    let constructors: Vec<Node> = named_children(body).into_iter().filter(|member| member.kind() == "constructor_declaration").collect();
-    if constructors.is_empty() || !constructors.iter().all(|constructor| has_modifier(*constructor, "private")) {
-        return false;
-    }
-    let name = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-    let mut outside_static_field = false;
-    walk(body, |node| {
-        let creates = node.kind() == "object_creation_expression" && node.child_by_field_name("type").is_some_and(|kind| context.text(kind) == name);
-        if creates && !in_static_field(node) {
-            outside_static_field = true;
-        }
-    });
-    !outside_static_field
-}
-
-/// Part of the initializer of a static field.
-fn in_static_field(node: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(above) = current {
-        match above.kind() {
-            "field_declaration" => return has_modifier(above, "static"),
-            "class_body" | "method_declaration" | "constructor_declaration" | "lambda_expression" => return false,
-            _ => current = parent(above),
-        }
-    }
-    false
-}
-
-/// Some code of the class calls `remove()` on the field: the class clears the value it sets (#4070).
-fn removed_in(context: &Context, class: Node, field: &str) -> bool {
-    let mut removed = false;
-    walk(class, |node| {
-        let named = node.kind() == "method_invocation" && node.child_by_field_name("name").is_some_and(|name| context.text(name) == "remove");
-        let bare = node.child_by_field_name("arguments").is_some_and(|list| named_children(list).iter().all(|part| part.kind().ends_with("comment")));
-        let object = node.child_by_field_name("object");
-        let this_field = object.is_some_and(|object| match object.kind() {
-            "identifier" => context.text(object) == field,
-            "field_access" => {
-                object.child_by_field_name("object").is_some_and(|owner| owner.kind() == "this")
-                    && object.child_by_field_name("field").is_some_and(|name| context.text(name) == field)
-            }
-            _ => false,
-        });
-        removed |= named && bare && this_field;
-    });
-    removed
-}
-
 pub fn thread_local_usage(context: &Context, node: Node) {
     if node.kind() != "object_creation_expression" {
         return;
@@ -117,15 +62,8 @@ pub fn thread_local_usage(context: &Context, node: Node) {
         }
         current = parent(above);
     }
-    if declaration.kind() == "field_declaration" {
-        let mut owner = parent(declaration);
-        while let Some(holder) = owner.filter(|holder| matches!(holder.kind(), "class_body" | "enum_body" | "enum_body_declarations")) {
-            owner = parent(holder);
-        }
-        let field = declarator.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
-        if owner.is_some_and(|class| single_instances(context, class) || removed_in(context, class, field)) {
-            return;
-        }
+    if declaration.kind() == "field_declaration" && super::thread_local_owners::spared(context, declaration, declarator) {
+        return;
     }
     context.report_fixed("ThreadLocalUsage", node, position(node), "ThreadLocals should be stored in static fields", &[]);
 }

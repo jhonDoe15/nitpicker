@@ -5,14 +5,13 @@
 //! every file adds what it does with such fields, and `finish` reports at the field once the whole run is read.
 //! The rule stays quiet whenever the code could clear the value where it cannot see: the field is public or
 //! protected, passed, returned or stored somewhere, Lombok writes a getter for it, its type is a subclass, or it has
-//! an initial value (a cache). A setter of the field's own class that only hands its one parameter to `set`
-//! (`static void setCurrent(T value) { current.set(value); }`) clears the field wherever any main file calls it with
-//! `null` or inside a `finally` block (#4051): a reset hook that runs around every request often clears many such
-//! fields this way. The Java preset runs it once per module over the module's main sources
-//! (`--main-roots`), in the engine run that stands in for PMD, and prints it as `pmd/ThreadLocalNeverRemoved`.
+//! an initial value (a cache), and it follows clears through setters (`thread_local_setters`, #4051). The Java preset
+//! runs it once per module over the module's main sources (`--main-roots`), in the engine run that stands in for PMD,
+//! and prints it as `pmd/ThreadLocalNeverRemoved`.
 use super::helpers::{annotation_names, declarators};
 use super::types::expr::{Binding, Receiver, unwrap};
 use super::helpers::under_any;
+use super::thread_local_setters::{MethodKey, Names, arguments_of, names_of, passing_setter, reset_call};
 use super::types::index::TypeIndex;
 use super::types::model::flag;
 use super::types::project::JavaProject;
@@ -27,7 +26,7 @@ pub const ID: &str = "ThreadLocalNeverRemoved";
 
 const FAST: &str = "io.netty.util.concurrent.FastThreadLocal";
 /// Only these exact types: a subclass can clear the value in a method of its own.
-const TYPES: &[&str] = &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal", FAST];
+pub(super) const TYPES: &[&str] = &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal", FAST];
 /// Lombok annotations that write a getter, through which the field leaves the code the rule reads.
 const GETTERS: &[&str] = &["Getter", "Data", "Value", "lombok.Getter", "lombok.Data", "lombok.Value"];
 
@@ -39,8 +38,6 @@ as long as a thread the project starts and ends itself.";
 
 /// A field: the class that declares it and its name.
 type Key = (String, String);
-/// A method: the class that declares it and its name.
-type MethodKey = (String, String);
 
 struct Declared {
     key: Key,
@@ -85,21 +82,6 @@ pub struct ThreadLocalNeverRemoved {
     facts: Mutex<Facts>,
     /// What a file must spell to be read.
     names: OnceLock<Names>,
-}
-
-/// The names of the source classes' fields of `TYPES`, and of the one-parameter methods of the classes that declare
-/// them (the setters' candidates): a file that spells none of them is not read.
-struct Names {
-    fields: HashSet<String>,
-    setters: HashSet<String>,
-}
-
-fn names_of(project: &JavaProject) -> Names {
-    let classes = project.sources.keys().filter_map(|class| project.index.get(class));
-    let holders: Vec<_> = classes.filter(|class| class.fields.iter().any(|field| TYPES.contains(&field.kind.name().as_str()))).collect();
-    let fields = holders.iter().flat_map(|class| class.fields.iter()).filter(|field| TYPES.contains(&field.kind.name().as_str()));
-    let methods = holders.iter().flat_map(|class| class.methods.iter()).filter(|method| method.parameters.len() == 1);
-    Names { fields: fields.map(|field| field.name.clone()).collect(), setters: methods.map(|method| method.name.clone()).collect() }
 }
 
 impl FileRule for ThreadLocalNeverRemoved {
@@ -273,67 +255,8 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
     }
 }
 
-/// The arguments of a call, comments left out.
-fn arguments_of(call: Node) -> Vec<Node> {
-    let list = call.child_by_field_name("arguments");
-    list.map(|list| list.named_children(&mut list.walk()).filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
-}
-
-/// The method a call with one argument runs when that argument is `null` or the call sits in a `finally` block, for
-/// the names of the setters' candidates only.
-fn reset_call(file: &SourceFile, resolver: &Resolver, setters: &HashSet<String>, call: Node) -> Option<MethodKey> {
-    let name = file.text_of(call.child_by_field_name("name")?);
-    let [argument] = arguments_of(call)[..] else { return None };
-    if !setters.contains(name) || (unwrap(argument).kind() != "null_literal" && !in_finally(call)) {
-        return None;
-    }
-    let resolved = resolver.resolve_call(call)?;
-    (resolved.method.parameters.len() == 1).then(|| (resolved.declaring, resolved.method.name))
-}
-
-/// The method around `field.set(value)` when it is a setter of the field's own class that does nothing else and
-/// passes its one parameter on: `value` is the parameter, or `parameter != null ? ... : null`, so a `null` argument
-/// clears the field. An overloaded name is left out, since a call cannot be told apart by name.
-fn passing_setter(file: &SourceFile, scope: &FileScope, index: &TypeIndex, call: Node, value: Node) -> Option<MethodKey> {
-    let statement = parent(call).filter(|up| up.kind() == "expression_statement")?;
-    let body = parent(statement).filter(|up| up.kind() == "block")?;
-    let method = parent(body).filter(|up| up.kind() == "method_declaration")?;
-    let lone = body.named_children(&mut body.walk()).filter(|part| !part.kind().ends_with("comment")).count() == 1;
-    let parameters = method.child_by_field_name("parameters")?;
-    let formal: Vec<Node> = parameters.named_children(&mut parameters.walk()).filter(|part| !part.kind().ends_with("comment")).collect();
-    let [only] = formal[..] else { return None };
-    let parameter = file.text_of(only.child_by_field_name("name")?);
-    if !lone || only.kind() != "formal_parameter" || !keeps_null(file, unwrap(value), parameter) {
-        return None;
-    }
-    let class = enclosing_types(scope, method).into_iter().next()?;
-    let name = file.text_of(method.child_by_field_name("name")?);
-    let info = index.get(&class)?;
-    let single = info.methods.iter().filter(|candidate| candidate.name == name && candidate.parameters.len() == 1).count() == 1;
-    single.then(|| (class, name.to_string()))
-}
-
-/// `value` is `parameter`, or a conditional that gives `null` when `parameter` is `null`.
-fn keeps_null(file: &SourceFile, value: Node, parameter: &str) -> bool {
-    let is_parameter = |node: Node| node.kind() == "identifier" && file.text_of(node) == parameter;
-    if is_parameter(value) {
-        return true;
-    }
-    let side = |name: &str| value.child_by_field_name(name).map(unwrap);
-    let Some(test) = side("condition").filter(|_| value.kind() == "ternary_expression") else { return false };
-    let operator = test.child_by_field_name("operator").map(|op| file.text_of(op)).unwrap_or_default();
-    let operands = [test.child_by_field_name("left"), test.child_by_field_name("right")];
-    let null_check = operands.iter().flatten().any(|part| is_parameter(*part)) && operands.iter().flatten().any(|part| part.kind() == "null_literal");
-    let null_when = match operator {
-        "!=" => side("alternative"),
-        "==" => side("consequence"),
-        _ => None,
-    };
-    null_check && null_when.is_some_and(|part| part.kind() == "null_literal")
-}
-
 /// Inside a `finally` block of the method, lambda or initializer around the call.
-fn in_finally(call: Node) -> bool {
+pub(super) fn in_finally(call: Node) -> bool {
     let mut current = parent(call);
     while let Some(at) = current {
         match at.kind() {
