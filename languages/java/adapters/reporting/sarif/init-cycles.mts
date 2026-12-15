@@ -60,9 +60,9 @@ function grouped(results: readonly SarifResult[]): SarifResult[] {
 }
 
 /**
- * SpotBugs reports a static initialization cycle once per pair of classes in it (#4064): a cycle through ten
- * classes makes 45 findings with the same advice. The classes the pairs connect make one cycle, reported once, at
- * the place of its first pair, naming every class in it. A finding whose classes cannot be read stays as it is.
+ * SpotBugs reports a static initialization cycle as one finding per pair of classes in the cycle (#4064), each
+ * with the same advice. The classes the pairs connect make one cycle, reported once, at the place of its first
+ * pair, naming every class in it. A finding whose classes cannot be read stays as it is.
  */
 export function withInitCyclesGrouped(log: SarifLog): SarifLog {
   return {
