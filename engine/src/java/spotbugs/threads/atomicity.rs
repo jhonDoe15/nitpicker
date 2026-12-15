@@ -332,7 +332,7 @@ pub fn report<'a>(
     for write in writes {
         let read_elsewhere = readers
             .get(&write.key)
-            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method)));
+            .is_some_and(|readers| readers.iter().any(|reader| *reader != write.method && !entries.one_thread(*reader, write.method, &write.key)));
         if !read_elsewhere {
             continue;
         }

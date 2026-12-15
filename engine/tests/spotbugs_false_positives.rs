@@ -959,10 +959,10 @@ fn equals_inherited_by_identity_design_is_not_reported() {
 const COUNTERS: &str = "package e;
 
 class Tallies implements Runnable {
-  int count;
-  int knocks;
-  int communal;
-  int spotted;
+  private int count;
+  private int knocks;
+  private int communal;
+  private int spotted;
 
   public void run() {
     tally();
@@ -1010,7 +1010,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 class Gauger implements Callable<Integer> {
   final AtomicInteger laps = new AtomicInteger();
-  int girth;
+  private int girth;
 
   public Integer call() {
     whet();
@@ -1047,7 +1047,7 @@ class Cycler {
 const SAMPLER: &str = "package e;
 
 class Sampler implements Runnable {
-  long last;
+  private long last;
 
   public void run() {
     crest();
@@ -1065,7 +1065,7 @@ class Sampler implements Runnable {
 const CLOCK: &str = "package e;
 
 class Chronon implements Runnable {
-  long last;
+  private long last;
 
   public void run() {
     crest();
@@ -1082,7 +1082,7 @@ class Chronon implements Runnable {
 const WORKER: &str = "package e;
 
 class Toiler extends Thread {
-  boolean stilled;
+  private boolean stilled;
 
   @Override public void run() {
     wane();
@@ -1163,11 +1163,11 @@ fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
 }
 
 /// #4058: a flag a private helper of `run()` sets and `run()` reads, in a `Runnable` or a `Thread`, is one thread.
-/// Still reported: a flag another entry reads through a private method, and one a lambda, a method reference or an
-/// anonymous class may read on another thread.
+/// Still reported: every flag of a class that holds a lambda, a method reference or an anonymous class, which may
+/// run on another thread, even the one only `run()`'s own helper sets.
 #[test]
 fn stale_writes_read_on_the_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)]), sorted([at("Banners.java", &[16, 19, 22, 34]), at("Toiler.java", &[])].concat()));
+    assert_eq!(lines("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)]), sorted([at("Banners.java", &[16, 19, 22, 30, 34]), at("Toiler.java", &[])].concat()));
 }
 
 const OUTER: &str = "package e;
@@ -1180,7 +1180,7 @@ public class Harbor {
   }
 
   class Chore implements Runnable {
-    int count;
+    private int count;
 
     public void run() {
       tally();
@@ -1206,7 +1206,7 @@ public class Dock {
   }
 
   class Notch implements Runnable {
-    int count;
+    private int count;
 
     public void run() {
       tally();
@@ -1232,7 +1232,7 @@ public class Hushbox {
   }
 
   class Chore implements Runnable {
-    int count;
+    private int count;
 
     public void run() {
       tally();
@@ -1258,7 +1258,7 @@ public class Kick {
   }
 
   static class Pump implements Runnable {
-    int count;
+    private int count;
 
     public void run() {
       tock();
@@ -1277,7 +1277,7 @@ public class Kick {
 const POLLER: &str = "package e;
 
 class Poller implements Runnable {
-  int count;
+  private int count;
 
   public void run() {
     tally();
@@ -1306,6 +1306,160 @@ fn reached_files() -> Vec<(&'static str, &'static str)> {
 #[test]
 fn job_entries_reached_from_other_code_of_the_file_are_reported() {
     assert_eq!(lines("AT_", &reached_files()), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Dock.java", &[19])].concat()));
+}
+
+const SPILL: &str = "package e;
+
+import java.util.concurrent.Executor;
+
+class Spill implements Runnable {
+  private int count;
+  private final Executor gang;
+
+  Spill(Executor gang) { this.gang = gang; }
+
+  public void run() {
+    tally();
+    gang.execute(() -> count++);
+    imbibe(count);
+  }
+
+  private void tally() {
+    count++;
+  }
+
+  private void imbibe(int value) {}
+}
+";
+
+const LATCH: &str = "package e;
+
+class Latch implements Runnable {
+  private boolean stilled;
+
+  public void run() {
+    Runnable wane = new Runnable() {
+      public void run() { stilled = true; }
+    };
+    Runtime.getRuntime().addShutdownHook(new Thread(wane));
+    while (!stilled) stride();
+  }
+
+  private void stride() {
+    if (Math.random() > 0.99) stilled = true;
+  }
+}
+";
+
+const QUAY: &str = "package e;
+
+public class Quay {
+  final Chore chore = new Chore();
+
+  public void jolt() { chore.count++; }
+
+  static class Chore implements Runnable {
+    private int count;
+
+    public void run() {
+      tally();
+      imbibe(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void imbibe(int value) {}
+  }
+}
+";
+
+const MAST: &str = "package e;
+
+public class Mast {
+  final Toil toil = new Toil();
+
+  public void wane() { toil.stilled = true; }
+
+  static class Toil extends Thread {
+    private boolean stilled;
+
+    public void run() {
+      while (!stilled) stride();
+    }
+
+    private void stride() {
+      if (Math.random() > 0.99) stilled = true;
+    }
+  }
+}
+";
+
+const FERRY: &str = "package e;
+
+public class Ferry {
+  private final Runnable notch = new Notch();
+
+  void now() { notch.run(); }
+
+  static class Notch implements Runnable {
+    private int count;
+
+    public void run() {
+      tally();
+      imbibe(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void imbibe(int value) {}
+  }
+}
+";
+
+const KEEL: &str = "package e;
+
+public class Keel {
+  abstract static class Hull implements Runnable {
+    public void now() { run(); }
+  }
+
+  static class Oar extends Hull {
+    private int count;
+
+    public void run() {
+      tally();
+      imbibe(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void imbibe(int value) {}
+  }
+}
+";
+
+fn touched_files() -> Vec<(&'static str, &'static str)> {
+    vec![("e/Spill.java", SPILL), ("e/Latch.java", LATCH), ("e/Quay.java", QUAY), ("e/Mast.java", MAST), ("e/Ferry.java", FERRY), ("e/Keel.java", KEEL)]
+}
+
+/// #4057, #4058: the one-thread exemption needs every other path to the field ruled out. Still reported, as
+/// SpotBugs reports them: a job whose class holds a lambda or an anonymous class that touches the field, a job field
+/// the enclosing class writes on the job (a counter and a stop flag), and a job whose `run()` the file calls
+/// through a `Runnable` reference or from a superclass.
+#[test]
+fn job_fields_other_code_can_reach_are_reported() {
+    let hardened = lines("AT_", &touched_files());
+    assert_eq!(hardened, lines_with("AT_", &touched_files(), &["--spotbugs-exact"]));
+    for (file, _) in touched_files() {
+        let name = file.trim_start_matches("e/");
+        assert!(hardened.iter().any(|(found, _)| found == name), "{name} not reported: {hardened:?}");
+    }
 }
 
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.

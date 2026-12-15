@@ -10,8 +10,8 @@
 //! handed to several threads at once runs its `run()` concurrently, and is no longer reported.
 use super::super::Context;
 use super::{Method, PrivateCall};
-use crate::engine::source::{named_children, walk};
-use crate::java::helpers::has_modifier;
+use crate::engine::source::{children, named_children, walk};
+use crate::java::helpers::{declarators, has_modifier};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use tree_sitter::Node;
 
@@ -20,19 +20,22 @@ pub struct Entries {
     under: Vec<BTreeSet<usize>>,
     /// The positions of the job entries.
     jobs: HashSet<usize>,
+    /// The class's private fields that no code outside its own methods can touch: class and field name.
+    confined: HashSet<(String, String)>,
 }
 
 impl Entries {
-    /// Whether the two methods run on one thread: both under the same single job entry.
-    pub fn one_thread(&self, first: usize, second: usize) -> bool {
+    /// Whether the two methods use a field on one thread: both under the same single job entry, and the field one
+    /// only the job class's own code touches.
+    pub fn one_thread(&self, first: usize, second: usize, field: &(String, String)) -> bool {
         let [entry] = self.under[first].iter().copied().collect::<Vec<_>>()[..] else { return false };
-        self.jobs.contains(&entry) && self.under[first] == self.under[second]
+        self.jobs.contains(&entry) && self.under[first] == self.under[second] && self.confined.contains(field)
     }
 }
 
 /// Every method its own entry and none a job: what SpotBugs assumes.
 pub fn alone(methods: &[Method]) -> Entries {
-    Entries { under: (0..methods.len()).map(|at| BTreeSet::from([at])).collect(), jobs: HashSet::new() }
+    Entries { under: (0..methods.len()).map(|at| BTreeSet::from([at])).collect(), jobs: HashSet::new(), confined: HashSet::new() }
 }
 
 const JOBS: [(&str, &str); 2] = [("run", "java.lang.Runnable"), ("call", "java.util.concurrent.Callable")];
@@ -75,7 +78,72 @@ pub fn of<'a>(context: &Context<'a>, own: &str, body: Node<'a>, methods: &[Metho
             changed |= under[to].len() != before;
         }
     }
-    Entries { under, jobs: jobs(context, own, methods, &called(context, top, own)) }
+    // Code that may run on another thread inside the class: no job at all, whatever it touches.
+    let jobs = if spawns(body) { HashSet::new() } else { jobs(context, own, methods, &called(context, top, own)) };
+    Entries { under, jobs, confined: confined(context, own, body, top) }
+}
+
+/// Whether the class body holds a lambda, a method reference, an anonymous class or a local class.
+fn spawns(body: Node) -> bool {
+    let mut found = false;
+    walk(body, |node| {
+        found |= match node.kind() {
+            "lambda_expression" | "method_reference" => true,
+            "object_creation_expression" => node.child_by_field_name("body").is_some() || children(node).iter().any(|part| part.kind() == "class_body"),
+            kind if kind.ends_with("_declaration") && node.id() != body.id() => {
+                matches!(kind, "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") && node.parent().is_some_and(|parent| parent.kind() == "block")
+            }
+            _ => false,
+        };
+    });
+    found
+}
+
+/// The class body nearest around a node.
+fn body_of(node: Node) -> Option<Node> {
+    let mut at = node.parent();
+    while let Some(node) = at {
+        if matches!(node.kind(), "class_body" | "enum_body" | "interface_body") {
+            return Some(node);
+        }
+        at = node.parent();
+    }
+    None
+}
+
+/// The class's private fields whose name the top-level class uses only bare or on `this` inside the class body
+/// itself: no other object's field and no code of another class can reach them.
+fn confined(context: &Context, own: &str, body: Node, top: Node) -> HashSet<(String, String)> {
+    let declared: Vec<String> = named_children(body)
+        .into_iter()
+        .filter(|member| member.kind() == "field_declaration" && has_modifier(*member, "private"))
+        .flat_map(declarators)
+        .filter_map(|declarator| declarator.child_by_field_name("name").map(|name| context.text(name).to_string()))
+        .collect();
+    let mut reached: HashSet<&str> = HashSet::new();
+    walk(top, |node| {
+        let inside = body_of(node).is_some_and(|nearest| nearest.id() == body.id());
+        match node.kind() {
+            "field_access" => {
+                let on_this = node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
+                if !(on_this && inside) {
+                    reached.extend(node.child_by_field_name("field").map(|field| context.text(field)));
+                }
+            }
+            "identifier" if !inside => {
+                let parent = node.parent();
+                let named = parent.is_some_and(|parent| {
+                    let field = |name: &str| parent.child_by_field_name(name).is_some_and(|child| child.id() == node.id());
+                    (parent.kind() == "field_access" && field("field")) || (parent.kind() == "method_invocation" && field("name"))
+                });
+                if !named {
+                    reached.insert(context.text(node));
+                }
+            }
+            _ => {}
+        }
+    });
+    declared.into_iter().filter(|field| !reached.contains(field.as_str())).map(|field| (own.to_string(), field)).collect()
 }
 
 /// The outermost class around `node`: every class nested in it may call a nested class's private methods.
@@ -87,13 +155,18 @@ fn top_level(node: Node) -> Node {
     at
 }
 
-/// The names of the class's methods the top-level class calls or names directly: calls that resolve to the class
-/// or do not resolve, and method references.
+/// The names of the class's methods the top-level class calls or names directly: calls not on `super` that resolve
+/// to the class or one of its supertypes, or do not resolve, and method references.
 fn called<'a>(context: &Context<'a>, top: Node<'a>, own: &str) -> HashSet<&'a str> {
+    let index = context.resolver.index;
     let mut names = HashSet::new();
     walk(top, |node| {
+        let reaches = || {
+            let on_super = node.child_by_field_name("object").is_some_and(|object| object.kind() == "super");
+            !on_super && context.resolver.resolve_call(node).is_none_or(|call| call.declaring == own || index.is_subtype(own, &call.declaring))
+        };
         let name = match node.kind() {
-            "method_invocation" if context.resolver.resolve_call(node).is_none_or(|call| call.declaring == own) => node.child_by_field_name("name"),
+            "method_invocation" if reaches() => node.child_by_field_name("name"),
             "method_reference" => named_children(node).into_iter().filter(|part| part.kind() == "identifier").last(),
             _ => None,
         };
