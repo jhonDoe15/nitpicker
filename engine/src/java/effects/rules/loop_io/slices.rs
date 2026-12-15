@@ -126,10 +126,17 @@ impl Repeat<'_> {
     /// iterator whose `hasNext` it tests, `get` or an array load at the index it counts with, or the key or value of
     /// such an entry.
     fn own(&self, at: usize) -> bool {
+        self.taken(at, &mut Vec::new())
+    }
+
+    /// `own`, through the entries an entry came from; an entry taken from one it already passed through (`entry =
+    /// entry.getValue()` in the loop) is not one the loop takes itself.
+    fn taken(&self, at: usize, through: &mut Vec<usize>) -> bool {
         let (flow, origins) = (self.flow, self.origins);
-        if !self.program.element(flow, at) || !self.innermost(at) {
+        if through.contains(&at) || !self.program.element(flow, at) || !self.innermost(at) {
             return false;
         }
+        through.push(at);
         if (i32::from(IALOAD)..=i32::from(SALOAD)).contains(&flow.opcode(at)) {
             return self.counted(flow.operands(at).get(1).copied());
         }
@@ -141,7 +148,7 @@ impl Repeat<'_> {
                 named(flow, test, &["hasNext"]) && tested.items() == iterator.items()
             }),
             "get" => self.counted(flow.argument(at, 0)),
-            _ => iterator.items().iter().any(|entry| self.own(*entry as usize)),
+            _ => iterator.items().iter().any(|entry| self.taken(*entry as usize, through)),
         }
     }
 
