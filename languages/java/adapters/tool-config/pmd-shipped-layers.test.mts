@@ -37,7 +37,6 @@ describe("the shipped PMD ruleset under a project's ruleset", () => {
     ]);
 
     expect(references(layers.project ?? '')).toEqual([
-      'category/java/performance.xml/AvoidFileStream',
       'category/java/performance.xml/AvoidInstantiatingObjectsInLoops',
       'category/java/performance.xml/TooFewBranchesForSwitch',
       'category/java/performance.xml/InsufficientStringBufferDeclaration',

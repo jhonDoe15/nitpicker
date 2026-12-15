@@ -576,6 +576,13 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
       </property>
     </properties>
   </rule>
+  <rule ref="category/java/performance.xml/AvoidFileStream">
+    <properties>
+      <!-- Files has no form that wraps a FileDescriptor such as FileDescriptor.in. -->
+      <property name="violationSuppressXPath"
+                value="..[ArgumentList/*[1][pmd-java:typeIs('java.io.FileDescriptor')]]"/>
+    </properties>
+  </rule>
   <rule ref="category/java/performance.xml/UseArraysAsList">
     <properties>
       <!-- Only a loop that adds every element and does nothing else is a copy: a loop that

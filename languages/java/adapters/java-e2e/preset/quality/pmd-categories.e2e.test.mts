@@ -104,6 +104,7 @@ describe.skipIf(!enabled)('pinned PMD additional categories', () => {
   it('runs all three categories on main sources', () => {
     expect(reported('main')).toEqual([
       'AvoidArrayLoops',
+      'AvoidFileStream',
       'DontCallThreadRun',
       'HardCodedCryptoKey',
       'InsecureCryptoIv',
@@ -116,6 +117,7 @@ describe.skipIf(!enabled)('pinned PMD additional categories', () => {
   it('leaves the security category out of test sources, where fixed keys check known output', () => {
     expect(reported('test')).toEqual([
       'AvoidArrayLoops',
+      'AvoidFileStream',
       'DontCallThreadRun',
       'StringInstantiation',
       'UnusedFormalParameter',
