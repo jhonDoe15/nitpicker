@@ -1263,7 +1263,7 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
 
 - `REDOS` (#4047): a pattern is not reported when `regexp/no-super-linear-backtracking` (the check behind
   `BacktrackingRegex`), reading it as a whole-input match, finds no quantifier that can trade characters, so a
-  repetition that must consume a separator its inner classes exclude (`([a-z0-9-]+\.)*`, `(?:\.[0-9]+)?`) is
+  repetition that must consume a separator its inner classes exclude (`(#[0-9]+;)*`, `(?::[A-F]+)*`) is
   quiet. Only patterns built from constructs both engines read alike (the allow list in
   `src/java/spotbugs/taint/alike.rs`) get that verdict; any other keeps FindSecBugs'. `text.matches(p)`, `text` a
   parameter or local nothing reassigns, after a check that caps `text.length()` or `text.getBytes(..).length` at

@@ -13,7 +13,7 @@
 //!
 //! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped when `regexp/no-super-linear-backtracking`,
 //! the check behind `BacktrackingRegex`, reads it the same way and finds no quantifier that can trade characters,
-//! so a repetition that must consume a separator its inner classes exclude (`(\.[0-9]+)?`, `([a-z]+\.)*`) is not
+//! so a repetition that must consume a separator its inner classes exclude (`(?::[A-F]+)*`, `(#[0-9]+;)*`) is not
 //! reported. A pattern with syntax not known to read alike in Java and JavaScript (`alike.rs`) keeps the verdict
 //! above. A `matches` call on a text whose length the method caps at a small constant first is reported at priority
 //! 3, and the message says what the fix is: a cap on the input length.
@@ -136,10 +136,10 @@ mod tests {
 
     #[test]
     fn the_backtracking_check_clears_repetitions_split_by_a_separator_only() {
-        for clear in [r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$", r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", "(x[a]+)+", "([a]+)?"] {
+        for clear in ["^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$", "^[A-F]+(?::[A-F]+)*$", "(x[a]+)+", "([a]+)?"] {
             assert_eq!(backtracks(clear), Some(false), "{clear}");
         }
-        for ambiguous in [r"^([a-z.]+\.)+[a-z]+$", "^([a-z_]+)*[a-z_.]+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
+        for ambiguous in [r"^([a-z.]+\.)+[a-z]+$", "^(q[0-9a-z]*)+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
             assert_eq!(backtracks(ambiguous), Some(true), "{ambiguous}");
         }
         assert_eq!(backtracks("[a]+)+"), None);

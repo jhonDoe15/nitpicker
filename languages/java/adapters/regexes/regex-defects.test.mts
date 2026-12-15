@@ -86,11 +86,11 @@ describe('Java regex pattern defects', () => {
     const pattern = '"^(.*;+.*)+$"';
     const call = (text: string) => `${text}.matches(${pattern})`;
     const line = `  boolean m(String s, String t) { return ${call('s')} || ${call('t')}; }`;
-    writeFileSync(path.join(root, 'Twice.java'), `class Twice {\n${line}\n}\n`);
+    writeFileSync(path.join(root, 'Doubled.java'), `class Doubled {\n${line}\n}\n`);
     const at = (from: number) => ({
       tool: 'pmd',
       rule: 'BacktrackingRegex',
-      path: 'Twice.java',
+      path: 'Doubled.java',
       identity: 'x',
       message: 'generic',
       location: { line: 2, column: line.indexOf('"', from) + 1 },

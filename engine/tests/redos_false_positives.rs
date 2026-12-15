@@ -10,7 +10,7 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     let dir = std::env::temp_dir().join(format!("nitpicker-redos-false-positives-{run}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("e")).expect("dir");
-    std::fs::write(dir.join("e").join("Hosts.java"), source).expect("write");
+    std::fs::write(dir.join("e").join("Shapes.java"), source).expect("write");
     let out = dir.join("out.json");
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
@@ -29,18 +29,18 @@ fn redos(source: &str, flags: &[&str]) -> Vec<(u64, u64)> {
     found
 }
 
-const HOSTS: &str = r#"package e;
+const SHAPES: &str = r#"package e;
 
 import java.util.regex.Pattern;
 
-class Hosts {
-  static final Pattern LABELS = Pattern.compile("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$");
-  static final String RELEASE = "[0-9]+\\.[0-9]+(?:\\.[0-9]+)?";
+class Shapes {
+  static final Pattern PATHS = Pattern.compile("^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$");
+  static final String COLONS = "^[A-F]+(?::[A-F]+)*$";
   static final String DOTTED = "^([a-z.]+\\.)+[a-z]+$";
-  static final String WORDS = "^([a-z_]+)*[a-z_.]+$";
+  static final String WORDS = "^(q[0-9a-z]*)+$";
 
-  boolean release(String text) { return text.matches(RELEASE); }
-  boolean suffix(String text) { return text.matches("^([a-z]+\\.)*[a-z]+$"); }
+  boolean colonList(String text) { return text.matches(COLONS); }
+  boolean entities(String text) { return text.matches("^(#[0-9]+;)*[0-9]+$"); }
   boolean javaOnly(String text) { return text.matches("([\\p{Alpha}x]+\\.)+"); }
 
   boolean plainKey(String key) { return key.matches(DOTTED); }
@@ -49,26 +49,26 @@ class Hosts {
   boolean longCap(String key) { return key.length() <= 100000 && key.matches(DOTTED); }
   boolean otherText(String key, String label) { return label.length() <= 80 && key.matches(DOTTED); }
 
-  void named(String name) {
-    if (name.getBytes().length > 80) {
+  void named(String word) {
+    if (word.getBytes().length > 80) {
       fail();
-    } else if (!name.matches(WORDS)) {
+    } else if (!word.matches(WORDS)) {
       fail();
     }
   }
 
-  boolean guarded(String name) {
-    if (name.length() > 200) {
+  boolean guarded(String word) {
+    if (word.length() > 200) {
       return false;
     }
-    return name.matches(WORDS);
+    return word.matches(WORDS);
   }
 
-  boolean unguarded(String name) {
-    if (name.length() > 200) {
+  boolean unguarded(String word) {
+    if (word.length() > 200) {
       fail();
     }
-    return name.matches(WORDS);
+    return word.matches(WORDS);
   }
 
   String kept;
@@ -89,6 +89,25 @@ class Hosts {
   boolean octal(String s) { return s.matches("^([a-z]+\\0056?)+$"); }
   boolean braced(String s) { return s.matches("^([a-z]+\\x{2E}?)+$"); }
   boolean bracket(String s) { return s.matches("^([]a-z]+)+$"); }
+  boolean emojiEscape(String s) { return s.matches("^([a-z]+\\uD83C\\uDF35?)*[a-z]+$"); }
+  boolean emoji(String s) { return s.matches("^([a-z]+🌵?)*[a-z]+$"); }
+  boolean shadow() { if (kept == null) { String kept = ""; } return kept.length() <= 10 && kept.matches(DOTTED); }
+  boolean mirrored(String key) { return 200 >= key.length() && key.matches(DOTTED); }
+  boolean below(String key) { return key.length() < 100 && key.matches(DOTTED); }
+  boolean equalLength(String key) { return key.length() == 5 && key.matches(DOTTED); }
+  boolean equalMirrored(String key) { return 5 == key.length() && key.matches(DOTTED); }
+  boolean any(java.util.List<String> keys) { return keys.stream().anyMatch(w -> w.length() <= 80 && w.matches(DOTTED)); }
+  boolean anyLoose(java.util.List<String> keys) { return keys.stream().anyMatch(w -> w.matches(DOTTED)); }
+  boolean nullOrLong(String key) {
+    if (key == null || key.length() > 80) return false;
+    return key.matches(DOTTED);
+  }
+  boolean each(java.util.List<String> keys) { for (String k : keys) { if (k.length() <= 80 && k.matches(DOTTED)) return true; } return false; }
+  boolean local(int n) { String m = Integer.toOctalString(n); return m.length() <= 80 && m.matches(DOTTED); }
+  boolean notLong(String key) { return !(key.length() > 80) && key.matches(DOTTED); }
+  boolean inside(String key) { if (key.length() <= 80) { return key.matches(DOTTED); } return false; }
+  boolean variableCap(String key, int max) { return key.length() <= max && key.matches(DOTTED); }
+  boolean chars(String key) { return key.toCharArray().length <= 80 && key.matches(DOTTED); }
 
   void fail() {}
 }
@@ -96,16 +115,18 @@ class Hosts {
 
 #[test]
 fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
-    let found = redos(HOSTS, &[]);
+    let found = redos(SHAPES, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
     assert!(![6, 11, 12].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([13, 15, 53, 58, 59, 60].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!([13, 15, 53, 58, 59, 60, 61, 62].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
 #[test]
 fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() {
-    let found = redos(HOSTS, &[]);
-    for (line, priority) in [(15, 2), (16, 3), (17, 3), (18, 2), (19, 2), (24, 3), (33, 3), (40, 2), (44, 2), (45, 2), (51, 2), (54, 2), (55, 2), (56, 2), (57, 2)] {
+    let found = redos(SHAPES, &[]);
+    let capped = [16, 17, 24, 33, 64, 65, 68, 72, 74, 75, 76, 77];
+    let uncapped = [15, 18, 19, 40, 44, 45, 51, 54, 55, 56, 57, 63, 66, 67, 69, 78, 79];
+    for (line, priority) in capped.iter().map(|line| (*line, 3)).chain(uncapped.iter().map(|line| (*line, 2))) {
         assert!(found.contains(&(line, priority)), "line {line} at {priority}: {found:?}");
     }
     assert!(!found.contains(&(57, 3)), "the capped call hides the uncapped one beside it: {found:?}");
@@ -113,6 +134,6 @@ fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() 
 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
-    let found = redos(HOSTS, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    let found = redos(SHAPES, &["--spotbugs-exact"]);
+    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
 }
