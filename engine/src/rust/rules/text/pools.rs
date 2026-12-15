@@ -100,7 +100,12 @@ impl crate::engine::FileRule for SkippedPoolSettings {
 fn dropped(view: &View, call: u32) -> Option<&'static str> {
     let outer = view.parent(call)?;
     match view.kind(outer) {
-        "let_declaration" => view.field(outer, "pattern").filter(|pattern| view.text(*pattern).starts_with('_')).map(|_| "`let _ =`"),
+        // The wildcard `_` is an anonymous token: the tree keeps it in the declaration's marks, not as its pattern.
+        "let_declaration" => match view.field(outer, "pattern") {
+            Some(pattern) => view.text(pattern).starts_with('_'),
+            None => view.marks(outer).split(' ').any(|mark| mark == "_"),
+        }
+        .then_some("`let _ =`"),
         "field_expression" => {
             let method = view.parent(outer).filter(|method| view.kind(*method) == "call_expression")?;
             let name = callee(view, method)?;
