@@ -397,4 +397,31 @@ class Orders extends Controller {
       expect(endsAt(text, 4)).toBe(false);
     });
   });
+
+  it('reads no source until a branch is asked about, and others only when a name needs them', () => {
+    const read: string[] = [];
+    const entry = (file: string, text: string) => ({
+      file,
+      get text() {
+        read.push(file);
+        return text;
+      },
+    });
+    const index = textIndex([
+      entry(FILE, branch('stop();', 'static void stop() { throw new Error(); }')),
+      entry('Other.java', 'class Other { }\n'),
+    ]);
+    const ending = endingCalls(index, []);
+
+    expect(read).toEqual([]);
+    expect(ending.endsIfAt(FILE, 4)).toBe(false);
+    expect(read).toEqual([FILE]);
+    expect(ending.endsIfAt(FILE, 5)).toBe(true);
+    expect(read).toEqual([FILE]);
+    expect(ending.endsIfAt(FILE, 5)).toBe(true);
+    const virtual = branch('stop();', 'void stop() { throw new Error(); }');
+    const both = textIndex([entry('V.java', virtual), entry('Other.java', 'class Other { }\n')]);
+    expect(endingCalls(both, []).endsIfAt('V.java', 5)).toBe(true);
+    expect(read).toEqual([FILE, 'V.java', 'Other.java']);
+  });
 });

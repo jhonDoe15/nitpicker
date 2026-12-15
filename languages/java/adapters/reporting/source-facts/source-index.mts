@@ -47,8 +47,19 @@ export function sourceIndex({ projectRoot, sourceRoots }: IndexRoots): SourceInd
   return { files, source };
 }
 
-/** An index over texts already read, such as the main sources a review rule scans. */
+/** An index over texts already read, such as the main sources a review rule scans. A text is parsed
+ * the first time it is asked for, so a rule that finds no candidate parses nothing. */
 export function textIndex(texts: readonly { file: string; text: string }[]): SourceIndex {
-  const parsed = new Map(texts.map(({ file, text }) => [file, parseJava(text)]));
-  return { files: () => [...parsed.keys()], source: (file) => parsed.get(file) };
+  const byFile = new Map(texts.map((entry) => [entry.file, entry]));
+  const parsed = new Map<string, JavaSource>();
+  function source(file: string): JavaSource | undefined {
+    const entry = byFile.get(file);
+    if (entry === undefined) {
+      return undefined;
+    }
+    const found = parsed.get(file) ?? parseJava(entry.text);
+    parsed.set(file, found);
+    return found;
+  }
+  return { files: () => [...byFile.keys()], source };
 }
