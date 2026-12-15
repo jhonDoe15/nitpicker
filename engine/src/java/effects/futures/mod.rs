@@ -1,6 +1,9 @@
 //! `futures/AsyncBlocking.java`: `AsyncMethodDoesBlockingWork`, a method that returns a future but does its
 //! database or remote work before it returns, wrapping the result in a completed future; and `WaitOnAsyncTwin`, a
-//! wait on the future of an `...Async` method whose blocking twin the type also has.
+//! wait on the future of an `...Async` method whose blocking twin the type also has. The wait is left alone where
+//! the waiting method is that twin, and where the async method fans out: it starts one async call per element of
+//! something (itself or in a method it calls) and joins them, which no blocking twin does in parallel. The fan-out
+//! is read from the body, so it counts only for methods no class can override (`Program::sealed`).
 use crate::java::bytecode::annotations::Annotation;
 use crate::java::bytecode::code::opcodes::{ARETURN, CHECKCAST};
 use crate::java::bytecode::descriptor::{self, object_name};
@@ -10,6 +13,7 @@ use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
 use crate::java::effects::flow::origins::Origins;
 use crate::java::effects::flow::program::Program;
+use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
 use crate::java::effects::kinds::summaries::{self, Call, Summaries};
 use crate::java::effects::kinds::table::{DATABASE, REMOTE};
 use crate::java::effects::report::Report;
@@ -174,11 +178,37 @@ impl AsyncBlocking<'_> {
             };
             let Some(call) = direct(flow, waited).filter(|call| call.name.ends_with("Async")) else { continue };
             let Some(sync) = self.synchronous(call) else { continue };
+            if self.own_twin(flow, call) || self.fans_out(call, 0) {
+                continue;
+            }
             let simple = &call.owner[call.owner.rfind('/').map_or(0, |slash| slash + 1)..];
             let detail = format!("{}|{}.{}", flow.name, call.owner, call.name);
             let extra = vec![("async", format!("{simple}.{}()", call.name).into()), ("sync", sync.into())];
             self.report.add(TWIN, flow, index, detail, extra);
         }
+    }
+
+    /// Whether the waiting method is the blocking twin of the async one: same name less `Async`, same parameters,
+    /// on the async method's type.
+    fn own_twin(&self, flow: &MethodFlow, call: &Member) -> bool {
+        let (method, base) = (flow.def(), call.name.strip_suffix("Async").unwrap_or(&call.name));
+        *method.name == *base
+            && descriptor::parameters(&method.desc) == descriptor::parameters(&call.desc)
+            && self.program.index.is_subtype(flow.owner_name(), &call.owner)
+    }
+
+    /// Whether the body of the called method, or of a method it calls (two calls deep), starts a call that returns
+    /// a future once per element of a loop or a stream; each of those methods must be one no class overrides.
+    fn fans_out(&self, call: &Member, depth: usize) -> bool {
+        let declared = self.program.declaration(&call.owner, &call.name, &call.desc);
+        let sealed = self.program.sealed(&call.owner, &call.name, &call.desc);
+        let Some((declaring, method)) = declared.filter(|_| sealed) else {
+            return false;
+        };
+        let Some(body) = self.program.body(&declaring, method) else { return false };
+        let mut seen = FanOut { program: self.program, found: false, callees: Vec::new() };
+        Walker::new(self.program, true).walk(&body, Ctx::NONE, &mut seen);
+        seen.found || (depth < 2 && seen.callees.iter().any(|callee| self.fans_out(callee, depth + 1)))
     }
 
     fn waits(&self, call: &Member) -> bool {
@@ -206,6 +236,26 @@ impl AsyncBlocking<'_> {
         }
         let parents = node.super_name.iter().chain(&node.interfaces);
         parents.into_iter().any(|parent| self.declares(parent, name, parameters, depth + 1))
+    }
+}
+
+/// What `fans_out` sees of a method body: a call returning a future per element, and the calls to go into.
+struct FanOut<'a> {
+    program: &'a Program,
+    found: bool,
+    callees: Vec<Arc<Member>>,
+}
+
+impl Visitor for FanOut<'_> {
+    fn visit(&mut self, _flow: &Rc<MethodFlow>, _index: usize, call: &Arc<Member>, ctx: Ctx) {
+        let future = object_name(descriptor::returns(&call.desc))
+            .is_some_and(|kind| self.program.index.is_subtype_of_any(kind, FUTURES));
+        self.found |= ctx.element && future;
+        self.callees.push(call.clone());
+    }
+
+    fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, ctx: Ctx) {
+        self.visit(flow, index, target, ctx);
     }
 }
 
