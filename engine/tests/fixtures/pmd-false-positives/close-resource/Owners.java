@@ -2,6 +2,7 @@ import static org.mockito.Mockito.mock;
 
 import com.google.gson.stream.JsonWriter;
 import io.prometheus.client.Histogram;
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.Closeable;
 import java.io.FileInputStream;
@@ -174,10 +175,13 @@ class Owners {
     Reader content = new InputStreamReader(file);
     Pipe disk = new Pipe(content);
     use(memory); use(disk);
+    try (Reader opened = file(name)) {
+      BufferedReader managed = new BufferedReader(opened);
+      use(managed);
+    }
     try (Connection connection = DriverManager.getConnection(name)) {
-      Pipe managed = new Pipe(connection);
       Statement statement = connection.createStatement();
-      use(managed); use(statement);
+      use(statement);
     }
   }
 
@@ -206,10 +210,9 @@ class Owners {
   }
 
   void inferred() {
-    var names = java.util.Set.of(new Holder(null), new Holder(null), new Holder(null));
     var first = new elsewhere.Account(1L);
     var second = new elsewhere.Account(2L);
     var unresolved = java.util.Set.of(first, second, first);
-    use(names); use(unresolved);
+    use(unresolved);
   }
 }

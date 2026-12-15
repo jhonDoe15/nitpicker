@@ -37,13 +37,16 @@
            from a private, static or final same-class helper that returns one); a get or peek on a ThreadLocal, map,
            list, queue or atomic reference held in a field or parameter, or a reflective Field.get; a field read the
            method never reassigns; a process-wide context; or a chain of calls on a parameter where each call returns
-           its receiver (a Gson JsonWriter, or a final method of this file that only returns this). It is also not
+           its receiver (a Gson JsonWriter, or a method of the receiver's own class in this file that cannot be
+           overridden and only returns this). It is also not
            reported when it is handed to a field or parameter through set, put, add, offer, push or register, or to a
            constructor whose object is returned, stored or itself closeable; when finally passes it to a private,
            static or final same-class helper that closes that parameter unconditionally (a null check aside), or to a
            close, release or dispose helper of another class that takes a Closeable; when finally calls a metric
-           timer's observeDuration(); or when it only wraps in-memory streams, a resource of the enclosing try, or a
-           stream the caller passed in. -->
+           timer's observeDuration(); or when it only wraps in-memory streams, or a stream the caller passed in, or
+           is a JDK wrapper that closes its delegate (BufferedReader, InputStreamReader, GZIPInputStream, ...) over
+           a resource of the enclosing try. A closer helper must reach close() with no return, throw, break or
+           continue before it. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $name := string(@Name),
@@ -82,14 +85,28 @@ let $name := string(@Name),
         [*[1][pmd-java:typeIs('org.mockito.Mockito')]
          or *[1][self::ArgumentList] and $mockito and empty($class/MethodDeclaration[@Name = $n/@MethodName])])
     },
-    $memory := function($n, $self) {
+    $declared := function($a) {
+      let $own := $method//VariableDeclarator[VariableId/@Name = $a[self::VariableAccess]/@Name]
+                    [count(ancestor::ClassBody[1] | $class) = 1]
+      return $own[count($own) = 1][not(VariableId/@Name = $reassigned)]/*[2]
+    },
+    $memory := function($n, $depth, $self) {
+      $depth > 0 and (
       exists($n[self::ConstructorCall or self::VariableAccess][pmd-java:typeIs('java.io.ByteArrayInputStream')
         or pmd-java:typeIs('java.io.StringReader') or pmd-java:typeIs('java.io.CharArrayReader')])
       or exists($n[self::ConstructorCall]/ArgumentList/*[pmd-java:typeIs('java.lang.AutoCloseable')])
-         and (every $a in $n/ArgumentList/*[pmd-java:typeIs('java.lang.AutoCloseable')] satisfies ($self($a, $self)
-               or (some $d in $scope//VariableDeclarator
-                                [VariableId/@Name = $a[self::VariableAccess][not(@Name = $reassigned)]/@Name]/*[2]
-                   satisfies $self($d, $self))))
+         and (every $a in $n/ArgumentList/*[pmd-java:typeIs('java.lang.AutoCloseable')]
+              satisfies ($self($a, $depth - 1, $self)
+                         or (some $d in $declared($a) satisfies $self($d, $depth - 1, $self)))))
+    },
+    $closesDelegate := function($n) {
+      some $type in ('java.io.BufferedReader', 'java.io.BufferedWriter', 'java.io.BufferedInputStream',
+                     'java.io.BufferedOutputStream', 'java.io.InputStreamReader', 'java.io.OutputStreamWriter',
+                     'java.io.PrintWriter', 'java.io.PrintStream', 'java.io.DataInputStream',
+                     'java.io.DataOutputStream', 'java.io.PushbackInputStream', 'java.io.PushbackReader',
+                     'java.io.LineNumberReader', 'java.util.zip.GZIPInputStream', 'java.util.zip.GZIPOutputStream',
+                     'java.util.zip.ZipInputStream', 'java.util.zip.ZipOutputStream', 'java.util.Scanner')
+      satisfies exists($n[self::ConstructorCall][pmd-java:typeIsExactly($type)])
     },
     $kept := function($c) {
       exists($c[parent::ReturnStatement or parent::VariableDeclarator[parent::FieldDeclaration]])
@@ -109,13 +126,20 @@ let $name := string(@Name),
               and (some $close in $m/Block//MethodCall[@MethodName = 'close'][*[1][self::VariableAccess[@Name = $p]]]
                    satisfies (every $a in $close/ancestor::*[count(. | $m/Block/ancestor::*)
                                                              != count($m/Block/ancestor::*)]
-                              satisfies $guarded($a, $p)))))
+                              satisfies $guarded($a, $p))
+                     and empty($close/preceding::*[self::ReturnStatement or self::ThrowStatement
+                                                   or self::BreakStatement or self::ContinueStatement
+                                                   or self::YieldStatement]
+                                                  [count(ancestor::MethodDeclaration[1] | $m) = 1]))))
     },
     $selfReturning := function($c) {
       exists($c[pmd-java:typeIs('com.google.gson.stream.JsonWriter')]
                /*[1][pmd-java:typeIs('com.google.gson.stream.JsonWriter')])
-      or (let $decls := $unit//MethodDeclaration[@Name = $c/@MethodName]
-                                                [FormalParameters/@Size = count($c/ArgumentList/*)]
+      or (let $decls := $unit//ClassDeclaration
+                          [some $owner in @CanonicalName
+                           satisfies exists($c/*[1][pmd-java:typeIsExactly(string($owner))])]
+                          /ClassBody/MethodDeclaration[@Name = $c/@MethodName]
+                                                      [FormalParameters/@Size = count($c/ArgumentList/*)]
           return exists($decls) and (every $m in $decls satisfies $sealed($m) and exists($m//ReturnStatement)
                    and empty($m//ReturnStatement[not(*[1][self::ThisExpression])])))
     },
@@ -172,8 +196,8 @@ return .[
      and exists(.[pmd-java:typeIs('io.prometheus.client.Histogram.Timer')
                   or pmd-java:typeIs('io.prometheus.client.Summary.Timer')
                   or pmd-java:typeIs('io.prometheus.metrics.core.datapoints.Timer')])
-  or not($name = $reassigned) and $memory($value, $memory)
-  or exists($value/ArgumentList/VariableAccess[@Name = $twr])
+  or not($name = $reassigned) and $memory($value, 8, $memory)
+  or exists($value[$closesDelegate(.)]/ArgumentList/VariableAccess[@Name = $twr])
   or exists($value[self::ConstructorCall]/ArgumentList/VariableAccess[not(@Name = $reassigned)]
        [@Name = $scope//VariableDeclarator[*[2][self::ConstructorCall]/ArgumentList/VariableAccess/@Name = $streams]
                  /VariableId/@Name])

@@ -142,18 +142,20 @@ fn empty_collection_not_asked_of_a_nullable_method() {
 
 /// A local that the method provably does not own is not reported (#4054): a Mockito mock (also from a sealed helper),
 /// a `get` on a holder field or a reflective lookup, a field it never reassigns, a process-wide getter, a
-/// self-returning chain on a parameter; one handed to a field or parameter (`set`, `put`, `add`) or a kept constructor; one closed in
-/// `finally` by a sealed same-class helper, a `Closeable` close helper or a timer's `observeDuration()`; and one that
-/// only wraps memory, a resource of the enclosing try or a caller's stream. In `Owners.java` a connection opened and
-/// used, a discarded constructor, a helper that keeps it, a close outside `finally`, a statement on the try's resource,
-/// a child derived from a field and a wrapper over a file stay reported; every local in `Leaks.java` is the nearest
-/// real leak to one of the shapes let through (an own `mock`, an overridable helper, a removed or supplied value, a
-/// local list, a field moved out, a conditional or overridable closer, a non-closing helper, a copy, a reassigned or
-/// mixed stream, a path parameter, a resource nested in an argument) and stays reported too.
+/// self-returning chain on a parameter of the method's own class; one handed to a field or parameter (`set`, `put`,
+/// `add`) or a kept constructor; one closed in `finally` by a sealed helper that reaches `close()` on every path, a
+/// `Closeable` close helper or a timer's `observeDuration()`; one that only wraps memory or a caller's stream; and a
+/// JDK delegate-closing wrapper over a resource of the enclosing try. In `Owners.java` the real shapes beside them stay
+/// reported. Every local in `Leaks.java` is the nearest real leak to a shape let through and stays reported too,
+/// including a socket accepted from a try's server socket, a custom wrapper over a try's resource, a closer that
+/// returns early, a same-named `open()` on another type and a `var` stream; `cycle` makes two wrappers name each other
+/// through an anonymous class's local, and the engine must still finish.
 #[test]
 fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
-    let leaks = [105, 106, 111, 114, 120, 126, 52, 53, 58, 59, 60, 63, 64, 66, 72, 74, 80, 81, 82];
-    let owners = [108, 110, 128, 158, 175, 179, 188, 204, 71, 84, 98];
+    let leaks = [
+        121, 122, 127, 130, 136, 142, 149, 153, 161, 178, 179, 189, 68, 69, 74, 75, 76, 79, 80, 82, 88, 90, 96, 97, 98,
+    ];
+    let owners = [109, 111, 129, 159, 176, 183, 192, 208, 72, 85, 99];
     let expected: Vec<String> = (leaks.iter().map(|line| format!("Leaks.java:{line}")))
         .chain(owners.iter().map(|line| format!("Owners.java:{line}")))
         .collect();

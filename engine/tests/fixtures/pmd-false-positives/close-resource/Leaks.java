@@ -1,13 +1,18 @@
 import static org.mockito.Mockito.spy;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.Closeable;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.PushbackInputStream;
 import java.io.Reader;
 import java.io.SequenceInputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -24,15 +29,26 @@ class Leaks {
   final Map<String, Reader> open = new java.util.HashMap<>();
   Supplier<Reader> readers;
   Reader installed;
+  boolean shared;
 
   static class Holder {
     Holder(Reader reader) {}
   }
 
   static class Chain implements Closeable {
+    Chain() {}
+    Chain(Reader reader) {}
     Chain self() { return this; }
     Chain copy() { return new Chain(); }
     @Override public void close() {}
+  }
+
+  static final class Repo {
+    Repo open() { return this; }
+  }
+
+  interface Store {
+    InputStream open();
   }
 
   static class Track {
@@ -126,5 +142,55 @@ class Leaks {
       Reader opened = file(lookup(connection));
       use(opened);
     }
+  }
+
+  void notOwnedByTheTry(int port, String name) throws IOException {
+    try (ServerSocket server = new ServerSocket(port)) {
+      Socket client = accept(server);
+      use(client);
+    }
+    try (Reader reader = file(name)) {
+      Chain wrapped = new Chain(reader);
+      use(wrapped);
+    }
+  }
+
+  static Socket accept(ServerSocket server) throws IOException { return server.accept(); }
+
+  void notClosedOnEveryPath(String name) throws IOException {
+    InputStream in = null;
+    try {
+      in = new FileInputStream(name);
+      in.read();
+    } finally {
+      release(in);
+    }
+  }
+
+  private void release(Closeable closeable) throws IOException {
+    if (shared) {
+      return;
+    }
+    closeable.close();
+  }
+
+  void notSelfReturning(Store store, String name) throws IOException {
+    InputStream in = store.open();
+    var inferred = new FileInputStream(name);
+    use(in); use(inferred);
+  }
+
+  // Two wrappers that name each other through an anonymous class's local: the engine must finish.
+  void cycle(InputStream raw) throws IOException {
+    InputStream in = new BufferedInputStream(raw);
+    InputStream peek = new PushbackInputStream(in);
+    Object task = new Object() {
+      int call() throws IOException {
+        InputStream raw = new DataInputStream(in);
+        return raw.read();
+      }
+    };
+    peek.read();
+    use(task);
   }
 }
