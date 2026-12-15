@@ -37,6 +37,11 @@ function read(violations: unknown[], options: { directory?: string; kotlin?: tru
 const KOTLIN_FILE = 'src/main/kotlin/shop/Import.kt';
 const PATH = '`Import.run()` calls `Loader.load()`, which calls `OrderRepository.findById()`';
 const PER_ITEM = 'once per loop item';
+const ROW_WRITES = [
+  'Change the rows with one statement when they all get the same value (`UPDATE ... WHERE id IN (...)`,',
+  '`deleteAllByIdInBatch`); a row write with its own value stays one statement per row (`saveAll` alone does not',
+  'change that), and a JDBC batch (`batchUpdate`, `addBatch`, `hibernate.jdbc.batch_size`) cuts the round trips:',
+].join(' ');
 const LOOPS_FINE =
   'Paging, polling and retry loops are fine; a loop the rule misjudges (a cursor kept in an object or array, a page count read first) goes in `exceptions`.';
 const BATCH_ENDPOINT =
@@ -54,8 +59,8 @@ describe('readEffectsFindings', () => {
         path: JAVA_FILE,
         identity: 'IoCallInLoop:Import.run|Loader.load()>OrderRepository.findById()',
         message: sentence(
-          'Fetch or write all items at once (`findAllById`, `saveAll`, `deleteAllById`, `WHERE id IN (...)`,',
-          `or a helper that takes the whole list): ${PATH} ${PER_ITEM}, one query each.`,
+          'Fetch all items at once (`findAllById`, `WHERE id IN (...)`, or a helper that takes the whole list):',
+          `${PATH} ${PER_ITEM}, one query each.`,
           LOOPS_FINE,
           exception('IoCallInLoop', JAVA_FILE),
         ),
@@ -77,10 +82,29 @@ describe('readEffectsFindings', () => {
       ),
     ],
     [
+      { path: ['Loader.store()', 'OrderRepository.save()'] },
+      sentence(
+        ROW_WRITES,
+        '`Import.run()` calls `Loader.store()`, which calls `OrderRepository.save()`',
+        `${PER_ITEM}, one query each.`,
+        LOOPS_FINE,
+        exception('IoCallInLoop', JAVA_FILE),
+      ),
+    ],
+    [
       { form: 'concurrent' },
       sentence(
-        'Fetch or write the items in one query (`findAllById`, `saveAll`, `WHERE id IN (...)`):',
+        'Fetch the items in one query (`findAllById`, `WHERE id IN (...)`):',
         `${PATH} for each item, and running them concurrently still sends one query per item.`,
+        exception('IoCallInLoop', JAVA_FILE),
+      ),
+    ],
+    [
+      { form: 'concurrent', path: ['Loader.store()', 'OrderRepository.save()'] },
+      sentence(
+        ROW_WRITES,
+        '`Import.run()` calls `Loader.store()`, which calls `OrderRepository.save()`',
+        'for each item, and running them concurrently still sends one query per item.',
         exception('IoCallInLoop', JAVA_FILE),
       ),
     ],

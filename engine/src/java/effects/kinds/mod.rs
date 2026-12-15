@@ -1,5 +1,6 @@
 //! `kinds/Kinds.java`: the kind of I/O a call does by itself, from the owner type and the method name.
 pub mod imports;
+mod literals;
 pub mod sites;
 pub mod summaries;
 pub mod table;

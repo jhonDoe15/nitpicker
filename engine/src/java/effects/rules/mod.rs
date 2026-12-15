@@ -42,7 +42,10 @@ pub fn run(program: &Program, report: &mut Report, module: &Module) -> Sums {
     program.set_io(Rc::new(move |program, flow, index| {
         flow.call(index).is_some_and(|call| known.kind(program, &call.owner, &call.name, &call.desc).is_some())
     }));
-    loop_io::run(program, &summaries, report);
+    // The loop rule alone leaves out the branches a literal argument rules out.
+    let pruning = Summaries::pruning();
+    pruning.compute(program);
+    loop_io::run(program, &pruning, report);
     accumulator_copy::run(program, report);
     graphql::run(program, &summaries, list_types.as_ref(), report);
     let entities = Entities::new(&program.index, batch_fetch_size(module) > 1);

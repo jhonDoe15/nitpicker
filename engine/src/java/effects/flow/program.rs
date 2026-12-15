@@ -2,9 +2,9 @@
 use super::lambdas::{self, Use};
 use super::loops::{self, Loop};
 use super::method::{Budget, MethodFlow};
-use crate::java::bytecode::class::Method;
+use crate::java::bytecode::class::{ACC_STATIC, Method};
 use crate::java::bytecode::code::opcodes::{IALOAD, SALOAD};
-use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_BRIDGE, ACC_SYNTHETIC, ClassIndex};
+use crate::java::effects::classes::index::{ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PRIVATE, ACC_SYNTHETIC, ClassIndex};
 use crate::java::effects::classes::store::Loaded;
 use crate::java::effects::kinds::Kinds;
 use crate::java::effects::kinds::sites::CallSites;
@@ -192,7 +192,11 @@ impl Program {
         }
         let io = self.io.borrow().clone();
         let found: Vec<Loop> = match flow.analyzed() {
-            true => loops::find(flow, &|index| io(self, flow, index), &|index| self.element(flow, index)),
+            true => {
+                let (element, fixed) = (|at: usize| self.element(flow, at), |at: usize| self.from_fixed(flow, at));
+                let bound = |at: usize| self.fixed_exit(flow, at);
+                loops::find(flow, [&|index| io(self, flow, index), &element, &fixed, &bound])
+            }
             false => Vec::new(),
         };
         flow.loops.get_or_init(|| found.into()).clone()
@@ -230,5 +234,14 @@ impl Program {
             queue.extend(node.class.super_name.iter().chain(&node.class.interfaces).cloned());
         }
         None
+    }
+
+    /// Whether a call to the method runs the body it resolves to whatever the receiver is: the declaration is
+    /// `static`, `private`, `final` or a constructor, or its class is `final`. Any other method may be overridden
+    /// by a class this view does not see.
+    pub fn sealed(&self, owner: &str, name: &str, desc: &str) -> bool {
+        let Some((declaring, method)) = self.declaration(owner, name, desc) else { return false };
+        let closed = declaring.method(method).access & (ACC_STATIC | ACC_PRIVATE | ACC_FINAL) != 0;
+        name == "<init>" || closed || declaring.class.access & ACC_FINAL != 0
     }
 }
