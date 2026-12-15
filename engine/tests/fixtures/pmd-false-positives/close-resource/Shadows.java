@@ -9,8 +9,8 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 // Calls that Java binds to a method other than the one the class body shows: an enclosing class's `mock`, an
-// interface default that is a closer match than the class's own closing helper, and a qualified call to a helper
-// that does not close. Each local here stays reported.
+// interface default that is a closer match than the class's own closing helper, a qualified call to a helper that
+// does not close, and a chain call a superclass overload answers with a new resource. Each local here stays reported.
 final class Shadows {
   static Connection mock(Class<?> type) throws SQLException {
     return DriverManager.getConnection("jdbc:x");
@@ -67,4 +67,27 @@ final class Parked {
       Vault.dispose(in);
     }
   }
+}
+
+class Rooted implements Closeable {
+  Rooted with(String label) {
+    return new Rooted();
+  }
+
+  @Override public void close() {}
+}
+
+final class Sprout extends Rooted {
+  Sprout with(Object label) {
+    return this;
+  }
+}
+
+final class Grafted {
+  void lengthen(Sprout sprout) {
+    Rooted grown = sprout.with("x");
+    use(grown);
+  }
+
+  private static void use(Object value) {}
 }
