@@ -23,7 +23,8 @@ import java.util.function.Supplier;
 import org.hibernate.SessionFactory;
 
 // The nearest real leaks to the shapes Owners.java lets through: every local here is opened by its method and
-// nothing closes it, so each one stays reported.
+// nothing closes it, so each one stays reported. The exception is `cycle`, which only checks that the engine
+// finishes: PMD does not report its `in`, and `peek` wraps a wrapper of the caller's stream, which is exempt.
 class Leaks {
   final List<Reader> pool = new ArrayList<>();
   final Map<String, Reader> open = new java.util.HashMap<>();

@@ -141,37 +141,36 @@ fn empty_collection_not_asked_of_a_nullable_method() {
 }
 
 /// A local that the method provably does not own is not reported (#4054), on conditions read from the position of
-/// the code: while never reassigned, a Mockito mock or spy (also from a sealed, unique helper), a `get` on a holder
-/// field or a reflective lookup, a field read, a process-wide getter, a self-returning chain on a parameter of the
-/// receiver's own class, and a non-throwing input-side JDK wrapper over an in-memory JDK stream, the method's own try
-/// resource or a caller's stream; one stored by `put`, `add`, `push` or `set` on a resolved holder, assigned to a field
-/// through a constructor, or wrapped by a try resource, in the statement right after its declaration; one closed by a
-/// statement directly in the `finally` of the try right after its declaration. The real shapes beside them in
-/// `Owners.java` stay reported, and so does every local in `Leaks.java` and `Spills.java`: each is the nearest real
-/// leak to one of those shapes (reassigned after a borrowed start, closed on some paths only or after a call that can
-/// throw, `putIfAbsent`, output-side wrappers, a closeable wrapper that ignores what it wraps, a file mixed into a
-/// wrapper chain, a try resource shadowed in an anonymous class). Every top-level local of `Strays.java` stays
-/// reported too: a store under a condition or in a catch, a close in a nested try, a store or close next to a
-/// reassignment, a same-named local in an anonymous class or lambda, a helper bound in a superclass or an enum, a
-/// helper whose other branch returns a real connection, and a wrapper whose constructor can throw. `cycle` in
-/// `Leaks.java` makes two wrappers name each other through an anonymous class's local, and the engine must still
-/// finish.
+/// the code: while never reassigned, a Mockito mock or spy (also from a sealed, unique helper of a top-level class
+/// with no supertypes), a `get` on a holder field or a reflective lookup, a field read, a process-wide getter, a
+/// self-returning chain on a parameter of the receiver's own class, and a non-throwing input-side JDK wrapper over the
+/// method's own try resource or a caller's stream; one stored by `put`, `add` or `set` on a holder the method otherwise
+/// only reads, or wrapped by such a JDK wrapper assigned to a field, in the statement right after its declaration; one
+/// closed by the first statement of the `finally` of the try right after its declaration, through the class's closing
+/// helper or a timer's `observeDuration()`. The real shapes beside them in `Owners.java` stay reported, and so does
+/// every local in `Leaks.java` and `Spills.java` (but `cycle`, which only checks that the engine finishes): each is the
+/// nearest real leak to one of those shapes. Every top-level local of `Strays.java` and `Shadows.java` stays reported
+/// too: a store under a condition, in a catch or undone in `finally`, a close in a nested try or after a statement that
+/// can throw, a store or close next to a reassignment, a same-named local in an anonymous class or lambda, a call Java
+/// binds to an enclosing class, a supertype or an interface default, a qualified helper that does not close, a
+/// constructor that only reads the stream, and a wrapper whose constructor can throw.
 #[test]
 fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
     let leaks = [
-        100, 123, 124, 129, 132, 137, 138, 144, 151, 155, 163, 180, 181, 191, 69, 70, 71, 76, 77, 78, 81, 82, 84, 90,
-        92, 98, 99,
+        100, 101, 124, 125, 130, 133, 138, 139, 145, 152, 156, 164, 181, 182, 192, 70, 71, 72, 77, 78, 79, 82, 83, 85,
+        91, 93, 99,
     ];
-    let owners = [111, 113, 131, 161, 175, 176, 177, 178, 185, 194, 210, 73, 86];
+    let owners = [103, 105, 111, 132, 162, 176, 177, 178, 179, 186, 195, 211, 69, 82];
+    let shadows = [21, 37, 54, 63];
     let spills = [102, 109, 114, 124, 126, 132, 143, 144, 42, 50, 59, 76, 91, 98];
-    let strays = [103, 115, 136, 142, 152, 163, 170, 180, 191, 40, 55, 65, 72, 84, 93];
+    let strays = [100, 110, 115, 129, 139, 148, 158, 170, 191, 197, 207, 218, 225, 235, 246, 46, 61, 71, 78, 90];
     let expected: Vec<String> = leaks
         .iter()
         .map(|line| format!("Leaks.java:{line}"))
         .chain(owners.iter().map(|line| format!("Owners.java:{line}")))
+        .chain(shadows.iter().map(|line| format!("Shadows.java:{line}")))
         .chain(spills.iter().map(|line| format!("Spills.java:{line}")))
         .chain(strays.iter().map(|line| format!("Strays.java:{line}")))
         .collect();
     assert_eq!(lines("close-resource", "CloseResource"), expected);
 }
-

@@ -29,15 +29,11 @@ class Owners {
   final List<Reader> pool = new java.util.ArrayList<>();
   Reader installed;
   Pipe installedPipe;
-  Holder held;
+  BufferedReader held;
   Histogram latency;
   Pipe source;
 
   interface Ctx extends AutoCloseable {}
-
-  static class Io {
-    static void release(Closeable closeable) {}
-  }
 
   static class Holder {
     Holder(Reader reader) {}
@@ -95,11 +91,7 @@ class Owners {
     Reader c = file(name);
     pool.add(c);
     Reader d = file(name);
-    held = new Holder(d);
-    Reader e = file(name);
-    try (BufferedReader pipe = new BufferedReader(e)) {
-      use(pipe);
-    }
+    held = new BufferedReader(d);
   }
 
   Holder returnedHolder(String name) throws IOException {
@@ -123,7 +115,16 @@ class Owners {
       work();
     } finally {
       shut(a, "a");
-      Io.release(b);
+      shut(b, "b");
+    }
+  }
+
+  void closedByQualifiedHelper(String name) throws IOException {
+    Reader a = file(name);
+    try {
+      work();
+    } finally {
+      Owners.shut(a, "a");
     }
   }
 

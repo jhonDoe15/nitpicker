@@ -6,20 +6,26 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.jar.Manifest;
 import java.util.zip.GZIPInputStream;
 
 // Leaks that the positional conditions of the CloseResource exemptions must keep: a store or close that does not run
-// on every path, a local reassigned after it was stored or before it was closed, a same-named local of a nested class
-// body or lambda, a helper call that binds elsewhere, and a wrapper constructor that can throw. Each local declared
-// at the top of a method here stays reported, except where a comment says otherwise.
+// on every path, a store the method undoes, a close after a statement that can throw, a local reassigned after it was
+// stored or before it was closed, a same-named local of a nested class body or lambda, a helper call that binds
+// elsewhere, a constructor that only reads the stream, and a wrapper constructor that can throw. Each local declared
+// at the top of a method here stays reported, except `out` in secondCloser, which the first statement of the finally
+// closes.
 final class Strays {
   private Map<String, InputStream> kept;
   private List<InputStream> spare;
+  private final ThreadLocal<InputStream> current = new ThreadLocal<>();
+  private Manifest manifest;
 
   private static void release(Closeable closeable) throws IOException {
     if (closeable != null) {
@@ -76,6 +82,55 @@ final class Strays {
       }
       return in.read();
     } finally {
+      release(in);
+    }
+  }
+
+  int scopedThenRemoved(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    current.set(in);
+    try {
+      return in.read();
+    } finally {
+      current.remove();
+    }
+  }
+
+  int putThenRemoved(String key, String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    kept.put(key, in);
+    try {
+      return in.read();
+    } finally {
+      kept.remove(key);
+    }
+  }
+
+  void manifestOnly(String path) throws IOException {
+    InputStream in = new FileInputStream(path);
+    manifest = new Manifest(in);
+  }
+
+  int secondCloser(String source, String target) throws IOException {
+    InputStream in = null;
+    OutputStream out = null;
+    try {
+      in = new FileInputStream(source);
+      out = new java.io.FileOutputStream(target);
+      out.write(in.read());
+      return 0;
+    } finally {
+      release(out);
+      release(in);
+    }
+  }
+
+  int flushedBeforeRelease(String path, OutputStream sink) throws IOException {
+    InputStream in = new FileInputStream(path);
+    try {
+      return in.read();
+    } finally {
+      sink.flush();
       release(in);
     }
   }
