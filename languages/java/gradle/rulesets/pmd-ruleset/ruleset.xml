@@ -476,14 +476,18 @@ return .[empty(ancestor::*[self::ForStatement or self::ForeachStatement or self:
   </rule>
   <rule ref="category/java/multithreading.xml/AvoidSynchronizedAtMethodLevel">
     <properties>
-      <!-- A synchronized method whose calls all stay in memory is a short, correct critical section. In memory
-           means a call on a JDK value type, a JDK collection the class built itself (a final field or a local
-           initialized with `new` of a JDK collection), a logger, a few System clock calls, or the class's own
-           private, static or final method (or any method of a final class) that is itself in memory; an
-           overload is followed only without arguments or in a class that neither extends nor implements
-           anything. Everything else, including suppliers or other functions passed as values, collections
-           handed in, method references and overridable methods, may do network, file or database I/O while it
-           holds the lock and stays reported. -->
+      <!-- A synchronized method whose calls all stay in memory, and whose state stays under its lock, is a short,
+           correct critical section. In memory means a call on a JDK value type, a JDK collection the class built
+           itself (a final field or a local initialized with `new` of a JDK collection), a logger, a few System
+           clock calls, or the class's own private, static or final method (or any method of a final class) that
+           is itself in memory; an overload is followed only without arguments or in a class that neither extends
+           nor implements anything. Under its lock means every field the method or those helpers touch is private
+           and used only in synchronized methods of the same kind (instance or static) or blocks on the same lock
+           (this or the class), or in a private helper every call of which is; a final immutable value, and a read
+           of a concurrent collection a final field was built with, are allowed. Everything else stays reported:
+           suppliers or other functions passed as values, collections handed in, method references, overridable
+           methods, a field another class or an unlocked path can change, an inherited field, a static field under
+           an instance lock, and a class body other than a plain class. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -533,6 +537,7 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $exactly := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIsExactly($t)]) },
     $typed := function($n, $types) { some $t in $types satisfies exists($n[pmd-java:typeIs($t)]) },
     $class := ancestor::ClassBody[1],
+    $top := ancestor::ClassBody[last()],
     $declaration := $class/parent::*,
     $open := not($declaration[self::ClassDeclaration or self::RecordDeclaration]) or exists($declaration/ExtendsList)
              or exists($declaration/ImplementsList),
@@ -572,8 +577,56 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
                       and (every $m in $own satisfies exists($m/Block)
                              and ($sealed or exists($m[pmd-java:modifiers() = ('private', 'static', 'final')]))
                              and $self($m/Block, $depth + 1, $self)))))
-    }
-return .[$pure(Block, 0, $pure)]
+    },
+    $calledOwn := function($bodies) {
+      $methods[@Name = $bodies//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]/@MethodName]/Block },
+    $follow := function($bodies, $depth, $self) {
+      if ($depth >= 3) then $bodies else ($bodies, $self($calledOwn($bodies), $depth + 1, $self)) },
+    $reached := $follow(Block, 0, $follow),
+    $touched := $reached//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]/@Name,
+    $inherited := some $n in $reached//VariableAccess satisfies (
+      not($n/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]
+            //VariableId[@Name = $n/@Name])
+      and not($top//FieldDeclaration/VariableDeclarator/VariableId[@Name = $n/@Name])),
+    $concurrentTypes := ('java.util.concurrent.ConcurrentHashMap', 'java.util.concurrent.ConcurrentSkipListMap',
+                         'java.util.concurrent.ConcurrentSkipListSet', 'java.util.concurrent.CopyOnWriteArrayList',
+                         'java.util.concurrent.CopyOnWriteArraySet', 'java.util.concurrent.ConcurrentLinkedQueue',
+                         'java.util.concurrent.ConcurrentLinkedDeque'),
+    $static := function($n) { exists($n/ancestor-or-self::FieldDeclaration[pmd-java:modifiers() = 'static']) },
+    $isStatic := exists(.[pmd-java:modifiers() = 'static']),
+    $direct := function($use) {
+      if ($isStatic)
+      then exists($use/ancestor::SynchronizedStatement[*[1][self::ClassLiteral]
+                    [ClassType/@SimpleName = $declaration/@SimpleName]])
+           or exists($use/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'synchronized']
+                       [pmd-java:modifiers() = 'static'][ancestor::ClassBody[1] is $class])
+      else exists($use/ancestor::SynchronizedStatement[*[1][self::ThisExpression]][ancestor::ClassBody[1] is $class])
+           or exists($use/ancestor::MethodDeclaration[1][pmd-java:modifiers() = 'synchronized']
+                       [not(pmd-java:modifiers() = 'static')][ancestor::ClassBody[1] is $class]) },
+    $locked := function($use) {
+      $direct($use)
+      or (let $m := $use/ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ClassBody][1]
+                      [self::MethodDeclaration][pmd-java:modifiers() = 'private'][ancestor::ClassBody[1] is $class],
+              $calls := $top//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
+          return exists($m) and exists($calls) and (every $c in $calls satisfies $direct($c))) },
+    $guarded := $class/FieldDeclaration/VariableDeclarator[VariableId/@Name = $touched],
+    $halfLocked := $inherited or (some $field in $guarded satisfies (
+      let $fields := $field/parent::FieldDeclaration,
+          $immutable := exists($fields[pmd-java:modifiers() = 'final'])
+                        and (exists($fields/PrimitiveType)
+                             or $exactly($fields/ClassType, ('java.lang.String', 'java.lang.Integer', 'java.lang.Long',
+                                 'java.lang.Short', 'java.lang.Byte', 'java.lang.Boolean', 'java.lang.Character',
+                                 'java.lang.Double', 'java.lang.Float'))),
+          $concurrent := exists($fields[pmd-java:modifiers() = 'final'])
+                         and exists($field/*[last()][self::ConstructorCall][$exactly(., $concurrentTypes)])
+      return not($immutable) and (not($fields[pmd-java:modifiers() = 'private']) or ($static($field) and not($isStatic))
+        or (some $use in $top//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
+                              [@Name = $field/VariableId/@Name]
+                              [not(ancestor::ConstructorDeclaration or ancestor::Initializer)]
+            satisfies not($locked($use)) and not($concurrent and exists($use/parent::MethodCall[*[1] is $use]
+              [@MethodName = ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'size', 'isEmpty',
+                              'peek')]))))))
+return .[exists($class)][$pure(Block, 0, $pure) and not($halfLocked)]
 ]]></value>
       </property>
     </properties>
@@ -582,12 +635,14 @@ return .[$pure(Block, 0, $pure)]
     <properties>
       <!-- A synchronized block on a lock the class owns (this, its own Class, or a private final field no local
            or parameter shadows) that stays in memory as for AvoidSynchronizedAtMethodLevel, and a double-checked
-           lazy init of a private volatile field (a lock of the field's scope, == null outside and inside,
-           nothing else in the block, no use of the field after it is set), are correct. Still reported: any
-           other lock (an enum, string, boxed value, local, parameter, non-final or non-private field, another
-           class's Class object), a block whose lock or touched fields are used outside the same lock (only
-           reads of a concurrent collection a final field was built with, and final immutable values, are
-           allowed), a static field guarded by an instance lock, and a block that may do I/O. -->
+           lazy init of a private volatile field (a lock of the field's scope, == null outside and inside, nothing
+           else in the block, and the inner branch ending in its only assignment, which sets the field straight to
+           a constructor or method call result), are correct. Still reported: any other lock (an enum, string,
+           boxed value, local, parameter, non-final or non-private field, another class's Class object), a block
+           whose lock or touched fields (including those its own helpers touch) are not private or are used
+           outside the same lock (only private helpers every call of which holds it, reads of a concurrent
+           collection a final field was built with, and final immutable values, are allowed), an inherited field,
+           a static field guarded by an instance lock, and a block that may do I/O. -->
       <property name="violationSuppressXPath">
         <value><![CDATA[
 let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Integer', 'java.lang.Long',
@@ -691,10 +746,6 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
     $shared := $exactly($lock, ('java.lang.String', 'java.lang.Integer', 'java.lang.Long', 'java.lang.Short',
                                 'java.lang.Byte', 'java.lang.Boolean', 'java.lang.Character'))
                or exists($lock[pmd-java:typeIs('java.lang.Enum')]),
-    $concurrentTypes := ('java.util.concurrent.ConcurrentHashMap', 'java.util.concurrent.ConcurrentSkipListMap',
-                         'java.util.concurrent.ConcurrentSkipListSet', 'java.util.concurrent.CopyOnWriteArrayList',
-                         'java.util.concurrent.CopyOnWriteArraySet', 'java.util.concurrent.ConcurrentLinkedQueue',
-                         'java.util.concurrent.ConcurrentLinkedDeque'),
     $static := function($n) { exists($n/ancestor-or-self::FieldDeclaration[pmd-java:modifiers() = 'static']) },
     $instanceLock := exists($lock[self::ThisExpression]) or (exists($member) and not($static($member))),
     $sameLock := function($s) {
@@ -702,15 +753,34 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
       or exists($lock[self::ClassLiteral][ClassType/@SimpleName = $s/*[1][self::ClassLiteral]/ClassType/@SimpleName])
       or (exists($name) and exists($s/*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
                                      [@Name = $name])) },
-    $locked := function($use) {
+    $direct := function($use) {
       exists($use/ancestor::SynchronizedStatement[$sameLock(.)])
       or (exists($lock[self::ThisExpression]) and exists($use/ancestor::MethodDeclaration[1]
             [pmd-java:modifiers() = 'synchronized'][not(pmd-java:modifiers() = 'static')][ancestor::ClassBody[1] is $class]))
       or (exists($lock[self::ClassLiteral]) and exists($use/ancestor::MethodDeclaration[1]
             [pmd-java:modifiers() = 'synchronized'][pmd-java:modifiers() = 'static'][ancestor::ClassBody[1] is $class])) },
-    $touched := Block//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]/@Name,
+    $calledOwn := function($bodies) {
+      $methods[@Name = $bodies//MethodCall[*[1][self::ArgumentList or self::ThisExpression]]/@MethodName]/Block },
+    $follow := function($bodies, $depth, $self) {
+      if ($depth >= 3) then $bodies else ($bodies, $self($calledOwn($bodies), $depth + 1, $self)) },
+    $reached := $follow(Block, 0, $follow),
+    $touched := $reached//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]/@Name,
+    $inherited := some $n in $reached//VariableAccess satisfies (
+      not($n/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]
+            //VariableId[@Name = $n/@Name])
+      and not($top//FieldDeclaration/VariableDeclarator/VariableId[@Name = $n/@Name])),
+    $concurrentTypes := ('java.util.concurrent.ConcurrentHashMap', 'java.util.concurrent.ConcurrentSkipListMap',
+                         'java.util.concurrent.ConcurrentSkipListSet', 'java.util.concurrent.CopyOnWriteArrayList',
+                         'java.util.concurrent.CopyOnWriteArraySet', 'java.util.concurrent.ConcurrentLinkedQueue',
+                         'java.util.concurrent.ConcurrentLinkedDeque'),
+    $locked := function($use) {
+      $direct($use)
+      or (let $m := $use/ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ClassBody][1]
+                      [self::MethodDeclaration][pmd-java:modifiers() = 'private'][ancestor::ClassBody[1] is $class],
+              $calls := $top//MethodCall[@MethodName = $m/@Name][*[1][self::ArgumentList or self::ThisExpression]]
+          return exists($m) and exists($calls) and (every $c in $calls satisfies $direct($c))) },
     $guarded := $class/FieldDeclaration/VariableDeclarator[VariableId/@Name = ($touched, $name)],
-    $halfLocked := some $field in $guarded satisfies (
+    $halfLocked := $inherited or (some $field in $guarded satisfies (
       let $fields := $field/parent::FieldDeclaration,
           $immutable := exists($fields[pmd-java:modifiers() = 'final'])
                         and (exists($fields/PrimitiveType)
@@ -719,13 +789,13 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
                                  'java.lang.Double', 'java.lang.Float'))),
           $concurrent := exists($fields[pmd-java:modifiers() = 'final'])
                          and exists($field/*[last()][self::ConstructorCall][$exactly(., $concurrentTypes)])
-      return not($immutable) and (($static($field) and $instanceLock)
+      return not($immutable) and (not($fields[pmd-java:modifiers() = 'private']) or ($static($field) and $instanceLock)
         or (some $use in $top//*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression]]]
                               [@Name = $field/VariableId/@Name]
                               [not(ancestor::ConstructorDeclaration or ancestor::Initializer)]
             satisfies not($locked($use)) and not($concurrent and exists($use/parent::MethodCall[*[1] is $use]
               [@MethodName = ('get', 'getOrDefault', 'containsKey', 'containsValue', 'contains', 'size', 'isEmpty',
-                              'peek')]))))),
+                              'peek')])))))),
     $isNull := function($condition, $field) {
       exists($condition[self::InfixExpression][@Operator = '=='][NullLiteral]
         [*[self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression or self::TypeExpression]]]
@@ -740,11 +810,15 @@ let $values := ('java.lang.String', 'java.lang.StringBuilder', 'java.lang.Intege
        else $instanceLock and not($shadowed))
       and $isNull($outer/*[1], $field)
       and (some $inner in Block[count(*) = 1]/IfStatement[count(*) = 2] satisfies ($isNull($inner/*[1], $field)
-        and count($inner//AssignmentExpression[*[1][@Name = $field]]) = 1
-        and (some $set in $inner//AssignmentExpression[*[1][@Name = $field]] satisfies
-               not($inner//*[self::VariableAccess or self::FieldAccess][@Name = $field][. >> $set]
-                     [not(ancestor::AssignmentExpression[. is $set])])))))
-return .[$owned and not($shared)][($pure(Block, 0, $pure) and not($halfLocked)) or $dcl]
+        and (let $then := $inner/*[2],
+                 $last := ($then[self::Block]/*[last()], $then[self::ExpressionStatement])
+             return count($then//AssignmentExpression) = 1
+               and not($then//UnaryExpression[@Operator = ('++', '--')])
+               and exists($last[self::ExpressionStatement]/AssignmentExpression
+                            [*[1][self::VariableAccess or self::FieldAccess[*[1][self::ThisExpression or self::TypeExpression]]]
+                              [@Name = $field]]
+                            [*[2][self::ConstructorCall or self::MethodCall]])))))
+return .[exists($class)][$owned and not($shared)][($pure(Block, 0, $pure) and not($halfLocked)) or $dcl]
 ]]></value>
       </property>
     </properties>

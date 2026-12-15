@@ -16,6 +16,8 @@ import org.asynchttpclient.Response;
 import play.mvc.Controller;
 
 public class Waits extends Controller {
+    private static final int NO_TIMEOUT = -1;
+    private static final int TEN_SECONDS = 10_000;
     private BoundRequestBuilder request;
 
     String clientDefault() throws Exception {
@@ -163,5 +165,52 @@ public class Waits extends Controller {
 
     String timeoutBeforeTheSend(Requests requests) throws Exception {
         return requests.url("https://example.test").timeout("10s").sendAsync().get();
+    }
+
+    String disabledByConstant() throws Exception {
+        return request.setRequestTimeout(NO_TIMEOUT).execute().get().getResponseBody();
+    }
+
+    String boundedByConstant() throws Exception {
+        return request.setRequestTimeout(TEN_SECONDS).execute().get().getResponseBody();
+    }
+
+    String computedTimeout(int seconds) throws Exception {
+        return request.setRequestTimeout(seconds * 1000).execute().get().getResponseBody();
+    }
+
+    String isoTimeout(Requests requests) throws Exception {
+        return requests.url("https://example.test").timeout("PT10S").getAsync().get();
+    }
+
+    void afterListener(Eventual<String> reply, CompletableFuture<String> target) {
+        reply.addListener(done -> {
+            try {
+                target.complete(done.get());
+            } catch (Exception e) {
+                target.completeExceptionally(e);
+            }
+        });
+    }
+
+    void listenerOnAnotherSource(Signals signals, CompletableFuture<String> target) {
+        signals.addListener(done -> {
+            try {
+                target.complete(done.get());
+            } catch (Exception e) {
+                target.completeExceptionally(e);
+            }
+        });
+    }
+
+    void reassignedInListener(Eventual<String> reply, Eventual<String> other, CompletableFuture<String> target) {
+        reply.addListener(done -> {
+            try {
+                done = other;
+                target.complete(done.get());
+            } catch (Exception e) {
+                target.completeExceptionally(e);
+            }
+        });
     }
 }

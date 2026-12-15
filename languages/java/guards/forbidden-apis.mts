@@ -5,7 +5,6 @@ import { placeDeclarations } from './forbidden/declarations.mts';
 import { blanked } from '../ingest/source-text.mts';
 import { textOf } from '../../../shared/values/readers.mts';
 import type { ForbiddenUse } from './forbidden/forbidden-types.mts';
-import { threadNote } from './forbidden/thread-rank.mts';
 
 type Pending = Pick<ForbiddenUse, 'signature' | 'rule' | 'text'>;
 type ParsedUse = Omit<ForbiddenUse, 'file'>;
@@ -89,8 +88,7 @@ export function parseForbiddenApiUses(text: string): ParsedUse[] {
   return uses;
 }
 
-/** A use with a `note` (a thread started once, a sleep pacing a loop) is reported as a non-failing note. */
-function useFinding(use: ForbiddenUse, file: string, identity: Identity, note?: string): Finding {
+function useFinding(use: ForbiddenUse, file: string, identity: Identity): Finding {
   const declared: string[] =
     use.declaration === undefined ? [] : [use.declaration.kind, use.declaration.member];
   const owner = textOf(use.className.split('.').at(-1));
@@ -103,8 +101,8 @@ function useFinding(use: ForbiddenUse, file: string, identity: Identity, note?: 
       line: use.line,
       parts: [use.rule, owner, use.signature, ...declared],
     }),
-    message: `${use.text} Found: ${shortName(use.signature)}.${note === undefined ? '' : ` ${note}`}`,
-    classification: note === undefined ? 'enforceable' : 'descriptive',
+    message: `${use.text} Found: ${shortName(use.signature)}.`,
+    classification: 'enforceable',
     ...(use.line === undefined ? {} : { location: { line: use.line } }),
   };
 }
@@ -221,6 +219,6 @@ export function readForbiddenApiFindings(
   );
   const kept = withoutConvertedDates(located, source);
   return withoutRepeatedDeclarations(placeDeclarations(kept, source)).map((use) =>
-    useFinding(use, use.file, identity, threadNote(use, source)),
+    useFinding(use, use.file, identity),
   );
 }

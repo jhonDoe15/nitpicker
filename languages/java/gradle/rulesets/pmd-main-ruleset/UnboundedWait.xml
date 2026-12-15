@@ -6,11 +6,19 @@
         <value><![CDATA[
 let $timeouts := ('orTimeout', 'completeOnTimeout'),
     $chain := function($e, $self) { if ($e[self::MethodCall]) then ($e, $self($e/*[1], $self)) else () },
+    $literal := function($a) {
+      exists($a[self::NumericLiteral][translate(@Image, '0_lLdDfF.', '') != ''])
+      or exists($a[self::StringLiteral][matches(@Image, '^"([1-9][0-9]*\s*[a-zA-Z]*|PT?([0-9]+[DHMS])+)"$')]
+                  [matches(@Image, '[1-9]')]) },
     $positive := function($a) {
-      not($a[self::UnaryExpression or self::NullLiteral or self::BooleanLiteral])
-      and not($a[self::NumericLiteral][translate(@Image, '0_lLdDfF.', '') = ''])
-      and not($a[self::StringLiteral][starts-with(substring(@Image, 2), '0') or starts-with(substring(@Image, 2), '-')
-                                      or string-length(@Image) = 2]) },
+      $literal($a)
+      or (let $name := $a[self::VariableAccess]/@Name,
+              $named := $a/ancestor::CompilationUnit//VariableDeclarator[VariableId/@Name = $name]
+        return count($named) = 1
+          and exists($named/parent::FieldDeclaration[pmd-java:modifiers() = 'static'][pmd-java:modifiers() = 'final'])
+          and not($a/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression]
+                    //VariableId[@Name = $name])
+          and $literal($named/*[last()])) },
     $sends := ('getAsync', 'postAsync', 'putAsync', 'deleteAsync', 'execute', 'executeAsync', 'send', 'sendAsync'),
     $bounded := function($e) {
       let $stages := $chain($e, $chain)

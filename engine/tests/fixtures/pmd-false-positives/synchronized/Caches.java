@@ -11,8 +11,6 @@ public class Caches {
     private static Map<String, Integer> states = new ConcurrentHashMap<>();
     private static int classHits;
     private static int staticCount;
-    private static volatile Config global;
-    private static volatile Holder shared;
     private final Map<Long, Runnable> timers = new HashMap<>();
     private final Map<String, String> waiting = new HashMap<>();
     private final Map<String, String> cache = new HashMap<>();
@@ -23,43 +21,20 @@ public class Caches {
     private final Object lock = new Object();
     private final Repository repository;
     private final Function<String, String> loader;
-    private volatile Config config;
-    private volatile List<String> names;
-    private volatile Holder holder;
-    private volatile Holder filled;
-    private volatile int[] table;
-    volatile Config open;
     private Config plain;
     private int lockedHits;
     private int thisHits;
     private int mixed;
     private int hits;
+    private int pebbles;
+    private int sparrows;
+    private int spareCount;
+    static final int ROOF = 9;
+    int capHits;
 
     Caches(Repository repository, Function<String, String> loader) {
         this.repository = repository;
         this.loader = loader;
-    }
-
-    Config config() {
-        if (config == null) {
-            synchronized (this) { // P
-                if (config == null) {
-                    config = repository.load();
-                }
-            }
-        }
-        return config;
-    }
-
-    static Config global(Repository source) {
-        if (global == null) {
-            synchronized (Caches.class) { // P
-                if (global == null) {
-                    global = source.load();
-                }
-            }
-        }
-        return global;
     }
 
     boolean claim(String name) {
@@ -112,16 +87,6 @@ public class Caches {
         return counters.get(key);
     }
 
-    Config plainConfig() {
-        if (plain == null) {
-            synchronized (this) { // R
-                if (plain == null) {
-                    plain = repository.load();
-                }
-            }
-        }
-        return plain;
-    }
 
     static void refresh(Map<String, Integer> fresh) {
         synchronized (states) { // R
@@ -227,77 +192,41 @@ public class Caches {
         }
     }
 
-    List<String> names() {
-        if (names == null) {
-            synchronized (this) { // R
-                if (names == null) {
-                    names = new ArrayList<>();
-                    names.add("first");
-                }
-            }
+    void viaPebble() {
+        synchronized (lock) { // R
+            addPebble();
         }
-        return names;
     }
 
-    Config openConfig() {
-        if (open == null) {
-            synchronized (this) { // R
-                if (open == null) {
-                    open = repository.load();
-                }
-            }
-        }
-        return open;
+    private void addPebble() {
+        pebbles++;
     }
 
-    Holder sharedOne() {
-        if (shared == null) {
-            synchronized (this) { // R
-                if (shared == null) {
-                    shared = new Holder();
-                }
-            }
-        }
-        return shared;
+    int peekPebbles() {
+        return pebbles;
     }
 
-    Holder half() {
-        if (holder == null) {
-            synchronized (this) { // R
-                if (holder == null) {
-                    holder = new Holder();
-                    holder.count = 5;
-                }
-            }
+    void viaSparrow() {
+        synchronized (lock) { // P
+            addSparrow();
         }
-        return holder;
     }
 
-    Holder filled() {
-        if (filled == null) {
-            synchronized (this) { // R
-                if (filled == null) {
-                    filled = new Holder();
-                    fill(filled);
-                }
-            }
-        }
-        return filled;
+    private void addSparrow() {
+        sparrows++;
     }
 
-    private static void fill(Holder target) {
-        target.count = 1;
+    void bumpCap() {
+        synchronized (lock) { // R
+            capHits++;
+        }
     }
 
-    int[] table() {
-        if (table == null) {
-            synchronized (this) { // R
-                if (table == null) {
-                    table = new int[4];
-                    table[0] = 7;
-                }
+    void underRoof() {
+        synchronized (lock) { // P
+            if (spareCount < ROOF) {
+                spareCount++;
             }
         }
-        return table;
     }
 }
