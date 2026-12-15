@@ -878,12 +878,14 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   rejects a foreign type. The same call asserted true or used anywhere else stays reported.
 - `JavaTimeDefaultTimeZone` (#4065): on test sources (`--test-only`), `now()` of `LocalDateTime`, `LocalTime`,
   `OffsetDateTime`, `OffsetTime` or `ZonedDateTime` that the test only stores as a payload is not reported: passed
-  straight into a constructor, a builder step (an instance call returning its own receiver type) or a `void`
-  setter, or kept in a local whose every read is passed that way. It stays reported when handed to any other
-  method, asserted on, unused, or when its chain compares it (`isBefore`, `isAfter`, `equals`, `compareTo`,
-  `until`), takes a date from it (`toLocalDate`, `getDayOfWeek`, ...) or passes an explicit zone
-  (`.atZone(ZoneOffset.UTC)`); `LocalDate.now()` and the other date classes, whose value flips at midnight in the
-  host zone, are always reported.
+  straight into a constructor, or into a builder step (an instance call returning its own receiver type) or a `void`
+  setter of a class of the run's sources outside AssertJ, Hamcrest, Truth and JUnit, or kept in a local whose every
+  read is passed that way. Its chain may only shift it (`plus...`, `minus...`) or turn it into an instant. It stays
+  reported when handed to any other method (AssertJ's `isBefore`, `LocalDateTime.with`), asserted on, unused, read
+  for a field, a date or a format (`getHour`, `toLocalDate`, `toString`, ...), compared, given an explicit zone, or
+  when the method (the whole class, once the method writes a field) reads a date or time back that does not start
+  from `now()`; `LocalDate.now()` and the other date classes, whose value flips at midnight in the host zone, are
+  always reported.
 - `ReferenceEquality` (#4082): not reported when `this` meets each element of a scan (`p != this` on the parameter
   of a lambda handed to `filter`, `anyMatch` and the like, or on an enhanced `for` variable the loop does not
   reassign), when `==` is OR'ed (`!=` AND'ed) with a value test of the same pair (`a.equals(b)`,

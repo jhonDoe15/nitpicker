@@ -58,12 +58,13 @@ fn equals_incompatible_type_skips_equals_asserted_false() {
     assert_eq!(lines("EqualsIncompatibleType", "asserted-false", &["--test-only"]), [14, 15, 18]);
 }
 
-/// On test sources a timestamp `now()` stored into a new object, a builder step or a setter, directly or through a
-/// local, is not reported. One handed to any other method, unused, asserted on, compared, mixed with an explicit zone
-/// or turned into a date still is, and so is `LocalDate.now()`. Main sources report every one.
+/// On test sources a timestamp `now()` stored into a new object, a builder step or a setter of the test's own classes,
+/// directly or through a local, is not reported. One handed to any other method (AssertJ's `isBefore`, `with`),
+/// unused, asserted on, compared, read for its hour or date, mixed with an explicit zone, or stored where the test reads
+/// a date or time back still is, and so is `LocalDate.now()`. Main sources report every one.
 #[test]
 fn java_time_default_time_zone_skips_stored_timestamps_in_tests() {
-    let reported = [37, 38, 39, 40, 46, 47, 49, 50, 54, 58];
+    let reported = [39, 40, 41, 42, 48, 49, 51, 52, 56, 60, 66, 67, 70, 72, 75, 81];
     assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &["--test-only"]), reported);
-    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &[]), [28, 30, 32, 33, 37, 38, 39, 40, 46, 47, 49, 50, 54, 58]);
+    assert_eq!(lines("JavaTimeDefaultTimeZone", "test-timestamps", &[]), [[30, 32, 34, 35].as_slice(), &reported].concat());
 }

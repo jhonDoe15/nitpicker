@@ -1,10 +1,12 @@
 package e;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 
@@ -57,4 +59,26 @@ class TimeTest {
   int weekday() {
     return LocalDate.now().getDayOfWeek().getValue();
   }
+
+  static class Shift { Shift(int hour) {} }
+
+  void fluent(ZonedDateTime deadline) {
+    assertThat(deadline).isBefore(ZonedDateTime.now());
+    assertThat(deadline).isEqualTo(ZonedDateTime.now());
+  }
+
+  LocalDateTime combined(LocalDateTime day) { return day.with(LocalTime.now()); }
+
+  void hour() { new Shift(LocalTime.now().getHour()); }
+
+  void readBack() {
+    Event stored = new Event(ZonedDateTime.now(), "/r");
+    assertEquals(LocalDate.now(ZoneOffset.UTC), stored.at.toLocalDate());
+  }
+
+  Event kept;
+
+  void keep() { kept = new Event(ZonedDateTime.now(), "/k"); }
+
+  void check() { assertEquals(LocalDate.now(ZoneOffset.UTC), kept.path.isEmpty() ? null : kept.at.toLocalDate()); }
 }
