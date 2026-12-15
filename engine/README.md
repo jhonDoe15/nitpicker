@@ -1289,7 +1289,9 @@ SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a stil
   whose `equals` a mapped class declares and compares only `@Id` or `@EmbeddedId` fields; and a class whose
   `equals` tests `getClass()` of the receiver against the argument's and leaves out a field of its own state: one
   the class writes from a parameter of the writing method that no other field takes and no compared field is
-  computed from. A field written in `hashCode()` or `toString()` (a cache) or only from the other fields (derived)
+  computed from or reads (directly, or possibly through a local). Neither shape applies when the reported class, or
+  a class between it and the declaring one, declares its own `hashCode()`. A field written in `hashCode()` or
+  `toString()` (a cache) or only from the other fields (derived)
   does not count; any other field left out, one never written in the class among them, keeps the finding, as do a
   class read only from a class file, a value `equals` on a mapped base, a `super.equals` call, a project method
   named like a JDK comparison, or any other call.

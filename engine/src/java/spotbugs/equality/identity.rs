@@ -10,10 +10,11 @@
 //! `@Id` or `@EmbeddedId` fields: entity identity is the primary key. And an `equals` that tests `getClass()` of
 //! the receiver against the argument's and leaves out of its own instance fields (not `transient`) at least one that
 //! holds state of its own: it is defined by a key. A field left out holds state when the class writes it from a
-//! parameter of the writing method that no other field takes and no compared field is computed from; one written
-//! inside `hashCode()` or `toString()` is a cache, and
-//! one written only from the class's other fields is derived, neither of which counts. Any other field left out,
-//! one never written in the class among them, keeps the finding.
+//! parameter of the writing method that no other field takes, and no compared field is computed from that
+//! parameter or from the field itself; one written inside `hashCode()` or `toString()` is a cache, and one written
+//! only from the class's other fields is derived, neither of which counts. Any other field left out, one never
+//! written in the class among them, keeps the finding. Neither shape applies when the reported class, or one
+//! between it and the declaring class, declares a `hashCode()` of its own.
 use super::super::Context;
 use super::equals::takes;
 use crate::engine::source::{named_children, walk};
@@ -76,8 +77,17 @@ struct Reading {
 
 /// Whether the `equals` that `declaring` passes down to `own` is identity by design.
 pub fn by_design(context: &Context, own: &str, declaring: &ClassInfo) -> bool {
-    let Some(reading) = read(context, declaring) else { return false };
     let index = context.resolver.index;
+    // A class below the declaring one with a `hashCode()` of its own hashes what the inherited `equals` leaves out.
+    let mut below = Some(own.to_string());
+    while let Some(name) = below.filter(|name| *name != declaring.name) {
+        let Some(info) = index.get(&name) else { return false };
+        if info.methods.iter().any(|method| method.name == "hashCode" && method.parameters.is_empty()) {
+            return false;
+        }
+        below = info.superclass.clone();
+    }
+    let Some(reading) = read(context, declaring) else { return false };
     let keys = |field: &String| index.field(&declaring.name, field).is_some_and(|(_, field)| persistence(&field.annotations, KEYS));
     let persistent = index.get(own).is_some_and(|info| persistence(&info.class_annotations, PERSISTENT))
         && persistence(&declaring.class_annotations, MAPPED)
@@ -156,6 +166,19 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
     let mut seen: Vec<(String, Held, usize, Vec<String>)> = Vec::new();
     // The method and parameter of every value a compared field is written from.
     let mut flows: HashSet<(usize, String)> = HashSet::new();
+    // The fields a compared field is written or initialized from, and whether one is written from a local.
+    let mut fed: HashSet<String> = HashSet::new();
+    let mut opaque = false;
+    let none = HashSet::new();
+    for member in members.iter().filter(|member| member.kind() == "field_declaration") {
+        for declarator in declarators(*member) {
+            let field = declarator.child_by_field_name("name").map(|name| context.text(name).to_string()).unwrap_or_default();
+            let Some(value) = declarator.child_by_field_name("value").filter(|_| compared.contains(&field)) else { continue };
+            let read = reads(context, name, &none, value);
+            fed.extend(read.fields);
+            opaque |= read.local;
+        }
+    }
     let own = |node: Node| super::super::fields::field_key(context, unwrap(node)).filter(|(holder, _)| holder == name).map(|(_, field)| field);
     for member in members.iter().filter(|member| matches!(member.kind(), "method_declaration" | "constructor_declaration")) {
         let list = member.child_by_field_name("parameters").map(named_children).unwrap_or_default();
@@ -183,6 +206,8 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
             let read = value.map(|value| reads(context, name, &parameters, value));
             if compared.contains(field) {
                 flows.extend(read.iter().flat_map(|read| read.parameters.iter().map(|parameter| (member.id(), parameter.clone()))));
+                fed.extend(read.iter().flat_map(|read| read.fields.iter().cloned()));
+                opaque |= read.as_ref().is_some_and(|read| read.local);
             }
             let free: Vec<String> = read
                 .iter()
@@ -200,9 +225,11 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
             seen.push((field.clone(), kind, member.id(), free));
         }
     }
-    // A value stored from a parameter that also goes into a compared field may be determined by the compared ones.
+    // A value stored from a parameter that also goes into a compared field, or read by one, may be determined by the
+    // compared ones; so may any field when a compared one is written from a local.
     for (field, kind, member, free) in seen {
-        let mixed = kind == Held::State && free.iter().all(|parameter| flows.contains(&(member, parameter.clone())));
+        let computed = opaque || fed.contains(&field) || free.iter().all(|parameter| flows.contains(&(member, parameter.clone())));
+        let mixed = kind == Held::State && computed;
         writes.entry(field).and_modify(|kinds| kinds.push(if mixed { Held::Unknown } else { kind }));
     }
     writes
@@ -227,6 +254,10 @@ fn held<'a>(context: &Context<'a>, members: &[Node<'a>], name: &str, names: Vec<
 struct Reads {
     /// The class's own instance fields, on `this`.
     own: bool,
+    /// Their names.
+    fields: HashSet<String>,
+    /// A name that is no field, parameter or constant: a local, which may hold any field.
+    local: bool,
     /// The writing method's parameters.
     parameters: HashSet<String>,
     /// Anything else: a call, a local, another object's field.
@@ -242,11 +273,17 @@ fn reads(context: &Context, name: &str, parameters: &HashSet<&str>, value: Node)
         let on_this = node.kind() == "identifier" || node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
         match node.kind() {
             "identifier" | "field_access" if constant => {}
-            "identifier" | "field_access" if on_this && key.as_ref().is_some_and(|(holder, _)| holder == name) => found.own = true,
+            "identifier" | "field_access" if on_this && key.as_ref().is_some_and(|(holder, _)| holder == name) => {
+                found.own = true;
+                found.fields.extend(key.map(|(_, field)| field));
+            }
             "identifier" if parameters.contains(context.text(node)) => {
                 found.parameters.insert(context.text(node).to_string());
             }
-            "identifier" => found.other = true,
+            "identifier" => {
+                found.other = true;
+                found.local = true;
+            }
             "field_access" => {
                 found.other = true;
                 pending.extend(node.child_by_field_name("object"));

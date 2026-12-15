@@ -936,6 +936,71 @@ public class Almanac extends java.util.Date {
 }
 ";
 
+const PENNON: &str = "package e;
+
+public class Pennon {
+  int prow, stern, beam;
+
+  Pennon(int prow, int beam) {
+    this.prow = prow;
+    this.beam = beam;
+    this.stern = this.prow + this.beam;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Pennon p = (Pennon) o;
+    return prow == p.prow && stern == p.stern;
+  }
+
+  @Override public int hashCode() { return 31 * prow + stern; }
+}
+
+class LongPennon extends Pennon {
+  int heft;
+
+  LongPennon() { super(0, 1); }
+}
+";
+
+const GROMMET: &str = "package e;
+
+public class Grommet {
+  private String id;
+  private String name;
+
+  Grommet(String id, String name) {
+    this.id = id;
+    this.name = name;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    return id.equals(((Grommet) o).id);
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class Eyelet extends Grommet {
+  private int size;
+
+  Eyelet() { super(null, null); }
+
+  @Override public int hashCode() { return 31 * super.hashCode() + size; }
+}
+";
+
+const SCONCE: &str = "package e;
+
+@jakarta.persistence.Entity
+public class Sconce extends BaseRecord {
+  String wick;
+
+  @Override public int hashCode() { return wick.hashCode(); }
+}
+";
+
 const PERSISTENCE: [(&str, &str); 8] = [
     ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
     ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
@@ -990,6 +1055,9 @@ fn equality_files() -> Vec<(&'static str, &'static str)> {
         ("e/Streamer.java", STREAMER),
         ("e/Locket.java", LOCKET),
         ("e/Almanac.java", ALMANAC),
+        ("e/Pennon.java", PENNON),
+        ("e/Grommet.java", GROMMET),
+        ("e/Sconce.java", SCONCE),
     ]);
     files
 }
@@ -1001,7 +1069,7 @@ fn classes(names: &[&str]) -> Vec<(String, u64)> {
 }
 
 const EQUALS_REPORTED: &[&str] = &[
-    "Almanac.java", "Locket.java", "Streamer.java",
+    "Almanac.java", "Grommet.java", "Locket.java", "Pennon.java", "Sconce.java", "Streamer.java",
     "Badge.java", "Grade.java", "Gizmo.java", "Cog.java", "LooseLine.java", "Money.java", "OverridePrecept.java", "Person.java", "Point.java", "Merch.java", "Nook.java", "Sector.java", "StandIn.java", "Lapis.java", "Vec.java",
 ];
 const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
@@ -1016,7 +1084,8 @@ const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice
 /// the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one over all fields (directly,
 /// through a getter, or all but a cache, `transient` or written in `hashCode()`), one leaving out only a field
 /// derived from the others, one the class never writes, or one stored from a parameter a compared field is also
-/// computed from, an `instanceof` key (also one comparing the classes of two field values), one that calls a
+/// computed from or that a compared field reads, an `instanceof` key (also one comparing the classes of two field
+/// values), a subclass that hashes with a `hashCode()` of its own (key or entity), one that calls a
 /// method it cannot read through, a project overload of `equals` or `compare` among them, and an `equals` read only
 /// from a class file.
 #[test]
