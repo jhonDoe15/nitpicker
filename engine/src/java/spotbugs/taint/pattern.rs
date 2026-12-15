@@ -185,8 +185,8 @@ impl Parser {
             _ => return Some((1, Some(1))),
         };
         self.at += 1;
-        self.at += usize::from(self.peek(0) == Some('?'));
-        Some(found)
+        // A lazy or possessive quantifier leaves the pattern unparsed, so undecided.
+        (!matches!(self.peek(0), Some('?' | '+'))).then_some(found)
     }
 }
 

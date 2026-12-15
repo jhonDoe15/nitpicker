@@ -196,53 +196,61 @@ function defect(message: Message): Defect {
   };
 }
 
-const ATTACK_SENTENCE = '. Using any string accepted by ';
+const ATTACK_END = 'at least polynomial backtracking.';
+const SEVERITIES = ['This is going to cause exponential', 'This might cause exponential'];
 
-/** The quantifiers a backtracking message names, before the sentence on the attack string. */
-function quantifierPair(description: string): string {
-  return description.split(ATTACK_SENTENCE, 1).join('');
+/** A report's own subject and attack sentence, and the severity sentence after them, when it has that form. */
+function reportParts(
+  description: string,
+): { readonly said: string; readonly severity: string } | undefined {
+  const end = description.indexOf(ATTACK_END);
+  if (end < 0) {
+    return undefined;
+  }
+  const cut = end + ATTACK_END.length;
+  return { said: description.slice(0, cut), severity: description.slice(cut).trim() };
+}
+
+/** Lower is stronger: the plugin's exponential sentences first, any other after. */
+function severityRank(severity: string): number {
+  const rank = SEVERITIES.findIndex((start) => severity.startsWith(start));
+  return rank < 0 ? SEVERITIES.length : rank;
 }
 
 /**
- * Backtracking reports that say the same thing, merged (#4048): the plugin reports each quantifier
- * pair apart, so one pattern gave many findings at one site. Reports merge only when their attack
- * string and severity sentences match, so the merged text holds for every pair named and does not
- * depend on order; a pair whose subject is "This quantifier" stays apart, as it names no quantifier.
+ * One backtracking defect per pattern (#4048): the plugin reports each quantifier pair and attack
+ * string apart, so one pattern gave several findings at one site. The merged defect lists each
+ * report's own subject and attack, sorted so the text does not depend on quantifier order, and ends
+ * with the strongest severity sentence among them. Reports of another form are left as they are.
  */
 function mergedBacktracking(defects: readonly Defect[]): Defect[] {
-  const groups = new Map<string, Defect[]>();
-  for (const found of defects.filter(({ kind }) => kind === 'backtracking')) {
-    const pair = quantifierPair(found.description);
-    const key = pair.startsWith('This ') ? found.description : found.description.slice(pair.length);
-    groups.set(key, [...(groups.get(key) ?? []), found]);
+  const backtracking = defects.filter(({ kind }) => kind === 'backtracking');
+  const parts = backtracking.map(({ description }) => reportParts(description));
+  const [first] = backtracking;
+  if (
+    first === undefined ||
+    backtracking.length === 1 ||
+    parts.some((part) => part === undefined)
+  ) {
+    return [...defects];
   }
-  const merged = new Map<Defect, Defect>();
-  for (const [first, ...rest] of groups.values()) {
-    if (first !== undefined) {
-      merged.set(first, rest.length === 0 ? first : joined(first, rest));
-    }
-  }
+  const known = parts.filter((part) => part !== undefined);
+  const said = [...new Set(known.map((part) => part.said))].sort().join(' ');
+  const [severity] = known
+    .map((part) => part.severity)
+    .sort((left, right) => severityRank(left) - severityRank(right) || left.localeCompare(right));
+  const description = [said, severity].filter(Boolean).join(' ');
+  const merged: Defect = {
+    ...first,
+    description,
+    message: `${description}${first.message.slice(first.description.length)}`,
+  };
   return defects.flatMap((found) => {
     if (found.kind !== 'backtracking') {
       return [found];
     }
-    const kept = merged.get(found);
-    return kept === undefined ? [] : [kept];
+    return found === first ? [merged] : [];
   });
-}
-
-/** One defect naming the pairs of reports whose attack and severity sentences are the same. */
-function joined(first: Defect, rest: readonly Defect[]): Defect {
-  const pairs = [
-    ...new Set([first, ...rest].map(({ description }) => quantifierPair(description))),
-  ];
-  const named = pairs.join('; ');
-  const after = quantifierPair(first.description).length;
-  return {
-    ...first,
-    description: `${named}${first.description.slice(after)}`,
-    message: `${named}${first.message.slice(after)}`,
-  };
 }
 
 function dialectDependent(

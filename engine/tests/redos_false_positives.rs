@@ -120,6 +120,12 @@ class Shapes {
   static final Pattern TAILED = Pattern.compile("(#[0-9]+;)*[0-9]+$");
   static final Pattern HEADED = Pattern.compile("^(#[0-9]+;)*[0-9]+$");
   boolean tryBoth(String s) { return LOOSE.matcher(s).find() || HEADED.matcher(s).find(); }
+  boolean wrappedRun(String s) { return s.matches("^(?:(?:ab)+)(?:ab)+(?:#[0-9]+;)*$"); }
+  boolean wrappedOptional(String s) { return s.matches("^(?:(?:ab)+)?(?:ab)+$"); }
+  boolean optionalPair(String s) { return s.matches("^(?:(?:;[a]?[a]?c*)+x)+$"); }
+  boolean countedInLoop(String s) { return s.matches("^(?:(?:[a-f]{1,9}_?)+:)+[A-F]+$"); }
+  boolean nullableBody(String s) { return s.matches("^(?:(?:(?:ab)?(?:ab)?)+;)+$"); }
+  boolean lazyPair(String s) { return s.matches("^(?:(?:ab)?(?:ab)?)+?$"); }
 
   void fail() {}
 }
@@ -129,8 +135,8 @@ class Shapes {
 fn separator_delimited_repetitions_are_not_reported_but_ambiguous_ones_are() {
     let found = redos(SHAPES, &[]);
     let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
-    assert!(![6, 11, 12, 90].iter().any(|line| lines.contains(line)), "{found:?}");
-    assert!([13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89].iter().all(|line| lines.contains(line)), "{found:?}");
+    assert!(![11, 12, 90].iter().any(|line| lines.contains(line)), "{found:?}");
+    assert!([6, 13, 15, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 92, 93, 94, 95, 96, 97].iter().all(|line| lines.contains(line)), "{found:?}");
 }
 
 #[test]
@@ -147,5 +153,5 @@ fn a_small_length_cap_before_the_match_lowers_the_priority_only_for_that_text() 
 #[test]
 fn spotbugs_exact_keeps_findsecbugs_verdicts_and_priority() {
     let found = redos(SHAPES, &["--spotbugs-exact"]);
-    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
+    assert!([6, 11, 12, 15, 16, 24, 33, 53, 58, 59, 60, 61, 62, 83, 84, 85, 86, 87, 88, 89, 90, 92, 93, 94, 95, 96, 97].iter().all(|line| found.contains(&(*line, 2))), "{found:?}");
 }

@@ -1,28 +1,135 @@
 //! Closed evidence that a regular expression runs in time linear in its input (#4047). The JavaScript backtracking
 //! check only builds attacks from one character set and models one match attempt, so its silence alone proves
-//! nothing: a nested repetition of a unit of two or more characters (`((ab)+)*`) backtracks without it noticing,
-//! and an unanchored pattern a `find()` retries from every start costs a pass per start. REDOS drops a pattern only
-//! when this module also finds its shape safe and the site anchored.
+//! nothing. REDOS drops a pattern only when this module also finds it unambiguous and the site anchored.
 //!
-//! Safe: every repetition (`*`, `+`, `{n,}`, `{n,m}` with m > 1) that holds an unbounded repetition is delimited,
-//! its body a sequence whose first or last element is one mandatory character or class that nothing else in the
-//! body can match; no repetition wraps another repetition, alone or in a group of its own; no repeated group
-//! holds an alternation; and in every sequence, of two unbounded repetitions in turn, either both repeat a single
-//! character or class (the check's own ground) or a mandatory delimiter at the end of the first or the start of the
-//! second is a character nothing between and in the other can match, so the split between them is fixed. A
-//! lookaround, or anything this module does not parse, leaves the pattern undecided and reported.
+//! Unambiguous: the pattern's Glushkov position automaton is deterministic and every follow edge has one
+//! derivation. Each character or class occurrence is a position; nullable, first, last and follow are computed the
+//! usual way, a repetition adding last to first edges. From the start and from every position, no two positions
+//! that can come next may share a character, so a backtracking matcher has one way to take each character; and no
+//! edge may come from two constructs (`(a+)+` loops `a` to `a` twice), so it has one way to account for it.
 //!
-//! Anchored: `String.matches`, or a pattern whose text starts with `^` outside any alternation.
-
+//! Undecided, so reported: a repeated group whose body can match empty; a counted repetition with a variable count
+//! (`{n,m}`, `{n,}`) other than on a single character or class outside any repeated group, where it is read as `+`
+//! or `*`; an exact count on a group; a lazy or possessive quantifier; a lookaround; anything not parsed.
+//!
+//! Anchored: `String.matches`, or a pattern whose text starts with `^` outside any alternation, so a `find()` tries
+//! one start only.
 use super::pattern::{Chars, Item, Node, parse};
+use std::collections::BTreeSet;
 
-/// Whether the pattern's shape is safe as the module doc says; `None` when it cannot tell.
-pub fn delimited(text: &str) -> Option<bool> {
-    let top = parse(text)?;
-    if top.iter().any(|alternative| looks(alternative)) {
-        return None;
+/// The largest exact count read as copies of its character or class.
+const COPIES: u32 = 64;
+
+/// What a sub-expression contributes to the automaton.
+struct Part {
+    nullable: bool,
+    first: Vec<usize>,
+    last: Vec<usize>,
+}
+
+#[derive(Default)]
+struct Automaton {
+    positions: Vec<Chars>,
+    follow: Vec<BTreeSet<usize>>,
+    twice: bool,
+}
+
+impl Automaton {
+    fn position(&mut self, set: Chars) -> Part {
+        self.positions.push(set);
+        self.follow.push(BTreeSet::new());
+        let at = self.positions.len() - 1;
+        Part { nullable: false, first: vec![at], last: vec![at] }
     }
-    Some(top.iter().all(|alternative| sound(alternative)))
+
+    /// Adds the follow edges from every `from` to every `to`, noting an edge that already had a derivation.
+    fn link(&mut self, from: &[usize], to: &[usize]) {
+        for source in from {
+            for target in to {
+                self.twice |= !self.follow[*source].insert(*target);
+            }
+        }
+    }
+
+    fn alternation(&mut self, alternatives: &[Vec<Item>], looped: bool) -> Option<Part> {
+        let mut part = Part { nullable: false, first: Vec::new(), last: Vec::new() };
+        for alternative in alternatives {
+            let found = self.sequence(alternative, looped)?;
+            part.nullable |= found.nullable;
+            part.first.extend(found.first);
+            part.last.extend(found.last);
+        }
+        Some(part)
+    }
+
+    fn sequence(&mut self, items: &[Item], looped: bool) -> Option<Part> {
+        let mut part = Part { nullable: true, first: Vec::new(), last: Vec::new() };
+        for item in items {
+            let found = self.item(item, looped)?;
+            self.link(&part.last, &found.first);
+            if part.nullable {
+                part.first.extend(found.first.iter().copied());
+            }
+            part.last = if found.nullable { [part.last, found.last].concat() } else { found.last };
+            part.nullable &= found.nullable;
+        }
+        Some(part)
+    }
+
+    /// One item with its quantifier; `looped` says a repeated group encloses it.
+    fn item(&mut self, item: &Item, looped: bool) -> Option<Part> {
+        let set = match item.node {
+            Node::Set(set) => Some(set),
+            _ => None,
+        };
+        let plain_loop = item.max.is_none() && item.min <= 1;
+        match (item.min, item.max) {
+            (1, Some(1)) => self.node(&item.node, looped),
+            (0, Some(1)) => self.node(&item.node, looped).map(|part| Part { nullable: true, ..part }),
+            (count, Some(max)) if count == max && (2..=COPIES).contains(&count) => {
+                let set = set?;
+                let mut part = self.position(set);
+                for _ in 1..count {
+                    let next = self.position(set);
+                    self.link(&part.last, &next.first);
+                    part.last = next.last;
+                }
+                Some(part)
+            }
+            (min, _) if plain_loop || set.is_some() && !looped && item.max != Some(item.min) => {
+                let part = self.node(&item.node, true)?;
+                if part.nullable {
+                    return None;
+                }
+                self.link(&part.last, &part.first);
+                Some(Part { nullable: min == 0, ..part })
+            }
+            _ => None,
+        }
+    }
+
+    fn node(&mut self, node: &Node, looped: bool) -> Option<Part> {
+        match node {
+            Node::Set(set) => Some(self.position(*set)),
+            Node::Anchor(_) => Some(Part { nullable: true, first: Vec::new(), last: Vec::new() }),
+            Node::Group(alternatives) => self.alternation(alternatives, looped),
+            Node::Look => None,
+        }
+    }
+
+    /// Whether no two of the positions share a character.
+    fn apart(&self, positions: impl IntoIterator<Item = usize>) -> bool {
+        let sets: Vec<Chars> = positions.into_iter().map(|at| self.positions[at]).collect();
+        sets.iter().enumerate().all(|(at, set)| sets[at + 1..].iter().all(|other| set.disjoint(*other)))
+    }
+}
+
+/// Whether the pattern is unambiguous as the module doc says; `None` when it cannot tell.
+pub fn unambiguous(text: &str) -> Option<bool> {
+    let mut automaton = Automaton::default();
+    let start = automaton.alternation(&parse(text)?, false)?;
+    let deterministic = automaton.apart(start.first.iter().copied()) && automaton.follow.iter().all(|next| automaton.apart(next.iter().copied()));
+    Some(deterministic && !automaton.twice)
 }
 
 /// Whether the pattern text starts with `^` outside any alternation, so a `find()` tries one start only.
@@ -32,118 +139,26 @@ pub fn anchored(text: &str) -> bool {
     })
 }
 
-fn looks(items: &[Item]) -> bool {
-    items.iter().any(|item| match &item.node {
-        Node::Look => true,
-        Node::Group(alternatives) => alternatives.iter().any(|alternative| looks(alternative)),
-        _ => false,
-    })
-}
-
-fn repeated(item: &Item) -> bool {
-    item.max.is_none_or(|max| max > 1)
-}
-
-fn unbounded(items: &[Item]) -> bool {
-    items.iter().any(|item| {
-        item.max.is_none() || matches!(&item.node, Node::Group(alternatives) if alternatives.iter().any(|alternative| unbounded(alternative)))
-    })
-}
-
-fn chars(items: &[Item]) -> Chars {
-    items.iter().fold(Chars::default(), |found, item| {
-        found.union(match &item.node {
-            Node::Set(set) => *set,
-            Node::Group(alternatives) => alternatives.iter().fold(Chars::default(), |all, alternative| all.union(chars(alternative))),
-            Node::Anchor(_) | Node::Look => Chars::default(),
-        })
-    })
-}
-
-/// A sequence without the plain one-alternative groups that only wrap it.
-fn core(mut items: &[Item]) -> &[Item] {
-    while let [Item { node: Node::Group(alternatives), min: 1, max: Some(1) }] = items {
-        match alternatives.as_slice() {
-            [only] => items = only,
-            _ => break,
-        }
-    }
-    items
-}
-
-/// The set of one mandatory character or class.
-fn single(item: &Item) -> Option<Chars> {
-    match item.node {
-        Node::Set(set) if item.min == 1 && item.max == Some(1) => Some(set),
-        _ => None,
-    }
-}
-
-/// Whether the body starts or ends with a mandatory character or class nothing else in it matches.
-fn fenced(body: &[Item]) -> bool {
-    let body = core(body);
-    let fence = |at: usize, rest: &[Item]| body.get(at).and_then(single).is_some_and(|set| set.disjoint(chars(rest)));
-    body.len() > 1 && (fence(0, &body[1..]) || fence(body.len() - 1, &body[..body.len() - 1]))
-}
-
-/// The mandatory character or class at the start or the end of what an item repeats.
-fn edge(item: &Item, last: bool) -> Option<Chars> {
-    match &item.node {
-        Node::Set(set) => Some(*set),
-        Node::Group(alternatives) if alternatives.len() == 1 => {
-            let body = core(&alternatives[0]);
-            if last { body.last() } else { body.first() }.and_then(single)
-        }
-        _ => None,
-    }
-}
-
-fn sound(items: &[Item]) -> bool {
-    for item in items {
-        let Node::Group(alternatives) = &item.node else { continue };
-        if repeated(item) {
-            let [body] = alternatives.as_slice() else { return false };
-            let body = core(body);
-            if matches!(body, [only] if repeated(only)) || unbounded(body) && !fenced(body) {
-                return false;
-            }
-        }
-        if !alternatives.iter().all(|alternative| sound(alternative)) {
-            return false;
-        }
-    }
-    let open: Vec<usize> = (0..items.len()).filter(|at| items[*at].max.is_none()).collect();
-    open.windows(2).all(|pair| {
-        let (first, second) = (&items[pair[0]], &items[pair[1]]);
-        let sets = matches!(first.node, Node::Set(_)) && matches!(second.node, Node::Set(_));
-        let after = edge(first, true).is_some_and(|set| set.disjoint(chars(&items[pair[0] + 1..=pair[1]])));
-        let before = edge(second, false).is_some_and(|set| set.disjoint(chars(&items[pair[0]..pair[1]])));
-        sets || after || before
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{anchored, delimited};
+    use super::{anchored, unambiguous};
 
     #[test]
-    fn only_delimited_nesting_is_safe() {
-        let safe = [
-            "^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$",
+    fn only_a_deterministic_automaton_with_single_derivations_is_unambiguous() {
+        let accepted = [
             "^[A-F]+(?::[A-F]+)*$",
             "^(#[0-9]+;)*[0-9]+$",
-            r"(x[a]+)+",
-            r"^[\d\w]+\t(?<tag>;[^;\-]+)+\x2E\u002e.$",
-            "a{2}b{3,}",
-            "(ab)|c+",
+            r"^[a-z]{2,6}(?:\.[0-9]+)?$",
+            r"^(?:ab|cd)+;$",
+            "^x{3}-[0-9]+$",
+            r"^[\d]+\t(?<tag>;[a-z]+)+\x2E\u0041.$",
         ];
-        for text in safe {
-            assert_eq!(delimited(text), Some(true), "{text}");
+        for text in accepted {
+            assert_eq!(unambiguous(text), Some(true), "{text}");
         }
-        let unsafe_shapes = [
+        let rejected = [
             "^((ab)+)*(ab)+$",
             "^((?:[a-z][0-9])+)*(?:[a-z][0-9])+$",
-            "^((ab)*)+$",
             r"^(([a-z]+\.)+)+$",
             "^(?:(?:-[a-z]+)+)+$",
             r"^([a-z.]+\.)+[a-z]+$",
@@ -151,13 +166,31 @@ mod tests {
             "^(a|ab)+$",
             "^(ab)+(ab)+$",
             "^[a-z]+(?:x[a-z]+)*$",
-            "((ab)+){3}",
+            "^(?:(?:;[a]?[a]?c*)+x)+$",
+            "^(?:(?:ab)+)?(?:ab)+$",
+            "^(?:(?:ab)+)(?:ab)+(?:#[0-9]+;)*$",
+            "^((?:[a-f][0-9])+)(?:[a-f][0-9])+(#[0-9]+;)*$",
+            "^(#((?:ab)+)(?:ab)+;)*$",
+            "^a*a*(b+)*c$",
+            "(a+)+",
         ];
-        for text in unsafe_shapes {
-            assert_eq!(delimited(text), Some(false), "{text}");
+        for text in rejected {
+            assert_eq!(unambiguous(text), Some(false), "{text}");
         }
-        for text in ["(?=a)(b+;)+", "(?<!a)b", "(a", "a{2", "[a-z", r"\q", "a)"] {
-            assert_eq!(delimited(text), None, "{text}");
+        let undecided = [
+            "^((ab)*)+$",
+            r"^(?:(?:[a-z0-9]{1,63}[-]?)+\.)+[a-z]+$",
+            "^(?:(?:(?:ab)?(?:ab)?)+;)+$",
+            "^(?:(?:ab)?(?:ab)?)+?$",
+            "^([a-z]{1,8}(?:-[0-9]+)?/)+[A-Z]+$",
+            "(ab){2}",
+            "x{80}",
+            "(?=a)(b+;)+",
+            "(a",
+            r"\q",
+        ];
+        for text in undecided {
+            assert_eq!(unambiguous(text), None, "{text}");
         }
     }
 

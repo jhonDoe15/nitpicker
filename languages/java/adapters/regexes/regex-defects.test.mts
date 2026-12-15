@@ -82,7 +82,7 @@ describe('Java regex pattern defects', () => {
     expect(new Set(found.map(({ identity }) => identity)).size).toBe(found.length);
   });
 
-  it("reports a pattern's merged backtracking defects at each call site", () => {
+  it('reports a pattern with several quantifier pairs once per call site', () => {
     const pattern = '"^[a-z]*[a-z0-9]*[0-9a-z]*$"';
     const call = (text: string) => `${text}.matches(${pattern})`;
     const line = `  boolean m(String s, String t) { return ${call('s')} || ${call('t')}; }`;
@@ -98,8 +98,8 @@ describe('Java regex pattern defects', () => {
 
     const found = withRegexDefects([at(0), at(line.indexOf('t.matches'))], root);
 
-    expect(found.map(({ rule }) => rule)).toEqual(Array(4).fill('BacktrackingRegex'));
-    expect(new Set(found.map(({ identity }) => identity)).size).toBe(4);
+    expect(found.map(({ rule }) => rule)).toEqual(['BacktrackingRegex', 'BacktrackingRegex']);
+    expect(new Set(found.map(({ identity }) => identity)).size).toBe(2);
   });
 
   it('reads the literal PMD points at, not an earlier string on the line', () => {

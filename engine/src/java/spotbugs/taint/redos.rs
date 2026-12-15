@@ -12,9 +12,9 @@
 //! `(a+)+`, `([a-z])+`, `[a]+[b]+` and `([a-z]+){2}` do not.
 //!
 //! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped only on closed evidence of linear time: its
-//! syntax reads alike in Java and JavaScript (`alike.rs`), its shape is safe and its site anchored (`shape.rs`: every
-//! nested repetition fenced by a separator nothing else in it matches, as in `(?::[A-F]+)*` or `(#[0-9]+;)*`, and a
-//! `matches` call or a leading `^`), and `regexp/no-super-linear-backtracking`, the check behind
+//! syntax reads alike in Java and JavaScript (`alike.rs`), it is unambiguous and its site anchored (`shape.rs`: a
+//! deterministic Glushkov automaton whose follow edges each have one derivation, as `(?::[A-F]+)*` and `(#[0-9]+;)*`
+//! give, and a `matches` call or a leading `^`), and `regexp/no-super-linear-backtracking`, the check behind
 //! `BacktrackingRegex`, finds no quantifier that can trade characters within one attempt. Anything short of that
 //! keeps the verdict above. A `matches` call on a text whose length the method caps at a small constant first is reported at priority
 //! 3, and the message says what the fix is: a cap on the input length.
@@ -67,7 +67,7 @@ fn backtracks(text: &str) -> Option<bool> {
 /// holds. `matched` says the site is a `String.matches` call, anchored at both ends.
 pub fn reported(text: &str, matched: bool) -> bool {
     let anchored = matched || shape::anchored(text);
-    let linear = read_alike(text) && anchored && shape::delimited(text) == Some(true) && backtracks(text) == Some(false);
+    let linear = read_alike(text) && anchored && shape::unambiguous(text) == Some(true) && backtracks(text) == Some(false);
     vulnerable(text) && !(hardened() && linear)
 }
 

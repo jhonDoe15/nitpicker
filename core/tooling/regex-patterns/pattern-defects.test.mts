@@ -6,7 +6,7 @@ type Defects = {
   pattern?: string;
   lineAnchor?: unknown;
   skipped?: string;
-  defects?: { rule: string; kind: string }[];
+  defects?: { rule: string; kind: string; description?: string }[];
 };
 
 const patternDefects: (source: string, options: { flags: string; dialect: Dialect }) => Defects =
@@ -72,28 +72,27 @@ describe('patternDefects', () => {
     expect(patternDefects(pattern, { flags, dialect })).toEqual({ skipped });
   });
 
-  it('words merged backtracking reports the same whatever their order', () => {
+  it('reports one backtracking defect per pattern, worded the same whatever the order', () => {
     const said = (pattern: string) =>
       (patternDefects(pattern, { flags: '', dialect: java }).defects ?? [])
         .filter(({ kind }) => kind === 'backtracking')
-        .map(({ description }) => description ?? '')
-        .sort();
-    const forward = said('^a*a*(b+)*c$');
+        .map(({ description }) => description ?? '');
+    const [forward, ...more] = said('^a*a*(b+)*c$');
 
-    expect(forward).toEqual(said('^(b+)*a*a*$'));
-    expect(forward.some((text) => text.includes('This is going to cause exponential'))).toBe(true);
+    expect(more).toEqual([]);
+    expect(said('^(b+)*a*a*$')).toEqual([forward]);
+    expect(forward).toContain(
+      "'a*' can exchange characters with 'a*'. Using any string accepted by /a+/",
+    );
+    expect(forward).toContain("'(b+)*'. Using any string accepted by /b+/");
+    expect(forward).toMatch(/This is going to cause exponential[^.]*\.$/);
+    expect(forward).not.toContain('This might cause');
   });
 
-  it('merges backtracking reports whose attack and severity are the same, naming each pair', () => {
-    const found =
-      patternDefects('^[a-z]*[a-z0-9]*[0-9a-z]*$', { flags: '', dialect: java }).defects ?? [];
-    const backtracking = found.filter(({ kind }) => kind === 'backtracking') as {
-      description?: string;
-    }[];
+  it("reduces #4048's example to one backtracking defect", () => {
+    const found = patternDefects('^(.*\\s+.*)+$', { flags: '', dialect: java }).defects ?? [];
 
-    expect(backtracking).toHaveLength(2);
-    expect(backtracking[0]?.description?.split('; ')).toHaveLength(2);
-    expect(backtracking[1]?.description).toContain('. Using any string accepted by ');
+    expect(found.filter(({ kind }) => kind === 'backtracking')).toHaveLength(1);
   });
 
   it('reads a dot as Python does', () => {
