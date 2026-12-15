@@ -1085,7 +1085,7 @@
   "properties": {
    "borrowedFactories": {
     "type": "List[String]",
-    "value": "org.springframework.jdbc.datasource.DataSourceUtils#getConnection,play.db.DB#getConnection"
+    "value": "org.springframework.jdbc.datasource.DataSourceUtils#getConnection"
    },
    "closingSinks": {
     "type": "List[String]",

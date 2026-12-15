@@ -5838,8 +5838,8 @@ return (
     <priority>3</priority>
     <properties>
       <property name="borrowedFactories" type="List[String]"
-                value="org.springframework.jdbc.datasource.DataSourceUtils#getConnection,play.db.DB#getConnection"
-                description="Type#method calls that return a closeable another owner closes, such as the connection a framework binds to the current transaction."/>
+                value="org.springframework.jdbc.datasource.DataSourceUtils#getConnection"
+                description="Type#method calls that return a closeable another owner closes, such as the connection a framework binds to the current transaction. Add a project's own, for example play.db.DB#getConnection on Play 1, where the framework closes it; on Play 2 the same name returns a pooled connection the caller must close."/>
       <property name="closingSinks" type="List[String]" value="play.mvc.Controller#renderBinary"
                 description="Type#method calls that close the closeable passed to them; an unqualified call matches inside a subclass of Type."/>
       <property name="xpath">

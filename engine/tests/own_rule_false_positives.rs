@@ -2,8 +2,16 @@ use std::path::Path;
 use std::process::Command;
 
 fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+    let rules = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("all.json");
+    lines_with(rule, fixture, &rules)
+}
+
+/// Runs one rule of `rules` over a fixture and returns the reported lines, sorted.
+fn lines_with(rule: &str, fixture: &str, rules: &Path) -> Vec<u64> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{}.json", std::process::id());
+    // Tests run in parallel and may run the same rule and fixture under different rules files.
+    let tag = rules.file_stem().and_then(|stem| stem.to_str()).unwrap_or("rules");
+    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
@@ -11,7 +19,7 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
         .arg("--xpath-rules")
-        .arg(root.join("rules").join("all.json"))
+        .arg(rules)
         .arg("--xpath-only")
         .arg(rule)
         .status()
@@ -80,6 +88,24 @@ fn every_method_level_request_mapping_is_reported() {
 /// to a plain helper, a closeable built from a byte array and a file, and sockets built from a port still are.
 #[test]
 fn inline_resources_handed_off_bound_or_in_memory_are_not_reported() {
-    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 83, 90, 90, 94, 98];
+    let expected = [50, 58, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
     assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
+}
+
+/// A project that names Play 1's `DB.getConnection` in `borrowedFactories` gets the bound connection let through; the
+/// shipped default leaves it reported, because Play 2 returns a pooled connection under the same name.
+#[test]
+fn borrowed_factories_come_from_the_project() {
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rules/all.json");
+    let mut rules: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(shipped).expect("rules")).expect("json");
+    rules.retain(|rule| rule["name"] == "UnclosedInlineResource");
+    let factories = &mut rules[0]["properties"]["borrowedFactories"]["value"];
+    *factories = serde_json::Value::String(format!("{},play.db.DB#getConnection", factories.as_str().expect("list")));
+    let path = std::env::temp_dir().join(format!("nitpicker-own-fp-borrowed-{}.json", std::process::id()));
+    std::fs::write(&path, serde_json::Value::Array(rules).to_string()).expect("write rules");
+    let configured = lines_with("UnclosedInlineResource", "inline-resources", &path);
+    let _ = std::fs::remove_file(&path);
+    let shipped = lines_of("UnclosedInlineResource", "inline-resources");
+    assert_eq!(shipped.iter().filter(|line| !configured.contains(line)).collect::<Vec<_>>(), [&76]);
 }
