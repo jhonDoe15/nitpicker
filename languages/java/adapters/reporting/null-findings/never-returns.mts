@@ -1,4 +1,5 @@
 import {
+  closing,
   lastCode,
   lineText,
   methodAt,
@@ -14,8 +15,8 @@ import {
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
 import { sourceIndex, type IndexRoots, type SourceIndex } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
-import { endingCalls, type EndingCalls } from './ending-calls.mts';
-import { branchEnds } from './type-text.mts';
+import { endingCalls, type EndingCalls } from './ending-calls/ending-calls.mts';
+import { branchEnds, openBraces } from './ending-calls/type-text.mts';
 
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
@@ -37,26 +38,44 @@ function bodyOf(clean: string, member: Member): string {
   return clean.slice(member.bodyStart + 1, member.end);
 }
 
-function leavesBlock(text: string): boolean {
-  let depth = 0;
-  for (const character of text) {
-    depth += depthChange(character, '{', '}');
-    if (depth < 0) {
-      return true;
-    }
-  }
-  return false;
+const OR = '||';
+const SWITCH_HEAD = /\bswitch\s*\([^{};]*\)\s*$/u;
+
+/** Whether the `if` at `at` runs on every path to `use`: it is a plain statement (not an `else if`, a
+ * `case` entry or the body of another `if` or loop) of a block that encloses the use and is not a
+ * `switch` body, whose other cases can reach the use without it. */
+function runsBefore(clean: string, member: Member, [at, use]: readonly [number, number]): boolean {
+  const block = openBraces(clean, member.bodyStart, at).reduce(
+    (inner, brace) => Math.max(inner, brace),
+    member.bodyStart,
+  );
+  return (
+    /[;{}]$/u.test(clean.slice(0, at).trimEnd()) &&
+    closing(clean, block) > use &&
+    !SWITCH_HEAD.test(clean.slice(member.bodyStart, block))
+  );
 }
 
 function conditionEnd(clean: string, open: number): number {
   return balancedEnd(clean, open, PARENTHESES);
 }
 
+/** The names a condition checks against `null` in a term of its outermost `||`: a check inside
+ * parentheses under an `&&` does not make the branch run whenever the name is null. */
 function checkedNames(condition: string): string[] {
-  return condition
-    .split('||')
+  let depth = 0;
+  const outer = condition
+    .split('')
+    .map((character) => {
+      depth += depthChange(character, '(', ')');
+      return depth === 0 ? character : ' ';
+    })
+    .join('');
+  const cuts = [...outer.matchAll(/\|\|/gu)].map((match) => match.index);
+  return [-OR.length, ...cuts]
+    .map((start, place) => condition.slice(start + OR.length, cuts[place] ?? condition.length))
     .map((term) => NULL_TERM.exec(term.trim()))
-    .flatMap((match) => (match === null ? [] : [match[1] ?? match[2] ?? '']));
+    .flatMap((match) => (match === null ? [] : match.slice(1).filter(Boolean)));
 }
 
 function guardedBefore(
@@ -76,7 +95,7 @@ function guardedBefore(
     const names = checkedNames(clean.slice(open + 1, close));
     return (
       branch.end < lineStart &&
-      !leavesBlock(clean.slice(branch.end + 1, lineStart)) &&
+      runsBefore(clean, member, [base + match.index, lineStart]) &&
       location.ending.endsBranch({ file: location.file, source, at: branch.start }, branch.text) &&
       names.some(
         (name) =>
@@ -105,39 +124,43 @@ function isGuarded(finding: Finding, index: SourceIndex, ending: EndingCalls): b
   );
 }
 
-// Every module of a run shares one index (see sharedSourceIndex), so the class facts endingCalls
-// gathers over it are kept with it too.
-const endings = new WeakMap<SourceIndex, Map<string, EndingCalls>>();
-
-function sharedEnding(index: SourceIndex, neverReturns: readonly string[]): EndingCalls {
-  const byConfig = endings.get(index) ?? new Map<string, EndingCalls>();
-  const key = JSON.stringify(neverReturns);
-  const ending = byConfig.get(key) ?? endingCalls(index, neverReturns);
-  byConfig.set(key, ending);
-  endings.set(index, byConfig);
-  return ending;
-}
-
 function isNullFinding(finding: Finding): boolean {
   return finding.tool === 'spotbugs' && NULL_RULES.has(String(finding.rule));
 }
 
+export type NullFacts = { readonly index: SourceIndex; readonly ending: EndingCalls };
+
+/** The source index and never-returning-call facts of one run. They are built the first time a module
+ * has a null finding to check, and the run's other modules reuse them. */
+export function lazyNullFacts(roots: IndexRoots, neverReturns: readonly string[]): () => NullFacts {
+  let built: NullFacts | undefined;
+  return () => {
+    if (built === undefined) {
+      const index = sourceIndex(roots);
+      built = { index, ending: endingCalls(index, neverReturns) };
+    }
+    return built;
+  };
+}
+
 /**
  * Drops SpotBugs null findings whose null value only comes from a branch that ends in a call that never
- * returns (see ending-calls.mts); `neverReturns` is the `java.neverReturns` setting.
+ * returns (see ending-calls/ending-calls.mts); `neverReturns` is the `java.neverReturns` setting,
+ * read only when `facts` are not built yet.
  */
 export function withoutNeverReturningNulls(
   findings: readonly unknown[],
-  roots: IndexRoots | SourceIndex,
+  facts: IndexRoots | (() => NullFacts),
   neverReturns: readonly string[] = [],
 ): unknown[] {
-  const candidates = findings.filter((finding) => isNullFinding(viewOf(finding)));
-  if (candidates.length === 0) {
+  const candidates = new Set(findings.filter((finding) => isNullFinding(viewOf(finding))));
+  if (candidates.size === 0) {
     return [...findings];
   }
-  const index = 'files' in roots ? roots : sourceIndex(roots);
-  const ending = sharedEnding(index, neverReturns);
+  const { index, ending } = (
+    typeof facts === 'function' ? facts : lazyNullFacts(facts, neverReturns)
+  )();
   return findings.filter(
-    (finding) => !candidates.includes(finding) || !isGuarded(viewOf(finding), index, ending),
+    (finding) => !(candidates.has(finding) && isGuarded(viewOf(finding), index, ending)),
   );
 }

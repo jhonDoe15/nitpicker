@@ -39,16 +39,17 @@ presets.
 Some calls are declared `void` and still never return: they always throw. A Java branch that has such a call as one
 of its statements ends there, for this rule and for the SpotBugs null findings `NP_NULL_ON_SOME_PATH`,
 `NP_NULL_ON_SOME_PATH_EXCEPTION` and the `NP_NULL_PARAM_DEREF` family: a null value that only such a branch could
-carry is not reported. One module, `adapters/reporting/null-findings/ending-calls.mts`, decides it for all of them,
-and it only counts calls whose target the source fixes by construction. A call statement ends the path when one of
-these holds:
+carry is not reported. One module, `adapters/reporting/null-findings/ending-calls/ending-calls.mts`, decides it
+for all of them, and it only counts calls whose target the source fixes by construction. A call statement ends
+the path when one of these holds:
 
 - **`java.neverReturns` lists it:** entries written as `"<binary class name>.<method name>"` (a nested class written
   with `$` or a dot), such as `"java": { "neverReturns": ["com.example.web.Responses.fail"] }`. A call counts
   unqualified from a class that is or extends that class, qualified by its name, or as `super.name()` from a
   subclass, as long as the call binds there: when a nearer class (a nested class around the call, or the calling
-  class itself) declares its own method of that name, or a library superclass on the way may, the entry does not
-  apply. An entry wins over what the body of a project method shows. This is the answer for every call the code
+  class itself) declares its own method of that name or inherits one from an interface, when a library superclass
+  or interface on the way may, and when the call sits in an anonymous class, enum or interface body, the entry
+  does not apply. An entry wins over what the body of a project method shows. This is the answer for every call the code
   cannot prove, and it is required for a helper a subclass inherits, a helper a subclass may override (an
   instance method that is not `private` or `final`, in a class that is not `final`) and any `super.name()` call.
 - **Play 1.x:** `render`, `renderJSON`, `renderText`, `renderHtml`, `renderXml`, `renderBinary`,
@@ -78,9 +79,13 @@ these holds:
   resolves to (`Runnable.run`, `Callable.call`, and `accept`, `apply`, `get`, `test` and their primitive forms in
   `java.util.function`); a default method, an `Object` method or a project interface's method does not run it.
 
-A wrapper such as `protected static void renderJson(Object o) { renderJSON(o); }` in a base
-controller called from a subclass, is still reported until you list it:
-`"java": { "neverReturns": ["controllers.BaseController.renderJson"] }`.
+A helper a subclass inherits, such as `static void finish(String page) { renderText(page); }` declared in a
+base class `web.Pages`, is still reported until you list it: `"java": { "neverReturns": ["web.Pages.finish"] }`.
+
+For the SpotBugs findings, the null check must also run on every path to the dereference: a plain `if`
+statement of a block that encloses the dereference, not an `else if`, a branch of an earlier `case` of a
+`switch`, or the body of another `if` or loop; and `x == null` must be a term of the condition's outermost `||`,
+not part of an `&&`.
 
 When two `if` statements share a line, a NullBranchFallThrough finding is checked against the one that tests its
 value against `null`; when that cannot be told, the finding is kept. Not covered: a call on a value

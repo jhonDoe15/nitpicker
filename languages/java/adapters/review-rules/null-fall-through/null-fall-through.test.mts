@@ -325,14 +325,14 @@ class Orders extends Base {
     ['a Play render call', 'renderJSON("not found");'],
     ['notFound', 'notFound();'],
     ['a helper that only throws', 'reject("not found");'],
-    ['a lambda held in a local variable that renders', 'onError.accept("not found");'],
+    ['a lambda held in a local variable that renders', 'onAbsent.accept("not found");'],
   ])('does not report a null branch that ends in %s', (_, branch) => {
     const extra =
       'static void reject(String why) { log.error(why); throw new IllegalStateException(why); }';
-    const lambda = branch.startsWith('onError')
-      ? 'java.util.function.Consumer<String> onError = message -> { renderJSON(message); };'
+    const lambda = branch.startsWith('onAbsent')
+      ? 'java.util.function.Consumer<String> onAbsent = message -> { renderJSON(message); };'
       : '';
-    const body = orders(`${branch}`, extra).replace(
+    const body = orders(branch, extra).replace(
       'Order order = Order.findById(id);',
       `${lambda} Order order = Order.findById(id);`,
     );
@@ -343,11 +343,11 @@ class Orders extends Base {
     ['only sets a status value', 'status = "not found";'],
     ['only adds a validation message', 'validation.addError("order", "missing");'],
     ['calls a helper that renders on some paths only', 'maybeFail("not found");'],
-    ['calls a lambda that only logs', 'onError.accept("not found");'],
+    ['calls a lambda that only logs', 'onAbsent.accept("not found");'],
   ])('still reports a null branch that %s', (_, branch) => {
     const extra = 'static void maybeFail(String why) { if (strict) { renderJSON(why); } }';
-    const lambda = branch.startsWith('onError')
-      ? 'java.util.function.Consumer<String> onError = message -> { log.warn(message); };'
+    const lambda = branch.startsWith('onAbsent')
+      ? 'java.util.function.Consumer<String> onAbsent = message -> { log.warn(message); };'
       : '';
     const body = orders(branch, extra).replace(
       'Order order = Order.findById(id);',

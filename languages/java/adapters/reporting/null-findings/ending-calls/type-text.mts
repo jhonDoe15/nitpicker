@@ -1,12 +1,12 @@
 // Facts read off Java source text around type bodies: the statements of a block, the methods a body
 // declares, the supertypes a header names, and whether a `{` opens a type body. class-lineage.mts and
 // ending-calls.mts use them to tell whether a call can only reach one method.
-import { closing, lineText, offsetOfLine } from '../source-facts/java-model.mts';
-import { escapeRegExp as escapeRegExpUntyped } from '../../../../../shared/paths/glob.mts';
+import { closing, lineText, offsetOfLine } from '../../source-facts/java-model.mts';
+import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/paths/glob.mts';
 import {
   PARENTHESES as PARENTHESES_UNTYPED,
   balancedEnd as balancedEndUntyped,
-} from '../../../../../shared/source-text/brackets/balanced.mts';
+} from '../../../../../../shared/source-text/brackets/balanced.mts';
 
 const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
@@ -81,7 +81,7 @@ export function opensType(clean: string, brace: number): boolean {
     return true;
   }
   // The `(` that matches the closing `)` before the brace, found by walking the reversed text.
-  const reversed = [...before].reverse().join('');
+  const reversed = before.split('').reverse().join('');
   const open = before.length - 1 - balancedEnd(reversed, 0, [')', '(']);
   return before.endsWith(')') && ANONYMOUS.test(before.slice(0, Math.max(open, 0)));
 }
@@ -102,13 +102,6 @@ export function parameterCount(header: string): number {
   const open = header.indexOf('(');
   const parameters = header.slice(open + 1, balancedEnd(header, open, PARENTHESES)).trim();
   return listLength(parameters, '(<[', ')>]');
-}
-
-/** The modifiers written before a declaration keyword such as `class`, back to the statement before. */
-export function modifiersBefore(clean: string, start: number): string {
-  const before = clean.slice(0, start);
-  const cut = Math.max(before.lastIndexOf(';'), before.lastIndexOf('{'), before.lastIndexOf('}'));
-  return before.slice(cut + 1);
 }
 
 /** The branch an `if` or `else` runs from `from`: a block, or one statement. */
@@ -152,4 +145,12 @@ export function owners(configured: readonly string[]): Map<string, Set<string>> 
     found.set(owner, new Set([...(found.get(owner) ?? []), entry.slice(cut + 1)]));
   }
   return found;
+}
+
+/** The trimmed, non-empty top-level statements of a block's text, cut at `separators`. */
+export function statements(text: string, separators: RegExp): string[] {
+  return topLevel(text)
+    .split(separators)
+    .map((statement) => statement.trim())
+    .filter(Boolean);
 }

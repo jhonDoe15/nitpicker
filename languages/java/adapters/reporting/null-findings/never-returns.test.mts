@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { fieldOf, listOf, numberOr } from '../../../../../shared/values/readers.mts';
-import { withoutNeverReturningNulls } from './never-returns.mts';
+import { lazyNullFacts, withoutNeverReturningNulls, type NullFacts } from './never-returns.mts';
 import { withoutSourceBackedSpotbugs } from './spotbugs-log.mts';
-import { sharedSourceIndex, type SourceIndex } from '../source-facts/source-index.mts';
 
 const { temporaryRoot } = useGitFixtures();
 const FILE = 'src/main/java/demo/Ctl.java';
@@ -293,16 +292,15 @@ class Ctl extends Base {
       });
       const module = { projectRoot: root, sourceRoots: ['src/main/java'] };
       const log = { runs: [{ results: [finding(8)] }] };
-      const kept = (everySource: SourceIndex) => {
-        const filtered = withoutSourceBackedSpotbugs(log, module, [], everySource);
+      const kept = (facts: () => NullFacts) => {
+        const filtered = withoutSourceBackedSpotbugs(log, module, facts);
         return listOf(fieldOf(listOf(fieldOf(filtered, 'runs'))[0], 'results')).length;
       };
-      const all = ['src/main/java', 'web/src/main/java'];
-      const shared = sharedSourceIndex(root, all, module.sourceRoots);
-      expect(sharedSourceIndex(root, all, [])).toBe(shared);
-      expect(kept(sharedSourceIndex(root, undefined, module.sourceRoots))).toBe(0);
+      const every = { ...module, sourceRoots: ['src/main/java', 'web/src/main/java'] };
+      const shared = lazyNullFacts(every, []);
+      expect(kept(lazyNullFacts(module, []))).toBe(0);
       expect(kept(shared)).toBe(1);
-      expect(kept(shared)).toBe(1);
+      expect(shared()).toBe(shared());
     });
   });
 
@@ -427,5 +425,76 @@ class Ctl extends Controller {
 
   it('keeps the null argument when the null branch only logs and goes on', () => {
     expect(keptParameters(16)).toEqual([16, 16, 16]);
+  });
+});
+
+describe('a null check that does not run on every path to the dereference', () => {
+  const source = `package demo;
+class Ctl {
+    private static void fail(String m) { throw new IllegalStateException(m); }
+    static void ship(Order o) { o.go(); }
+    static void chained(boolean c, Order y) {
+        Order z = c ? null : y;
+        if (c) { log("x"); } else if (z == null) { fail("missing"); }
+        ship(z);
+        z.go();
+    }
+    static void cases(boolean c, Order y, int k) {
+        Order z = c ? null : y;
+        switch (k) {
+            case 1: log("one"); if (z == null) { fail("missing"); } break;
+            case 2: ship(z); z.go(); break;
+        }
+    }
+    static void nested(boolean c, boolean strict, Order y) {
+        Order z = c ? null : y;
+        if (strict) if (z == null) fail("missing");
+        z.go();
+    }
+    static void joined(boolean c, boolean strict, Order y) {
+        Order z = c ? null : y;
+        if ((z == null || z.empty) && strict) { fail("missing"); }
+        ship(z);
+        z.go();
+    }
+    static void plain(boolean c, Order y) {
+        Order z = c ? null : y;
+        if (z == null) { fail("missing"); }
+        ship(z);
+        z.go();
+    }
+}
+class Other { void fail(String m) { } }
+`;
+  const SOME_PATH = 'NP_NULL_ON_SOME_PATH';
+  const PARAMETER = 'NP_NULL_PARAM_DEREF_NONVIRTUAL';
+
+  function keptRules(...found: (readonly [number, string])[]): string[] {
+    const root = temporaryRoot('never-returns-');
+    writeFiles(root, { [FILE]: source });
+    return withoutNeverReturningNulls(
+      found.map(([line, rule]) => finding(line, rule, 'z')),
+      { projectRoot: root, sourceRoots: ['src/main/java'] },
+    ).map((result) => `${String(lineOf(result))} ${String(fieldOf(result, 'ruleId'))}`);
+  }
+
+  it.each([
+    ['an else if', 8, 9],
+    ['an earlier case of the same switch', 15, 15],
+    ['a term under &&', 26, 27],
+  ])('keeps reporting after a guard in %s', (_, call, use) => {
+    const found = [
+      [use, SOME_PATH],
+      [call, PARAMETER],
+    ] as const;
+    expect(keptRules(...found)).toEqual(found.map(([line, rule]) => `${String(line)} ${rule}`));
+  });
+
+  it('keeps reporting after a guard nested without braces under another condition', () => {
+    expect(keptRules([21, SOME_PATH])).toEqual([`21 ${SOME_PATH}`]);
+  });
+
+  it('drops both findings after a plain guard in the enclosing block', () => {
+    expect(keptRules([33, SOME_PATH], [32, PARAMETER])).toEqual([]);
   });
 });

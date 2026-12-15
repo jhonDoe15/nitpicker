@@ -5,7 +5,7 @@ import { parseSource } from '../max-value-sums/source/source-file.mts';
 import { findFallThroughs } from './branches.mts';
 import type { ReviewFinding } from '../../kotlin/review-rules/typed/review-finding-types.mts';
 import type { MainSourceOptions } from '../java-sources.mts';
-import { endingCalls } from '../../reporting/null-findings/ending-calls.mts';
+import { endingCalls } from '../../reporting/null-findings/ending-calls/ending-calls.mts';
 import { textIndex } from '../../reporting/source-facts/source-index.mts';
 
 function fallThroughMessage(name: string, kotlin: boolean, use?: string): string {

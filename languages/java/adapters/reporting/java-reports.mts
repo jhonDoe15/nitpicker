@@ -47,7 +47,7 @@ import {
 import { foreignKeyGate } from '../jpa/foreign-keys/key-gate.mts';
 import { sequenceGate } from '../jpa/sequence-ids.mts';
 import { withoutSourceBackedSpotbugs } from './null-findings/spotbugs-log.mts';
-import { sharedSourceIndex } from './source-facts/source-index.mts';
+import { lazyNullFacts, type NullFacts } from './null-findings/never-returns.mts';
 import { withoutBoundFields } from './null-findings/unwritten-fields.mts';
 import { callUntyped } from '../typed/java-values.mts';
 import { fieldOf, fieldsOf, listOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -58,7 +58,12 @@ type ReportRun = {
   readonly foreignKeys: unknown;
   readonly sequenceIds: unknown;
 };
-type ModuleRun = ReportRun & { manifest: unknown; modules: readonly unknown[]; options: Options };
+type ModuleRun = ReportRun & {
+  manifest: unknown;
+  modules: readonly unknown[];
+  options: Options;
+  nullFacts: () => NullFacts;
+};
 type JavaReadout = { readonly findings: unknown; readonly imports: unknown };
 
 const SOURCE_ROOTS = 'sourceRoots';
@@ -101,20 +106,18 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
   return files instanceof Set ? files : new Set();
 }
 
-function readModuleFindings(context: ModuleContext, crapLimit: unknown): Findings {
+function readModuleFindings(
+  context: ModuleContext,
+  crapLimit: unknown,
+  nullFacts: () => NullFacts,
+): Findings {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
   const skipped = skippedSet(reportRoot);
   const structureSkipped = skipped.has(STRUCTURE_SKIPPED);
   const sources = { projectRoot, sourceRoots: listsOf(context[MANIFEST], SOURCE_ROOTS) };
-  const everySource = sharedSourceIndex(
-    projectRoot,
-    context['allSourceRoots'],
-    sources.sourceRoots,
-  );
   function spotbugsFilter(log: unknown): unknown {
-    const neverReturns = textsOf(context['neverReturns']);
-    return withoutSourceBackedSpotbugs(log, sources, neverReturns, everySource);
+    return withoutSourceBackedSpotbugs(log, sources, nullFacts);
   }
   const findings = [
     ...findingsFrom(skippedToolFindings, {
@@ -186,12 +189,11 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...run,
     kotlin: preset === KOTLIN && fieldOf(moduleManifest, KOTLIN) === true,
     quick: options['quick'] === true,
-    neverReturns: options['neverReturns'],
     mutationOff: options['mutationOff'] === true,
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
-  const findings = readModuleFindings(context, options['crapLimit']);
+  const findings = readModuleFindings(context, options['crapLimit'], all.nullFacts);
   return listOf(withoutMainMethodFindings(findings, sourceTextReader(projectRoot)));
 }
 
@@ -234,7 +236,12 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
     requireKotlinManifest(manifest);
   }
-  const run = { manifest, modules, options, ...reportRun(projectRoot) };
+  // One index of every module's sources and its never-returning-call facts, shared by the modules.
+  const nullFacts = lazyNullFacts(
+    { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
+    textsOf(options['neverReturns']),
+  );
+  const run = { manifest, modules, options, nullFacts, ...reportRun(projectRoot) };
   const moduleFindings = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .flatMap((module) =>

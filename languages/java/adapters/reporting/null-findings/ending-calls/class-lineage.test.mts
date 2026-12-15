@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { textIndex } from '../source-facts/source-index.mts';
+import { textIndex } from '../../source-facts/source-index.mts';
 import { endingCalls } from './ending-calls.mts';
 
 // The class facts ending-calls.mts relies on, seen through endingCalls: how a class name resolves,
@@ -289,6 +289,27 @@ class Ctl extends Responses {
       expect(endsIn({ ...files, 'demo/Ctl.java': ctl(own, nested) }, at, config)).toBe(false);
       const plain = ctl('', nested.replace(lenient, ''));
       expect(endsIn({ ...files, 'demo/Ctl.java': plain }, at, config)).toBe(true);
+    });
+
+    it.each([
+      ['an anonymous class of a type that declares its own', 'Object o = new Lenient2() {'],
+      ['an anonymous class that declares its own', `Runnable r = new Runnable() { ${lenient}`],
+      ['an anonymous class, through super', 'Object o = new Runnable() {', 'super.fail'],
+      ['a nested enum', 'enum Kind { A;'],
+      ['a nested interface', 'interface Check { default'],
+      [
+        'a nested class that inherits a default method of that name',
+        'class Row implements Lenient {',
+      ],
+      ['a nested class with an interface outside the sources', 'class Row implements Outside {'],
+    ])('keeps reporting a call made inside %s', (_, nested, call = 'fail') => {
+      const files = {
+        'demo/Responses.java': responses,
+        'demo/Lenient.java': `package demo;\ninterface Lenient { default ${lenient} }\n`,
+        'demo/Lenient2.java': `package demo;\nclass Lenient2 { ${lenient} }\n`,
+        'demo/Ctl.java': ctl('', nested).replace('fail("x")', `${call}("x")`),
+      };
+      expect(endsIn(files, ['demo/Ctl.java', 5], ['demo.Responses.fail'])).toBe(false);
     });
   });
 

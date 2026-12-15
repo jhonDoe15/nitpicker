@@ -1,5 +1,7 @@
 import type { Resolved } from './class-lineage.mts';
 
+const NOT_A_TYPE = new Set('return throw new case else yield assert instanceof'.split(' '));
+
 // The JDK functional interfaces whose single abstract method runs a lambda, by simple name. A call on a
 // lambda local runs the lambda only when it is that method of one of these; any other method (a default
 // method such as `andThen`, an `Object` method, or a method of a project interface) may return.
@@ -50,4 +52,16 @@ export function runsLambda(
     'outside' in target &&
     (target.outside.includes(jdk.full) || (implicit && target.outside.length > 1))
   );
+}
+
+/** Whether the method text assigns and declares the local `id` exactly once, and never takes it as
+ * a lambda parameter, so the name means the one lambda everywhere in it. */
+export function soleLocal(whole: string, id: string): boolean {
+  const assigned = [...whole.matchAll(new RegExp(`(?<![\\w$.])${id}\\s*=(?!=)`, 'gu'))].length;
+  const typed = [
+    ...whole.matchAll(new RegExp(`(?:(?<![\\w$])([\\w$]+)|(?<!-)[>\\]])\\s+${id}(?![\\w$])`, 'gu')),
+  ];
+  const parameter = new RegExp(`(?<![\\w$.])${id}\\s*(?:->|[,)][^;{}()]*\\)?\\s*->)`, 'u');
+  const declarations = typed.filter((match) => !NOT_A_TYPE.has(match[1] ?? '')).length;
+  return assigned === 1 && declarations === 1 && !parameter.test(whole);
 }

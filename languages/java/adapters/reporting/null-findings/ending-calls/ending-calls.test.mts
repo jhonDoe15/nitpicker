@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { textIndex } from '../source-facts/source-index.mts';
+import { textIndex } from '../../source-facts/source-index.mts';
 import { endingCalls } from './ending-calls.mts';
 
 const FILE = 'Ctl.java';
@@ -222,15 +222,15 @@ class Ctl {
   it('picks the guard a finding names when one line holds two', () => {
     const text = `class Ctl {
   private static void fail(String m) { throw new IllegalStateException(m); }
-  void show(Config cfg, Order order) {
-    if (cfg == null) { fail("cfg"); } if (order == null) { log("no order"); }
+  void show(Draft draft, Order order) {
+    if (draft == null) { fail("draft"); } if (order == null) { log("no order"); }
     order.ship();
   }
 }
 `;
     const ending = endingCalls(textIndex([{ file: FILE, text }]), []);
     expect(ending.endsIfAt(FILE, 4, 'order')).toBe(false);
-    expect(ending.endsIfAt(FILE, 4, 'cfg')).toBe(true);
+    expect(ending.endsIfAt(FILE, 4, 'draft')).toBe(true);
     expect(ending.endsIfAt(FILE, 4)).toBe(false);
   });
 
@@ -351,10 +351,10 @@ public class Orders extends Controller {
       expect(ending.endsIfAt(FILE, 6)).toBe(true);
     });
 
-    it('takes renderJSON as a Play 1 method and renderJson as an unknown one', () => {
+    it('takes renderJSON as a Play 1 method and a name Play 1 lacks as an unknown one', () => {
       const action = controller('public static void show(long id)');
       expect(endsAt(action.replace('notFound', 'renderJSON'), 6)).toBe(true);
-      expect(endsAt(action.replace('notFound', 'renderJson'), 6)).toBe(false);
+      expect(endsAt(action.replace('notFound', 'renderPanel'), 6)).toBe(false);
     });
 
     it('keeps reporting when another source of the project uses the Play 2 API', () => {

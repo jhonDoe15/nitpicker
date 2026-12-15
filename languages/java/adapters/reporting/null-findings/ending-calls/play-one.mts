@@ -2,8 +2,8 @@
 // evidence ending-calls.mts needs before it takes one as an exit: the call sits in a `static void` method
 // (how Play 1 actions and helpers are written), and no source of the project uses Play 2's result type.
 // Play 2 also has a `play.mvc.Controller`, but there `ok()` and `notFound()` return a `Result`.
-import { methodAt, type JavaSource } from '../source-facts/java-model.mts';
-import type { SourceIndex } from '../source-facts/source-index.mts';
+import { methodAt, type JavaSource } from '../../source-facts/java-model.mts';
+import type { SourceIndex } from '../../source-facts/source-index.mts';
 
 const PLAY_OWNER = 'play.mvc.Controller';
 const PLAY_ENDING_CALLS = new Set(
@@ -29,12 +29,12 @@ const PLAY_CONTROLLER_MEMBERS = new Set(
     .join(' ')
     .split(' '),
 );
-export const OBJECT_METHODS = new Set(
+const OBJECT_METHODS = new Set(
   'clone equals finalize getClass hashCode notify notifyAll toString wait'.split(' '),
 );
 
 /** The method names of a known class outside the sources, or `undefined` when they are unknown. */
-export function knownMembers(owner: string): ReadonlySet<string> | undefined {
+function knownMembers(owner: string): ReadonlySet<string> | undefined {
   return owner === PLAY_OWNER ? PLAY_CONTROLLER_MEMBERS : undefined;
 }
 
@@ -62,4 +62,13 @@ export function playOneCalls(
     });
     return STATIC.test(method.header) && VOID_METHOD.test(method.header) && !playTwo;
   };
+}
+
+/** Whether a superclass outside the sources may declare an overload of `name` that javac picks
+ * instead: unless its methods are known; `Object`'s methods are inherited by every class. */
+export function outsideOverloads(outside: readonly string[], name: string): boolean {
+  const known = outside.map(knownMembers).find((members) => members !== undefined);
+  return (
+    OBJECT_METHODS.has(name) || (outside.length > 0 && (known === undefined || known.has(name)))
+  );
 }

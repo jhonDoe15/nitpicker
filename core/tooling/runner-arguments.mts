@@ -3,6 +3,7 @@ import { fieldOf, isText, parseJson, textOf } from '../../shared/values/readers.
 import {
   parseJsonArray,
   parseJsonObject,
+  parseJsonTexts,
   type JsonObject,
 } from './runner-options/json-options.mts';
 
@@ -32,7 +33,7 @@ export type RunnerPolicy = {
   readonly kotlinFormatter: string | undefined;
   readonly buildTool: string | undefined;
   readonly analyzeGeneratedSources?: true;
-  readonly neverReturns?: string[];
+  readonly neverReturns?: string[] | undefined;
   readonly mutationOff?: true;
   readonly buildOff?: true;
   readonly kotlinDetektConfig: string | undefined;
@@ -208,7 +209,7 @@ export function parseRunnerArguments(
       ...(values.get('--analyze-generated-sources') === 'true'
         ? { analyzeGeneratedSources: true }
         : {}),
-      ...neverReturnsOf(values),
+      neverReturns: parseJsonTexts(values.get(NEVER_RETURNS_OPTION), NEVER_RETURNS_OPTION),
       ...(switchedOff(values, MUTATION_OPTION) ? { mutationOff: true } : {}),
       ...(switchedOff(values, BUILD_OPTION) ? { buildOff: true } : {}),
       kotlinDetektConfig: values.get('--kotlin-detekt-config'),
@@ -229,17 +230,6 @@ function parseCrapLimit(values: ReadonlyMap<string, string>): number | undefined
     throw new Error('--crap-limit must be a positive number');
   }
   return crapLimit;
-}
-
-function neverReturnsOf(values: ReadonlyMap<string, string>): { neverReturns?: string[] } {
-  const list = parseJsonArray(values.get(NEVER_RETURNS_OPTION), NEVER_RETURNS_OPTION);
-  if (list === undefined) {
-    return {};
-  }
-  if (!isTextList(list)) {
-    throw new Error(`${NEVER_RETURNS_OPTION} must be a JSON array of strings`);
-  }
-  return { neverReturns: list };
 }
 
 function switchedOff(values: ReadonlyMap<string, string>, option: string): boolean {
