@@ -203,7 +203,7 @@ function staticWrite(file: string, line: number) {
   };
 }
 
-function constructorWrite(tool: string, rule: string, file: string, line: number) {
+function ruleWrite(tool: string, rule: string, file: string, line: number) {
   return { ...staticWrite(file, line), tool, rule };
 }
 
@@ -222,6 +222,39 @@ function kept(files: Readonly<Record<string, string>>, found: readonly object[])
     return `${path.slice(ROOT.length + 1)}:${String(location.line)}`;
   });
 }
+
+const ONCE_FLAG = `package demo;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import play.PlayPlugin;
+
+public class Limits extends PlayPlugin {
+  static final AtomicBoolean loaded = new AtomicBoolean();
+
+  @Override
+  public void afterApplicationStart() {
+    if (!loaded.get()) {
+      loaded.set(true);
+    }
+  }
+
+  public void reload() {
+    if (!loaded.get()) {
+      loaded.set(true);
+    }
+  }
+}
+`;
+
+describe('atomic get-then-set during one-shot startup', () => {
+  it('drops the pair in a start hook and keeps it where threads may race', () => {
+    const atomic = (line: number) => ruleWrite('pmd', 'AtomicGetThenSet', 'Limits.java', line);
+
+    expect(kept({ 'Limits.java': ONCE_FLAG }, [atomic(12), atomic(18)])).toEqual([
+      'Limits.java:18',
+    ]);
+  });
+});
 
 describe('static writes during one-shot startup', () => {
   it('drops a write in a framework start hook and keeps one that may run later', () => {
@@ -251,8 +284,8 @@ describe('static writes during one-shot startup', () => {
       staticWrite('Startup.java', 21),
       staticWrite('Exporter.java', 7),
       staticWrite('Task.java', 8),
-      constructorWrite('pmd', 'AssignmentToNonFinalStatic', 'Monitor.java', 8),
-      constructorWrite('errorprone', 'StaticAssignmentInConstructor', 'Exporter.java', 7),
+      ruleWrite('pmd', 'AssignmentToNonFinalStatic', 'Monitor.java', 8),
+      ruleWrite('errorprone', 'StaticAssignmentInConstructor', 'Exporter.java', 7),
     ];
 
     expect(kept(files, found)).toEqual([

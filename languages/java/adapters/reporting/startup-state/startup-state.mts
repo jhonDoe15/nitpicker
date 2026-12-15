@@ -9,7 +9,7 @@ import { startupFacts, type StartupFacts } from '../source-facts/startup-only.mt
  */
 const WRITE_RULES: Readonly<Record<string, readonly string[]>> = {
   spotbugs: ['ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
-  pmd: ['AssignmentToNonFinalStatic'],
+  pmd: ['AssignmentToNonFinalStatic', 'AtomicGetThenSet'],
   errorprone: ['StaticAssignmentInConstructor'],
 };
 
