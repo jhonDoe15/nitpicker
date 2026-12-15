@@ -943,6 +943,144 @@ fn stale_writes_read_on_the_job_thread_are_not_reported() {
     assert_eq!(lines("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)]), [at("Flags.java", &[16, 19, 22, 34]), at("Worker.java", &[])].concat());
 }
 
+const OUTER: &str = "package e;
+
+public class Outer {
+  final Job job = new Job();
+
+  void poke() {
+    job.tally();
+  }
+
+  class Job implements Runnable {
+    int count;
+
+    public void run() {
+      tally();
+      use(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void use(int value) {}
+  }
+}
+";
+
+const RELAY: &str = "package e;
+
+public class Relay {
+  final Task task = new Task();
+
+  void now() {
+    task.run();
+  }
+
+  class Task implements Runnable {
+    int count;
+
+    public void run() {
+      tally();
+      use(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void use(int value) {}
+  }
+}
+";
+
+const QUIET: &str = "package e;
+
+public class Quiet {
+  final Job job = new Job();
+
+  int size() {
+    return 0;
+  }
+
+  class Job implements Runnable {
+    int count;
+
+    public void run() {
+      tally();
+      use(count);
+    }
+
+    private void tally() {
+      count++;
+    }
+
+    private void use(int value) {}
+  }
+}
+";
+
+const KICK: &str = "package e;
+
+public class Kick {
+  static class Starter {
+    void kick(Pump p) {
+      p.tick();
+    }
+  }
+
+  static class Pump implements Runnable {
+    int count;
+
+    public void run() {
+      tick();
+      use(count);
+    }
+
+    private void tick() {
+      count++;
+    }
+
+    private void use(int value) {}
+  }
+}
+";
+
+const POLLER: &str = "package e;
+
+class Poller implements Runnable {
+  int count;
+
+  public void run() {
+    tally();
+    use(count);
+  }
+
+  public void now() {
+    run();
+  }
+
+  private void tally() {
+    count++;
+  }
+
+  private void use(int value) {}
+}
+";
+
+fn reached_files() -> Vec<(&'static str, &'static str)> {
+    vec![("e/Outer.java", OUTER), ("e/Relay.java", RELAY), ("e/Quiet.java", QUIET), ("e/Kick.java", KICK), ("e/Poller.java", POLLER)]
+}
+
+/// #4057: a nested job's private helper only its `run()` calls is one thread with it. Still reported: the same
+/// helper called by the enclosing class or a sibling nested class (Java lets both call it), and a job whose `run()`
+/// the class itself or its enclosing class calls directly, on the caller's thread.
+#[test]
+fn job_entries_reached_from_other_code_of_the_file_are_reported() {
+    assert_eq!(lines("AT_", &reached_files()), [at("Kick.java", &[19]), at("Outer.java", &[19]), at("Poller.java", &[16]), at("Relay.java", &[19])].concat());
+}
+
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
 #[test]
 fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
@@ -954,4 +1092,5 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert_eq!(lines_with("AT_", &[("e/Counters.java", COUNTERS), ("e/Measure.java", MEASURE), ("e/Loop.java", LOOP)], &["--spotbugs-exact"]), [at("Counters.java", &[15, 24, 35, 39]), at("Loop.java", &[15]), at("Measure.java", &[16])].concat());
     assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Clock.java", CLOCK)], &["--spotbugs-exact"]), [at("Clock.java", &[11]), at("Sampler.java", &[12])].concat());
     assert_eq!(lines_with("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), [at("Flags.java", &[16, 19, 22, 30, 34]), at("Worker.java", &[12])].concat());
+    assert_eq!(lines_with("AT_", &reached_files(), &["--spotbugs-exact"]), [at("Kick.java", &[19]), at("Outer.java", &[19]), at("Poller.java", &[16]), at("Quiet.java", &[19]), at("Relay.java", &[19])].concat());
 }
