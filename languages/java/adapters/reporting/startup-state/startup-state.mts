@@ -1,16 +1,14 @@
 import { sourceIndex, type IndexRoots } from '../source-facts/source-index.mts';
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
-import { startupFacts, type StartupFacts } from '../source-facts/startup-only.mts';
+import { startupFacts, type StartupFacts } from './startup-only.mts';
 
 /**
- * The rules that report a write to shared state on the line of the write, by tool. The PMD and
- * Error Prone constructor rules report what the SpotBugs rule reports in a constructor and are
- * hidden behind it, so they go with it rather than surfacing once it is dropped.
+ * The rules that report a write to shared state on the line of the write, by tool. Constructors
+ * are never startup code, so the constructor rules hidden behind the SpotBugs one are not here.
  */
 const WRITE_RULES: Readonly<Record<string, readonly string[]>> = {
   spotbugs: ['ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
-  pmd: ['AssignmentToNonFinalStatic', 'AtomicGetThenSet'],
-  errorprone: ['StaticAssignmentInConstructor'],
+  pmd: ['AtomicGetThenSet'],
 };
 
 /** The rules that report a static collection on the line of its declaration, by tool. */
@@ -39,6 +37,7 @@ function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
 /**
  * Drops the findings of the shared-state rules on state that only one-shot startup code writes
  * (see `startup-only.mts`): the startup ordering publishes it before any other thread reads it.
+ * The roots are the main source roots of every module, so a caller in another module counts.
  */
 export function withoutStartupOnlyState(
   findings: readonly unknown[],

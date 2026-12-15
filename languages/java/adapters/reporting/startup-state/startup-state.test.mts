@@ -4,414 +4,496 @@ import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-re
 import { withoutStartupOnlyState } from './startup-state.mts';
 
 const { temporaryRoot } = useGitFixtures();
-const ROOT = 'src/main/java/demo';
-const STATIC_WRITE = 'ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD';
+const MAIN = 'src/main/java';
+const RULES = {
+  write: ['spotbugs', 'ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD'],
+  atomic: ['pmd', 'AtomicGetThenSet'],
+  collection: ['pmd', 'MutableStaticCollection'],
+} as const;
+
+/** A finding of one of the rules on the line of a file holding the marker text. */
+type Probe = readonly [keyof typeof RULES, string, string];
+type Files = Readonly<Record<string, string>>;
+
+function pathOf(file: string): string {
+  return file.includes('/') ? file : `${MAIN}/demo/${file}`;
+}
+
+function findingOf(files: Files, [kind, file, marker]: Probe) {
+  const lines = (files[file] ?? '').split('\n');
+  const line = lines.findIndex((text) => text.includes(marker)) + 1;
+  if (line === 0) {
+    throw new Error(`no ${marker} in ${file}`);
+  }
+  const [tool, rule] = RULES[kind];
+  return { tool, rule, path: pathOf(file), location: { line }, marker };
+}
+
+/** The markers of the probes the filter keeps. */
+function kept(files: Files, probes: readonly Probe[], roots: readonly string[] = [MAIN]): string[] {
+  const root = temporaryRoot('startup-state-');
+  writeFiles(root, Object.fromEntries(Object.entries(files).map(([f, t]) => [pathOf(f), t])));
+  const findings = probes.map((probe) => findingOf(files, probe));
+  return withoutStartupOnlyState(findings, { projectRoot: root, sourceRoots: roots }).map(
+    (finding) => (finding as { marker: string }).marker,
+  );
+}
 
 const PLUGIN = `package demo;
-
-import java.util.List;
-import play.PlayPlugin;
-
+import java.util.List; import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean; import play.PlayPlugin;
 public class AuthPlugin extends PlayPlugin {
   static List<String> ranges;
   static boolean enabled;
-
+  static final AtomicBoolean loaded = new AtomicBoolean();
+  static ExecutorService pool;
   @Override
   public void afterApplicationStart() {
     ranges = List.of();
-    Runnable later = () -> enabled = true;
-    new Thread(() -> {
-      enabled = false;
-    }).start();
+    if (!loaded.get()) {
+      loaded.set(true);
+    }
     switch (ranges.size()) {
       case 0 -> enabled = true;
-      default -> enabled = false;
-    }
-    new Thread(new Runnable() {
-      public void run() {
-        enabled = true;
+      case 1 -> pool.submit(() -> enabled = false);
+      default -> {
+        pool.submit(() -> {
+          enabled = ranges.isEmpty();
+        });
       }
-    }).start();
+    }
+    switch (ranges.size()) {
+      case 2:
+        pool.execute(() -> enabled = !enabled);
+        break;
+      case 3:
+        Runnable later = () -> enabled = ranges.size() > 4;
+        Runnable other = ranges.isEmpty() ? null : () -> enabled = ranges.size() > 5;
+        break;
+      default:
+        break;
+    }
+    Runnable chosen = switch (ranges.size()) {
+      case 9 -> () -> enabled = ranges.size() > 9;
+      default -> null;
+    };
+    pool.execute(() -> loaded.compareAndSet(true, false));
+    new Thread(new Runnable() { public void run() { enabled = ranges.size() > 3; } }).start();
   }
-
   public void toggle(boolean on) {
     enabled = on;
   }
 }
 `;
 
-const JOB = `package demo;
-
-import play.jobs.*;
-
-
-@OnApplicationStart
-public class Startup extends Job {
-  public void doJob() {
-    prepare();
+const DENY = `package demo;
+import java.util.HashSet; import java.util.List; import java.util.Set;
+public class Deny {
+  private static final Set<String> DENY = new HashSet<>();
+  private static final Set<String> ALLOW = new HashSet<>();
+  static final Set<String> SHARED = new HashSet<>();
+  private final boolean empty = DENY.isEmpty();
+  static {
+    DENY.addAll(List.of("a"));
+    fill();
   }
-
-  private void prepare() {
-    Holder.monitor.reload();
-    Holder.monitor.refresh();
-    Holder.monitor.clear();
-    Runnable flushing = this::flush;
-    new Task().run();
+  private static void unused() {}
+  private static void fill() {
+    ALLOW.add("b");
   }
-
-  private void flush() {
-    Monitor.models = null;
+  static boolean denied(String name) {
+    return DENY.contains(name) && !ALLOW.isEmpty();
   }
 }
 `;
 
-const HOLDER = `package demo;
-
-public class Holder {
-  public static Monitor monitor = new Monitor();
-}
-`;
-
-const MONITOR = `package demo;
-
-public class Monitor {
-  static String models;
-  static int created;
-
-  public Monitor() {
-    created = 1;
-  }
-
-  public void reload() {
-    models = "read";
-  }
-
-  public void refresh() {
-    models = "again";
-  }
-
-  public void clear() {
-    models = null;
-  }
-}
-`;
-
-const OTHERS = {
-  'Exporter.java': `package demo;
-
-public class Exporter {
-  static String order;
-
-  public Exporter() {
-    order = "a,b";
-  }
-}
-`,
-  'Exports.java': `package demo;
-
-public class Exports {
-  public static void export() {
-    new Exporter();
-    java.util.function.Supplier<Exporter> make = Exporter::new;
-    Holder.monitor.refresh();
-  }
-
-  void clear() {
-  }
-}
-`,
-  'Task.java': `package demo;
-
-public class Task implements Runnable {
-  static boolean ran;
-
-  @Override
-  public void run() {
-    ran = true;
-  }
-}
-`,
-};
-
-const BEANS = {
-  'Beans.java': `package demo;
-
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.InitializingBean;
-
-public class Beans implements InitializingBean {
-  static String mode;
-
+const HOOKS: Files = {
+  'Catalog.java': `package demo;
+import jakarta.annotation.PostConstruct; import org.springframework.stereotype.Component;
+@Component
+public class Catalog {
+  static String loaded, later, early, referenced;
   @PostConstruct
-  void init() {
-    mode = "a";
+  void prepare() {
+    load();
+    new Thread(new Runnable() { public void run() { defer(); } }).start();
+    class Local { void go() { local(); } }
+    Runnable task = this::reference;
   }
-
-  @Override
-  public void afterPropertiesSet() {
-    mode = "b";
+  private void load() {
+    loaded = "x";
   }
-
-  public void change() {
-    mode = "c";
+  private void defer() {
+    later = "y";
+  }
+  private void local() {
+    early = "z";
+  }
+  private void reference() {
+    referenced = "w";
+  }
+}
+`,
+  'Warm.java': `package demo;
+import play.jobs.*;
+@OnApplicationStart
+public class Warm extends Job { static int ready; public void doJob() {
+    ready = 1;
+  }
+}
+`,
+  'Later.java': `package demo;
+@play.jobs.OnApplicationStart(async = true)
+public class Later extends play.jobs.Job { static int warmed; public void doJob() {
+    warmed = 1;
   }
 }
 `,
   'Base.java': `package demo;
-
-public abstract class Base<T> extends play.PlayPlugin {
+public abstract class Base extends play.PlayPlugin
+    implements Comparable<java.util.List<String>> {
+  abstract void tick();
 }
 `,
   'Traced.java': `package demo;
-
-public class Traced extends Base<String> {
-  static String tracer;
-
-  public void onApplicationStart() {
-    tracer = "on";
-  }
-}
-`,
-  'Loose.java': `import play.PlayPlugin;
-
-public class Loose extends PlayPlugin {
-  static String seen;
-
-  @Override public void onLoad() {
-    seen = "x";
-  }
-}
-`,
-  'Fake.java': `package demo;
-
-public class Fake extends demo.other.PlayPlugin {
-  static String seen;
-
-  public void afterApplicationStart() {
-    seen = "x";
+public class Traced extends Base {
+  static String mode; @Override public void onApplicationStart() {
+    mode = "on";
   }
 }
 `,
 };
 
-function staticWrite(file: string, line: number) {
-  return {
-    tool: 'spotbugs',
-    rule: STATIC_WRITE,
-    path: `${ROOT}/${file}`,
-    location: { line },
-  };
-}
-
-function ruleWrite(tool: string, rule: string, file: string, line: number) {
-  return { ...staticWrite(file, line), tool, rule };
-}
-
-function remaining(files: Readonly<Record<string, string>>, found: readonly object[]): unknown[] {
-  const root = temporaryRoot('startup-state-');
-  writeFiles(
-    root,
-    Object.fromEntries(Object.entries(files).map(([name, text]) => [`${ROOT}/${name}`, text])),
-  );
-  return withoutStartupOnlyState(found, { projectRoot: root, sourceRoots: ['src/main/java'] });
-}
-
-function kept(files: Readonly<Record<string, string>>, found: readonly object[]): string[] {
-  return remaining(files, found).map((finding) => {
-    const { path, location } = finding as ReturnType<typeof staticWrite>;
-    return `${path.slice(ROOT.length + 1)}:${String(location.line)}`;
-  });
-}
-
-const ONCE_FLAG = `package demo;
-
+const SCOPES: Files = {
+  'Req.java': `package demo;
 import java.util.concurrent.atomic.AtomicBoolean;
-import play.PlayPlugin;
-
-public class Limits extends PlayPlugin {
-  static final AtomicBoolean loaded = new AtomicBoolean();
-
-  @Override
-  public void afterApplicationStart() {
-    if (!loaded.get()) {
-      loaded.set(true);
+@org.springframework.stereotype.Component
+@org.springframework.context.annotation.Scope("prototype")
+public class Req {
+  static String last;
+  static final AtomicBoolean warmed = new AtomicBoolean();
+  @javax.annotation.PostConstruct
+  void prepare() {
+    last = "x";
+    if (!warmed.get()) {
+      warmed.set(true);
     }
   }
+}
+`,
+  'Ctx.java': `package demo;
+@org.springframework.web.context.annotation.RequestScope
+@org.springframework.stereotype.Component
+public class Ctx { static int made; @jakarta.annotation.PostConstruct void make() {
+    made = 1;
+  }
+}
+`,
+  'Plain.java': `package demo;
+public class Plain { static int count; @jakarta.annotation.PostConstruct void setUp() {
+    count = 2;
+  }
+}
+`,
+  'Res.java': `package demo;
+@jakarta.ws.rs.Path("/r")
+@org.springframework.stereotype.Component
+public class Res { static int seen; @jakarta.annotation.PostConstruct void open() {
+    seen = 3;
+  }
+}
+`,
+  'Idle.java': `package demo;
+@org.springframework.context.annotation.Lazy
+@org.springframework.stereotype.Component
+public class Idle { static int woke; @jakarta.annotation.PostConstruct void wake() {
+    woke = 8;
+  }
+}
+`,
+  'Good.java': `package demo;
+@org.springframework.stereotype.Service
+public class Good { static int ok; @jakarta.annotation.PostConstruct void ready() {
+    ok = 4;
+  }
+}
+`,
+  'Single.java': `package demo;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+@org.springframework.stereotype.Service
+@org.springframework.context.annotation.Scope(ConfigurableBeanFactory.SCOPE_SINGLETON)
+public class Single implements org.springframework.beans.factory.InitializingBean {
+  static int set; public void afterPropertiesSet() {
+    set = 5;
+  }
+}
+`,
+  'Loose.java': `import org.springframework.beans.factory.InitializingBean;
+public class Loose implements InitializingBean {
+  static int set; @Override public void afterPropertiesSet() {
+    set = 6;
+  }
+}
+`,
+  'App.java': `package demo;
+@jakarta.enterprise.context.ApplicationScoped
+public class App { static int up; @jakarta.annotation.PostConstruct void up() {
+    up = 7;
+  }
+}
+`,
+};
 
+const CALLED: Files = {
+  'Rules.java': `package demo;
+import java.util.HashMap; import java.util.Map;
+@org.springframework.stereotype.Service
+public class Rules {
+  private static final Map<String, String> RULES = new HashMap<>();
+  @jakarta.annotation.PostConstruct
   public void reload() {
-    if (!loaded.get()) {
-      loaded.set(true);
-    }
+    RULES.clear();
+  }
+}
+`,
+  'Admin.java': 'public class Admin { Rules rules; public void handle() { rules.reload(); } }\n',
+  'Rates.java': `package demo;
+import java.util.HashMap; import java.util.Map;
+import org.springframework.scheduling.annotation.Scheduled;
+@org.springframework.stereotype.Component
+public class Rates {
+  private static final Map<String, Double> RATES = new HashMap<>();
+  static long refreshedAt;
+  @jakarta.annotation.PostConstruct
+  void prime() { refresh(); }
+  @Scheduled(fixedDelay = 60000)
+  private void refresh() {
+    RATES.put("usd", 1.0);
+    refreshedAt = System.currentTimeMillis();
+  }
+}
+`,
+  'Feed.java': `package demo;
+import java.util.ArrayList; import java.util.List;
+@org.springframework.stereotype.Component
+public class Feed implements jakarta.jms.MessageListener {
+  private static final List<String> LAST = new ArrayList<>();
+  static Object latest;
+  @jakarta.annotation.PostConstruct
+  void start() { onMessage(null); new Task().run(); }
+  public void onMessage(jakarta.jms.Message message) {
+    LAST.add("m");
+    latest = message;
+  }
+}
+`,
+  'Task.java': `package demo;
+class Task implements Runnable { static boolean ran; public void run() {
+    ran = true;
+  }
+}
+`,
+  'Settings.java': `package demo;
+public class Settings { public static final Settings DEFAULT = new Settings(); static int created;
+  public Settings() {
+    created++;
+  }
+}
+`,
+};
+
+const ZONES = `package demo;
+import java.util.*;
+public class Zones {
+  private static final Map<String, Integer> HITS = new HashMap<>();
+  private static final List<String> SLOTS = new ArrayList<>();
+  private static final Map<String, Integer> KEYS = new HashMap<>();
+  private static final List<String> ALIASED = new ArrayList<>();
+  private static final List<String> EXPOSED = new ArrayList<>();
+  private static final List<String> COPIED = new ArrayList<>();
+  private static final List<String> READ = new ArrayList<>();
+  static {
+    HITS.put("a", 0); SLOTS.add("x"); KEYS.put("k", 1); ALIASED.add("y");
+    EXPOSED.add("z"); COPIED.add("w"); READ.add("r");
+  }
+  public static void hit(String k) { HITS.computeIfPresent(k, (key, v) -> v + 1); }
+  public static void take(int i, String w) { SLOTS.set(i, w); }
+  public static void drop(String k) { KEYS.keySet().remove(k); }
+  public static void alias(String v) { Collections.addAll(ALIASED, v); }
+  public static List<String> exposed() { return EXPOSED; }
+  public static void copy() { List<String> other = COPIED; other.clear(); }
+  public static boolean has(String r) { return READ.contains(r) && READ.size() > 1; }
+}
+`;
+
+const OUTER = `package demo;
+import java.util.ArrayList; import java.util.List;
+public class Outer {
+  private static final List<String> OWN = new ArrayList<>();
+  static class Holder {
+    private static final List<String> NAMES = new ArrayList<>();
+    static { NAMES.add("seed"); }
+  }
+  static class Seeded {
+    private static final List<String> SEEDS = new ArrayList<>();
+    static { SEEDS.add("seed"); }
+  }
+  static class First { static { register("a"); } }
+  static class Second { static { register("b"); } }
+  static { Seeded.SEEDS.add("outer"); }
+  private static void register(String name) { OWN.add(name); }
+  public void handle(String s) { Holder.NAMES.add(s); }
+}
+`;
+
+const GATE = `package demo;
+public class Gate extends play.PlayPlugin {
+  static boolean open; @Override public void onApplicationStart() {
+    open = true;
   }
 }
 `;
 
-describe('atomic get-then-set during one-shot startup', () => {
-  it('drops the pair in a start hook and keeps it where threads may race', () => {
-    const atomic = (line: number) => ruleWrite('pmd', 'AtomicGetThenSet', 'Limits.java', line);
+/** Runs the filter over the dropped and the kept probes and returns what it keeps. */
+function check(files: Files, dropped: readonly Probe[], stays: readonly Probe[]): string[] {
+  return kept(files, [...dropped, ...stays]);
+}
 
-    expect(kept({ 'Limits.java': ONCE_FLAG }, [atomic(12), atomic(18)])).toEqual([
-      'Limits.java:18',
+function markers(probes: readonly Probe[]): string[] {
+  return probes.map(([, , marker]) => marker);
+}
+
+describe('writes in start hooks', () => {
+  it('drops writes a hook makes itself and keeps those deferred to other threads', () => {
+    const at = (kind: Probe[0], marker: string): Probe => [kind, 'AuthPlugin.java', marker];
+    const once = [
+      at('write', 'ranges = List.of()'),
+      at('atomic', 'loaded.set(true)'),
+      at('write', 'case 0 -> enabled = true'),
+    ];
+    const deferred = [
+      at('write', 'pool.submit(() -> enabled = false)'),
+      at('write', 'enabled = ranges.isEmpty()'),
+      at('write', 'pool.execute(() -> enabled = !enabled)'),
+      ...[4, 5, 9, 3].map((size) => at('write', `enabled = ranges.size() > ${String(size)}`)),
+      at('atomic', 'loaded.compareAndSet'),
+      at('write', 'enabled = on'),
+    ];
+
+    expect(check({ 'AuthPlugin.java': PLUGIN }, once, deferred)).toEqual(markers(deferred));
+  });
+
+  it('recognises hooks by annotation, job and supertype, but not an asynchronous job', () => {
+    const once: Probe[] = [
+      ['write', 'Catalog.java', 'loaded = "x"'],
+      ['write', 'Warm.java', 'ready = 1'],
+      ['write', 'Traced.java', 'mode = "on"'],
+    ];
+    const later: Probe[] = [
+      ['write', 'Catalog.java', 'later = "y"'],
+      ['write', 'Catalog.java', 'early = "z"'],
+      ['write', 'Catalog.java', 'referenced = "w"'],
+      ['write', 'Later.java', 'warmed = 1'],
+    ];
+
+    expect(check(HOOKS, once, later)).toEqual(markers(later));
+  });
+
+  it('counts a once-per-instance hook only on a singleton bean', () => {
+    const singletons: Probe[] = [
+      ['write', 'Good.java', 'ok = 4'],
+      ['write', 'Single.java', 'set = 5'],
+      ['write', 'App.java', 'up = 7'],
+    ];
+    const others: Probe[] = [
+      ['write', 'Req.java', 'last = "x"'],
+      ['atomic', 'Req.java', 'warmed.set(true)'],
+      ['write', 'Ctx.java', 'made = 1'],
+      ['write', 'Plain.java', 'count = 2'],
+      ['write', 'Res.java', 'seen = 3'],
+      ['write', 'Loose.java', 'set = 6'],
+      ['write', 'Idle.java', 'woke = 8'],
+    ];
+
+    expect(check(SCOPES, singletons, others)).toEqual(markers(others));
+  });
+
+  it('keeps hooks other code calls and methods a framework may call at runtime', () => {
+    const open: Probe[] = [
+      ['write', 'Rules.java', 'RULES.clear()'],
+      ['collection', 'Rules.java', 'Map<String, String> RULES'],
+      ['write', 'Rates.java', 'refreshedAt = System'],
+      ['collection', 'Rates.java', 'Map<String, Double> RATES'],
+      ['write', 'Feed.java', 'latest = message'],
+      ['collection', 'Feed.java', 'List<String> LAST'],
+      ['write', 'Task.java', 'ran = true'],
+      ['write', 'Settings.java', 'created++'],
+    ];
+
+    expect(check(CALLED, [], open)).toEqual(markers(open));
+  });
+
+  it('counts callers in every module it is given', () => {
+    const gate = 'core/src/main/java/demo/Gate.java';
+    const caller =
+      'package demo;\nclass Ctl { Gate gate; void h() { gate.onApplicationStart(); } }\n';
+    const files = { [gate]: GATE, 'web/src/main/java/demo/Ctl.java': caller };
+    const probe: Probe = ['write', gate, 'open = true'];
+
+    expect(kept(files, [probe], ['core/src/main/java'])).toEqual([]);
+    expect(kept(files, [probe], ['core/src/main/java', 'web/src/main/java'])).toEqual([
+      'open = true',
     ]);
   });
 });
 
-describe('static writes during one-shot startup', () => {
-  it('drops a write in a framework start hook and keeps one that may run later', () => {
-    const lines = [12, 13, 15, 18, 19, 23, 29];
-    const found = lines.map((line) => staticWrite('AuthPlugin.java', line));
-
-    expect(kept({ 'AuthPlugin.java': PLUGIN }, found)).toEqual([
-      'AuthPlugin.java:13',
-      'AuthPlugin.java:15',
-      'AuthPlugin.java:23',
-      'AuthPlugin.java:29',
-    ]);
-  });
-
-  it('follows calls from a startup job and class initialization, stopping at other callers', () => {
-    const files = {
-      'Startup.java': JOB,
-      'Holder.java': HOLDER,
-      'Monitor.java': MONITOR,
-      ...OTHERS,
-    };
-    const found = [
-      staticWrite('Monitor.java', 8),
-      staticWrite('Monitor.java', 12),
-      staticWrite('Monitor.java', 16),
-      staticWrite('Monitor.java', 20),
-      staticWrite('Startup.java', 21),
-      staticWrite('Exporter.java', 7),
-      staticWrite('Task.java', 8),
-      ruleWrite('pmd', 'AssignmentToNonFinalStatic', 'Monitor.java', 8),
-      ruleWrite('errorprone', 'StaticAssignmentInConstructor', 'Exporter.java', 7),
+describe('static collections filled at startup', () => {
+  it('drops a collection only its own class initialisation fills', () => {
+    const filled: Probe[] = [
+      ['collection', 'Deny.java', 'Set<String> DENY'],
+      ['collection', 'Deny.java', 'Set<String> ALLOW'],
+    ];
+    const others: Probe[] = [
+      ['collection', 'Deny.java', 'Set<String> SHARED'],
+      ['collection', 'Deny.java', 'public class Deny'],
     ];
 
-    expect(kept(files, found)).toEqual([
-      'Monitor.java:16',
-      'Monitor.java:20',
-      'Startup.java:21',
-      'Exporter.java:7',
-      'Task.java:8',
-      'Exporter.java:7',
+    expect(check({ 'Deny.java': DENY }, filled, others)).toEqual(markers(others));
+  });
+
+  it('keeps a collection any use outside startup code may change', () => {
+    const field = (name: string): Probe => ['collection', 'Zones.java', `> ${name} =`];
+    const changed = ['HITS', 'SLOTS', 'KEYS', 'ALIASED', 'EXPOSED', 'COPIED'].map(field);
+
+    expect(check({ 'Zones.java': ZONES }, [field('READ')], changed)).toEqual(markers(changed));
+  });
+
+  it('counts class initialisation only for the initialised class', () => {
+    const field = (name: string): Probe => ['collection', 'Outer.java', `> ${name} =`];
+    const shared = ['NAMES', 'SEEDS', 'OWN'].map(field);
+
+    expect(check({ 'Outer.java': OUTER }, [], shared)).toEqual(markers(shared));
+  });
+});
+
+describe('findings the filter cannot place', () => {
+  it('keeps them and leaves other rules alone', () => {
+    const write = findingOf({ 'AuthPlugin.java': PLUGIN }, [
+      'write',
+      'AuthPlugin.java',
+      'ranges =',
     ]);
-  });
-
-  it('reads start hooks from annotations and from supertypes the project extends', () => {
-    const found = [
-      staticWrite('Beans.java', 11),
-      staticWrite('Beans.java', 16),
-      staticWrite('Beans.java', 20),
-      staticWrite('Traced.java', 7),
-      staticWrite('Loose.java', 7),
-      staticWrite('Fake.java', 7),
-    ];
-
-    expect(kept(BEANS, found)).toEqual(['Beans.java:20', 'Fake.java:7']);
-  });
-
-  it('keeps findings it cannot place and leaves other rules alone', () => {
-    const other = { tool: 'pmd', rule: 'AvoidUsingVolatile', path: `${ROOT}/Beans.java` };
-    const found = [
-      staticWrite('Missing.java', 3),
-      { ...staticWrite('Beans.java', 11), location: {} },
-      staticWrite('Beans.java', 1),
-      staticWrite('Beans.java', 8),
-      staticWrite('Beans.java', 40),
-      other,
-    ];
-
-    expect(withoutStartupOnlyState([other], { projectRoot: '/nowhere', sourceRoots: [] })).toEqual([
-      other,
-    ]);
-    expect(remaining(BEANS, found)).toEqual(found);
-  });
-
-  it('reads a file outside the source roots on demand', () => {
     const root = temporaryRoot('startup-state-');
-    writeFiles(root, { [`${ROOT}/Beans.java`]: BEANS['Beans.java'] });
-    const found = [staticWrite('Beans.java', 11), staticWrite('Beans.java', 20)];
+    writeFiles(root, { [write.path]: PLUGIN });
+    const roots = { projectRoot: root, sourceRoots: [MAIN] };
+    const other = { ...write, rule: 'Other' };
+    const unplaced = [
+      { ...write, location: undefined },
+      { ...write, path: `${MAIN}/demo/Missing.java` },
+      { ...write, location: { line: 999 } },
+    ];
 
-    expect(withoutStartupOnlyState(found, { projectRoot: root, sourceRoots: [] })).toEqual([
-      found[1],
-    ]);
-  });
-});
-
-const COLLECTIONS = {
-  'Lists.java': `package demo;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
-public class Lists {
-  private static final Set<String> DENY = new HashSet<>();
-  private static final List<String> ZONES = new ArrayList<>();
-  private static final List<String> LAZY = new ArrayList<>();
-  public static final List<String> SHARED = new ArrayList<>();
-  private static final List<String> MIXED = new ArrayList<>();
-  private static final List<String> HIDDEN = new ArrayList<>();
-  private final List<String> own = new ArrayList<>();
-
-  static {
-    fill();
-    java.util.Collections.addAll(HIDDEN, "h");
-  }
-
-  private static void fill() {
-    DENY.add("a");
-    Lists.MIXED.add("x");
-    SHARED.add("s");
-  }
-
-  public void loadZones() {
-    ZONES.add("utc");
-    own.add("o");
-  }
-
-  public List<String> lazy() {
-    if (LAZY.isEmpty()) {
-      LAZY.add("late");
-    }
-    return LAZY;
-  }
-
-  public void more() {
-    this.MIXED.add("y");
-  }
-}
-`,
-  'Boot.java': `package demo;
-
-import javax.annotation.PostConstruct;
-
-public class Boot {
-  @PostConstruct
-  void start() {
-    new Lists().loadZones();
-  }
-}
-`,
-};
-
-describe('static collections filled only during one-shot startup', () => {
-  it('drops a private collection that only startup code changes and keeps the others', () => {
-    const collection = (line: number) =>
-      ruleWrite('pmd', 'MutableStaticCollection', 'Lists.java', line);
-    const found = [9, 10, 11, 12, 13, 14, 15, 18].map(collection);
-    const missing = ruleWrite('pmd', 'MutableStaticCollection', 'Gone.java', 3);
-
-    expect(kept(COLLECTIONS, [...found, missing])).toEqual([
-      'Lists.java:11',
-      'Lists.java:12',
-      'Lists.java:13',
-      'Lists.java:14',
-      'Lists.java:15',
-      'Lists.java:18',
-      'Gone.java:3',
-    ]);
+    expect(withoutStartupOnlyState([other], roots)).toEqual([other]);
+    expect(withoutStartupOnlyState(unplaced, roots)).toEqual(unplaced);
   });
 });

@@ -138,7 +138,11 @@ function readModuleFindings(context: ModuleContext, crapLimit: unknown): Finding
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
   const effects = listOf(callUntyped(withEffectsFindings, context, findings));
-  return withoutStartupOnlyState(withoutBoundFields(effects, sources), sources);
+  const allRoots = [...new Set([...sources.sourceRoots, ...listsOf(context, 'allSourceRoots')])];
+  return withoutStartupOnlyState(withoutBoundFields(effects, sources), {
+    projectRoot,
+    sourceRoots: allRoots,
+  });
 }
 
 function reportingOf(options: Options, module: unknown, preset: string): Options {

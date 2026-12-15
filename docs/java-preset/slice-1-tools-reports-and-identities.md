@@ -235,3 +235,17 @@ Each is a known difference from PMD, kept on purpose ([#3900](https://github.com
 | `UnitTestShouldIncludeAssert`         | A test with a Java `assert` statement, or one that calls a method of its class with the same number of arguments (up to three calls deep) that asserts.                                                                                                                                                              |
 | `DetachedTestCase`                    | A `test*` method of a JUnit 3 class (`extends TestCase`), which runs by its name, and a public method that another method of the class calls without arguments (a helper).                                                                                                                                           |
 | `AvoidUsingHardCodedIP`               | Every address in test sources (input data for a parser, a fake peer), and the loopback addresses (`127.0.0.1`, `::1`) in main sources.                                                                                                                                                                               |
+
+**Shared-state findings on startup-only state.** SpotBugs' `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD`
+and PMD's `AtomicGetThenSet` are not reported on a line that runs only inside a framework start
+hook, and `MutableStaticCollection` is not reported on a private static collection that only
+startup code changes (`adapters/reporting/startup-state/`). A start hook is a `@PostConstruct`
+method or `afterPropertiesSet` of a singleton bean (a Spring stereotype or a CDI or EJB singleton,
+with no other scope), `afterSingletonsInstantiated`, a Spring Boot runner, `contextInitialized`, a
+Play plugin's start methods, or the job method of a Play `@OnApplicationStart` job that is not
+asynchronous; it carries no other annotation, and no code in any module's main sources calls it
+by name. A private method with no annotation whose every call site is in such a hook counts too,
+and a static initializer counts only for the fields of its own class. Code in a lambda, an
+anonymous or local class, a constructor, and any other method may run again on a request thread,
+so it stays reported, and so does a collection used outside startup code for anything but a
+read-only call (`get`, `contains`, `size`, `stream` and the like).
