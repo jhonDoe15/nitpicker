@@ -10,10 +10,12 @@
        $test := (parent::TryStatement/(parent::WhileStatement | parent::Block/parent::WhileStatement)/*[1]
                  | parent::TryStatement/(parent::DoStatement | parent::Block/parent::DoStatement)/*[2]),
        $volatile := ancestor::ClassBody[1]/FieldDeclaration[pmd-java:modifiers() = 'volatile']//VariableId/@Name,
+       $locals := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
+                    //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
        $runner := ancestor::*[self::MethodDeclaration or self::LambdaExpression][1]
                     [self::MethodDeclaration][@Name = 'run'][FormalParameters/@Size = 0]
                     [ancestor::*[self::ClassDeclaration or self::AnonymousClassDeclaration or self::EnumDeclaration][1]
-                       [pmd-java:typeIs('java.lang.Runnable')]],
+                       [pmd-java:typeIs('java.lang.Thread')]],
        $blocking := ('sleep', 'join', 'await', 'awaitTermination', 'take', 'put', 'poll', 'offer', 'acquire',
                      'tryAcquire', 'tryLock', 'lockInterruptibly', 'invokeAll', 'invokeAny', 'exchange', 'wait', 'get'),
        $done := function($call) as xs:boolean {
@@ -22,7 +24,8 @@
                       [*[1][pmd-java:typeIs('java.util.concurrent.Future')]]]/LambdaParameterList//VariableId/@Name]])
        }
    return not(
-     exists($test[descendant-or-self::*[self::VariableAccess or self::FieldAccess][@Name = $volatile]
+     exists($test[descendant-or-self::*[self::VariableAccess[not(@Name = $locals)]
+                                        or self::FieldAccess[*[1][self::ThisExpression]]][@Name = $volatile]
                   or descendant-or-self::MethodCall[@MethodName = 'get']
                        [*[1][pmd-java:typeIs('java.util.concurrent.atomic.AtomicBoolean')]]]
                  [empty(descendant-or-self::MethodCall[@MethodName = ('isInterrupted', 'interrupted')])])
@@ -50,7 +53,9 @@
             or (*[1][self::ArgumentList] or *[1][self::ThisExpression])
               and ancestor::ClassDeclaration[1][pmd-java:typeIs('java.lang.Thread')]]
          or $call[self::MethodCall][@MethodName = 'shutdownNow'][ArgumentList/@Size = 0]
+              [*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
          or $call[self::MethodCall][@MethodName = 'cancel'][ArgumentList[@Size = 1]/BooleanLiteral[@True = true()]]
+              [*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
          or $call[self::MethodCall][pmd-java:matchesSig('org.junit.jupiter.api.Assertions#fail(_*)')
               or pmd-java:matchesSig('org.junit.Assert#fail(_*)')
               or pmd-java:matchesSig('org.assertj.core.api.Assertions#fail(_*)')

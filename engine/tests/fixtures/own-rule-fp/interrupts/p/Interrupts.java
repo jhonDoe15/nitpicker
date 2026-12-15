@@ -103,6 +103,29 @@ public class Interrupts {
         }
     }
 
+    void sleepsOnLocalFlag() {
+        boolean running = true;
+        while (running) {
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) { // reported: a local of the field's name, nobody else can stop it
+                LOG.debug("woken", e);
+            }
+        }
+    }
+
+    interface Order {
+        void cancel(boolean refund);
+    }
+
+    void cancelsOrder(Order order) {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) { // reported: cancelling an order does not stop this thread's work
+            order.cancel(true);
+        }
+    }
+
     void forwardsDone(Promise<String> promise, CompletableFuture<String> target) {
         promise.onRedeem(done -> {
             try {
@@ -138,7 +161,7 @@ public class Interrupts {
 
     private void poll() {}
 
-    static class Worker implements Runnable {
+    static class Worker extends Thread {
         private final BlockingQueue<Runnable> queue;
 
         Worker(BlockingQueue<Runnable> queue) {
@@ -153,6 +176,25 @@ public class Interrupts {
                 }
             } catch (InterruptedException e) {
                 LOG.info("worker stopping");
+            }
+        }
+    }
+
+    static class Looper implements Runnable {
+        private final BlockingQueue<Runnable> queue;
+
+        Looper(BlockingQueue<Runnable> queue) {
+            this.queue = queue;
+        }
+
+        @Override
+        public void run() {
+            try {
+                while (true) {
+                    queue.take().run();
+                }
+            } catch (InterruptedException e) { // reported: a caller of run() carries on without the flag
+                LOG.info("looper stopping");
             }
         }
     }

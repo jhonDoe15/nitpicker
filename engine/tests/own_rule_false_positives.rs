@@ -55,6 +55,17 @@ fn a_catch_whose_failure_is_handled_or_expected_is_not_reported() {
     assert_eq!(lines_of("CatchOnlyLogsOrReturnsDefault", "catch-twins"), [21, 33, 41, 50, 63, 80]);
 }
 
+/// A catch of `InterruptedException` that cancels the work itself (`shutdownNow()` on an executor, `cancel(true)` on a
+/// future), sits in a loop that stops on a volatile or atomic flag of its own, waits on the future a completion
+/// callback was handed, or ends the loop of a `Thread`'s `run()` is not reported (#4069). A shutdown wait that only
+/// logs, loops that stop on the interrupt flag, on a plain field or on a local of the same name, `cancel(true)` on
+/// something not a future, a callback waiting on another future, a request path, a `Runnable`'s `run()` loop and a
+/// one-shot `run()` still are.
+#[test]
+fn an_interrupt_catch_on_a_shutdown_path_or_a_flag_loop_is_not_reported() {
+    assert_eq!(lines_of("SwallowedInterrupt", "interrupts"), [40, 80, 90, 100, 111, 124, 145, 156, 196, 207]);
+}
+
 /// A factory call without arguments, a one-argument setter and a client lifecycle or accessor call on a variable whose
 /// type name ends in `Dao`, `Client` or `Connection` are not database or network calls; a lookup, a custom write and a
 /// create call that takes the item still are.
