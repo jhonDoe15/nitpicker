@@ -1,7 +1,8 @@
 use std::path::Path;
 use std::process::Command;
 
-fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+// Runs one rule on a fixture directory and returns the raw findings of the legacy report.
+fn findings_of(rule: &str, fixture: &str) -> Vec<serde_json::Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
@@ -20,10 +21,28 @@ fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
     let text = std::fs::read_to_string(&out).expect("report");
     let report: serde_json::Value = serde_json::from_str(&text).expect("json");
     let _ = std::fs::remove_file(&out);
-    let findings = report["findings"].as_array().expect("findings");
-    let mut lines: Vec<u64> = findings.iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+    report["findings"].as_array().expect("findings").clone()
+}
+
+fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+    let mut lines: Vec<u64> =
+        findings_of(rule, fixture).iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
     lines.sort_unstable();
     lines
+}
+
+// `File.java:line` per finding, for fixtures where several files report on the same line.
+fn locations_of(rule: &str, fixture: &str) -> Vec<String> {
+    let mut locations: Vec<String> = findings_of(rule, fixture)
+        .iter()
+        .map(|finding| {
+            let file = finding["file"].as_str().expect("file");
+            let name = Path::new(file).file_name().expect("file name").to_string_lossy();
+            format!("{name}:{}", finding["line"].as_u64().expect("line"))
+        })
+        .collect();
+    locations.sort_unstable();
+    locations
 }
 
 /// `get()` guarded by `isPresent()` on a call result or a field chain, or by an earlier `&&` operand, or after an
@@ -71,4 +90,90 @@ fn a_held_context_without_bean_lookups_is_not_a_service_locator() {
 #[test]
 fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
+}
+
+/// A limit of 1 or 2 on a local query whose result is only tested with `isEmpty()`, `size()`, `stream().count()`,
+/// `findAny().isPresent()` or `findFirst().isPresent()` (also when `setMaxResults` is its own statement), and an SQL
+/// `limit` in literal query text with a single `select` whose rows are only counted are not reported. The first row
+/// of a filter that is not unique (also on the id together with another column), a query that is also read in another
+/// way, `anyMatch` or `findFirst().orElse` over the rows, any `size() > 1` check on two rows (the rule cannot prove it
+/// runs on every path), a `limit` inside a subquery and offset paging still are.
+#[test]
+fn existence_checks_and_counts_need_no_order() {
+    assert_eq!(
+        lines_of("UnorderedQuery", "queries"),
+        [30, 36, 50, 56, 62, 70, 70, 75, 80, 86, 92, 102, 111, 115, 121, 130, 140, 156]
+    );
+}
+
+/// An `in` list whose query text is a literal written in the `createQuery` call with no `not` in it is not reported
+/// when it binds a variable whose only declaration in scope is a `Set` of an enum type, or a static method of a member
+/// type of the enclosing class whose methods of that name all return one. A list from an unknown call, an enum method
+/// that returns ids, a qualified enum constant's method, a same-named method on another receiver, a name declared twice
+/// in the method, every caller-capped parameter, every list taken from a page (also with a literal or constant size),
+/// query text held in a variable, any text with `not`, a list filled in a loop and a page list that gets more elements
+/// still are.
+#[test]
+fn enum_set_in_lists_are_not_reported() {
+    assert_eq!(
+        locations_of("UnboundedQueryArray", "in-lists"),
+        [
+            "Bins.java:100",
+            "Bins.java:112",
+            "Bins.java:117",
+            "Bins.java:122",
+            "Bins.java:130",
+            "Bins.java:137",
+            "Bins.java:142",
+            "Bins.java:153",
+            "Bins.java:165",
+            "Bins.java:173",
+            "Bins.java:178",
+            "Bins.java:185",
+            "Bins.java:196",
+            "Bins.java:207",
+            "Bins.java:217",
+            "Bins.java:228",
+            "Bins.java:238",
+            "Bins.java:247",
+            "Bins.java:55",
+            "Bins.java:77",
+            "Bins.java:87",
+            "Bins.java:95",
+            "Crates.java:107",
+            "Crates.java:115",
+            "Crates.java:123",
+            "Crates.java:128",
+            "Crates.java:30",
+            "Crates.java:36",
+            "Crates.java:44",
+            "Crates.java:79",
+            "Crates.java:91",
+            "Crates.java:99",
+            "Pallets.java:27",
+            "Pallets.java:33",
+            "Pallets.java:39",
+            "Pallets.java:47",
+            "Pallets.java:54",
+            "Pallets.java:61",
+            "Pallets.java:67",
+            "Pallets.java:70",
+            "Pallets.java:76",
+            "Pallets.java:79"
+        ]
+    );
+}
+
+/// The inverse side of a `@OneToOne` (`mappedBy`) stays reported even when it says `fetch = FetchType.LAZY`, since LAZY
+/// does nothing there without bytecode enhancement; an owning to-one with LAZY is not reported, one without it is.
+#[test]
+fn inverse_one_to_one_stays_reported_with_lazy() {
+    assert_eq!(lines_of("JpaLazyFetching", "one-to-one"), [13, 15, 21]);
+}
+
+/// An entity mapped to a database system schema is only read by the application and needs no `@Version`; an entity in
+/// an application schema, or whose table only shares a system schema's name, is still reported.
+#[test]
+fn system_schema_entities_need_no_version() {
+    assert_eq!(locations_of("JpaVersion", "versions"), ["Ledger.java:7", "Shipment.java:7"]);
 }
