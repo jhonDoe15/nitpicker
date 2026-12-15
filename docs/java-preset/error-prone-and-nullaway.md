@@ -873,6 +873,9 @@ from Error Prone. Each difference below has a fixture and a still-reported twin 
   no `equals` and has no known subtype declaring one is not reported: `Objects.equals` would compare identities
   too. JDK types (`Number`, `CharSequence`) stay reported, as a subtype the run does not read may compare values.
   A record, and with Lombok a `@Data`, `@Value` or `@EqualsAndHashCode` class, counts as declaring `equals`.
+- `EqualsIncompatibleType` (#4077): besides Error Prone's `assertFalse(a.equals(b))`, `assertThat(a.equals(b))`
+  (AssertJ, or Truth's `that`) chained to `isFalse()` is not reported: the test checks on purpose that `equals`
+  rejects a foreign type. The same call asserted true or used anywhere else stays reported.
 - `ReferenceEquality` (#4082): not reported when one side is `this` (`o != this` in a scan of siblings), when the
   same expression also compares the pair with `equals`, `compareTo` or `Objects.equals` (the fast path), or in the
   branch an `if` or `?:` takes when `a == null || b == null`. Strings and other types that declare `equals`

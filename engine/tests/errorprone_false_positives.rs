@@ -470,3 +470,45 @@ class Policies {
 fn reference_equality_skips_self_exclusion_fast_paths_and_null_branches() {
     assert_eq!(lines("ReferenceEquality", &[("e/Policies.java", POLICIES)], &[]), vec![16, 17, 22, 33]);
 }
+
+const ASSERTJ: &str = "package org.assertj.core.api;
+
+public class Assertions {
+  public static BooleanAssert assertThat(boolean actual) { return new BooleanAssert(); }
+
+  public static class BooleanAssert {
+    public BooleanAssert isFalse() { return this; }
+    public BooleanAssert isTrue() { return this; }
+    public BooleanAssert as(String description) { return this; }
+  }
+}
+";
+
+const PRICES: &str = "package e;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PriceTest {
+  static class Price {
+    @Override public boolean equals(Object o) { return o instanceof Price; }
+    @Override public int hashCode() { return 1; }
+  }
+
+  void contract(Price price) {
+    assertThat(price.equals(\"10.00\")).isFalse();
+    assertThat(price.equals(\"10.00\")).as(\"foreign\").isFalse();
+    assertThat(price.equals(\"10.00\")).isTrue();
+    boolean same = price.equals(\"10.00\");
+  }
+
+  boolean ids(Integer small, Long large) { return small.equals(large); }
+}
+";
+
+/// `assertThat(a.equals(b)).isFalse()`, also after `as(...)`, checks on purpose that `equals` rejects a foreign type,
+/// like `assertFalse` (#4077); the same call asserted true, kept in a variable, and `Integer.equals(Long)` still are.
+#[test]
+fn equals_incompatible_type_skips_equals_asserted_false() {
+    let files = [("org/assertj/core/api/Assertions.java", ASSERTJ), ("e/PriceTest.java", PRICES)];
+    assert_eq!(lines("EqualsIncompatibleType", &files, &["--test-only"]), vec![14, 15, 18]);
+}
