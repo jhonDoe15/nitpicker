@@ -140,20 +140,45 @@ fn empty_collection_not_asked_of_a_nullable_method() {
     assert_eq!(lines("nullable-returns", "ReturnEmptyCollectionRatherThanNull"), ["Ret.java:10", "Ret.java:11", "Ret.java:9"]);
 }
 
-/// A synchronized method whose calls stay in memory, also through the class's own methods, is a short critical
-/// section; one that writes a file, calls a repository or reaches one through its own helper is still reported.
+/// A synchronized method whose calls stay in memory (JDK values, collections the class built, its own private
+/// helpers) is a short critical section. One that writes a file, calls a repository directly, through its own
+/// helper or a method reference, calls a supplier, changes a map handed in from outside, or calls an overridable
+/// method or a name an inherited overload may answer is still reported.
 #[test]
 fn synchronized_methods_reported_only_when_they_may_do_io() {
-    let expected = ["Breaker.java:37", "Breaker.java:43", "Breaker.java:47"];
+    let expected = [
+        "Breaker.java:41",
+        "Breaker.java:47",
+        "Breaker.java:51",
+        "Breaker.java:59",
+        "Breaker.java:63",
+        "Breaker.java:67",
+        "Breaker.java:71",
+        "Breaker.java:79",
+    ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedAtMethodLevel"), expected);
 }
 
-/// A double-checked init of a volatile field and an in-memory block on a lock only it changes are correct. A
-/// double-checked init of a plain field, a lock on a reassigned field, on an enum or on another class's `Class`, a
-/// lock on a map the class also changes outside the lock, and a block that calls a repository are still reported.
+/// A double-checked init of a private volatile field and an in-memory block on a lock the class owns are correct,
+/// also when a concurrent map lock is read outside the block. A double-checked init of a plain or non-private field
+/// or one that changes the value after setting it, a lock on a non-final field, an enum, another class's `Class`,
+/// a local or a parameter named like the lock field, a lock field changed or handed out outside the lock, and a
+/// block that calls a repository are still reported.
 #[test]
 fn synchronized_blocks_reported_for_shared_or_replaced_locks_half_locked_state_and_io() {
-    let expected =
-        ["Caches.java:100", "Caches.java:34", "Caches.java:72", "Caches.java:78", "Caches.java:88", "Caches.java:94"];
+    let expected = [
+        "Caches.java:102",
+        "Caches.java:115",
+        "Caches.java:121",
+        "Caches.java:139",
+        "Caches.java:151",
+        "Caches.java:162",
+        "Caches.java:174",
+        "Caches.java:36",
+        "Caches.java:74",
+        "Caches.java:80",
+        "Caches.java:90",
+        "Caches.java:96",
+    ];
     assert_eq!(lines("synchronized", "AvoidSynchronizedStatement"), expected);
 }

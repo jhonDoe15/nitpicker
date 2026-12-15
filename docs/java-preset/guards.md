@@ -165,15 +165,23 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   dropped. forbiddenapis reads type descriptors, so a generic argument such as `List<Date>` or
   `Map<String, Date>` is not reported. `new-thread` bans `Thread.start()`,
   `Thread.startVirtualThread` and `Thread.Builder.start`, so a `ThreadFactory` or
-  `Runtime.addShutdownHook` may still construct a `Thread`. A thread started once at startup (in a
-  constructor or initializer, `static main`, a `@PostConstruct` method, an overriding no-argument
-  `start`, `afterPropertiesSet`, `contextInitialized`, `onStartup` or `onApplicationStart`, or a
-  private method that only such code calls, outside any loop or lambda) is a note that does not fail
-  the change; one started per call, per event or in a loop still fails it. A `thread-sleep` that paces
-  a `while` or `do` loop, or a `for` loop bounded by a literal or same-file constant of 10 or less,
-  is a note too, unless it holds a lock (a `synchronized` block or method), runs in a request handler
-  (`@...Mapping`, JAX-RS verbs, `@Path`) or a `@Transactional` method, or sits in a `CacheLoader`; a
-  sleep in no loop, in a loop over items or in a lambda still fails. `legacy-date-time` skips a `Date`
+  `Runtime.addShutdownHook` may still construct a `Thread`. A thread started once at startup is a
+  note that does not fail the change: in a static initializer, `static main`, or an overriding
+  `contextInitialized`, `onStartup` or `onApplicationStart`; in a constructor, instance initializer,
+  `@PostConstruct` method or overriding no-argument `start` or `afterPropertiesSet` only of a
+  singleton bean (`@Component`, `@Service`, `@Singleton` and similar, with no `@Scope`); or in a
+  private method that only such code calls and no method reference names, outside any loop, lambda
+  or anonymous class. One started per call, per event, per instance of any other class or in a loop
+  still fails it. A `thread-sleep` is a note too when it paces a `while` loop on a stop flag
+  (`true`, a flag, `!flag.get()`, an interrupt check) in `run()` or in a task handed to `submit`,
+  `execute`, `new Thread` and the like; a `for (int i = A; i < B; i++)` retry of 10 rounds or less,
+  where `B` is a literal or a `static final int` of the file and the body never changes `i`; or a
+  `while` drain in a `@PreDestroy`, `destroy` or `contextDestroyed` method. It still fails when it
+  holds a lock (a `synchronized` block or method, or an explicit `lock()` earlier in the method),
+  runs in a request handler (`@...Mapping`, JAX-RS verbs, `@Path`, a `@Transactional` method, or a
+  class marked `@RestController`, `@Controller`, `@Path` or `@Transactional`), or sits in a
+  `CacheLoader`; a sleep in no loop, in a `do` loop, in a loop over items, in a poll a caller runs
+  or in a lambda still fails. `legacy-date-time` skips a `Date`
   another API returns when `.toInstant()` follows the call right away, on that line or at the start
   of the next (`certificate.getNotAfter().toInstant()`), or it is converted with
   `map(Date::toInstant)`; any other call on a `Date` in the same line, such as `getTime()`, is

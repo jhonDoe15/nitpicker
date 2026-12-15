@@ -113,4 +113,36 @@ public class Waits extends Controller {
     void nestedWaitOnTheSamePool(ExecutorService pool) throws Exception {
         pool.submit(() -> pool.submit(() -> "inner").get()).get();
     }
+
+    String reassignedAfterAwait(Promise<String> reply, Promise<String> other) throws Exception {
+        await(reply);
+        reply = other;
+        return reply.get();
+    }
+
+    void valueOfAnotherStage(CompletableFuture<Future<String>> stage, CompletableFuture<String> target) {
+        stage.whenComplete((inner, error) -> {
+            try {
+                target.complete(inner.get());
+            } catch (Exception e) {
+                target.completeExceptionally(e);
+            }
+        });
+    }
+
+    String timeoutOnlyInsideTheTask(ExecutorService pool, Requests requests) throws Exception {
+        return pool.submit(() -> requests.url("https://example.test").timeout("1s").getAsync().get()).get();
+    }
+
+    String boundedLocalReplaced(Requests requests, Promise<String> other, boolean retry) throws Exception {
+        Promise<String> reply = requests.url("https://example.test").timeout("10s").getAsync();
+        if (retry) {
+            reply = other;
+        }
+        return reply.get();
+    }
+
+    String timeoutInTheChain(Requests requests) throws Exception {
+        return requests.url("https://example.test").timeout("10s").getAsync().get();
+    }
 }

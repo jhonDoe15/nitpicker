@@ -73,12 +73,18 @@ fn every_method_level_request_mapping_is_reported() {
     assert_eq!(lines_of("SpringComposedMapping", "spring"), [10, 15, 20, 25, 30]);
 }
 
-/// A future whose wait is bounded by something the code shows is not reported: an async HTTP client response
-/// (its request timeout completes the future), a timeout set in the chain that made it, an earlier `await` of the
-/// same future in an enclosing block, and the future handed to its own completion callback. A JDK `HttpClient`
-/// future, an `await` of another future or in a branch or after the `get()`, another future in a callback, a
-/// future from a loop lambda, a latch counted down by tasks and a nested wait on the same pool still are.
+/// A future whose wait is bounded by something the code shows is not reported: a timeout with an argument in the
+/// receiver chain that made it (directly or through a local assigned once), an earlier inherited `await` of the
+/// same unreassigned future in an enclosing block, and the future handed to its own `onRedeem` or `addListener`
+/// callback. An async HTTP client future (its default timeout is configuration, not code), a JDK `HttpClient`
+/// future, an `await` of another future, of a getter result, in a branch, after the `get()`, followed by a
+/// reassignment or declared in the file itself, another future in a callback, a `whenComplete` value, a timeout
+/// only inside the submitted task, a bounded local replaced later, a future from a loop lambda, a latch counted
+/// down by tasks and a nested wait on the same pool still are.
 #[test]
-fn a_wait_bounded_by_the_client_an_await_or_its_callback_is_not_reported() {
-    assert_eq!(lines_of("UnboundedWait", "waits"), [38, 53, 60, 64, 82, 92, 110, 114, 114]);
+fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported() {
+    assert_eq!(
+        lines_of("UnboundedWait", "waits"),
+        [19, 21, 25, 38, 48, 53, 60, 64, 82, 92, 110, 114, 114, 120, 126, 134, 142]
+    );
 }
