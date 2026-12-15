@@ -7,7 +7,10 @@ const RULE = 'IC_INIT_CIRCULARITY';
 function circular(first: string, second: string, uri: string): SarifResult {
   return {
     ruleId: RULE,
-    message: { text: `Initialization circularity between ${first} and ${second}`, arguments: [first, second] },
+    message: {
+      text: `Initialization circularity between ${first} and ${second}`,
+      arguments: [first, second],
+    },
     locations: [{ physicalLocation: { artifactLocation: { uri } } }],
   };
 }
@@ -49,7 +52,10 @@ describe('withInitCyclesGrouped', () => {
   });
 
   it('reads the classes from the text without arguments and leaves an unreadable finding alone', () => {
-    const fromText = { ruleId: RULE, message: { text: 'Initialization circularity between p.A and p.B.' } };
+    const fromText = {
+      ruleId: RULE,
+      message: { text: 'Initialization circularity between p.A and p.B.' },
+    };
     const unreadable = { ruleId: RULE, message: { text: 'Initialization circularity' } };
     const bare = { ruleId: RULE };
     const grouped = resultsOf([fromText, circular('p.B', 'p.A', 'p/B.java'), unreadable, bare]);
