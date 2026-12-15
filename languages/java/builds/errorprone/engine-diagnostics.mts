@@ -34,7 +34,8 @@ function lineStart(text: string, line: number): number {
     .reduce((start, before) => start + before.length + 1, 0);
 }
 
-function nextColumn(reached: number, character: string): number {
+/** The javac column after one more character, with tabs at stops of eight. */
+export function nextColumn(reached: number, character: string): number {
   return character === '\t'
     ? Math.floor((reached - 1) / TAB_STOP) * TAB_STOP + TAB_STOP + 1
     : reached + 1;
