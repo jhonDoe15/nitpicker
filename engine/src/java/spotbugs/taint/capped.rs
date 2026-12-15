@@ -15,7 +15,6 @@ const BOUNDARIES: &[&str] = &["method_declaration", "constructor_declaration", "
 /// Only these skip their right side: `|`, `^`, `==` and `!=` run the match whatever the length test says.
 const SHORT_CIRCUITS: &[&str] = &["&&", "||"];
 const EXITS: &[&str] = &["return_statement", "throw_statement"];
-const DECLARATIONS: &[&str] = &["formal_parameter", "variable_declarator", "catch_formal_parameter", "enhanced_for_statement"];
 
 /// The cap on the receiver of a `matches` call, when the method checks one first.
 pub fn capped(context: &Context, call: Node) -> Option<i64> {
@@ -44,25 +43,50 @@ pub fn capped(context: &Context, call: Node) -> Option<i64> {
     None
 }
 
-/// Whether `name` is declared in the method or lambda around the call and never assigned there after.
+/// Whether `name` is a parameter or local in scope at the call, of the method or lambda around it, that nothing in
+/// it assigns.
 fn settled(context: &Context, call: Node, name: &str) -> bool {
     let Some(scope) = ancestor(call, BOUNDARIES).filter(|scope| scope.kind() != "class_body") else { return false };
-    let (mut declared, mut assigned) = (lambda_parameter(context, scope, name), false);
-    walk(scope, |node| {
-        let named = |field: &str| node.child_by_field_name(field).is_some_and(|found| context.text(found) == name);
-        declared |= DECLARATIONS.contains(&node.kind()) && named("name");
-        assigned |= node.kind() == "assignment_expression" && named("left");
-        assigned |= node.kind() == "update_expression" && named_children(node).iter().any(|operand| context.text(*operand) == name);
-    });
-    declared && !assigned
+    let mut assigned = false;
+    walk(scope, |node| assigned |= node.kind() == "assignment_expression" && named(context, node, "left", name));
+    !assigned && in_scope(context, call, scope, name)
 }
 
-/// Whether `name` is an untyped parameter of a lambda: `x -> ..` or `(x, y) -> ..`.
-fn lambda_parameter(context: &Context, scope: Node, name: &str) -> bool {
-    let Some(parameters) = scope.child_by_field_name("parameters").filter(|_| scope.kind() == "lambda_expression") else { return false };
-    let mut names = if parameters.kind() == "identifier" { vec![parameters] } else { named_children(parameters) };
-    names.retain(|found| found.kind() == "identifier");
-    names.iter().any(|found| context.text(*found) == name)
+/// Whether a declaration of `name` encloses the call: a local declared earlier in a block around it, the variable of
+/// an enhanced `for` whose body holds it, or a parameter of the scope. A local of a closed sibling block does not.
+fn in_scope(context: &Context, call: Node, scope: Node, name: &str) -> bool {
+    let mut current = call;
+    while let Some(around) = parent(current) {
+        let declared = match around.kind() {
+            "block" => named_children(around)
+                .into_iter()
+                .take_while(|child| *child != current)
+                .filter(|child| child.kind() == "local_variable_declaration")
+                .flat_map(named_children)
+                .any(|part| part.kind() == "variable_declarator" && named(context, part, "name", name)),
+            "enhanced_for_statement" => around.child_by_field_name("body") == Some(current) && named(context, around, "name", name),
+            _ => false,
+        };
+        if declared || around == scope {
+            return declared || parameter(context, scope, name);
+        }
+        current = around;
+    }
+    false
+}
+
+/// Whether `name` is a parameter of a method, constructor or lambda: `(String x)`, `x -> ..` or `(x, y) -> ..`.
+fn parameter(context: &Context, scope: Node, name: &str) -> bool {
+    let Some(parameters) = scope.child_by_field_name("parameters") else { return false };
+    let listed = if parameters.kind() == "identifier" { vec![parameters] } else { named_children(parameters) };
+    listed.into_iter().any(|found| match found.kind() {
+        "identifier" => context.text(found) == name,
+        _ => named(context, found, "name", name),
+    })
+}
+
+fn named(context: &Context, node: Node, field: &str, name: &str) -> bool {
+    node.child_by_field_name(field).is_some_and(|found| context.text(found) == name)
 }
 
 fn operator<'c>(context: &'c Context, binary: Node) -> Option<&'c str> {
