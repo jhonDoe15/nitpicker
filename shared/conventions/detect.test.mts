@@ -315,6 +315,20 @@ describe('evidence thresholds', () => {
     });
   });
 
+  it('needs the minimum share of the votes', () => {
+    const shared = { ...indentation, minShare: 0.9 };
+    const ruling = (four: number, two: number) => {
+      const files = Array.from({ length: four + two }, (_, index): [string, string] => [
+        `f${String(index)}.demo`,
+        code(index < four ? 4 : 2),
+      ]);
+      const entry = detect(Object.fromEntries(files), { definitions: [shared] })[shared.id];
+      return `${String(entry?.choice)} by ${String(entry?.source)}`;
+    };
+
+    expect([ruling(17, 2), ruling(18, 2)]).toEqual(['2 by default', '4 by majority']);
+  });
+
   it('keeps the plain plurality for a convention without thresholds', () => {
     expect(
       detect({ 'a.demo': code(4), 'b.demo': code(2), 'c.demo': code(4) })[indentation.id]?.choice,
