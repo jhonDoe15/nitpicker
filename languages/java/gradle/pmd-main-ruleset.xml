@@ -534,16 +534,28 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        $types := CatchParameter//ClassType,
        $work := parent::TryStatement/Block/*,
        $own := function($node) as xs:boolean { $node/ancestor::CatchClause[1] is $catch },
-       $assigned := parent::TryStatement/Block//AssignmentExpression/*[1][self::VariableAccess]/@Name,
+       $locals := ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::LambdaExpression][1]
+                    //(LocalVariableDeclaration | FormalParameter | LambdaParameter)//VariableId/@Name,
+       $lookup := count($work) le 2
+                  and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
+                                      or self::ExpressionStatement[AssignmentExpression])]),
+       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+                      /*[1][self::VariableAccess]/@Name
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
        $absent := function($test) as xs:boolean {
-         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $assigned]
+         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
                       or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
-                           [*[1][self::VariableAccess][@Name = $assigned]]])
+                           [*[1][self::VariableAccess][@Name = $sentinel]]])
        },
        $tidy := function($call) as xs:boolean {
-         ($call/@MethodName = ('close', 'closeQuietly', 'release', 'unlock', 'disconnect', 'shutdown', 'shutdownNow',
-                               'stop', 'dispose', 'destroy', 'end', 'finish', 'cancel', 'abort')
-            and empty($call/(*[1] | ArgumentList/*)[pmd-java:typeIs('java.io.OutputStream') or pmd-java:typeIs('java.io.Writer')]))
+         exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.lang.AutoCloseable')]
+                  [not(pmd-java:typeIs('java.io.OutputStream') or pmd-java:typeIs('java.io.Writer'))]]
+              | $call[@MethodName = 'unlock'][*[1][pmd-java:typeIs('java.util.concurrent.locks.Lock')]]
+              | $call[@MethodName = 'release'][*[1][pmd-java:typeIs('java.util.concurrent.Semaphore')]]
+              | $call[@MethodName = ('shutdown', 'shutdownNow')][*[1][pmd-java:typeIs('java.util.concurrent.ExecutorService')]]
+              | $call[@MethodName = 'cancel'][*[1][pmd-java:typeIs('java.util.concurrent.Future')]]
+              | $call[@MethodName = 'disconnect'][*[1][pmd-java:typeIs('java.net.HttpURLConnection')]]
+              | $call[@MethodName = ('destroy', 'destroyForcibly')][*[1][pmd-java:typeIs('java.lang.Process')]])
          or exists($call[pmd-java:matchesSig('java.io.File#delete()')
               or pmd-java:matchesSig('java.nio.file.Files#delete(java.nio.file.Path)')
               or pmd-java:matchesSig('java.nio.file.Files#deleteIfExists(java.nio.file.Path)')])
@@ -554,7 +566,8 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        $returns := Block//ReturnStatement[$own(.)]
    return not(
      exists(Block//MethodCall[@MethodName = $failureSinks][$own(.)])
-     or exists(Block//UnaryExpression[@Operator = ('++', '--')][$own(.)])
+     or exists(Block//UnaryExpression[@Operator = ('++', '--')][$own(.)]
+                 [*[1][self::FieldAccess or self::VariableAccess[not(@Name = $locals)]]])
      or (empty($types[not(pmd-java:typeIs('java.lang.NumberFormatException')
                           or pmd-java:typeIs('java.time.format.DateTimeParseException')
                           or pmd-java:typeIs('java.text.ParseException')
@@ -568,21 +581,19 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
                           or pmd-java:typeIsExactly('java.lang.IllegalArgumentException')
                              and exists($try/Block//MethodCall[@MethodName = 'valueOf'][*[1][pmd-java:typeIs('java.lang.Enum')]]
                                         | $try/Block//MethodCall[pmd-java:matchesSig('java.util.UUID#fromString(java.lang.String)')]))])
-         and count($work) le 2
-         and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
-                             or self::ExpressionStatement[AssignmentExpression])]))
-     or empty($types[not(pmd-java:typeIs('javax.persistence.NoResultException')
+         and $lookup)
+     or (empty($types[not(pmd-java:typeIs('javax.persistence.NoResultException')
                          or pmd-java:typeIs('jakarta.persistence.NoResultException')
                          or pmd-java:typeIs('javax.persistence.EntityNotFoundException')
                          or pmd-java:typeIs('jakarta.persistence.EntityNotFoundException')
                          or pmd-java:typeIs('org.springframework.dao.EmptyResultDataAccessException')
-                         or pmd-java:typeIs('java.util.NoSuchElementException')
-                         or pmd-java:typeIs('java.io.FileNotFoundException')
-                         or pmd-java:typeIs('java.nio.file.NoSuchFileException'))])
+                         or pmd-java:typeIs('java.util.NoSuchElementException'))])
+         and $lookup)
      or (empty($returns)
-         and exists($try/following-sibling::*[position() le 3][self::IfStatement]
+         and exists($try/following-sibling::*[1][self::IfStatement]
                [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
-               [*[2]/descendant-or-self::*[self::ThrowStatement or self::ReturnStatement[not(BooleanLiteral[@True = true()])]]]))
+               [*[2]/(self::* | self::Block/*[last()])
+                  [self::ThrowStatement or self::ReturnStatement[not(BooleanLiteral[@True = true()])]]]))
      or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
                   [self::MethodDeclaration][PrimitiveType[@Kind = 'boolean']]
                   [matches(@Name, '^(isValid|can[A-Z]|is[A-Z][A-Za-z0-9]*(Allowed|Permitted)$)')])
@@ -590,7 +601,8 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
      or (exists($work) and empty($work[not(self::ExpressionStatement/MethodCall[$tidy(.)])]))
      or (empty($returns) and exists($work[last()][self::ReturnStatement])
          and exists($try/following-sibling::*[1][self::ReturnStatement]/MethodCall
-               [not(matches(@MethodName, '^(empty|emptyList|emptyMap|emptySet|of|ofNullable|valueOf|singleton|singletonList|singletonMap|asList|copyOf|none|absent|just|completedFuture|noContent)$|^empty[A-Z]|[Dd]efault'))])))]
+               [@MethodName = $work[last()]/MethodCall/@MethodName]
+               [*[1]/@Name][not(*[1]/@Name = $work[last()]/MethodCall/*[1]/@Name)])))]
   [let $catch := .,
        $caught := string(CatchParameter/VariableId/@Name),
        $reports := function($call) as xs:boolean {
