@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { useScanner } from '../test-support/temp-projects.mts';
+import { PROJECT, useScanner, useTempProjects } from '../test-support/temp-projects.mts';
 import { readNullFallThroughFindings as read } from './null-fall-through.mts';
 
 const scan = useScanner('nitpicker-jvm-null-', read);
+const projectWith = useTempProjects('nitpicker-jvm-null-ends-');
+
+function linesIn(files: Readonly<Record<string, string>>, neverReturns?: readonly string[]) {
+  const policy = neverReturns === undefined ? {} : { neverReturns };
+  return read(projectWith(files), { projects: [PROJECT], kotlin: false, policy }).map(
+    ({ path: file, location }) => `${file}:${String(location.line)}`,
+  );
+}
 
 function java(body: string) {
   return scan(
@@ -287,5 +295,111 @@ describe('NullBranchFallThrough with lazily initialised fields', () => {
     return conn!!.query()
   }`),
     ).toEqual([]);
+  });
+});
+
+describe('NullBranchFallThrough and calls that never return', () => {
+  const ctl = 'src/main/java/shop/Orders.java';
+  const base = {
+    'src/main/java/shop/Base.java': `package shop;
+import play.mvc.Controller;
+public class Base extends Controller {
+  static void fail(String reason) { renderJSON(reason); }
+}
+`,
+  };
+  const orders = (branch: string, extra = '') => `package shop;
+class Orders extends Base {
+  ${extra}
+  static void show(long id) {
+    Order order = Order.findById(id);
+    if (order == null) {
+      ${branch}
+    }
+    renderJSON(order.summary());
+  }
+}
+`;
+
+  it.each([
+    ['a Play render call', 'renderJSON("not found");'],
+    ['notFound', 'notFound();'],
+    ['a helper that only throws', 'reject("not found");'],
+    ['a lambda held in a local variable that renders', 'onAbsent.accept("not found");'],
+  ])('does not report a null branch that ends in %s', (_, branch) => {
+    const extra =
+      'static void reject(String why) { log.error(why); throw new IllegalStateException(why); }';
+    const lambda = branch.startsWith('onAbsent')
+      ? 'java.util.function.Consumer<String> onAbsent = message -> { renderJSON(message); };'
+      : '';
+    const body = orders(branch, extra).replace(
+      'Order order = Order.findById(id);',
+      `${lambda} Order order = Order.findById(id);`,
+    );
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([]);
+  });
+
+  it.each([
+    ['only sets a status value', 'status = "not found";'],
+    ['only adds a validation message', 'validation.addError("order", "missing");'],
+    ['calls a helper that renders on some paths only', 'maybeFail("not found");'],
+    ['calls a lambda that only logs', 'onAbsent.accept("not found");'],
+  ])('still reports a null branch that %s', (_, branch) => {
+    const extra = 'static void maybeFail(String why) { if (strict) { renderJSON(why); } }';
+    const lambda = branch.startsWith('onAbsent')
+      ? 'java.util.function.Consumer<String> onAbsent = message -> { log.warn(message); };'
+      : '';
+    const body = orders(branch, extra).replace(
+      'Order order = Order.findById(id);',
+      `${lambda} Order order = Order.findById(id);`,
+    );
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+  });
+
+  it('still reports the second of two null guards on one line when only the first leaves', () => {
+    const body = orders(
+      'log("none");',
+      'private static void fail(String m) { throw new IllegalStateException(m); }',
+    ).replace('if (order == null) {', 'if (id == 0) { fail("id"); } if (order == null) {');
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+  });
+
+  it('needs java.neverReturns for a helper the base class declares', () => {
+    const body = orders('fail("not found");');
+    expect(linesIn({ ...base, [ctl]: body })).toEqual([`${ctl}:6`]);
+    expect(linesIn({ ...base, [ctl]: body }, ['shop.Base.fail'])).toEqual([]);
+  });
+
+  it('still reports a Play 2 result call, which returns', () => {
+    const play2 = `package shop;
+import play.mvc.Controller;
+import play.mvc.Result;
+class Orders extends Controller {
+  Result show(long id) {
+    Order order = Order.findById(id);
+    if (order == null) {
+      notFound("none");
+    }
+    return ok(order.summary());
+  }
+}
+`;
+    expect(linesIn({ [ctl]: play2 })).toEqual([`${ctl}:7`]);
+  });
+
+  it('reads configured never-returning methods from java.neverReturns', () => {
+    const configured = `package shop;
+import shop.web.Halt;
+class Orders {
+  void show(Order order) {
+    if (order == null) {
+      Halt.stop("none");
+    }
+    use(order.summary());
+  }
+}
+`;
+    expect(linesIn({ [ctl]: configured }, ['shop.web.Halt.stop'])).toEqual([]);
+    expect(linesIn({ [ctl]: configured })).toEqual([`${ctl}:5`]);
   });
 });

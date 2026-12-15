@@ -1,4 +1,3 @@
-import { blanked as blankedUntyped } from '../sarif/crypto-keys/java-scopes.mts';
 import {
   BRACES as BRACES_UNTYPED,
   balancedEnd as balancedEndUntyped,
@@ -26,7 +25,13 @@ export type JavaSource = {
   readonly classes: readonly JavaClass[];
 };
 
-const blanked: (source: string) => string = blankedUntyped;
+const BLANKED = /"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//gu;
+
+/** The source with string and char literals and comments turned into spaces, line breaks kept, so
+ * offsets still match and no literal or comment text looks like code. */
+export function blanked(source: string): string {
+  return source.replaceAll(BLANKED, (text) => text.replaceAll(/[^\r\n]/gu, ' '));
+}
 const BRACES: readonly string[] = BRACES_UNTYPED;
 const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
   balancedEndUntyped;
