@@ -1261,6 +1261,14 @@ The maintainers decided in #3900 to harden patterns against false positives even
 SpotBugs. `--spotbugs-exact` turns these off, so `tests/spotbugs.rs` still compares the rebuilt patterns with what
 SpotBugs reports; `tests/spotbugs_false_positives.rs` holds a fixture and a still-reported twin for each.
 
+- `REDOS` (#4047): a pattern is not reported when `regexp/no-super-linear-backtracking` (the check behind
+  `BacktrackingRegex`), reading it as a whole-input match, finds no quantifier that can trade characters, so a
+  repetition that must consume a separator its inner classes exclude (`([a-z0-9-]+\.)*`, `(?:\.[0-9]+)?`) is
+  quiet; a pattern with syntax Java and JavaScript read differently (`\p{..}`, `&&`, nested classes, inline flags,
+  atomic groups) keeps FindSecBugs' verdict. `text.matches(p)`, `text` a parameter or local nothing reassigns,
+  after a check that caps `text.length()` or `text.getBytes(..).length` at 256 or less on every path (the left side of `&&` or `||`, the `if` or `else` around the call, an earlier `if`
+  that returns or throws) is reported at priority 3. The message says the time grows at least polynomially with
+  the input length and asks for a cap. `tests/redos_false_positives.rs` holds the cases.
 - `CT_CONSTRUCTOR_THROW` (#3880): a class whose declared constructors are all private, and that has no Lombok
   annotation writing one, is not reported unless a class or anonymous class of the same file extends it: nothing
   else can subclass it to catch the half-built object.
@@ -2416,7 +2424,7 @@ on lab code and left to the engine; fixtures `objectdeserializationdetector_dese
 - REDOS (priority 2): a constant handed to `Pattern.compile(String)` or `String.matches(String)` whose text the
   check in `redos.rs` flags (a quantified group closed around another quantified group). The check reads the text
   character by character; on about 9,000 generated expressions it matches FindSecBugs but for one shape with
-  braces after a bracket (#3613).
+  braces after a bracket (#3613). Hardened, see "Known differences from SpotBugs".
 - SAML_IGNORE_COMMENTS (priority 1): `setIgnoreComments(false)` on OpenSAML 2's `BasicParserPool` or
   `StaticBasicParserPool`, as the call names the class, with the constant `false` (a local holding it too).
 - `DESERIALIZATION_GADGET` stays on SpotBugs: real classes are reported that no measured rule explains (#3612).

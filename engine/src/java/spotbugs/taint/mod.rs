@@ -30,6 +30,7 @@
 //!   parameter a tainted value, directly or through the parameters of other methods; `new`, `this(...)` and
 //!   `super(...)` hand constructors their parameters the same way.
 mod calls;
+mod capped;
 mod derived;
 mod flow;
 mod hashes;

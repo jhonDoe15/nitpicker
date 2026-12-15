@@ -152,6 +152,19 @@ fn verify(context: &mut Context, regexp: Node, source: &Source, flags: &str) -> 
 
 pub const MAX_NESTING: usize = 256;
 
+/// Whether a pattern without flags can backtrack super-linearly, by `regexp/no-super-linear-backtracking`; `None`
+/// when it does not parse as such a pattern, nests too deep or refers back to more than one group.
+pub fn super_linear(source: &str) -> Option<bool> {
+    if nesting(source, false) > MAX_NESTING {
+        return None;
+    }
+    let pattern = ast::parse(source, false, false)?;
+    if pattern.nodes.iter().any(|node| node.kind == ast::Kind::Backreference && node.resolved.len() > 1) {
+        return None;
+    }
+    Some(checks::backtracking::backtracks(&Analysis::new(&pattern, Flags::of(""))))
+}
+
 /// Whether a `v` pattern has a negated class and a string: regexpp 4.12.2 lets a negated class that starts with a
 /// range hold strings, where the engine's parser refuses it, so the plugin reads a pattern the engine cannot.
 fn negated_strings(source: &str, flags: Flags) -> bool {

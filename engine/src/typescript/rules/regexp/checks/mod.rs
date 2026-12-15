@@ -1,6 +1,6 @@
 //! The rules, each module a group of them that read the same parts of the tree.
 mod assertions;
-mod backtracking;
+pub mod backtracking;
 mod class_sets;
 pub mod classes;
 mod disjunctions;

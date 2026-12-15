@@ -10,7 +10,17 @@
 //! something inside that level was closed with a quantifier too, and marks the level around it either way; a level
 //! closed by `)` also hands its mark to the level around it. So `([a-z]+)+`, `((a)+)+` and `(([a-z]+))+` report, and
 //! `(a+)+`, `([a-z])+`, `[a]+[b]+` and `([a-z]+){2}` do not.
+//!
+//! Hardened (#4047, off with `--spotbugs-exact`): a pattern is dropped when `regexp/no-super-linear-backtracking`,
+//! the check behind `BacktrackingRegex`, reads it the same way and finds no quantifier that can trade characters,
+//! so a repetition that must consume a separator its inner classes exclude (`(\.[0-9]+)?`, `([a-z]+\.)*`) is not
+//! reported. A pattern with syntax Java and JavaScript read differently keeps the verdict above. A `matches` call
+//! on a text whose length the method caps at a small constant first is reported at priority 3, and the message
+//! says what the fix is: a cap on the input length.
+use super::capped::capped;
 use crate::engine::source::walk;
+use crate::java::spotbugs::hardened;
+use crate::typescript::rules::regexp::super_linear;
 use crate::java::spotbugs::crypto::values::{Held, held};
 use crate::java::spotbugs::{Context, place};
 use std::collections::HashSet;
@@ -44,6 +54,43 @@ pub fn vulnerable(text: &str) -> bool {
     false
 }
 
+/// Escapes after which Java and JavaScript read a different thing (`\p{Alpha}` is a class in Java and the letter
+/// `p` in JavaScript); `&&` and a `[` inside a class are class operations only in Java. An inline flag group
+/// (`(?i)`, `(?x)`) or an atomic group (`(?>`) changes what classes overlap or how the engine backtracks.
+const JAVA_ONLY_ESCAPES: &str = "pPhHvVRXAZzGQENea";
+
+/// Whether JavaScript reads the pattern as Java does, so the backtracking check may judge it.
+fn read_alike(text: &str) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    let mut in_class = false;
+    let mut at = 0;
+    while at < chars.len() {
+        match chars[at] {
+            '\\' if chars.get(at + 1).is_some_and(|next| JAVA_ONLY_ESCAPES.contains(*next)) => return false,
+            '\\' => at += 1,
+            '(' if !in_class && chars.get(at + 1) == Some(&'?') && chars.get(at + 2).is_some_and(|next| next.is_ascii_alphabetic() || matches!(next, '-' | '>')) => return false,
+            '[' if in_class => return false,
+            '[' => in_class = true,
+            ']' => in_class = false,
+            '&' if in_class && chars.get(at + 1) == Some(&'&') => return false,
+            _ => {}
+        }
+        at += 1;
+    }
+    true
+}
+
+/// Whether the backtracking check finds a quantifier that can trade characters once the whole input must match, as
+/// `matches` asks and as a failing `find` costs: the check only reports where a suffix can reject.
+fn backtracks(text: &str) -> Option<bool> {
+    super_linear(&format!("(?:{text})$"))
+}
+
+/// Whether REDOS reports the text: FindSecBugs' verdict, unless hardened and the backtracking check clears it.
+pub fn reported(text: &str) -> bool {
+    vulnerable(text) && !(hardened() && read_alike(text) && backtracks(text) == Some(false))
+}
+
 /// The text as FindSecBugs prints it in the message and lists it with the finding: backslashes doubled and line feeds written as `\n`.
 fn shown(text: &str) -> String {
     text.replace('\\', "\\\\").replace('\n', "\\n")
@@ -60,6 +107,18 @@ fn compiles(context: &Context, node: Node) -> bool {
     single && named
 }
 
+/// The message and priority: FindSecBugs' when exact; hardened, what the backtracking costs and what bounds it.
+fn said(pattern: &str, cap: Option<i64>) -> (String, u8) {
+    if !hardened() {
+        return (format!("The regular expression \"{pattern}\" is vulnerable to a denial of service attack (ReDOS)"), 2);
+    }
+    let backtracks = format!("The regular expression \"{pattern}\" backtracks on crafted input: the time grows at least polynomially with the input length");
+    match cap {
+        Some(cap) => (format!("{backtracks}; the input is capped at {cap} characters before the match, so the worst case stays small (ReDOS)"), 3),
+        None => (format!("{backtracks}: cap the input length before the match (ReDOS)"), 2),
+    }
+}
+
 /// Reports the constant regular expressions of a file that FindSecBugs flags.
 pub fn redos(context: &Context) {
     if !context.wants(PATTERNS) || !context.file.text.contains("Pattern") && !context.file.text.contains("matches") {
@@ -72,15 +131,43 @@ pub fn redos(context: &Context) {
         }
         let argument = node.child_by_field_name("arguments").and_then(|arguments| arguments.named_children(&mut arguments.walk()).find(|part| !part.kind().ends_with("comment")));
         let Some(Held::Text(text)) = argument.map(|argument| held(context, argument)) else { return };
-        if !vulnerable(&text) {
+        if !reported(&text) {
             return;
         }
         let line = super::lines::line(context, node);
+        let (message, priority) = said(&shown(&text), hardened().then(|| capped(context, node)).flatten());
         for label in place::methods(context, node) {
             if seen.insert((line, label.clone())) {
-                let message = format!("The regular expression \"{}\" is vulnerable to a denial of service attack (ReDOS)", shown(&text));
-                context.report_listed("REDOS", node, line, message, place::function(&label), 2, vec![shown(&text)]);
+                context.report_listed("REDOS", node, line, message.clone(), place::function(&label), priority, vec![shown(&text)]);
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{backtracks, read_alike};
+
+    #[test]
+    fn javascript_judges_only_the_syntax_it_reads_as_java_does() {
+        assert!(read_alike(r"^[\w.-]+(?:\.[\w.-]+)+$"));
+        assert!(read_alike("(a&&b+)+"));
+        assert!(!read_alike(r"(\p{Alpha}+)+"));
+        assert!(!read_alike("([a-z[0-9]]+)+"));
+        assert!(!read_alike("([a-z&&[^q]]+)+"));
+        assert!(!read_alike("(?i)([a-z]+[A-Z]+)+"));
+        assert!(!read_alike("(?>[a-z]+)+"));
+        assert!(read_alike("(?:[a-z]+)(?<word>x)(?=y)"));
+    }
+
+    #[test]
+    fn the_backtracking_check_clears_repetitions_split_by_a_separator_only() {
+        for clear in [r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$", r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", "(x[a]+)+", "([a]+)?"] {
+            assert_eq!(backtracks(clear), Some(false), "{clear}");
+        }
+        for ambiguous in [r"^[\w.-]+(?:\.[\w.-]+)+/?$", "^([a-z_]+)*[a-z_.]+$", "([a]+)+", "^(([a-z])+.)+[A-Z]([a-z])+$"] {
+            assert_eq!(backtracks(ambiguous), Some(true), "{ambiguous}");
+        }
+        assert_eq!(backtracks("[a]+)+"), None);
+    }
 }
