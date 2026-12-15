@@ -49,6 +49,10 @@ function unavailableTexts(modules: readonly { readonly output: string }[]): unkn
   );
 }
 
+function failedFlags(modules: readonly { readonly output: string }[]): unknown[] {
+  return modules.map(({ output }) => fieldOf(parseJson(readFileSync(output, 'utf8')), 'failed'));
+}
+
 describe('effectsRequest', () => {
   it('turns the input lines of a module into one engine module each', () => {
     const request = effectsRequest([
@@ -110,6 +114,7 @@ describe('effectsOnEngine', () => {
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
       'The effects rules did not run: they run on the nitpicker engine, and it is off (NITPICKER_ENGINE=off) or has no binary for this platform',
     ]);
+    expect(failedFlags(modules)).toEqual([undefined, undefined]);
   });
 
   it('reports the rules as not run when there is no engine binary', () => {
@@ -156,6 +161,7 @@ describe('effectsOnEngine', () => {
       'The effects rules did not run: the engine failed: exit status 3',
       'The effects rules did not run: the engine failed: exit status 3',
     ]);
+    expect(failedFlags(modules)).toEqual([true, true]);
   });
 
   it('reports the rules as not run when the engine succeeds but writes no report', () => {
