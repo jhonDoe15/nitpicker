@@ -843,6 +843,14 @@ The maintainers decided in #3900 to harden checks against false positives even w
 from Error Prone. Each difference below has a fixture and a still-reported twin in
 `engine/tests/errorprone_false_positives.rs`.
 
+- `FutureReturnValueIgnored` (#4063): a dropped future is not reported when the call is handed a task (a lambda, or
+  an anonymous class whose every method does the same) whose body is one `try` without `finally`, with a catch of
+  `Exception` or `Throwable`, whose catches only call a logger, `System.out`/`System.err`, a `CompletableFuture` or
+  the exception, or a lambda or anonymous class with a `Throwable` parameter that its body reads
+  (`whenComplete((value, failure) -> log(failure))`, a client callback whose `failed(Exception)` reads it). A narrower
+  catch, a rethrow, a catch that does other work, work outside the `try`, a callback that never reads the failure and
+  `thenAccept` stay reported. Still reported: the launch of a framework job whose base class catches and logs, which
+  the call does not show.
 - `InterruptedExceptionSwallowed` (#4050): a method that declares `throws Exception` or `throws Throwable` while its
   body can throw `InterruptedException` is not reported, as nothing is caught there. A catch of `Exception` or
   `Throwable` is not reported where losing the interrupt costs nothing, the shapes `pmd/SwallowedInterrupt` also

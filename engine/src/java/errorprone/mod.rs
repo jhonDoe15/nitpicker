@@ -142,6 +142,7 @@ mod mutability_fix;
 mod locale;
 mod locale_fix;
 mod futures;
+mod future_outcomes;
 mod redundant;
 pub(crate) mod tokens;
 mod positions;

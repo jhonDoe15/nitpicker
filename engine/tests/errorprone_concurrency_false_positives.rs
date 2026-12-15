@@ -1,6 +1,7 @@
-//! Concurrency checks hardened against false positives: InterruptedExceptionSwallowed (#4050). Each fixture pairs
-//! the shapes no longer reported with the nearest real defect, which still is. These depart from Error Prone on
-//! purpose (see the known differences in docs/java-preset/error-prone-and-nullaway.md).
+//! Concurrency checks hardened against false positives: InterruptedExceptionSwallowed (#4050) and
+//! FutureReturnValueIgnored (#4063). Each fixture pairs the shapes no longer reported with the nearest real defect,
+//! which still is. These depart from Error Prone on purpose (see the known differences in
+//! docs/java-preset/error-prone-and-nullaway.md).
 use std::path::Path;
 use std::process::Command;
 
@@ -46,4 +47,15 @@ fn interrupted_exception_swallowed_skips_harmless_catches_and_ranks_loops() {
     assert!(said(89, "no other way to stop"));
     assert!(said(98, "loop over items"));
     assert!(!said(26, "loop"));
+}
+
+/// A dropped future of a call handed a task that catches `Exception` or `Throwable` and throws nothing on, or a
+/// callback that reads its `Throwable` parameter, is not reported (#4063); a narrower catch, a rethrow, a catch that
+/// does more work, work outside the `try`, a callback that never reads the failure and `thenAccept`, which drops the
+/// failure, still are.
+#[test]
+fn future_return_value_ignored_skips_tasks_and_callbacks_that_handle_the_failure() {
+    let found = findings("FutureReturnValueIgnored", "Futures.java");
+    let lines: Vec<u64> = found.iter().map(|(line, _)| *line).collect();
+    assert_eq!(lines, vec![40, 50, 60, 71, 92, 96]);
 }
