@@ -11,6 +11,7 @@
 - GPL, AGPL and source-available code is never used, and its implementation is not read when writing a similar rule.
 - Source files carry no comments. Formats and protocols that names cannot express go in `docs/internals.md`.
 - Pull requests do not run CI on every push, so run `npm run check` before you push.
+- Work is tracked in GitHub Issues on this repository and nowhere else. Before you start or open an issue, read `docs/issues.md`: an issue's labels say whether it may be started and whether a tool's code may be read.
 - Related issues ship together in one pull request. Read `CONTRIBUTING.md` before your first change: it says how issues are batched and which tests a pull request runs.
 
 ## Docs
