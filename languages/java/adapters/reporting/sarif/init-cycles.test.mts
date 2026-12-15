@@ -23,19 +23,19 @@ describe('withInitCyclesGrouped', () => {
   it('reports a cycle through a locator once, naming every class in it', () => {
     const other = { ruleId: 'URF_UNREAD_FIELD', message: { text: 'unread' } };
     const grouped = resultsOf([
-      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
+      circular('p.Axle', 'p.Gear', 'p/Gear.java'),
       other,
-      circular('p.Services', 'p.Beta', 'p/Beta.java'),
-      circular('p.Alpha', 'p.Beta', 'p/Beta.java'),
+      circular('p.Axle', 'p.Lever', 'p/Lever.java'),
+      circular('p.Gear', 'p.Lever', 'p/Lever.java'),
     ]);
     expect(grouped).toEqual([
       {
-        ...circular('p.Alpha', 'p.Beta', 'p/Beta.java'),
+        ...circular('p.Axle', 'p.Gear', 'p/Gear.java'),
         message: {
-          text: 'Initialization circularity among 3 classes: p.Alpha, p.Beta, p.Services',
-          arguments: ['p.Alpha', 'p.Beta', 'p.Services'],
+          text: 'Initialization circularity among 3 classes: p.Axle, p.Gear, p.Lever',
+          arguments: ['p.Axle', 'p.Gear', 'p.Lever'],
         },
-        partialFingerprints: { 'nitpicker/subject': 'p.Alpha p.Beta p.Services' },
+        partialFingerprints: { 'nitpicker/subject': 'p.Axle p.Gear p.Lever' },
       },
       other,
     ]);
@@ -43,9 +43,9 @@ describe('withInitCyclesGrouped', () => {
 
   it('gives the cycle one identity and place whatever order the pairs come in', () => {
     const pairs = [
-      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
-      circular('p.Services', 'p.Beta', 'p/Beta.java'),
-      circular('p.Alpha', 'p.Beta', 'p/Beta.java'),
+      circular('p.Axle', 'p.Gear', 'p/Gear.java'),
+      circular('p.Axle', 'p.Lever', 'p/Lever.java'),
+      circular('p.Gear', 'p.Lever', 'p/Lever.java'),
     ];
     const [forward] = resultsOf(pairs);
     const [backward] = resultsOf(
@@ -61,19 +61,19 @@ describe('withInitCyclesGrouped', () => {
 
   it('gives a cycle that gains a class a new identity', () => {
     const [before] = resultsOf([
-      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
-      circular('p.Services', 'p.Beta', 'p/Beta.java'),
+      circular('p.Axle', 'p.Gear', 'p/Gear.java'),
+      circular('p.Axle', 'p.Lever', 'p/Lever.java'),
     ]);
     const [after] = resultsOf([
-      circular('p.Services', 'p.Alpha', 'p/Alpha.java'),
-      circular('p.Services', 'p.Beta', 'p/Beta.java'),
-      circular('p.Services', 'p.Gamma', 'p/Gamma.java'),
+      circular('p.Axle', 'p.Gear', 'p/Gear.java'),
+      circular('p.Axle', 'p.Lever', 'p/Lever.java'),
+      circular('p.Axle', 'p.Pulley', 'p/Pulley.java'),
     ]);
     expect(before?.partialFingerprints).toEqual({
-      'nitpicker/subject': 'p.Alpha p.Beta p.Services',
+      'nitpicker/subject': 'p.Axle p.Gear p.Lever',
     });
     expect(after?.partialFingerprints).toEqual({
-      'nitpicker/subject': 'p.Alpha p.Beta p.Gamma p.Services',
+      'nitpicker/subject': 'p.Axle p.Gear p.Lever p.Pulley',
     });
   });
 

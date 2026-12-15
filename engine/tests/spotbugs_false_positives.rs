@@ -39,6 +39,12 @@ fn lines_with(rule: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<(String
     found
 }
 
+/// Expected findings in the order `lines_with` returns them.
+fn sorted(mut found: Vec<(String, u64)>) -> Vec<(String, u64)> {
+    found.sort();
+    found
+}
+
 fn at(file: &str, lines: &[u64]) -> Vec<(String, u64)> {
     lines.iter().map(|line| (file.to_string(), *line)).collect()
 }
@@ -359,22 +365,22 @@ import jakarta.persistence.Entity;
 
 @Entity
 public class Invoice extends BaseRecord {
-  public String number;
+  public String serialNo;
 }
 ";
 
 const ADDRESS: &str = "package e;
 
 @jakarta.persistence.Embeddable
-public class Address extends BaseRecord {
-  public String street;
+public class Bookplate extends BaseRecord {
+  public String verge;
 }
 ";
 
 const AUDITED: &str = "package e;
 
 @jakarta.persistence.MappedSuperclass
-public class Audited extends BaseRecord {
+public class Inspected extends BaseRecord {
   public String by;
 }
 ";
@@ -398,7 +404,7 @@ const LEGACY_INVOICE: &str = "package e;
 
 @javax.persistence.Entity
 public class LegacyInvoice extends LegacyBase {
-  public String number;
+  public String serialNo;
 }
 ";
 
@@ -408,11 +414,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 
 @MappedSuperclass
-class Hidden {
+class Veiled {
   @Id Long id;
 
   @Override public boolean equals(Object o) {
-    return o instanceof Hidden && id != null && id.equals(((Hidden) o).id);
+    return o instanceof Veiled && id != null && id.equals(((Veiled) o).id);
   }
 
   @Override public int hashCode() { return id == null ? 0 : id.hashCode(); }
@@ -421,32 +427,32 @@ class Hidden {
 
 const EXPOSED_BASE: &str = "package e;
 
-public class Exposed extends Hidden {}
+public class Unveiled extends Veiled {}
 ";
 
 const ORDER: &str = "package e;
 
 @jakarta.persistence.Entity
-public class Order extends Exposed {
-  public String note;
+public class Ordinance extends Unveiled {
+  public String jot;
 }
 ";
 
 const STAND_IN: &str = "package e;
 
 public class StandIn extends BaseRecord {
-  public String kind;
+  public String genre;
 }
 ";
 
 const NAMED: &str = "package e;
 
 @jakarta.persistence.MappedSuperclass
-public class Named {
+public class Tenet {
   public String name;
 
   @Override public boolean equals(Object o) {
-    return o instanceof Named && name.equals(((Named) o).name);
+    return o instanceof Tenet && name.equals(((Tenet) o).name);
   }
 
   @Override public int hashCode() { return name.hashCode(); }
@@ -456,7 +462,7 @@ public class Named {
 const PRODUCT: &str = "package e;
 
 @jakarta.persistence.Entity
-public class Product extends Named {
+public class Merch extends Tenet {
   @jakarta.persistence.Id
   public Long id;
 }
@@ -464,12 +470,12 @@ public class Product extends Named {
 
 const VALUE: &str = "package e;
 
-public class Value {
+public class Pebble {
   @jakarta.persistence.Id
   public Long id;
 
   @Override public boolean equals(Object o) {
-    return o instanceof Value && id != null && id.equals(((Value) o).id);
+    return o instanceof Pebble && id != null && id.equals(((Pebble) o).id);
   }
 
   @Override public int hashCode() { return id == null ? 0 : id.hashCode(); }
@@ -479,14 +485,14 @@ public class Value {
 const MID: &str = "package e;
 
 @jakarta.persistence.MappedSuperclass
-public class Mid extends Value {}
+public class Middling extends Pebble {}
 ";
 
 const ITEM: &str = "package e;
 
 @jakarta.persistence.Entity
-public class Item extends Mid {
-  public String label;
+public class Gizmo extends Middling {
+  public String legend;
 }
 ";
 
@@ -495,23 +501,23 @@ const RULES: &str = "package e;
 import jakarta.persistence.Entity;
 
 @Entity
-public class Rule extends BaseRecord {
-  public int scope;
+public class Precept extends BaseRecord {
+  public int ambit;
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass() || !super.equals(o)) return false;
-    return scope == ((Rule) o).scope;
+    return ambit == ((Precept) o).ambit;
   }
 
-  @Override public int hashCode() { return 31 * super.hashCode() + scope; }
+  @Override public int hashCode() { return 31 * super.hashCode() + ambit; }
 }
 ";
 
 const OVERRIDE_RULE: &str = "package e;
 
 @jakarta.persistence.Entity
-public class OverrideRule extends Rule {
-  public Invoice owner;
+public class OverridePrecept extends Precept {
+  public Invoice steward;
 }
 ";
 
@@ -519,37 +525,41 @@ const REF: &str = "package e;
 
 import java.util.Objects;
 
-public class Ref {
-  public String id, name, kind;
+public class Bond {
+  public String id, name, genre;
+
+  void retitle(String name) { this.name = name; }
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
-    Ref r = (Ref) o;
-    return Objects.equals(id, r.id) && Objects.equals(kind, r.kind);
+    Bond r = (Bond) o;
+    return Objects.equals(id, r.id) && Objects.equals(genre, r.genre);
   }
 
-  @Override public int hashCode() { return Objects.hash(id, kind); }
+  @Override public int hashCode() { return Objects.hash(id, genre); }
 }
 ";
 
 const NODE_REF: &str = "package e;
 
-public class NodeRef extends Ref {
-  private String version;
+public class NodeBond extends Bond {
+  private String imprint;
 }
 ";
 
 const HANDLE: &str = "package e;
 
-public class Handle {
+public class Tether {
   private String id;
   private String name;
 
-  public String getId() { return id; }
+  void retitle(String name) { this.name = name; }
+
+  public String keyOf() { return id; }
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
-    return getId().equals(((Handle) o).getId());
+    return keyOf().equals(((Tether) o).keyOf());
   }
 
   @Override public int hashCode() { return id.hashCode(); }
@@ -558,8 +568,8 @@ public class Handle {
 
 const NAMED_HANDLE: &str = "package e;
 
-public class NamedHandle extends Handle {
-  String extra;
+public class NamedTether extends Tether {
+  String remnant;
 }
 ";
 
@@ -578,24 +588,24 @@ class Point {
 }
 
 class ColorPoint extends Point {
-  int color;
+  int tinge;
 }
 ";
 
 const TAGGED: &str = "package e;
 
-public class Tagged {
+public class Lapis {
   public String id, name;
 
   @Override public boolean equals(Object o) {
-    return o instanceof Tagged && id.equals(((Tagged) o).id);
+    return o instanceof Lapis && id.equals(((Lapis) o).id);
   }
 
   @Override public int hashCode() { return id.hashCode(); }
 }
 
-class Labeled extends Tagged {
-  String label;
+class Pennant extends Lapis {
+  String legend;
 }
 ";
 
@@ -624,51 +634,253 @@ class Employee extends Person {
 const MONEY: &str = "package e;
 
 public class Money {
-  long amount;
+  long mass;
   String currency;
   private transient int hash;
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
     Money m = (Money) o;
-    return amount == m.amount && currency.equals(m.currency);
+    return mass == m.mass && currency.equals(m.currency);
   }
 
   @Override public int hashCode() { return hash == 0 ? hash = currency.hashCode() : hash; }
 }
 
 class TaxedMoney extends Money {
-  int rate;
+  int tilt;
 }
 ";
 
 const SLOT: &str = "package e;
 
-public class Slot {
+public class Nook {
   String id;
-  String label;
+  String legend;
 
-  boolean near(Slot other) { return label.length() == other.label.length(); }
+  boolean abuts(Nook other) { return legend.length() == other.legend.length(); }
 
   @Override public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
-    Slot s = (Slot) o;
-    return id.equals(s.id) && near(s);
+    Nook s = (Nook) o;
+    return id.equals(s.id) && abuts(s);
   }
 
   @Override public int hashCode() { return id.hashCode(); }
 }
 
-class Gadget extends Slot {
+class Gadget extends Nook {
   int size;
 }
 ";
 
-const PERSISTENCE: [(&str, &str); 7] = [
+const LINK: &str = "package e;
+
+public class Cog {
+  String id;
+  String name;
+
+  void retitle(String name) { this.name = name; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Cog l = (Cog) o;
+    return id != null && equals(l);
+  }
+
+  private boolean equals(Cog l) { return id.equals(l.id) && name.equals(l.name); }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class WeightedCog extends Cog {
+  int heft;
+}
+";
+
+const GRADE: &str = "package e;
+
+public class Grade {
+  int rank;
+  String jot;
+
+  void scribble(String jot) { this.jot = jot; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    return compare((Grade) o) == 0;
+  }
+
+  private int compare(Grade g) { return Integer.compare(rank, g.rank) + jot.compareTo(g.jot); }
+
+  @Override public int hashCode() { return rank; }
+}
+
+class FinalGrade extends Grade {
+  boolean inked;
+}
+";
+
+const VEC: &str = "package e;
+
+public class Vec {
+  int x, y;
+  private int hash;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Vec p = (Vec) o;
+    return x == p.x && y == p.y;
+  }
+
+  @Override public int hashCode() {
+    int h = hash;
+    if (h == 0) {
+      h = 31 * x + y;
+      hash = h;
+    }
+    return h;
+  }
+}
+
+class ColorVec extends Vec {
+  int tinge;
+}
+";
+
+const BADGE: &str = "package e;
+
+public class Badge {
+  String id;
+  String name;
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    return id.equals(((Badge) o).id);
+  }
+
+  @Override public int hashCode() { return id.hashCode(); }
+}
+
+class Brooch extends Badge {
+  int size;
+}
+";
+
+const SPAN: &str = "package e;
+
+public class Sector {
+  int start, end, length;
+
+  Sector(int start, int end) {
+    this.start = start;
+    this.end = end;
+    this.length = end - start;
+  }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Sector s = (Sector) o;
+    return start == s.start && end == s.end;
+  }
+
+  @Override public int hashCode() { return 31 * start + end; }
+}
+
+class WideSector extends Sector {
+  int heft;
+
+  WideSector() { super(0, 1); }
+}
+";
+
+const SAMPLE: &str = "package e;
+
+import java.util.Arrays;
+
+public class Specimen {
+  long at;
+  double rank;
+  Object[][] lattice;
+  String wellspring;
+
+  void relabel(String wellspring) { this.wellspring = wellspring; }
+
+  @Override public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) return false;
+    Specimen s = (Specimen) o;
+    return Long.compare(at, s.at) == 0 && Double.compare(rank, s.rank) == 0 && Arrays.deepEquals(lattice, s.lattice);
+  }
+
+  @Override public int hashCode() { return Long.hashCode(at); }
+}
+
+class TimedSpecimen extends Specimen {
+  int tocks;
+}
+";
+
+const KEYED_BASE: &str = "package e;
+
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.MappedSuperclass;
+
+@MappedSuperclass
+public class KeyedBase {
+  @EmbeddedId Pk keyPart;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof KeyedBase && keyPart.equals(((KeyedBase) o).keyPart);
+  }
+
+  @Override public int hashCode() { return keyPart.hashCode(); }
+}
+";
+
+const LINE: &str = "package e;
+
+@jakarta.persistence.Entity
+public class Weft extends KeyedBase {
+  String jot;
+}
+";
+
+const LOOSE_BASE: &str = "package e;
+
+@jakarta.persistence.MappedSuperclass
+public class LooseBase {
+  Pk keyPart;
+
+  @Override public boolean equals(Object o) {
+    return o instanceof LooseBase && keyPart.equals(((LooseBase) o).keyPart);
+  }
+
+  @Override public int hashCode() { return keyPart.hashCode(); }
+}
+";
+
+const LOOSE_LINE: &str = "package e;
+
+@jakarta.persistence.Entity
+public class LooseLine extends LooseBase {
+  String jot;
+}
+";
+
+const PK: &str = "package e;
+
+@jakarta.persistence.Embeddable
+public class Pk {
+  long left, right;
+}
+";
+
+const PERSISTENCE: [(&str, &str); 8] = [
     ("jakarta/persistence/Entity.java", "package jakarta.persistence;\n\npublic @interface Entity {}\n"),
     ("jakarta/persistence/MappedSuperclass.java", "package jakarta.persistence;\n\npublic @interface MappedSuperclass {}\n"),
     ("jakarta/persistence/Embeddable.java", "package jakarta.persistence;\n\npublic @interface Embeddable {}\n"),
     ("jakarta/persistence/Id.java", "package jakarta.persistence;\n\npublic @interface Id {}\n"),
+    ("jakarta/persistence/EmbeddedId.java", "package jakarta.persistence;\n\npublic @interface EmbeddedId {}\n"),
     ("javax/persistence/Entity.java", "package javax.persistence;\n\npublic @interface Entity {}\n"),
     ("javax/persistence/MappedSuperclass.java", "package javax.persistence;\n\npublic @interface MappedSuperclass {}\n"),
     ("javax/persistence/Id.java", "package javax.persistence;\n\npublic @interface Id {}\n"),
@@ -679,30 +891,41 @@ fn equality_files() -> Vec<(&'static str, &'static str)> {
     files.extend([
         ("e/BaseRecord.java", BASE_RECORD),
         ("e/Invoice.java", INVOICE),
-        ("e/Address.java", ADDRESS),
-        ("e/Audited.java", AUDITED),
+        ("e/Bookplate.java", ADDRESS),
+        ("e/Inspected.java", AUDITED),
         ("e/LegacyBase.java", LEGACY_BASE),
         ("e/LegacyInvoice.java", LEGACY_INVOICE),
-        ("e/Hidden.java", HIDDEN),
-        ("e/Exposed.java", EXPOSED_BASE),
-        ("e/Order.java", ORDER),
+        ("e/Veiled.java", HIDDEN),
+        ("e/Unveiled.java", EXPOSED_BASE),
+        ("e/Ordinance.java", ORDER),
         ("e/StandIn.java", STAND_IN),
-        ("e/Named.java", NAMED),
-        ("e/Product.java", PRODUCT),
-        ("e/Value.java", VALUE),
-        ("e/Mid.java", MID),
-        ("e/Item.java", ITEM),
-        ("e/Rule.java", RULES),
-        ("e/OverrideRule.java", OVERRIDE_RULE),
-        ("e/Ref.java", REF),
-        ("e/NodeRef.java", NODE_REF),
-        ("e/Handle.java", HANDLE),
-        ("e/NamedHandle.java", NAMED_HANDLE),
+        ("e/Tenet.java", NAMED),
+        ("e/Merch.java", PRODUCT),
+        ("e/Pebble.java", VALUE),
+        ("e/Middling.java", MID),
+        ("e/Gizmo.java", ITEM),
+        ("e/Precept.java", RULES),
+        ("e/OverridePrecept.java", OVERRIDE_RULE),
+        ("e/Bond.java", REF),
+        ("e/NodeBond.java", NODE_REF),
+        ("e/Tether.java", HANDLE),
+        ("e/NamedTether.java", NAMED_HANDLE),
         ("e/Point.java", POINT),
-        ("e/Tagged.java", TAGGED),
+        ("e/Lapis.java", TAGGED),
         ("e/Person.java", PERSON),
         ("e/Money.java", MONEY),
-        ("e/Slot.java", SLOT),
+        ("e/Nook.java", SLOT),
+        ("e/Cog.java", LINK),
+        ("e/Grade.java", GRADE),
+        ("e/Vec.java", VEC),
+        ("e/Badge.java", BADGE),
+        ("e/Sector.java", SPAN),
+        ("e/Specimen.java", SAMPLE),
+        ("e/KeyedBase.java", KEYED_BASE),
+        ("e/Weft.java", LINE),
+        ("e/LooseBase.java", LOOSE_BASE),
+        ("e/LooseLine.java", LOOSE_LINE),
+        ("e/Pk.java", PK),
     ]);
     files
 }
@@ -713,17 +936,21 @@ fn classes(names: &[&str]) -> Vec<(String, u64)> {
     found
 }
 
-const EQUALS_REPORTED: &[&str] = &["Item.java", "Money.java", "OverrideRule.java", "Person.java", "Point.java", "Product.java", "Slot.java", "StandIn.java", "Tagged.java"];
-const EQUALS_BY_DESIGN: &[&str] = &["Address.java", "Audited.java", "Invoice.java", "LegacyInvoice.java", "NamedHandle.java", "NodeRef.java", "Order.java"];
+const EQUALS_REPORTED: &[&str] = &[
+    "Badge.java", "Grade.java", "Gizmo.java", "Cog.java", "LooseLine.java", "Money.java", "OverridePrecept.java", "Person.java", "Point.java", "Merch.java", "Nook.java", "Sector.java", "StandIn.java", "Lapis.java", "Vec.java",
+];
+const EQUALS_BY_DESIGN: &[&str] = &["Bookplate.java", "Inspected.java", "Invoice.java", "LegacyInvoice.java", "Weft.java", "NamedTether.java", "NodeBond.java", "Ordinance.java", "Specimen.java"];
 
 /// #4044, read closed from the source of the class that declares `equals`. No longer reported: an `@Entity`,
 /// `@Embeddable` or `@MappedSuperclass` (jakarta or javax) inheriting an `equals` that a mapped class declares and
-/// that compares only its `@Id` field (directly or through a getter), also when javac names a public subclass for a
-/// hidden declaring base; and a `getClass()` equals over a strict subset of its class's state, directly or through
-/// a getter. Still reported: an unmarked class on the entity base, a value `equals` on a mapped base, an id
-/// `equals` declared above the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one over
-/// all fields (directly, through a getter, or all but a `transient` cache), an `instanceof` key, and one that calls
-/// a method it cannot read through.
+/// that compares only its `@Id` or `@EmbeddedId` field (directly or through a getter), also when javac names a
+/// public subclass for a hidden declaring base; and a `getClass()` equals that leaves out a field the class writes
+/// from a parameter, comparing directly, through a getter, or through the JDK's `compare` and `deepEquals`. Still
+/// reported: an unmarked class on the entity base, a value `equals` on a mapped base, an unannotated key on one,
+/// an id `equals` declared above the mapped classes in an unmarked one, an `equals` that calls `super.equals`, one
+/// over all fields (directly, through a getter, or all but a cache, `transient` or written in `hashCode()`), one
+/// leaving out only a field derived from the others or one the class never writes, an `instanceof` key, and one
+/// that calls a method it cannot read through, a project overload of `equals` or `compare` among them.
 #[test]
 fn equals_inherited_by_identity_design_is_not_reported() {
     assert_eq!(lines("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files()), classes(EQUALS_REPORTED));
@@ -731,48 +958,48 @@ fn equals_inherited_by_identity_design_is_not_reported() {
 
 const COUNTERS: &str = "package e;
 
-class Counters implements Runnable {
+class Tallies implements Runnable {
   int count;
-  int hits;
-  int shared;
-  int seen;
+  int knocks;
+  int communal;
+  int spotted;
 
   public void run() {
     tally();
-    use(count);
+    imbibe(count);
   }
 
   private void tally() {
     count++;
   }
 
-  public int hit() {
-    bump();
-    return hits;
+  public int rap() {
+    jolt();
+    return knocks;
   }
 
-  private void bump() {
-    hits++;
+  private void jolt() {
+    knocks++;
   }
 
-  public void a() { grow(); }
+  public void a() { swell(); }
 
   public int b() {
-    grow();
-    return shared;
+    swell();
+    return communal;
   }
 
-  private void grow() {
-    shared++;
+  private void swell() {
+    communal++;
   }
 
-  public void visit() {
-    seen++;
+  public void flick() {
+    spotted++;
   }
 
-  public int total() { return seen; }
+  public int summit() { return spotted; }
 
-  private void use(int value) {}
+  private void imbibe(int value) {}
 }
 ";
 
@@ -781,17 +1008,17 @@ const MEASURE: &str = "package e;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 
-class Measure implements Callable<Integer> {
-  final AtomicInteger runs = new AtomicInteger();
-  int from;
+class Gauger implements Callable<Integer> {
+  final AtomicInteger laps = new AtomicInteger();
+  int girth;
 
   public Integer call() {
-    normalize();
-    return from;
+    whet();
+    return girth;
   }
 
-  private void normalize() {
-    from = from - from % 10;
+  private void whet() {
+    girth = girth / 4 * 4;
   }
 }
 ";
@@ -800,20 +1027,20 @@ const LOOP: &str = "package e;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-class Loop {
-  final AtomicInteger ticks = new AtomicInteger();
-  int steps;
+class Cycler {
+  final AtomicInteger rungs = new AtomicInteger();
+  int strides;
 
   public void run() {
-    step();
-    use(steps);
+    stride();
+    imbibe(strides);
   }
 
-  private void step() {
-    steps++;
+  private void stride() {
+    strides++;
   }
 
-  private void use(int value) {}
+  private void imbibe(int value) {}
 }
 ";
 
@@ -823,28 +1050,28 @@ class Sampler implements Runnable {
   long last;
 
   public void run() {
-    stamp();
-    use(last);
+    crest();
+    imbibe(last);
   }
 
-  private void stamp() {
+  private void crest() {
     last = System.nanoTime();
   }
 
-  private void use(long value) {}
+  private void imbibe(long value) {}
 }
 ";
 
 const CLOCK: &str = "package e;
 
-class Clock implements Runnable {
+class Chronon implements Runnable {
   long last;
 
   public void run() {
-    stamp();
+    crest();
   }
 
-  private void stamp() {
+  private void crest() {
     last = System.nanoTime();
   }
 
@@ -854,19 +1081,19 @@ class Clock implements Runnable {
 
 const WORKER: &str = "package e;
 
-class Worker extends Thread {
-  boolean stopped;
+class Toiler extends Thread {
+  boolean stilled;
 
   @Override public void run() {
-    halt();
-    use(stopped);
+    wane();
+    imbibe(stilled);
   }
 
-  private void halt() {
-    stopped = true;
+  private void wane() {
+    stilled = true;
   }
 
-  private void use(boolean value) {}
+  private void imbibe(boolean value) {}
 }
 ";
 
@@ -874,65 +1101,65 @@ const FLAGS: &str = "package e;
 
 import java.util.concurrent.Executor;
 
-class Flags implements Runnable {
-  boolean done;
-  boolean flag;
-  boolean ready;
-  boolean seen;
-  boolean checked;
-  Executor pool;
+class Banners implements Runnable {
+  boolean concluded;
+  boolean pennant;
+  boolean cocked;
+  boolean spotted;
+  boolean vetted;
+  Executor gang;
 
   public void run() {
-    finish();
-    use(done);
-    ready = true;
-    watch();
-    pool.execute(() -> watch());
-    seen = true;
-    peek();
-    pool.execute(this::peek);
-    checked = true;
+    wrapUp();
+    imbibe(concluded);
+    cocked = true;
+    stir();
+    gang.execute(() -> stir());
+    spotted = true;
+    glimpse();
+    gang.execute(this::glimpse);
+    vetted = true;
     glance();
-    pool.execute(new Runnable() {
+    gang.execute(new Runnable() {
       public void run() { glance(); }
     });
   }
 
-  private void finish() {
-    done = true;
+  private void wrapUp() {
+    concluded = true;
   }
 
-  public void work() {
-    flag = true;
+  public void toil() {
+    pennant = true;
   }
 
-  public void poll() { check(); }
+  public void sift() { vet(); }
 
-  private void check() { use(flag); }
+  private void vet() { imbibe(pennant); }
 
-  private void watch() { use(ready); }
+  private void stir() { imbibe(cocked); }
 
-  private void peek() { use(seen); }
+  private void glimpse() { imbibe(spotted); }
 
-  private void glance() { use(checked); }
+  private void glance() { imbibe(vetted); }
 
-  private void use(boolean value) {}
+  private void imbibe(boolean value) {}
 }
 ";
 
 /// #4057: a private helper only a job's entry calls, `run()` of a `Runnable` or `call()` of a `Callable`, updates a
-/// field the entry reads, on the job's thread. Still reported: a plain public entry (`hit()`), a helper two entries
+/// field the entry reads, on the job's thread. Still reported: a plain public entry (`rap()`), a helper two entries
 /// call, a counter another public method reads, and `run()` of a class that is no `Runnable`.
 #[test]
 fn non_atomic_operations_on_a_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Counters.java", COUNTERS), ("e/Measure.java", MEASURE), ("e/Loop.java", LOOP)]), [at("Counters.java", &[24, 35, 39]), at("Loop.java", &[15]), at("Measure.java", &[])].concat());
+    assert_eq!(lines("AT_", &[("e/Tallies.java", COUNTERS), ("e/Gauger.java", MEASURE), ("e/Cycler.java", LOOP)]), sorted([at("Tallies.java", &[24, 35, 39]), at("Cycler.java", &[15]), at("Gauger.java", &[])].concat()));
 }
 
 /// #4057, the sibling AT_NONATOMIC_64BIT_PRIMITIVE: a `long` a job's private helper writes and `run()` reads is one
 /// thread. Still reported: the same write read by a public getter.
 #[test]
 fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Clock.java", CLOCK)]), [at("Clock.java", &[11]), at("Sampler.java", &[])].concat());
+    assert_eq!(lines("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[])].concat()));
 }
 
 /// #4058: a flag a private helper of `run()` sets and `run()` reads, in a `Runnable` or a `Thread`, is one thread.
@@ -940,83 +1167,83 @@ fn non_atomic_64bit_writes_on_a_job_thread_are_not_reported() {
 /// anonymous class may read on another thread.
 #[test]
 fn stale_writes_read_on_the_job_thread_are_not_reported() {
-    assert_eq!(lines("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)]), [at("Flags.java", &[16, 19, 22, 34]), at("Worker.java", &[])].concat());
+    assert_eq!(lines("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)]), sorted([at("Banners.java", &[16, 19, 22, 34]), at("Toiler.java", &[])].concat()));
 }
 
 const OUTER: &str = "package e;
 
-public class Outer {
-  final Job job = new Job();
+public class Harbor {
+  final Chore chore = new Chore();
 
-  void poke() {
-    job.tally();
+  void nudge() {
+    chore.tally();
   }
 
-  class Job implements Runnable {
+  class Chore implements Runnable {
     int count;
 
     public void run() {
       tally();
-      use(count);
+      imbibe(count);
     }
 
     private void tally() {
       count++;
     }
 
-    private void use(int value) {}
+    private void imbibe(int value) {}
   }
 }
 ";
 
 const RELAY: &str = "package e;
 
-public class Relay {
-  final Task task = new Task();
+public class Dock {
+  final Notch notch = new Notch();
 
   void now() {
-    task.run();
+    notch.run();
   }
 
-  class Task implements Runnable {
+  class Notch implements Runnable {
     int count;
 
     public void run() {
       tally();
-      use(count);
+      imbibe(count);
     }
 
     private void tally() {
       count++;
     }
 
-    private void use(int value) {}
+    private void imbibe(int value) {}
   }
 }
 ";
 
 const QUIET: &str = "package e;
 
-public class Quiet {
-  final Job job = new Job();
+public class Hushbox {
+  final Chore chore = new Chore();
 
   int size() {
     return 0;
   }
 
-  class Job implements Runnable {
+  class Chore implements Runnable {
     int count;
 
     public void run() {
       tally();
-      use(count);
+      imbibe(count);
     }
 
     private void tally() {
       count++;
     }
 
-    private void use(int value) {}
+    private void imbibe(int value) {}
   }
 }
 ";
@@ -1026,7 +1253,7 @@ const KICK: &str = "package e;
 public class Kick {
   static class Starter {
     void kick(Pump p) {
-      p.tick();
+      p.tock();
     }
   }
 
@@ -1034,15 +1261,15 @@ public class Kick {
     int count;
 
     public void run() {
-      tick();
-      use(count);
+      tock();
+      imbibe(count);
     }
 
-    private void tick() {
+    private void tock() {
       count++;
     }
 
-    private void use(int value) {}
+    private void imbibe(int value) {}
   }
 }
 ";
@@ -1054,7 +1281,7 @@ class Poller implements Runnable {
 
   public void run() {
     tally();
-    use(count);
+    imbibe(count);
   }
 
   public void now() {
@@ -1065,12 +1292,12 @@ class Poller implements Runnable {
     count++;
   }
 
-  private void use(int value) {}
+  private void imbibe(int value) {}
 }
 ";
 
 fn reached_files() -> Vec<(&'static str, &'static str)> {
-    vec![("e/Outer.java", OUTER), ("e/Relay.java", RELAY), ("e/Quiet.java", QUIET), ("e/Kick.java", KICK), ("e/Poller.java", POLLER)]
+    vec![("e/Harbor.java", OUTER), ("e/Dock.java", RELAY), ("e/Hushbox.java", QUIET), ("e/Kick.java", KICK), ("e/Poller.java", POLLER)]
 }
 
 /// #4057: a nested job's private helper only its `run()` calls is one thread with it. Still reported: the same
@@ -1078,7 +1305,7 @@ fn reached_files() -> Vec<(&'static str, &'static str)> {
 /// the class itself or its enclosing class calls directly, on the caller's thread.
 #[test]
 fn job_entries_reached_from_other_code_of_the_file_are_reported() {
-    assert_eq!(lines("AT_", &reached_files()), [at("Kick.java", &[19]), at("Outer.java", &[19]), at("Poller.java", &[16]), at("Relay.java", &[19])].concat());
+    assert_eq!(lines("AT_", &reached_files()), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Dock.java", &[19])].concat()));
 }
 
 /// `--spotbugs-exact` turns the hardening off: the shapes left out above come back, as SpotBugs reports them.
@@ -1089,8 +1316,8 @@ fn spotbugs_exact_reports_what_the_hardening_leaves_out() {
     assert!(exact.len() > lines("PREDICTABLE_RANDOM", &[("e/Randoms.java", RANDOMS)]).len(), "{exact:?}");
     let equals = lines_with("EQ_DOESNT_OVERRIDE_EQUALS", &equality_files(), &["--spotbugs-exact"]);
     assert_eq!(equals, classes(&[EQUALS_REPORTED, EQUALS_BY_DESIGN].concat()));
-    assert_eq!(lines_with("AT_", &[("e/Counters.java", COUNTERS), ("e/Measure.java", MEASURE), ("e/Loop.java", LOOP)], &["--spotbugs-exact"]), [at("Counters.java", &[15, 24, 35, 39]), at("Loop.java", &[15]), at("Measure.java", &[16])].concat());
-    assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Clock.java", CLOCK)], &["--spotbugs-exact"]), [at("Clock.java", &[11]), at("Sampler.java", &[12])].concat());
-    assert_eq!(lines_with("AT_", &[("e/Worker.java", WORKER), ("e/Flags.java", FLAGS)], &["--spotbugs-exact"]), [at("Flags.java", &[16, 19, 22, 30, 34]), at("Worker.java", &[12])].concat());
-    assert_eq!(lines_with("AT_", &reached_files(), &["--spotbugs-exact"]), [at("Kick.java", &[19]), at("Outer.java", &[19]), at("Poller.java", &[16]), at("Quiet.java", &[19]), at("Relay.java", &[19])].concat());
+    assert_eq!(lines_with("AT_", &[("e/Tallies.java", COUNTERS), ("e/Gauger.java", MEASURE), ("e/Cycler.java", LOOP)], &["--spotbugs-exact"]), sorted([at("Tallies.java", &[15, 24, 35, 39]), at("Cycler.java", &[15]), at("Gauger.java", &[16])].concat()));
+    assert_eq!(lines_with("AT_", &[("e/Sampler.java", SAMPLER), ("e/Chronon.java", CLOCK)], &["--spotbugs-exact"]), sorted([at("Chronon.java", &[11]), at("Sampler.java", &[12])].concat()));
+    assert_eq!(lines_with("AT_", &[("e/Toiler.java", WORKER), ("e/Banners.java", FLAGS)], &["--spotbugs-exact"]), sorted([at("Banners.java", &[16, 19, 22, 30, 34]), at("Toiler.java", &[12])].concat()));
+    assert_eq!(lines_with("AT_", &reached_files(), &["--spotbugs-exact"]), sorted([at("Kick.java", &[19]), at("Harbor.java", &[19]), at("Poller.java", &[16]), at("Hushbox.java", &[19]), at("Dock.java", &[19])].concat()));
 }
