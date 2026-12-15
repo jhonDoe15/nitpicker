@@ -112,8 +112,13 @@ function classpathNotice({ unresolved }: EffectsReport): Finding[] {
   );
 }
 
-function unavailableNotice({ unavailable }: EffectsReport): Finding[] {
-  return unavailable === undefined ? [] : notice(UNAVAILABLE_RULE, unavailable);
+/** Why the rules did not run: a note when the engine is off, a tool error when it ran and broke. */
+function unavailableNotice({ unavailable, failed }: EffectsReport): Finding[] {
+  if (unavailable === undefined) {
+    return [];
+  }
+  const found = notice(UNAVAILABLE_RULE, unavailable);
+  return failed ? found.map((finding) => ({ ...finding, classification: 'tool-error' })) : found;
 }
 
 function noticesOf(report: EffectsReport): Finding[] {

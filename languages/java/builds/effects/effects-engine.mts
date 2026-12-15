@@ -68,18 +68,20 @@ function removeReports(modules: readonly EffectsModuleRun[]): void {
   }
 }
 
-/** Writes the report that the effects reader turns into the one `effects/effects-unavailable` notice. */
-export function writeUnavailable(output: string, reason: string): void {
+/**
+ * Writes the report that the effects reader turns into the one `effects/effects-unavailable` notice.
+ * `failed` marks an engine that ran and broke (it crashed, was killed or wrote no report), which the
+ * reader reports as a tool error rather than a note, since every effects finding of the run is lost.
+ */
+export function writeUnavailable(output: string, reason: string, failed = false): void {
   rmSync(output, { force: true });
-  writeFileSync(
-    output,
-    `${JSON.stringify({ unavailable: `The effects rules did not run: ${reason}` })}\n`,
-  );
+  const unavailable = `The effects rules did not run: ${reason}`;
+  writeFileSync(output, `${JSON.stringify(failed ? { unavailable, failed } : { unavailable })}\n`);
 }
 
-function notRun(modules: readonly EffectsModuleRun[], reason: string): void {
+function notRun(modules: readonly EffectsModuleRun[], reason: string, failed = false): void {
   for (const { output } of modules) {
-    writeUnavailable(output, reason);
+    writeUnavailable(output, reason, failed);
   }
 }
 
@@ -145,6 +147,6 @@ export function effectsOnEngine(
   try {
     analysed(modules, { binary, javaHome, environment, run });
   } catch (error) {
-    notRun(modules, `the engine failed: ${messageOf(error)}`);
+    notRun(modules, `the engine failed: ${messageOf(error)}`, true);
   }
 }
