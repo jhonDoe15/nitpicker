@@ -5,18 +5,20 @@
 //! every file adds what it does with such fields, and `finish` reports at the field once the whole run is read.
 //! The rule stays quiet whenever the code could clear the value where it cannot see: the field is public or
 //! protected, passed, returned or stored somewhere, Lombok writes a getter for it, its type is a subclass, or it has
-//! an initial value (a cache). The Java preset runs it once per module over the module's main sources
-//! (`--main-roots`), in the engine run that stands in for PMD, and prints it as `pmd/ThreadLocalNeverRemoved`.
+//! an initial value (a cache), and it follows clears through setters (`thread_local_setters`, #4051). The Java preset
+//! runs it once per module over the module's main sources (`--main-roots`), in the engine run that stands in for PMD,
+//! and prints it as `pmd/ThreadLocalNeverRemoved`.
 use super::helpers::{annotation_names, declarators};
 use super::types::expr::{Binding, Receiver, unwrap};
 use super::helpers::under_any;
+use super::thread_local_setters::{MethodKey, Names, arguments_of, names_of, passing_setter, reset_call};
 use super::types::index::TypeIndex;
 use super::types::model::flag;
 use super::types::project::JavaProject;
 use super::types::scope::{FileScope, Resolver, enclosing_types};
 use crate::engine::source::{SourceFile, parent, walk};
 use crate::engine::{FileRule, Project, finding::Finding};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use tree_sitter::Node;
 
@@ -24,7 +26,7 @@ pub const ID: &str = "ThreadLocalNeverRemoved";
 
 const FAST: &str = "io.netty.util.concurrent.FastThreadLocal";
 /// Only these exact types: a subclass can clear the value in a method of its own.
-const TYPES: &[&str] = &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal", FAST];
+pub(super) const TYPES: &[&str] = &["java.lang.ThreadLocal", "java.lang.InheritableThreadLocal", FAST];
 /// Lombok annotations that write a getter, through which the field leaves the code the rule reads.
 const GETTERS: &[&str] = &["Getter", "Data", "Value", "lombok.Getter", "lombok.Data", "lombok.Value"];
 
@@ -57,6 +59,10 @@ struct Facts {
     unknown: HashSet<Key>,
     /// `FastThreadLocal.removeAll()` is called: it clears every `FastThreadLocal` of the thread.
     remove_all: bool,
+    /// Setters that only pass their one parameter on to the field's `set`.
+    setters: HashMap<MethodKey, Key>,
+    /// One-argument methods called with `null`: through a setter, a clear.
+    resets: HashSet<MethodKey>,
 }
 
 impl Facts {
@@ -66,19 +72,16 @@ impl Facts {
         self.cleared.extend(other.cleared);
         self.unknown.extend(other.unknown);
         self.remove_all |= other.remove_all;
+        self.setters.extend(other.setters);
+        self.resets.extend(other.resets);
     }
 }
 
 #[derive(Default)]
 pub struct ThreadLocalNeverRemoved {
     facts: Mutex<Facts>,
-    /// The names of the source classes' fields of `TYPES`: a file that spells none of them is not read.
-    names: OnceLock<HashSet<String>>,
-}
-
-fn field_names(project: &JavaProject) -> HashSet<String> {
-    let classes = project.sources.keys().filter_map(|class| project.index.get(class));
-    classes.flat_map(|class| class.fields.iter()).filter(|field| TYPES.contains(&field.kind.name().as_str())).map(|field| field.name.clone()).collect()
+    /// What a file must spell to be read.
+    names: OnceLock<Names>,
 }
 
 impl FileRule for ThreadLocalNeverRemoved {
@@ -96,8 +99,9 @@ impl FileRule for ThreadLocalNeverRemoved {
         if !roots.is_empty() && !under_any(&file.path, &roots) {
             return;
         }
-        let names = self.names.get_or_init(|| field_names(project));
-        if !file.text.contains("removeAll") && !names.iter().any(|name| file.text.contains(name.as_str())) {
+        let names = self.names.get_or_init(|| names_of(project));
+        let spelled = |set: &HashSet<String>| set.iter().any(|name| file.text.contains(name.as_str()));
+        if !file.text.contains("removeAll") && !spelled(&names.fields) && !spelled(&names.setters) {
             return;
         }
         let scope = FileScope::of(file);
@@ -109,8 +113,10 @@ impl FileRule for ThreadLocalNeverRemoved {
         let facts = self.facts.lock().expect("facts");
         let mut seen = HashSet::new();
         for field in &facts.declared {
+            let by_setter = facts.setters.iter().any(|(setter, key)| *key == field.key && facts.resets.contains(setter));
             let reported = facts.set.contains(&field.key)
                 && !facts.cleared.contains(&field.key)
+                && !by_setter
                 && !facts.unknown.contains(&field.key)
                 && !(field.fast && facts.remove_all);
             if reported && seen.insert(&field.key) {
@@ -130,11 +136,11 @@ impl FileRule for ThreadLocalNeverRemoved {
     }
 }
 
-fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: &TypeIndex, names: &HashSet<String>) -> Facts {
+fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: &TypeIndex, names: &Names) -> Facts {
     let mut facts = Facts::default();
     walk(file.tree.root_node(), |node| match node.kind() {
         "field_declaration" | "constant_declaration" => declaration(file, scope, index, node, &mut facts),
-        "identifier" if names.contains(file.text_of(node)) => {
+        "identifier" if names.fields.contains(file.text_of(node)) => {
             if let Some((reference, key)) = field_reference(file, scope, resolver, index, node) {
                 use_of(file, scope, index, reference, key, &mut facts);
             }
@@ -144,6 +150,9 @@ fn file_facts(file: &SourceFile, scope: &FileScope, resolver: &Resolver, index: 
             let object = node.child_by_field_name("object");
             if named && object.is_some_and(|object| matches!(resolver.receiver(object), Some(Receiver::Static(class)) if class == FAST)) {
                 facts.remove_all = true;
+            }
+            if let Some(reset) = reset_call(file, resolver, &names.setters, node) {
+                facts.resets.insert(reset);
             }
         }
         _ => {}
@@ -226,10 +235,12 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
         return;
     }
     let method = up.child_by_field_name("name").map(|name| file.text_of(name)).unwrap_or_default();
-    let arguments: Vec<Node> = up
-        .child_by_field_name("arguments")
-        .map(|list| list.named_children(&mut list.walk()).filter(|part| !part.kind().ends_with("comment")).collect())
-        .unwrap_or_default();
+    let arguments = arguments_of(up);
+    if let ("set", [value]) = (method, arguments.as_slice()) {
+        if let Some(setter) = passing_setter(file, scope, index, up, *value).filter(|setter| setter.0 == key.0) {
+            facts.setters.insert(setter, key.clone());
+        }
+    }
     match (method, arguments.as_slice()) {
         ("remove", []) => {
             facts.cleared.insert(key);

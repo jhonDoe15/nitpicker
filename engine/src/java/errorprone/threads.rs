@@ -62,6 +62,9 @@ pub fn thread_local_usage(context: &Context, node: Node) {
         }
         current = parent(above);
     }
+    if declaration.kind() == "field_declaration" && super::thread_local_owners::spared(context, declaration, declarator) {
+        return;
+    }
     context.report_fixed("ThreadLocalUsage", node, position(node), "ThreadLocals should be stored in static fields", &[]);
 }
 
