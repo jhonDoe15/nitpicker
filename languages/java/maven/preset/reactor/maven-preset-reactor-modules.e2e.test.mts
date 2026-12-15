@@ -18,6 +18,7 @@ import {
   EMPTY_CATCH,
   copyOf,
 } from '../../__tests__/maven-preset-project.mts';
+import { withoutEngine } from '../../../adapters/effects/test-support/effects-not-run.mts';
 import { pathsOutsideProject } from '../../../adapters/java-e2e/test-support/project-paths.mts';
 
 function byCodeUnits(left: string, right: string): number {
@@ -63,6 +64,7 @@ describe.skipIf(!enabled)('Java preset on Maven reactor modules', () => {
       '.',
       'app',
       'app/src/main/java/demo/app/Main.java',
+      ...withoutEngine('checks'),
       'checks/src/test/java/demo/checks/AdderIT.java',
       'core',
       'core/src/main/java/demo/core/Adder.java',

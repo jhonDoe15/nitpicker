@@ -14,6 +14,7 @@ import { collectJavaFindings } from '../../test-support/views/kotlin-e2e-views.m
 import type { Finding } from '../../../../../../shared/values/findings.mts';
 import { fieldOf, textOf } from '../../../../../../shared/values/readers.mts';
 import { loadLanguages } from '../../../../../../core/languages/language-table.mts';
+import { withoutEngine } from '../../../effects/test-support/effects-not-run.mts';
 
 await loadLanguages(['java']);
 
@@ -70,6 +71,7 @@ describe.skipIf(!kotlinE2eEnabled)('Kotlin preset on Maven: equivalence and modu
     expect([...new Set(fromMaven.map(({ tool }) => tool))].sort()).toEqual([
       'coupling',
       'detekt',
+      ...withoutEngine('effects'),
       'jacoco',
       'ktlint',
       'pit',
