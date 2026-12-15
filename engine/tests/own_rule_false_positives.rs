@@ -1,10 +1,22 @@
 use std::path::Path;
 use std::process::Command;
 
+// The rule list the preset ships, which most tests run.
+fn shipped_rules() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("rules").join("all.json")
+}
+
 // Runs one rule on a fixture directory and returns the raw findings of the legacy report.
 fn findings_of(rule: &str, fixture: &str) -> Vec<serde_json::Value> {
+    findings_with(rule, fixture, &shipped_rules())
+}
+
+/// Runs one rule of `rules` over a fixture and returns the raw findings of the legacy report.
+fn findings_with(rule: &str, fixture: &str, rules: &Path) -> Vec<serde_json::Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{}.json", std::process::id());
+    // Tests run in parallel and may run the same rule and fixture under different rules files.
+    let tag = rules.file_stem().and_then(|stem| stem.to_str()).unwrap_or("rules");
+    let name = format!("nitpicker-engine-own-fp-{rule}-{fixture}-{tag}-{}.json", std::process::id());
     let out = std::env::temp_dir().join(name);
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .args(["--format", "legacy"])
@@ -12,7 +24,7 @@ fn findings_of(rule: &str, fixture: &str) -> Vec<serde_json::Value> {
         .args(["--rules", "_XPath", "--out"])
         .arg(&out)
         .arg("--xpath-rules")
-        .arg(root.join("rules").join("all.json"))
+        .arg(rules)
         .arg("--xpath-only")
         .arg(rule)
         .status()
@@ -25,8 +37,13 @@ fn findings_of(rule: &str, fixture: &str) -> Vec<serde_json::Value> {
 }
 
 fn lines_of(rule: &str, fixture: &str) -> Vec<u64> {
+    lines_with(rule, fixture, &shipped_rules())
+}
+
+/// Runs one rule of `rules` over a fixture and returns the reported lines, sorted.
+fn lines_with(rule: &str, fixture: &str, rules: &Path) -> Vec<u64> {
     let mut lines: Vec<u64> =
-        findings_of(rule, fixture).iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
+        findings_with(rule, fixture, rules).iter().map(|finding| finding["line"].as_u64().expect("line")).collect();
     lines.sort_unstable();
     lines
 }
@@ -254,4 +271,34 @@ fn a_wait_bounded_by_a_visible_timeout_an_await_or_its_callback_is_not_reported(
         lines_of("UnboundedWait", "waits"),
         [8, 19, 21, 22, 25, 28, 29, 34, 42, 42, 51, 52, 57, 59, 64, 64, 68, 70, 76, 86, 96, 114, 118, 118, 124, 130, 138, 146, 154, 158, 163, 171, 175, 179, 199, 210, 218, 222]
     );
+}
+
+/// A connection from a borrowed factory, a stream handed to a closing sink and a closeable built from a byte array (with
+/// an int offset and length) are not reported (#4083). A client passed to a constructor whose object is returned or
+/// stored in a field still is: neither proves the object keeps the client or that anyone closes it. So are a factory
+/// call, a constructor kept in a local or used inline, a stream a constructor reads and drops (`Manifest`), a sink name
+/// the class redeclares, a stream passed to a plain helper, a closeable built from a byte array and a file, and
+/// sockets built from a port.
+#[test]
+fn inline_resources_bound_sunk_or_in_memory_are_not_reported() {
+    let expected = [44, 44, 50, 57, 57, 58, 59, 59, 63, 63, 64, 65, 65, 70, 70, 72, 76, 83, 90, 90, 94, 98];
+    assert_eq!(lines_of("UnclosedInlineResource", "inline-resources"), expected);
+}
+
+/// A project that names Play 1's `DB.getConnection` in `borrowedFactories` gets the bound connection let through; the
+/// shipped default leaves it reported, because Play 2 returns a pooled connection under the same name.
+#[test]
+fn borrowed_factories_come_from_the_project() {
+    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rules/all.json");
+    let mut rules: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(shipped).expect("rules")).expect("json");
+    rules.retain(|rule| rule["name"] == "UnclosedInlineResource");
+    let factories = &mut rules[0]["properties"]["borrowedFactories"]["value"];
+    *factories = serde_json::Value::String(format!("{},play.db.DB#getConnection", factories.as_str().expect("list")));
+    let path = std::env::temp_dir().join(format!("nitpicker-own-fp-borrowed-{}.json", std::process::id()));
+    std::fs::write(&path, serde_json::Value::Array(rules).to_string()).expect("write rules");
+    let configured = lines_with("UnclosedInlineResource", "inline-resources", &path);
+    let _ = std::fs::remove_file(&path);
+    let shipped = lines_of("UnclosedInlineResource", "inline-resources");
+    assert_eq!(shipped.iter().filter(|line| !configured.contains(line)).collect::<Vec<_>>(), [&76]);
 }
