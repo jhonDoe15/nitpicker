@@ -29,6 +29,7 @@ import {
 import { withoutUnconstrainedBodies } from '../../spring/web/request-body-constraints.mts';
 import { withCrossedFetches } from '../../jpa/fetches/fetch-filter.mts';
 import { withUnindexedForeignKeys } from '../../jpa/foreign-keys/key-filter.mts';
+import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
 import { withPmdLevels } from './pmd-levels.mts';
@@ -208,6 +209,7 @@ function withProjectFilters(findings: unknown, context: SarifContext): unknown {
       },
     ],
     [dropInheritedVersions, { projectRoot, sourceRoots: allSourceRoots }],
+    [withInverseOneToOneAdvice, { projectRoot }],
     [withProjectTypeMocks, { projectRoot, mainRoots }],
     [dropNetworkInIntegrationTests, { projectRoot, testRoots }],
     [dropRestoredBySuperclass, { projectRoot, roots: [...testRoots, ...mainRoots] }],

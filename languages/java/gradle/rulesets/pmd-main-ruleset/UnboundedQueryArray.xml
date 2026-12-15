@@ -1,5 +1,5 @@
   <rule name="UnboundedQueryArray" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This collection is bound as one query parameter per element (an in list): an empty collection renders in (), which some databases reject, and PostgreSQL takes at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. Return early when it is empty, and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
+        message="This collection is bound as one query parameter per element (an in list): PostgreSQL, and MySQL with server-side prepared statements (for example when cursor fetch is on), take at most 65,535 bound parameters in one statement, so the query works in tests and fails on a large account. An empty collection depends on the dialect: some databases reject in (), and Hibernate 5 renders in (null) where the dialect has no empty list, so in matches no rows and not in also matches no rows instead of all of them, a silent wrong result. Return early when it is empty (for not in, leave the condition out), and bound its size or split it into chunks first (for (List&lt;Long&gt; chunk : Lists.partition(ids, 1000)), or the project''s chunking helper), or send it as one array parameter (where id = any(:ids) with a SQL array). An exception fits only a collection that its callers bound, such as a request field with a maximum size.">
     <priority>3</priority>
     <properties>
       <property name="xpath">
@@ -21,7 +21,50 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     [*[1][self::TypeExpression/ClassType[@SimpleName = 'EnumSet']]])
   or exists($value/descendant-or-self::MethodCall[@MethodName = ('subList', 'partition', 'limit')])
 },
-    $guarded := function($argument) {
+    $enumSet := function($type) {
+  exists($type/self::ClassType[pmd-java:typeIs('java.util.Set')]/TypeArguments/ClassType[pmd-java:typeIs('java.lang.Enum')])
+},
+    $declaredEnumSet := function($argument) {
+  let $name := $argument/self::VariableAccess/@Name,
+      $locals := $scope($argument)//(LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name]
+                                     | FormalParameter[VariableId/@Name = $name]
+                                     | LambdaParameter[VariableId/@Name = $name]),
+      $inScope := exists($locals/self::FormalParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LambdaParameter/../..//VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[not(parent::ForeachStatement)]
+                              /following-sibling::*/descendant-or-self::VariableAccess[. is $argument])
+                  or exists($locals/self::LocalVariableDeclaration[parent::ForeachStatement]/../*[last()]
+                              //VariableAccess[. is $argument]),
+      $body := $argument/ancestor::*[self::ClassBody or self::EnumBody or self::RecordBody][1],
+      $fields := $body/FieldDeclaration[VariableDeclarator/VariableId/@Name = $name],
+      $declared := if (count($locals) = 1 and $inScope) then $locals
+                   else if (empty($locals) and count($fields) = 1) then $fields else (),
+      $receiver := $argument/self::MethodCall/*[1]/self::TypeExpression/ClassType[not(ClassType)],
+      $owner := $body/*[self::ClassDeclaration[not(ExtendsList)] or self::EnumDeclaration or self::RecordDeclaration]
+                  [@SimpleName = $receiver/@SimpleName],
+      $shadowed := exists($argument/ancestor::*/TypeParameters/TypeParameter[@Name = $receiver/@SimpleName])
+                   or exists($scope($argument)//LocalClassStatement/*[@SimpleName = $receiver/@SimpleName]),
+      $methods := $owner/*/MethodDeclaration[@Name = $argument/@MethodName]
+  return (exists($declared) and $enumSet($declared/ClassType))
+    or (count($owner) = 1 and not($shadowed) and not($argument/@MethodName = 'valueOf') and exists($methods)
+        and (every $method in $methods satisfies $enumSet($method/ClassType)))
+},
+    $creators := ('createQuery', 'createNativeQuery'),
+    $open := function($argument) {
+  let $call := $argument/parent::ArgumentList/parent::MethodCall[@MethodName = ('setParameter', 'setParameterList')],
+      $name := $call/ArgumentList/*[1]/self::StringLiteral/@ConstValue,
+      $creator := $call/*[1]/descendant-or-self::MethodCall[@MethodName = $creators]
+                    [empty(ancestor::ArgumentList[ancestor::MethodCall[. is $call]])][1],
+      $query := $creator/ArgumentList/*[1],
+      $value := ($query/self::StringLiteral,
+                 $query/self::InfixExpression[@Operator = '+']
+                   [not(descendant::*[not(self::StringLiteral or self::InfixExpression[@Operator = '+'])])])[1],
+      $text := string-join($value/descendant-or-self::StringLiteral/@ConstValue, '')
+  return exists($name) and exists($value)
+    and matches($text, concat('(^|\W)in\s*\(?\s*:', $name, '(\W|$)'), 'i')
+    and not(matches($text, '(^|\W)not(\W|$)', 'i'))
+},
+    $bounded := function($argument) {
   let $name := ($argument/self::VariableAccess/@Name, $argument/self::MethodCall[not(ArgumentList/*)]/@MethodName)[1],
       $body := $scope($argument)
   return empty($name)
@@ -30,6 +73,11 @@ let $collection := function($node) { exists($node[pmd-java:typeIs('java.util.Col
     or exists($body//ForeachStatement/LocalVariableDeclaration[VariableDeclarator/VariableId/@Name = $name])
     or exists($argument/ancestor::LambdaExpression/LambdaParameterList/LambdaParameter[VariableId/@Name = $name])
     or $fixed($initial($argument[self::VariableAccess]))
+},
+    $guarded := function($argument) {
+  $bounded($argument)
+  or ($open($argument)
+      and $declaredEnumSet($argument))
 },
     $writes := ('save', 'saveAll', 'saveAndFlush', 'saveAllAndFlush', 'delete', 'deleteAll', 'deleteAllById')
 return (
