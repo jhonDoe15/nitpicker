@@ -60,7 +60,7 @@ const MESSAGES = {
   [REACTOR_BLOCK_WITHOUT_TIMEOUT]:
     'Use a deadline: `mono.block(Duration.ofSeconds(30))`, and likewise `blockOptional(Duration)`, `blockFirst(Duration)` and `blockLast(Duration)`, or keep the code reactive and let the caller subscribe. This call waits for the publisher with no limit, so a publisher that never completes (a stuck connection, a lost signal) hangs this thread for good. An exception fits only code whose purpose is to wait for the publisher, such as the main function of a command.',
   [UNBOUNDED_WAIT]:
-    'Wait with a deadline: `future.get(30, TimeUnit.SECONDS)`, `future.orTimeout(30, TimeUnit.SECONDS).join()`, `latch.await(30, TimeUnit.SECONDS)` or `thread.join(30_000)`, and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. An exception fits only code whose purpose is to wait for the work to finish, such as the main function of a command or a shutdown that joins a thread it just stopped.',
+    'Wait with a deadline: `future.get(30, TimeUnit.SECONDS)`, `future.orTimeout(30, TimeUnit.SECONDS).join()`, `latch.await(30, TimeUnit.SECONDS)` or `thread.join(30_000)`, and handle the timeout by cancelling the work or failing. This call waits with no limit, so a task that never finishes hangs this thread for good. A wait inside a task for more work submitted to the same pool can deadlock: once every thread of the pool waits, nothing runs the work they wait for. An exception fits only code whose purpose is to wait for the work to finish, such as the main function of a command or a shutdown that joins a thread it just stopped.',
 };
 
 function kindOf(groups: (string | undefined)[]): Kind {
