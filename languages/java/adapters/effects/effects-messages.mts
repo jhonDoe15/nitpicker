@@ -46,6 +46,8 @@ const LOOPS_FINE =
   'Paging, polling and retry loops are fine; a loop the rule misjudges (a cursor kept in an object or array, a page count read first) goes in `exceptions`.';
 
 const REDIS_BATCH = '`MGET` (`opsForValue().multiGet(keys)`) or a pipeline (`executePipelined`)';
+// The last call of a path that writes rows: batching only helps those when every row gets the same value.
+const ROW_WRITE = /\.(?:save|persist|merge|remove|delete|executeUpdate|update|insert)\w*\(\)$/u;
 
 function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Language): string {
   const where = `${code(`${method}()`)} ${callPath(path)}`;
@@ -67,9 +69,16 @@ function loopIo({ method, kind, form, path, store }: LoopIoFact, language: Langu
       `${BOUNDED[language]}: ${where} once per loop item, one request each. ${LOOPS_FINE}`,
     ].join(' ');
   }
+  if (ROW_WRITE.test(path.at(-1) ?? '')) {
+    return [
+      'Change the rows with one statement when they all get the same value (`UPDATE ... WHERE id IN (...)`,',
+      '`deleteAllByIdInBatch`); a row write with its own value stays one statement per row, also through `saveAll`:',
+      `${where} once per loop item, one query each. ${LOOPS_FINE}`,
+    ].join(' ');
+  }
   return [
-    'Fetch or write all items at once (`findAllById`, `saveAll`, `deleteAllById`, `WHERE id IN (...)`,',
-    `or a helper that takes the whole list): ${where} once per loop item, one query each. ${LOOPS_FINE}`,
+    'Fetch all items at once (`findAllById`, `WHERE id IN (...)`, or a helper that takes the whole list):',
+    `${where} once per loop item, one query each. ${LOOPS_FINE}`,
   ].join(' ');
 }
 

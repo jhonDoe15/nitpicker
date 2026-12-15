@@ -54,8 +54,8 @@ describe('readEffectsFindings', () => {
         path: JAVA_FILE,
         identity: 'IoCallInLoop:Import.run|Loader.load()>OrderRepository.findById()',
         message: sentence(
-          'Fetch or write all items at once (`findAllById`, `saveAll`, `deleteAllById`, `WHERE id IN (...)`,',
-          `or a helper that takes the whole list): ${PATH} ${PER_ITEM}, one query each.`,
+          'Fetch all items at once (`findAllById`, `WHERE id IN (...)`, or a helper that takes the whole list):',
+          `${PATH} ${PER_ITEM}, one query each.`,
           LOOPS_FINE,
           exception('IoCallInLoop', JAVA_FILE),
         ),
@@ -72,6 +72,17 @@ describe('readEffectsFindings', () => {
         BATCH_ENDPOINT,
         'a bounded executor (`Executors.newFixedThreadPool(n)`, a bounded `ThreadPoolExecutor`) or a `Semaphore`:',
         `${PATH} ${PER_ITEM}, one request each.`,
+        LOOPS_FINE,
+        exception('IoCallInLoop', JAVA_FILE),
+      ),
+    ],
+    [
+      { path: ['Loader.store()', 'OrderRepository.save()'] },
+      sentence(
+        'Change the rows with one statement when they all get the same value (`UPDATE ... WHERE id IN (...)`,',
+        '`deleteAllByIdInBatch`); a row write with its own value stays one statement per row, also through `saveAll`:',
+        '`Import.run()` calls `Loader.store()`, which calls `OrderRepository.save()`',
+        `${PER_ITEM}, one query each.`,
         LOOPS_FINE,
         exception('IoCallInLoop', JAVA_FILE),
       ),

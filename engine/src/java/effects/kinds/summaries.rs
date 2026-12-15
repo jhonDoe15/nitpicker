@@ -8,13 +8,22 @@
 //! paths before long ones, because a path grows by about one call a round; a final summary would hand its
 //! longest path to the first round and so to the first call site that has any. So round `n` reads of such a
 //! summary only the paths of up to `n` calls, as if it were still growing.
+//!
+//! The normal-path view (`Summaries::normal`, for the loop rule only) leaves out the sites only an exception handler
+//! reaches, and a call there that passes a literal its target tests sees the target without the branch the test
+//! skips (`pruned`). Every other rule reads the full view, where I/O in a handler counts.
+mod pruned;
+mod resolve;
+
 use super::imports::{Table, Which};
-use super::sites::sites;
-use super::targets::{Body, Target, Targets};
+use super::literals::Literal;
+use super::sites::{Site, sites};
+use super::targets::{Target, Targets};
+use resolve::Known;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -48,29 +57,6 @@ impl Sum {
 /// most ignore them.
 pub type Classifier = Box<dyn Fn(&Program, &Summaries, &Call) -> Option<Sum>>;
 
-/// What a call resolved to this round: the summary of a method with a body is seen live, as it grows.
-#[derive(Clone)]
-enum Known {
-    Live(Rc<RefCell<Sum>>),
-    Fixed(Rc<Sum>),
-}
-
-impl Known {
-    fn sum(&self) -> Sum {
-        match self {
-            Known::Live(sum) => sum.borrow().clone(),
-            Known::Fixed(sum) => (**sum).clone(),
-        }
-    }
-
-    fn len(&self) -> usize {
-        match self {
-            Known::Live(sum) => sum.borrow().0.len(),
-            Known::Fixed(sum) => sum.0.len(),
-        }
-    }
-}
-
 /// A summary a call site read while it was classified, and how long it was then.
 struct Seen {
     key: String,
@@ -80,6 +66,8 @@ struct Seen {
 
 pub struct Summaries {
     which: Which,
+    /// Whether this is the normal-path view of the kinds of I/O.
+    normal: bool,
     classifier: Classifier,
     sums: RefCell<HashMap<String, Rc<RefCell<Sum>>>>,
     memo: RefCell<HashMap<String, Known>>,
@@ -90,6 +78,10 @@ pub struct Summaries {
     /// longer one was left out.
     depth: Cell<Option<usize>>,
     held: Cell<bool>,
+    /// The position of each method's sites in `Program::summary_sites`, by key.
+    positions: OnceCell<HashMap<String, usize>>,
+    /// Whether a literal left a site out since the flag was last cleared.
+    cut: Cell<bool>,
 }
 
 /// `Summaries.label`: `Type.method()` as paths show a call.
@@ -111,9 +103,15 @@ impl Summaries {
         Summaries::with(Which::Kinds, Box::new(by_kind))
     }
 
+    /// The kinds of I/O on normal paths only, for the loop rule.
+    pub fn normal() -> Summaries {
+        Summaries { normal: true, ..Summaries::new() }
+    }
+
     pub fn with(which: Which, classifier: Classifier) -> Summaries {
         Summaries {
             which,
+            normal: false,
             classifier,
             sums: RefCell::default(),
             memo: RefCell::default(),
@@ -122,6 +120,8 @@ impl Summaries {
             imports: RefCell::default(),
             depth: Cell::new(None),
             held: Cell::new(false),
+            positions: OnceCell::new(),
+            cut: Cell::new(false),
         }
     }
 
@@ -143,12 +143,12 @@ impl Summaries {
             self.depth.set(Some(round + 1));
             self.memo.borrow_mut().clear();
             for ((key, calls), seen) in sites.iter().zip(&mut seen) {
-                for (call, seen) in calls.iter().zip(seen) {
-                    if round > 0 && self.unchanged(program, seen) {
+                for (site, seen) in calls.iter().zip(seen) {
+                    if self.leaves_out(site) || (round > 0 && self.unchanged(program, seen)) {
                         continue;
                     }
                     *self.trace.borrow_mut() = Some(Vec::new());
-                    let found = self.at(program, call);
+                    let found = self.at(program, &site.call);
                     *seen = self.trace.borrow_mut().take().unwrap_or_default();
                     for (kind, path) in found.0 {
                         changed |= self.put(key, kind, path);
@@ -176,8 +176,18 @@ impl Summaries {
         known
     }
 
+    /// Whether this summary does not count the site: the normal-path view does not count what only a handler
+    /// reaches.
+    fn leaves_out(&self, site: &Site) -> bool {
+        site.exceptional && self.normal
+    }
+
     /// `Summaries.at`: the kinds a call reaches and the path to each, the call first.
     pub fn at(&self, program: &Program, call: &Call) -> Sum {
+        self.at_in(program, call, &[], 0)
+    }
+
+    fn at_in(&self, program: &Program, call: &Call, fixed: &[(u32, Literal)], depth: usize) -> Sum {
         if let Some(direct) = (self.classifier)(program, self, call) {
             return direct;
         }
@@ -186,7 +196,7 @@ impl Summaries {
         let longer = |(kind, path): (String, Rc<Vec<String>>)| {
             (kind, Rc::new(std::iter::once(first.clone()).chain(path.iter().cloned()).collect()))
         };
-        Sum(self.of(program, &target.owner, &target.name, &target.desc).0.into_iter().map(longer).collect())
+        Sum(self.reached_in(program, call, fixed, depth).0.into_iter().map(longer).collect())
     }
 
     fn put(&self, key: &str, kind: String, path: Rc<Vec<String>>) -> bool {
@@ -208,50 +218,6 @@ impl Summaries {
             trace.push(Seen { key, target, len: sum.0.len() });
         }
         sum
-    }
-
-    fn resolve(&self, program: &Program, key: &str, owner: &str, name: &str, desc: &str) -> Known {
-        let sum_of = |body: &Body| match &body.home {
-            Some(_) => Known::Fixed(self.shown(self.import(body))),
-            None => self.sums.borrow().get(&body.key).cloned().map_or_else(|| Known::Fixed(Rc::default()), Known::Live),
-        };
-        match &*self.targets.get(program, key, owner, name, desc) {
-            Target::Missing => Known::Fixed(Rc::default()),
-            Target::Body(body) => sum_of(body),
-            Target::Implementations(bodies) => {
-                let mut common: Option<Sum> = None;
-                for body in bodies {
-                    let sum = body.as_ref().map(|body| sum_of(body).sum()).unwrap_or_default();
-                    common = Some(match common {
-                        None => sum,
-                        Some(mut kept) => {
-                            kept.0.retain(|(kind, _)| sum.contains(kind));
-                            kept
-                        }
-                    });
-                }
-                Known::Fixed(Rc::new(common.unwrap_or_default()))
-            }
-        }
-    }
-
-    /// The summary the module that compiled the body's class worked out.
-    fn import(&self, body: &Body) -> Rc<Sum> {
-        if let Some(known) = self.imports.borrow().get(&body.key) {
-            return known.clone();
-        }
-        let sum = Rc::new(body.home.as_ref().map(|home| home.sum(self.which, &body.key)).unwrap_or_default());
-        self.imports.borrow_mut().insert(body.key.clone(), sum.clone());
-        sum
-    }
-
-    /// What the current round reads of another module's summary: all of it once the rounds are over.
-    fn shown(&self, sum: Rc<Sum>) -> Rc<Sum> {
-        let Some(depth) = self.depth.get().filter(|depth| sum.0.iter().any(|(_, path)| path.len() > *depth)) else {
-            return sum;
-        };
-        self.held.set(true);
-        Rc::new(Sum(sum.0.iter().filter(|(_, path)| path.len() <= depth).cloned().collect()))
     }
 
     /// The summaries of the methods of the module's own classes, for the modules that depend on it.
