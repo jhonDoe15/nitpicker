@@ -7,6 +7,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.ServerSocket;
 import java.sql.PreparedStatement;
 import java.util.jar.Manifest;
 import java.sql.SQLException;
@@ -83,5 +86,13 @@ class Clients extends Controller {
     Object first = new Frame(bytes).read();
     Object second = new ObjectInputStream(new ByteArrayInputStream(bytes)).readObject();
     return first.toString() + second + new Frame(file).read() + new Frame(bytes, file).read();
+  }
+
+  int freePort() throws IOException {
+    return new ServerSocket(0).getLocalPort();
+  }
+
+  void sendOnce(DatagramPacket packet, int port) throws IOException {
+    new DatagramSocket(port).send(packet);
   }
 }

@@ -5834,7 +5834,7 @@ return (
     </properties>
   </rule>
   <rule name="UnclosedInlineResource" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a stream built only from a byte or char array), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), a client or connection (not a stream, reader or writer) passed to a constructor whose object is returned or stored in a field, connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
+        message="This closeable (a stream, reader, writer, channel, JAR or ZIP file, class loader or JDBC connection) is opened and used in the same expression, as the receiver of a call, an argument or a loop source, so nothing closes it: each call leaks a file handle or a connection, and on Windows the file stays locked. Open it in a try-with-resources header and use the variable (try (InputStream in = resource.getInputStream()) ... in.readAllBytes()). Returning it, storing it in a field of a closeable class, or passing it to a closeable wrapper (new BufferedReader(new InputStreamReader(in))) that is itself owned also matches. In-memory types (ByteArrayInputStream, StringReader, StringWriter, a closeable built from a byte or char array, with int offsets or lengths at most), streams owned elsewhere (System.in, a Socket, a Process, a servlet response), a client or connection (not a stream, reader or writer) passed to a constructor whose object is returned or stored in a field, connections the framework binds to the transaction (the borrowedFactories property) and calls that close their argument (the closingSinks property) are not reported.">
     <priority>3</priority>
     <properties>
       <property name="borrowedFactories" type="List[String]"
@@ -5876,8 +5876,9 @@ let $closeable := 'java.lang.AutoCloseable',
       and (if (exists($n/ArgumentList/*[pmd-java:typeIs($closeable)]))
            then (some $a in $n/ArgumentList/*[pmd-java:typeIs($closeable)] satisfies $self($a, $self))
            else if (exists($n/self::ConstructorCall))
-           then not(exists($n/ArgumentList/*) and empty($n/ArgumentList/*[not(pmd-java:typeIs('byte[]')
-                      or pmd-java:typeIs('char[]') or pmd-java:typeIs('int'))]))
+           then not(exists($n/ArgumentList/*[pmd-java:typeIs('byte[]') or pmd-java:typeIs('char[]')])
+                    and empty($n/ArgumentList/*[not(pmd-java:typeIs('byte[]') or pmd-java:typeIs('char[]')
+                                                    or pmd-java:typeIs('int'))]))
                 and not($n[pmd-java:typeIs('java.util.Scanner')]/ArgumentList/*[1][pmd-java:typeIs('java.lang.String')])
                 and not($n[pmd-java:typeIs('java.util.Formatter')]
                           [empty(ArgumentList/*) or ArgumentList/*[1][pmd-java:typeIs('java.lang.StringBuilder')]])
