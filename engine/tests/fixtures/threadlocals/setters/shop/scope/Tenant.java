@@ -1,6 +1,6 @@
 package shop.scope;
 
-/** Its setter keeps null as null, and Billing restores the previous value through it in finally: not reported. */
+/** Billing restores a saved value through its setter in finally, never null, so nothing clears it: reported. */
 public class Tenant {
     private static final ThreadLocal<String> current = new ThreadLocal<>();
 

@@ -1,9 +1,11 @@
 //! When an instance `ThreadLocal` field cannot pile up values, so `ThreadLocalUsage` leaves it alone (#4070). Both
 //! cases rest on what the file shows; anything it cannot rule out keeps the finding:
-//! - every `set` of the field runs inside a `try` whose `finally` removes it (or sets `null`) in the same method, and
-//!   the field is used only through `get`, `set` and `remove`, so no value outlives the call;
+//! - a private field created as a plain `new ThreadLocal<>()` (so `get` stores nothing), used only through `get`,
+//!   `set` and `remove` anywhere in its top-level class, whose every `set` runs inside a `try` of the same method
+//!   whose `finally` removes it (or sets `null`) as an unconditional top-level statement: no value outlives the call;
 //! - the class owns its only instances: an enum, or a class with only private constructors, no annotation, not
-//!   `Serializable` or `Cloneable`, no subclass in the file, that the file creates only in its own static fields.
+//!   `Serializable` or `Cloneable`, no subclass, constructor reference or class literal of it in the file, that the
+//!   file creates exactly once, in its own static final field.
 use super::Context;
 use crate::engine::source::{named_children, parent, walk};
 use crate::java::helpers::{has_modifier, modifiers};
@@ -17,7 +19,27 @@ pub fn spared(context: &Context, declaration: Node, declarator: Node) -> bool {
     let Some(name) = context.resolver.scope.names.get(&class.id()) else { return false };
     let Some(field) = declarator.child_by_field_name("name") else { return false };
     let field = Field { class, name, text: context.text(field), declared: field.id() };
-    single_instances(context, &field) || cleared_after_every_set(context, &field)
+    let private = has_modifier(declaration, "private");
+    single_instances(context, &field) || (private && plain_creation(context, declarator) && cleared_after_every_set(context, &field))
+}
+
+/// The field starts as `new ThreadLocal<>()` or `new InheritableThreadLocal<>()` with no class body: no initial value
+/// that a `get` would store.
+fn plain_creation(context: &Context, declarator: Node) -> bool {
+    let Some(value) = declarator.child_by_field_name("value").filter(|value| value.kind() == "object_creation_expression") else { return false };
+    let body = named_children(value).iter().any(|part| part.kind() == "class_body");
+    let created = value.child_by_field_name("type").and_then(|kind| context.resolver.type_node(kind));
+    let plain = matches!(created, Some(Type::Class(name, _)) if name == "java.lang.ThreadLocal" || name == "java.lang.InheritableThreadLocal");
+    plain && !body
+}
+
+/// The class declared at the top of the file around a node: the code that can see a private field.
+fn top_level(node: Node) -> Node {
+    let mut top = node;
+    while let Some(above) = parent(top).filter(|above| above.kind() != "program") {
+        top = above;
+    }
+    top
 }
 
 struct Field<'a, 't> {
@@ -58,30 +80,30 @@ fn single_instances(context: &Context, field: &Field) -> bool {
     if annotated || copied || constructors.is_empty() || !constructors.iter().all(|constructor| has_modifier(**constructor, "private")) {
         return false;
     }
+    let simple = class.child_by_field_name("name").map(|name| context.text(name)).unwrap_or_default();
     let is_class = |kind: Option<Node>| matches!(kind.and_then(|kind| context.resolver.type_node(kind)), Some(Type::Class(found, _)) if found == field.name);
+    // Any spelling of the simple name counts against the class, so a name the resolver misses keeps the finding.
+    let may_be_class = |kind: Option<Node>| is_class(kind) || kind.is_some_and(|kind| context.text(kind).rsplit('.').next() == Some(simple));
     let (mut held, mut elsewhere) = (0, 0);
     walk(context.file.tree.root_node(), |node| match node.kind() {
-        "object_creation_expression" if is_class(node.child_by_field_name("type")) => {
-            if in_own_static_field(node, class) {
-                held += 1;
-            } else {
-                elsewhere += 1;
-            }
-        }
-        "class_declaration" if is_class(node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0))) => elsewhere += 1,
+        "object_creation_expression" if is_class(node.child_by_field_name("type")) && in_own_static_field(node, class) => held += 1,
+        "object_creation_expression" if may_be_class(node.child_by_field_name("type")) => elsewhere += 1,
+        "method_reference" if node.child(node.child_count().saturating_sub(1)).is_some_and(|last| last.kind() == "new") && may_be_class(node.named_child(0)) => elsewhere += 1,
+        "class_literal" if may_be_class(node.named_child(0)) => elsewhere += 1,
+        "class_declaration" if may_be_class(node.child_by_field_name("superclass").and_then(|clause| clause.named_child(0))) => elsewhere += 1,
         _ => {}
     });
-    held > 0 && elsewhere == 0
+    held == 1 && elsewhere == 0
 }
 
-/// Part of the initializer of a static field of `class` itself.
+/// Part of the initializer of a static final field of `class` itself.
 fn in_own_static_field(node: Node, class: Node) -> bool {
     let mut current = parent(node);
     while let Some(above) = current {
         match above.kind() {
             "field_declaration" => {
                 let own = parent(above).and_then(parent).is_some_and(|holder| holder.id() == class.id());
-                return own && has_modifier(above, "static");
+                return own && has_modifier(above, "static") && has_modifier(above, "final");
             }
             "class_body" | "method_declaration" | "constructor_declaration" | "lambda_expression" => return false,
             _ => current = parent(above),
@@ -108,7 +130,14 @@ fn refers(context: &Context, field: &Field, node: Node) -> Option<bool> {
         }
         "field_access" if node.child_by_field_name("field").is_some_and(|name| context.text(name) == field.text) => {
             let this = node.child_by_field_name("object").is_some_and(|object| object.kind() == "this");
-            (this && nearest_class(node).is_some_and(|class| class.id() == field.class.id())).then_some(true)
+            let nearest = nearest_class(node).filter(|_| this)?;
+            if nearest.id() == field.class.id() {
+                return Some(true);
+            }
+            // `this.f` in another class of the file names that class's own `f` when the class has one.
+            let other = context.resolver.scope.names.get(&nearest.id())?;
+            let (owner, _) = context.resolver.index.field(other, field.text)?;
+            (owner.name != field.name).then_some(false)
         }
         _ => Some(false),
     }
@@ -126,16 +155,18 @@ fn clears(context: &Context, field: &Field, call: Node) -> bool {
     shape && call.child_by_field_name("object").is_some_and(|object| refers(context, field, object) == Some(true))
 }
 
-/// No lambda or class body lies between `node` and `top`.
-fn in_place(node: Node, top: Node) -> bool {
-    let mut current = parent(node);
-    while let Some(above) = current.filter(|above| above.id() != top.id()) {
-        if matches!(above.kind(), "lambda_expression" | "class_body" | "enum_body") {
-            return false;
+/// The `finally` block clears the field in one of its own statements, before any `return`, `throw`, `break` or
+/// `continue`: a clear under a condition, a loop or a nested `try` may not run.
+fn finally_clears(context: &Context, field: &Field, finally: Node) -> bool {
+    let block = named_children(finally).into_iter().find(|part| part.kind() == "block");
+    for statement in block.map(named_children).unwrap_or_default() {
+        match statement.kind() {
+            "return_statement" | "throw_statement" | "break_statement" | "continue_statement" | "yield_statement" => return false,
+            "expression_statement" if statement.named_child(0).is_some_and(|call| call.kind() == "method_invocation" && clears(context, field, call)) => return true,
+            _ => {}
         }
-        current = parent(above);
     }
-    true
+    false
 }
 
 /// A `try` around `set`, in the same method, whose `finally` clears the field.
@@ -147,11 +178,7 @@ fn paired(context: &Context, field: &Field, set: Node) -> bool {
             "lambda_expression" | "class_body" | "enum_body" | "method_declaration" | "constructor_declaration" => return false,
             "try_statement" | "try_with_resources_statement" if above.child_by_field_name("body").is_some_and(|body| body.id() == inner.id()) => {
                 let finally = named_children(above).into_iter().find(|part| part.kind() == "finally_clause");
-                let mut cleared = false;
-                if let Some(finally) = finally {
-                    walk(finally, |node| cleared |= node.kind() == "method_invocation" && clears(context, field, node) && in_place(node, finally));
-                }
-                if cleared {
+                if finally.is_some_and(|finally| finally_clears(context, field, finally)) {
                     return true;
                 }
             }
@@ -165,7 +192,7 @@ fn paired(context: &Context, field: &Field, set: Node) -> bool {
 
 fn cleared_after_every_set(context: &Context, field: &Field) -> bool {
     let (mut sets, mut safe) = (0, true);
-    walk(field.class, |node| {
+    walk(top_level(field.class), |node| {
         if !safe || !matches!(node.kind(), "identifier" | "field_access") {
             return;
         }

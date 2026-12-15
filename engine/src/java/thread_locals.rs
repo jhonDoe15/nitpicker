@@ -256,7 +256,7 @@ fn use_of(file: &SourceFile, scope: &FileScope, index: &TypeIndex, reference: No
 }
 
 /// Inside a `finally` block of the method, lambda or initializer around the call.
-pub(super) fn in_finally(call: Node) -> bool {
+fn in_finally(call: Node) -> bool {
     let mut current = parent(call);
     while let Some(at) = current {
         match at.kind() {

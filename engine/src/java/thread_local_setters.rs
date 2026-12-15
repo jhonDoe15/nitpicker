@@ -1,8 +1,8 @@
 //! Setters through which `ThreadLocalNeverRemoved` sees a field cleared (#4051): a setter of the field's own class
 //! whose whole body passes its one parameter on to `set`, so a call with `null` (at a request reset hook, or in a
-//! `finally` block) or a restore in a `finally` block clears the field from any file of the run.
+//! `finally` block) clears the field from any file of the run. A call with any other value clears nothing.
 use super::helpers::has_modifier;
-use super::thread_locals::{TYPES, in_finally};
+use super::thread_locals::TYPES;
 use super::types::project::JavaProject;
 use super::types::expr::unwrap;
 use super::types::index::TypeIndex;
@@ -14,8 +14,8 @@ use tree_sitter::Node;
 /// A method: the class that declares it and its name.
 pub(super) type MethodKey = (String, String);
 
-/// The names of the source classes' fields of `TYPES`, and of the one-parameter methods of the classes that declare
-/// them (the setters' candidates): a file that spells none of them is not read.
+/// The names of the source classes' fields of `TYPES`, and of the static or private one-parameter methods of the
+/// classes that declare them (the only setters `passing_setter` accepts): a file that spells none of them is not read.
 pub(super) struct Names {
     pub(super) fields: HashSet<String>,
     pub(super) setters: HashSet<String>,
@@ -25,7 +25,7 @@ pub(super) fn names_of(project: &JavaProject) -> Names {
     let classes = project.sources.keys().filter_map(|class| project.index.get(class));
     let holders: Vec<_> = classes.filter(|class| class.fields.iter().any(|field| TYPES.contains(&field.kind.name().as_str()))).collect();
     let fields = holders.iter().flat_map(|class| class.fields.iter()).filter(|field| TYPES.contains(&field.kind.name().as_str()));
-    let methods = holders.iter().flat_map(|class| class.methods.iter()).filter(|method| method.parameters.len() == 1);
+    let methods = holders.iter().flat_map(|class| class.methods.iter()).filter(|method| method.parameters.len() == 1 && (method.is_static || method.is_private));
     Names { fields: fields.map(|field| field.name.clone()).collect(), setters: methods.map(|method| method.name.clone()).collect() }
 }
 
@@ -35,13 +35,12 @@ pub(super) fn arguments_of(call: Node) -> Vec<Node> {
     list.map(|list| list.named_children(&mut list.walk()).filter(|part| !part.kind().ends_with("comment")).collect()).unwrap_or_default()
 }
 
-/// The method a call with one argument runs when that argument is `null` or the call sits in a `finally` block, for
-/// the names of the setters' candidates only. A call in a lambda or an anonymous or local class is left out: it may run
+/// The method a call runs when its one argument is `null`, for the names of the setters' candidates only. A call in a lambda or an anonymous or local class is left out: it may run
 /// later, on another thread, and clear nothing on the thread that set the value.
 pub(super) fn reset_call(file: &SourceFile, resolver: &Resolver, setters: &HashSet<String>, call: Node) -> Option<MethodKey> {
     let name = file.text_of(call.child_by_field_name("name")?);
     let [argument] = arguments_of(call)[..] else { return None };
-    if !setters.contains(name) || !runs_in_place(call) || (unwrap(argument).kind() != "null_literal" && !in_finally(call)) {
+    if !setters.contains(name) || !runs_in_place(call) || unwrap(argument).kind() != "null_literal" {
         return None;
     }
     let resolved = resolver.resolve_call(call)?;
