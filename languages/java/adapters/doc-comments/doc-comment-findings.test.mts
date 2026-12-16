@@ -36,6 +36,11 @@ const FILES = {
     ' * Four.',
     ' * Five.',
     ' * Six.',
+    ' * Seven.',
+    ' * Eight.',
+    ' * Nine.',
+    ' * Ten.',
+    ' * Eleven.',
     ' */',
     'fun reconcile() = Unit',
   ].join('\n'),
@@ -177,6 +182,39 @@ describe('readDocCommentFindings', () => {
 
     expect(
       rows(readDocCommentFindings({ projectRoot, manifest: MANIFEST, kotlin: false })),
-    ).toEqual([[DOC_COMMENT_TOOL, RULE, 'app/src/main/java/shop/Huge.java', 'doc-comment:Huge:long', 2]]);
+    ).toEqual([
+      [DOC_COMMENT_TOOL, RULE, 'app/src/main/java/shop/Huge.java', 'doc-comment:Huge:long', 2],
+    ]);
+  });
+
+  it('allows multi-line member docs up to the raised limit and reports longer ones as descriptive', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => `   * Note ${String(i + 1)}.`);
+    const projectRoot = project({
+      'app/src/main/java/shop/Poller.java': [
+        'package shop;',
+        'class Poller {',
+        '  /**',
+        '   * Maximum number of messages per poll.',
+        '   * The broker caps this at 10; higher values are clamped.',
+        '   * Kept low so a slow handler does not hold messages past their',
+        '   * visibility timeout, which would redeliver them.',
+        '   * Zero disables polling on standby workers.',
+        '   * Negative values fail startup validation.',
+        '   */',
+        '  private int maxMessages = 10;',
+        '  /**',
+        ...eleven,
+        '   */',
+        '  void poll() {}',
+        '}',
+      ].join('\n'),
+    });
+
+    const findings = findingsOf(
+      readDocCommentFindings({ projectRoot, manifest: MANIFEST, kotlin: false }),
+    );
+    expect(findings.map(({ identity, classification }) => [identity, classification])).toEqual([
+      ['doc-comment:Poller.poll():long', 'descriptive'],
+    ]);
   });
 });

@@ -43,7 +43,7 @@ const METADATA_TAGS = new Set([
 const NAME_WORD = /^(?:\[[^\]]*\]|\S+)/u;
 const HAS_WORD = /\w/u;
 
-const MAX_DESCRIPTION_LINES = 5;
+const MAX_DESCRIPTION_LINES = 10;
 const MAX_TYPE_DESCRIPTION_LINES = 20;
 
 export type DocCommentProblem =
@@ -218,7 +218,7 @@ function findingOf(
       ...problem,
       exception: exceptionText(rule, comment.file),
     }),
-    classification: 'enforceable',
+    classification: restating ? 'enforceable' : 'descriptive',
     symbol: comment.name,
     location: { line: comment.line },
   };

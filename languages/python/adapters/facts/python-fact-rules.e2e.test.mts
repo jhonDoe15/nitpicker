@@ -96,11 +96,24 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
   const docstring = (lines: readonly string[]) =>
     `def render():\n    """${lines.join('\n    ')}\n    """\n`;
   const longMessage = (lines: number) =>
-    `This doc comment's description is ${String(lines)} lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types. ${textOf(exceptionHint(DOC_RULE, MODULE))}`;
+    `This doc comment's description is ${String(lines)} lines (limit 10). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types. ${textOf(exceptionHint(DOC_RULE, MODULE))}`;
 
-  it('reports more than 5 description lines with the count', () => {
+  it('reports more than 10 description lines with the count', () => {
     const [finding, ...others] = findingsOf(DOC_RULE, {
-      [MODULE]: docstring(['One.', 'Two.', 'Three.', '', 'Four.', 'Five.', 'Six.']),
+      [MODULE]: docstring([
+        'One.',
+        'Two.',
+        'Three.',
+        '',
+        'Four.',
+        'Five.',
+        'Six.',
+        'Seven.',
+        'Eight.',
+        'Nine.',
+        'Ten.',
+        'Eleven.',
+      ]),
     });
 
     expect(others).toEqual([]);
@@ -110,11 +123,18 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
       'render',
       2,
     ]);
-    expect(finding?.message).toBe(longMessage(6));
+    expect(finding?.message).toBe(longMessage(11));
   });
 
   it.each([
-    ['5 lines', ['One.', 'Two.', 'Three.', 'Four.', 'Five.']],
+    [
+      '10 lines',
+      ['One.', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.', 'Seven.', 'Eight.', 'Nine.', 'Ten.'],
+    ],
+    [
+      'a bullet list',
+      ['One.', '', '- a', '- b', '  more b', '* c', '1. d', '2) e', 'Two.', 'Three.'],
+    ],
     [
       'Google sections',
       ['One.', 'Two.', '', 'Args:', '    a: x.', '    b: y.', '    c: z.', 'Returns:', '    w.'],
@@ -173,12 +193,44 @@ describe.skipIf(!pythonE2eEnabled)('doc-comment-content over docstrings', () => 
   });
 
   it.each([
-    ['a bullet list', ['One.', '', '- a', '- b', '  more b', '* c', '1. d', '2) e'], 7],
-    ['a note directive', ['One.', '', '.. note::', '', '    a', '    b', '    c', '    d'], 6],
+    [
+      'a note directive',
+      [
+        'One.',
+        '',
+        '.. note::',
+        '',
+        '    a',
+        '    b',
+        '    c',
+        '    d',
+        '    e',
+        '    f',
+        '    g',
+        '    h',
+        '    i',
+      ],
+      11,
+    ],
     [
       'prose after a doctest',
-      ['One.', '>>> render()', "''", '', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.'],
-      6,
+      [
+        'One.',
+        '>>> render()',
+        "''",
+        '',
+        'Two.',
+        'Three.',
+        'Four.',
+        'Five.',
+        'Six.',
+        'Seven.',
+        'Eight.',
+        'Nine.',
+        'Ten.',
+        'Eleven.',
+      ],
+      11,
     ],
   ])('counts %s', (_name, lines, count) => {
     expect(

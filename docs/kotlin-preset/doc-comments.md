@@ -5,8 +5,9 @@ Part of the [Kotlin preset guide](../kotlin-preset.md).
 KDoc is checked by the shared `doc-comment-content` rule, as Javadoc is in the Java preset (see
 [Doc comments](../java-preset/doc-comments.md)): a KDoc comment whose description only restates the
 declaration's name, unless a block tag says more (`@param id the account`; `@param id` alone does
-not), or whose description is longer than 5 lines, tags, blank lines and fenced code not counted,
-is reported with the tool `facts` and an exception for `doc-comment-content`. The scan
+not), or whose description is longer than 10 lines for a member or 20 lines for a type, lists,
+tags, blank lines and fenced code not counted (reported as descriptive), is reported with the tool
+`facts` and an exception for `doc-comment-content`. The scan
 (`languages/java/adapters/doc-comments/`) reads the `.kt` and `.java` files of the main source
 roots with comments (nested ones too) and string literals masked, and takes the comment right
 before a class, interface, object, companion object, `fun interface`, typealias, function,
