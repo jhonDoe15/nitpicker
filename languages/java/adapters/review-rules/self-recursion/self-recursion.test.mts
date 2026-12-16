@@ -71,6 +71,32 @@ describe('SelfRecursion in Java', () => {
     ).toEqual([]);
   });
 
+  it('distinguishes a nested static target from its enclosing wrapper', () => {
+    const findings = java(`  static int parseFrom(int n) { return Walker.Proto.parseFrom(n); }
+  static class Proto {
+    static int parseFrom(int n) { return n == 0 ? 0 : Walker.Proto.parseFrom(n - 1); }
+  }`);
+
+    expect(findings.map(({ location }) => location.line)).toEqual([5]);
+  });
+
+  it('allows a nested class to call a same-named static method of its enclosing class', () => {
+    expect(
+      java(`  static native int parseFrom(int n);
+  static class Proto {
+    static int parseFrom(int n) { return Walker.parseFrom(n); }
+  }`),
+    ).toEqual([]);
+  });
+
+  it('reports a class-qualified call despite a sibling with the same signature', () => {
+    const findings =
+      java(`  static int parseFrom(int n) { return n == 0 ? 0 : Walker.parseFrom(n - 1); }
+  static class Proto { static int parseFrom(int n) { return n; } }`);
+
+    expect(findings.map(({ location }) => location.line)).toEqual([3]);
+  });
+
   it('reports this.name(...)', () => {
     expect(java('  int f(int n) { if (n > 0) { return this.f(n - 1); } return 0; }')).toHaveLength(
       1,
