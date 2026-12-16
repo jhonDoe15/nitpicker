@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   chmodSync,
@@ -35,6 +35,9 @@ const DAEMON_JVM = 'toolchainVersion=21\n';
 const DAEMON_JVM_FILE = path.join('gradle', 'gradle-daemon-jvm.properties');
 const WRAPPER = '#!/bin/sh\nexit 0\n';
 const STUB_FOLDER = /^nitpicker-gradle-prestart-\w+$/u;
+// Polls for the file in $1 for up to four seconds while the caller stays blocked in spawnSync.
+const WAIT_FOR_FILE =
+  'i=0; while [ ! -e "$1" ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i + 1)); done; [ -e "$1" ]';
 const BUILD_LINE =
   '[INFO] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received command:';
 
@@ -279,23 +282,26 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(await exited).toEqual([null, 'SIGTERM']);
   });
 
-  it('runs the stub through the Gradle supervisor from the Java head facts', async () => {
+  it('runs the stub from the Java head facts while the run is blocked in synchronous work', () => {
     const userHome = folder();
     vi.stubEnv('GRADLE_USER_HOME', userHome);
     vi.stubEnv('NITPICKER_GRADLE', '');
     const projectRoot = gradleProject({
-      gradlew: '#!/bin/sh\npwd > "$GRADLE_USER_HOME/stub-folder"\n',
+      gradlew: '#!/bin/sh\nh=$GRADLE_USER_HOME\npwd > "$h/next" && mv "$h/next" "$h/stub"\n',
       'build.gradle': "plugins { id 'java' }\n",
     });
+    const written = path.join(userHome, 'stub');
+
     const facts = entry.headFacts?.(projectRoot, { preset: 'java' }, {});
-    const written = path.join(userHome, 'stub-folder');
-    const stub = await vi.waitFor(() => readFileSync(written, 'utf8').trim(), { timeout: 10_000 });
+    const blocked = spawnSync('sh', ['-c', WAIT_FOR_FILE, 'wait', written]);
+    const stub = readFileSync(written, 'utf8').trim();
     daemonLog(userHome, 4545, [stub]);
     const stopped: number[] = [];
 
     stopUnusedDaemons((pid) => stopped.push(pid));
 
     expect(facts).toEqual({});
+    expect(blocked.status).toBe(0);
     expect(path.basename(stub)).toMatch(STUB_FOLDER);
     expect(stopped).toEqual([4545]);
   });

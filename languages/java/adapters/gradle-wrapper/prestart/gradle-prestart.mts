@@ -13,7 +13,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { gradleBuildRoot, gradleTarget, gradleWrapperScript } from '../gradle-command.mts';
 import { gradleOptions } from '../gradle-stages.mts';
-import { type GradleOptions, SUPERVISOR } from '../gradle-process.mts';
+import type { GradleOptions } from '../gradle-process.mts';
 import { detectJavaBuild } from '../../../catalog/java-build.mts';
 import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
@@ -40,7 +40,6 @@ export type PrestartRequest = {
 };
 
 const STUB_ARGS = ['--console=plain', '--quiet', 'help'];
-const STUB_TIMEOUT_MS = 5 * 60 * 1000;
 const DAEMON_FILES = ['gradle.properties', path.join('gradle', 'gradle-daemon-jvm.properties')];
 const DAEMON_LOG = /^daemon-(\d+)\.out\.log$/u;
 const BUILD_COMMAND = /Received command: Build\{id=[^,]*, currentDir=(.+?)\}\./gu;
@@ -68,7 +67,7 @@ export function stubPlan(projectRoot: string, environment: Environment, folder: 
   const target = gradleTarget({ projectRoot, configured: undefined, args: STUB_ARGS, environment });
   const options = gradleOptions(target.shell, {
     projectRoot,
-    budget: { commandTimeoutMs: STUB_TIMEOUT_MS },
+    budget: {},
     spawn: undefined,
     environment,
   });
@@ -89,14 +88,16 @@ export function stubFolder(projectRoot: string): string {
   return folder;
 }
 
-function launchStub(plan: StubPlan): ChildProcess {
-  const child = spawn(process.execPath, [SUPERVISOR], {
-    stdio: ['pipe', 'ignore', 'ignore'],
+// Spawns the wrapper itself: the parent spends the run in synchronous work, so the stub must not
+// wait for anything the parent's event loop would deliver later, such as the end of a stdin pipe.
+function launchStub({ command, args, options }: StubPlan): ChildProcess {
+  return spawn(command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    shell: options.shell === true,
+    stdio: 'ignore',
     windowsHide: true,
   });
-  child.stdin.on('error', () => undefined);
-  child.stdin.end(JSON.stringify(plan));
-  return child;
 }
 
 function daemonRegistry(environment: Environment): string {
