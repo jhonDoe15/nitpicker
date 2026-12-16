@@ -3282,9 +3282,10 @@ Button`). `@param`, `@returns` and other tag lines are not part of the descripti
   says more, so a comment with one is not reported as restating; a tag with only a name or a
   type (`@param {string} id`, `@returns {string}`) is not text. Write the
   unit, the limit, the edge case or the reason (`/** Price in cents, rounded down. */`). A
-  description longer than 5 lines, tag lines, blank lines and code examples not counted (a fenced
-  ` ``` ` or `~~~` block, or the body of an `@example` tag; a fence that is never closed counts as prose), is reported too; bullets and
-  other prose count: keep the non-obvious point and move the rest into names and types. Both
+  description longer than 10 lines for a member or 20 lines for a type, lists, tag lines, blank
+  lines and code examples not counted (a fenced ` ``` ` or `~~~` block, or the body of an `@example`
+  tag; a fence that is never closed counts as prose), is reported too: keep the non-obvious point
+  and move the rest into names and types. Both
   checks are skipped in the JavaScript preset's JSDoc mode, which already bans JSDoc prose, and a
   doc comment that is needed as written gets an exception for the rule.
 - The "no limit" integer overflow that the Java, Kotlin and Go presets report (`Integer.MAX_VALUE` plus an offset

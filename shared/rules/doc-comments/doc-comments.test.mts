@@ -28,6 +28,16 @@ describe('doc-comment-content over facts', () => {
     expect(finding?.location).toEqual({ line: 3 });
   });
 
+  it('reports restating comments as enforceable and long descriptions as descriptive', () => {
+    const findings = fixtureFindings('doc-comments', [RULE]);
+
+    expect(findings.map(({ identity, classification }) => [identity, classification])).toEqual([
+      ['doc-comment:parse_rows:restating', 'enforceable'],
+      ['doc-comment:getOrderTotal:restating', 'enforceable'],
+      ['doc-comment:reconcile:long', 'descriptive'],
+    ]);
+  });
+
   it('honours an exception', () => {
     const policy = { exceptions: [exception(RULE, 'src/**')] };
 
@@ -67,10 +77,10 @@ describe('doc-comment content', () => {
       { kind: 'restating', name: 'orderId' },
     ],
     [{ name: 'orderId', lines: ['Unique within one shop only.'] }, undefined],
-    [{ name: 'x', lines: ['1', '2', '3', '4', '5'] }, undefined],
+    [{ name: 'x', lines: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] }, undefined],
     [
-      { name: 'x', lines: ['1', '2', '3', '4', '5', '6'] },
-      { kind: 'long', lines: 6, limit: 5 },
+      { name: 'x', lines: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'] },
+      { kind: 'long', lines: 11, limit: 10 },
     ],
     [
       { name: 'formatPrice', lines: ['Formats the {@link price}.'] },
@@ -81,18 +91,42 @@ describe('doc-comment content', () => {
       { kind: 'restating', name: 'Order' },
     ],
     [
-      { name: 'x', lines: ['1', '```ts', 'a();', 'b();', 'c();', 'd();'] },
-      { kind: 'long', lines: 6, limit: 5 },
+      { name: 'x', lines: ['1', '```ts', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+      { kind: 'long', lines: 11, limit: 10 },
     ],
     [{ name: 'x', lines: ['1', '```ts', 'a();', 'b();', 'c();', 'd();', '```', '2'] }, undefined],
     [
       { name: 'x', lines: ['1', '~~~', 'a();', '@param b', 'c();', '~~~', '2', '3', '4'] },
       undefined,
     ],
-    [{ name: 'x', lines: ['1', '2', '3', '4', '@example', 'a();', 'b();', 'c();'] }, undefined],
     [
-      { name: 'x', lines: ['1', '@example', 'a();', '@see y', '2', '3', '4', '5', '6'] },
-      { kind: 'long', lines: 6, limit: 5 },
+      {
+        name: 'x',
+        lines: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '@example', 'a();', 'b();', 'c();'],
+      },
+      undefined,
+    ],
+    [
+      {
+        name: 'x',
+        lines: [
+          '1',
+          '@example',
+          'a();',
+          '@see y',
+          '2',
+          '3',
+          '4',
+          '5',
+          '6',
+          '7',
+          '8',
+          '9',
+          '10',
+          '11',
+        ],
+      },
+      { kind: 'long', lines: 11, limit: 10 },
     ],
     [{ name: 'x', lines: ['1', '```', 'a();', '```', '2', '- 3', '- 4', '* 5', '6'] }, undefined],
     [
@@ -110,6 +144,11 @@ describe('doc-comment content', () => {
           '3',
           '4',
           '5',
+          '6',
+          '7',
+          '8',
+          '9',
+          '10',
         ],
       },
       undefined,
@@ -125,13 +164,21 @@ describe('doc-comment content', () => {
           '  continuation of return',
           '@throws IOException on error',
           '  continuation of throws',
+          '2',
+          '3',
+          '4',
+          '5',
+          '6',
         ],
       },
       undefined,
     ],
     [
-      { name: 'x', lines: ['1', '```', 'a();', '```', '2', '3', '4', '5', '6'] },
-      { kind: 'long', lines: 6, limit: 5 },
+      {
+        name: 'x',
+        lines: ['1', '```', 'a();', '```', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
+      },
+      { kind: 'long', lines: 11, limit: 10 },
     ],
     [{ name: 'orderId', lines: ['The order id.'], detailed: true }, undefined],
     [
@@ -139,8 +186,12 @@ describe('doc-comment content', () => {
       { kind: 'restating', name: 'orderId' },
     ],
     [
-      { name: 'x', lines: ['1', '2', '3', '4', '5', '6'], detailed: true },
-      { kind: 'long', lines: 6, limit: 5 },
+      {
+        name: 'x',
+        lines: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
+        detailed: true,
+      },
+      { kind: 'long', lines: 11, limit: 10 },
     ],
   ])('%j is %j', (comment, problem) => {
     expect(docCommentProblem(comment)).toEqual(problem);

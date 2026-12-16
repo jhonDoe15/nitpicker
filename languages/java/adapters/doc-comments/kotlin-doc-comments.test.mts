@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { kotlinDocComments as untypedKotlinDocComments } from './kotlin-doc-comments.mts';
 
-const kotlinDocComments: (
-  source: string,
-) => { line: number; qualifier: string; lines: unknown; detailed: unknown; kind?: string }[] =
-  untypedKotlinDocComments;
+const kotlinDocComments: (source: string) => {
+  line: number;
+  qualifier: string;
+  lines: unknown;
+  detailed: unknown;
+  kind?: string | undefined;
+}[] = untypedKotlinDocComments;
 
 function declared(source: string) {
   return kotlinDocComments(source).map(({ line, qualifier }) => [line, qualifier]);
@@ -77,15 +80,7 @@ describe('kotlinDocComments', () => {
       kotlinDocComments(ORDERS)
         .filter(({ kind }) => kind === 'type')
         .map(({ qualifier }) => qualifier),
-    ).toEqual([
-      'Orders',
-      'Orders.Companion',
-      'State',
-      'Mapper',
-      'Ids',
-      'Registry',
-      'Holder',
-    ]);
+    ).toEqual(['Orders', 'Orders.Companion', 'State', 'Mapper', 'Ids', 'Registry', 'Holder']);
   });
 
   it.each([

@@ -8,9 +8,9 @@ preset runs as `nitpicker/no-comments` and the Python preset runs on docstrings.
 reported when its description only restates the declaration's name (`/** Gets the order total. */`
 on `getOrderTotal`), unless a tag says more (`@return cents, rounded down`; a tag with only a name or
 a type, such as `@param id` or `@throws IOException`, does not, and neither do `@author`, `@since`,
-`@version`, `@see` and the `@serial` tags), or when its description is longer
-than 5 lines, tags, blank lines and code examples not counted. The word split, the filler words and
-the stems are those of the TypeScript rule.
+`@version`, `@see` and the `@serial` tags), or when its description is longer than 10 lines for a
+member or 20 lines for a type, lists, tags, blank lines and code examples not counted (reported as
+descriptive). The word split, the filler words and the stems are those of the TypeScript rule.
 
 - **Where.** `adapters/doc-comments/` reads the `.java` files of the main source roots in Node, on
   Gradle and Maven alike; test sources are left alone, as in the other presets. Comments and string

@@ -265,9 +265,7 @@ export function kotlinDocCommentEntries(source: string): DocEntry[] {
   return scanned.comments
     .filter(
       ({ kind, start, text }) =>
-        kind === 'doc' &&
-        !source.startsWith('/***', start) &&
-        !isAsteriskBanner(text.slice(1)),
+        kind === 'doc' && !source.startsWith('/***', start) && !isAsteriskBanner(text.slice(1)),
     )
     .flatMap((doc) =>
       docEntries(context, doc, {

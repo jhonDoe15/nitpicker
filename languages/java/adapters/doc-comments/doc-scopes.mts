@@ -72,7 +72,12 @@ export function isAsteriskBanner(body: string): boolean {
   }
   const lines = body
     .split('\n')
-    .map((line) => line.trim().replace(/^\*(?!\*)\s*/u, '').trim())
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\*(?!\*)\s*/u, '')
+        .trim(),
+    )
     .filter((line) => line !== '');
   if (lines.length === 1) {
     return isSingleLineBanner(lines[0] ?? '');
