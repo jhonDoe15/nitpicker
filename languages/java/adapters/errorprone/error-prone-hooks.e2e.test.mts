@@ -1,19 +1,7 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { INIT_SCRIPT } from '../../catalog/java-build.mts';
-import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
-import { JOBS } from './test-support/jobs-sources.mts';
+import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
@@ -38,26 +26,11 @@ tasks.named('nitpickerErrorProne') {
 const projects: string[] = [];
 
 function hookedProject(): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-hooks-e2e-')));
-  projects.push(root);
-  const files = {
-    'settings.gradle': "rootProject.name = 'jobs'\n",
+  const root = writeJobsProject('nitpicker-errorprone-hooks-e2e-', {
     'build.gradle': HOOKED_BY_THE_BUILD,
-    'src/main/java/demo/Jobs.java': JOBS,
-  };
-  for (const [file, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), content);
-  }
+  });
+  projects.push(root);
   return root;
-}
-
-function runGradle(root: string, ...tasks: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync(
-    gradle,
-    ['--console=plain', '--quiet', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
-  );
 }
 
 describe.skipIf(!enabled)('a build that hooks nitpickerErrorProne', () => {
@@ -69,11 +42,17 @@ describe.skipIf(!enabled)('a build that hooks nitpickerErrorProne', () => {
     const hooked = hookedProject();
     const reports = path.join(hooked, 'build/nitpicker');
     const engineRan = (): boolean => existsSync(path.join(reports, 'errorprone'));
-    const excluded = runGradle(hooked, 'afterErrorProne', '-x', 'nitpickerErrorProne');
+    const excluded = runInitScriptGradle(
+      gradle,
+      hooked,
+      'afterErrorProne',
+      '-x',
+      'nitpickerErrorProne',
+    );
     const excludedRan = engineRan();
-    const off = runGradle(hooked, 'nitpickerErrorProne', '-PerrorProneOff');
+    const off = runInitScriptGradle(gradle, hooked, 'nitpickerErrorProne', '-PerrorProneOff');
     const offRan = engineRan();
-    const ordered = runGradle(hooked, 'nitpickerErrorProne');
+    const ordered = runInitScriptGradle(gradle, hooked, 'nitpickerErrorProne');
 
     expect([excluded.status, excludedRan, off.status, offRan, ordered.status]).toEqual([
       0,
