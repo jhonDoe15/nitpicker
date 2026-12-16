@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
@@ -30,11 +30,9 @@ export type PrestartRequest = {
   readonly launch?: Launch;
 };
 
-// The stub's daemon keeps this idle timeout for life, also when the real build reuses it: an unused
-// stub daemon and the run's daemon both end three minutes after their last build, not three hours.
-const STUB_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
+const DAEMON_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
 const STUB_ARGS = [
-  `-Dorg.gradle.daemon.idletimeout=${String(STUB_IDLE_TIMEOUT_MS)}`,
+  `-Dorg.gradle.daemon.idletimeout=${String(DAEMON_IDLE_TIMEOUT_MS)}`,
   '--console=plain',
   '--quiet',
   'help',
@@ -84,16 +82,10 @@ export function stubFolder(projectRoot: string): string {
   return folder;
 }
 
-// Spawns the wrapper itself: the parent spends the run in synchronous work, so the stub must not
-// wait for anything the parent's event loop would deliver later, such as the end of a stdin pipe.
-function launchStub({ command, args, options }: StubPlan): ChildProcess {
-  return spawn(command, args, {
-    cwd: options.cwd,
-    env: options.env,
-    shell: options.shell === true,
-    stdio: 'ignore',
-    windowsHide: true,
-  });
+function spawnWithoutStdin({ command, args, options }: StubPlan): ChildProcess {
+  const { cwd, env, shell } = options;
+  const launchOptions: SpawnOptions = { cwd, env, shell: shell === true };
+  return spawn(command, args, { ...launchOptions, stdio: 'ignore', windowsHide: true });
 }
 
 function needsStub(projectRoot: string, { buildTool, environment }: PrestartRequest): boolean {
@@ -135,7 +127,7 @@ function start(projectRoot: string, environment: Environment, launch: Launch): v
 
 export function startGradleDaemon(
   projectRoot: string,
-  { buildTool, environment, launch = launchStub }: PrestartRequest,
+  { buildTool, environment, launch = spawnWithoutStdin }: PrestartRequest,
 ): void {
   attempt(() => {
     if (needsStub(projectRoot, { buildTool, environment })) {
@@ -151,7 +143,6 @@ function stopStubClient(child: ChildProcess): void {
   }
 }
 
-// Ends a stub client still running at exit and removes its build; its daemon ends by idle timeout.
 export function endStubs(): void {
   for (const stub of started.takeAll()) {
     stopStubClient(stub.child);
