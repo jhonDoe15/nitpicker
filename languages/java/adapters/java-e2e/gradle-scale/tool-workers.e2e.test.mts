@@ -68,6 +68,7 @@ const TOOL_TASKS = ['nitpickerErrorProne', 'nitpickerLint', 'nitpickerSpotbugs']
 const TOOL_REPORTS = ['errorprone.json', 'javac-lint.txt', 'spotbugs.sarif'];
 // The tool tasks that hand their work to a worker.
 const WORKER_TASKS = [
+  'nitpickerErrorProneEngine',
   'nitpickerErrorProne',
   'nitpickerLint',
   'nitpickerSpotbugs',
@@ -94,17 +95,27 @@ ${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
     }
 }
 `;
-// Keeps SpotBugs' own jars out of every repository, so that resolving them fails.
-const SPOTBUGS_UNRESOLVABLE = `
+// Records when Gradle resolves Error Prone's own jars, and keeps SpotBugs' jars out of every repository,
+// so that resolving them fails.
+const TOOL_JARS = `
+dependencies.components.withModule('com.google.errorprone:error_prone_core') {
+    file('build/resolved-error-prone.txt').with { parentFile.mkdirs(); text = 'resolved' }
+}
 repositories.configureEach { content { excludeModule('com.github.spotbugs', 'spotbugs') } }
 `;
-// Stands in for nitpicker's SpotBugs engine step: it reports every pattern, or leaves them all to
-// SpotBugs. The other rule writers run as usual.
+// Stands in for nitpicker's engine step of Error Prone and SpotBugs: it answers every check and pattern,
+// or leaves them all to the tools. The other rule writers run as usual.
 const FAKE_ENGINE = `
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const [mode, kind, planFile] = process.argv.slice(2);
 const plan = JSON.parse(readFileSync(planFile, 'utf8'));
+if (kind === 'errorprone-engine' && mode === 'answers') {
+  for (const file of plan.argumentFiles) {
+    const lines = readFileSync(file, 'utf8').split('\\n');
+    writeFileSync(file, lines.slice(0, lines.indexOf('--sources') + 1).join('\\n') + '\\n');
+  }
+}
 if (kind === 'spotbugs-engine') {
   if (mode === 'answers') {
     writeFileSync(path.join(plan.reportDir, 'spotbugs.sarif'), '{"version":"2.1.0","runs":[]}');
@@ -170,7 +181,7 @@ function runGradle(
   );
 }
 
-// The node command nitpicker's Gradle tasks start, with the SpotBugs engine step faked.
+// The node command nitpicker's Gradle tasks start, with the Error Prone and SpotBugs engine steps faked.
 function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
   const script = path.join(root, 'fake-engine.mjs');
   const node = path.join(root, `fake-node-${mode}.sh`);
@@ -180,7 +191,7 @@ function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
     [
       '#!/bin/sh',
       'case "$2" in',
-      `  spotbugs-engine) exec "${process.execPath}" "${script}" ${mode} "$2" "$3" ;;`,
+      `  errorprone-engine|spotbugs-engine) exec "${process.execPath}" "${script}" ${mode} "$2" "$3" ;;`,
       `  *) exec "${process.execPath}" "$@" ;;`,
       'esac',
       '',
@@ -268,26 +279,34 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
   );
 
   it(
-    'need SpotBugs jars only for the patterns the engine leaves to SpotBugs',
+    'resolve Error Prone and SpotBugs jars only for the work the engine leaves to them',
     () => {
-      const sarif = (root: string) => path.join(root, 'build/nitpicker/spotbugs.sarif');
-      const answered = projectWith(CONCURRENT, SPOTBUGS_UNRESOLVABLE);
+      const reports = (root: string) => path.join(root, 'build/nitpicker');
+      const answered = projectWith(CONCURRENT, TOOL_JARS);
       const answeredRun = runGradle(answered, [
         `-Pnitpicker.node=${fakeEngineNode(answered, 'answers')}`,
+        'nitpickerErrorProne',
         'nitpickerSpotbugs',
       ]);
-      const left = projectWith(CONCURRENT, SPOTBUGS_UNRESOLVABLE);
+      const left = projectWith(CONCURRENT, TOOL_JARS);
       const leftRun = runGradle(left, [
         `-Pnitpicker.node=${fakeEngineNode(left, 'leaves')}`,
+        'nitpickerErrorProne',
         'nitpickerSpotbugs',
       ]);
       const answeredOutput = answeredRun.stdout + answeredRun.stderr;
       const leftOutput = leftRun.stdout + leftRun.stderr;
 
       expect(answeredRun.status, answeredOutput).toBe(0);
-      expect(readOptional(sarif(answered))).toBe('{"version":"2.1.0","runs":[]}');
+      expect([
+        readOptional(path.join(answered, 'build/resolved-error-prone.txt')),
+        readOptional(path.join(reports(answered), 'errorprone.json')),
+        readOptional(path.join(reports(answered), 'spotbugs.sarif')),
+      ]).toEqual([undefined, '[]\n', '{"version":"2.1.0","runs":[]}']);
       expect(failedTasks(leftOutput), leftOutput).toEqual([':nitpickerSpotbugs']);
       expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
+      expect(readOptional(path.join(left, 'build/resolved-error-prone.txt'))).toBe('resolved');
+      expect(existsSync(path.join(reports(left), 'errorprone.json'))).toBe(true);
     },
     PROBE_TIMEOUT_MS,
   );
