@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,6 +29,10 @@ import {
 const ENGINE_WAIT_MS = 60_000;
 const HUNG_ENGINE_MS = 1500;
 const QUIET_MS = 300;
+const LATE_DEADLINE_MS = 1000;
+const LATE_WAIT_MS = 800;
+const LATE_ENGINE_MS = 1300;
+const NO_SUCH_PROCESS = 2 ** 30;
 const NOT_FINISHED = { status: undefined, stdout: '', stderr: 'the engine did not finish' };
 
 function pause(milliseconds: number): void {
@@ -132,17 +135,17 @@ describe('running the engine', () => {
     expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
   });
 
-  it('counts the deadline from the start, so a wait that begins late gives up at once', () => {
-    const wait = startEngine(['-e', 'setInterval(() => undefined, 1000)'], {
+  it('counts the deadline from the start, so a wait that begins late gets no extra time', () => {
+    // Counted from the wait, the deadline would fall after the engine ends and report its status.
+    const script = `setTimeout(() => process.exit(0), ${String(LATE_ENGINE_MS)})`;
+    const wait = startEngine(['-e', script], {
       binary: node,
       environment: { ...process.env },
-      timeoutMs: QUIET_MS,
+      timeoutMs: LATE_DEADLINE_MS,
     });
-    pause(2 * QUIET_MS);
-    const before = Date.now();
+    pause(LATE_WAIT_MS);
 
     expect(wait()).toEqual(NOT_FINISHED);
-    expect(Date.now() - before).toBeLessThan(QUIET_MS);
   });
 
   it('kills an engine still running at the deadline, with the processes it started', () => {
@@ -167,11 +170,9 @@ describe('running the engine', () => {
   });
 
   it('reports nothing to kill for an engine that never started or already ended', () => {
-    const ended = spawnSync(node, ['-e', '']).pid;
-
     expect(stopEngineTree(undefined)).toBe(false);
-    expect(stopEngineTree(ended, 'linux')).toBe(false);
-    expect(stopEngineTree(ended, 'win32')).toBe(false);
+    expect(stopEngineTree(NO_SUCH_PROCESS, 'linux')).toBe(false);
+    expect(stopEngineTree(NO_SUCH_PROCESS, 'win32')).toBe(false);
   });
 
   it('starts the engine the hooks ask for: a given launch, a blocking run, or the engine itself', () => {
@@ -185,12 +186,12 @@ describe('running the engine', () => {
     const script = 'process.stderr.write("why"); process.exit(3)';
     const failed = { status: 3, stdout: '', stderr: 'why' };
 
-    expect(engineLaunch({ launch, run }, true)).toBe(launch);
-    const blocking = engineLaunch({ run }, true)(['set'], options);
+    expect(engineLaunch({ launch, run }, 'detached')).toBe(launch);
+    const blocking = engineLaunch({ run }, 'detached')(['set'], options);
     expect(ran).toStrictEqual(['set']);
     expect(blocking().status).toBe(0);
-    expect(engineLaunch({}, true)(['-e', script], options)()).toEqual(failed);
-    expect(engineLaunch({}, false)(['-e', script], options)()).toEqual(failed);
+    expect(engineLaunch({}, 'detached')(['-e', script], options)()).toEqual(failed);
+    expect(engineLaunch({}, 'blocking')(['-e', script], options)()).toEqual(failed);
   });
 
   it('reports no engine when there is no binary to run', async () => {

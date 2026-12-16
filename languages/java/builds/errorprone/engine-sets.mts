@@ -22,13 +22,8 @@ export type ErrorProneHooks = EngineHooks & {
 };
 
 const MIB = 1024 ** 2;
-/**
- * One engine call at its peak: the engine measured 230-280 MB on Error Prone calls of real services,
- * plus its node helper (about 40 MB), rounded up to leave room for a larger class path.
- */
-const ENGINE_CALL_BYTES = 384 * MIB;
-/** The share of memory toolSlots (tool-slots.mts) hands to tool processes; the rest is Gradle's. */
-const TOOL_MEMORY_SHARE = 0.75;
+const ENGINE_CALL_PEAK_BYTES = 384 * MIB;
+const TOOL_SLOTS_MEMORY_SHARE = 0.75;
 
 /** What one source set's engine step reads and writes: its own plan records and log lines. */
 export type SetSetting = {
@@ -103,14 +98,17 @@ function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number
  * How many engine calls of one project run at once: at most half the cores, and no more than fit in
  * the memory of one tool slot. The engine step runs inside one of the toolSlots() workers a build
  * runs at once (Gradle's --max-workers, Maven's concurrent tools), so projects that run in parallel
- * share the machine through those slots instead of each taking memory for half the cores.
+ * share the machine through those slots instead of each taking memory for half the cores. A slot's
+ * share is the 75% of memory toolSlots gives tool processes, split across the slots. A call peaks at
+ * 384 MiB: the engine measured 230-280 MB on Error Prone calls of real services, plus its node
+ * helper (about 40 MB), rounded up for larger class paths.
  */
 export function poolWidth(
   sets: number,
   { cpus, memory }: { cpus: number; memory: number },
 ): number {
-  const slotMemory = (memory * TOOL_MEMORY_SHARE) / toolSlots(cpus, memory);
-  const byMemory = Math.floor(slotMemory / ENGINE_CALL_BYTES);
+  const slotMemory = (memory * TOOL_SLOTS_MEMORY_SHARE) / toolSlots(cpus, memory);
+  const byMemory = Math.floor(slotMemory / ENGINE_CALL_PEAK_BYTES);
   return Math.max(1, Math.min(sets, Math.floor(cpus / 2), byMemory));
 }
 

@@ -136,7 +136,6 @@ export function stopEngineTree(
   if (platform === 'win32') {
     const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
       windowsHide: true,
-      stdio: 'ignore',
       timeout: KILL_WAIT_MS,
     });
     return result.status === 0;
@@ -200,18 +199,18 @@ export function startEngine(
 }
 
 /**
- * The launch a caller's hooks ask for: a test's `launch`, a blocking `run`, or the engine itself,
- * detached under the tool ceiling when `concurrent` (the caller collects the waits later) and run
- * to its end otherwise.
+ * The launch a caller's hooks ask for: a test's `launch`, a blocking `run`, or the engine itself.
+ * `detached` starts it in the background under the tool ceiling, for a caller that collects the
+ * waits later; `blocking` runs each call to its end before it returns.
  */
 export function engineLaunch(
   { run, launch }: Pick<EngineHooks, 'run' | 'launch'>,
-  concurrent: boolean,
+  mode: 'detached' | 'blocking',
 ): EngineLaunch {
   if (launch !== undefined) {
     return launch;
   }
-  if (concurrent && run === undefined) {
+  if (mode === 'detached' && run === undefined) {
     return (argumentList, options) =>
       startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
   }
