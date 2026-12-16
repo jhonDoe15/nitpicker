@@ -230,7 +230,7 @@ export function spotbugsOnEngine(
     const collect = startReport(plan, lombok, {
       binary,
       environment,
-      launch: engineLaunch(hooks, false),
+      launch: engineLaunch(hooks, 'blocking'),
     });
     return reported(plan, { patterns, collect }, hooks.log)
       ? spotbugsArgumentsLeft(plan.reportDir, patterns, environment)
@@ -268,7 +268,7 @@ export function startSpotbugsOnEngine(
     const collect = startReport(plan, lombok, {
       binary,
       environment,
-      launch: engineLaunch(hooks, true),
+      launch: engineLaunch(hooks, 'detached'),
     });
     return {
       arguments: added,

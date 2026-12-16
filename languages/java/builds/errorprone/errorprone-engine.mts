@@ -277,7 +277,7 @@ export function errorProneOnEngine(
     binary,
     javaHome: plan.javaHome,
     environment,
-    launch: engineLaunch(hooks, true),
+    launch: engineLaunch(hooks, 'detached'),
   };
   const { cpus, memory, log } = hooks;
   const sets = runSets(plan.argumentFiles, shared, { start: startDiagnostics, cpus, memory, log });
