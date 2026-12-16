@@ -265,5 +265,6 @@ function docComment({ text, marker, line, declared, chain }: DocCommentInput): D
       declared.parameters === undefined ? qualified : `${qualified}(${declared.parameters})`,
     lines: descriptionLines(text, options),
     detailed: tagsHaveContent(text, options),
+    ...(declared.kind === undefined ? {} : { kind: declared.kind }),
   };
 }

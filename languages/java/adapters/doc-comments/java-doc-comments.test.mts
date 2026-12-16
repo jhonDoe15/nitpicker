@@ -3,7 +3,7 @@ import { javaDocComments as untypedJavaDocComments } from './java-doc-comments.m
 
 const javaDocComments: (
   source: string,
-) => { line: number; qualifier: string; lines: unknown; detailed: unknown }[] =
+) => { line: number; qualifier: string; lines: unknown; detailed: unknown; kind?: string }[] =
   untypedJavaDocComments;
 
 function declared(source: string) {
@@ -68,6 +68,11 @@ describe('javaDocComments', () => {
       [35, 'Orders.Marker'],
       [36, 'Orders.Marker.value()'],
     ]);
+    expect(
+      javaDocComments(ORDERS)
+        .filter(({ kind }) => kind === 'type')
+        .map(({ qualifier }) => qualifier),
+    ).toEqual(['Orders', 'Orders.State', 'Orders.Point', 'Orders.Marker']);
   });
 
   it.each([

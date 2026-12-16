@@ -3,7 +3,7 @@ import { kotlinDocComments as untypedKotlinDocComments } from './kotlin-doc-comm
 
 const kotlinDocComments: (
   source: string,
-) => { line: number; qualifier: string; lines: unknown; detailed: unknown }[] =
+) => { line: number; qualifier: string; lines: unknown; detailed: unknown; kind?: string }[] =
   untypedKotlinDocComments;
 
 function declared(source: string) {
@@ -72,6 +72,19 @@ describe('kotlinDocComments', () => {
       [38, 'Registry'],
       [40, 'Holder'],
       [42, 'quoted name()'],
+    ]);
+    expect(
+      kotlinDocComments(ORDERS)
+        .filter(({ kind }) => kind === 'type')
+        .map(({ qualifier }) => qualifier),
+    ).toEqual([
+      'Orders',
+      'Orders.Companion',
+      'State',
+      'Mapper',
+      'Ids',
+      'Registry',
+      'Holder',
     ]);
   });
 
