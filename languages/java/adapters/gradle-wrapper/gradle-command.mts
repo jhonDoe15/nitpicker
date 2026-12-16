@@ -21,7 +21,8 @@ type TargetRequest = GradleRequest & {
 
 const EXECUTABLE_BITS = 0o111;
 const WINDOWS_SCRIPT = /\.(?:bat|cmd)$/iu;
-const BUILD_ROOT_MARKERS = ['.git', '.mvn', 'settings.gradle', 'settings.gradle.kts'];
+const SETTINGS_FILES = ['settings.gradle', 'settings.gradle.kts'];
+const BUILD_ROOT_MARKERS = ['.git', '.mvn', ...SETTINGS_FILES];
 const WRAPPER_PROPERTIES = path.join('gradle', 'wrapper', 'gradle-wrapper.properties');
 const ISOLATED_PROJECTS = /^\s*(org\.gradle\.(?:unsafe\.)?isolated-projects)\s*[=:]\s*true\s*$/gmu;
 const PINNED_GRADLE = /^distributionUrl=.*gradle-([\d.]+(?:-[\w.]+)?)-(?:bin|all)\.zip\s*$/mu;
@@ -61,6 +62,20 @@ function nearestFile(projectRoot: string, name: string): string | undefined {
   return buildFolders(projectRoot)
     .map((folder) => childPath(folder, name))
     .find(isFile);
+}
+
+export function gradleWrapperScript(
+  projectRoot: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  return nearestFile(projectRoot, platform === 'win32' ? 'gradlew.bat' : 'gradlew');
+}
+
+export function gradleBuildRoot(projectRoot: string): string {
+  const withSettings = buildFolders(projectRoot).find((folder) =>
+    SETTINGS_FILES.some((name) => isFile(childPath(folder, name))),
+  );
+  return withSettings ?? path.resolve(projectRoot);
 }
 
 function textIfFile(file: string | undefined): string {
