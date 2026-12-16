@@ -1,7 +1,6 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -14,9 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isFile } from '../../../../shared/filesystem.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
 import { exceptionHint } from '../../../../shared/rules/exceptions.mts';
-import { GRADLE_DIRECTORY, INIT_SCRIPT } from '../../catalog/java-build.mts';
-import { GRADLE_STEP_TIMEOUT_MS } from '../test-support/gradle-e2e.mts';
-import { JOBS, JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
+import { GRADLE_DIRECTORY } from '../../catalog/java-build.mts';
+import { JOBS_CHECK, SAMPLES } from './test-support/jobs-sources.mts';
+import { runInitScriptGradle, writeJobsProject } from './test-support/jobs-project.mts';
 import { readErrorProneFindings } from './java-errorprone.mts';
 
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
@@ -175,7 +174,7 @@ public final class Segments {
 `;
 
 const BREAK_ONLY_THE_EXTRA_COMPILE = `
-tasks.named('nitpickerErrorProne') {
+tasks.named('nitpickerErrorProneEngine') {
     doFirst { file('src/main/java/demo/Broken.java').text = 'package demo; class Broken { int x = "s"; }' }
 }
 `;
@@ -263,18 +262,11 @@ const FULL_PROJECT = {
 };
 
 function writeProject(build: string, sources: Readonly<Record<string, string>>): string {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-errorprone-e2e-')));
-  projects.push(root);
-  const files = {
-    'settings.gradle': "rootProject.name = 'jobs'\n",
+  const root = writeJobsProject('nitpicker-errorprone-e2e-', {
     'build.gradle': `plugins {\n    id 'java'\n}\n${build}`,
-    'src/main/java/demo/Jobs.java': JOBS,
     ...sources,
-  };
-  for (const [file, content] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), content);
-  }
+  });
+  projects.push(root);
   return root;
 }
 
@@ -283,11 +275,7 @@ function project(extraBuild = '') {
 }
 
 function runGradle(root: string, ...tasks: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync(
-    gradle,
-    ['--console=plain', '--quiet', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
-  );
+  return runInitScriptGradle(gradle, root, ...tasks);
 }
 
 function regularClass(root: string): Buffer {

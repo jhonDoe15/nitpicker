@@ -22,6 +22,9 @@ const NOT_RUN_BY_TASK: Readonly<Record<string, NotRunReports>> = {
   nitpickerErrorProne: {
     blank: { 'errorprone-skipped.txt': notRunReason('nitpickerErrorProne') },
   },
+  nitpickerErrorProneEngine: {
+    blank: { 'errorprone-skipped.txt': notRunReason('nitpickerErrorProneEngine') },
+  },
   nitpickerStructure: { blank: { 'structure-skipped.txt': notRunReason('nitpickerStructure') } },
 };
 
