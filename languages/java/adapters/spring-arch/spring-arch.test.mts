@@ -190,7 +190,7 @@ describe('readSpringArchFindings messages', () => {
     ],
     [
       violation('spring-test-placement', 'com.shop.orders.FlowTest'),
-      'Test FlowTest with new and mocks, or run it as an integration test: name it FlowIT (Failsafe runs *IT on Maven) or put it in an integration test source set. Both keep its package, so package-private classes stay visible; a package named integration or it also counts.',
+      'Run FlowTest as an integration test. Move it to an integration test source set or rename it FlowIT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.',
     ],
     [
       violation('spring-no-dirties-context', 'com.shop.orders.FlowTest'),
