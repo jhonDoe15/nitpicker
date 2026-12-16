@@ -379,6 +379,35 @@ describe('readSpringArchFindings findings', () => {
     ]);
   });
 
+  it.each(['src/test/java', 'src/main/java', 'custom'])(
+    'keeps the placement finding without evidence of a separate test source set in %s',
+    (root) => {
+      const file = `${root}/jobs/SweepJobTest.java`;
+      const findings = read([violation('spring-test-placement', 'jobs.SweepJobTest')], () => file);
+
+      expect(findings.map((finding) => finding.path)).toEqual([file]);
+    },
+  );
+
+  it.each([
+    'jobs/src/acceptanceTest/java/jobs/SweepJobTest.java',
+    'src/integrationTest/kotlin/jobs/SweepJobTest.kt',
+    'src/systemTest/groovy/jobs/SweepJobTest.groovy',
+    'src/it/java/jobs/SweepJobTest.java',
+    'src/e2e/java/jobs/SweepJobTest.java',
+    String.raw`src\smoke\java\jobs\SweepJobTest.java`,
+  ])('keeps only the dirties-context check in %s', (file) => {
+    const findings = read(
+      [
+        violation('spring-test-placement', 'jobs.SweepJobTest'),
+        violation('spring-no-dirties-context', 'jobs.SweepJobTest'),
+      ],
+      () => file,
+    );
+
+    expect(findings.map((finding) => finding.rule)).toEqual(['spring-no-dirties-context']);
+  });
+
   it('leaves the layout and test placement of a demonstration module alone, and its other rules', () => {
     const reportRoot = temporaryRoot('nitpicker-spring-arch-demo-');
     const violations = [
