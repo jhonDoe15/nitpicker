@@ -1,9 +1,7 @@
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { readZipOrFailure } from '../../../../shared/archives/zip-entries.mts';
-import { entriesRunProcessors, entryHolds } from '../spotbugs/processors/processor-entries.mts';
-
-export { entryHolds };
+import { entriesRunProcessors } from '../spotbugs/processors/processor-entries.mts';
 
 const OUTPUT_ARGUMENTS = 2;
 

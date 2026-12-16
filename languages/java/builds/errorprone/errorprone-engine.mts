@@ -56,6 +56,7 @@ import {
   type SourceSetPlan,
 } from './skip/source-set-plan.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
+import { archiveLookup, type EntryHolds } from '../spotbugs/processors/processor-entries.mts';
 
 export type ErrorProneEnginePlan = {
   readonly reportDir: string;
@@ -157,11 +158,11 @@ type EngineSet = {
   readonly levels: CheckLevels;
 };
 
-function engineSetOf(file: string, setting: Setting): EngineSet | undefined {
+function engineSetOf(file: string, setting: Setting, holds: EntryHolds): EngineSet | undefined {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
   const set = argumentSetOf(text);
   const name = path.basename(file, '.args');
-  const levels = sourceSetLevels(set);
+  const levels = sourceSetLevels(set, holds);
   const whole = wholeReason(set, levels);
   if (whole !== undefined) {
     setting.log.write(`nitpicker: Error Prone compiles ${name} whole: ${whole}\n`);
@@ -238,24 +239,27 @@ function diagnosticsFrom(
   );
 }
 
-function startDiagnostics(file: string, setting: Setting): () => EngineDiagnostic[] {
-  const engineSet = engineSetOf(file, setting);
-  if (engineSet === undefined) {
-    return () => [];
-  }
-  const { set, levels } = engineSet;
-  const checks = engineChecksFor(set, levels);
-  const remaining = remainingChecks(set, checks.checks, levels);
-  const selected = { file, ...set, ...checks, remaining, levels };
-  const collect = startReport(selected, setting);
-  return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
+function startDiagnostics(holds: EntryHolds) {
+  return (file: string, setting: Setting): (() => EngineDiagnostic[]) => {
+    const engineSet = engineSetOf(file, setting, holds);
+    if (engineSet === undefined) {
+      return () => [];
+    }
+    const { set, levels } = engineSet;
+    const checks = engineChecksFor(set, levels);
+    const remaining = remainingChecks(set, checks.checks, levels);
+    const selected = { file, ...set, ...checks, remaining, levels };
+    const collect = startReport(selected, setting);
+    return () => diagnosticsFrom(collect(), { engineSet, selected }, setting);
+  };
 }
 
 /**
  * Runs the engine's Error Prone checks per arguments file and writes its rows to `errorprone-engine.json`, and
  * the plan of every arguments file with its reason to `errorprone-plan.json` beside it, so the reason Error Prone
  * starts can be read after the run. The Java report turns the plan file into one run note per source set.
- * The source sets run at once (see `runSets`); the files keep arguments-file order.
+ * The source sets run at once (see `runSets`); the files keep arguments-file order. The sets share one
+ * `archiveLookup`, so a class path jar they have in common is read once for the run and never after it.
  */
 export function errorProneOnEngine(
   plan: ErrorProneEnginePlan,
@@ -279,8 +283,8 @@ export function errorProneOnEngine(
     environment,
     launch: engineLaunch(hooks, 'detached'),
   };
-  const { cpus, memory, log } = hooks;
-  const sets = runSets(plan.argumentFiles, shared, { start: startDiagnostics, cpus, memory, log });
+  const start = startDiagnostics(archiveLookup());
+  const sets = runSets(plan.argumentFiles, shared, { ...hooks, start });
   writeFileSync(reportFile, JSON.stringify(sets.flatMap((set) => set.diagnostics)));
   writeFileSync(planFile, JSON.stringify(sets.flatMap((set) => set.records)));
 }

@@ -1,6 +1,7 @@
-import { type BigIntStats, existsSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { type ZipRead, readZipOrFailure } from '../../../../../shared/archives/zip-entries.mts';
+import { resolveInside } from '../../../../../shared/conventions/read-inside.mts';
 
 const PROCESSOR_SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 const ARCHIVE_NAME = /\.(?:jar|zip)$/iu;
@@ -21,69 +22,48 @@ export function javacSkips(entry: string): boolean {
   );
 }
 
-function stampOf({ dev, ino, size, mtimeNs, ctimeNs }: BigIntStats): string {
-  return [dev, ino, size, mtimeNs, ctimeNs].join(':');
-}
-
-function archiveHolds(read: ArchiveRead, entry: string, name: string): boolean {
-  if (javacSkips(entry)) {
-    return false;
-  }
-  const zip = read(entry);
-  return zip.kind !== 'zip' || zip.zip.names.has(name);
-}
-
-type Answer = { readonly stamp: string; readonly holds: boolean };
-type Remembered = {
-  readonly read: ArchiveRead;
-  readonly answers: Map<string, Map<string, Answer>>;
-};
-
-function rememberedHolds(
-  { read, answers }: Remembered,
-  { entry, name }: { entry: string; name: string },
-  stats: BigIntStats,
-): boolean {
-  const stamp = stampOf(stats);
-  const byName = answers.get(path.resolve(entry)) ?? new Map<string, Answer>();
-  answers.set(path.resolve(entry), byName);
-  const known = byName.get(name);
-  const holds = known?.stamp === stamp ? known.holds : archiveHolds(read, entry, name);
-  byName.set(name, { stamp, holds });
-  return holds;
-}
+/** Whether a path entry holds a named file: a file under a directory, or an entry of an archive. */
+export type EntryHolds = (entry: string, name: string) => boolean;
 
 /** Reads an archive file for `archiveLookup`; the default is the whole-directory zip read. */
 export type ArchiveRead = (file: string) => ZipRead;
 
 /**
- * Builds the check whether a path entry holds a named file. Every source set asks the same names of mostly the same
- * class path jars, and reading a jar's whole directory costs milliseconds, so the check keeps each archive's answer
- * while the file keeps its device, inode, size, modification and change times; a jar rewritten or replaced in between
- * is read again. Directories are looked at on every call.
+ * The check whether a path entry holds a named file, for one run over a project's source sets, which share most class
+ * path jars. It keeps each jar's entry names, so a jar is read once for all names, and never checks whether a jar
+ * changed: the caller makes one per run, while the class path is fixed. A jar it could not read counts as holding the
+ * name and is read again next time, so a passing error such as too many open files costs only that answer.
  */
-export function archiveLookup(
-  read: ArchiveRead = readZipOrFailure,
-): (entry: string, name: string) => boolean {
-  const remembered: Remembered = { read, answers: new Map() };
+export function archiveLookup(read: ArchiveRead = readZipOrFailure): EntryHolds {
+  const names = new Map<string, ReadonlySet<string>>();
   return (entry, name) => {
+    const known = names.get(path.resolve(entry));
+    if (known !== undefined) {
+      return known.has(name);
+    }
     if (!existsSync(entry)) {
       return false;
     }
-    const stats = statSync(entry, { bigint: true });
-    if (stats.isDirectory()) {
-      const base = path.resolve(entry);
-      const full = path.resolve(base, name);
-      if (!full.startsWith(base + path.sep)) {
-        return false;
-      }
-      return existsSync(full);
+    if (statSync(entry).isDirectory()) {
+      const full = resolveInside(entry, name);
+      return full !== undefined && existsSync(full);
     }
-    return rememberedHolds(remembered, { entry, name }, stats);
+    if (javacSkips(entry)) {
+      return false;
+    }
+    const zip = read(entry);
+    if (zip.kind !== 'zip') {
+      return true;
+    }
+    names.set(path.resolve(entry), zip.zip.names);
+    return zip.zip.names.has(name);
   };
 }
 
-export const entryHolds = archiveLookup();
+/** Whether a path entry holds a named file, read fresh on every call; a run over many sets uses `archiveLookup`. */
+export function entryHolds(entry: string, name: string): boolean {
+  return archiveLookup()(entry, name);
+}
 
 /** Whether any entry of a processor path declares an annotation processor. */
 export function entriesRunProcessors(entries: readonly string[]): boolean {

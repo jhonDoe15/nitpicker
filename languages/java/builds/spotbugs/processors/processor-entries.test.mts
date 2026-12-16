@@ -1,4 +1,4 @@
-import { mkdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { readZipOrFailure } from '../../../../../shared/archives/zip-entries.mts';
@@ -8,20 +8,19 @@ import {
   archiveLookup,
   entriesRunProcessors,
   entryHolds,
+  type EntryHolds,
   javacSkips,
 } from './processor-entries.mts';
 
 const projectWith = useTempProjects('nitpicker-processor-entries-');
 
-function countingLookup(): {
-  readonly holds: (entry: string, name: string) => boolean;
+function countingLookup(read = vi.fn(readZipOrFailure)): {
+  readonly holds: EntryHolds;
   readonly reads: () => number;
 } {
-  const read = vi.fn(readZipOrFailure);
   return { holds: archiveLookup(read), reads: () => read.mock.calls.length };
 }
 
-const PINNED_TIME = 1_700_000_000;
 const SERVICE = 'META-INF/services/javax.annotation.processing.Processor';
 
 describe('processor path entries', () => {
@@ -81,37 +80,52 @@ describe('processor path entries', () => {
     expect(entriesRunProcessors([])).toBe(false);
   });
 
-  it('reads an unchanged jar once for each name it is asked about', () => {
+  it('reads a jar once per lookup and answers every name from that read', () => {
     const root = projectWith({});
     const lookup = countingLookup();
     const jar = path.join(root, 'once.jar');
-    writeFileSync(jar, zipOf({ 'a.txt': '' }));
+    writeFileSync(jar, zipOf({ 'a.txt': '', 'b.txt': '' }));
 
-    expect([lookup.holds(jar, 'a.txt'), lookup.holds(jar, 'a.txt')]).toEqual([true, true]);
+    expect(['a.txt', 'b.txt', 'c.txt', 'a.txt'].map((name) => lookup.holds(jar, name))).toEqual([
+      true,
+      true,
+      false,
+      true,
+    ]);
     expect(lookup.reads()).toBe(1);
-    expect([lookup.holds(jar, 'b.txt'), lookup.holds(jar, 'b.txt')]).toEqual([false, false]);
-    expect(lookup.reads()).toBe(2);
   });
 
-  it('reads a jar again once it is rewritten, even at the same size and modification time', () => {
+  it('reads a jar again in a new lookup, which sees the jar as it is now', () => {
     const root = projectWith({});
-    const lookup = countingLookup();
     const jar = path.join(root, 'rewritten.jar');
-    const before = zipOf({ 'a.txt': '' });
-    const after = zipOf({ 'b.txt': '' });
-    writeFileSync(jar, before);
-    utimesSync(jar, PINNED_TIME, PINNED_TIME);
-    const { mtimeNs } = statSync(jar, { bigint: true });
+    writeFileSync(jar, zipOf({ 'a.txt': '' }));
+    const first = countingLookup();
+    const firstAnswer = first.holds(jar, 'a.txt');
+    writeFileSync(jar, zipOf({ 'b.txt': '' }));
+    const second = countingLookup();
 
-    expect(lookup.holds(jar, 'a.txt')).toBe(true);
-    writeFileSync(jar, after);
-    utimesSync(jar, PINNED_TIME, PINNED_TIME);
-
-    expect([after.length, statSync(jar, { bigint: true }).mtimeNs]).toEqual([
-      before.length,
-      mtimeNs,
+    expect([firstAnswer, second.holds(jar, 'a.txt'), entryHolds(jar, 'a.txt')]).toEqual([
+      true,
+      false,
+      false,
     ]);
-    expect(lookup.holds(jar, 'a.txt')).toBe(false);
+    expect([first.reads(), second.reads()]).toEqual([1, 1]);
+  });
+
+  it('counts a jar it could not read as holding the name, and reads it again next time', () => {
+    const root = projectWith({});
+    const jar = path.join(root, 'busy.jar');
+    writeFileSync(jar, zipOf({ 'a.txt': '' }));
+    const read = vi
+      .fn(readZipOrFailure)
+      .mockReturnValueOnce({ kind: 'unreadable', error: new Error('EMFILE') });
+    const lookup = countingLookup(read);
+
+    expect(['b.txt', 'b.txt', 'b.txt'].map((name) => lookup.holds(jar, name))).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(lookup.reads()).toBe(2);
   });
 });
