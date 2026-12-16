@@ -1,7 +1,7 @@
 import type { LanguageEntry } from '../../core/languages/language-entry.mts';
 import { analyzersOf } from '../../shared/values/analyzers.mts';
 import type { NitpickerConfig } from '../../shared/values/config-types.mts';
-import { textsOf } from '../../shared/values/readers.mts';
+import { fieldOf, optionalText, textsOf } from '../../shared/values/readers.mts';
 import { GRADLE_PRESETS } from './catalog/gradle-presets.mts';
 import { configuredRunnerAnalyzer, type StyleFiles } from './adapters/configured-analyzer.mts';
 import { javaHeadFacts } from './adapters/facts/head-facts.mts';
@@ -18,6 +18,7 @@ import {
 import { javaProjectStyle } from './conventions/java-project-style.mts';
 import { kotlinStyle } from './conventions/kotlin-style.mts';
 import { jvmNotices } from './adapters/notices/jvm-notices.mts';
+import { startGradleDaemon } from './adapters/gradle-wrapper/prestart/gradle-prestart.mts';
 
 const KOTLIN = 'kotlin';
 const JAVA_CONVENTIONS = { definitions: MEASURED_JAVA_CONVENTIONS, styles: [javaProjectStyle] };
@@ -40,7 +41,10 @@ export const entry: LanguageEntry = {
       styleFiles: () => styleFilesOf(config),
     }),
   fix: fixJvm,
-  headFacts: javaHeadFacts,
+  headFacts: (projectRoot, config, host) => {
+    startGradleDaemon(projectRoot, { buildTool: optionalText(fieldOf(config.java, 'buildTool')) });
+    return javaHeadFacts(projectRoot, config, host);
+  },
   notices: jvmNotices,
   recipes: [...JVM_RECIPES, ...errorProneRecipes(new Map())],
   conventions: (preset) => (preset === KOTLIN ? KOTLIN_CONVENTIONS : JAVA_CONVENTIONS),
