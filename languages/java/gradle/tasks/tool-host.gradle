@@ -2,6 +2,8 @@
 // with many subprojects pays each tool's JVM start and warm-up once. Every hand-off falls back to a
 // JVM of its own: when the run has no hosts directory, on a build with fewer than three projects,
 // when the host is busy with another subproject, or when it cannot take the job.
+import org.gradle.api.services.BuildServiceParameters
+
 def gradleDirectory = buildscript.sourceFile.parentFile.parentFile
 def hostsDirectory = gradle.startParameter.projectProperties['nitpicker.toolHosts']?.toString()
 def nodeCommand = gradle.startParameter.projectProperties['nitpicker.node']?.toString() ?: 'node'
@@ -127,6 +129,19 @@ abstract class NitpickerToolWorkers {
     abstract WorkerExecutor getExecutor()
 }
 
+// The keys this build put into PENDING. Gradle closes the service when the build finishes, so a work
+// item that never ran (a cancelled build) does not keep its closure, and the project it holds, in the daemon.
+abstract class NitpickerToolWorkKeys implements BuildService<BuildServiceParameters.None>, AutoCloseable {
+    final Set<String> keys = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    @Override
+    void close() {
+        keys.each { NitpickerToolWork.PENDING.remove(it) }
+    }
+}
+
+def workKeys = gradle.sharedServices.registerIfAbsent('nitpickerToolWorkKeys', NitpickerToolWorkKeys) {}
+
 gradle.ext.nitpickerToolHost = [
     // Runs body on a Gradle worker thread after the calling action returns; the task ends, and fails,
     // with it, and --continue keeps the project's other tasks going. Call it from the task's last
@@ -137,6 +152,7 @@ gradle.ext.nitpickerToolHost = [
     inWorker   : { Task task, Closure body ->
         prepared(task.project)
         def key = "${task.path}#${UUID.randomUUID()}".toString()
+        workKeys.get().keys << key
         NitpickerToolWork.PENDING[key] = body
         try {
             task.project.objects.newInstance(NitpickerToolWorkers).executor.noIsolation()

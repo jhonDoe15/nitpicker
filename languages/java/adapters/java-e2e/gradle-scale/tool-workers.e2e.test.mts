@@ -1,5 +1,13 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -58,6 +66,26 @@ tasks.register('failingWork') { task ->
 `;
 const TOOL_TASKS = ['nitpickerErrorProne', 'nitpickerLint', 'nitpickerSpotbugs'];
 const TOOL_REPORTS = ['errorprone.json', 'javac-lint.txt', 'spotbugs.sarif'];
+// Keeps SpotBugs' own jars out of every repository, so that resolving them fails.
+const SPOTBUGS_UNRESOLVABLE = `
+repositories.configureEach { content { excludeModule('com.github.spotbugs', 'spotbugs') } }
+`;
+// Stands in for nitpicker's SpotBugs engine step: it reports every pattern, or leaves them all to
+// SpotBugs. The other rule writers run as usual.
+const FAKE_ENGINE = `
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+const [mode, kind, planFile] = process.argv.slice(2);
+const plan = JSON.parse(readFileSync(planFile, 'utf8'));
+if (kind === 'spotbugs-engine') {
+  if (mode === 'answers') {
+    writeFileSync(path.join(plan.reportDir, 'spotbugs.sarif'), '{"version":"2.1.0","runs":[]}');
+  } else {
+    writeFileSync(path.join(plan.reportDir, 'spotbugs-engine-arguments.txt'), '');
+    process.stdout.write('beside\\n');
+  }
+}
+`;
 const temporary: string[] = [];
 
 type Run = { readonly reports: Record<string, string>; readonly findings: unknown };
@@ -97,12 +125,45 @@ function analyze(root: string, properties: string): Run {
   }
 }
 
-function runGradle(root: string, tasks: readonly string[]): SpawnSyncReturns<string> {
+function runGradle(
+  root: string,
+  tasks: readonly string[],
+  environment: Readonly<Record<string, string>> = {},
+): SpawnSyncReturns<string> {
   return spawnSync(
     gradle,
     ['--console=plain', '--continue', '--no-configuration-cache', '-I', INIT_SCRIPT, ...tasks],
-    { cwd: root, encoding: 'utf8', timeout: GRADLE_STEP_TIMEOUT_MS },
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: GRADLE_STEP_TIMEOUT_MS,
+      env: { ...process.env, ...environment },
+    },
   );
+}
+
+// The node command nitpicker's Gradle tasks start, with the SpotBugs engine step faked.
+function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
+  const script = path.join(root, 'fake-engine.mjs');
+  const node = path.join(root, `fake-node-${mode}.sh`);
+  writeFileSync(script, FAKE_ENGINE);
+  writeFileSync(
+    node,
+    [
+      '#!/bin/sh',
+      'case "$2" in',
+      `  spotbugs-engine) exec "${process.execPath}" "${script}" ${mode} "$2" "$3" ;;`,
+      `  *) exec "${process.execPath}" "$@" ;;`,
+      'esac',
+      '',
+    ].join('\n'),
+  );
+  chmodSync(node, 0o755);
+  return node;
+}
+
+function readOptional(file: string): string | undefined {
+  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
 function failedTasks(output: string): string[] {
@@ -153,6 +214,31 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(failedTasks(output)).toEqual([':failingWork']);
       expect(readFileSync(path.join(root, 'build/overlap.txt'), 'utf8')).toBe('overlapped');
       expect(TOOL_REPORTS.filter((name) => !existsSync(path.join(reports, name)))).toEqual([]);
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    'need SpotBugs jars only for the patterns the engine leaves to SpotBugs',
+    () => {
+      const sarif = (root: string) => path.join(root, 'build/nitpicker/spotbugs.sarif');
+      const answered = projectWith(CONCURRENT, SPOTBUGS_UNRESOLVABLE);
+      const answeredRun = runGradle(answered, [
+        `-Pnitpicker.node=${fakeEngineNode(answered, 'answers')}`,
+        'nitpickerSpotbugs',
+      ]);
+      const left = projectWith(CONCURRENT, SPOTBUGS_UNRESOLVABLE);
+      const leftRun = runGradle(left, [
+        `-Pnitpicker.node=${fakeEngineNode(left, 'leaves')}`,
+        'nitpickerSpotbugs',
+      ]);
+      const answeredOutput = answeredRun.stdout + answeredRun.stderr;
+      const leftOutput = leftRun.stdout + leftRun.stderr;
+
+      expect(answeredRun.status, answeredOutput).toBe(0);
+      expect(readOptional(sarif(answered))).toBe('{"version":"2.1.0","runs":[]}');
+      expect(failedTasks(leftOutput), leftOutput).toEqual([':nitpickerSpotbugs']);
+      expect(leftOutput).toContain('com.github.spotbugs:spotbugs');
     },
     PROBE_TIMEOUT_MS,
   );
