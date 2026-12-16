@@ -279,8 +279,8 @@ export function errorProneOnEngine(
     environment,
     launch: engineLaunch(hooks, true),
   };
-  const { cpus, log } = hooks;
-  const sets = runSets(plan.argumentFiles, shared, { start: startDiagnostics, cpus, log });
+  const { cpus, memory, log } = hooks;
+  const sets = runSets(plan.argumentFiles, shared, { start: startDiagnostics, cpus, memory, log });
   writeFileSync(reportFile, JSON.stringify(sets.flatMap((set) => set.diagnostics)));
   writeFileSync(planFile, JSON.stringify(sets.flatMap((set) => set.records)));
 }
