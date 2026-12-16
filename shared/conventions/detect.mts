@@ -158,8 +158,13 @@ function pluralityOf(
   counts: Counts,
   {
     minVotes = 0,
+    minShare,
     strictMajority,
-  }: { readonly minVotes?: number; readonly strictMajority?: unknown },
+  }: {
+    readonly minVotes?: number;
+    readonly minShare?: number;
+    readonly strictMajority?: unknown;
+  },
 ): string | undefined {
   const ranked = Object.entries(counts).sort(([, left], [, right]) => right - left);
   const [first, second] = ranked;
@@ -169,7 +174,8 @@ function pluralityOf(
     first[1] === 0 ||
     (second !== undefined && second[1] === first[1]) ||
     votes < minVotes ||
-    (strictMajority === true && first[1] * 2 <= votes)
+    (strictMajority === true && first[1] * 2 <= votes) ||
+    (minShare !== undefined && first[1] < minShare * votes)
   ) {
     return undefined;
   }

@@ -25,6 +25,15 @@ const JAVA_INDENTATION = {
   files: [JAVA_FILE_GLOB],
 };
 
+/** Voting files a measured Java formatter needs: below 10, a few hand-written files reach the share by chance. */
+export const JAVA_FORMATTER_MIN_VOTES = 10;
+/**
+ * Share of the votes a measured Java formatter needs: formatted code votes 94% or more for its formatter,
+ * hand-written code 56% at most. The middle of that gap leaves room for vendored or generated tab-indented
+ * files, which vote `none` inside a formatted project.
+ */
+export const JAVA_FORMATTER_MIN_SHARE = 0.75;
+
 const JAVA_FORMATTERS = {
   id: JAVA_FORMATTER,
   label: 'Java formatter',
@@ -36,8 +45,8 @@ const JAVA_FORMATTERS = {
     none: 'no Java formatter runs',
   },
   fallback: 'google',
-  minVotes: 3,
-  strictMajority: true,
+  minVotes: JAVA_FORMATTER_MIN_VOTES,
+  minShare: JAVA_FORMATTER_MIN_SHARE,
   files: [JAVA_FILE_GLOB],
 };
 
@@ -70,6 +79,7 @@ const JAVA_LINE_WIDTH = {
   options: ['100', '120', '140'],
   optionLabels: { 100: '100 columns', 120: '120 columns', 140: '140 columns' },
   fallback: '100',
+  minVotes: JAVA_FORMATTER_MIN_VOTES,
   ...COLUMNS,
   files: [JAVA_FILE_GLOB],
 };

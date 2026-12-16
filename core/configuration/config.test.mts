@@ -274,6 +274,9 @@ describe('config file', () => {
         'nitpicker.config.json: "thresholds.lineLength" is not supported with "preset": "java": Java line length follows the formatter (google-java-format wraps at 100, palantir-java-format and Spring Java Format at 120); with the "conventions" key "java.formatter" set to "none", "java.lineLength" (any number of columns) sets it, as does max on LineLength in config/checkstyle/checkstyle.xml once "tools": { "checkstyle": { "precedence": ["project"] } } opts in, and an exception for "line-length-limit" lifts the rule for some paths',
       ),
     );
+    expect(() => validateConfig({ preset: 'kotlin', thresholds: { lineLength: 130 } })).toThrow(
+      'the Java files follow "java.lineLength" (100 with google-java-format, 120 with palantir-java-format or Spring Java Format, and with no formatter the measured width or 120, or max on LineLength',
+    );
   });
 
   it.each([

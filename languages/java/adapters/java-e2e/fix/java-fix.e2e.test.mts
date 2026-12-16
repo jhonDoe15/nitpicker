@@ -43,6 +43,8 @@ const MAVEN_BUILD = `<project xmlns="http://maven.apache.org/POM/4.0.0">
 `;
 const PLAIN_GRADLE_BUILD = "plugins { id 'java' }\nrepositories { mavenCentral() }\n";
 const FORMAT_TOOLS = new Set(['google-java-format', 'palantir-java-format']);
+const NO_FORMATTER_NOTE =
+  'No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten: pin "conventions.java.formatter" to "google" or "palantir" in nitpicker.config.json to format them';
 const FORMATTED = 'package demo;\n\npublic class Changed {\n  int x = 1;\n}\n';
 
 function messy(name: string, body = 'a+b'): string {
@@ -146,12 +148,36 @@ describe.skipIf(!enabled)('nitpicker --fix for Java', () => {
 
     expect(outcomeOf(result), result.stdout + result.stderr).toEqual(REWRITTEN);
   });
-  it('formats with google-java-format when nothing names a formatter, so the gate finds no format finding', () => {
+  it('leaves the Java files alone when nothing names a formatter, and says how to pin one', () => {
     const result = fix({
       committed: {
         'build.gradle': PLAIN_GRADLE_BUILD,
         'settings.gradle': "rootProject.name = 'demo'\n",
         'nitpicker.config.json': '{ "preset": "java" }\n',
+        [`${SOURCES}/Changed.java`]: FORMATTED,
+      },
+      changed: { [`${SOURCES}/Changed.java`]: messy('Changed') },
+    });
+
+    expect(
+      { report: fixReport(result.stdout), changed: result.read(`${SOURCES}/Changed.java`) },
+      result.stdout + result.stderr,
+    ).toEqual({
+      report: `Fixed files:
+(none)
+Fix notes:
+  ${NO_FORMATTER_NOTE}
+`,
+      changed: messy('Changed'),
+    });
+  });
+  it('formats with a pinned google-java-format, so the gate finds no format finding', () => {
+    const result = fix({
+      committed: {
+        'build.gradle': PLAIN_GRADLE_BUILD,
+        'settings.gradle': "rootProject.name = 'demo'\n",
+        'nitpicker.config.json':
+          '{ "preset": "java", "conventions": { "java.formatter": "google" } }\n',
         [`${SOURCES}/Changed.java`]: FORMATTED,
         [`${SOURCES}/Legacy.java`]: twoSpaced(legacy(messyAdd('a+b'))),
       },
@@ -208,7 +234,7 @@ Fix notes:
       report: `Fixed files:
 (none)
 Fix notes:
-  No Java formatter runs for this project (conventions "java.formatter" is "none"), so Java files were not rewritten
+  ${NO_FORMATTER_NOTE}
 `,
       files: {
         changed: messy('Changed'),
@@ -251,7 +277,8 @@ describe.skipIf(!enabled)('nitpicker --fix behind a company mirror', () => {
           '',
         ].join('\n'),
         'build.gradle.kts': 'plugins { java }\n',
-        'nitpicker.config.json': '{ "preset": "java" }\n',
+        'nitpicker.config.json':
+          '{ "preset": "java", "conventions": { "java.formatter": "google" } }\n',
         [`${SOURCES}/Changed.java`]: FORMATTED,
       },
       changed: { [`${SOURCES}/Changed.java`]: messy('Changed') },

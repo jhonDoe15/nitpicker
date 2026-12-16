@@ -32,13 +32,15 @@ afterEach(() => {
   }
 });
 
-function gradleProperties(width: number): string[] {
+const GOOGLE = { 'java.formatter': 'google' };
+
+function gradleProperties(width: number, conventions: Record<string, string> = GOOGLE): string[] {
+  const config = { preset: 'kotlin', conventions };
   const { root } = createGitRepository({
-    'nitpicker.config.json': '{ "preset": "kotlin" }\n',
+    'nitpicker.config.json': `${JSON.stringify(config)}\n`,
     'src/main/java/demo/A.java': indented(width),
     'src/main/kotlin/demo/B.kt': 'package demo\n\nclass B\n',
   });
-  const config = { preset: 'kotlin' };
   const headPolicy = comparisonPolicy(
     {
       config,
@@ -71,5 +73,11 @@ describe('the Java style of a kotlin-preset project', () => {
 
     expect(style(4)).toEqual(['-Pnitpicker.java.style=aosp']);
     expect(style(2)).toEqual([]);
+  });
+
+  it('hands no formatter to Gradle when the one Java file gives no clear vote', () => {
+    expect(
+      gradleProperties(4, {}).filter((argument) => argument.startsWith('-Pnitpicker.java.style')),
+    ).toEqual(['-Pnitpicker.java.style=none']);
   });
 });

@@ -5,7 +5,7 @@
 use crate::java::bytecode::code::opcodes::{ACONST_NULL, ICONST_0, ICONST_5, ICONST_M1, IFEQ, IFNE, IFNONNULL, IFNULL};
 use crate::java::bytecode::descriptor;
 use crate::java::effects::flow::method::{MethodFlow, Sources};
-use crate::java::effects::flow::origins::Origins;
+use crate::java::effects::flow::origins::{Identity, Origins};
 
 /// A literal argument: `null`, or an `int` constant (`false` and `true` are 0 and 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -21,8 +21,8 @@ pub type Fixed = Vec<(u32, Literal)>;
 fn literal(flow: &MethodFlow, value: Option<Sources<'_>>, fixed: &[(u32, Literal)]) -> Option<Literal> {
     let identity = Origins::new(flow).identity(Some(value?));
     if identity.terminals.is_empty() {
-        let [slot] = identity.parameters.items() else { return None };
-        return fixed.iter().find(|(fixed, _)| fixed == slot).map(|(_, literal)| *literal);
+        let slot = parameter(flow, &identity)?;
+        return fixed.iter().find(|(fixed, _)| *fixed == slot).map(|(_, literal)| *literal);
     }
     if !identity.slots.is_empty() {
         return None;
@@ -37,6 +37,16 @@ fn literal(flow: &MethodFlow, value: Option<Sources<'_>>, fixed: &[(u32, Literal
     let mut found = identity.terminals.items().iter().map(constant);
     let first = found.next().flatten()?;
     found.all(|other| other == Some(first)).then_some(first)
+}
+
+/// The one parameter a value with no other origin is, when no parameter it passed through was set in the method: a
+/// parameter set on one path only shows as the value set there, and the caller's own value on the other path would be
+/// lost (`if (swap) hint = other;` is not `other`).
+fn parameter(flow: &MethodFlow, identity: &Identity) -> Option<u32> {
+    let [slot] = identity.parameters.items() else { return None };
+    let parameters = flow.parameter_slot(descriptor::argument_count(&flow.def().desc));
+    let set = |at: &u32| *at < parameters && at != slot;
+    (!identity.slots.items().iter().any(set)).then_some(*slot)
 }
 
 /// The literals the call at `index` passes, by the callee's parameter position.
@@ -54,11 +64,11 @@ pub fn decide(flow: &MethodFlow, index: usize, fixed: &[(u32, Literal)]) -> Opti
     }
     let operands = flow.operands(index);
     let identity = Origins::new(flow).identity(operands.first().copied());
-    let [slot] = identity.parameters.items() else { return None };
     if !identity.terminals.is_empty() {
         return None;
     }
-    let (_, tested) = fixed.iter().find(|(fixed, _)| fixed == slot)?;
+    let slot = parameter(flow, &identity)?;
+    let (_, tested) = fixed.iter().find(|(fixed, _)| *fixed == slot)?;
     match (opcode, tested) {
         (IFNULL, Literal::Null) => Some(true),
         (IFNONNULL, Literal::Null) => Some(false),
