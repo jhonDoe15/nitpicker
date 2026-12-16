@@ -235,7 +235,9 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     const written = path.join(userHome, 'stub');
 
     const facts = entry.headFacts?.(projectRoot, { preset: 'java' }, {});
-    const blocked = spawnSync('sh', ['-c', WAIT_FOR_FILE, 'wait', written]);
+    const blocked = spawnSync('sh', ['-c', WAIT_FOR_FILE, 'wait', written], {
+      timeout: 10_000,
+    });
 
     expect(facts).toEqual({});
     expect(blocked.status).toBe(0);
