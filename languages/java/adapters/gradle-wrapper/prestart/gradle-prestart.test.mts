@@ -16,8 +16,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type StubPlan,
+  endStubs,
   startGradleDaemon,
-  stopUnusedDaemons,
   stubFolder,
   stubPlan,
 } from './gradle-prestart.mts';
@@ -38,8 +38,6 @@ const STUB_FOLDER = /^nitpicker-gradle-prestart-\w+$/u;
 // Polls for the file in $1 for up to four seconds while the caller stays blocked in spawnSync.
 const WAIT_FOR_FILE =
   'i=0; while [ ! -e "$1" ] && [ "$i" -lt 40 ]; do sleep 0.1; i=$((i + 1)); done; [ -e "$1" ]';
-const BUILD_LINE =
-  '[INFO] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received command:';
 
 function folder(files: Files = {}): string {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'nitpicker-prestart-test-')));
@@ -104,30 +102,12 @@ function recordingLaunch(plans: StubPlan[]) {
   };
 }
 
-function daemonLog(userHome: string, pid: number, directories: readonly string[]): void {
-  const versionFolder = path.join(userHome, 'daemon', '8.10.2');
-  mkdirSync(versionFolder, { recursive: true });
-  const lines = directories.map(
-    (directory, index) => `${BUILD_LINE} Build{id=b${String(index)}, currentDir=${directory}}.`,
-  );
-  writeFileSync(path.join(versionFolder, `daemon-${String(pid)}.out.log`), `${lines.join('\n')}\n`);
-}
-
-function startedStubs(userHome: string): StubPlan[] {
-  const plans: StubPlan[] = [];
-  startGradleDaemon(gradleProject(), {
-    environment: environmentFor(userHome),
-    launch: recordingLaunch(plans),
-  });
-  return plans;
-}
-
 function stubCwd(plans: readonly StubPlan[]): string {
   return plans[0]?.options.cwd ?? '';
 }
 
 afterEach(() => {
-  stopUnusedDaemons(() => undefined);
+  endStubs();
   vi.unstubAllEnvs();
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
@@ -149,6 +129,7 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(plan.options.env).toEqual(fieldOf(fieldOf(real, 'options'), 'env'));
     expect(plan.args).toEqual([
       '-Dorg.gradle.unsafe.isolated-projects=false',
+      '-Dorg.gradle.daemon.idletimeout=180000',
       '--console=plain',
       '--quiet',
       'help',
@@ -225,61 +206,22 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(existsSync(stubCwd(plans))).toBe(false);
   });
 
-  it('stops the daemon the stub started when no build used it', () => {
-    const userHome = folder();
-    const plans = startedStubs(userHome);
-    daemonLog(userHome, 4242, [stubCwd(plans)]);
-    const stopped: number[] = [];
-
-    stopUnusedDaemons((pid) => stopped.push(pid));
-
-    expect(stopped).toEqual([4242]);
-    expect(existsSync(stubCwd(plans))).toBe(false);
-  });
-
-  it('keeps the daemon the real build ran in', () => {
-    const userHome = folder();
-    const plans = startedStubs(userHome);
-    daemonLog(userHome, 4242, [stubCwd(plans), '/work/shop']);
-    const stopped: number[] = [];
-
-    stopUnusedDaemons((pid) => stopped.push(pid));
-
-    expect(stopped).toEqual([]);
-  });
-
-  it('never stops a daemon that was running before the stub reached it', () => {
-    const userHome = folder();
-    const plans = startedStubs(userHome);
-    daemonLog(userHome, 4242, ['/work/billing', stubCwd(plans)]);
-    daemonLog(userHome, 4343, ['/work/billing']);
-    const stopped: number[] = [];
-
-    stopUnusedDaemons((pid) => stopped.push(pid));
-
-    expect(stopped).toEqual([]);
-  });
-
-  it('stops nothing when no daemon log names the stub', () => {
-    startedStubs(folder());
-    const stopped: number[] = [];
-
-    stopUnusedDaemons((pid) => stopped.push(pid));
-
-    expect(stopped).toEqual([]);
-  });
-
-  it('ends a stub that is still running at exit', async () => {
+  it('ends a stub that is still running at exit and removes its build', async () => {
     const sleeper = spawn('sleep', ['30'], { stdio: 'ignore' });
     const exited = once(sleeper, 'exit');
+    const plans: StubPlan[] = [];
     startGradleDaemon(gradleProject(), {
       environment: environmentFor(folder()),
-      launch: () => sleeper,
+      launch: (plan) => {
+        plans.push(plan);
+        return sleeper;
+      },
     });
 
-    stopUnusedDaemons(() => undefined);
+    endStubs();
 
     expect(await exited).toEqual([null, 'SIGTERM']);
+    expect(existsSync(stubCwd(plans))).toBe(false);
   });
 
   it('runs the stub from the Java head facts while the run is blocked in synchronous work', () => {
@@ -294,16 +236,10 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
 
     const facts = entry.headFacts?.(projectRoot, { preset: 'java' }, {});
     const blocked = spawnSync('sh', ['-c', WAIT_FOR_FILE, 'wait', written]);
-    const stub = readFileSync(written, 'utf8').trim();
-    daemonLog(userHome, 4545, [stub]);
-    const stopped: number[] = [];
-
-    stopUnusedDaemons((pid) => stopped.push(pid));
 
     expect(facts).toEqual({});
     expect(blocked.status).toBe(0);
-    expect(path.basename(stub)).toMatch(STUB_FOLDER);
-    expect(stopped).toEqual([4545]);
+    expect(path.basename(readFileSync(written, 'utf8').trim())).toMatch(STUB_FOLDER);
   });
 });
 
