@@ -1,25 +1,29 @@
 import { availableParallelism } from 'node:os';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
-import {
-  startEngine,
-  type EngineEnvironment,
-  type EngineHooks,
-  type EngineLaunch,
-  type EngineLog,
+import { machineMemory } from '../../../../shared/processes/machine-capacity.mts';
+import type {
+  EngineEnvironment,
+  EngineHooks,
+  EngineLaunch,
+  EngineLog,
 } from '../../../../shared/engine/engine-run.mts';
+import { toolSlots } from '../../maven/parallel/slots/tool-slots.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import type { EngineDiagnostic } from './engine-diagnostics.mts';
 import { wholeRecordOfFile, type PlanRecord } from './skip/plan-record.mts';
 
 /**
- * `launch` starts one engine call and returns its wait; `cpus` sizes the pool. Both default to the
- * machine: a detached engine per source set, at most half the cores at once. A `run` hook runs each
- * call to its end before the next starts.
+ * `cpus` and `memory` (bytes) size the pool and default to the machine's (see `poolWidth`). A
+ * `launch` hook starts one engine call and returns its wait; a `run` hook runs each call to its end
+ * before the next starts.
  */
 export type ErrorProneHooks = EngineHooks & {
-  readonly launch?: EngineLaunch;
   readonly cpus?: number;
+  readonly memory?: number;
 };
+
+const MIB = 1024 ** 2;
+const ENGINE_CALL_PEAK_BYTES = 384 * MIB;
+const TOOL_SLOTS_MEMORY_SHARE = 0.75;
 
 /** What one source set's engine step reads and writes: its own plan records and log lines. */
 export type SetSetting = {
@@ -90,23 +94,23 @@ function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number
   return results;
 }
 
-/** The engine launch the hooks ask for: a test's `launch`, a blocking `run`, or a detached engine. */
-export function launchOf({ run, launch }: ErrorProneHooks): EngineLaunch {
-  if (launch !== undefined) {
-    return launch;
-  }
-  if (run !== undefined) {
-    return (argumentList, options) => {
-      const result = run(argumentList, options);
-      return () => result;
-    };
-  }
-  return (argumentList, options) =>
-    startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
+/**
+ * How many engine calls of one project run at once: at most half the cores, and what fits in the
+ * memory of one tool slot. The step runs in one of the toolSlots() workers a build runs at once, so
+ * parallel projects share memory through the slots. A call peaks at 384 MiB: the engine measured
+ * 230-280 MB on Error Prone calls, plus its node helper (about 40 MB), rounded up.
+ */
+export function poolWidth(
+  sets: number,
+  { cpus, memory }: { cpus: number; memory: number },
+): number {
+  const slotMemory = (memory * TOOL_SLOTS_MEMORY_SHARE) / toolSlots(cpus, memory);
+  const byMemory = Math.floor(slotMemory / ENGINE_CALL_PEAK_BYTES);
+  return Math.max(1, Math.min(sets, Math.floor(cpus / 2), byMemory));
 }
 
 /**
- * Runs the engine step of every arguments file at once, at most min(sets, cores / 2): the calls
+ * Runs the engine step of every arguments file at once, as many as `poolWidth` allows: the calls
  * share no file, and many sets at a few hundred MB each must not run the machine out of memory.
  * Outcomes and log lines come back in arguments-file order whatever order the calls finish in.
  * A set that fails while starting or waiting is recorded whole for Error Prone; others still report.
@@ -117,10 +121,16 @@ export function runSets(
   {
     start,
     cpus = availableParallelism(),
+    memory = machineMemory(),
     log,
-  }: { start: SetStart; cpus?: number | undefined; log?: EngineLog | undefined },
+  }: {
+    start: SetStart;
+    cpus?: number | undefined;
+    memory?: number | undefined;
+    log?: EngineLog | undefined;
+  },
 ): readonly SetOutcome[] {
-  const width = Math.max(1, Math.min(files.length, Math.floor(cpus / 2)));
+  const width = poolWidth(files.length, { cpus, memory });
   const outcomes = waitedInStartOrder(
     files.map((file) => () => startSet(file, shared, start)),
     width,
