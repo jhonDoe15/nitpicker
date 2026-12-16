@@ -68,6 +68,10 @@ type Outcome = { files: Record<string, string | undefined>; findings: string[] }
 
 const ALL_CASES: readonly OwnCheckCase[] = [...SAFE_CASES, ...REVIEW_CASES];
 const SAFE_FILES = new Set(SAFE_CASES.map(({ file }) => file));
+const EXPECTED_WIDTH_CONVENTIONS = {
+  'java.formatter': 'none',
+  'java.lineLength': '100',
+};
 
 export const PERFORMANCE_CASES: readonly OwnCheckCase[] = [
   ...PERFORMANCE_SAFE_CASES,
@@ -90,7 +94,7 @@ export function ownCheckRepository({
       ...Object.fromEntries(
         cases.flatMap(({ file, base }) => (base === undefined ? [] : [[file, base]])),
       ),
-      'nitpicker.config.json': `${JSON.stringify({ ...config, conventions: { 'java.formatter': 'none' } })}\n`,
+      'nitpicker.config.json': `${JSON.stringify({ ...config, conventions: EXPECTED_WIDTH_CONVENTIONS })}\n`,
     },
     changed: Object.fromEntries(cases.map(({ file, before }) => [file, before])),
   };
