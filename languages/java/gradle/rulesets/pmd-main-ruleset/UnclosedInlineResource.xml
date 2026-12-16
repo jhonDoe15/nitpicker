@@ -10,6 +10,8 @@
       <property name="xpath">
         <value><![CDATA[
 let $closeable := 'java.lang.AutoCloseable',
+    (: a let copy of the property: PMD's Saxon fails on every file when an inline function reads a rule property. :)
+    $borrowed := $borrowedFactories,
     $skipped := ('java.io.ByteArrayInputStream', 'java.io.ByteArrayOutputStream', 'java.io.StringReader',
                 'java.io.StringWriter', 'java.io.CharArrayReader', 'java.io.CharArrayWriter',
                 'java.util.stream.BaseStream', 'com.fasterxml.jackson.core.JsonParser',
@@ -43,7 +45,7 @@ let $closeable := 'java.lang.AutoCloseable',
            else (matches($n/@MethodName, $opening)
                  and not(some $t in $owners satisfies exists($n/*[1][pmd-java:typeIs($t)]))
                  and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])
-                 and not($calls($n, $borrowedFactories))))
+                 and not($calls($n, $borrowed))))
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
