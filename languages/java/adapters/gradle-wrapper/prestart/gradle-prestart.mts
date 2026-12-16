@@ -1,4 +1,4 @@
-import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
@@ -83,9 +83,12 @@ export function stubFolder(projectRoot: string): string {
 }
 
 function spawnWithoutStdin({ command, args, options }: StubPlan): ChildProcess {
-  const { cwd, env, shell } = options;
-  const launchOptions: SpawnOptions = { cwd, env, shell: shell === true };
-  return spawn(command, args, { ...launchOptions, stdio: 'ignore', windowsHide: true });
+  return spawn(command, args, {
+    cwd: options.cwd,
+    env: options.env,
+    stdio: 'ignore',
+    windowsHide: true,
+  });
 }
 
 function needsStub(projectRoot: string, { buildTool, environment }: PrestartRequest): boolean {
