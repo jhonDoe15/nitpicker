@@ -73,7 +73,7 @@ tasks.register('nitpickerLint') {
                 it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
             }
     }
-    doLast {
+    doLast { task ->
         def compile = tasks.named('compileJava').get()
         def testSets = project.ext.nitpickerTestSourceSets().findAll { !it.allJava.files.isEmpty() }
         def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
@@ -110,8 +110,12 @@ tasks.register('nitpickerLint') {
                 ],
             ]),
         ])
-        runNode(guardsRunner, [reportDir.get().asFile.absolutePath] + (lintBaseline ? [lintBaseline.toString()] : []),
-            'nitpicker could not run the javac lint', gradle.ext.nitpickerToolHost.environment(project))
+        // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
+        def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? [lintBaseline.toString()] : [])
+        def environment = gradle.ext.nitpickerToolHost.environment(project)
+        gradle.ext.nitpickerToolHost.inWorker(task) {
+            runNode(guardsRunner, arguments, 'nitpicker could not run the javac lint', environment)
+        }
     }
 }
 
