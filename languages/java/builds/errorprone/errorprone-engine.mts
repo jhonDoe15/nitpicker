@@ -1,15 +1,13 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
-import type { EngineEnvironment as Environment } from '../../../../shared/engine/engine-run.mts';
+import {
+  engineLaunch,
+  type EngineEnvironment as Environment,
+} from '../../../../shared/engine/engine-run.mts';
 import { engineArguments, writeInputs } from './engine-inputs.mts';
 import { fieldOf, parseJson, textsOf } from '../../../../shared/values/readers.mts';
-import {
-  launchOf,
-  runSets,
-  type ErrorProneHooks,
-  type SetSetting as Setting,
-} from './engine-sets.mts';
+import { runSets, type ErrorProneHooks, type SetSetting as Setting } from './engine-sets.mts';
 import {
   argumentSetOf,
   generatedRoots,
@@ -275,7 +273,12 @@ export function errorProneOnEngine(
     writeFileSync(planFile, JSON.stringify(unrun));
     return;
   }
-  const shared = { binary, javaHome: plan.javaHome, environment, launch: launchOf(hooks) };
+  const shared = {
+    binary,
+    javaHome: plan.javaHome,
+    environment,
+    launch: engineLaunch(hooks, true),
+  };
   const { cpus, log } = hooks;
   const sets = runSets(plan.argumentFiles, shared, { start: startDiagnostics, cpus, log });
   writeFileSync(reportFile, JSON.stringify(sets.flatMap((set) => set.diagnostics)));

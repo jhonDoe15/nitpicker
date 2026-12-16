@@ -17,7 +17,15 @@ import {
   traceLines,
   typedFiles,
 } from './engine-rows.mts';
-import { runEngine, runEngineSync, startEngine, stopEngineTree } from './engine-run.mts';
+import {
+  engineLaunch,
+  runEngine,
+  runEngineSync,
+  startEngine,
+  stopEngineTree,
+  type EngineLaunch,
+  type EngineStart,
+} from './engine-run.mts';
 
 const ENGINE_WAIT_MS = 60_000;
 const HUNG_ENGINE_MS = 1500;
@@ -164,6 +172,25 @@ describe('running the engine', () => {
     expect(stopEngineTree(undefined)).toBe(false);
     expect(stopEngineTree(ended, 'linux')).toBe(false);
     expect(stopEngineTree(ended, 'win32')).toBe(false);
+  });
+
+  it('starts the engine the hooks ask for: a given launch, a blocking run, or the engine itself', () => {
+    const options = { binary: node, environment: { ...process.env } };
+    const ran: string[] = [];
+    const run: EngineStart = (argumentList) => {
+      ran.push(argumentList.join(' '));
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const launch: EngineLaunch = () => () => ({ status: 7, stdout: '', stderr: '' });
+    const script = 'process.stderr.write("why"); process.exit(3)';
+    const failed = { status: 3, stdout: '', stderr: 'why' };
+
+    expect(engineLaunch({ launch, run }, true)).toBe(launch);
+    const blocking = engineLaunch({ run }, true)(['set'], options);
+    expect(ran).toStrictEqual(['set']);
+    expect(blocking().status).toBe(0);
+    expect(engineLaunch({}, true)(['-e', script], options)()).toEqual(failed);
+    expect(engineLaunch({}, false)(['-e', script], options)()).toEqual(failed);
   });
 
   it('reports no engine when there is no binary to run', async () => {
