@@ -95,13 +95,10 @@ function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number
 }
 
 /**
- * How many engine calls of one project run at once: at most half the cores, and no more than fit in
- * the memory of one tool slot. The engine step runs inside one of the toolSlots() workers a build
- * runs at once (Gradle's --max-workers, Maven's concurrent tools), so projects that run in parallel
- * share the machine through those slots instead of each taking memory for half the cores. A slot's
- * share is the 75% of memory toolSlots gives tool processes, split across the slots. A call peaks at
- * 384 MiB: the engine measured 230-280 MB on Error Prone calls of real services, plus its node
- * helper (about 40 MB), rounded up for larger class paths.
+ * How many engine calls of one project run at once: at most half the cores, and what fits in the
+ * memory of one tool slot. The step runs in one of the toolSlots() workers a build runs at once, so
+ * parallel projects share memory through the slots. A call peaks at 384 MiB: the engine measured
+ * 230-280 MB on Error Prone calls, plus its node helper (about 40 MB), rounded up.
  */
 export function poolWidth(
   sets: number,
