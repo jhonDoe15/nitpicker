@@ -14,12 +14,11 @@ fn counted(rows: impl IntoIterator<Item = Row>) -> BTreeMap<Row, usize> {
     counts
 }
 
-#[test]
-fn same_as_checkstyle() {
+fn findings(fixture: &str) -> BTreeMap<Row, usize> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let source = root.join("fixtures").join("checkstyle");
+    let source = root.join("fixtures").join(fixture);
     let out = std::env::temp_dir().join(format!(
-        "nitpicker-engine-checkstyle-{}.json",
+        "nitpicker-engine-{fixture}-{}.json",
         std::process::id()
     ));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
@@ -32,7 +31,7 @@ fn same_as_checkstyle() {
     let report: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
     let _ = std::fs::remove_file(&out);
-    let found = counted(
+    counted(
         report["findings"]
             .as_array()
             .expect("findings")
@@ -50,7 +49,13 @@ fn same_as_checkstyle() {
                     finding["message"].as_str().expect("message").to_string(),
                 )
             }),
-    );
+    )
+}
+
+#[test]
+fn same_as_checkstyle() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let found = findings("checkstyle");
     let expected: Vec<Row> = serde_json::from_str(
         &std::fs::read_to_string(root.join("expected").join("checkstyle.json")).expect("expected"),
     )
@@ -68,4 +73,17 @@ fn same_as_checkstyle() {
         missed.is_empty() && extra.is_empty(),
         "missed {missed:#?}\nextra {extra:#?}"
     );
+}
+
+#[test]
+fn naming_exceptions() {
+    let rows = findings("naming-words");
+    let lines = |check: &str| {
+        rows.keys()
+            .filter(|(_, rule, ..)| rule.ends_with(check))
+            .map(|(_, _, line, ..)| *line)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines("GoogleNonConstantFieldNameCheck"), [2, 3]);
+    assert_eq!(lines("AbbreviationAsWordInNameCheck"), [4]);
 }
