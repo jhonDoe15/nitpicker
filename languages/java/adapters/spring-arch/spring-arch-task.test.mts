@@ -222,6 +222,7 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       degraded: { oversizedMethods: 0, timeBudgetExceeded: false },
       unresolved: { supertypes: 0, total: 0 },
       unavailable: undefined,
+      failed: false,
       violations: [],
       covered: [],
     });
