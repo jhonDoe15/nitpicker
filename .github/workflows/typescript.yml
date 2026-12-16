@@ -295,9 +295,13 @@ jobs:
           --coverage --coverage.provider=v8 --coverage.reporter=json --coverage.reportsDirectory=reports/test-results
           --reporter=json --outputFile=reports/test-results/test-report.json
       # A push run of this workflow on the base commit recorded the base test results: reading them
-      # lets the gate compare coverage with the base instead of judging the base as not run.
+      # lets the gate compare coverage with the base instead of judging the base as not run. A push
+      # run records the whole suite, so this is done only when the head ran the whole suite too
+      # (`files` is empty): next to the few tests a pull request can affect, every file those tests
+      # do not reach would read as coverage the change lost.
       - name: Find the test results recorded on the base commit
         id: base-run
+        if: needs.changes.outputs.files == ''
         env:
           GH_TOKEN: ${{ github.token }}
           SELF_GATE_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == 'integration' && github.event.before) || 'origin/main' }}
