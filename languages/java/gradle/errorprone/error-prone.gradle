@@ -144,17 +144,18 @@ def lookupLines = { Collection<File> classpath, Collection<File> own, String mod
     (modules ? ['--module-path', paths(modules)] : []) + ['-classpath', paths(plain)]
 }
 
-def writeArguments = { String name, JavaCompile compile, boolean test, String mode ->
+// The lines of one source set's arguments file, read from the build model on the task's thread; the
+// worker writes them to <name>.args.
+def argumentLines = { String name, JavaCompile compile, boolean test, String mode ->
     def sources = compile.source.files.findAll { mode != 'plain' || it.name != 'module-info.java' }.sort()
     def processors = (compile.options.annotationProcessorPath?.files ?: []).findAll {
         !(it.name.startsWith('error_prone_') || it.name.startsWith('nullaway-'))
     }
     def classes = workDir.get().dir("classes/${name}").asFile
     def generated = workDir.get().dir("generated/${name}").asFile
-    [classes, generated]*.mkdirs()
     def own = sourceSets.main.output.classesDirs.files + (test ? sourceSets.getByName(name).output.classesDirs.files : [])
     def declared = projectModulePath(compile)
-    def lines = ['-d', classes.absolutePath, '-s', generated.absolutePath] +
+    ['-d', classes.absolutePath, '-s', generated.absolutePath] +
         lookupLines((compile.classpath.files + declared).unique(), own, mode, declared) +
         ['-processorpath', paths(processors),
          '-XDcompilePolicy=simple', '-XDaddTypeAnnotationsToSymbol=true', '--should-stop=ifError=FLOW',
@@ -163,9 +164,17 @@ def writeArguments = { String name, JavaCompile compile, boolean test, String mo
         generatedLines(sourceSets.getByName(name).allJava.srcDirs) +
         processorOutputLines(compile) +
         (test ? ['--test-only'] : []) + ['--sources'] + sources*.absolutePath
-    def file = workDir.get().file("${name}.args").asFile
-    file.setText(lines.collect { it + '\n' }.join(''), 'UTF-8')
-    sources.isEmpty() ? null : file
+}
+
+// Writes, on the worker, the arguments file of each source set with the directories it names, and
+// returns the files of the source sets that have sources.
+def writeArguments = { File directory, Map<String, List<String>> linesByName ->
+    linesByName.collect { name, lines ->
+        [new File(directory, "classes/${name}"), new File(directory, "generated/${name}")]*.mkdirs()
+        def file = new File(directory, "${name}.args")
+        file.setText(lines.collect { it + '\n' }.join(''), 'UTF-8')
+        lines.last() == '--sources' ? null : file
+    }.findAll { it != null }
 }
 
 tasks.register('nitpickerErrorProne') {
@@ -191,9 +200,10 @@ tasks.register('nitpickerErrorProne') {
         report.text = '[]\n'
         false
     }
-    doLast {
+    doLast { task ->
         project.delete(workDir)
-        workDir.get().asFile.mkdirs()
+        def workDirectory = workDir.get().asFile
+        workDirectory.mkdirs()
         def report = reportFile.get().asFile
         report.delete()
         def skipped = new File(report.parentFile, 'errorprone-skipped.txt')
@@ -212,56 +222,78 @@ tasks.register('nitpickerErrorProne') {
         def deadline = gradle.startParameter.projectProperties['nitpicker.pit.deadline']
         def runnerFlags = ["-Dnitpicker.errorprone.workers=${Runtime.runtime.availableProcessors()}".toString()] +
             (deadline == null ? [] : ["-Dnitpicker.errorprone.deadline=${deadline}".toString()])
-        def run = { String mode ->
-            def argumentFiles = compiles.collect { name, compile ->
-                writeArguments(name, compile, name != 'main', name == 'main' ? mode : 'plain')
+        // The build model is read here, on the task's thread: the arguments of each compile mode the
+        // runs may need, and Error Prone's own jars. A failure to resolve those jars counts only when a
+        // source set is left for Error Prone itself, as it did when they were resolved at that point.
+        def modes = modular ? ['modules', 'all'] : ['plain']
+        def linesByMode = modes.collectEntries { mode ->
+            [(mode): compiles.collectEntries { name, compile ->
+                [(name): argumentLines(name, compile, name != 'main', name == 'main' ? mode : 'plain')]
+            }]
+        }
+        def tools = null
+        def toolsFailure = null
+        try {
+            tools = "-Dnitpicker.errorprone.toolPath=${paths(errorProneClasspath())}".toString()
+        } catch (Exception unresolved) {
+            toolsFailure = unresolved
+        }
+        def writeRules = project.ext.nitpickerWriteRules
+        def processFailure = project.ext.nitpickerProcessFailure
+        def projectDirectory = projectDir
+        def rootPrefix = rootDir.absolutePath + File.separator
+        // The engine and Error Prone's JVM run on a Gradle worker, so the project's other tool tasks run meanwhile.
+        project.ext.nitpickerToolHost.inWorker(task) {
+            def run = { String mode ->
+                def argumentFiles = writeArguments(workDirectory, linesByMode[mode])
+                // nitpicker's engine runs the checks it has when it is there; their -Xep:<Check>:OFF lines are added
+                // to the arguments files and their findings go to errorprone-engine.json.
+                def enginePlan = new File(workDirectory, 'engine-plan.json')
+                enginePlan.text = groovy.json.JsonOutput.toJson([
+                    reportDir: report.parentFile.absolutePath,
+                    argumentFiles: argumentFiles*.absolutePath,
+                    javaHome: new File(java).parentFile.parentFile.absolutePath,
+                ])
+                writeRules('errorprone-engine', enginePlan)
+                // A source set the engine answered in full keeps no sources; with none left, no JVM starts.
+                def withSources = argumentFiles.findAll { file ->
+                    def lines = file.readLines('UTF-8')
+                    lines.indexOf('--sources') < lines.size() - 1
+                }
+                if (withSources.isEmpty()) {
+                    report.text = '[]\n'
+                    return null
+                }
+                if (toolsFailure != null) {
+                    throw toolsFailure
+                }
+                def command = [java] + jvmFlags + runnerFlags + [tools] +
+                    [runner.absolutePath, report.absolutePath, checks.absolutePath] + withSources*.absolutePath
+                def process = new ProcessBuilder(command)
+                    .directory(projectDirectory).redirectErrorStream(true).start()
+                // The JVM's own "Picked up JAVA_TOOL_OPTIONS" notices are not part of the cause.
+                def log = process.inputStream.getText('UTF-8').readLines()
+                    .findAll { !(it ==~ /^(?:NOTE: )?Picked up .*/) }
+                def exit = process.waitFor()
+                def compiled = exit == 0 && report.exists()
+                if (!compiled) {
+                    report.delete()
+                }
+                def text = log.join('\n').trim()
+                compiled ? null : (exit > 0 && exit < 128 && !text.isEmpty()
+                    ? text : processFailure('the runner', exit, text))
             }
-                .findAll { it != null }
-            // nitpicker's engine runs the checks it has when it is there; their -Xep:<Check>:OFF lines are added
-            // to the arguments files and their findings go to errorprone-engine.json.
-            def enginePlan = workDir.get().file('engine-plan.json').asFile
-            enginePlan.text = groovy.json.JsonOutput.toJson([
-                reportDir: report.parentFile.absolutePath,
-                argumentFiles: argumentFiles*.absolutePath,
-                javaHome: new File(java).parentFile.parentFile.absolutePath,
-            ])
-            project.ext.nitpickerWriteRules('errorprone-engine', enginePlan)
-            // A source set the engine answered in full keeps no sources; with none left, no JVM starts.
-            def withSources = argumentFiles.findAll { file ->
-                def lines = file.readLines('UTF-8')
-                lines.indexOf('--sources') < lines.size() - 1
+            def failure = run(modes[0])
+            if (failure != null && modular) {
+                failure = run('all')
             }
-            if (withSources.isEmpty()) {
+            if (failure != null) {
+                def cause = failure.replace(rootPrefix, '').readLines()
+                    .findAll { it.trim() }.take(3)*.trim().join(' ')
+                skipped.text = "Error Prone could not compile the sources the build compiled itself, so its checks " +
+                    "did not run: ${cause}\n"
                 report.text = '[]\n'
-                return null
             }
-            // Error Prone's own jars are resolved only now, when it runs, and go first on the processor path.
-            def tools = "-Dnitpicker.errorprone.toolPath=${paths(errorProneClasspath())}".toString()
-            def command = [java] + jvmFlags + runnerFlags + [tools] +
-                [runner.absolutePath, report.absolutePath, checks.absolutePath] + withSources*.absolutePath
-            def process = new ProcessBuilder(command)
-                .directory(projectDir).redirectErrorStream(true).start()
-            // The JVM's own "Picked up JAVA_TOOL_OPTIONS" notices are not part of the cause.
-            def log = process.inputStream.getText('UTF-8').readLines().findAll { !(it ==~ /^(?:NOTE: )?Picked up .*/) }
-            def exit = process.waitFor()
-            def compiled = exit == 0 && report.exists()
-            if (!compiled) {
-                report.delete()
-            }
-            def text = log.join('\n').trim()
-            compiled ? null : (exit > 0 && exit < 128 && !text.isEmpty()
-                ? text : project.ext.nitpickerProcessFailure('the runner', exit, text))
-        }
-        def failure = run(modular ? 'modules' : 'plain')
-        if (failure != null && modular) {
-            failure = run('all')
-        }
-        if (failure != null) {
-            def cause = failure.replace(rootDir.absolutePath + File.separator, '').readLines()
-                .findAll { it.trim() }.take(3)*.trim().join(' ')
-            skipped.text = "Error Prone could not compile the sources the build compiled itself, so its checks " +
-                "did not run: ${cause}\n"
-            report.text = '[]\n'
         }
     }
 }
