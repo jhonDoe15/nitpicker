@@ -106,6 +106,18 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
     ]);
   });
 
+  it('gives the failure of work a task ran on a Gradle worker without the worker line', () => {
+    const output = failure(
+      1,
+      "Execution failed for task ':nitpickerSpotbugs'.",
+      '> A failure occurred while executing NitpickerToolWork\n   > GeneratedClasses exited with 1: no classes',
+    );
+
+    expect(failedToolTasks(output)).toEqual([
+      { project: ':', task: 'nitpickerSpotbugs', reason: 'GeneratedClasses exited with 1: no classes' },
+    ]);
+  });
+
   it('does not treat a build as partly checked when anything else failed too', () => {
     expect(
       failedToolTasks(`FAILURE: Build completed with 2 failures.\n\n${FORBIDDEN}\n\n${COMPILE}\n`),
