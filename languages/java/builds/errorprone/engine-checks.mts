@@ -12,6 +12,7 @@ import { NOT_DISABLEABLE, QUIET_AT_SUGGESTION, type CheckLevels } from './option
 import { optionReaders, unsupportedOption } from './options/project-options.mts';
 import { runnerLevels } from './options/runner-levels.mts';
 import { immutableInReach } from './skip/runner-checks.mts';
+import type { EntryHolds } from '../spotbugs/processors/processor-entries.mts';
 import { processorKind } from '../spotbugs/spotbugs-lombok.mts';
 import { processorWholeReason } from '../spotbugs/processors/processor-whole.mts';
 import { processorOutputs } from './processors/processor-sources.mts';
@@ -31,11 +32,14 @@ export function testOnly(head: readonly string[]): boolean {
   return head.includes(TEST_ONLY);
 }
 
-/** The checks Error Prone's runner runs on the source set outside Lombok groups, undefined if it refuses its flags. */
-export function sourceSetLevels(set: ArgumentSet): CheckLevels | undefined {
+/**
+ * The checks Error Prone's runner runs on the source set outside Lombok groups, undefined if it refuses its flags.
+ * `holds` looks into class path entries; see `immutableInReach`.
+ */
+export function sourceSetLevels(set: ArgumentSet, holds?: EntryHolds): CheckLevels | undefined {
   return runnerLevels(set.head, {
     lombokUnsuppressed: false,
-    immutableInReach: immutableInReach(set.head, set.sources),
+    immutableInReach: immutableInReach(set.head, set.sources, holds),
   });
 }
 
