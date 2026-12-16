@@ -82,7 +82,7 @@ export const SPRING_ARCH_MESSAGES: Readonly<Record<string, ArchMessage | undefin
     return `Map ${error} to a status: ${simple}.${method} can throw it${through}, and no @ExceptionHandler, @ResponseStatus or ResponseStatusException maps it, so the client gets a 500. Add an @ExceptionHandler for it (or a base class) in a @RestControllerAdvice, or annotate it with @ResponseStatus. An exception fits a class that only signals a server fault.`;
   },
   'spring-test-placement': ({ simple }) =>
-    `Test ${simple} with new and mocks, or run it as an integration test: name it ${simple.replace(/Tests?$/u, '')}IT (Failsafe runs *IT on Maven) or put it in an integration test source set. Both keep its package, so package-private classes stay visible; a package named integration or it also counts.`,
+    `Run ${simple} as an integration test. Move it to an integration test source set or rename it ${simple.replace(/Tests?$/u, '')}IT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.`,
   'spring-no-dirties-context': ({ simple }) =>
     `Reset state in ${simple} itself, or test the class without a Spring context: @DirtiesContext rebuilds the context and slows the suite.`,
 };
