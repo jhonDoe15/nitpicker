@@ -39,6 +39,8 @@ ruleTester.run('no-comments', withoutFixes(ruleModule(noComments)), {
       '/**\n * Rounds toward zero.\n * @example\n * truncate(1.5);\n * truncate(-1.5);\n * truncate(2);\n * truncate(3);\n * truncate(4);\n * @param value any number\n */\nexport function truncate(value: number) { return value; }',
       '/** Rounds toward zero. */\nexport type Rounding = {\n  /**\n   * Digits kept.\n   * Zero keeps none.\n   * Negative counts left of the point.\n   * Capped at 20.\n   * Fractions are floored.\n   */\n  digits: number;\n};',
       '/**\n * Rounds toward zero.\n * ```ts\n * truncate(1.5);\n * truncate(-1.5);\n * truncate(2);\n * truncate(3);\n * ```\n * Safe to call often.\n * @returns the integer part\n */\nexport const truncate = 1;',
+      `/**\n${Array.from({ length: 12 }, (_, i) => ` * Detail ${String(i + 1)}.`).join('\n')}\n */\nexport class ShelfReportAssembler {}`,
+      `/**\n${Array.from({ length: 12 }, (_, i) => ` * Detail ${String(i + 1)}.`).join('\n')}\n */\nexport interface ShelfReport {}`,
     ].map((code) => ({ code })),
     { code: '/** @jsxImportSource preact */\nexport const a = 1;' },
     { code: '/* eslint no-console: off */\nexport const a = 1;' },
@@ -108,6 +110,10 @@ ruleTester.run('no-comments', withoutFixes(ruleModule(noComments)), {
     {
       code: '/** Rounds toward zero.\n * Never returns negative zero.\n * Accepts only finite numbers.\n * Throws RangeError otherwise.\n * Safe to call often.\n * Constant time.\n * @param value a number */\nexport const truncate = 1;',
       errors: [{ messageId: 'longDocComment', data: { lines: 6, limit: 5 } }],
+    },
+    {
+      code: `/**\n${Array.from({ length: 21 }, (_, i) => ` * Detail ${String(i + 1)}.`).join('\n')}\n */\nexport class Huge {}`,
+      errors: [{ messageId: 'longDocComment', data: { lines: 21, limit: 20 } }],
     },
     ...[
       '/**\n * Rounds toward zero.\n * Never returns negative zero.\n * @scope/numbers rounds the same way.\n * Accepts only finite numbers.\n * Throws RangeError otherwise.\n * Safe to call often.\n * @param value a number\n */\nexport const truncate = 1;',

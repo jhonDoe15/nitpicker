@@ -218,7 +218,9 @@ function typeDeclaration(code: string, at: number): Declared | undefined {
   const match = new RegExp(TYPE.source, 'uy');
   match.lastIndex = at;
   const found = match.exec(code);
-  return found === null || RESERVED.has(found[3] ?? '') ? undefined : { name: found[3] };
+  return found === null || RESERVED.has(found[3] ?? '')
+    ? undefined
+    : { name: found[3], kind: 'type' };
 }
 
 function memberKind(header: Header, scope: Scope): string | undefined {

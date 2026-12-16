@@ -44,6 +44,7 @@ const NAME_WORD = /^(?:\[[^\]]*\]|\S+)/u;
 const HAS_WORD = /\w/u;
 
 const MAX_DESCRIPTION_LINES = 5;
+const MAX_TYPE_DESCRIPTION_LINES = 20;
 
 export type DocCommentProblem =
   { kind: 'restating'; name: string } | { kind: 'long'; lines: number; limit: number };
@@ -186,18 +187,19 @@ export function docCommentProblem({
   name,
   lines,
   detailed = false,
+  kind,
 }: {
   name: string | undefined;
   lines: readonly string[];
   detailed?: true | false;
+  kind?: 'type' | 'member' | undefined;
 }): DocCommentProblem | undefined {
   if (name !== undefined && !detailed && restatesName(lines, name)) {
     return { kind: 'restating', name };
   }
   const counted = proseLines(lines).length;
-  return counted > MAX_DESCRIPTION_LINES
-    ? { kind: 'long', lines: counted, limit: MAX_DESCRIPTION_LINES }
-    : undefined;
+  const limit = kind === 'type' ? MAX_TYPE_DESCRIPTION_LINES : MAX_DESCRIPTION_LINES;
+  return counted > limit ? { kind: 'long', lines: counted, limit } : undefined;
 }
 
 function findingOf(

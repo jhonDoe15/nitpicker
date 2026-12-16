@@ -146,6 +146,19 @@ describe('doc-comment content', () => {
     expect(docCommentProblem(comment)).toEqual(problem);
   });
 
+  it('gives type-level docs a separate, larger length budget while still flagging restating ones', () => {
+    const twentyLines = Array.from({ length: 20 }, (_, i) => `Detail ${String(i + 1)}.`);
+
+    expect(docCommentProblem({ name: 'Order', lines: twentyLines, kind: 'type' })).toBeUndefined();
+    expect(
+      docCommentProblem({ name: 'Order', lines: [...twentyLines, 'Detail 21.'], kind: 'type' }),
+    ).toEqual({ kind: 'long', lines: 21, limit: 20 });
+    expect(docCommentProblem({ name: 'Order', lines: ['Order class.'], kind: 'type' })).toEqual({
+      kind: 'restating',
+      name: 'Order',
+    });
+  });
+
   it.each([
     ['@param id the account', true],
     ['@param {string} id', false],

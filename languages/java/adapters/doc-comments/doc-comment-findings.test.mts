@@ -154,4 +154,29 @@ describe('readDocCommentFindings', () => {
 
     expect(readDocCommentFindings({ projectRoot, manifest: MANIFEST, kotlin: false })).toEqual([]);
   });
+
+  it('gives type-level Javadoc overviews a larger length budget than member docs', () => {
+    const overview = Array.from({ length: 12 }, (_, i) => ` * Step ${String(i + 1)}.`);
+    const tooLong = Array.from({ length: 21 }, (_, i) => ` * Line ${String(i + 1)}.`);
+    const projectRoot = project({
+      'app/src/main/java/shop/ShelfReportAssembler.java': [
+        'package shop;',
+        '/**',
+        ...overview,
+        ' */',
+        'public class ShelfReportAssembler {}',
+      ].join('\n'),
+      'app/src/main/java/shop/Huge.java': [
+        'package shop;',
+        '/**',
+        ...tooLong,
+        ' */',
+        'public interface Huge {}',
+      ].join('\n'),
+    });
+
+    expect(
+      rows(readDocCommentFindings({ projectRoot, manifest: MANIFEST, kotlin: false })),
+    ).toEqual([[DOC_COMMENT_TOOL, RULE, 'app/src/main/java/shop/Huge.java', 'doc-comment:Huge:long', 2]]);
+  });
 });
