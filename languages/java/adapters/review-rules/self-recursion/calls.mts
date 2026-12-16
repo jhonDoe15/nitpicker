@@ -1,4 +1,5 @@
-import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
+import { frameAt } from '../max-value-sums/source/source-file.mts';
+import { callTarget } from './overloads.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
 export type Call = {
@@ -40,18 +41,8 @@ const DEFERRING = new Set([
   'setTimeout',
 ]);
 
-function arityOf(source: SourceFile, open: number): number {
-  const close = source.partner[open] ?? open;
-  return splitTopLevel(source, { from: open + 1, to: close }).length;
-}
-
 function framesByName(source: SourceFile): Map<string, Frame[]> {
   return Map.groupBy(source.frames, ({ name }) => name);
-}
-
-function unambiguous(frames: readonly Frame[], arity: number): Frame | undefined {
-  const matching = frames.filter(({ params }) => params.length === arity);
-  return matching.length === 1 ? matching[0] : undefined;
 }
 
 function isDeferred(source: SourceFile, index: number): boolean {
@@ -191,9 +182,12 @@ export function callsOf(source: SourceFile): Call[] {
     ) {
       return [];
     }
-    const target = unambiguous(frames, arityOf(source, open));
     const caller = frameAt(source, index);
-    return target === undefined || caller === undefined
+    if (caller === undefined) {
+      return [];
+    }
+    const target = callTarget(source, caller, frames, open);
+    return target === undefined
       ? []
       : [
           {
