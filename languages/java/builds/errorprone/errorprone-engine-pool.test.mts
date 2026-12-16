@@ -6,10 +6,16 @@ import { fieldOf, listOf, parseJson } from '../../../../shared/values/readers.mt
 import type { EngineLaunch } from '../../../../shared/engine/engine-run.mts';
 import { ENGINE_REPORT } from './engine-diagnostics.mts';
 import { errorProneOnEngine, type ErrorProneEnginePlan } from './errorprone-engine.mts';
+import { poolWidth } from './engine-sets.mts';
 
 const projectWith = useTempProjects('nitpicker-errorprone-pool-');
 const SETS = ['main', 'test', 'integration'];
 const SLOW_MS = 600;
+const GIB = 1024 ** 3;
+const TWO_AT_ONCE = [
+  ...['start main', 'start test', 'wait main'],
+  ...['start integration', 'wait test', 'wait integration'],
+];
 
 type Sets = {
   readonly root: string;
@@ -129,7 +135,7 @@ describe('errorProneOnEngine with several source sets', () => {
     expect(notes).toStrictEqual(serialNotes);
   });
 
-  it('starts at most half the cores at once, and the next set only after the first one is collected', () => {
+  it('starts at most half the cores, or what memory allows, at once, and the next set only after the first one is collected', () => {
     const sets = setsOf(SETS);
     const events: string[] = [];
     const launch: EngineLaunch = (argumentList) => {
@@ -142,13 +148,29 @@ describe('errorProneOnEngine with several source sets', () => {
       };
     };
 
+    const written = sets.plan.argumentFiles.map((file) => readFileSync(file, 'utf8'));
     errorProneOnEngine(sets.plan, { NITPICKER_ENGINE: process.execPath }, { launch, cpus: 4 });
+    const cpuBound = events.splice(0);
+    for (const [index, file] of sets.plan.argumentFiles.entries()) {
+      writeFileSync(file, written[index] ?? '');
+    }
+    errorProneOnEngine(
+      sets.plan,
+      { NITPICKER_ENGINE: process.execPath },
+      { launch, cpus: 16, memory: 1.2 * GIB },
+    );
 
-    expect(events).toStrictEqual([
-      ...['start main', 'start test', 'wait main'],
-      ...['start integration', 'wait test', 'wait integration'],
-    ]);
+    expect(cpuBound).toStrictEqual(TWO_AT_ONCE);
+    expect(events).toStrictEqual(TWO_AT_ONCE);
     expect(messagesOf(sets.plan)).toStrictEqual(SETS.map((set) => `[SystemOut] ${set}`));
+  });
+
+  it('bounds the calls at once by the memory of one tool slot as well as by half the cores', () => {
+    expect(poolWidth(3, { cpus: 16, memory: 64 * GIB })).toBe(3);
+    expect(poolWidth(8, { cpus: 16, memory: 16 * GIB })).toBe(4);
+    expect(poolWidth(8, { cpus: 4, memory: 64 * GIB })).toBe(2);
+    expect(poolWidth(8, { cpus: 16, memory: GIB })).toBe(2);
+    expect(poolWidth(8, { cpus: 16, memory: GIB / 4 })).toBe(1);
   });
 
   it('falls back to Error Prone for a set whose call fails or whose arguments file is gone, the others still report', () => {
