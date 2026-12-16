@@ -214,7 +214,6 @@ function sharedCapture(cli: ConfiguredCli): (() => string) | undefined {
 
 function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): unknown {
   const { config, currentProjectRoot, headPolicy } = run;
-  const fixToolErrors = fixAllFilesIfRequested(cli, run);
   writeNotes(cli.stderr, snapshotNotes(config, headPolicy, currentProjectRoot));
   const snapshotHeadPolicy: unknown = snapshotPolicy({
     config,
@@ -222,6 +221,7 @@ function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): unknown {
     headPolicy,
     stdout: cli.stdout,
   });
+  const fixToolErrors = fixAllFilesIfRequested(cli, { ...run, headPolicy: snapshotHeadPolicy });
   return runSnapshotCli({
     options: cli.options,
     currentProjectRoot,

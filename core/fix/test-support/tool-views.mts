@@ -31,6 +31,10 @@ export function fakeGoFormat(): ToolSet {
 
 export { fakeJvmTools } from '../../../languages/java/fix/test-support/fake-jvm-tools.mts';
 
+/** A Java config that pins google-java-format, which the fake tools run: the fixture files give no decisive vote. */
+export const GOOGLE_JAVA_CONFIG =
+  '{ "preset": "java", "conventions": { "java.formatter": "google" } }\n';
+
 export function fakePythonTools(options?: {
   readonly lintEdit?: (file: string, input: string) => string;
   readonly lintStatus?: number;

@@ -10,6 +10,7 @@ import {
 } from '../../diff/reporting/test-support/output-expectations.mts';
 import { commit, fixtureGit } from '../../diff/git/test-support/git-repository.mts';
 import {
+  JAVA_CONFIG,
   unusedFieldConsoleEntry,
   unusedFieldFields,
   unusedFieldMessage,
@@ -416,7 +417,7 @@ Full diagnostics: ${tmpdir()}/nitpicker-java-out-${/[A-Za-z0-9]{6}/}/reports/rep
   it('lets an exception entry for the rule and path allow a new finding', () => {
     const root = repository();
     const config = `${JSON.stringify({
-      preset: 'java',
+      ...JAVA_CONFIG,
       exceptions: [
         {
           rule: 'pmd/UnusedPrivateField',

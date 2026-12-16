@@ -74,15 +74,24 @@ function mavenDetails(step: XmlElement, formatter: string, reading: Reading): Fo
   });
 }
 
+const GOOGLE_FORMAT_PLUGINS = new Set([
+  'fmt-maven-plugin',
+  'git-code-format-maven-plugin',
+  'googleformatter-maven-plugin',
+]);
+
+function pluginAosp(plugin: XmlElement): boolean {
+  const configuration = childAt(plugin, 'configuration') ?? plugin;
+  return (
+    styleOf(configuration) === 'aosp' ||
+    descendants(configuration, 'aosp').some((node) => node.text?.trim() === 'true')
+  );
+}
+
 function pluginDeclarations(plugin: XmlElement, reading: Reading): (FormatterEntry | undefined)[] {
-  const artifact = childAt(plugin, 'artifactId')?.text;
-  if (artifact === 'fmt-maven-plugin') {
-    return [
-      {
-        formatter: GOOGLE_STYLE,
-        aosp: styleOf(childAt(plugin, 'configuration') ?? plugin) === 'aosp',
-      },
-    ];
+  const artifact = childAt(plugin, 'artifactId')?.text ?? '';
+  if (GOOGLE_FORMAT_PLUGINS.has(artifact)) {
+    return [{ formatter: GOOGLE_STYLE, aosp: pluginAosp(plugin) }];
   }
   return artifact === 'spotless-maven-plugin'
     ? descendants(plugin, 'java').flatMap((java) =>

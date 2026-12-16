@@ -35,6 +35,8 @@ export type EffectsReport = {
   readonly degraded: { readonly oversizedMethods: number; readonly timeBudgetExceeded: boolean };
   readonly unresolved: { readonly supertypes: number; readonly total: number };
   readonly unavailable: Optional<string>;
+  /** Whether the engine ran and broke, as against being off or unable to start. */
+  readonly failed: boolean;
   readonly violations: readonly EffectsViolation[];
   readonly covered: readonly CoveredFact[];
 };
@@ -77,6 +79,7 @@ export function reportOf(value: unknown): EffectsReport {
       total: numberOr(fieldOf(unresolved, 'total'), 0),
     },
     unavailable: optionalText(fieldOf(value, 'unavailable')),
+    failed: fieldOf(value, 'failed') === true,
     violations: listOf(fieldOf(value, 'violations')).map(violationOf),
     covered: listOf(fieldOf(value, 'covered')).map(coveredOf),
   };

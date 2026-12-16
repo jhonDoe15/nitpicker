@@ -52,15 +52,19 @@ export function runTasksWithFakeGradle(
 const SOURCE_FILE = 'src/main/java/demo/A.java';
 const UNUSED_FIELD_RULE = 'pmd/UnusedPrivateField';
 
+/** The fixture config: google-java-format pinned, since the one-file fixture gives no decisive formatter vote. */
+export const JAVA_CONFIG = { preset: 'java', conventions: { 'java.formatter': 'google' } };
+const JAVA_CONFIG_FILE = `${JSON.stringify(JAVA_CONFIG)}\n`;
+
 const GRADLE_TEMPLATE_FILES = {
-  'nitpicker.config.json': '{ "preset": "java" }\n',
+  'nitpicker.config.json': JAVA_CONFIG_FILE,
   'build.gradle': "plugins { id 'java' }\n",
   [SOURCE_FILE]: 'package demo;\n\npublic final class A {}\n',
   'violations.txt': 'Avoid unused field: legacy\n',
 };
 
 const MAVEN_TEMPLATE_FILES = {
-  'nitpicker.config.json': '{ "preset": "java" }\n',
+  'nitpicker.config.json': JAVA_CONFIG_FILE,
   'pom.xml':
     '<project><modelVersion>4.0.0</modelVersion><groupId>demo</groupId><artifactId>demo</artifactId>' +
     '<version>1</version><build><finalName>demo</finalName></build></project>\n',

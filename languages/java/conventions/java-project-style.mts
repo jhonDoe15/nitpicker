@@ -25,9 +25,16 @@ import {
 } from '../catalog/conventions/java-conventions.mts';
 import { SKIP_JAVADOC, SKIP_REFLOW } from './build-style/java-formatter-options.mts';
 import { declaredToolNotices } from '../adapters/tool-config/declared/declared-choices.mts';
+import { unclearFormatterVote, widthWithoutFormatter } from './no-formatter.mts';
 
 type Choice = { choice: unknown; from: string };
-type DetectedEntry = { choice: unknown; source: string | undefined; from: unknown };
+type DetectedEntry = {
+  choice: unknown;
+  source: string | undefined;
+  from: unknown;
+  counts: Record<string, number>;
+  files: number;
+};
 type Detected = Record<string, DetectedEntry>;
 type Origin = { formatter: string; aosp: boolean; declared: boolean; hard?: string };
 type Contradiction = {
@@ -171,9 +178,23 @@ function detectedOf(value: unknown): Detected {
         choice: fieldOf(entry, 'choice'),
         source: optionalText(fieldOf(entry, 'source')),
         from: fieldOf(entry, 'from'),
+        counts: Object.fromEntries(
+          Object.entries(fieldsOf(fieldOf(entry, 'counts'))).map(([option, count]) => [
+            option,
+            Number(count),
+          ]),
+        ),
+        files: Number(fieldOf(entry, 'files') ?? 0),
       },
     ]),
   );
+}
+
+function noFormatterWidth(detected: Detected): Record<string, Choice> {
+  const width = detected[JAVA_LINE_LENGTH_ID];
+  return width?.source === 'default' && width.files > 0
+    ? { [JAVA_LINE_LENGTH_ID]: widthWithoutFormatter(width.files) }
+    : {};
 }
 
 function derivedChoices(
@@ -191,11 +212,20 @@ function derivedChoices(
   const { declared, notes: found } =
     entry.source === PINNED
       ? { declared: undefined, notes: undefined }
-      : declaredJavaFormatter(source);
+      : declaredJavaFormatter(source, entry.counts);
   appendAll(notes, found ?? []);
   declaration.current = declared;
+  if (declared === undefined && entry.source === 'default' && entry.files > 0) {
+    const pins = [JAVA_FORMATTER_VERSION, JAVA_FORMATTER_OPTIONS].filter(
+      (id) => detected[id]?.source === PINNED,
+    );
+    return {
+      [JAVA_FORMATTER]: unclearFormatterVote(entry.counts, pins),
+      ...noFormatterWidth(detected),
+    };
+  }
   const origin = formatterOrigin(entry, declared);
-  return {
+  const choices: Record<string, Choice> = {
     ...(declared === undefined
       ? {}
       : {
@@ -204,6 +234,8 @@ function derivedChoices(
         }),
     ...formatterChoices(origin, detected),
   };
+  const formatter = choices[JAVA_FORMATTER]?.choice ?? entry.choice;
+  return formatter === 'none' ? { ...noFormatterWidth(detected), ...choices } : choices;
 }
 
 function javadocNote({ formatter, options }: { formatter: string; options: string[] }): string {

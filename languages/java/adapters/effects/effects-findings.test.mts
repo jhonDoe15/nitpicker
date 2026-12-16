@@ -402,6 +402,15 @@ describe('readEffectsReport', () => {
         message: 'The effects engine needs JDK 17 or newer',
       },
     ]);
+    expect(
+      notices({ unavailable: 'The effects rules did not run: the engine failed', failed: true }),
+    ).toEqual([
+      {
+        rule: 'effects-unavailable',
+        classification: 'tool-error',
+        message: 'The effects rules did not run: the engine failed',
+      },
+    ]);
   });
 
   it('fails when the engine could read none of the class files', () => {

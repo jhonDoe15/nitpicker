@@ -6,7 +6,12 @@ import { fakeAnalyzer, useCliFixtures } from '../../command/test-support/cli-har
 import { policy } from '../../diff/execution/test-support/analyzer-findings.mts';
 import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
 import { defineRecipes } from '../test-support/engine-views.mts';
-import { fakeJvmTools, jvmRecipes, todoRecipe } from '../test-support/tool-views.mts';
+import {
+  GOOGLE_JAVA_CONFIG,
+  fakeJvmTools,
+  jvmRecipes,
+  todoRecipe,
+} from '../test-support/tool-views.mts';
 import type { FakeTools, FixCliInput } from '../test-support/tool-views.mts';
 import { fieldAt } from '../../../scripts/json/fields.mts';
 import { parseJson, textOf } from '../../../shared/values/readers.mts';
@@ -28,9 +33,9 @@ const LEGACY = [
   { file: `${JAVA}/B.java`, rule: 'OtherTodo', source: 'fp:todo', count: 1 },
 ];
 
-function javaRepository() {
+function javaRepository(config = GOOGLE_JAVA_CONFIG) {
   return createRepository({
-    'nitpicker.config.json': '{ "preset": "java" }\n',
+    'nitpicker.config.json': config,
     'build.gradle': "plugins { id 'java' }\n",
     'quality-policy.json': policy(),
     'nitpicker.legacy.json': `${JSON.stringify({ sites: LEGACY }, undefined, 2)}\n`,
@@ -104,9 +109,27 @@ Fix notes:
   nitpicker.legacy.json: lowered the allowance for UpperEll in ${JAVA}/B.java from 1 to 0 (entry removed)
 `);
   });
+  it.each([
+    ['an unclear vote', '{ "preset": "java" }\n'],
+    ['a pinned none', '{ "preset": "java", "conventions": { "java.formatter": "none" } }\n'],
+  ])('rewrites no Java file with a formatter on %s', (_case, config) => {
+    const repository = javaRepository(config);
+
+    const result = run(repository, ['--fix', '--all', '--rule', 'checkstyle/UpperEll']);
+
+    expect({
+      a: source(repository, 'A.java'),
+      c: source(repository, 'C.java'),
+      formatted: result.stdout.includes('google-java-format'),
+    }).toEqual({
+      a: 'class  A { long a = 1L; long b = 2L; long c = 3L; }\n',
+      c: 'class  C {}\n',
+      formatted: false,
+    });
+  });
   it('keeps the allowance of a site that is only partly fixed above zero', () => {
     const repository = createRepository({
-      'nitpicker.config.json': '{ "preset": "java" }\n',
+      'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
       'quality-policy.json': policy(),
       'nitpicker.legacy.json': `${JSON.stringify({ sites: [{ ...LEGACY[0], count: 5 }] })}\n`,
@@ -120,7 +143,7 @@ Fix notes:
   it('leaves the allowances alone when several sites of the file match the rule', () => {
     const sites = [LEGACY[0], { ...LEGACY[0], source: 'fp:other', count: 1 }];
     const repository = createRepository({
-      'nitpicker.config.json': '{ "preset": "java" }\n',
+      'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
       'quality-policy.json': policy(),
       'nitpicker.legacy.json': `${JSON.stringify({ sites })}\n`,
@@ -138,7 +161,7 @@ Fix notes:
   });
   it('fails with a tool error when the inventory cannot be read', () => {
     const repository = createRepository({
-      'nitpicker.config.json': '{ "preset": "java" }\n',
+      'nitpicker.config.json': GOOGLE_JAVA_CONFIG,
       'build.gradle': "plugins { id 'java' }\n",
       'quality-policy.json': policy(),
       'nitpicker.legacy.json': '{ not json\n',
