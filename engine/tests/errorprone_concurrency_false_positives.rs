@@ -8,7 +8,8 @@ use std::process::Command;
 /// The line and message of each finding of `check` in the fixture file `file`, sorted by line.
 fn findings(check: &str, file: &str) -> Vec<(u64, String)> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/errorprone-concurrency");
-    let out = std::env::temp_dir().join(format!("nitpicker-ep-concurrency-{}-{check}.json", std::process::id()));
+    // Two tests read the same check from different files at once, so the report path names the file too.
+    let out = std::env::temp_dir().join(format!("nitpicker-ep-concurrency-{}-{check}-{file}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&fixtures)
         .args(["--rules", "_ErrorProne", "--out"])
