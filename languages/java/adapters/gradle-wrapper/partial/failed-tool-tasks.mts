@@ -30,8 +30,7 @@ const FAILED_TOOL_TASK = new RegExp(
   'u',
 );
 const VALIDATION_REASON = /^Reason:\s*/u;
-// Gradle's line above the failure of a task whose work ran on a worker (languages/java/gradle/tasks/tool-host.gradle).
-const WORK_ITEM_WRAPPER = 'A failure occurred while executing NitpickerToolWork';
+const GRADLE_WORKER_FAILURE_LINE = 'A failure occurred while executing NitpickerToolWork';
 const ROOT_PROJECT = ':';
 const MAX_REASON_LENGTH = 600;
 const MAX_NAMED_PROJECTS = 10;
@@ -44,7 +43,7 @@ function reasonOf(first: string, rest: string): string {
   const lines = rest
     .split('\n')
     .map((line) => line.trim().replace(/^>\s*/u, ''))
-    .filter((line) => line !== '' && line !== WORK_ITEM_WRAPPER);
+    .filter((line) => line !== '' && line !== GRADLE_WORKER_FAILURE_LINE);
   const validation = configuration ? lines.filter((line) => VALIDATION_REASON.test(line)) : [];
   const detail = (
     validation.length > 0 ? validation.map((line) => line.replace(VALIDATION_REASON, '')) : lines
