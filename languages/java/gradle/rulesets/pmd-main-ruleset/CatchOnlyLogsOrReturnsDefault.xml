@@ -47,13 +47,15 @@
        $lookup := count($work) le 2
                   and empty($work[not(self::ReturnStatement or self::LocalVariableDeclaration
                                       or self::ExpressionStatement[AssignmentExpression])]),
-       $sentinel := data($work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
+       $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
                       /*[1][self::VariableAccess]/@Name
-                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name]),
-       $absent := function($test) as xs:boolean {
-         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
+                      [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
+       (: $names comes in as an argument: PMD's Saxon refuses to load a rule whose inline function captures a
+          let value built with a comparison. :)
+       $absent := function($test, $names) as xs:boolean {
+         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $names]
                       or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
-                           [*[1][self::VariableAccess][@Name = $sentinel]]])
+                           [*[1][self::VariableAccess][@Name = $names]]])
        },
        $tidy := function($call) as xs:boolean {
          exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.io.InputStream') or pmd-java:typeIs('java.io.Reader')
@@ -108,7 +110,7 @@
      or (empty($returns)
          and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
          and exists($try/following-sibling::*[1][self::IfStatement]
-               [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
+               [$absent(*[1], $sentinel) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(., $sentinel))])]]
                [*[2]/(self::* | self::Block/*[last()])
                   [self::ThrowStatement or self::ReturnStatement[empty(*)]]]))
      or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]

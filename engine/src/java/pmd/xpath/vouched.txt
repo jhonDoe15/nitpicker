@@ -7,7 +7,6 @@ fn concat/5
 fn concat/9
 fn contains/2
 fn count/1
-fn data/1
 fn deep-equal/2
 fn distinct-values/1
 fn empty/1
