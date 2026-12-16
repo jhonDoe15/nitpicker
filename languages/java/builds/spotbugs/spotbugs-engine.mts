@@ -1,10 +1,8 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { engineReadsJdk, findEngine } from '../../../../shared/engine/engine-binary.mts';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
 import {
-  runEngineSync,
-  startEngine,
+  engineLaunch,
   writtenFile,
   type EngineEnvironment as Environment,
   type EngineHandle,
@@ -192,18 +190,6 @@ function preparedFor(
   return { binary, lombok, patterns: enginePatterns(plan, lombok) };
 }
 
-function launchOf({ run }: EngineHooks, concurrent: boolean): EngineLaunch {
-  if (concurrent && run === undefined) {
-    return (argumentList, options) =>
-      startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
-  }
-  const start = run ?? ((argumentList, options) => runEngineSync(argumentList, options));
-  return (argumentList, options) => {
-    const result = start(argumentList, options);
-    return () => result;
-  };
-}
-
 function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log']): string[] {
   const reason = messageOf(error);
   log?.write(
@@ -244,7 +230,7 @@ export function spotbugsOnEngine(
     const collect = startReport(plan, lombok, {
       binary,
       environment,
-      launch: launchOf(hooks, false),
+      launch: engineLaunch(hooks, false),
     });
     return reported(plan, { patterns, collect }, hooks.log)
       ? spotbugsArgumentsLeft(plan.reportDir, patterns, environment)
@@ -282,7 +268,7 @@ export function startSpotbugsOnEngine(
     const collect = startReport(plan, lombok, {
       binary,
       environment,
-      launch: launchOf(hooks, true),
+      launch: engineLaunch(hooks, true),
     });
     return {
       arguments: added,

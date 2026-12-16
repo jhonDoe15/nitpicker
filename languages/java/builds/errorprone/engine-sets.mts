@@ -1,23 +1,20 @@
 import { availableParallelism } from 'node:os';
-import { TOOL_RUN_CEILING_MS } from '../../../../shared/processes/deadlines.mts';
-import {
-  startEngine,
-  type EngineEnvironment,
-  type EngineHooks,
-  type EngineLaunch,
-  type EngineLog,
+import type {
+  EngineEnvironment,
+  EngineHooks,
+  EngineLaunch,
+  EngineLog,
 } from '../../../../shared/engine/engine-run.mts';
 import { messageOf } from '../../../../shared/values/readers.mts';
 import type { EngineDiagnostic } from './engine-diagnostics.mts';
 import { wholeRecordOfFile, type PlanRecord } from './skip/plan-record.mts';
 
 /**
- * `launch` starts one engine call and returns its wait; `cpus` sizes the pool. Both default to the
- * machine: a detached engine per source set, at most half the cores at once. A `run` hook runs each
- * call to its end before the next starts.
+ * `cpus` sizes the pool and defaults to the machine's: at most half the cores at once. A `launch`
+ * hook starts one engine call and returns its wait; a `run` hook runs each call to its end before
+ * the next starts.
  */
 export type ErrorProneHooks = EngineHooks & {
-  readonly launch?: EngineLaunch;
   readonly cpus?: number;
 };
 
@@ -88,21 +85,6 @@ function waitedInStartOrder<T>(starts: readonly (() => () => T)[], width: number
     }
   }
   return results;
-}
-
-/** The engine launch the hooks ask for: a test's `launch`, a blocking `run`, or a detached engine. */
-export function launchOf({ run, launch }: ErrorProneHooks): EngineLaunch {
-  if (launch !== undefined) {
-    return launch;
-  }
-  if (run !== undefined) {
-    return (argumentList, options) => {
-      const result = run(argumentList, options);
-      return () => result;
-    };
-  }
-  return (argumentList, options) =>
-    startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
 }
 
 /**

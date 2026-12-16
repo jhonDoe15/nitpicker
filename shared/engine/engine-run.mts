@@ -2,6 +2,7 @@ import { execFile, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { TOOL_RUN_CEILING_MS } from '../processes/deadlines.mts';
 
 export type EngineRun = {
   readonly status: number | undefined;
@@ -32,7 +33,12 @@ export type EngineLaunch = (
   options: { readonly binary: string; readonly environment: EngineEnvironment },
 ) => EngineHandle;
 export type EngineLog = { write(text: string): unknown };
-export type EngineHooks = { readonly run?: EngineStart; readonly log?: EngineLog };
+/** `launch` replaces how a call starts (tests); `run` makes every call block until it ends. */
+export type EngineHooks = {
+  readonly run?: EngineStart;
+  readonly launch?: EngineLaunch;
+  readonly log?: EngineLog;
+};
 export type EngineCall = {
   readonly binary: string;
   readonly environment: EngineEnvironment;
@@ -190,6 +196,29 @@ export function startEngine(
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  };
+}
+
+/**
+ * The launch a caller's hooks ask for: a test's `launch`, a blocking `run`, or the engine itself,
+ * detached under the tool ceiling when `concurrent` (the caller collects the waits later) and run
+ * to its end otherwise.
+ */
+export function engineLaunch(
+  { run, launch }: Pick<EngineHooks, 'run' | 'launch'>,
+  concurrent: boolean,
+): EngineLaunch {
+  if (launch !== undefined) {
+    return launch;
+  }
+  if (concurrent && run === undefined) {
+    return (argumentList, options) =>
+      startEngine(argumentList, { ...options, timeoutMs: TOOL_RUN_CEILING_MS });
+  }
+  const start = run ?? ((argumentList, options) => runEngineSync(argumentList, options));
+  return (argumentList, options) => {
+    const result = start(argumentList, options);
+    return () => result;
   };
 }
 
