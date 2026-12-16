@@ -304,6 +304,17 @@ tasks.register('nitpickerErrorProneEngine') { task ->
     }
 }
 
+// Leaves the reports nitpicker reads as "Error Prone found nothing": an empty errorprone.json and no
+// errorprone-skipped.txt (read as a tool that did not run) or engine rows. Used when there is nothing to compile
+// and when the build skipped the engine step (an onlyIf on nitpickerErrorProneEngine).
+def emptyReport = {
+    def report = reportFile.get().asFile
+    report.parentFile.mkdirs()
+    new File(report.parentFile, 'errorprone-skipped.txt').delete()
+    new File(report.parentFile, 'errorprone-engine.json').delete()
+    report.text = '[]\n'
+}
+
 tasks.register('nitpickerErrorProne') { task ->
     group = 'nitpicker'
     description = 'Compiles the main and test Java sources with Error Prone into build/nitpicker/errorprone; ' +
@@ -313,17 +324,15 @@ tasks.register('nitpickerErrorProne') { task ->
         if (hasSources()) {
             return true
         }
-        def report = reportFile.get().asFile
-        report.parentFile.mkdirs()
-        new File(report.parentFile, 'errorprone-skipped.txt').delete()
-        new File(report.parentFile, 'errorprone-engine.json').delete()
-        report.text = '[]\n'
+        emptyReport()
         false
     }
     doLast {
+        // The engine task stores a run or a failure whenever its action runs; nothing stored means it was skipped.
         def run = engineRun.getAndSet(null)
         if (run == null) {
-            throw new GradleException('nitpickerErrorProneEngine did not run, so Error Prone has no arguments')
+            emptyReport()
+            return
         }
         if (run.failure != null) {
             throw run.failure

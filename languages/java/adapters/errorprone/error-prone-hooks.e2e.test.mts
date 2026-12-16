@@ -23,12 +23,16 @@ tasks.named('nitpickerErrorProne') {
 }
 `;
 
+// A build that skips the engine step, the task an onlyIf that changes what Error Prone compiles goes on.
+const ENGINE_SKIPPED_BY_THE_BUILD = `plugins { id 'java' }
+repositories { mavenCentral() }
+tasks.named('nitpickerErrorProneEngine') { onlyIf { false } }
+`;
+
 const projects: string[] = [];
 
-function hookedProject(): string {
-  const root = writeJobsProject('nitpicker-errorprone-hooks-e2e-', {
-    'build.gradle': HOOKED_BY_THE_BUILD,
-  });
+function hookedProject(build = HOOKED_BY_THE_BUILD): string {
+  const root = writeJobsProject('nitpicker-errorprone-hooks-e2e-', { 'build.gradle': build });
   projects.push(root);
   return root;
 }
@@ -65,5 +69,17 @@ describe.skipIf(!enabled)('a build that hooks nitpickerErrorProne', () => {
       'Error Prone could not compile the sources the build compiled itself, so its checks did not run: ' +
         'src/main/java/demo/Broken.java:1: incompatible types: java.lang.String cannot be converted to int\n',
     );
+  }, 180_000);
+
+  it('keeps the build going with an empty report when the build skips the engine step', () => {
+    const skipped = hookedProject(ENGINE_SKIPPED_BY_THE_BUILD);
+    const reports = path.join(skipped, 'build/nitpicker');
+    const result = runInitScriptGradle(gradle, skipped, 'nitpickerErrorProne');
+    const reportFiles = ['errorprone.json', 'errorprone-skipped.txt', 'errorprone-engine.json'].map(
+      (file) =>
+        existsSync(path.join(reports, file)) && readFileSync(path.join(reports, file), 'utf8'),
+    );
+
+    expect([result.status, ...reportFiles], result.stderr).toEqual([0, '[]\n', false, false]);
   }, 180_000);
 });
