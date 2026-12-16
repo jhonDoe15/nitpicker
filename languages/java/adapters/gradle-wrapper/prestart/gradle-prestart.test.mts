@@ -91,7 +91,7 @@ function realInvocations(projectRoot: string, environment: Record<string, string
 }
 
 function finishedChild(): ChildProcess {
-  return spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+  return spawn('true', [], { stdio: 'ignore' });
 }
 
 function recordingLaunch(plans: StubPlan[]) {

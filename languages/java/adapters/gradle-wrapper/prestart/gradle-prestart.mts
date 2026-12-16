@@ -94,8 +94,8 @@ function launchStub(plan: StubPlan): ChildProcess {
     stdio: ['pipe', 'ignore', 'ignore'],
     windowsHide: true,
   });
-  child.stdin?.on('error', () => undefined);
-  child.stdin?.end(JSON.stringify(plan));
+  child.stdin.on('error', () => undefined);
+  child.stdin.end(JSON.stringify(plan));
   return child;
 }
 
