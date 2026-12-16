@@ -2,13 +2,16 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import CHECKS from '../../../gradle/errorprone/checks.json' with { type: 'json' };
 import { zipEntryOf } from '../../../../../shared/archives/zip-entry.mts';
-import { javacSkips } from '../../spotbugs/processors/processor-entries.mts';
+import {
+  type EntryHolds,
+  entryHolds,
+  javacSkips,
+} from '../../spotbugs/processors/processor-entries.mts';
 import {
   ancestorDirectories,
   isFile,
   readTextIfExists,
 } from '../../../../../shared/filesystem.mts';
-import { entryHolds } from '../engine-arguments.mts';
 
 const OFF = new Set([...CHECKS.defaultOff, ...CHECKS.disable]);
 export const ENABLED_CHECKS: readonly string[] = CHECKS.reviewedChecks.filter(
@@ -57,11 +60,18 @@ function optionEntries(head: readonly string[], flag: string): string[] {
   return at === -1 ? [] : (head[at + 1] ?? '').split(path.delimiter).filter(Boolean);
 }
 
-/** Whether the runner leaves Immutable on: its annotation is on the class or module path, or a source names it. */
-export function immutableInReach(head: readonly string[], sources: readonly string[]): boolean {
+/**
+ * Whether the runner leaves Immutable on: its annotation is on the class or module path, or a source names it. A run
+ * over many source sets passes one `archiveLookup` as `holds`, so each jar is read once for all of them.
+ */
+export function immutableInReach(
+  head: readonly string[],
+  sources: readonly string[],
+  holds: EntryHolds = entryHolds,
+): boolean {
   const entries = [...optionEntries(head, '-classpath'), ...optionEntries(head, '--module-path')];
   return (
-    entries.some((entry) => entryHolds(entry, IMMUTABLE_CLASS)) ||
+    entries.some((entry) => holds(entry, IMMUTABLE_CLASS)) ||
     sources.some((source) => IMMUTABLE_USE.test(readFileSync(source, 'latin1')))
   );
 }
