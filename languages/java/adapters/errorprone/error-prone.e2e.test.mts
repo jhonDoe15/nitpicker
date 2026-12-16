@@ -175,7 +175,7 @@ public final class Segments {
 `;
 
 const BREAK_ONLY_THE_EXTRA_COMPILE = `
-tasks.named('nitpickerErrorProne') {
+tasks.named('nitpickerErrorProneEngine') {
     doFirst { file('src/main/java/demo/Broken.java').text = 'package demo; class Broken { int x = "s"; }' }
 }
 `;

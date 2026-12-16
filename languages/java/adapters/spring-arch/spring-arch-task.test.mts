@@ -168,27 +168,27 @@ describe('empty-project onlyIf skips across Gradle analysis tasks', () => {
       "it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()",
     ]);
 
-    const errorProne = taskBody(
-      'nitpickerErrorProne',
-      gradleScript('errorprone/error-prone.gradle'),
-    );
+    const errorProneScript = gradleScript('errorprone/error-prone.gradle');
+    expect(linesWith(errorProneScript, 'def hasSources')).toEqual([
+      'def hasSources = { !compileTasks().values().every { it.source.isEmpty() } }',
+    ]);
+    const errorProneEngine = taskBody('nitpickerErrorProneEngine', errorProneScript);
     expect(
-      linesWith(
-        errorProne,
-        'onlyIf',
-        'compileTasks().values()',
-        "'errorprone-skipped.txt'",
-        'report.text = ',
-      ),
+      linesWith(errorProneEngine, 'onlyIf', "'errorprone-skipped.txt'", 'report.text = '),
     ).toEqual([
-      'onlyIf {',
-      'if (!compileTasks().values().every { it.source.isEmpty() }) {',
-      "new File(report.parentFile, 'errorprone-skipped.txt').delete()",
-      "report.text = '[]\\n'",
+      'onlyIf { errorProne().enabled && hasSources() }',
       "def skipped = new File(report.parentFile, 'errorprone-skipped.txt')",
       "report.text = '[]\\n'",
+    ]);
+    const errorProne = taskBody('nitpickerErrorProne', errorProneScript);
+    expect(
+      linesWith(errorProne, 'onlyIf', 'hasSources()', "'errorprone-skipped.txt'", 'report.text = '),
+    ).toEqual([
+      'onlyIf {',
+      'if (hasSources()) {',
+      "new File(report.parentFile, 'errorprone-skipped.txt').delete()",
       "report.text = '[]\\n'",
-      "report.text = '[]\\n'",
+      "run.report.text = '[]\\n'",
     ]);
 
     const detektLayers = taskBody(

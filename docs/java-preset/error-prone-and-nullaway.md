@@ -380,6 +380,13 @@ run may still report. The engine runs:
   their default suggestion level. Check levels, `-XepOpt` keys with known readers, `-XepExcludedPaths`,
   `-XepDisableWarningsInGeneratedCode` and `-XepCompilingTestOnlyCode` on test sources are followed on the engine.
 
+On Gradle the step is two tasks: `nitpickerErrorProneEngine` reads the build model and runs the engine on a worker,
+then `nitpickerErrorProne` resolves Error Prone's jars only when a source set is left for Error Prone, and runs it. A
+build's own `dependsOn`, `mustRunAfter` and `shouldRunAfter` on `nitpickerErrorProne` apply to the engine step too,
+`-x nitpickerErrorProne` leaves both out, and turning `nitpickerErrorProne` off (`enabled = false`) skips both. An
+`onlyIf` or a `doFirst` on `nitpickerErrorProne` takes effect after the engine step has read the sources; one that
+must change what Error Prone compiles goes on `nitpickerErrorProneEngine`.
+
 For every other check that is on, the engine says for each file whether the check can report there, and it hands a
 file back for one of its own checks when it cannot answer for that file exactly. The step then gives each source set
 one of three plans:
