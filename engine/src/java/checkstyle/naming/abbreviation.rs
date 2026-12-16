@@ -85,7 +85,14 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
         if node.kind() == "field_declaration" && constant_style(text) {
             continue;
         }
-        if abbreviated(text) {
+        let words = if node.kind() == "interface_declaration" {
+            text.strip_suffix("MXBean")
+                .or_else(|| text.strip_suffix("MBean"))
+                .unwrap_or(text)
+        } else {
+            text
+        };
+        if abbreviated(words) {
             let message = format!(
                 "Abbreviation in name '{text}' must contain no more than '1' consecutive capital letters."
             );
