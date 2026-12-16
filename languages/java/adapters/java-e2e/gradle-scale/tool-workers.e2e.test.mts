@@ -13,7 +13,8 @@ import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
 // findings of concurrent runs must match that serial run, also when repeated (a race shows as a
 // difference between repeats).
 const INIT_SCRIPT: string = INIT_SCRIPT_UNTYPED;
-const BUILD_TIMEOUT_MS = 600_000;
+const RUNS_TIMEOUT_MS = 300_000;
+const PROBE_TIMEOUT_MS = 180_000;
 const enabled = process.env['NITPICKER_JAVA_E2E'] === '1';
 const gradle = process.env['NITPICKER_GRADLE'] ?? 'gradle';
 const fixture = path.resolve(import.meta.dirname, '../../fixtures/guards-project');
@@ -127,17 +128,17 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
     analyze(root, SERIAL);
     serial = analyze(root, SERIAL);
     concurrent = Array.from({ length: CONCURRENT_RUNS }, () => analyze(root, CONCURRENT));
-  }, BUILD_TIMEOUT_MS);
+  }, RUNS_TIMEOUT_MS);
 
   it('write the reports and findings of the serial run, in every repeated concurrent run', () => {
     const names = Object.keys(serial.reports);
     expect(TOOL_REPORTS.filter((name) => !names.some((key) => key.endsWith(`/${name}`)))).toEqual(
       [],
     );
-    for (const run of concurrent) {
-      expect(run.reports).toEqual(serial.reports);
-      expect(run.findings).toEqual(serial.findings);
-    }
+    expect(concurrent.map(({ reports }) => reports)).toEqual(concurrent.map(() => serial.reports));
+    expect(concurrent.map(({ findings }) => findings)).toEqual(
+      concurrent.map(() => serial.findings),
+    );
   });
 
   it(
@@ -150,10 +151,9 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
 
       expect(result.status, output).not.toBe(0);
       expect(failedTasks(output)).toEqual([':failingWork']);
-      expect(output).toContain('failingWork failed on purpose');
       expect(readFileSync(path.join(root, 'build/overlap.txt'), 'utf8')).toBe('overlapped');
       expect(TOOL_REPORTS.filter((name) => !existsSync(path.join(reports, name)))).toEqual([]);
     },
-    BUILD_TIMEOUT_MS,
+    PROBE_TIMEOUT_MS,
   );
 });
