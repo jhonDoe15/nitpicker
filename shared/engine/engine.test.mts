@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,9 +16,65 @@ import {
   traceLines,
   typedFiles,
 } from './engine-rows.mts';
-import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
+import {
+  engineLaunch,
+  runEngine,
+  runEngineSync,
+  startEngine,
+  type EngineLaunch,
+  type EngineStart,
+} from './engine-run.mts';
 
 const ENGINE_WAIT_MS = 60_000;
+const HUNG_ENGINE_MS = 3000;
+const QUIET_MS = 300;
+const LATE_DEADLINE_MS = 1000;
+const LATE_WAIT_MS = 800;
+const LATE_ENGINE_MS = 1300;
+// How long a loaded machine may take to start the nested node processes of a test, in polls.
+const STARTUP_POLLS = 80;
+const NOT_FINISHED = { status: undefined, stdout: '', stderr: 'the engine did not finish' };
+const ENGINE_RUN = new URL('engine-run.mts', import.meta.url).href;
+const SETSID = '/usr/bin/setsid';
+
+function pause(milliseconds: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function sizeOf(file: string): number {
+  return existsSync(file) ? statSync(file).size : 0;
+}
+
+function ticking(ticks: string): string {
+  return `setInterval(() => require("fs").appendFileSync(${JSON.stringify(ticks)}, "."), 20);`;
+}
+
+// An engine that never ends; with `childTicks` it also starts a child of its own that never ends.
+function hungEngineScript(ticks: string, childTicks?: string): string {
+  const child = `require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(ticking(childTicks ?? ''))}], { stdio: "ignore" });`;
+  return (childTicks === undefined ? '' : child) + ticking(ticks);
+}
+
+// Polls `isDone` up to `polls` times, QUIET_MS / 3 apart; true when it held.
+function waitedFor(isDone: () => boolean, polls: number): boolean {
+  return Array.from({ length: polls }).some(() => {
+    if (isDone()) {
+      return true;
+    }
+    pause(QUIET_MS / 3);
+    return false;
+  });
+}
+
+// True when `file` stops growing within `polls` reads QUIET_MS apart.
+function stopsGrowing(file: string, polls: number): boolean {
+  const sizes = [sizeOf(file)];
+  return waitedFor(() => {
+    pause(QUIET_MS);
+    sizes.unshift(sizeOf(file));
+    return sizes[0] === sizes[1];
+  }, polls);
+}
 
 const parsedLine: (text: string) => unknown = JSON.parse;
 const host = { platform: 'linux', arch: 'x64', root: '/package' };
@@ -93,14 +149,126 @@ describe('running the engine', () => {
     }
   });
 
-  it('gives up on an engine that outlives the deadline, reporting it did not finish', () => {
-    const wait = startEngine(['-e', 'setTimeout(() => undefined, 2000)'], {
+  it('counts the deadline from the start, so a wait that begins late gets no extra time', () => {
+    // Counted from the wait, the deadline would fall after the engine ends and report its status.
+    const script = `setTimeout(() => process.exit(0), ${String(LATE_ENGINE_MS)})`;
+    const wait = startEngine(['-e', script], {
       binary: node,
       environment: { ...process.env },
-      timeoutMs: 50,
+      timeoutMs: LATE_DEADLINE_MS,
     });
+    pause(LATE_WAIT_MS);
 
-    expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
+    expect(wait()).toEqual(NOT_FINISHED);
+  });
+
+  it('kills an engine still running at the deadline while its caller waits', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-hung-'));
+    const ticks = path.join(directory, 'ticks');
+    try {
+      const wait = startEngine(['-e', hungEngineScript(ticks)], {
+        binary: node,
+        environment: { ...process.env },
+        timeoutMs: HUNG_ENGINE_MS,
+      });
+
+      expect(wait()).toEqual(NOT_FINISHED);
+      expect(sizeOf(ticks)).toBeGreaterThan(0);
+      expect(stopsGrowing(ticks, 2)).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('ends a hung engine at its deadline by itself when the caller never waits for it', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-orphan-'));
+    const ticks = path.join(directory, 'ticks');
+    try {
+      const wait = startEngine(['-e', hungEngineScript(ticks)], {
+        binary: node,
+        environment: { ...process.env },
+        timeoutMs: HUNG_ENGINE_MS,
+      });
+
+      expect(waitedFor(() => sizeOf(ticks) > 0, STARTUP_POLLS)).toBe(true);
+      expect(stopsGrowing(ticks, HUNG_ENGINE_MS / QUIET_MS + 5)).toBe(true);
+      expect(wait()).toEqual(NOT_FINISHED);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!existsSync(SETSID))(
+    "keeps helper and engine in the caller's process group, so killing that group ends them all",
+    () => {
+      const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-group-'));
+      const ticks = path.join(directory, 'engine');
+      const childTicks = path.join(directory, 'child');
+      const callerPid = path.join(directory, 'pid');
+      const caller = [
+        `import { startEngine } from ${JSON.stringify(ENGINE_RUN)};`,
+        `import { writeFileSync } from "node:fs";`,
+        `writeFileSync(${JSON.stringify(callerPid)}, String(process.pid));`,
+        `startEngine(["-e", ${JSON.stringify(hungEngineScript(ticks, childTicks))}], { binary: process.execPath, environment: process.env, timeoutMs: ${String(ENGINE_WAIT_MS)} });`,
+        'setInterval(() => undefined, 1000);',
+      ].join(' ');
+      const environment = { ...process.env };
+      const options = { binary: SETSID, environment, timeoutMs: ENGINE_WAIT_MS };
+      const outer = startEngine([node, '--input-type=module', '-e', caller], options);
+      try {
+        const running = waitedFor(() => sizeOf(childTicks) > 0, STARTUP_POLLS);
+        process.kill(-Number(readFileSync(callerPid, 'utf8')), 'SIGKILL');
+        outer();
+
+        expect(running).toBe(true);
+        expect(stopsGrowing(ticks, 2)).toBe(true);
+        expect(stopsGrowing(childTicks, 2)).toBe(true);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('kills a helper that misses its own deadline once the grace after it has passed', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-stuck-'));
+    const ticks = path.join(directory, 'helper');
+    const preload = path.join(directory, 'stuck.cjs');
+    writeFileSync(
+      preload,
+      `for (;;) { require("fs").appendFileSync(${JSON.stringify(ticks)}, "."); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); }`,
+    );
+    try {
+      const wait = startEngine(['-e', ''], {
+        binary: node,
+        environment: { ...process.env, NODE_OPTIONS: `--require ${JSON.stringify(preload)}` },
+        timeoutMs: QUIET_MS,
+      });
+
+      expect(wait()).toEqual(NOT_FINISHED);
+      expect(sizeOf(ticks)).toBeGreaterThan(0);
+      expect(stopsGrowing(ticks, 2)).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('starts the engine the hooks ask for: a given launch, a blocking run, or the engine itself', () => {
+    const options = { binary: node, environment: { ...process.env } };
+    const ran: string[] = [];
+    const run: EngineStart = (argumentList) => {
+      ran.push(argumentList.join(' '));
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    const launch: EngineLaunch = () => () => ({ status: 7, stdout: '', stderr: '' });
+    const script = 'process.stderr.write("why"); process.exit(3)';
+    const failed = { status: 3, stdout: '', stderr: 'why' };
+
+    expect(engineLaunch({ launch, run }, 'detached')).toBe(launch);
+    const blocking = engineLaunch({ run }, 'detached')(['set'], options);
+    expect(ran).toStrictEqual(['set']);
+    expect(blocking().status).toBe(0);
+    expect(engineLaunch({}, 'detached')(['-e', script], options)()).toEqual(failed);
+    expect(engineLaunch({}, 'blocking')(['-e', script], options)()).toEqual(failed);
   });
 
   it('reports no engine when there is no binary to run', async () => {
