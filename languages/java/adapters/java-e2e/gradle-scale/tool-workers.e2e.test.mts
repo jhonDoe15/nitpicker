@@ -66,6 +66,34 @@ tasks.register('failingWork') { task ->
 `;
 const TOOL_TASKS = ['nitpickerErrorProne', 'nitpickerLint', 'nitpickerSpotbugs'];
 const TOOL_REPORTS = ['errorprone.json', 'javac-lint.txt', 'spotbugs.sarif'];
+// The tool tasks that hand their work to a worker.
+const WORKER_TASKS = [
+  'nitpickerErrorProne',
+  'nitpickerLint',
+  'nitpickerSpotbugs',
+  'nitpickerPmd',
+  'nitpickerJdeps',
+  'nitpickerForbiddenApis',
+  'nitpickerStructure',
+  'nitpickerSpringArch',
+];
+// A task that runs right after a tool task has started, and notes whether the tool task's work was still
+// running: a task of the same project can only start meanwhile when the tool task handed its work to a worker.
+const HAND_OFF_TASKS = `
+def started = java.util.concurrent.ConcurrentHashMap.newKeySet()
+${JSON.stringify(WORKER_TASKS).replaceAll('"', "'")}.each { name ->
+    tasks.matching { it.name == name }.configureEach { doFirst { started << name } }
+    tasks.register("handOff_\${name}") {
+        mustRunAfter { tasks.getByName(name).taskDependencies.getDependencies(tasks.getByName(name)) }
+        doLast {
+            def tool = tasks.getByName(name)
+            def note = file("build/hand-off/\${name}.txt")
+            note.parentFile.mkdirs()
+            note.text = !started.contains(name) ? 'not started' : (tool.state.executed ? 'finished' : 'on a worker')
+        }
+    }
+}
+`;
 // Keeps SpotBugs' own jars out of every repository, so that resolving them fails.
 const SPOTBUGS_UNRESOLVABLE = `
 repositories.configureEach { content { excludeModule('com.github.spotbugs', 'spotbugs') } }
@@ -214,6 +242,27 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(failedTasks(output)).toEqual([':failingWork']);
       expect(readFileSync(path.join(root, 'build/overlap.txt'), 'utf8')).toBe('overlapped');
       expect(TOOL_REPORTS.filter((name) => !existsSync(path.join(reports, name)))).toEqual([]);
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    'hand the work of every converted tool task to a worker, so the next task starts meanwhile',
+    () => {
+      const root = projectWith('org.gradle.workers.max=16\n', HAND_OFF_TASKS);
+      const tasks = WORKER_TASKS.flatMap((name) => [name, `handOff_${name}`]);
+      const result = runGradle(root, tasks, { NITPICKER_ENGINE: 'off' });
+      const output = result.stdout + result.stderr;
+
+      expect(result.status, output).toBe(0);
+      expect(
+        Object.fromEntries(
+          WORKER_TASKS.map((name) => [
+            name,
+            readOptional(path.join(root, 'build/hand-off', `${name}.txt`)),
+          ]),
+        ),
+      ).toEqual(Object.fromEntries(WORKER_TASKS.map((name) => [name, 'on a worker'])));
     },
     PROBE_TIMEOUT_MS,
   );

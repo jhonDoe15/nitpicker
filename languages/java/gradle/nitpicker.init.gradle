@@ -827,12 +827,14 @@ allprojects {
         def hasGuava = { sourceSet -> sourceSet.compileClasspath.files.any { it.name ==~ /guava-\d.*\.jar/ } }
         def hasAwaitility = { sourceSets.test.compileClasspath.files.any { it.name ==~ /awaitility-\d.*\.jar/ } }
 
-        tasks.register('nitpickerPmd', JavaExec) {
+        // The JVM a tool that used to be a JavaExec task runs on: the project's toolchain, or the one running Gradle.
+        def toolchainLauncher = {
+            project.extensions.getByType(JavaToolchainService)
+                .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
+        }
+        tasks.register('nitpickerPmd') { task ->
             group = 'nitpicker'
             dependsOn lintedClassesTasks
-            classpath = configurations.nitpickerPmd
-            mainClass = 'net.sourceforge.pmd.cli.PmdCli'
-            ignoreExitValue = true // PMD exits 4 when it finds violations
             onlyIf {
                 if (!javaFiles().isEmpty()) {
                     return true
@@ -841,19 +843,6 @@ allprojects {
                 reportDir.get().file('pmd.sarif').asFile.text = '{"version":"2.1.0","runs":[]}'
                 false
             }
-            toolHost.exec(it) { int status, String output, String errors ->
-                System.out.print(output)
-                System.err.print(errors)
-                reportDir.get().file('pmd-log.txt').asFile.text = errors
-            }
-            // PMD warns on stderr when a rule throws on a file; the log keeps those warnings for the report.
-            def pmdLog = new ByteArrayOutputStream()
-            def pmdStderr = System.err
-            errorOutput = new OutputStream() {
-                void write(int b) { pmdLog.write(b); pmdStderr.write(b) }
-                void write(byte[] bytes, int offset, int length) { pmdLog.write(bytes, offset, length); pmdStderr.write(bytes, offset, length) }
-            }
-            doLast { reportDir.get().file('pmd-log.txt').asFile.text = pmdLog.toString('UTF-8') }
             // languages/java/adapters/tool-config writes a layered copy of nitpicker's ruleset when the
             // project lists its own ruleset or the tests use assertion helpers of their own, and the
             // project's ruleset without the rules nitpicker already has.
@@ -862,8 +851,9 @@ allprojects {
             def testRules = new File(nitpickerArgument('nitpicker.pmd.testRules') ?: new File(initScriptDir, 'pmd-test-ruleset.xml').absolutePath)
             def mainRules = new File(nitpickerArgument('nitpicker.pmd.mainRules')
                 ?: new File(initScriptDir, 'pmd-main-ruleset.xml').absolutePath)
-            doFirst {
+            doLast {
                 reportDir.get().asFile.mkdirs()
+                def launcher = toolchainLauncher()
                 // Type resolution: the main and test compile classpaths (compileOnly libraries are on the
                 // main one only) and the main and test classes, so rules can match annotation and
                 // supertype names exactly.
@@ -896,25 +886,38 @@ allprojects {
                         mainSources: lintedMainDirs().findAll { it.exists() }.collect { it.toString() },
                         auxClasspath: auxClasspath.absolutePath,
                         pmdJar: configurations.nitpickerPmd.files.find { it.name.startsWith('pmd-java-') }?.absolutePath,
-                        javaHome: (javaLauncher.orNull?.metadata?.installationPath?.asFile
-                            ?: new File(System.getProperty('java.home'))).absolutePath,
+                        javaHome: launcher.metadata.installationPath.asFile.absolutePath,
                         suppressMarker: 'NITPICKER-NO-INLINE-SUPPRESSION',
                     ],
                 ])
-                writeRules('pmd-guards', guardsPlan)
-                def rulesets = reportDir.get().file('pmd-run-rulesets.txt').asFile.text
-                if (rulesets.isEmpty()) {
-                    // Every rule ran on the engine: PMD has nothing left to run.
-                    reportDir.get().file('pmd.sarif').asFile.text = '{"version":"2.1.0","runs":[]}'
-                    reportDir.get().file('pmd-log.txt').asFile.text = ''
-                    throw new StopExecutionException()
+                def job = [
+                    java     : launcher.executablePath.asFile.absolutePath,
+                    classpath: configurations.nitpickerPmd.files*.absolutePath,
+                    mainClass: 'net.sourceforge.pmd.cli.PmdCli',
+                    cwd      : projectDir.absolutePath,
+                ]
+                def sourceList = lintedSources().join(',')
+                // The engine call and PMD run on a Gradle worker, so the project's other tool tasks run meanwhile.
+                toolHost.inWorker(task) { ExecOperations exec ->
+                    writeRules('pmd-guards', guardsPlan)
+                    def rulesets = reportDir.get().file('pmd-run-rulesets.txt').asFile.text
+                    def log = reportDir.get().file('pmd-log.txt').asFile
+                    if (rulesets.isEmpty()) {
+                        // Every rule ran on the engine: PMD has nothing left to run.
+                        reportDir.get().file('pmd.sarif').asFile.text = '{"version":"2.1.0","runs":[]}'
+                        log.text = ''
+                        return
+                    }
+                    // PMD exits 4 when it finds violations. It warns on stderr when a rule throws on a file;
+                    // the log keeps those warnings for the report.
+                    def result = toolHost.javaExec(project, exec, job + [args: ['check', '--no-cache', '--no-progress',
+                        '--format', 'sarif', '--report-file', reportDir.get().file('pmd.sarif').asFile.absolutePath,
+                        '--rulesets', rulesets, '--aux-classpath', "file:${auxClasspath.absolutePath}".toString(),
+                        '--suppress-marker', 'NITPICKER-NO-INLINE-SUPPRESSION', '--dir', sourceList]])
+                    System.out.print(result.stdout)
+                    System.err.print(result.stderr)
+                    log.text = result.stderr
                 }
-                args 'check', '--no-cache', '--no-progress', '--format', 'sarif',
-                    '--report-file', reportDir.get().file('pmd.sarif').asFile.absolutePath,
-                    '--rulesets', rulesets,
-                    '--aux-classpath', "file:${auxClasspath.absolutePath}",
-                    '--suppress-marker', 'NITPICKER-NO-INLINE-SUPPRESSION',
-                    '--dir', lintedSources().join(',')
             }
         }
 
@@ -930,11 +933,6 @@ allprojects {
                     "${new File(initScriptDir, 'security/path-sinks.txt').absolutePath}|PATH_TRAVERSAL_IN".toString(),
             ]
             def buildRoot = project.rootDir.toPath().toAbsolutePath().normalize()
-            // The JVM SpotBugs ran on as a JavaExec task: the project's toolchain, or the one running Gradle.
-            def spotbugsLauncher = {
-                project.extensions.getByType(JavaToolchainService)
-                    .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
-            }
             doLast {
                 def directory = reportDir.get().asFile
                 directory.mkdirs()
@@ -957,7 +955,7 @@ allprojects {
                     [processorOutput]).findAll { it != null && it.exists() }
                 // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
                 // SpotBugs reads all come from the Java sources javac compiled.
-                def launcher = spotbugsLauncher()
+                def launcher = toolchainLauncher()
                 def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
                 def processorArguments = compileTask.options.compilerArgs.any {
@@ -1227,7 +1225,7 @@ allprojects {
             doLast { verifyArchunitRan('nitpickerArchunit', sourceSets.test.output.classesDirs.files) }
         }
 
-        tasks.register('nitpickerSpringArch') {
+        tasks.register('nitpickerSpringArch') { task ->
             group = 'nitpicker'
             dependsOn { lintedClassesTasks() }
             onlyIf { runsArchRules() }
@@ -1276,58 +1274,65 @@ allprojects {
                     roles     : springRoles == null ? null : project.file(springRoles).absolutePath,
                     javaHome  : System.getProperty('java.home'),
                 ])
-                writeRules('spring-arch-engine', enginePlan)
-                if (output.isFile()) {
-                    return
-                }
                 def engineLog = reportDir.get().file('spring-arch-engine-log.txt').asFile
-                def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
-                if (fellBack.startsWith('ArchUnit runs: ')) {
-                    logger.warn('nitpicker: the engine did not run the Spring architecture rules, ArchUnit runs them: ' +
-                        fellBack.substring('ArchUnit runs: '.length()))
-                }
-                def argumentFile = { String name, Collection<File> entries ->
-                    def file = new File(directory, name)
-                    def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
-                    file.text = "-cp\n\"${joined}\"\n"
-                    "@${file.absolutePath}".toString()
-                }
-                def run = { List<String> command ->
-                    def process = new ProcessBuilder(command).directory(projectDir).redirectErrorStream(true).start()
-                    def log = process.inputStream.getText('UTF-8')
-                    def exit = process.waitFor()
-                    if (exit != 0) {
-                        throw new GradleException(processFailure('Spring architecture rules', exit, log))
-                    }
-                }
-                def bin = { String name -> new File(System.getProperty('java.home'), "bin/${name}").absolutePath }
-                def digest = java.security.MessageDigest.getInstance('SHA-256')
-                ruleSources.each { digest.update(it.bytes) }
-                def jdk = "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}"
-                digest.update("${pinned.archunit}|${pinned.asm}|${jdk}".getBytes('UTF-8'))
                 def cacheRoot = new File(gradle.gradleUserHomeDir, 'caches/nitpicker/spring-arch')
-                def classes = new File(cacheRoot, digest.digest().encodeHex().toString())
-                if (!classes.isDirectory()) {
-                    def staging = new File(cacheRoot, "${classes.name}.${UUID.randomUUID()}")
-                    staging.mkdirs()
-                    run([bin('javac'), '-proc:none', '-nowarn', '-d', staging.absolutePath,
-                         argumentFile('compile.args', libraries)] + ruleSources*.absolutePath)
-                    try {
-                        java.nio.file.Files.move(staging.toPath(), classes.toPath(),
-                            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
-                    } catch (java.nio.file.FileSystemException raced) {
-                        staging.deleteDir()
-                        if (!classes.isDirectory()) {
-                            throw raced
+                def projectDirectory = projectDir
+                def warnings = logger
+                // The engine call and the ArchUnit fallback run on a Gradle worker, so the project's other tool
+                // tasks run meanwhile.
+                toolHost.inWorker(task) {
+                    writeRules('spring-arch-engine', enginePlan)
+                    if (output.isFile()) {
+                        return
+                    }
+                    def fellBack = engineLog.isFile() ? engineLog.getText('UTF-8').trim() : ''
+                    if (fellBack.startsWith('ArchUnit runs: ')) {
+                        warnings.warn('nitpicker: the engine did not run the Spring architecture rules, ' +
+                            'ArchUnit runs them: ' + fellBack.substring('ArchUnit runs: '.length()))
+                    }
+                    def argumentFile = { String name, Collection<File> entries ->
+                        def file = new File(directory, name)
+                        def joined = entries.unique()*.absolutePath.join(File.pathSeparator).replace('\\', '\\\\')
+                        file.text = "-cp\n\"${joined}\"\n"
+                        "@${file.absolutePath}".toString()
+                    }
+                    def run = { List<String> command ->
+                        def process = new ProcessBuilder(command).directory(projectDirectory).redirectErrorStream(true)
+                            .start()
+                        def log = process.inputStream.getText('UTF-8')
+                        def exit = process.waitFor()
+                        if (exit != 0) {
+                            throw new GradleException(processFailure('Spring architecture rules', exit, log))
                         }
                     }
+                    def bin = { String name -> new File(System.getProperty('java.home'), "bin/${name}").absolutePath }
+                    def digest = java.security.MessageDigest.getInstance('SHA-256')
+                    ruleSources.each { digest.update(it.bytes) }
+                    def jdk = "${System.getProperty('java.vendor')}|${System.getProperty('java.version')}"
+                    digest.update("${pinned.archunit}|${pinned.asm}|${jdk}".getBytes('UTF-8'))
+                    def classes = new File(cacheRoot, digest.digest().encodeHex().toString())
+                    if (!classes.isDirectory()) {
+                        def staging = new File(cacheRoot, "${classes.name}.${UUID.randomUUID()}")
+                        staging.mkdirs()
+                        run([bin('javac'), '-proc:none', '-nowarn', '-d', staging.absolutePath,
+                             argumentFile('compile.args', libraries)] + ruleSources*.absolutePath)
+                        try {
+                            java.nio.file.Files.move(staging.toPath(), classes.toPath(),
+                                java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                        } catch (java.nio.file.FileSystemException raced) {
+                            staging.deleteDir()
+                            if (!classes.isDirectory()) {
+                                throw raced
+                            }
+                        }
+                    }
+                    output.delete()
+                    def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
+                    run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles +
+                        ['ArchRules', output.absolutePath, mainClasses*.absolutePath.join(File.pathSeparator),
+                         unitTestClasses*.absolutePath.join(File.pathSeparator),
+                         otherTestClasses*.absolutePath.join(File.pathSeparator)])
                 }
-                output.delete()
-                def roles = springRoles == null ? [] : ["-Dnitpicker.spring.roles=${springRoles}".toString()]
-                run([bin('java'), argumentFile('run.args', [classes] + libraries + projectPath)] + roles + ['ArchRules',
-                     output.absolutePath, mainClasses*.absolutePath.join(File.pathSeparator),
-                     unitTestClasses*.absolutePath.join(File.pathSeparator),
-                     otherTestClasses*.absolutePath.join(File.pathSeparator)])
             }
         }
 
@@ -1520,7 +1525,7 @@ allprojects {
         // there; otherwise languages/java/gradle/StructureMetrics.java parses the main sources with the
         // JDK's own compiler tree API in single-file source mode, run by the newest JDK that runs Gradle
         // or compiles the sources: no extra dependency and no version to pin.
-        tasks.register('nitpickerStructure') {
+        tasks.register('nitpickerStructure') { task ->
             group = 'nitpicker'
             def metricsSource = new File(initScriptDir, 'StructureMetrics.java')
             onlyIf {
@@ -1537,6 +1542,7 @@ allprojects {
                 def roots = lintedMainDirs().findAll { it.exists() }.collect { relativeToRoot(it) }
                 def output = reportDir.get().file('structure.json').asFile
                 def classesOutput = reportDir.get().file('classes.json').asFile
+                def skipped = reportDir.get().file('structure-skipped.txt').asFile
                 def enginePlan = new File(temporaryDir, 'structure-engine-plan.json')
                 enginePlan.text = groovy.json.JsonOutput.toJson([
                     structure : output.absolutePath,
@@ -1544,25 +1550,34 @@ allprojects {
                     projectDir: analysisRoot.absolutePath,
                     roots     : roots,
                 ])
-                writeRules('structure-engine', enginePlan)
-                if (output.isFile() && classesOutput.isFile()) {
-                    return
-                }
-                def java
+                // The JDK StructureMetrics would run on, found here on the task's thread; a failure to find it
+                // counts only when the engine leaves the metrics to StructureMetrics.
+                def java = null
+                def noJava = null
                 try {
                     java = project.ext.nitpickerSourceJava().java
                 } catch (Exception e) {
-                    reportDir.get().file('structure-skipped.txt').asFile.text =
-                        ("The structure metrics parse the sources with the javac of the JVM they run on, and Gradle " +
-                            "found no JDK that new: install one where Gradle looks for toolchains, or let Gradle " +
-                            "download it. ${e.message ?: ''}").replaceAll(/\s+/, ' ').trim() + '\n'
-                    return
+                    noJava = e
                 }
-                def result = runHelper('structure-metrics', metricsSource, java,
-                    [output.absolutePath, classesOutput.absolutePath, analysisRoot.absolutePath] + roots)
-                if (result.status != 0) {
-                    throw new GradleException(
-                        processFailure('StructureMetrics', result.status, result.stdout + result.stderr))
+                // The engine call and StructureMetrics run on a Gradle worker, so the project's other tool tasks
+                // run meanwhile.
+                toolHost.inWorker(task) {
+                    writeRules('structure-engine', enginePlan)
+                    if (output.isFile() && classesOutput.isFile()) {
+                        return
+                    }
+                    if (noJava != null) {
+                        skipped.text = ("The structure metrics parse the sources with the javac of the JVM they run " +
+                            "on, and Gradle found no JDK that new: install one where Gradle looks for toolchains, or " +
+                            "let Gradle download it. ${noJava.message ?: ''}").replaceAll(/\s+/, ' ').trim() + '\n'
+                        return
+                    }
+                    def result = runHelper('structure-metrics', metricsSource, java,
+                        [output.absolutePath, classesOutput.absolutePath, analysisRoot.absolutePath] + roots)
+                    if (result.status != 0) {
+                        throw new GradleException(
+                            processFailure('StructureMetrics', result.status, result.stdout + result.stderr))
+                    }
                 }
             }
         }
@@ -1679,9 +1694,9 @@ allprojects {
                 }
             }.unique().sort()
         }
-        def runJdeps = { Collection<File> classDirs, Closure onLine ->
-            def staged = layout.buildDirectory.dir('nitpicker-jdeps-classes').get().asFile
-            delete staged
+        // Runs on a Gradle worker: staged is a directory of the build's own, read on the task's thread.
+        def runJdeps = { Collection<File> classDirs, File staged, Closure onLine ->
+            staged.deleteDir()
             staged.mkdirs()
             def analyzed = classDirs.withIndex().collect { directory, index ->
                 def target = new File(staged, index.toString())
@@ -1707,12 +1722,12 @@ allprojects {
                 hosted.stdout.toString().eachLine { onLine(it) }
                 result = hosted.status as int
             }
-            delete staged
+            staged.deleteDir()
             if (result != 0) {
                 throw new GradleException("jdeps failed (${jdeps}) with exit code ${result}")
             }
         }
-        tasks.register('nitpickerJdeps') {
+        tasks.register('nitpickerJdeps') { task ->
             group = 'nitpicker'
             dependsOn { [tasks.named('classes')] + testSourceSets().collect { tasks.named(it.classesTaskName) } }
             onlyIf {
@@ -1732,28 +1747,32 @@ allprojects {
                 def mainDirs = sourceSets.main.output.classesDirs.files.findAll { it.exists() }
                 def testDirs = testSourceSets().collectMany { it.output.classesDirs.files }
                     .findAll { it.exists() && !mainDirs.contains(it) }.unique()
-                def mainClasses = classNamesIn(mainDirs)
-                def mainClassSet = mainClasses as Set
-                def testClassSet = classNamesIn(testDirs) as Set
-                def analyzed = (mainDirs + testDirs).findAll { !classNamesIn([it]).isEmpty() }
-                def sourceOf = { String line -> line.trim().split(/\s+/)[0] }
-                reportDir.get().file('jdeps.txt').asFile.withWriter('UTF-8') { mainEdges ->
-                    reportDir.get().file('jdeps-test.txt').asFile.withWriter('UTF-8') { testEdges ->
-                        if (!analyzed.isEmpty()) {
-                            runJdeps(analyzed) { String line ->
-                                if (line ==~ /^\s+\S+\s+->\s+\S+.*/) {
-                                    def source = sourceOf(line)
-                                    if (mainClassSet.contains(source)) {
-                                        mainEdges.write(line + '\n')
-                                    } else if (testClassSet.contains(source)) {
-                                        testEdges.write(line + '\n')
+                def staged = layout.buildDirectory.dir('nitpicker-jdeps-classes').get().asFile
+                // jdeps runs on a Gradle worker, so the project's other tool tasks run meanwhile.
+                toolHost.inWorker(task) {
+                    def mainClasses = classNamesIn(mainDirs)
+                    def mainClassSet = mainClasses as Set
+                    def testClassSet = classNamesIn(testDirs) as Set
+                    def analyzed = (mainDirs + testDirs).findAll { !classNamesIn([it]).isEmpty() }
+                    def sourceOf = { String line -> line.trim().split(/\s+/)[0] }
+                    reportDir.get().file('jdeps.txt').asFile.withWriter('UTF-8') { mainEdges ->
+                        reportDir.get().file('jdeps-test.txt').asFile.withWriter('UTF-8') { testEdges ->
+                            if (!analyzed.isEmpty()) {
+                                runJdeps(analyzed, staged) { String line ->
+                                    if (line ==~ /^\s+\S+\s+->\s+\S+.*/) {
+                                        def source = sourceOf(line)
+                                        if (mainClassSet.contains(source)) {
+                                            mainEdges.write(line + '\n')
+                                        } else if (testClassSet.contains(source)) {
+                                            testEdges.write(line + '\n')
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    reportDir.get().file('jdeps-classes.txt').asFile.text = mainClasses.collect { it + '\n' }.join('')
                 }
-                reportDir.get().file('jdeps-classes.txt').asFile.text = mainClasses.collect { it + '\n' }.join('')
             }
         }
         tasks.named('nitpickerJava') { dependsOn 'nitpickerJdeps' }
