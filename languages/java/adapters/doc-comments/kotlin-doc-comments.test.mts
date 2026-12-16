@@ -88,6 +88,10 @@ describe('kotlinDocComments', () => {
       'val s = "/** Not one. */"\nval t = """\n/** Nor this. */\n"""\n',
     ],
     ['a destructuring declaration', 'class A {\n  /** Both. */\n  val (a, b) = 1 to 2\n}\n'],
+    [
+      'an asterisk banner divider',
+      'class A {\n  /******** Lists ********/\n  fun push() {}\n  /** *** Lists *** */\n  fun pop() {}\n}\n',
+    ],
   ])('skips %s', (_case, source) => {
     expect(declared(source)).toEqual([]);
   });
