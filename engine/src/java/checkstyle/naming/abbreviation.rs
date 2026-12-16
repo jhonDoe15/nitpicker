@@ -82,6 +82,9 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     }
     for name in names {
         let text = file.text_of(name);
+        if node.kind() == "field_declaration" && constant_style(text) {
+            continue;
+        }
         if abbreviated(text) {
             let message = format!(
                 "Abbreviation in name '{text}' must contain no more than '1' consecutive capital letters."
@@ -93,6 +96,11 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
             );
         }
     }
+}
+
+fn constant_style(name: &str) -> bool {
+    name.contains('_')
+        && name.chars().all(|c| c.is_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
 fn abbreviated(name: &str) -> bool {

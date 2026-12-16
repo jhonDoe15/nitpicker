@@ -60,6 +60,10 @@ const SCOPED_CHECKS: readonly (readonly [string, string])[] = [
   ['Indentation', '//TEXT_BLOCK_LITERAL_END'],
   [FIELD_RULE, "//VARIABLE_DEF/IDENT[matches(@text, '^[a-z]$')]"],
   [
+    'AbbreviationAsWordInName',
+    "//OBJBLOCK/VARIABLE_DEF/IDENT[contains(@text, '_') and matches(@text, '^[\\p{Lu}0-9_]+$')]",
+  ],
+  [
     'MethodName',
     `//METHOD_DEF[./MODIFIERS/ANNOTATION[./IDENT${TEST_ANNOTATION} or ./DOT/IDENT[last()]${TEST_ANNOTATION}]]` +
       "/IDENT[matches(@text, '^[a-z][a-z0-9][a-zA-Z0-9]*(_[a-zA-Z0-9]+)*$')]",
