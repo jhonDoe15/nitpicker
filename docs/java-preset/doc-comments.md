@@ -24,9 +24,10 @@ the stems are those of the TypeScript rule.
   class is not read.
 - **Javadoc markup.** A `<pre>` block counts as a code example, like a Markdown fence, so an
   `@Override` line inside it does not end the description, while prose on the same line before
-  `<pre>` or after `</pre>` still counts; other HTML tags (`<p>`, `<b>`,
-  `<code>` ...) and entities (`&amp;`) are dropped, and inline tags (`{@code x}`, `{@link Order}`)
-  read as their text.
+  `<pre>` or after `</pre>` still counts; lines inside paired `<ul>`/`<ol>` lists and `<li>` items
+  read as bullet lines so they do not count toward the length limit while their words still count
+  against restating the name; other HTML tags (`<p>`, `<b>`, `<code>` ...) and entities (`&amp;`)
+  are dropped, and inline tags (`{@code x}`, `{@link Order}`) read as their text.
 - **Findings.** Tool `facts`, rule `doc-comment-content`, on the comment's first line. The
   identity is `doc-comment:<qualified name>:restating` or `:long`, where the qualified name holds
   the enclosing types and, for a method or constructor, the parameter types with type-use
