@@ -12,43 +12,45 @@ dependencies {
 }
 
 def analyzedClassDirs = project.ext.nitpickerAnalyzedClassDirs
-tasks.register('nitpickerForbiddenApis', JavaExec) {
+tasks.register('nitpickerForbiddenApis') { task ->
     group = 'nitpicker'
     dependsOn tasks.named('classes')
-    classpath = configurations.nitpickerForbiddenApis
-    mainClass = 'de.thetaphi.forbiddenapis.cli.CliMain'
-    ignoreExitValue = true
     def report = reportDir.map { it.file('forbidden-apis.txt') }
     inputs.files({ analyzedClassDirs() }, sourceSets.main.compileClasspath, new File(rulesDir, 'forbidden-apis.txt'))
         .withPropertyName('classes')
     inputs.files(project.ext.nitpickerToolCommandInputs).withPropertyName('toolCommands')
     outputs.file(report).withPropertyName('report')
-    def log = new ByteArrayOutputStream()
-    def errors = new ByteArrayOutputStream()
-    def command = null
-    def checkExit = { int code, String text ->
-        report.get().asFile.text = text
-        if (!command.accepts(code)) {
-            throw new GradleException("forbiddenapis failed with exit code ${code}: ${text.trim()}")
-        }
-    }
-    gradle.ext.nitpickerToolHost.exec(it) { int status, String output, String failures -> checkExit(status, output + failures) }
     onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
-    doFirst {
+    doLast {
         reportDir.get().asFile.mkdirs()
-        standardOutput = log
-        errorOutput = errors
         def classDirs = analyzedClassDirs().findAll { it.exists() }
         def libraries = sourceSets.main.compileClasspath.files.findAll { it.exists() }
-        command = toolCommand('forbiddenapis', [
-            classDirectories: classDirs*.absolutePath,
-            libraries       : libraries*.absolutePath,
-            signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
-        ], temporaryDir)
-        args(command.args)
-    }
-    doLast {
-        checkExit(executionResult.get().exitValue, log.toString('UTF-8') + errors.toString('UTF-8'))
+        def reportFile = report.get().asFile
+        def commandDirectory = temporaryDir
+        def toolHost = gradle.ext.nitpickerToolHost
+        def job = [
+            java     : project.extensions.getByType(JavaToolchainService)
+                .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
+                .executablePath.asFile.absolutePath,
+            classpath: configurations.nitpickerForbiddenApis.files*.absolutePath,
+            mainClass: 'de.thetaphi.forbiddenapis.cli.CliMain',
+            cwd      : projectDir.absolutePath,
+        ]
+        // The command line is built and forbiddenapis runs on a Gradle worker, so the project's other tool
+        // tasks run meanwhile.
+        toolHost.inWorker(task) { ExecOperations exec ->
+            def command = toolCommand('forbiddenapis', [
+                classDirectories: classDirs*.absolutePath,
+                libraries       : libraries*.absolutePath,
+                signatures      : new File(rulesDir, 'forbidden-apis.txt').absolutePath,
+            ], commandDirectory)
+            def result = toolHost.javaExec(project, exec, job + [args: command.args.collect { it.toString() }])
+            def text = result.stdout + result.stderr
+            reportFile.text = text
+            if (!command.accepts(result.status)) {
+                throw new GradleException("forbiddenapis failed with exit code ${result.status}: ${text.trim()}")
+            }
+        }
     }
 }
 
@@ -73,7 +75,7 @@ tasks.register('nitpickerLint') {
                 it.exists() && !project.fileTree(it) { include '**/*.class' }.isEmpty()
             }
     }
-    doLast {
+    doLast { task ->
         def compile = tasks.named('compileJava').get()
         def testSets = project.ext.nitpickerTestSourceSets().findAll { !it.allJava.files.isEmpty() }
         def testCompiles = testSets.collect { tasks.named(it.compileJavaTaskName).get() }
@@ -110,8 +112,12 @@ tasks.register('nitpickerLint') {
                 ],
             ]),
         ])
-        runNode(guardsRunner, [reportDir.get().asFile.absolutePath] + (lintBaseline ? [lintBaseline.toString()] : []),
-            'nitpicker could not run the javac lint', gradle.ext.nitpickerToolHost.environment(project))
+        // The javac runs go to a Gradle worker, so the project's other tool tasks run meanwhile.
+        def arguments = [reportDir.get().asFile.absolutePath] + (lintBaseline ? [lintBaseline.toString()] : [])
+        def environment = gradle.ext.nitpickerToolHost.environment(project)
+        gradle.ext.nitpickerToolHost.inWorker(task) {
+            runNode(guardsRunner, arguments, 'nitpicker could not run the javac lint', environment)
+        }
     }
 }
 
