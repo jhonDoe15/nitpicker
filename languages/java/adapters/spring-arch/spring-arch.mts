@@ -156,6 +156,11 @@ function describeEntry({ rule, className, detail }: ArchViolation, root: string)
   };
 }
 
+function isUnitSource(file: string): boolean {
+  const sourceSet = /(?:^|[/\\])src[/\\]([^/\\]+)[/\\](?:java|kotlin|groovy)[/\\]/u.exec(file)?.[1];
+  return sourceSet === undefined || sourceSet === 'test' || sourceSet === 'main';
+}
+
 function isKept(
   violation: ArchViolation,
   filePath: string | undefined,
@@ -171,7 +176,7 @@ function isKept(
   return (
     (options.spring !== false || !rule.startsWith(SPRING_RULE_PREFIX)) &&
     !(options.demoModule === true && DEMO_SKIPPED.has(rule)) &&
-    !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: true })) &&
+    !(rule === PLACEMENT && isIntegrationTest({ className, unitSource: isUnitSource(filePath) })) &&
     !(rule === BOUNDARY && options.shown.has(dependencyKey(violation)))
   );
 }
