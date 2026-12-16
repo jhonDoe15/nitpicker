@@ -85,5 +85,9 @@ fn naming_exceptions() {
             .collect::<Vec<_>>()
     };
     assert_eq!(lines("GoogleNonConstantFieldNameCheck"), [2, 3]);
-    assert_eq!(lines("AbbreviationAsWordInNameCheck"), [4, 7, 8, 9]);
+    assert_eq!(lines("MethodNameCheck"), [17, 18, 19]);
+    assert_eq!(
+        lines("AbbreviationAsWordInNameCheck"),
+        [4, 7, 8, 9, 20, 21, 22, 23, 24, 25, 26, 27]
+    );
 }
