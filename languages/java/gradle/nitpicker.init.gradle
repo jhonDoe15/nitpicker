@@ -918,32 +918,31 @@ allprojects {
             }
         }
 
-        tasks.register('nitpickerSpotbugs', JavaExec) {
+        tasks.register('nitpickerSpotbugs') { task ->
             group = 'nitpicker'
             dependsOn tasks.named('classes')
-            classpath = configurations.nitpickerSpotbugs
-            mainClass = 'edu.umd.cs.findbugs.FindBugs2'
-            systemProperty 'findsecbugs.injection.customconfigfile.SqlInjectionDetector',
-                ["${new File(initScriptDir, 'security/jakarta-sinks.txt').absolutePath}|SQL_INJECTION_JPA",
-                 "${new File(initScriptDir, 'security/spring-jdbc-sinks.txt').absolutePath}|SQL_INJECTION_SPRING_JDBC"]
-                    .join(File.pathSeparator)
-            systemProperty 'findsecbugs.injection.customconfigfile.PathTraversalDetector',
-                "${new File(initScriptDir, 'security/path-sinks.txt').absolutePath}|PATH_TRAVERSAL_IN".toString()
-            ignoreExitValue = true
+            def spotbugsProperties = [
+                'findsecbugs.injection.customconfigfile.SqlInjectionDetector':
+                    ["${new File(initScriptDir, 'security/jakarta-sinks.txt').absolutePath}|SQL_INJECTION_JPA",
+                     "${new File(initScriptDir, 'security/spring-jdbc-sinks.txt').absolutePath}|SQL_INJECTION_SPRING_JDBC"]
+                        .join(File.pathSeparator),
+                'findsecbugs.injection.customconfigfile.PathTraversalDetector':
+                    "${new File(initScriptDir, 'security/path-sinks.txt').absolutePath}|PATH_TRAVERSAL_IN".toString(),
+            ]
             def buildRoot = project.rootDir.toPath().toAbsolutePath().normalize()
-            def engineRun = [process: null, rerun: null]
-            def engineFinished = { File log ->
-                def running = engineRun.process
-                engineRun.process = null
-                if (running != null) {
-                    rulesDone(running, 'spotbugs-engine', log)
-                }
+            // The JVM SpotBugs ran on as a JavaExec task: the project's toolchain, or the one running Gradle.
+            def spotbugsLauncher = {
+                project.extensions.getByType(JavaToolchainService)
+                    .launcherFor(project.extensions.getByType(JavaPluginExtension).toolchain).get()
             }
-            doFirst {
-                reportDir.get().asFile.mkdirs()
-                def engineLog = reportDir.get().file('spotbugs-engine-log.txt').asFile
-                reportDir.get().file('spotbugs-engine.sarif').asFile.delete()
-                reportDir.get().file('spotbugs.sarif').asFile.delete()
+            doLast {
+                def directory = reportDir.get().asFile
+                directory.mkdirs()
+                def engineLog = new File(directory, 'spotbugs-engine-log.txt')
+                def engineSarif = new File(directory, 'spotbugs-engine.sarif')
+                def sarif = new File(directory, 'spotbugs.sarif')
+                engineSarif.delete()
+                sarif.delete()
                 def sourcePath = mainSources.files.findAll { it.exists() }.join(File.pathSeparator)
                 def classDirs = analyzedClassDirs().findAll { it.exists() }
                 def auxiliary = (kotlinPreset ? sourceSets.main.runtimeClasspath.files
@@ -958,7 +957,8 @@ allprojects {
                     [processorOutput]).findAll { it != null && it.exists() }
                 // The patterns nitpicker's engine has rebuilt run on it, from the sources, when the classes
                 // SpotBugs reads all come from the Java sources javac compiled.
-                def engineArguments = []
+                def launcher = spotbugsLauncher()
+                def enginePlan = null
                 def compileTask = tasks.named('compileJava').get()
                 def processorArguments = compileTask.options.compilerArgs.any {
                     it in ['-processor', '-processorpath', '--processor-path', '--processor-module-path']
@@ -966,9 +966,9 @@ allprojects {
                 if (!kotlinPreset && classDirs.toList() == [compileTask.destinationDirectory.get().asFile] &&
                         !processorArguments &&
                         nitpickerArgument('nitpicker.spotbugs.settings') == null) {
-                    def enginePlan = reportDir.get().file('spotbugs-engine-plan.json').asFile
+                    enginePlan = new File(directory, 'spotbugs-engine-plan.json')
                     enginePlan.text = groovy.json.JsonOutput.toJson([
-                        reportDir    : reportDir.get().asFile.absolutePath,
+                        reportDir    : directory.absolutePath,
                         sources      : compileTask.source.files.findAll { it.name.endsWith('.java') }*.absolutePath.sort(),
                         classpath    : sourceSets.main.compileClasspath.files
                             .findAll { it.exists() && !classDirs.contains(it) }*.absolutePath,
@@ -981,83 +981,102 @@ allprojects {
                             .findAll { it != null }*.absolutePath,
                         generatedRoots: generatedRoots*.absolutePath,
                         analyzeGenerated: analyzeGenerated,
-                        javaHome     : (javaLauncher.orNull?.metadata?.installationPath?.asFile
-                            ?: new File(System.getProperty('java.home'))).absolutePath,
+                        javaHome     : launcher.metadata.installationPath.asFile.absolutePath,
                     ])
-                    engineRun.process = startRules('spotbugs-engine', enginePlan, engineLog)
-                    def firstLine = engineRun.process.inputStream.newReader('UTF-8').readLine()
-                    if (firstLine == null) {
-                        engineFinished(engineLog)
-                    }
-                    if (reportDir.get().file('spotbugs.sarif').asFile.exists()) {
-                        // The engine reported every pattern the enabled detectors report: SpotBugs has nothing left to run.
-                        throw new StopExecutionException()
-                    }
-                    engineArguments = reportDir.get().file('spotbugs-engine-arguments.txt').asFile.readLines()
-                        .findAll { !it.isEmpty() }
                 }
-                try {
-                if (!analyzeGenerated) {
-                    if (!generatedRoots.isEmpty()) {
-                        def list = reportDir.get().file('spotbugs-targets.txt').asFile
-                        def helper = new File(initScriptDir, 'generated/GeneratedClasses.java')
-                        def result = runHelper('generated-classes', helper, project.ext.nitpickerSourceJava().java,
-                            [list.absolutePath] +
-                            classDirs.collectMany { ['--classes', it.absolutePath] } +
-                            generatedRoots.collectMany { ['--generated', it.absolutePath] } +
-                            lintedMainDirs().collectMany { ['--written', it.absolutePath] })
-                        if (result.status != 0) {
-                            throw new GradleException(
-                                processFailure('GeneratedClasses', result.status, result.stdout + result.stderr))
-                        }
-                        if (list.length() == 0) {
-                            throw new StopExecutionException()
-                        }
-                        targets = ['-analyzeFromFile', list.absolutePath]
-                        auxiliary = (auxiliary + classDirs).unique()
-                    }
-                }
-                def auxiliaryFile = reportDir.get().file('spotbugs-aux-classpath.txt').asFile
-                auxiliaryFile.text = auxiliary*.absolutePath.join('\n')
+                // Generated classes are left out through a list GeneratedClasses writes from the class directories.
+                def generatedFilter = !analyzeGenerated && !generatedRoots.isEmpty() ? [
+                    list     : new File(directory, 'spotbugs-targets.txt'),
+                    launcher : project.ext.nitpickerSourceJava().java,
+                    arguments: classDirs.collectMany { ['--classes', it.absolutePath] } +
+                        generatedRoots.collectMany { ['--generated', it.absolutePath] } +
+                        lintedMainDirs().collectMany { ['--written', it.absolutePath] },
+                ] : null
+                def auxiliaryFile = new File(directory, 'spotbugs-aux-classpath.txt')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
-                def spotbugsArguments = { List added ->
-                    nitpickerSettings('spotbugs', ['-effort:default', '-low', '-exclude',
-                      new File(initScriptDir, 'security/low-priority.xml').absolutePath]) + ['-sarif',
-                      '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)] +
-                    added + [
-                      '-exclude', new File(initScriptDir, 'security/exclude.xml').absolutePath,
-                      '-output', reportDir.get().file('spotbugs.sarif').asFile.absolutePath,
-                      '-sourcepath', sourcePath] +
-                    (auxiliary.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
-                    targets
-                }
-                if (engineRun.process != null) {
-                    engineRun.rerun = spotbugsArguments([])
-                }
-                args(spotbugsArguments(engineArguments))
-                } catch (Throwable stopped) {
-                    engineFinished(engineLog)
-                    throw stopped
-                }
-            }
-            doLast {
-                def engineLog = reportDir.get().file('spotbugs-engine-log.txt').asFile
-                def beside = engineRun.process != null
-                engineFinished(engineLog)
-                if (beside && !reportDir.get().file('spotbugs-engine.sarif').asFile.exists()) {
-                    // The engine failed while SpotBugs ran with its omitted detectors and exclude filter (failing
-                    // removes that filter, so the first run may even have failed to start): SpotBugs runs again with
-                    // nothing left out and its report replaces the first one.
-                    toolHost.java(project, [
-                        java     : javaLauncher.orNull?.executablePath?.asFile?.absolutePath ?:
-                            new File(System.getProperty('java.home'), 'bin/java').absolutePath,
-                        jvmArgs  : allJvmArgs.collect { it.toString() },
-                        classpath: classpath.files*.absolutePath,
-                        mainClass: mainClass.get(),
-                        args     : engineRun.rerun,
-                        cwd      : workingDir.absolutePath,
-                    ])
+                def leading = nitpickerSettings('spotbugs', ['-effort:default', '-low', '-exclude',
+                    new File(initScriptDir, 'security/low-priority.xml').absolutePath]) + ['-sarif',
+                    '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)]
+                def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
+                def java = launcher.executablePath.asFile.absolutePath
+                def classpath = configurations.nitpickerSpotbugs.files
+                def projectDirectory = projectDir
+                // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
+                // tasks run meanwhile.
+                toolHost.inWorker(task) { ExecOperations exec ->
+                    def engine = null
+                    def engineFinished = {
+                        def running = engine
+                        engine = null
+                        if (running != null) {
+                            rulesDone(running, 'spotbugs-engine', engineLog)
+                        }
+                    }
+                    def spotbugs = { List<String> arguments ->
+                        exec.javaexec { spec ->
+                            spec.executable = java
+                            spec.classpath(classpath)
+                            spec.mainClass.set('edu.umd.cs.findbugs.FindBugs2')
+                            spec.systemProperties(spotbugsProperties)
+                            spec.args(arguments)
+                            spec.ignoreExitValue = true
+                            spec.workingDir = projectDirectory
+                        }
+                    }
+                    def engineArguments = []
+                    if (enginePlan != null) {
+                        engine = startRules('spotbugs-engine', enginePlan, engineLog)
+                        def firstLine = engine.inputStream.newReader('UTF-8').readLine()
+                        if (firstLine == null) {
+                            engineFinished()
+                        }
+                        if (sarif.exists()) {
+                            // The engine reported every pattern the enabled detectors report: SpotBugs has
+                            // nothing left to run.
+                            return
+                        }
+                        engineArguments = new File(directory, 'spotbugs-engine-arguments.txt').readLines()
+                            .findAll { !it.isEmpty() }
+                    }
+                    def analyzed = targets
+                    def loaded = auxiliary
+                    try {
+                        if (generatedFilter != null) {
+                            def helper = new File(initScriptDir, 'generated/GeneratedClasses.java')
+                            def result = runHelper('generated-classes', helper, generatedFilter.launcher,
+                                [generatedFilter.list.absolutePath] + generatedFilter.arguments)
+                            if (result.status != 0) {
+                                throw new GradleException(
+                                    processFailure('GeneratedClasses', result.status, result.stdout + result.stderr))
+                            }
+                            if (generatedFilter.list.length() == 0) {
+                                engineFinished()
+                                return
+                            }
+                            analyzed = ['-analyzeFromFile', generatedFilter.list.absolutePath]
+                            loaded = (auxiliary + classDirs).unique()
+                        }
+                        auxiliaryFile.text = loaded*.absolutePath.join('\n')
+                        def spotbugsArguments = { List added ->
+                            leading + added +
+                                ['-exclude', exclude, '-output', sarif.absolutePath, '-sourcepath', sourcePath] +
+                                (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
+                                analyzed
+                        }
+                        spotbugs(spotbugsArguments(engineArguments))
+                        def beside = engine != null
+                        engineFinished()
+                        if (beside && !engineSarif.exists()) {
+                            // The engine failed while SpotBugs ran with its omitted detectors and exclude
+                            // filter (failing removes that filter, so the first run may even have failed to
+                            // start): SpotBugs runs again with nothing left out and its report replaces the first.
+                            spotbugs(spotbugsArguments([]))
+                        }
+                    } catch (Throwable stopped) {
+                        engineFinished()
+                        throw stopped
+                    }
                 }
             }
             onlyIf { analyzedClassDirs().any { it.exists() && it.list()?.length } }
