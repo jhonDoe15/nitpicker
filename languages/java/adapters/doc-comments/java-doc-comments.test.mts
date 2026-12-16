@@ -280,6 +280,49 @@ describe('javaDocComments', () => {
     ]);
   });
 
+  it('marks HTML list items in <ul>/<ol> and standalone <li> as bullets without swallowing unclosed lists', () => {
+    const source = [
+      'class A {',
+      '  /**',
+      '   * Returns the effective limit.',
+      '   * <ul>',
+      '   *   <li>null input: default limit</li>',
+      '   *   <li>negative:',
+      '   *       rejected</li>',
+      '   *   <li>- already bulleted</li>',
+      '   * </ul>',
+      '   * <ol><li>first</li><li>second</li></ol> After list.',
+      '   */',
+      '  int limit(Integer requested) { return 0; }',
+      '  /**',
+      '   * Unclosed list:',
+      '   * <ul>',
+      '   *   <li>one case',
+      '   * Plain line after.',
+      '   * @param x the input',
+      '   */',
+      '  int other(int x) { return x; }',
+      '}',
+    ].join('\n');
+
+    expect(javaDocComments(source).map(({ lines, detailed }) => [lines, detailed])).toEqual([
+      [
+        [
+          'Returns the effective limit.',
+          '- null input: default limit',
+          '- negative:',
+          '- rejected',
+          '- already bulleted',
+          '- first',
+          '- second',
+          'After list.',
+        ],
+        false,
+      ],
+      [['Unclosed list:', '- one case', 'Plain line after.'], true],
+    ]);
+  });
+
   it('reads a Markdown doc comment of /// lines, but not a //// banner', () => {
     const source = [
       'class A {',

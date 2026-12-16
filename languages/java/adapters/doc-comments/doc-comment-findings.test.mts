@@ -129,4 +129,29 @@ describe('readDocCommentFindings', () => {
 
     expect(readDocCommentFindings({ projectRoot, manifest, kotlin: true })).toEqual([]);
   });
+
+  it('does not count <ul>/<ol> case lists or tag lines toward the length limit', () => {
+    const projectRoot = project({
+      'app/src/main/java/shop/Limits.java': [
+        'package shop;',
+        'class Limits {',
+        '  /**',
+        '   * Returns the effective limit.',
+        '   * <ul>',
+        '   *   <li>null input: default limit</li>',
+        '   *   <li>negative: rejected</li>',
+        '   *   <li>zero: clamped to minimum</li>',
+        '   *   <li>above max: clamped</li>',
+        '   *   <li>NaN: rejected</li>',
+        '   * </ul>',
+        '   * @param requested the caller limit',
+        '   * @return the bounded limit',
+        '   */',
+        '  int limit(Integer requested) { return 0; }',
+        '}',
+      ].join('\n'),
+    });
+
+    expect(readDocCommentFindings({ projectRoot, manifest: MANIFEST, kotlin: false })).toEqual([]);
+  });
 });

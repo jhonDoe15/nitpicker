@@ -17,8 +17,9 @@ const SUFFIXES = [
 ];
 const MIN_STEM_LENGTH = 3;
 const CODE_FENCE = /^(?:```|~~~)/u;
-const EXAMPLE_TAG = /^@example(?![\w-])/u;
-const BLOCK_TAG = /^@[A-Za-z][\w-]*(?=[\s{]|$)/u;
+const TAG_SECTION = /^@(?:example|param|arg|argument|returns?|throws|exception)(?![\w-])/iu;
+const BLOCK_TAG = /^@[A-Za-z][\w-]*(?=[\s{[]|$)/u;
+const BULLET_LINE = /^(?:[-*+•]|\d+[.)])\s/u;
 const INLINE_TAG = /\{@\w+\b\s*((?:[^\s}][^}]*)?)\}/gu;
 const NAMED_TAGS = new Set([
   'param',
@@ -157,8 +158,8 @@ function codeExampleState(state: Reading, raw: string, isFence: boolean): Readin
     return { ...state, code: true };
   }
   const tag = BLOCK_TAG.test(line);
-  const example = EXAMPLE_TAG.test(line) || (state.example && !tag);
-  return { fenced: false, example, code: example || tag };
+  const example = TAG_SECTION.test(line) || (state.example && !tag);
+  return { fenced: false, example, code: example || tag || BULLET_LINE.test(line) };
 }
 
 function proseLines(lines: readonly string[]): string[] {
