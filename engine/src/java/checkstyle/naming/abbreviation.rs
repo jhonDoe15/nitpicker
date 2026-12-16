@@ -111,12 +111,19 @@ fn constant_style(name: &str) -> bool {
 }
 
 fn abbreviated(name: &str) -> bool {
-    let mut run = 0;
-    for c in name.chars() {
-        run = if c.is_uppercase() { run + 1 } else { 0 };
-        if run > 1 {
-            return true;
+    let mut chars = name.chars();
+    let mut previous = None;
+    while let Some(c) = chars.next() {
+        if c.is_uppercase() && previous.is_some_and(char::is_uppercase) {
+            let mut rest = chars.clone();
+            let article = previous == Some('A')
+                && rest.next().is_some_and(char::is_lowercase)
+                && rest.next().is_some_and(char::is_lowercase);
+            if !article {
+                return true;
+            }
         }
+        previous = Some(c);
     }
     false
 }
