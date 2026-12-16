@@ -995,12 +995,21 @@ allprojects {
                 def auxiliaryFile = new File(directory, 'spotbugs-aux-classpath.txt')
                 // The engine arguments follow -pluginList: -omitVisitors names plugin detectors, which
                 // SpotBugs only knows once the plugin list is read.
+                // SpotBugs' own jars are resolved here, on the task's thread. A failure to resolve them counts
+                // only when SpotBugs has to run: not when the engine reports every pattern.
                 def leading = nitpickerSettings('spotbugs', ['-effort:default', '-low', '-exclude',
-                    new File(initScriptDir, 'security/low-priority.xml').absolutePath]) + ['-sarif',
-                    '-pluginList', configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)]
+                    new File(initScriptDir, 'security/low-priority.xml').absolutePath]) + ['-sarif', '-pluginList']
+                def plugins = null
+                def classpath = null
+                def jarsFailure = null
+                try {
+                    plugins = configurations.nitpickerSpotbugsPlugins.files*.absolutePath.join(File.pathSeparator)
+                    classpath = configurations.nitpickerSpotbugs.files
+                } catch (Exception unresolved) {
+                    jarsFailure = unresolved
+                }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
                 def java = launcher.executablePath.asFile.absolutePath
-                def classpath = configurations.nitpickerSpotbugs.files
                 def projectDirectory = projectDir
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
@@ -1014,6 +1023,9 @@ allprojects {
                         }
                     }
                     def spotbugs = { List<String> arguments ->
+                        if (jarsFailure != null) {
+                            throw jarsFailure
+                        }
                         exec.javaexec { spec ->
                             spec.executable = java
                             spec.classpath(classpath)
@@ -1059,7 +1071,7 @@ allprojects {
                         }
                         auxiliaryFile.text = loaded*.absolutePath.join('\n')
                         def spotbugsArguments = { List added ->
-                            leading + added +
+                            leading + [plugins] + added +
                                 ['-exclude', exclude, '-output', sarif.absolutePath, '-sourcepath', sourcePath] +
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
