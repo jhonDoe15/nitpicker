@@ -287,7 +287,7 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(answeredRun.status, answeredOutput).toBe(0);
       expect(readOptional(sarif(answered))).toBe('{"version":"2.1.0","runs":[]}');
       expect(failedTasks(leftOutput), leftOutput).toEqual([':nitpickerSpotbugs']);
-      expect(leftOutput).toContain('com.github.spotbugs:spotbugs');
+      expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
     },
     PROBE_TIMEOUT_MS,
   );

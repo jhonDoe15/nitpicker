@@ -114,7 +114,11 @@ describe('failed nitpicker tool tasks in a Gradle failure', () => {
     );
 
     expect(failedToolTasks(output)).toEqual([
-      { project: ':', task: 'nitpickerSpotbugs', reason: 'GeneratedClasses exited with 1: no classes' },
+      {
+        project: ':',
+        task: 'nitpickerSpotbugs',
+        reason: 'GeneratedClasses exited with 1: no classes',
+      },
     ]);
   });
 
