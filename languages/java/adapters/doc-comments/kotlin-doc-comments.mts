@@ -6,6 +6,7 @@ import {
   declarationStartWith,
   docEntries,
   headerUntil,
+  isAsteriskBanner,
   matchesFrom,
   nameAtEnd,
   nameIndex,
@@ -262,7 +263,12 @@ export function kotlinDocCommentEntries(source: string): DocEntry[] {
   const { types, constructors } = typeDeclarations(code);
   const context = { pairs: bracePairs(code), types };
   return scanned.comments
-    .filter(({ kind }) => kind === 'doc')
+    .filter(
+      ({ kind, start, text }) =>
+        kind === 'doc' &&
+        !source.startsWith('/***', start) &&
+        !isAsteriskBanner(text.slice(1)),
+    )
     .flatMap((doc) =>
       docEntries(context, doc, {
         find: (scope) => declarationAt(code, doc.end, scope),

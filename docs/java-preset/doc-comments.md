@@ -15,8 +15,9 @@ the stems are those of the TypeScript rule.
 - **Where.** `adapters/doc-comments/` reads the `.java` files of the main source roots in Node, on
   Gradle and Maven alike; test sources are left alone, as in the other presets. Comments and string
   literals (text blocks too) are masked first, so a `/**` inside a string is not a doc comment.
-- **What counts.** A `/** ... */` comment (not `/**/`), or a run of `///` Markdown doc comment lines
-  (Java 23; a `////` banner is not one), right before a type (`class`, `interface`, `enum`,
+- **What counts.** A `/** ... */` comment (not `/**/`, not a `/*** ... */` divider, and not a
+  banner whose body is only asterisks around a short title), or a run of `///` Markdown doc comment
+  lines (Java 23; a `////` banner is not one), right before a type (`class`, `interface`, `enum`,
   `record`, `@interface`), a method, a constructor (also a compact record constructor), a field or
   an enum constant, after any annotations and modifiers, at the top level or in a type body. A
   comment before a `package` line, a statement, a local declaration or a member of an anonymous

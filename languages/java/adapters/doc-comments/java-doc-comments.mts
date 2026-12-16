@@ -6,6 +6,7 @@ import {
   declarationStartWith,
   docEntries,
   headerUntil,
+  isAsteriskBanner,
   lineAt,
   lineStarts,
   matchesFrom,
@@ -114,7 +115,11 @@ function docOf(token: string): DocPart | undefined {
   if (isMarkdownLine(token)) {
     return { kind: 'markdown', text: token.slice(MARKDOWN_MARKER.length) };
   }
-  const javadoc = token.startsWith(`${BLOCK_OPEN}*`) && !token.startsWith(`${BLOCK_OPEN}*/`);
+  const javadoc =
+    token.startsWith(`${BLOCK_OPEN}*`) &&
+    !token.startsWith(`${BLOCK_OPEN}*/`) &&
+    !token.startsWith(`${BLOCK_OPEN}**`) &&
+    !isAsteriskBanner(token.slice(BLOCK_OPEN.length + 1, -BLOCK_CLOSE.length));
   return javadoc
     ? { kind: 'javadoc', text: token.slice(BLOCK_OPEN.length, -BLOCK_CLOSE.length) }
     : undefined;

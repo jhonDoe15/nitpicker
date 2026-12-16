@@ -87,8 +87,78 @@ describe('javaDocComments', () => {
       'a return in a body',
       'class A {\n  int a() {\n    /** The value. */\n    return 1;\n  }\n}\n',
     ],
+    [
+      'a banner comment starting with three or more asterisks',
+      'class A {\n  /******** Lists ********/\n  public void push() {}\n  /*** Section ***/\n  public void pop() {}\n  /***/\n  public void peek() {}\n}\n',
+    ],
+    [
+      'a single-line or boxed asterisk banner inside /** */',
+      [
+        'class A {',
+        '  /** *** Lists *** */',
+        '  public void push() {}',
+        '  /** ** Section ** */',
+        '  public void pop() {}',
+        '  /** ***Lists*** */',
+        '  public void clear() {}',
+        '  /** ***** */',
+        '  public void reset() {}',
+        '  /**',
+        '   * ********',
+        '   * Lists',
+        '   * ********',
+        '   */',
+        '  public void size() {}',
+        '  /**',
+        '   * ********',
+        '   * ********',
+        '   */',
+        '  public void empty() {}',
+        '  /**',
+        '   * *** Lists ***',
+        '   */',
+        '  public void first() {}',
+        '}',
+      ].join('\n'),
+    ],
   ])('skips %s', (_case, source) => {
     expect(declared(source)).toEqual([]);
+  });
+
+  it('keeps real /** ... */ docs even when they contain bold or asterisk text', () => {
+    const source = [
+      'class A {',
+      '  /** Lists. */',
+      '  public void lists() {}',
+      '  /** **Note** */',
+      '  public void note() {}',
+      '  /** ** Not a short title because it has too many words here ** */',
+      '  public void longTitle() {}',
+      '  /** ** Sentence. ** */',
+      '  public void sentence() {}',
+      '  /** ** @see A ** */',
+      '  public void tagged() {}',
+      '  /** **   ** */',
+      '  public void blankMiddle() {}',
+      '  /**',
+      '   * ********',
+      '   * Line one.',
+      '   * Line two.',
+      '   * ********',
+      '   */',
+      '  public void multi() {}',
+      '}',
+    ].join('\n');
+
+    expect(declared(source)).toEqual([
+      [2, 'A.lists()'],
+      [4, 'A.note()'],
+      [6, 'A.longTitle()'],
+      [8, 'A.sentence()'],
+      [10, 'A.tagged()'],
+      [12, 'A.blankMiddle()'],
+      [14, 'A.multi()'],
+    ]);
   });
 
   it('reads non-ASCII names, type-use annotations and array parameters, and survives stray @s', () => {
