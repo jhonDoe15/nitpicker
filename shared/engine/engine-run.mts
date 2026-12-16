@@ -80,6 +80,7 @@ const HELPER_SOURCE = [
   "renameSync(done + '.part', done);",
 ].join('\n');
 const POLL_MS = 25;
+const KILL_WAIT_MS = 10_000;
 
 const NO_STATUS = 'null';
 
@@ -114,6 +115,40 @@ function recorded(done: string): EngineRun {
   };
 }
 
+/**
+ * Kills an engine helper and every process it started. Off Windows the helper leads its own process
+ * group, so one signal reaches the engine too, and a wrapper script's children. False when nothing
+ * was left to kill.
+ */
+export function stopEngineTree(
+  pid: number | undefined,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (pid === undefined) {
+    return false;
+  }
+  if (platform === 'win32') {
+    const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      windowsHide: true,
+      stdio: 'ignore',
+      timeout: KILL_WAIT_MS,
+    });
+    return result.status === 0;
+  }
+  try {
+    process.kill(-pid, 'SIGKILL');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Starts the engine in a helper process and returns the wait for it. The deadline counts from this
+ * call, so a wait that starts late gives the engine no extra time. An engine still running at the
+ * deadline is killed with its helper before the helper's folder goes, so a hung engine is not left
+ * behind.
+ */
 export function startEngine(
   argumentList: readonly string[],
   {
@@ -126,6 +161,7 @@ export function startEngine(
     readonly timeoutMs: number;
   },
 ): EngineHandle {
+  const deadline = Date.now() + timeoutMs;
   const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-'));
   const done = path.join(directory, 'done.json');
   const child = spawn(process.execPath, ['-e', HELPER_SOURCE, done, binary, ...argumentList], {
@@ -136,19 +172,21 @@ export function startEngine(
     ),
     stdio: 'ignore',
     windowsHide: true,
+    detached: process.platform !== 'win32',
   });
   child.on('error', () => undefined);
   child.unref();
   const started = child.pid !== undefined;
   return () => {
-    const deadline = Date.now() + timeoutMs;
     for (const pause of pollsUntil(() => !started || existsSync(done), deadline)) {
       sleep(pause);
     }
     try {
-      return existsSync(done)
-        ? recorded(done)
-        : { status: undefined, stdout: '', stderr: 'the engine did not finish' };
+      if (existsSync(done)) {
+        return recorded(done);
+      }
+      stopEngineTree(child.pid);
+      return { status: undefined, stdout: '', stderr: 'the engine did not finish' };
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

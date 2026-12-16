@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,9 +17,29 @@ import {
   traceLines,
   typedFiles,
 } from './engine-rows.mts';
-import { runEngine, runEngineSync, startEngine } from './engine-run.mts';
+import { runEngine, runEngineSync, startEngine, stopEngineTree } from './engine-run.mts';
 
 const ENGINE_WAIT_MS = 60_000;
+const HUNG_ENGINE_MS = 1500;
+const QUIET_MS = 300;
+const NOT_FINISHED = { status: undefined, stdout: '', stderr: 'the engine did not finish' };
+
+function pause(milliseconds: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+// An engine that never ends and starts a child of its own; the child appends to `ticks` until killed.
+function hungEngineScript(ticks: string): string {
+  const child = `setInterval(() => require("fs").appendFileSync(${JSON.stringify(ticks)}, "."), 20)`;
+  return [
+    `require("child_process").spawn(process.execPath, ["-e", ${JSON.stringify(child)}], { stdio: "ignore" });`,
+    'setInterval(() => undefined, 1000);',
+  ].join(' ');
+}
+
+function sizeOf(file: string): number {
+  return existsSync(file) ? statSync(file).size : 0;
+}
 
 const parsedLine: (text: string) => unknown = JSON.parse;
 const host = { platform: 'linux', arch: 'x64', root: '/package' };
@@ -101,6 +122,48 @@ describe('running the engine', () => {
     });
 
     expect(wait()).toEqual({ status: undefined, stdout: '', stderr: 'the engine did not finish' });
+  });
+
+  it('counts the deadline from the start, so a wait that begins late gives up at once', () => {
+    const wait = startEngine(['-e', 'setInterval(() => undefined, 1000)'], {
+      binary: node,
+      environment: { ...process.env },
+      timeoutMs: QUIET_MS,
+    });
+    pause(2 * QUIET_MS);
+    const before = Date.now();
+
+    expect(wait()).toEqual(NOT_FINISHED);
+    expect(Date.now() - before).toBeLessThan(QUIET_MS);
+  });
+
+  it('kills an engine still running at the deadline, with the processes it started', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'nitpicker-engine-hung-'));
+    const ticks = path.join(directory, 'ticks');
+    try {
+      const wait = startEngine(['-e', hungEngineScript(ticks)], {
+        binary: node,
+        environment: { ...process.env },
+        timeoutMs: HUNG_ENGINE_MS,
+      });
+
+      expect(wait()).toEqual(NOT_FINISHED);
+      pause(QUIET_MS);
+      const after = sizeOf(ticks);
+      pause(QUIET_MS);
+      expect(after).toBeGreaterThan(0);
+      expect(sizeOf(ticks)).toBe(after);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('reports nothing to kill for an engine that never started or already ended', () => {
+    const ended = spawnSync(node, ['-e', '']).pid;
+
+    expect(stopEngineTree(undefined)).toBe(false);
+    expect(stopEngineTree(ended, 'linux')).toBe(false);
+    expect(stopEngineTree(ended, 'win32')).toBe(false);
   });
 
   it('reports no engine when there is no binary to run', async () => {
