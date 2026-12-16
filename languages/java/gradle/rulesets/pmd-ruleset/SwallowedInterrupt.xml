@@ -74,7 +74,9 @@
        $leaves := empty($loops) or exists($end[self::ReturnStatement or self::ThrowStatement])
                   or (count($loops) = 1 and exists($end[self::BreakStatement[not(@Label)]])
                       and exists(($me/../parent::* | $me/../parent::Block/parent::*) intersect $loops)),
-       $waited := ../Block//MethodCall[@MethodName = ('get', 'await', 'awaitTermination', 'invokeAll', 'invokeAny')]
+       (: matches, not a comparison: PMD's Saxon refuses to load a rule whose inline function ($cancels) captures a
+          let value built with a comparison. :)
+       $waited := ../Block//MethodCall[matches(@MethodName, '^(?:get|await|awaitTermination|invokeAll|invokeAny)$')]
                     /*[1][self::VariableAccess]/@Name,
        $cancels := function($call) as xs:boolean {
          $leaves and exists($call/*[1][self::VariableAccess][@Name = $waited])

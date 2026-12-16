@@ -566,10 +566,12 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
        $sentinel := $work[last()]/self::ExpressionStatement/AssignmentExpression[@Operator = '=']
                       /*[1][self::VariableAccess]/@Name
                       [. = $try/preceding-sibling::LocalVariableDeclaration/VariableDeclarator[NullLiteral]/VariableId/@Name],
-       $absent := function($test) as xs:boolean {
-         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $sentinel]
+       (: $names comes in as an argument: PMD's Saxon refuses to load a rule whose inline function captures a
+          let value built with a comparison. :)
+       $absent := function($test, $names) as xs:boolean {
+         exists($test[self::InfixExpression[@Operator = '=='][NullLiteral][VariableAccess/@Name = $names]
                       or self::MethodCall[@MethodName = 'isEmpty'][ArgumentList/@Size = 0]
-                           [*[1][self::VariableAccess][@Name = $sentinel]]])
+                           [*[1][self::VariableAccess][@Name = $names]]])
        },
        $tidy := function($call) as xs:boolean {
          exists($call[@MethodName = 'close'][*[1][pmd-java:typeIs('java.io.InputStream') or pmd-java:typeIs('java.io.Reader')
@@ -624,7 +626,7 @@ return //MethodCall[@MethodName = 'getCanonicalName'][ArgumentList/@Size = 0]
      or (empty($returns)
          and empty(Block//AssignmentExpression[$own(.)]/*[1][self::VariableAccess][@Name = $sentinel])
          and exists($try/following-sibling::*[1][self::IfStatement]
-               [$absent(*[1]) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(.))])]]
+               [$absent(*[1], $sentinel) or *[1][self::InfixExpression[@Operator = '||']][empty(*[not($absent(., $sentinel))])]]
                [*[2]/(self::* | self::Block/*[last()])
                   [self::ThrowStatement or self::ReturnStatement[empty(*)]]]))
      or (exists(ancestor::*[self::MethodDeclaration or self::LambdaExpression or self::ConstructorDeclaration][1]
@@ -6059,6 +6061,8 @@ return //MethodCall[ArgumentList[@Size = 0]
       <property name="xpath">
         <value><![CDATA[
 let $closeable := 'java.lang.AutoCloseable',
+    (: a let copy of the property: PMD's Saxon fails on every file when an inline function reads a rule property. :)
+    $borrowed := $borrowedFactories,
     $skipped := ('java.io.ByteArrayInputStream', 'java.io.ByteArrayOutputStream', 'java.io.StringReader',
                 'java.io.StringWriter', 'java.io.CharArrayReader', 'java.io.CharArrayWriter',
                 'java.util.stream.BaseStream', 'com.fasterxml.jackson.core.JsonParser',
@@ -6092,7 +6096,7 @@ let $closeable := 'java.lang.AutoCloseable',
            else (matches($n/@MethodName, $opening)
                  and not(some $t in $owners satisfies exists($n/*[1][pmd-java:typeIs($t)]))
                  and not($n/*[1][self::TypeExpression/ClassType/@SimpleName = 'DataSourceUtils'])
-                 and not($calls($n, $borrowedFactories))))
+                 and not($calls($n, $borrowed))))
     }
 return //(MethodCall | ConstructorCall)[$fresh(., $fresh)]
   [not(self::MethodCall/*[1][$fresh(., $fresh)])]
