@@ -13,6 +13,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { gradleBuildRoot, gradleTarget, gradleWrapperScript } from '../gradle-command.mts';
 import { gradleOptions } from '../gradle-stages.mts';
+import { type GradleOptions, SUPERVISOR } from '../gradle-process.mts';
 import { detectJavaBuild } from '../../../catalog/java-build.mts';
 import { removeQuietly } from '../../../builds/cleanup/remove-quietly.mts';
 import { attempt } from '../../../../../shared/values/attempt/attempt.mts';
@@ -21,9 +22,7 @@ type Environment = Readonly<Record<string, string | undefined>>;
 export type StubPlan = {
   readonly command: string;
   readonly args: readonly string[];
-  readonly shell: boolean;
-  readonly cwd: string;
-  readonly env: Environment;
+  readonly options: GradleOptions;
 };
 type Launch = (plan: StubPlan) => ChildProcess;
 type Stop = (pid: number) => void;
@@ -36,27 +35,44 @@ type Stub = {
 type StubDaemon = { readonly pid: number; readonly ours: boolean; readonly served: boolean };
 export type PrestartRequest = {
   readonly buildTool?: string | undefined;
-  readonly environment?: Environment;
+  readonly environment: Environment;
   readonly launch?: Launch;
 };
 
 const STUB_ARGS = ['--console=plain', '--quiet', 'help'];
+const STUB_TIMEOUT_MS = 5 * 60 * 1000;
 const DAEMON_FILES = ['gradle.properties', path.join('gradle', 'gradle-daemon-jvm.properties')];
 const DAEMON_LOG = /^daemon-(\d+)\.out\.log$/u;
 const BUILD_COMMAND = /Received command: Build\{id=[^,]*, currentDir=(.+?)\}\./gu;
 const CLOCK_SLACK_MS = 2000;
 
-const started = new Map<string, Stub>();
+function stubRegistry() {
+  const stubs = new Map<string, Stub>();
+  return {
+    has: (key: string): boolean => stubs.has(key),
+    isEmpty: (): boolean => stubs.size === 0,
+    add(key: string, stub: Stub): void {
+      stubs.set(key, stub);
+    },
+    takeAll(): Stub[] {
+      const all = [...stubs.values()];
+      stubs.clear();
+      return all;
+    },
+  };
+}
+
+const started = stubRegistry();
 
 export function stubPlan(projectRoot: string, environment: Environment, folder: string): StubPlan {
   const target = gradleTarget({ projectRoot, configured: undefined, args: STUB_ARGS, environment });
   const options = gradleOptions(target.shell, {
     projectRoot,
-    budget: {},
+    budget: { commandTimeoutMs: STUB_TIMEOUT_MS },
     spawn: undefined,
     environment,
   });
-  return { ...target, cwd: folder, env: options.env ?? environment };
+  return { command: target.command, args: target.args, options: { ...options, cwd: folder } };
 }
 
 export function stubFolder(projectRoot: string): string {
@@ -73,15 +89,14 @@ export function stubFolder(projectRoot: string): string {
   return folder;
 }
 
-export function launchStub({ command, args, shell, cwd, env }: StubPlan): ChildProcess {
-  return spawn(command, args, {
-    cwd,
-    env,
-    shell,
-    detached: process.platform !== 'win32',
-    stdio: 'ignore',
+function launchStub(plan: StubPlan): ChildProcess {
+  const child = spawn(process.execPath, [SUPERVISOR], {
+    stdio: ['pipe', 'ignore', 'ignore'],
     windowsHide: true,
   });
+  child.stdin?.on('error', () => undefined);
+  child.stdin?.end(JSON.stringify(plan));
+  return child;
 }
 
 function daemonRegistry(environment: Environment): string {
@@ -90,7 +105,7 @@ function daemonRegistry(environment: Environment): string {
 
 function needsStub(projectRoot: string, { buildTool, environment }: PrestartRequest): boolean {
   return (
-    !environment?.['NITPICKER_GRADLE'] &&
+    !environment['NITPICKER_GRADLE'] &&
     gradleWrapperScript(projectRoot) !== undefined &&
     detectJavaBuild(projectRoot, buildTool) === 'gradle'
   );
@@ -99,7 +114,7 @@ function needsStub(projectRoot: string, { buildTool, environment }: PrestartRequ
 function launched(launch: Launch, plan: StubPlan): ChildProcess | undefined {
   const child = attempt(() => launch(plan));
   if (!child.ok) {
-    removeQuietly(plan.cwd);
+    removeQuietly(plan.options.cwd);
     return undefined;
   }
   child.value.on('error', () => undefined);
@@ -118,17 +133,18 @@ function start(projectRoot: string, environment: Environment, launch: Launch): v
   if (child === undefined) {
     return;
   }
-  if (started.size === 0) {
+  if (started.isEmpty()) {
     process.once('exit', () => {
       stopUnusedDaemons();
     });
   }
-  started.set(key, { folder: plan.cwd, child, registry: daemonRegistry(environment), since });
+  const registry = daemonRegistry(environment);
+  started.add(key, { folder: plan.options.cwd, child, registry, since });
 }
 
 export function startGradleDaemon(
   projectRoot: string,
-  { buildTool, environment = process.env, launch = launchStub }: PrestartRequest = {},
+  { buildTool, environment, launch = launchStub }: PrestartRequest,
 ): void {
   attempt(() => {
     if (needsStub(projectRoot, { buildTool, environment })) {
@@ -137,7 +153,7 @@ export function startGradleDaemon(
   });
 }
 
-export function buildDirectories(daemonLog: string): string[] {
+function buildDirectories(daemonLog: string): string[] {
   return [...daemonLog.matchAll(BUILD_COMMAND)].map((match) => match[1] ?? '');
 }
 
@@ -154,11 +170,7 @@ function daemonLogs(registry: string, since: number): string[] {
     .filter((file) => DAEMON_LOG.test(path.basename(file)) && statSync(file).mtimeMs >= since);
 }
 
-export function stubDaemon({
-  registry,
-  folder,
-  since,
-}: Pick<Stub, 'registry' | 'folder' | 'since'>): StubDaemon | undefined {
+function stubDaemon({ registry, folder, since }: Stub): StubDaemon | undefined {
   for (const file of daemonLogs(registry, since)) {
     const directories = buildDirectories(readFileSync(file, 'utf8'));
     const at = directories.indexOf(folder);
@@ -175,10 +187,9 @@ export function stubDaemon({
 
 function stopStubClient(child: ChildProcess): void {
   const { pid } = child;
-  if (pid === undefined || child.exitCode !== null || child.signalCode !== null) {
-    return;
+  if (pid !== undefined && child.exitCode === null && child.signalCode === null) {
+    attempt(() => process.kill(pid, 'SIGTERM'));
   }
-  attempt(() => process.kill(process.platform === 'win32' ? pid : -pid, 'SIGKILL'));
 }
 
 function stopDaemon(pid: number): void {
@@ -186,8 +197,7 @@ function stopDaemon(pid: number): void {
 }
 
 export function stopUnusedDaemons(stop: Stop = stopDaemon): void {
-  for (const [key, stub] of started) {
-    started.delete(key);
+  for (const stub of started.takeAll()) {
     stopStubClient(stub.child);
     const daemon = attempt(() => stubDaemon(stub));
     if (daemon.ok && daemon.value?.ours === true && !daemon.value.served) {
