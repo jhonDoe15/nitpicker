@@ -72,7 +72,7 @@ function outputOf(name: string): string {
   return readFileSync(path.join(directory, name), 'utf8');
 }
 
-async function serve(lines: readonly string[]): Promise<Served> {
+async function serve(lines: readonly string[], retireResidentBytes?: number): Promise<Served> {
   const statusFile = path.join(directory, 'status');
   const stderrFile = path.join(directory, 'host-stderr');
   const status = openSync(statusFile, 'w');
@@ -82,6 +82,7 @@ async function serve(lines: readonly string[]): Promise<Served> {
       process,
       statusDescriptor: status,
       stderrDescriptor: stderr,
+      ...(retireResidentBytes === undefined ? {} : { retireResidentBytes }),
     });
   } finally {
     closeSync(status);
@@ -149,5 +150,15 @@ describe('analyzer host requests', () => {
     expect(served.hostStderr).toMatch(
       /^Error: ENOENT: no such file or directory, open '\S+task'\n[\s\S]*$/u,
     );
+  });
+
+  it('answers its task, asks to retire and stops serving once it holds too much memory', async () => {
+    const served = await serve(
+      [requestLine(echoRunner, ['0'], 'large'), requestLine(echoRunner, ['0'], 'never')],
+      1,
+    );
+
+    expect(served).toEqual({ statuses: '{"status":0,"retire":true}\n', hostStderr: '' });
+    expect(outputOf('large.out')).toBe(`text bytes\nset dropped\n${directory}\n`);
   });
 });

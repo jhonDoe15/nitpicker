@@ -212,6 +212,11 @@
       "reason": "The typed engine server is a per-run resource like the memory broker: the parallel project runner starts it for one --all run, passes its address to the project workers and closes it when the run ends; the server is unref'd so it never keeps the process alive."
     },
     {
+      "rule": "nitpicker/no-managed-resource-construction-outside-composition-roots",
+      "paths": ["core/projects/run/execution/run-hosts/run-hosts.mts"],
+      "reason": "The run's shared hosts are a per-run resource like the typed engine server: the parallel project runner starts them for one --all run, passes their address to the project workers and closes them when the run ends; the server is unref'd so it never keeps the process alive."
+    },
+    {
       "rule": "nitpicker/no-real-time-random-or-network",
       "paths": ["shared/engine/typed-server/typed-server.test.mts"],
       "reason": "The test connects to the local socket the typed server under test opened (a socket file or named pipe); it reaches no network host, and the engine's own client is Rust code a TypeScript test cannot call."
@@ -262,6 +267,16 @@
         "languages/typescript/adapters/oxlint/react/oxlint-react-upgrade.test.mts"
       ],
       "reason": "The shared hook plans the ESLint config, then runs oxlint with the nitpicker JS plugins over one fixture project, as the eslint-lint analyzer does for a user; each step is a separate process that loads the full rule set, which takes about seven seconds on an idle machine, too close to the ten-second hook limit for a shared CI runner. The tests only read the shared result."
+    },
+    {
+      "rule": "nitpicker/no-raised-test-timeout",
+      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.test.mts"],
+      "reason": "The parity test plans two fixture packages with the shipped policy in separate planner processes and then four times in one process, in both orders; each plan loads the full rule set and the shipped policy afresh, which takes about twelve seconds on an idle four-CPU machine. The other tests in the file use the default."
+    },
+    {
+      "rule": "nitpicker/no-node-process-per-test",
+      "paths": ["languages/typescript/adapters/oxlint/plan/hosted-plan.test.mts"],
+      "reason": "The parity test compares plans from one process that serves several packages with plans from a planner process of its own; a fresh module graph per package is the thing under test, and it is only observable in a separate process."
     },
     {
       "rule": "nitpicker/no-raised-test-timeout",
