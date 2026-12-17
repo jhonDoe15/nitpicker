@@ -2911,7 +2911,7 @@ return //MethodCall[ArgumentList]
     </properties>
   </rule>
   <rule name="IoCallInLoop" language="java" class="net.sourceforge.pmd.lang.rule.xpath.XPathRule"
-        message="Fetch or write all items at once (findAllById, saveAll, deleteAll, where id in (...), one batched request) instead of calling a database, HTTP or repository API once per loop item. Paging, polling and retry loops are fine.">
+        message="Fetch all items at once (findAllById, where id in (...), one batched request) instead of calling a database, HTTP or repository API once per loop item. Change rows with one statement when they all get the same value (update ... where id in (...)); saveAll and deleteAll still send one statement per row, so rows that each get their own value need a JDBC batch. Paging, polling and retry loops are fine.">
     <priority>2</priority>
     <properties>
       <property name="springData" type="Boolean" value="false"

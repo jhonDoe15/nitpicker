@@ -49,7 +49,9 @@ impl LoopIo<'_> {
     }
 
     /// Whether the call runs in a lambda body run once per element, with no loop of its own around it, and the
-    /// value is (a copy of) the last parameter the body declares: the element, or the group of a `Map.forEach`.
+    /// value is (a copy of) the last parameter the body declares: the element, or the group of a `Map.forEach`, or
+    /// the key or value of that parameter when it is a map entry
+    /// (`entrySet().stream().flatMap(e -> load(e.getValue()))`).
     pub(super) fn lambda_element(
         &self,
         flow: &MethodFlow,
@@ -65,8 +67,17 @@ impl LoopIo<'_> {
         let last = |value: Option<Sources<'_>>| {
             origins.identity(value).parameters.contains(flow.parameter_slot(parameters.saturating_sub(1)))
         };
+        let entry_part = |value: Option<Sources<'_>>| {
+            let part = |at: &u32| {
+                let call = flow.call(*at as usize).filter(|call| matches!(&*call.name, "getKey" | "getValue"));
+                let entry = call.is_some_and(|call| self.program.index.is_subtype(&call.owner, "java/util/Map$Entry"));
+                entry && last(flow.receiver(*at as usize))
+            };
+            let terminals = origins.identity(value).terminals;
+            !terminals.is_empty() && terminals.items().iter().all(part)
+        };
         let by_element = !repeated && entered == Some(true) && outer == Some(false) && declared > 0;
-        by_element && copied(flow, origins, value, 0, &|value| last(value))
+        by_element && copied(flow, origins, value, 0, &|value| last(value) || entry_part(value))
     }
 }
 
@@ -100,7 +111,9 @@ impl Repeat<'_> {
             parted || origins.depends_on(value, |at| self.strided(at))
         };
         let sets = |at: usize| {
-            let Some(step) = flow.call(at).filter(|step| &*step.name == "setParameter") else { return false };
+            let Some(step) = flow.call(at).filter(|step| &*step.name == "setParameter") else {
+                return false;
+            };
             let made = origins.identity(flow.receiver(at)).terminals;
             let same = query.contains(&at) || made.items().iter().any(|made| query.contains(&(*made as usize)));
             same && (0..descriptor::argument_count(&step.desc)).any(|position| takes(flow.argument(at, position)))
@@ -140,7 +153,9 @@ impl Repeat<'_> {
         if (i32::from(IALOAD)..=i32::from(SALOAD)).contains(&flow.opcode(at)) {
             return self.counted(flow.operands(at).get(1).copied());
         }
-        let Some(call) = flow.call(at) else { return false };
+        let Some(call) = flow.call(at) else {
+            return false;
+        };
         let iterator = origins.identity(flow.receiver(at)).terminals;
         match &*call.name {
             "next" => (self.found.start..=self.found.end).any(|test| {
@@ -174,8 +189,12 @@ impl Repeat<'_> {
         let reads = |load: usize, slot: u32| flow.is(load, ILOAD) && flow.var(load) == Some(slot);
         let wide = |slot: u32| self.origins.depends_on(width, |load| reads(load, slot));
         self.origins.depends_on(flow.argument(at, 0), |load| {
-            let Some(slot) = flow.var(load).filter(|_| flow.is(load, ILOAD)) else { return false };
-            let Some(step) = self.step(slot) else { return false };
+            let Some(slot) = flow.var(load).filter(|_| flow.is(load, ILOAD)) else {
+                return false;
+            };
+            let Some(step) = self.step(slot) else {
+                return false;
+            };
             match flow.insn(step).map(|insn| &insn.operand) {
                 Some(Operand::Iinc { by, .. }) => *by > 1,
                 _ => self.added(step, slot).is_some_and(|added| added.0 > 1 || added.1.is_some_and(wide)),
@@ -213,7 +232,9 @@ impl Repeat<'_> {
         };
         let sum = only(flow.operands(store).first().copied()).filter(|sum| flow.is(*sum, IADD))?;
         let operands = flow.operands(sum);
-        let [left, right] = operands.as_slice() else { return None };
+        let [left, right] = operands.as_slice() else {
+            return None;
+        };
         // The sum's own operands, not their origins: an origin walks a load back to the local's stores.
         let direct = |value: &Sources<'_>| match value {
             [single] => Some(*single as usize),
