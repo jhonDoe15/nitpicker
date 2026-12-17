@@ -98,6 +98,8 @@ pub struct Context<'a> {
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
     /// UC_USELESS_OBJECT findings on objects of classes of the run, waiting for what their methods do (`locals`).
     pub useless: RefCell<Vec<(returns::Wait, Finding)>>,
+    /// PREDICTABLE_RANDOM findings waiting for a caller in the run that keeps the numbers as a secret (`statements`).
+    pub random: RefCell<Vec<(Vec<(String, String)>, Finding)>>,
     /// Whether each method of the file asked about never returns normally, and those being worked out (`halts`).
     halting: RefCell<HashMap<halts::Key, bool>>,
     proving: RefCell<Vec<halts::Key>>,
@@ -136,6 +138,7 @@ impl<'a> Context<'a> {
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
             useless: RefCell::new(Vec::new()),
+            random: RefCell::new(Vec::new()),
             halting: RefCell::default(),
             proving: RefCell::default(),
         };
@@ -296,6 +299,7 @@ pub struct SpotBugs {
     floats: floats::Floats,
     crypto: crypto::summary::Fields,
     sync: inconsistent::Sync,
+    secrets: statements::random::Secrets,
 }
 
 impl FileRule for SpotBugs {
@@ -351,6 +355,9 @@ impl FileRule for SpotBugs {
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
         inconsistent::gather(&context, &self.sync);
+        if hardened() && context.wants(&["PREDICTABLE_RANDOM", statements::random::SCALA_RULE]) {
+            self.secrets.note(&context, context.random.take());
+        }
         if context.wants(&[locals::USELESS]) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_selfish(returns::selfish_summaries(&context));
@@ -377,6 +384,7 @@ impl FileRule for SpotBugs {
             self.floats.settle(out);
             self.crypto.settle(out);
             self.sync.settle(&self.known.visits(&project.index), out);
+            self.secrets.settle(out);
         }
     }
 }
