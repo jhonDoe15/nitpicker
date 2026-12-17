@@ -12,7 +12,7 @@ afterAll(() => {
 
 function loaded(file: string, text: string, extra: Readonly<Record<string, string>> = {}) {
   const root = projects.create({ [file]: text, ...extra });
-  return projectEntries(path.join(root, file));
+  return projectEntries(path.join(root, file), {});
 }
 
 describe('loading the ESLint project config', () => {
@@ -83,7 +83,7 @@ describe('loading the ESLint project config', () => {
     const { projectEntries: isolated } = await import('./project-loader.mts');
     const root = projects.create({ 'eslint.config.mts': 'export default [];\n' });
 
-    await expect(isolated(path.join(root, 'eslint.config.mts'))).rejects.toThrow(
+    await expect(isolated(path.join(root, 'eslint.config.mts'), {})).rejects.toThrow(
       "ESLint config eslint.config.mts could not be loaded: the 'jiti' library (version 2 or later) is required for loading TypeScript configuration files; install it in the project, as ESLint itself needs",
     );
     vi.doUnmock('node:module');

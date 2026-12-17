@@ -19,3 +19,12 @@ export function requiredSwitchCheck(
     }
   };
 }
+
+/** The environment's set variables, for a JSON message or a child that needs plain strings. */
+export function definedEntries(environment: Environment): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(environment).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+}

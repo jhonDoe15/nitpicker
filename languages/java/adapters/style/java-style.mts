@@ -36,6 +36,11 @@ export function javaStyle(conventions: unknown): string {
     : textOf(formatter);
 }
 
+/** Whether only the files' vote chose the Java formatter: no pin, no declaration. */
+export function javaStyleVoted(votedConventions: unknown): boolean {
+  return textsOf(votedConventions).includes(JAVA_FORMATTER);
+}
+
 export function javaLineLength(conventions: unknown): number {
   return Number(fieldOf(conventions, JAVA_LINE_LENGTH_ID) ?? JAVA_LINE_LENGTH);
 }

@@ -6,7 +6,7 @@ import { moduleImportsSection } from '../../../shared/history/co-change/dependen
 import { detectJavaBuild } from '../catalog/java-build.mts';
 import { parseJavaRunnerArguments } from './java-policy.mts';
 import { featureLayout } from '../../../shared/rules/features/feature-roles.mts';
-import { javaStyle } from './style/java-style.mts';
+import { javaStyle, javaStyleVoted } from './style/java-style.mts';
 import { gradleBudget, mavenBudget } from './gradle-wrapper/gradle-budget.mts';
 import { withinOutputLimit } from './reporting/output-limit/output-limit.mts';
 import {
@@ -188,6 +188,7 @@ export function withHeadPolicy(policy: JavaPolicy, headPolicy: unknown): JavaPol
     ...policy,
     conventions,
     javaStyle: javaStyle(conventions),
+    ...(javaStyleVoted(fieldOf(headPolicy, 'votedConventions')) ? { javaStyleVoted: true } : {}),
     ...(spring === true ? { spring } : {}),
     ...(featureFolders === true ? { featureFolders } : {}),
     ...(layout === undefined ? {} : { layout: featureLayout(objectOf(layout)) }),

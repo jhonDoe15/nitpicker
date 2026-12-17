@@ -126,8 +126,13 @@ reports them where the effects pass does not run). I/O that a callee reaches onl
 once-per-class initialisation is not per item: a static field tested for `null` or a flag and
 assigned in the same branch (plain, double-checked or `synchronized`), a lambda given to
 `computeIfAbsent` on a static map with a literal or constant key (`Model.class`), and static
-initialisers, including the holder-class idiom. I/O after the memoised branch, on the loop element
-or in a memo keyed by the element (`cache.computeIfAbsent(item.id(), this::load)`) is still reported.
+initialisers, including the holder-class idiom. A lookup kept in a map by key runs once per distinct key, not per
+item: a function given to `computeIfAbsent` on any map (`cache.computeIfAbsent(item.id(), this::load)`), and a
+branch that runs only when `map.containsKey(key)` is false and puts the same key into the same map
+(`if (!seen.containsKey(id)) seen.put(id, repo.find(id))`), when the map is a field, a parameter, or made before
+the loop; a lookup put under another key, through a map made again for each item (also in a helper the loop
+calls), or I/O after the memoised branch, is still reported. Known difference: many distinct keys still mean one
+query per key, which this rule no longer reports.
 In Kotlin, `by lazy` on a companion or top-level property is such an initialiser. Also not per item: a branch that
 a literal `null`, `true` or `false` passed by the caller rules out, in a `static`, `private` or `final` method or a
 `final` class of the same module, followed through overloads that pass the parameter on (`pinNote(m)` calling
@@ -137,8 +142,8 @@ parameter set again before the test, or a method of another module does not coun
 `Set.of`, `Map.of`, `Arrays.asList`, Kotlin `listOf`/`setOf`/`mapOf` or an array initializer of at most 16
 constants, when every exit of the loop tests that collection's bound (an array argument from elsewhere, as in
 `List.of(pickColumns())`, a larger array or one not set to constants, or a property read through its getter does
-not count; a `Map.of` field counts through `forEach`, `keySet()` and `values()`, while a `for` loop over its
-`entrySet()` that reads `getKey`/`getValue` still counts per item; this rule only: `JobLoopWithoutItemIsolation`
+not count; a `Map.of` field counts through `forEach`, `keySet()`, `values()` and a `for` loop over its
+`entrySet()`; this rule only: `JobLoopWithoutItemIsolation`
 still wants each item kept apart); a query that a `setParameter` of its own gives a slice in the one loop that
 repeats it, when that loop steps through slices: a `subList` from the loop's own counter that it moves by more than
 one each time round, once, by a constant or by the slice's width (whole, or element by element in a loop of its
@@ -146,10 +151,23 @@ own), or the element the loop takes itself from what `partition`, `chunked` or `
 item is taken and the method is not itself run per item (a `forEach` lambda over the parts still counts); a call
 given the element of the one loop that repeats it, or of the lambda run per element with no loop of its own around
 the call, such as the group of a map (`map.forEach((key, group) -> ...)`, `entry.getValue()`, also through
-`stream().map(...).toList()`; an element of an outer loop or a split string, copied inside an inner loop over other
-items, still counts); and a loop that leaves on what its I/O call returned when that call takes no item of
-the loop but the cursor it took from its own result (the last id of the page). I/O that only a `catch` reaches still
-counts, as an exception can be the usual path. A loop the rule misjudges (a
+`stream().map(...).toList()`, and `entry.getKey()`/`entry.getValue()` of the entry a stream over `entrySet()` passes
+to `map`, `flatMap` or `forEach`; an element of an outer loop or a split string, copied inside an inner loop over
+other items, still counts); and a loop that leaves on what its I/O call returned when that call takes no item of
+the loop but the cursor it took from its own result (the last id of the page). I/O that only a `catch` reaches, in
+the loop or in a helper it calls, is the failure path and is not reported (the maintainers decided this in #4045);
+I/O in the `try`, in a `finally`, or in a loop or `forEach` inside the `catch` still counts, and
+`RemoteCallUnderLock` still reports a remote call in a `catch`.
+The body of a function object that the method keeps for later is not run where it is made: a lambda, method
+reference or anonymous class stored in a field, handed to a one-argument `set...` method, or given to a cache as
+its loader (Guava `CacheBuilder.build` and `Cache.get(key, loader)`, Caffeine `build`/`buildAsync`/`get`, Spring
+`Cache.get(key, loader)`), so a cache read per item is not a query per item; a function object run where it is
+made, returned to the caller, run through the field it was stored in, or handed to a setter that also runs it or
+to an object the method then calls again, still counts. A call in the loop to a project class named like a client
+(`...Repository`, `...Dao`, `...Client`, `...Gateway`, `...Api`, `...Template` and the like) whose body, with the
+project methods it calls three deep, calls only the JDK's in-memory packages (not files, sockets, JDBC,
+reflection or threads) and that no project subclass overrides is recorded as doing no I/O, so PMD's `IoCallInLoop`
+finding on that line is dropped. A loop the rule misjudges (a
 count-then-page loop, a cursor held in an object or an array, an exit through a flag set from the page) is not
 understood: put it in `exceptions` for `effects/IoCallInLoop` with the reason. The advice for a per-row write
 (`save`, `delete`, `executeUpdate`) asks for one statement only when the rows get the same value: `saveAll` still

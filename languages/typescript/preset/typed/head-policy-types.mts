@@ -52,6 +52,7 @@ export type HeadPolicyFile = {
   readonly history?: unknown;
   readonly conventions?: Readonly<Record<string, unknown>> | undefined;
   readonly conventionPins?: unknown;
+  readonly votedConventions?: readonly string[] | undefined;
   readonly generatedFiles?: readonly string[] | undefined;
   readonly playwrightFiles?: readonly string[] | undefined;
   readonly libraries?: ProjectLibraries | undefined;

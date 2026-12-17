@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { configModuleUrl } from '../../../shared/processes/run-hosts/fresh-modules.mts';
 import { checkoutModulePath as untypedCheckoutModulePath } from '../../../shared/paths/checkout-module.mts';
 import { layeredPolicy as untypedLayeredPolicy } from './lint-engine/project-layer.mts';
 import { fieldOf, fieldsOf, listOf, parseJson, textsOf } from '../../../shared/values/readers.mts';
@@ -23,14 +23,14 @@ const policyConfigPath = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_POLICY_C
 const projectRoot = requiredEnvironmentPath('NITPICKER_DIFF_ESLINT_PROJECT_ROOT');
 const projectConfigPath = optionalEnvironmentPath('NITPICKER_DIFF_ESLINT_PROJECT_CONFIG');
 const policyModule: unknown = await import(
-  pathToFileURL(checkoutModulePath(policyConfigPath)).href
+  configModuleUrl(checkoutModulePath(policyConfigPath), process.env)
 );
 
 const extraPolicyPath = optionalEnvironmentPath('NITPICKER_DIFF_ESLINT_EXTRA_POLICY_CONFIG');
 const extraPolicyModule: unknown =
   extraPolicyPath === undefined
     ? undefined
-    : await import(pathToFileURL(checkoutModulePath(extraPolicyPath)).href);
+    : await import(configModuleUrl(checkoutModulePath(extraPolicyPath), process.env));
 
 if (!(
   Array.isArray(fieldOf(policyModule, DEFAULT_EXPORT)) &&

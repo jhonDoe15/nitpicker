@@ -556,5 +556,23 @@
   "The composition root only wires features: it passes things in and does not branch, loop or default a missing value (`??`, `||`). Move this lookup or decision into the feature's adapters/ or domain/. A guard that only throws may stay: `const container = document.getElementById('root'); if (container === null) { throw new Error('#root is missing'); }` and then `createRoot(container)`. An exception fits only when this branch belongs here.",
   12,
   2
+ ],
+ [
+  "setupTests.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  1,
+  20,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  1,
+  31
+ ],
+ [
+  "setupTests.ts",
+  "nitpicker/no-process-access-outside-composition-root",
+  4,
+  1,
+  "Read environment variables only in the composition root: parse the environment once with a zod schema there and pass the typed config down as a parameter. An exception fits only when this module is a config loader or a script.",
+  4,
+  12
  ]
 ]

@@ -40,14 +40,65 @@ fn reported(rule: &str, method: &str) -> bool {
     rows().iter().any(|(found, at)| found == rule && at == method)
 }
 
-/// I/O a `catch` reaches is I/O of the loop, in a helper or right in the loop, as an exception can be the usual
-/// path; so is I/O in the `try` or in a `finally`, and a remote call in a `catch` under a lock is a call under it.
+/// I/O only a `catch` reaches runs on the failure path, not once per item: the loop rule leaves it out, in a helper or
+/// right in the loop; I/O in the `try`, in a `finally`, or in a loop or `forEach` inside the `catch` still counts.
+/// Under a lock, a remote call in a `catch` still holds the lock.
 #[test]
-fn io_a_handler_reaches_is_io_of_the_loop() {
-    for method in ["onFailureEach", "handlerInLoop", "inTryEach", "finallyEach"] {
+fn io_only_a_handler_reaches_is_not_io_of_the_loop() {
+    for method in ["onFailureEach", "handlerInLoop"] {
+        assert!(!reported("IoCallInLoop", &format!("Handlers.{method}")), "{method}: {:?}", rows());
+    }
+    for method in ["inTryEach", "finallyEach", "streamInHandler", "loopInHandler"] {
         assert!(reported("IoCallInLoop", &format!("Handlers.{method}")), "{method}: {:?}", rows());
     }
     assert!(reported("RemoteCallUnderLock", "Handlers.lockedOnFailure"), "{:?}", rows());
+}
+
+/// A function object kept for later (stored in a field, handed to a setter, given to a cache as its loader) does
+/// not run where it is made; one run there, returned to the caller, returned and called, run through the field it
+/// was stored in, or run by the setter it was handed to still counts.
+#[test]
+fn a_function_object_kept_for_later_is_not_run_per_item() {
+    for method in ["storedEach", "handedEach", "cachedEach", "lazyCachedEach", "loaderEach"] {
+        assert!(!reported("IoCallInLoop", &format!("Deferred.{method}")), "{method}: {:?}", rows());
+    }
+    let run = ["runNowEach", "returnedEach", "calledEach", "storedAndRunEach", "handedAndFiredEach"];
+    let run = run.into_iter().chain(["handedToRunnerEach"]);
+    for method in run {
+        assert!(reported("IoCallInLoop", &format!("Deferred.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A lookup run only for a key a map does not hold yet and then put under that key, or given to `computeIfAbsent`,
+/// runs once per distinct key; a lookup put under another key, under a key read with `next()` twice, or through a map
+/// made again for each item (also in a helper called per item) still counts. A call given the value of an entry of a
+/// stream over a map's entries is one call per group, and a loop over the entries of a fixed map is fixed; a lookup
+/// per item of an entry's value, or per item of a list inside a fixed list, still counts.
+#[test]
+fn a_lookup_per_distinct_key_or_group_is_not_per_item() {
+    for method in ["rememberEach", "computeEach", "computeLambdaEach", "groupsByStream", "eachShelfEntry"] {
+        assert!(!reported("IoCallInLoop", &format!("Remembered.{method}")), "{method}: {:?}", rows());
+    }
+    let repeated = ["rememberOtherKey", "groupItemsByStream", "freshMapEach", "freshCheckEach", "helperMapEach"];
+    let repeated = repeated.into_iter().chain(["nextKeyEach", "nestedFixedEach"]);
+    for method in repeated {
+        assert!(reported("IoCallInLoop", &format!("Remembered.{method}")), "{method}: {:?}", rows());
+    }
+}
+
+/// A call in a loop to a project method that, with the project methods it calls, calls only the JDK is recorded as
+/// doing no I/O, so the PMD rule's finding on that line (matched by the receiver's name) is dropped; a project method
+/// that queries is reported, and one that reads files or that a subclass overrides is not recorded as doing none.
+#[test]
+fn a_project_helper_that_calls_only_the_jdk_is_recorded_as_no_io() {
+    let none = |row: &Value| row["className"] == "quiet.Remembered" && row["kind"] == "none" && row["line"] == 126;
+    let covered = report()["covered"].as_array().expect("covered");
+    assert!(covered.iter().any(|row| none(row) && row["verdict"] == "exempt"), "{covered:?}");
+    assert!(reported("IoCallInLoop", "Remembered.storedEach"), "{:?}", rows());
+    for line in [136, 146, 156] {
+        let row = |row: &&Value| row["className"] == "quiet.Remembered" && row["line"] == line;
+        assert!(!covered.iter().any(|found| row(&found) && found["kind"] == "none"), "{line}: {covered:?}");
+    }
 }
 
 /// A literal `null` passed on through overloads, or a literal `true`, rules out the branch with the query of a
@@ -86,8 +137,8 @@ fn a_wait_on_a_fan_out_or_from_the_twin_itself_is_not_reported() {
 /// A loop over a `static final` list or array set to literal elements, itself or as a stream, runs a number of
 /// times the code fixes; one over a list filled at run time, set on one path only, given an array from elsewhere,
 /// made by a look-alike `of`, an array whose length is read at run time, or a large array not filled with constants
-/// still counts, and so do a loop that runs until data says so and only reads a fixed list and a loop over the entries
-/// of a fixed map (its keys are fixed). A job over a fixed list still needs each item kept apart.
+/// still counts, and so does a loop that runs until data says so and only reads a fixed list; a loop over the entries
+/// of a fixed map is fixed too. A job over a fixed list still needs each item kept apart.
 #[test]
 fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     assert!(!reported("IoCallInLoop", "Sweeper.scour"), "{:?}", rows());
@@ -97,8 +148,9 @@ fn a_loop_over_a_list_the_code_fixes_is_not_per_item() {
     assert!(!reported("IoCallInLoop", "Batches.eachKind"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachTableStream"), "{:?}", rows());
     assert!(!reported("IoCallInLoop", "Batches.eachShelfName"), "{:?}", rows());
+    assert!(!reported("IoCallInLoop", "Batches.eachShelfEntry"), "{:?}", rows());
     let still = ["eachFilled", "eachEither", "eachSized", "eachSpread", "eachNamed", "drain", "eachRowNamed"];
-    for method in still.into_iter().chain(["eachBucket", "eachShelfEntry"]) {
+    for method in still.into_iter().chain(["eachBucket"]) {
         assert!(reported("IoCallInLoop", &format!("Batches.{method}")), "{method}: {:?}", rows());
     }
 }
