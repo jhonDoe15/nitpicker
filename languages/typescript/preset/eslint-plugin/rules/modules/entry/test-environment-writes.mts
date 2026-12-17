@@ -1,7 +1,7 @@
-import { setupFilesIn } from '../../../eslint-config/test-honesty/setup-files.mts';
-import { isTestSetupFile } from '../modules/entry/setup-files.mts';
-import { projectRelative, runnerOf } from '../runner-apis/runner-option.mts';
-import { readLayout } from '../typed/policy-views.mts';
+import { setupFilesIn } from '../../../../eslint-config/test-honesty/setup-files.mts';
+import { isTestSetupFile } from './setup-files.mts';
+import { projectRelative, runnerOf } from '../../runner-apis/runner-option.mts';
+import { readLayout } from '../../typed/policy-views.mts';
 
 const setups = new Map<string, ReadonlySet<string>>();
 
