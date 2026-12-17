@@ -111,12 +111,19 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
   return files instanceof Set ? files : new Set();
 }
 
+/**
+ * A module's findings read in two steps: the tool reports now, and the merge of its effects
+ * report in the returned finish, so the effects engine can still run while other modules and the
+ * project-wide report are read.
+ */
+type ModuleFinish = () => Findings;
+
 function readModuleFindings(
   context: ModuleContext,
   crapLimit: unknown,
   nullFacts: () => NullFacts,
   startup: () => StartupFacts,
-): Findings {
+): ModuleFinish {
   const { reportRoot, projectRoot, kotlin } = context;
   const testRoots = listsOf(context[MANIFEST], 'testSourceRoots', 'kotlinTestSourceRoots');
   const skipped = skippedSet(reportRoot);
@@ -152,8 +159,10 @@ function readModuleFindings(
     }),
     ...findingsFrom(testRunFindings, context, { reportRoot, projectRoot, testRoots }),
   ];
-  const effects = listOf(callUntyped(withEffectsFindings, context, findings));
-  return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
+  return () => {
+    const effects = listOf(callUntyped(withEffectsFindings, context, findings));
+    return withoutStartupOnlyState(withoutBoundFields(effects, sources), startup);
+  };
 }
 
 function reportingOf(options: Options, module: unknown, preset: string): Options {
@@ -178,7 +187,7 @@ function reportingOf(options: Options, module: unknown, preset: string): Options
   };
 }
 
-function moduleContextFindings(projectRoot: string, module: unknown, all: ModuleRun): Findings {
+function moduleContextFindings(projectRoot: string, module: unknown, all: ModuleRun): ModuleFinish {
   const { manifest, modules, options, startup, ...run } = all;
   const preset = textOf(options['preset'] ?? 'java');
   const moduleManifest = fieldOf(module, MANIFEST);
@@ -200,8 +209,19 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     ...reportingOf(options, module, preset),
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
-  const findings = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
-  return listOf(withoutMainMethodFindings(findings, sourceTextReader(projectRoot)));
+  const finish = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
+  return () => {
+    const kept = withoutMainMethodFindings(finish(), sourceTextReader(projectRoot));
+    return listOf(withModuleIdentity(kept, module));
+  };
+}
+
+/** Waits for the effects engine when the caller started it beside this read (`awaitEffects`). */
+function awaitEffectsOf(options: Options): void {
+  const awaitEffects = options['awaitEffects'];
+  if (typeof awaitEffects === 'function') {
+    callUntyped(awaitEffects);
+  }
 }
 
 function reportRun(projectRoot: string): ReportRun {
@@ -251,12 +271,12 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
     ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
   ]);
   const run = { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
-  const moduleFindings = modules
+  const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
-    .flatMap((module) =>
-      listOf(withModuleIdentity(moduleContextFindings(projectRoot, module, run), module)),
-    );
+    .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
+  awaitEffectsOf(options);
+  const moduleFindings = moduleFinishes.flatMap((finish) => finish());
   const findings: unknown = callUntyped(
     applyRuleMessages,
     [

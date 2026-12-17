@@ -2,7 +2,12 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { type EngineEnvironment, type EngineHooks } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, messageOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { type EffectsModuleRun, effectsOnEngine, writeUnavailable } from './effects-engine.mts';
+import {
+  type EffectsJoin,
+  type EffectsModuleRun,
+  startEffectsOnEngine,
+  writeUnavailable,
+} from './effects-engine.mts';
 
 export const EFFECTS_ENGINE_REQUEST = 'effects-engine.json';
 
@@ -14,6 +19,7 @@ type Deferred = EffectsModuleRun & {
 type Finish = {
   readonly environment: EngineEnvironment;
   readonly run?: EngineHooks['run'];
+  readonly launch?: EngineHooks['launch'];
 };
 
 function deferredIn(reportRoot: string): Deferred | undefined {
@@ -64,18 +70,30 @@ function byJdk(modules: readonly Deferred[]): JdkGroup[] {
 }
 
 /**
- * Runs the effects rules that the Gradle tasks left to one engine process for the whole build:
+ * Starts the effects rules that the Gradle tasks left to one engine process for the whole build:
  * each task wrote its input lines and `effects-engine.json` in its report folder in place of
  * `effects.json`. Modules on the same JDK share one engine run; without the engine every module
- * gets an `unavailable` report (`effectsOnEngine`).
+ * gets an `unavailable` report (`startEffectsOnEngine`). The engines run beside the caller's
+ * other work; the returned join waits for them and removes the requests, and may run again.
  */
-export function finishGradleEffects(reportRoots: readonly string[], finish: Finish): void {
+export function startGradleEffects(reportRoots: readonly string[], finish: Finish): EffectsJoin {
   const deferred = reportRoots.map(readable).filter((module) => module !== undefined);
-  for (const { javaHome, modules } of byJdk(deferred)) {
-    effectsOnEngine(modules, { javaHome, environment: finish.environment }, { run: finish.run });
-  }
-  for (const module of deferred) {
-    rmSync(module.request, { force: true });
-    rmSync(module.input, { force: true });
-  }
+  const hooks = { run: finish.run, launch: finish.launch };
+  const joins = byJdk(deferred).map(({ javaHome, modules }) =>
+    startEffectsOnEngine(modules, { javaHome, environment: finish.environment }, hooks),
+  );
+  return () => {
+    for (const join of joins) {
+      join();
+    }
+    for (const module of deferred) {
+      rmSync(module.request, { force: true });
+      rmSync(module.input, { force: true });
+    }
+  };
+}
+
+/** `startGradleEffects` joined at once. */
+export function finishGradleEffects(reportRoots: readonly string[], finish: Finish): void {
+  startGradleEffects(reportRoots, finish)();
 }
