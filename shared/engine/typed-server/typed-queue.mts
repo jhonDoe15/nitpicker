@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
-import type { Environment } from '../../processes/environment.mts';
+import { type Environment, definedEntries } from '../../processes/environment.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 
@@ -40,14 +40,6 @@ function answerLine(status: number, stderr: string): string {
 
 function reply(socket: Socket, line: string): void {
   socket.end(`${line}\n`);
-}
-
-function definedEntries(environment: Environment): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(environment).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
 }
 
 function finish(served: Served, line: string | undefined): void {
