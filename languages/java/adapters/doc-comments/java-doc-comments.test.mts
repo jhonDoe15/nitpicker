@@ -331,6 +331,29 @@ describe('javaDocComments', () => {
     ]);
   });
 
+  it('ignores list tags inside {@code} and {@literal} and opens a list only when it is closed later', () => {
+    const prose = Array.from({ length: 12 }, (_, i) => `   * Prose ${String(i + 1)}.`);
+    const source = [
+      'class A {',
+      '  /**',
+      '   * Closes with {@code </ul>} then {@code <ul>}',
+      ...prose,
+      '   */',
+      '  int quoted() { return 0; }',
+      '  /**',
+      '   * Closes with </ul> then opens <ul>',
+      ...prose,
+      '   */',
+      '  int stray() { return 0; }',
+      '}',
+    ].join('\n');
+
+    const comments = javaDocComments(source).map(({ lines }) => lines);
+
+    expect(comments.map((lines) => lines.length)).toEqual([13, 14]);
+    expect(comments.flat().filter((line) => line.startsWith('- '))).toEqual([]);
+  });
+
   it('reads a Markdown doc comment of /// lines, but not a //// banner', () => {
     const source = [
       'class A {',
