@@ -205,10 +205,8 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
     mainCheckstyle: callUntyped(readMainCheckstyle, projectRoot, module, preset),
   };
   const finish = readModuleFindings(context, options['crapLimit'], all.nullFacts, startup);
-  return () => {
-    const kept = withoutMainMethodFindings(finish(), sourceTextReader(projectRoot));
-    return listOf(withModuleIdentity(kept, module));
-  };
+  const readSource = sourceTextReader(projectRoot);
+  return () => listOf(withModuleIdentity(withoutMainMethodFindings(finish(), readSource), module));
 }
 
 function awaitEffectsOf(options: Options): void {
