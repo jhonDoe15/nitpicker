@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -12,9 +13,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGitFixtures } from '../test-support/git-repository.mts';
 import {
+  addTemporaryWorktree,
+  isSparseWorktree,
   withNamedTemporaryWorktree as withNamedWorktreeJs,
   withTemporaryWorktree as withWorktreeJs,
 } from './worktree.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { runGit as runGitJs } from './command.mts';
 
 type Warn = (message: string) => unknown;
@@ -160,5 +164,87 @@ describe('withTemporaryWorktree', () => {
     expect(warn).not.toHaveBeenCalled();
     expect(existsSync(path.dirname(worktreeRoot))).toBe(false);
     expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
+  });
+});
+
+const SPLIT_REPOSITORY = {
+  'README.md': 'top\n',
+  'services/orders/settings.gradle': "include 'api'\n",
+  'services/orders/api/src/Order.java': 'class Order {}\n',
+  'services/billing/settings.gradle': '',
+  'services/billing/src/Bill.java': 'class Bill {}\n',
+  'services/shared.txt': 'beside the parent\n',
+  'tools/lint/Rule.java': 'class Rule {}\n',
+};
+
+function checkedOutFiles(root: string): string[] {
+  return Object.keys(SPLIT_REPOSITORY).filter((file) => existsSync(path.join(root, file)));
+}
+
+describe('sparse head checkout', () => {
+  it('checks out only the cone, keeps git status clean and leaves the repository config alone', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+    const configBefore = readFileSync(path.join(repository.root, '.git', 'config'), 'utf8');
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: ['services/orders'],
+    });
+    const root = worktree.worktreeRoot;
+
+    expect(checkedOutFiles(root)).toEqual([
+      'README.md',
+      'services/orders/settings.gradle',
+      'services/orders/api/src/Order.java',
+      'services/shared.txt',
+    ]);
+    expect(runGit(root, ['status', '--porcelain'])).toBe('');
+    expect(runGit(root, ['diff', '--name-only', 'HEAD'])).toBe('');
+    expect(runGit(root, ['ls-files', '--modified', '--deleted'])).toBe('');
+    expect(projectFilePaths(path.join(root, 'services', 'orders'))).toEqual([
+      'api/src/Order.java',
+      'settings.gradle',
+    ]);
+    expect(isSparseWorktree(root)).toBe(true);
+    expect(readFileSync(path.join(repository.root, '.git', 'config'), 'utf8')).toBe(configBefore);
+    expect(worktree.remove()).toBeUndefined();
+    expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
+  });
+
+  it('checks out every folder of a shared cone, nested ones once', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: ['services/orders', 'services/billing', 'services/orders/api'],
+    });
+
+    expect(checkedOutFiles(worktree.worktreeRoot)).toEqual([
+      'README.md',
+      'services/orders/settings.gradle',
+      'services/orders/api/src/Order.java',
+      'services/billing/settings.gradle',
+      'services/billing/src/Bill.java',
+      'services/shared.txt',
+    ]);
+    expect(runGit(worktree.worktreeRoot, ['status', '--porcelain'])).toBe('');
+    worktree.remove();
+  });
+
+  it('checks out everything without a cone and tells a full checkout from a sparse one', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: [],
+    });
+
+    expect(checkedOutFiles(worktree.worktreeRoot)).toEqual(Object.keys(SPLIT_REPOSITORY));
+    expect(isSparseWorktree(worktree.worktreeRoot)).toBe(false);
+    expect(isSparseWorktree(repository.root)).toBe(false);
+    worktree.remove();
   });
 });
