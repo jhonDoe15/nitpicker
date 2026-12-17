@@ -853,12 +853,17 @@ classpath) and `published` (a library module that is deployed, see `test-only-ex
     `getSubTypesOf`, ClassGraph `getSubclasses` and `getClassesImplementing`, or Spring's
     `AssignableTypeFilter(X.class)`. Java classes, interfaces, enums and records and Kotlin
     classes and objects count, with or without a body. Types match by simple name;
-  - or its module is a published library: on Gradle a project with a `publishing` publication, on
+  - or it is a Kotlin declaration in a published library: on Gradle a project with a `publishing` publication, on
     Maven a `jar`, `bundle` or `maven-plugin` module with `distributionManagement` or a publishing
     plugin (`central-publishing-maven-plugin`, `nexus-staging-maven-plugin`,
     `maven-release-plugin`) whose deploy is not skipped. Its classes are its consumers' API, so its
     own and its sibling modules' tests are legitimate callers. A module with an entry point or a
     `@SpringBootApplication` is an application, not a library, even when it is deployed.
+
+  In a published library or a Gradle module applying `java-library`, `maven-publish` or
+  `ivy-publish`, a public top-level Java type used only by tests here gets a descriptive note
+  because external callers may use it. Package-private types and applications still get the
+  enforceable finding.
 
   Kotlin sources are read the same way: each top-level class, object or interface of a `.kt` file
   is a declaration, and a file with top-level functions or properties declares its `FileKt` facade
