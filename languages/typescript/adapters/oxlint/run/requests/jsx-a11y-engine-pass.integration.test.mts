@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import differences from '../../../../../../engine/tests/expected/typescript-jsx-a11y-differences.json' with { type: 'json' };
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
+import { accessibilityHints } from '../../../../preset/eslint-config/react/rules/accessibility-rules.mts';
 import { createProject, presetModule } from '../../test-support/oxlint-project.mts';
 import {
   removedAfterAll,
@@ -39,6 +41,10 @@ const root = createProject('nitpicker-jsx-a11y-engine-', {
   'package.json': JSON.stringify({ name: 'app' }),
   'src/aria.tsx': fixture('aria.tsx'),
   'src/content.tsx': fixture('content.tsx'),
+  'src/differences-cells.tsx': fixture('differences-cells.tsx'),
+  'src/differences-handlers.tsx': fixture('differences-handlers.tsx'),
+  'src/differences-labels.tsx': fixture('differences-labels.tsx'),
+  'src/differences-roles.tsx': fixture('differences-roles.tsx'),
   'src/forms.tsx': fixture('forms.tsx'),
   'src/interactions.tsx': fixture('interactions.tsx'),
   'src/tabbing.tsx': fixture('tabbing.tsx'),
@@ -74,14 +80,19 @@ async function reported(engine: string, project = root): Promise<string[]> {
 
 describe('jsx-a11y rules handed to the engine', () => {
   it.skipIf(findEngine(process.env) === undefined)(
-    'gets the same report from the engine as from the plugin',
+    'matches the plugin apart from the engine’s documented omissions',
     async () => {
       const [fromEngine, fromRules] = await Promise.all([
         reported(String(findEngine(process.env))),
         reported('off'),
       ]);
 
-      expect(fromEngine).toEqual(fromRules);
+      const hints: Readonly<Record<string, string>> = accessibilityHints;
+      const omitted = differences.map(([file, rule, line, column, message, endLine, endColumn]) => {
+        const hint = hints[String(rule).replace('jsx-a11y/', '')] ?? '';
+        return [file, line, column, endLine, endColumn, rule, String(message) + hint].join(' | ');
+      });
+      expect([...fromEngine, ...omitted].sort()).toEqual(fromRules);
       expect(fromEngine.length).toBeGreaterThan(500);
     },
   );
