@@ -10,7 +10,9 @@ import {
 } from '../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 
 type Conditions = readonly (readonly [string, string])[];
-type ReactLine = 'from-19' | 'before-19' | 'unread';
+const FROM_19 = 'from-19';
+const UNREAD = 'unread';
+type ReactLine = typeof FROM_19 | 'before-19' | typeof UNREAD;
 
 const REACT_19 = 'react-major-at-least';
 const DETECTED_FALLBACK = '19.3.0';
@@ -53,14 +55,14 @@ function settingsVersion(settings: Rule.RuleContext['settings']): string | undef
 function reactLine(version: string | undefined): ReactLine {
   const parts = VERSION.exec(version ?? '');
   if (parts === null) {
-    return 'unread';
+    return UNREAD;
   }
   const [major, minor, patch] = [parts[1], parts[2], parts[3]].map((part) => Number(part ?? 0));
   const from19 =
     major === MAJOR_19
       ? Number(minor) > 0 || Number(patch) > 0 || parts[4] === undefined
       : Number(major) > MAJOR_19;
-  return from19 ? 'from-19' : 'before-19';
+  return from19 ? FROM_19 : 'before-19';
 }
 
 function noSafeDefaults(options: readonly unknown[]): boolean {
@@ -88,16 +90,17 @@ export function reactXRuleSource(ruleId: string, rule: Rule.RuleModule): Rule.Ru
     ...rule,
     create(context) {
       const line = reactLine(settingsVersion(context.settings));
-      const answered = line !== 'unread' && noSafeDefaults(context.options);
+      const answered = line !== UNREAD && noSafeDefaults(context.options);
       return answered
-        ? replayedByEngine(ruleId, rule, holdsFor(line === 'from-19')).create(context)
+        ? replayedByEngine(ruleId, rule, holdsFor(line === FROM_19)).create(context)
         : rule.create(context);
     },
   };
   return withReplayDecoration(gated, ({ options, settings }) => {
     const line = reactLine(settingsVersion(settings));
-    return line !== 'unread' && noSafeDefaults(options)
-      ? { ...PLAIN_REPLAY, react19: line === 'from-19' }
-      : undefined;
+    if (line === UNREAD || !noSafeDefaults(options)) {
+      return undefined;
+    }
+    return { ...PLAIN_REPLAY, holds: line === FROM_19 ? 'react-19' : 'react-before-19' };
   });
 }
