@@ -7,7 +7,7 @@ import {
 import { isCompositionRootFile } from '../boundaries/composition-root-files.mts';
 import { mentionsEntryPoint } from '../modules/no-process-globals-outside-main-guard.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
-import { allowsTestWrites } from './test-environment-writes.mts';
+import { allowsTestWrites } from '../modules/entry/test-environment-writes.mts';
 
 type Node = TSESTree.Node;
 type MessageId = 'envOutsideRoot' | 'exitOutsideRoot';

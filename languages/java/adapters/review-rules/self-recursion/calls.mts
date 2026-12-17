@@ -63,6 +63,8 @@ const TYPE_TOKENS = new Set(['<', '>', ',', '[', ']', '?', '.', '&']);
 const TYPE_SPAN = 6;
 const CLASS_KEYWORDS = new Set(['class', 'object', 'record', 'enum', 'interface']);
 const CLASS_HEADER = 30;
+const TYPE_NAME = /^[A-Za-z_$][\w$]*$/;
+const PACKAGE_PART = /^[a-z_][\w$]*$/;
 
 function isTypeToken(source: SourceFile, index: number): boolean {
   const token = source.tokens[index];
@@ -98,7 +100,8 @@ function enclosingClasses(source: SourceFile, index: number): OwnClass[] {
     const header = source.tokens.slice(Math.max(0, open - CLASS_HEADER), open);
     const keyword = header.findLastIndex(({ text }) => CLASS_KEYWORDS.has(text));
     const name = header[keyword + 1]?.text;
-    if (keyword >= 0 && name !== undefined && source.tokens[open]?.text === '{') {
+    const declared = header[keyword - 1]?.text !== '.' && TYPE_NAME.test(name ?? '');
+    if (keyword >= 0 && declared && name !== undefined && source.tokens[open]?.text === '{') {
       const start = open - header.length + keyword;
       classes.push({ name, scope: { from: start, to: (source.partner[open] ?? open) + 1 } });
     }
@@ -139,7 +142,7 @@ function qualifiedOwner(source: SourceFile, index: number, classes: readonly Own
     }
     at -= 2;
   }
-  return false;
+  return classes.length > 0 && PACKAGE_PART.test(source.tokens[at]?.text ?? '');
 }
 
 function sameClassReceiver(source: SourceFile, index: number, caller: Frame): boolean {

@@ -1,5 +1,5 @@
 import { isCompositionRootFile } from '../rules/boundaries/composition-root-files.mts';
-import { allowsTestWrites } from '../rules/guards/test-environment-writes.mts';
+import { allowsTestWrites } from '../rules/modules/entry/test-environment-writes.mts';
 import { isRootFile } from '../rules/service-locator/root-files.mts';
 import { optionFacts } from './fact-builders.mts';
 import type { EngineRule } from './typed/rule-facts.mts';

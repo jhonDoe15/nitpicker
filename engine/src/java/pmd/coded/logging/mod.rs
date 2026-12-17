@@ -7,8 +7,10 @@ use super::ctx::Ctx;
 
 pub(super) fn log_message(ctx: &Ctx, call: u32) -> Option<u32> {
     let name = ctx.method_name(call);
-    if !matches!(name.as_str(),
-        "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "log" | "fine" | "finer" | "finest" | "warning" | "severe"
+    if !matches!(
+        name.as_str(),
+        "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "log"
+            | "fine" | "finer" | "finest" | "warning" | "severe"
     ) {
         return None;
     }
@@ -20,7 +22,9 @@ pub(super) fn log_message(ctx: &Ctx, call: u32) -> Option<u32> {
     }
     let list = ctx.kid(call, "ArgumentList")?;
     let first = ctx.nth(list, 0)?;
-    if name == "log" || ctx.type_is(first, "org.slf4j.Marker") || ctx.type_is(first, "org.apache.logging.log4j.Marker") {
+    let marker =
+        ctx.type_is(first, "org.slf4j.Marker") || ctx.type_is(first, "org.apache.logging.log4j.Marker");
+    if name == "log" || marker {
         ctx.nth(list, 1)
     } else {
         Some(first)
