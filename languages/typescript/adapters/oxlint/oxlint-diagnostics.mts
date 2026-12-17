@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { FOCUSED_TESTS } from './plan/focused-tests.mts';
 import { reportedRuleKey } from './oxlint-translation.mts';
 import { TROUBLESHOOTING_ANCHORS } from '../../../../shared/messages/troubleshooting.mts';
 import { troubleshootingError } from '../lint-engine/typed/tools.mts';
@@ -157,7 +158,10 @@ function eslintMessage(diagnostic: OxlintDiagnostic, naming: Naming, locate: Loc
       `oxlint reported ${String(diagnostic.code)}: ${diagnostic.message} ${diagnostic.help ?? ''}`.trim(),
     );
   }
-  const message = withoutSentinelHint(configuredMessage(diagnostic, ruleId));
+  const message =
+    key === FOCUSED_TESTS
+      ? (naming.ruleMessages[ruleId]?.['noFocusedTests'] ?? diagnostic.message)
+      : withoutSentinelHint(configuredMessage(diagnostic, ruleId));
   return {
     ruleId,
     messageId: naming.messageIdOf(ruleId, message),
