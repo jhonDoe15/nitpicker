@@ -31,7 +31,7 @@ import {
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules, isWholeBuild } from './checked-modules.mts';
-import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
+import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
@@ -154,16 +154,6 @@ function testsFailuresOrStopped(
   }
 }
 
-function finishEffects(
-  modules: readonly { readonly reportRoot: string }[],
-  options: JavaRunOptions,
-): void {
-  finishGradleEffects(
-    modules.map((module) => module.reportRoot),
-    { environment: options.environment ?? {} },
-  );
-}
-
 type FinishedGradle = {
   readonly reportBase: string;
   readonly kotlinRun: unknown;
@@ -178,39 +168,45 @@ function reportsAfterGradleExited(
 ): JavaReport {
   const preset = options.policy?.preset ?? 'java';
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
-  finishEffects(report.modules, options);
-  startGradleReuse(projectRoot, report, options.policy);
-  const duplicates = {
-    reportRoot: reportBase,
-    manifest: fieldOf(report, 'manifest'),
-    skippedFolders: options.policy?.duplicateSkippedFolders,
-    analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
-    environment: options.environment,
-  };
-  callUntyped(runJavaDuplicates, projectRoot, duplicates);
-  if (preset === 'kotlin') {
-    runKotlinDuplicates(projectRoot, duplicates);
+  const reportRoots = report.modules.map((module) => module.reportRoot);
+  const awaitEffects = startGradleEffects(reportRoots, { environment: options.environment ?? {} });
+  try {
+    startGradleReuse(projectRoot, report, options.policy);
+    const duplicates = {
+      reportRoot: reportBase,
+      manifest: fieldOf(report, 'manifest'),
+      skippedFolders: options.policy?.duplicateSkippedFolders,
+      analyzeGeneratedSources: options.policy?.analyzeGeneratedSources === true,
+      environment: options.environment,
+    };
+    callUntyped(runJavaDuplicates, projectRoot, duplicates);
+    if (preset === 'kotlin') {
+      runKotlinDuplicates(projectRoot, duplicates);
+    }
+    const read = readJavaFindings(projectRoot, {
+      ...readOptions(options.policy),
+      formatAdvice: fieldOf(kotlinRun, 'advice'),
+      reportBase,
+      report,
+      completeBuild: isWholeBuild(report, failedTools, projectRoot),
+      awaitEffects,
+    });
+    const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
+    return {
+      findings: [
+        ...findingsOf(read.findings),
+        ...design,
+        ...keptModuleFindings(report.modules, failedTools),
+        ...skippedModuleFindings(report.skipped, failedTools),
+      ],
+      imports: read.imports,
+      testsFailures: withRootSourceRoots(testsFailures, report.modules),
+      notAffected: readNotAffected(reportBase),
+      runNotes: errorPronePlanNotes(report.modules),
+    };
+  } finally {
+    awaitEffects();
   }
-  const read = readJavaFindings(projectRoot, {
-    ...readOptions(options.policy),
-    formatAdvice: fieldOf(kotlinRun, 'advice'),
-    reportBase,
-    report,
-    completeBuild: isWholeBuild(report, failedTools, projectRoot),
-  });
-  const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
-  return {
-    findings: [
-      ...findingsOf(read.findings),
-      ...design,
-      ...keptModuleFindings(report.modules, failedTools),
-      ...skippedModuleFindings(report.skipped, failedTools),
-    ],
-    imports: read.imports,
-    testsFailures: withRootSourceRoots(testsFailures, report.modules),
-    notAffected: readNotAffected(reportBase),
-    runNotes: errorPronePlanNotes(report.modules),
-  };
 }
 
 function gradleFindings(
