@@ -17,3 +17,5 @@ declaration, an `init` block and a member of an anonymous object are not read. T
 the enclosing types and, for a function or constructor, the parameter types
 and for an extension its receiver (`Orders.List<R>.sum(Map<String,Int>,(Int)->Unit)`), so
 overloads stay apart. `@param[name]`, KDoc's bracketed form, is a tag like `@param name`.
+As in Java, a `/*** ... */` divider and a banner whose body is only asterisks around a short title
+are not doc comments and are skipped.
