@@ -26,7 +26,11 @@ import {
 import { formatterNote } from './formatter-notes.mts';
 import type { Current } from './formatter-notes.mts';
 import { declaredToolNotices } from '../adapters/tool-config/declared/declared-choices.mts';
-import { unclearFormatterVote, widthWithoutFormatter } from './no-formatter.mts';
+import {
+  unclearFormatterVote,
+  votedFormatterNote,
+  widthWithoutFormatter,
+} from './no-formatter.mts';
 
 type Choice = { choice: unknown; from: string };
 type DetectedEntry = {
@@ -250,6 +254,10 @@ function derivedChoices(
     ...formatterChoices(origin, detected),
   };
   const formatter = choices[JAVA_FORMATTER]?.choice ?? entry.choice;
+  declaration.voted =
+    choices[JAVA_FORMATTER] === undefined && entry.source === 'majority' && formatter !== 'none'
+      ? votedFormatterNote(entry)
+      : undefined;
   return formatter === 'none' ? { ...noFormatterWidth(detected), ...choices } : choices;
 }
 

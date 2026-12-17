@@ -47,7 +47,14 @@ formatter). It comes, in this order, from:
    formatter rewrote votes for it in 94% or more of its voting files, while hand-written code gives
    any formatter little more than half, and the margin leaves room for vendored or generated
    tab-indented files, which vote `none`. With weaker or no evidence no formatter runs (`none`), and
-   the run prints the vote counts and how to pin `java.formatter` to check one. A project without
+   the run prints the vote counts and how to pin `java.formatter` to check one. A formatter the vote
+   chose prints how many of the sampled Java files had wrapped code to vote on, and the run then checks
+   the vote against the format check itself: when more than half of the Java files it checks (summed
+   over all modules) are not formatted with that formatter, the code does not follow it, so the format
+   findings are dropped and one descriptive `unconfirmed-formatter` finding says so, with the counts.
+   `--fix --all` does the same before it writes: when the voted formatter would change more than half
+   of the Java files, it rewrites none and its note says why. A declared or pinned formatter is never
+   dropped this way. The width the voted formatter set stays. A project without
    Java files keeps the default and prints nothing. An IntelliJ project with four spaces and 120
    columns looks like palantir-java-format to the measure; pin `java.formatter` to `none` for it.
 

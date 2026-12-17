@@ -2,7 +2,7 @@ import type { Declared } from './build-style/java-formatter-detection.mts';
 import { SKIP_JAVADOC, SKIP_REFLOW } from './build-style/java-formatter-options.mts';
 import { JAVA_FORMATTER } from '../catalog/conventions/java-conventions.mts';
 
-export type Current = { current?: Declared | undefined };
+export type Current = { current?: Declared | undefined; voted?: string | undefined };
 
 function javadocNote({ formatter, options }: { formatter: string; options: string[] }): string {
   if (options.includes(SKIP_JAVADOC)) {
@@ -13,9 +13,12 @@ function javadocNote({ formatter, options }: { formatter: string; options: strin
     : 'Javadoc formatted';
 }
 
-export function formatterNote(id: string, { current: declared }: Current): string | undefined {
+export function formatterNote(
+  id: string,
+  { current: declared, voted }: Current,
+): string | undefined {
   if (id !== JAVA_FORMATTER || declared === undefined) {
-    return undefined;
+    return id === JAVA_FORMATTER ? voted : undefined;
   }
   const { version, options } = declared;
   const parts = [
