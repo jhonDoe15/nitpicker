@@ -1,11 +1,16 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 type RemoveSync = typeof import('node:fs').rmSync;
-type FsMock = { rmSync: Mock<RemoveSync>; actualRmSync: RemoveSync | undefined };
+type StatSync = typeof import('node:fs').statSync;
+type FsMock = {
+  rmSync: Mock<RemoveSync>;
+  actualRmSync: RemoveSync | undefined;
+  statSync: Mock<StatSync>;
+};
 
 const OUT_OF_MEMORY = new RegExp(
   [
@@ -20,16 +25,26 @@ const OUT_OF_MEMORY = new RegExp(
 const fsMock = vi.hoisted((): FsMock => ({
   rmSync: vi.fn<RemoveSync>(),
   actualRmSync: undefined,
+  statSync: vi.fn<StatSync>(),
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   fsMock.actualRmSync = actual.rmSync;
   fsMock.rmSync.mockImplementation(actual.rmSync);
-  return { ...actual, rmSync: fsMock.rmSync };
+  fsMock.statSync.mockImplementation(actual.statSync);
+  return { ...actual, rmSync: fsMock.rmSync, statSync: fsMock.statSync };
 });
 
 import { buildFindings } from './build-findings.mts';
+import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { ageTree } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import {
+  projectWithReports,
+  removeTemporaryReportProjects,
+} from '../reporting/__tests__/java-report-project.mts';
+import { reportBaseOf } from '../test-support/report-base.mts';
 import {
   fieldOf,
   messageOf,
@@ -107,6 +122,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) {
     fsMock.actualRmSync?.(root, { recursive: true, force: true });
   }
+  removeTemporaryReportProjects();
 });
 
 describe('buildFindings report cleanup', () => {
@@ -145,5 +161,41 @@ describe('buildFindings report cleanup', () => {
     });
 
     expect(report.findings).toEqual([]);
+  });
+});
+
+const SOURCE_FOLDER = 'src/main/java/demo';
+const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
+
+function statsAfterGradle(): {
+  readonly folder: string;
+  readonly calls: readonly Parameters<StatSync>[];
+} {
+  const root = projectWithReports();
+  writeFileSync(path.join(root, 'settings.gradle'), '');
+  writeFileSync(path.join(root, '.gitignore'), 'gradle-reports/\n');
+  fixtureGit(root, ['init', '-q']);
+  ageTree(root);
+  projectFilePaths(root);
+  const exited = { calls: 0 };
+  buildFindings(root, {
+    gradle: 'gradle',
+    spawn: (_command, _args, options) => {
+      cpSync(reportBaseOf(root), reportDirFrom(options), { recursive: true });
+      writeFileSync(path.join(root, SOURCE_FOLDER, 'Generated.java'), '');
+      exited.calls = fsMock.statSync.mock.calls.length;
+      return spawnReturn({ status: 0 });
+    },
+  });
+  const calls = fsMock.statSync.mock.calls.slice(exited.calls);
+  return { folder: path.join(root, ...SOURCE_FOLDER.split('/')), calls };
+}
+
+describe('buildFindings project listing', () => {
+  it('checks the folder Gradle wrote to once for the whole report read', () => {
+    const { folder, calls } = statsAfterGradle();
+    const folderStats = calls.filter(([file]) => file === folder);
+
+    expect(folderStats).toHaveLength(STATS_TO_SEE_AND_RELIST_ONE_FOLDER);
   });
 });
