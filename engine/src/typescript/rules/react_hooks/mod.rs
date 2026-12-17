@@ -25,8 +25,11 @@ pub fn check(context: &mut Context) {
     if context.selected.contains(&rules_of_hooks::RULE) {
         match rules_of_hooks::reports(context, tree) {
             Some(reports) => {
+                let file = context.file.path.to_string();
                 for report in reports {
-                    context.report_range(rules_of_hooks::RULE, report.node.start(), Some(report.node.end()), report.message);
+                    let exempt = rules_of_hooks::exemptions::exemption(report.node, &report.message, &file);
+                    let conditions = exempt.map(|kind| (rules_of_hooks::exemptions::CONDITION.to_string(), kind.to_string())).into_iter().collect();
+                    context.report_when(rules_of_hooks::RULE, report.node.start(), Some(report.node.end()), report.message, conditions);
                 }
             }
             None => hand_back(context, rules_of_hooks::RULE),

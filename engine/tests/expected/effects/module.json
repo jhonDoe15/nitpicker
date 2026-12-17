@@ -120,16 +120,6 @@
    "kind": "database",
    "form": "later",
    "verdict": "exempt"
-  },
-  {
-   "rule": "IoCallInLoop",
-   "className": "shop.Orders",
-   "fileName": "Orders.java",
-   "line": 122,
-   "firstLine": 122,
-   "kind": "database",
-   "form": "loop",
-   "verdict": "owned"
   }
  ],
  "violations": [
@@ -313,20 +303,6 @@
    "form": "concurrent",
    "path": [
     "OrderRepository.findById()"
-   ]
-  },
-  {
-   "rule": "IoCallInLoop",
-   "className": "shop.Orders",
-   "fileName": "Orders.java",
-   "line": 122,
-   "firstLine": 122,
-   "method": "Orders.remembered",
-   "detail": "Orders.remembered|OrderRepository.findAll()",
-   "kind": "database",
-   "form": "loop",
-   "path": [
-    "OrderRepository.findAll()"
    ]
   },
   {
