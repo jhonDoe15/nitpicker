@@ -1,4 +1,3 @@
-import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
@@ -15,13 +14,13 @@ export type HeadBuild = {
 /** The repository and the commit its head checkout holds. */
 export type HeadCommit = { readonly repositoryRoot: string; readonly commitSha: string };
 
-const BUILD_SCRIPTS = [':(glob)**/*.gradle', ':(glob)**/*.gradle.kts'];
+const BUILD_SCRIPT = /\.gradle(?:\.kts)?$/u;
 const FOLDER_WITHOUT_PATTERN_ESCAPES = /^[\w@+-][\w.@+-]*(?:\/[\w@+-][\w.@+-]*)*$/u;
 const LITERAL_ARGUMENT = String.raw`(?![\s"'(]|(?:rootProject\.)?file\s*\(\s*["'])`;
 const READS_OUTSIDE_OR_UNRESOLVED = [
   /(?:^|[^\w.])\.\.(?:[/\\"']|$)/mu,
   /\bincludeFlat\b/u,
-  /\b(?:parentFile|getParentFile|(?:rootDir|projectDir|settingsDir)\.parent)\b/u,
+  /\b(?:parentFile|getParentFile|resolveSibling)\b|\.(?:parent|getParent)\b/u,
   new RegExp(String.raw`\bincludeBuild\b\s*(?:\(\s*)?${LITERAL_ARGUMENT}`, 'u'),
   new RegExp(String.raw`\bapply\b\s*(?:\(\s*)?from\s*[:=]\s*${LITERAL_ARGUMENT}`, 'u'),
 ];
@@ -33,25 +32,24 @@ export function configuredJavaBuildTool(config: { readonly java?: object } | und
   return javaBuildTool === undefined ? {} : { javaBuildTool };
 }
 
-const LINK_ENTRY = /^120000 (?<blob>\w+) \d+\t(?<link>.+)$/u;
+const TREE_ENTRY = /^(?<mode>\d+) \w+ (?<blob>\w+)\t(?<file>.+)$/su;
+const LINK_MODE = '120000';
+const FILE_MODE = /^100/u;
 
-function scriptsOf(buildRoot: string): string[] {
-  const listed = runGit(buildRoot, [
-    'ls-files',
-    '-z',
-    '--cached',
-    '--others',
-    '--exclude-standard',
-    '--',
-    ...BUILD_SCRIPTS,
-  ]);
-  return listed.split('\0').filter(Boolean);
+type HeadEntry = { readonly mode: string; readonly blob: string; readonly file: string };
+
+function entriesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string): HeadEntry[] {
+  const listed = runGit(repositoryRoot, ['ls-tree', '-r', '-z', commitSha, '--', `${folder}/`]);
+  return listed.split('\0').flatMap((line) => {
+    const { mode, blob, file } = TREE_ENTRY.exec(line)?.groups ?? {};
+    return mode === undefined || blob === undefined || file === undefined
+      ? []
+      : [{ mode, blob, file: file.slice(folder.length + 1) }];
+  });
 }
 
-function textOfFile(file: string): string {
-  return statSync(file, { throwIfNoEntry: false })?.isFile() === true
-    ? readFileSync(file, 'utf8')
-    : '';
+function textAtHead(repositoryRoot: string, { blob }: HeadEntry): string {
+  return runGit(repositoryRoot, ['cat-file', 'blob', blob]);
 }
 
 function leavesFolder(folder: string, { link, target }: { link: string; target: string }): boolean {
@@ -59,22 +57,26 @@ function leavesFolder(folder: string, { link, target }: { link: string; target: 
   return path.posix.isAbsolute(target) || !`${resolved}/`.startsWith(`${folder}/`);
 }
 
-function trackedLinkLeaving(buildRoot: string, folder: string): string | undefined {
-  const entries = runGit(buildRoot, ['ls-files', '-s', '-z']).split('\0');
-  const links = entries.flatMap((entry) => {
-    const { blob, link } = LINK_ENTRY.exec(entry)?.groups ?? {};
-    return blob === undefined || link === undefined
-      ? []
-      : [{ link, target: runGit(buildRoot, ['cat-file', 'blob', blob]) }];
-  });
-  return links.find((entry) => leavesFolder(folder, entry))?.link;
+function linkLeaving(
+  repositoryRoot: string,
+  folder: string,
+  entries: readonly HeadEntry[],
+): string | undefined {
+  return entries.find(
+    (entry) =>
+      entry.mode === LINK_MODE &&
+      leavesFolder(folder, { link: entry.file, target: textAtHead(repositoryRoot, entry) }),
+  )?.file;
 }
 
-function scriptReaching(buildRoot: string): string | undefined {
-  return scriptsOf(buildRoot).find((script) => {
-    const text = textOfFile(path.join(buildRoot, script));
+function scriptReaching(repositoryRoot: string, entries: readonly HeadEntry[]): string | undefined {
+  return entries.find((entry) => {
+    if (!(FILE_MODE.test(entry.mode) && BUILD_SCRIPT.test(entry.file))) {
+      return false;
+    }
+    const text = textAtHead(repositoryRoot, entry);
     return READS_OUTSIDE_OR_UNRESOLVED.some((shape) => shape.test(text));
-  });
+  })?.file;
 }
 
 function filesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string): Set<string> {
@@ -112,11 +114,11 @@ function fullCheckout(folder: string, file: string, reason: string): HeadCone {
 }
 
 /**
- * Picks the head cone of `folder` (POSIX, from the repository root): only a java preset built with
- * Gradle from its own settings file, both as the head commit holds them, where Gradle stops
- * looking upward. A script that names `..`, a parent folder, `includeFlat`, or an unresolvable
- * `includeBuild` or `apply from`, or a tracked link leaving the folder, keeps the full checkout
- * with a note; other builds keep it silently.
+ * Picks the head cone of `folder` (POSIX, from the repository root) for a java Gradle build with
+ * its own settings file, reading scripts, links and build files from the head commit. A script
+ * naming `..`, a parent accessor, `resolveSibling`, `includeFlat`, an unresolvable `includeBuild`
+ * or `apply from`, or a link leaving the folder keeps the full checkout with a note; other builds
+ * keep it silently. The checkout re-checks its links for the shapes this prediction misses.
  */
 export function gradleHeadCone(head: HeadCommit, folder: string, build: HeadBuild): HeadCone {
   const { repositoryRoot } = head;
@@ -129,10 +131,11 @@ export function gradleHeadCone(head: HeadCommit, folder: string, build: HeadBuil
   ) {
     return {};
   }
-  const script = scriptReaching(buildRoot);
+  const entries = entriesAtHead(head, folder);
+  const script = scriptReaching(repositoryRoot, entries);
   if (script !== undefined) {
     return fullCheckout(folder, script, 'reads a path');
   }
-  const link = trackedLinkLeaving(buildRoot, folder);
+  const link = linkLeaving(repositoryRoot, folder, entries);
   return link === undefined ? { cone: folder } : fullCheckout(folder, link, 'links to a path');
 }

@@ -62,7 +62,7 @@ function firstRun(
   const request = { ...snapshot, cone: cone === undefined ? undefined : [cone] };
   return withNamedTemporaryWorktree(repositoryRoot, request, (root) => ({
     report: inSnapshot(root, undefined),
-    sparse: cone !== undefined,
+    sparse: isSparseWorktree(root),
   }));
 }
 
