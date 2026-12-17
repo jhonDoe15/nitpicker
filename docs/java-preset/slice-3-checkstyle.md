@@ -87,7 +87,13 @@ differs from the original tool's:
   digit (`parse_rejectsEmpty`). nitpicker keeps that rule for the first part and lets the later parts be any
   letters and digits (`testElection_CleanStart`, `canStart_1_1_Configs`) on a method annotated `@Test`,
   `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory` or `@TestTemplate`, in Checkstyle and on the engine. Any
-  other method, `@VisibleForTesting` ones included, keeps google_checks' rule.
+  other method, `@VisibleForTesting` ones included, keeps google_checks' rule. The first part of such a test
+  method may also be a single letter (`aMissingFile_throws`).
+- **Abbreviations that are words.** `AbbreviationAsWordInName` does not count the article `A` before a capitalised
+  word (`takesATurn`, `retriesAFailedUpload`), skips constant-style names such as `ORDER_2_ID` that the field name
+  rule already reports, and ignores the `MBean` and `MXBean` suffixes on interfaces, which JMX requires, while still
+  checking the rest of the name. `userIDs`, `wifiAPs` and `HTTPProbeMBean` are still reported, in Checkstyle and on
+  the engine.
 - **Javadoc layout under Spring Java Format.** Spring Java Format puts `<p>` alone on its own line and block tags
   directly after the description, the opposite of what `JavadocParagraph` and
   `RequireEmptyLineBeforeBlockTagGroup` ask for. When the project's formatter is Spring Java Format
