@@ -18,8 +18,12 @@ import {
   ON_ENGINE,
   SPOTBUGS_ENGINE_ARGUMENTS,
   SPOTBUGS_ENGINE_SARIF,
+  SPOTBUGS_FALLBACK_ARGUMENTS,
 } from '../spotbugs/spotbugs-engine.mts';
-import { spotbugsArgumentsFor } from '../spotbugs/detectors/spotbugs-detectors.mts';
+import {
+  spotbugsArgumentsFor,
+  spotbugsDroppedArguments,
+} from '../spotbugs/detectors/spotbugs-detectors.mts';
 import { STRUCTURE_ENGINE_LOG } from '../structure/structure-engine.mts';
 import { main, PMD_RULESETS_LIST, PMD_RUN_RULESETS_LIST, writeRules } from './write-rules.mts';
 
@@ -202,6 +206,9 @@ describe('write-rules spotbugs-engine', () => {
     expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe(
       spotbugsArgumentsFor(reportDir, ON_ENGINE).join('\n'),
     );
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_FALLBACK_ARGUMENTS), 'utf8')).toBe(
+      spotbugsDroppedArguments(reportDir).join('\n'),
+    );
     expect(existsSync(path.join(reportDir, SPOTBUGS_ENGINE_SARIF))).toBe(true);
     expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
   });
@@ -219,10 +226,11 @@ describe('write-rules spotbugs-engine', () => {
 
     expect(stdout).toBe('');
     expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_FALLBACK_ARGUMENTS), 'utf8')).toBe('');
     expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
   });
 
-  it('leaves SpotBugs to run alone when the engine failed on a detector set it covers entirely', () => {
+  it('leaves SpotBugs to run alone, without the deliberate drops, when the engine failed on a set it covers', () => {
     const { stdout, reportDir } = spotbugsEngineRun(
       'ConstructorThrow',
       {
@@ -232,7 +240,9 @@ describe('write-rules spotbugs-engine', () => {
     );
 
     expect(stdout).toBe('');
-    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe('');
+    expect(readFileSync(path.join(reportDir, SPOTBUGS_ENGINE_ARGUMENTS), 'utf8')).toBe(
+      spotbugsDroppedArguments(reportDir).join('\n'),
+    );
     expect(existsSync(path.join(reportDir, 'spotbugs.sarif'))).toBe(false);
   });
 
