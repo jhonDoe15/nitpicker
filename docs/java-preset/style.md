@@ -30,6 +30,15 @@ formatter). It comes, in this order, from:
    `**/*Test.java` around the plugin does not hide it. Within a file palantir wins when both are
    named; across files the most common declaration wins, and a tie goes to the formatter more Java
    files follow, then to palantir as within a file.
+   When no build file names a formatter, one the project runs outside the build counts as declared
+   too: a `.pre-commit-config.yaml` hook (`pretty-format-java`, with `--aosp` or `--palantir`, or a
+   local hook that calls either formatter), a CI file (`.github/workflows/*.yml`, `.gitlab-ci.yml`,
+   `Jenkinsfile`, `.circleci/config.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`), a git
+   hook script under `.githooks/`, `.git-hooks/` or `.husky/`, or an IntelliJ plugin turned on in a
+   checked-in `.idea/google-java-format.xml` (its `AOSP` style reads as 4 spaces) or
+   `.idea/palantir-java-format.xml`. Lines that start with `#` or `//` are skipped, and the printed
+   line names the file, for example `(from .pre-commit-config.yaml)`. A pinned width that this
+   formatter would contradict turns it off (`none`) instead of failing the run.
 3. The Java files, when the build names nothing: each file votes from a call the formatter wrapped
    after `(`, never from its longest line, and a file with no such call votes for nothing. Two spaces
    or four spaces wrapped at 100 vote `google`, four spaces wrapped at 120 `palantir`, and block
