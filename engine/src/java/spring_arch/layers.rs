@@ -142,7 +142,12 @@ pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
             }
         }
         if roles.is_repository(classes, owner) {
-            for target in &class.references {
+            let held = held_types(classes, name, class);
+            let receivers = world::code_units(class)
+                .flat_map(|method| &method.calls)
+                .filter(|call| !call.is_static && call.name != "<init>")
+                .map(|call| &call.owner);
+            for target in held.iter().chain(receivers) {
                 if roles.is_service(classes, target) && classes.outermost(target) != owner {
                     add(sink, classes, REPOSITORY_SERVICE, name, target);
                 }
