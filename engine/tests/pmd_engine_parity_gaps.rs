@@ -231,3 +231,19 @@ fn annotation_values_do_not_count_toward_duplicate_literals() {
          "The String literal \"owner\" appears 4 times in this file; the first occurrence is on line 4"),
     ]);
 }
+
+#[test]
+fn enum_arguments_do_not_count_toward_duplicate_literals() {
+    let source = r#"enum Kind {
+    SMALL("box"), MEDIUM("box"), LARGE("box"), HUGE("box") {
+        String label() { return "box"; }
+    };
+    Kind(String value) {}
+    String key = "box";
+    String[] keys() { return new String[]{"box", "box"}; }
+}"#;
+    assert_eq!(coded(&[("Kind.java", source)], &["AvoidDuplicateLiterals"]), vec![
+        row("Kind.java", "AvoidDuplicateLiterals", 3,
+            "The String literal \"box\" appears 4 times in this file; the first occurrence is on line 3"),
+    ]);
+}
