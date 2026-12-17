@@ -16,7 +16,7 @@ const containedPath: (
   options: { readonly outside: (relative: string) => string },
 ) => string = untypedContainedPath;
 
-const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
+export const GRADLE_SETTINGS = ['settings.gradle', 'settings.gradle.kts'];
 const INCLUDE_BUILD = /includeBuild(?:\s*\(\s*(?:file\s*\(\s*)?|\s+)["']([^"']+)["']/gu;
 const SUBPROJECT_INCLUDE = /(?:^|[\s;])include\s*(?:\(\s*)?["']/mu;
 const JVM_SOURCE = /\.(?:java|kt)$/u;

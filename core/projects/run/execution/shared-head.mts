@@ -2,7 +2,10 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
-import { gradleHeadCone } from '../../../../languages/java/catalog/discovery/head-cone.mts';
+import {
+  type HeadCommit,
+  gradleHeadCone,
+} from '../../../../languages/java/catalog/discovery/head-cone.mts';
 import type { CliOptions } from '../../../cli-context.mts';
 import type { MonorepoCli, PlanProject, ProjectRow } from '../../project-types.mts';
 import type { RunContext, SharedBase } from './project-rows.mts';
@@ -91,7 +94,7 @@ export function withSharedHead(
     return run(context);
   }
   const commitSha = captured(repositoryRoot, headSha);
-  const cone = sharedCone(repositoryRoot, sharers, context.cli);
+  const cone = sharedCone({ repositoryRoot, commitSha }, sharers, context.cli);
   return sharedCheckout(
     { repositoryRoot, commitSha, directoryName: 'head', cone },
     context,
@@ -106,7 +109,7 @@ export function withSharedHead(
  * misses a file.
  */
 export function sharedCone(
-  repositoryRoot: string,
+  head: HeadCommit,
   sharers: readonly PlanProject[],
   { options, stderr }: Pick<MonorepoCli, 'stderr'> & { readonly options: Pick<CliOptions, 'all'> },
 ): string[] | undefined {
@@ -114,7 +117,7 @@ export function sharedCone(
     return undefined;
   }
   const cones = sharers.map(({ repoPath, preset, javaBuildTool }) =>
-    gradleHeadCone(repositoryRoot, repoPath, { preset, buildTool: javaBuildTool }),
+    gradleHeadCone(head, repoPath, { preset, buildTool: javaBuildTool }),
   );
   for (const { note } of cones) {
     if (note !== undefined) {
