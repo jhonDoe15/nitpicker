@@ -449,6 +449,29 @@ describe('startSpotbugsOnEngine', () => {
     ]);
   });
 
+  it('keeps the engine report when it finds strings concatenated in a loop', () => {
+    const plan = planIn();
+    const method = 'p.A.joined(List)';
+    const concatenated = {
+      ...finding(
+        'SBSC_USE_STRINGBUFFER_CONCATENATION',
+        `${method} concatenates strings using + in a loop`,
+      ),
+      symbol: `function:${method}`,
+      priority: 2,
+      arguments: [method],
+    };
+
+    const start = startSpotbugsOnEngine(plan, environment, {
+      run: engineWriting({ findings: [concatenated] }, []),
+    });
+
+    expect(start?.finish()).toBe(true);
+    expect(sarifResults(plan).map((result) => fieldOf(result, 'ruleId'))).toStrictEqual([
+      'SBSC_USE_STRINGBUFFER_CONCATENATION',
+    ]);
+  });
+
   it('says SpotBugs has nothing left to run only when the engine covers every enabled detector', () => {
     const run = engineWriting({ findings: [] }, []);
 
