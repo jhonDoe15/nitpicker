@@ -319,6 +319,7 @@ attr ModifierList@Name
 attr ModifierList@SimpleName
 attr ModifierList@ValueAsInt
 attr NumericLiteral@ConstValue
+attr NumericLiteral@DoubleLiteral
 attr NumericLiteral@Image
 attr NumericLiteral@IntLiteral
 attr NumericLiteral@MethodName
