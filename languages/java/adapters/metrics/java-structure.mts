@@ -20,6 +20,12 @@ import type {
   MethodEntry,
   ProjectManifest,
 } from './java-structure-types.mts';
+import { configuredGeneratedDirectories } from '../generated/generator-configs.mts';
+import {
+  isGeneratedJvmFile,
+  isGeneratedJvmRoot,
+  isUnderAnyRoot,
+} from '../generated/generated-sources.mts';
 import type { SourceCache } from '../../../../shared/ingest/typed/report-types.mts';
 
 const globMatcher: (glob: string) => { test(file: string): boolean } = untypedGlobMatcher;
@@ -60,13 +66,29 @@ const KOTLIN_ROOT_KEYS = {
 } as const;
 
 const JAVA_EXTENSION = '.java';
-const OUTSIDE_SOURCES = /^(?:$|\.\.(?:\/|$)|build(?:\/|$))/u;
+const OUTSIDE_SOURCES = /^(?:$|\.\.(?:\/|$))/u;
 
-function rootsOf(manifest: ProjectManifest, kind: CodeKind, kotlin: boolean): string[] {
+type RootSelection = {
+  readonly manifest: ProjectManifest;
+  readonly kind: CodeKind;
+  readonly kotlin: boolean;
+  readonly configured: readonly string[];
+};
+
+function rootsOf(
+  projectRoot: string,
+  { manifest, kind, kotlin, configured }: RootSelection,
+): string[] {
+  const registered = manifest.generatedSourceRoots ?? [];
   return [
     ...(manifest[SOURCE_ROOT_KEYS[kind]] ?? []),
     ...(kotlin ? (manifest[KOTLIN_ROOT_KEYS[kind]] ?? []) : []),
-  ].filter((root) => !OUTSIDE_SOURCES.test(root));
+  ].filter(
+    (root) =>
+      !OUTSIDE_SOURCES.test(root) &&
+      !isUnderAnyRoot(root, registered) &&
+      !isGeneratedJvmRoot(projectRoot, root, configured),
+  );
 }
 
 function projectCodeFiles(
@@ -77,15 +99,24 @@ function projectCodeFiles(
     exclude,
   }: { readonly manifest: ProjectManifest; readonly kotlin: boolean; readonly exclude?: unknown },
 ): CodeEntry[] {
+  const configured = configuredGeneratedDirectories(projectRoot);
   const excluders = textsOf(exclude).map((glob) => globMatcher(glob));
   return [
     ...codeFiles(projectRoot, {
-      roots: rootsOf(manifest, 'source', kotlin),
+      roots: rootsOf(projectRoot, { manifest, kind: 'source', kotlin, configured }),
       kind: 'source',
       kotlin,
     }),
-    ...codeFiles(projectRoot, { roots: rootsOf(manifest, 'test', kotlin), kind: 'test', kotlin }),
-  ].filter((entry) => !excluders.some((matcher) => matcher.test(entry.path)));
+    ...codeFiles(projectRoot, {
+      roots: rootsOf(projectRoot, { manifest, kind: 'test', kotlin, configured }),
+      kind: 'test',
+      kotlin,
+    }),
+  ].filter(
+    (entry) =>
+      !excluders.some((matcher) => matcher.test(entry.path)) &&
+      !isGeneratedJvmFile(projectRoot, entry.path, configured),
+  );
 }
 
 export function readJavaFileLimitFindings(

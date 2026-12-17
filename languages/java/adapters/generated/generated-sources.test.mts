@@ -5,8 +5,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   generatedDirectoryGlobs,
   isGeneratedJvm,
+  isGeneratedJvmRoot,
+  isUnderAnyRoot,
   withoutGeneratedSources as untypedWithoutGeneratedSources,
 } from './generated-sources.mts';
+import { sourceRootsOf } from '../review-rules/java-sources.mts';
+import { moduleProjectOf } from '../../builds/java-modules.mts';
+import { reportModuleProjects } from '../../builds/project-wide.mts';
 
 const withoutGeneratedSources: (
   findings: { path: string; rule: string }[],
@@ -165,7 +170,7 @@ describe('isGeneratedJvm', () => {
 });
 
 describe('withoutGeneratedSources', () => {
-  it('drops the findings on generated sources and keeps the rest, tool errors included', () => {
+  it('drops the findings on generated sources and generated output directories, keeping tool errors', () => {
     const root = project({
       'src/main/java/shop/Order.java': PROTO,
       'src/main/java/shop/Hand.java': 'package shop;\nclass Hand {}\n',
@@ -173,12 +178,100 @@ describe('withoutGeneratedSources', () => {
     const findings = [
       { path: 'src/main/java/shop/Order.java', rule: 'a' },
       { path: 'src/main/java/shop/Hand.java', rule: 'b' },
+      { path: 'service/build/generated/sources/codegen/shop', rule: 'folder-files-limit' },
+      { path: 'src/main/java/shop', rule: 'folder-files-limit-hand' },
       { path: '.', rule: 'gradle-failure' },
     ];
 
     expect(withoutGeneratedSources(findings, root).map(({ rule }) => rule)).toEqual([
       'b',
+      'folder-files-limit-hand',
       'gradle-failure',
+    ]);
+  });
+});
+
+describe('isGeneratedJvmRoot and isUnderAnyRoot', () => {
+  it('recognizes build directories, build-output roots, vendored folders, and configured directories', () => {
+    const root = project({
+      'mall-mbg/pom.xml': '<project/>',
+      'mall-mbg/src/main/resources/generatorConfig.xml':
+        '<generatorConfiguration><context id="db"><javaModelGenerator targetPackage="com.demo.model" targetProject="mall-mbg/src/main/java"/></context></generatorConfiguration>',
+    });
+
+    expect(
+      [
+        'build/generated/sources/codegen',
+        'service/build/generated/sources/codegen',
+        'service/build/custom',
+        'target/generated-sources/protobuf',
+        'service/target/generated-test-sources/annotations',
+        'third_party/lib/src/main/java',
+        'mall-mbg/src/main/java/com/demo/model',
+        'src/main/java',
+        'service/src/main/java',
+        '',
+        '.',
+      ].map((directory) => isGeneratedJvmRoot(root, directory)),
+    ).toEqual([true, true, true, true, true, true, true, false, false, false, false]);
+  });
+
+  it('matches exact roots and nested paths while ignoring sibling prefixes and empty roots', () => {
+    expect(isUnderAnyRoot('service/out-gen', ['service/out-gen'])).toBe(true);
+    expect(isUnderAnyRoot('service/out-gen/org/example', ['./service/out-gen/'])).toBe(true);
+    expect(isUnderAnyRoot('service/out-gen-extra', ['service/out-gen', ''])).toBe(false);
+    expect(
+      sourceRootsOf(
+        {
+          sourceRoots: ['src/main/java', 'service/out-gen', 'service/build/generated'],
+          generatedSourceRoots: ['service/out-gen'],
+        },
+        { kotlin: false, test: false },
+      ),
+    ).toEqual(['src/main/java']);
+  });
+
+  it('propagates generatedSourceRoots through moduleProjectOf and reportModuleProjects when present', () => {
+    const projectDir = '/repo';
+    const withGenerated = moduleProjectOf(projectDir, '/repo/service', {
+      reportDirectory: 'target/nitpicker',
+      manifest: {
+        sourceRoots: ['src/main/java', 'target/generated-sources/codegen'],
+        generatedSourceRoots: ['target/generated-sources/codegen'],
+      },
+    });
+    const withoutGenerated = moduleProjectOf(projectDir, '/repo/service', {
+      reportDirectory: 'target/nitpicker',
+      manifest: { sourceRoots: ['src/main/java'] },
+    });
+    const reported = reportModuleProjects(
+      [
+        {
+          key: 'root',
+          dir: '',
+          reportRoot: '/repo/build/nitpicker',
+          manifest: {
+            sourceRoots: ['src/main/java'],
+            generatedSourceRoots: ['build/generated/sources/codegen'],
+          },
+        },
+        {
+          key: 'plain',
+          dir: 'plain',
+          reportRoot: '/repo/plain/build/nitpicker',
+          manifest: { sourceRoots: ['plain/src/main/java'] },
+        },
+      ],
+      'root',
+    );
+
+    expect(withGenerated.generatedSourceRoots).toEqual([
+      'service/target/generated-sources/codegen',
+    ]);
+    expect(withoutGenerated.generatedSourceRoots).toBeUndefined();
+    expect(reported.map(({ generatedSourceRoots }) => generatedSourceRoots)).toEqual([
+      ['build/generated/sources/codegen'],
+      undefined,
     ]);
   });
 });

@@ -19,9 +19,14 @@ const hasGeneratorMarker: (text: string) => boolean = untypedHasGeneratorMarker;
 const readFileHead: (file: string) => string = untypedReadFileHead;
 
 const SOURCE_FILE = /\.(?:java|kt)$/u;
+const BUILD_SEGMENT = /(?:^|\/)build(?:\/|$)/u;
 const BUILD_OUTPUT = new RegExp(ROOT_RULES.buildOutput, 'u');
 const VENDORED_FOLDERS = new Set(['json-shade', 'shaded', 'vendored', 'third_party', 'thirdparty']);
 const PACKAGE_ROOTS = new Set(['java', 'kotlin']);
+
+function normalizePath(target: string): string {
+  return target.replaceAll('\\', '/').replace(/^\.\//u, '').replace(/\/+$/u, '');
+}
 
 function isVendoredFolder(file: string): boolean {
   const folders = file.split('/').slice(0, -1);
@@ -41,7 +46,46 @@ function hasMarkedHead(text: string, file: string): boolean {
   );
 }
 
-function isGeneratedWithConfigured(
+export function isUnderAnyRoot(target: string, roots: readonly string[]): boolean {
+  const normalized = normalizePath(target);
+  return roots.some((root) => {
+    const base = normalizePath(root);
+    return base !== '' && (normalized === base || normalized.startsWith(`${base}/`));
+  });
+}
+
+export function isGeneratedJvmRoot(
+  projectRoot: string,
+  directory: string,
+  configured: readonly string[] = configuredGeneratedDirectories(projectRoot),
+): boolean {
+  const normalized = normalizePath(directory);
+  if (normalized === '' || normalized === '.') {
+    return false;
+  }
+  const probe = `${normalized}/${ROOT_RULES.probeFile}`;
+  return (
+    BUILD_SEGMENT.test(normalized) ||
+    BUILD_OUTPUT.test(probe) ||
+    isVendoredFolder(probe) ||
+    isConfiguredGenerated(projectRoot, probe, configured)
+  );
+}
+
+function isGeneratedOutputDirectory(
+  projectRoot: string,
+  target: string,
+  configured: readonly string[],
+): boolean {
+  const normalized = normalizePath(target);
+  if (normalized === '' || normalized === '.') {
+    return false;
+  }
+  const probe = `${normalized}/${ROOT_RULES.probeFile}`;
+  return BUILD_OUTPUT.test(probe) || isConfiguredGenerated(projectRoot, probe, configured);
+}
+
+export function isGeneratedJvmFile(
   projectRoot: string,
   file: string,
   configured: readonly string[],
@@ -63,7 +107,7 @@ function isGeneratedWithConfigured(
 }
 
 export function isGeneratedJvm(projectRoot: string, file: string): boolean {
-  return isGeneratedWithConfigured(projectRoot, file, configuredGeneratedDirectories(projectRoot));
+  return isGeneratedJvmFile(projectRoot, file, configuredGeneratedDirectories(projectRoot));
 }
 
 export function generatedDirectoryGlobs(projectRoot: string): string[] {
@@ -79,7 +123,9 @@ export function withoutGeneratedSources<Finding extends { readonly path: string 
   function generated(file: string): boolean {
     let result = known.get(file);
     if (result === undefined) {
-      result = isGeneratedWithConfigured(projectRoot, file, configured);
+      result =
+        isGeneratedJvmFile(projectRoot, file, configured) ||
+        (!SOURCE_FILE.test(file) && isGeneratedOutputDirectory(projectRoot, file, configured));
       known.set(file, result);
     }
     return result;

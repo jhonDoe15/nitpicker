@@ -11,6 +11,7 @@ export type ProjectManifest = {
   readonly testSourceRoots?: readonly string[];
   readonly kotlinSourceRoots?: readonly string[];
   readonly kotlinTestSourceRoots?: readonly string[];
+  readonly generatedSourceRoots?: readonly string[];
 };
 
 export type MethodEntry = {

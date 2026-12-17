@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { generatedRoots } from '../generated/generated-roots.mts';
 import { springFacts } from '../spring/arch-rules-gate.mts';
 import { relativeRoots } from '../module/module-paths.mts';
 import { fieldOf, fieldsOf, textsOf } from '../../../../shared/values/readers.mts';
@@ -48,11 +49,24 @@ function relative(module: MavenModule, roots: readonly string[]): unknown {
 }
 
 export function moduleSourceRoots(module: MavenModule): Readonly<Record<string, unknown>> {
+  const sourceRoots = rootsOf(module, 'sourceRoots');
+  const kotlinSourceRoots = kotlinOnly(module, 'sourceRoots');
+  const testSourceRoots = rootsOf(module, 'testSourceRoots');
+  const kotlinTestSourceRoots = kotlinOnly(module, 'testSourceRoots');
+  const generated = generatedRoots(module, [
+    ...new Set([
+      ...sourceRoots,
+      ...kotlinSourceRoots,
+      ...testSourceRoots,
+      ...kotlinTestSourceRoots,
+    ]),
+  ]);
   return {
-    sourceRoots: relative(module, rootsOf(module, 'sourceRoots')),
-    kotlinSourceRoots: relative(module, kotlinOnly(module, 'sourceRoots')),
-    testSourceRoots: relative(module, rootsOf(module, 'testSourceRoots')),
-    kotlinTestSourceRoots: relative(module, kotlinOnly(module, 'testSourceRoots')),
+    sourceRoots: relative(module, sourceRoots),
+    kotlinSourceRoots: relative(module, kotlinSourceRoots),
+    testSourceRoots: relative(module, testSourceRoots),
+    kotlinTestSourceRoots: relative(module, kotlinTestSourceRoots),
+    generatedSourceRoots: relative(module, generated),
   };
 }
 

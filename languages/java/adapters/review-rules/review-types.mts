@@ -5,6 +5,7 @@ export type SourceProject = {
   readonly testSourceRoots?: readonly string[] | undefined;
   readonly kotlinSourceRoots?: readonly string[] | undefined;
   readonly kotlinTestSourceRoots?: readonly string[] | undefined;
+  readonly generatedSourceRoots?: readonly string[] | undefined;
   readonly kotlinExcludedFiles?: readonly string[] | undefined;
 };
 

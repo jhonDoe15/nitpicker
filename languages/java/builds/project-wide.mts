@@ -29,7 +29,6 @@ import {
   type Cycles,
   type CouplingRun,
   type Declared,
-  type ModuleReport,
   type ProjectClasses,
   type WideRun,
   type JdeEdge,
@@ -218,21 +217,7 @@ function couplingFindings(
   });
 }
 
-export function reportModuleProjects(
-  modules: readonly ModuleReport[],
-  rootKey: string,
-): ReportProject[] {
-  return modules.map((module) => ({
-    reportRoot: module.reportRoot,
-    qualifier: module.key === rootKey ? '' : module.dir,
-    sourceRoots: module.manifest.sourceRoots ?? [],
-    kotlinSourceRoots: module.manifest.kotlinSourceRoots ?? [],
-    testSourceRoots: module.manifest.testSourceRoots ?? [],
-    kotlinTestSourceRoots: module.manifest.kotlinTestSourceRoots ?? [],
-    kotlinExcludedFiles: module.manifest.kotlinExcludedFiles ?? [],
-    resourceRoots: module.manifest.resourceRoots ?? [],
-  }));
-}
+export { reportModuleProjects } from './typed/project-wide-views.mts';
 
 export function reviewRuleFindings(
   projectRoot: string,

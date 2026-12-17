@@ -28,6 +28,7 @@ export type ModuleProject = {
   readonly testSourceRoots: string[];
   readonly kotlinTestSourceRoots: string[];
   readonly resourceRoots: string[];
+  readonly generatedSourceRoots?: string[];
   readonly published: boolean;
 };
 
@@ -36,6 +37,7 @@ const MODULE_ROOT_LISTS = [
   'testSourceRoots',
   'kotlinSourceRoots',
   'kotlinTestSourceRoots',
+  'generatedSourceRoots',
 ];
 
 function prefixOf(projectRoot: string, moduleDir: string): string {
@@ -145,6 +147,9 @@ export function moduleProjectOf(
     testSourceRoots: prefixedRoots(manifest, 'testSourceRoots', prefix),
     kotlinTestSourceRoots: prefixedRoots(manifest, 'kotlinTestSourceRoots', prefix),
     resourceRoots: prefixedRoots(manifest, 'resourceRoots', prefix),
+    ...(Array.isArray(fieldOf(manifest, 'generatedSourceRoots'))
+      ? { generatedSourceRoots: prefixedRoots(manifest, 'generatedSourceRoots', prefix) }
+      : {}),
     published: fieldOf(manifest, 'published') === true,
   };
 }

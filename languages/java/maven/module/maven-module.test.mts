@@ -61,6 +61,7 @@ describe('moduleManifest', () => {
       kotlinSourceRoots: [],
       testSourceRoots: ['src/test/java'],
       kotlinTestSourceRoots: [],
+      generatedSourceRoots: [],
       resourceRoots: ['src/main/resources'],
       spring: true,
       springArch: true,
@@ -76,6 +77,30 @@ describe('moduleManifest', () => {
       published: false,
       runsFailsafe: false,
     });
+  });
+
+  it('lists generated source roots under the build directory separately in the manifest', () => {
+    const base = singleModule();
+    const manifest = moduleManifest({
+      module: {
+        ...base,
+        sourceRoots: [
+          ...base.sourceRoots,
+          path.join(base.basedir, 'target/generated-sources/codegen'),
+        ],
+        testSourceRoots: [
+          ...base.testSourceRoots,
+          path.join(base.basedir, 'target/generated-test-sources/test-codegen'),
+        ],
+      },
+      classpaths: { mainCompile: [], mainRuntime: [], testCompile: [], testRuntime: [] },
+      pinned: {},
+    });
+
+    expect(manifest['generatedSourceRoots']).toEqual([
+      'target/generated-sources/codegen',
+      'target/generated-test-sources/test-codegen',
+    ]);
   });
 
   it.each([

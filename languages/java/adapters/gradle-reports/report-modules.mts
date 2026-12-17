@@ -42,6 +42,7 @@ const ROOT_LISTS = [
   'resourceRoots',
   'kotlinSourceRoots',
   'kotlinTestSourceRoots',
+  'generatedSourceRoots',
 ];
 const MERGED_LISTS = [...ROOT_LISTS, 'springClasspath'];
 

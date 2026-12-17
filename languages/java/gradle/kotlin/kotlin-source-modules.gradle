@@ -127,11 +127,16 @@ afterEvaluate {
         def main = sourcesOf(false)
         def test = sourcesOf(true)
         def buildFacts = shared.buildFacts(project.rootProject)
+        def generated = layout.buildDirectory.get().asFile.toPath()
+        def generatedRoots = project.kotlin.sourceSets.collectMany { it.kotlin.srcDirs }
+            .findAll { it.toPath().startsWith(generated) }
+            .unique().sort().collect { relative(it) }
         [
             kotlin               : true,
             published            : published(),
             kotlinSourceRoots    : main.dirs.collect { relative(it) },
             kotlinTestSourceRoots: test.dirs.collect { relative(it) },
+            generatedSourceRoots : generatedRoots,
             kotlinExcludedFiles  : excluded().collect { relative(it) },
             kotlinFormatter      : shared.formatter?.toString() ?: 'none',
             kotlinCallerGaps     : buildFacts.gaps,

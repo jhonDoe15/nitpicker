@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globMatcher } from '../../../../shared/paths/glob.mts';
 import { projectFilesUnder } from '../../../../shared/project-files/project-files.mts';
+import { isUnderAnyRoot } from '../generated/generated-sources.mts';
 import type {
   DepthChanges,
   SourceListing,
@@ -174,8 +175,9 @@ export function sourceRootsOf(
 ): string[] {
   const java = test ? project.testSourceRoots : project.sourceRoots;
   const kotlinRoots = test ? project.kotlinTestSourceRoots : project.kotlinSourceRoots;
+  const generated = project.generatedSourceRoots ?? [];
   return [...(java ?? []), ...(kotlin ? (kotlinRoots ?? []) : [])].filter(
-    (root) => root !== '' && !OUTSIDE_SOURCES.test(root),
+    (root) => root !== '' && !OUTSIDE_SOURCES.test(root) && !isUnderAnyRoot(root, generated),
   );
 }
 

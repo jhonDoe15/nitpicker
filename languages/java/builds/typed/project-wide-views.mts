@@ -35,6 +35,7 @@ export type ReportProject = {
   readonly reportRoot: string;
   readonly qualifier: string;
   readonly sourceRoots: readonly string[];
+  readonly generatedSourceRoots?: readonly string[];
   readonly filePrefix?: string | undefined;
 };
 type Manifest = {
@@ -44,6 +45,7 @@ type Manifest = {
   readonly kotlinTestSourceRoots?: readonly string[];
   readonly kotlinExcludedFiles?: readonly string[];
   readonly resourceRoots?: readonly string[];
+  readonly generatedSourceRoots?: readonly string[];
 };
 export type KotlinNodes = {
   readonly moduleOf: Map<string, string>;
@@ -188,4 +190,23 @@ export function hierarchyFindings(projectRoot: string, options: WideOptions): Ja
     ...findingsOf(callUntyped(delegateSkipsDefaultIn, parsed)),
     ...findingsOf(callUntyped(hiddenInheritedFieldsIn, parsed)),
   ];
+}
+
+export function reportModuleProjects(
+  modules: readonly ModuleReport[],
+  rootKey: string,
+): ReportProject[] {
+  return modules.map((module) => ({
+    reportRoot: module.reportRoot,
+    qualifier: module.key === rootKey ? '' : module.dir,
+    sourceRoots: module.manifest.sourceRoots ?? [],
+    kotlinSourceRoots: module.manifest.kotlinSourceRoots ?? [],
+    testSourceRoots: module.manifest.testSourceRoots ?? [],
+    kotlinTestSourceRoots: module.manifest.kotlinTestSourceRoots ?? [],
+    kotlinExcludedFiles: module.manifest.kotlinExcludedFiles ?? [],
+    resourceRoots: module.manifest.resourceRoots ?? [],
+    ...(module.manifest.generatedSourceRoots === undefined
+      ? {}
+      : { generatedSourceRoots: module.manifest.generatedSourceRoots }),
+  }));
 }
