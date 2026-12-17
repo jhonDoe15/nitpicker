@@ -302,3 +302,32 @@ fn borrowed_factories_come_from_the_project() {
     let shipped = lines_of("UnclosedInlineResource", "inline-resources");
     assert_eq!(shipped.iter().filter(|line| !configured.contains(line)).collect::<Vec<_>>(), [&76]);
 }
+
+/// An AssertJ assertion chain is judged as a whole: one genuine exact link (`hasSize(2)`, `containsExactly`,
+/// `isEqualTo` against a literal, constant, parameter or checked local) rescues weak links anywhere in the chain
+/// (#4257). Chains with only weak or descriptive links, or whose only equality link compares against a computed,
+/// unchecked value, still report.
+#[test]
+fn weak_assertion_judges_whole_assertj_chains() {
+    assert_eq!(
+        locations_of("WeakAssertionInTest", "weak-assertions"),
+        [
+            "WeakChains.java:56",
+            "WeakChains.java:57",
+            "WeakChains.java:58",
+            "WeakChains.java:59",
+            "WeakChains.java:60",
+            "WeakChains.java:61",
+            "WeakChains.java:62",
+            "WeakChains.java:63",
+            "WeakChains.java:64",
+            "WeakChains.java:65",
+            "WeakChains.java:66",
+            "WeakChains.java:67",
+            "WeakChains.java:68",
+            "WeakChains.java:69",
+            "WeakChains.java:70",
+        ]
+    );
+}
+
