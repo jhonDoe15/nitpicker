@@ -90,7 +90,9 @@ final class Roles {
 
   boolean isWebLayer(JavaClass type) {
     String name = type.getName();
-    return isController(type) || type.isMetaAnnotatedWith(ADVICE) || WEB_PACKAGES.stream().anyMatch(name::startsWith);
+    return isController(type) || type.isMetaAnnotatedWith(ADVICE)
+        || (!name.startsWith("org.springframework.web.reactive.function.client.")
+            && WEB_PACKAGES.stream().anyMatch(name::startsWith));
   }
 
   private boolean hasMappedRole(String role, JavaClass type) {

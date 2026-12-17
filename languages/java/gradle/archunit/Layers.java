@@ -135,9 +135,11 @@ final class Layers {
         Found.add(sink, SERVICE_WEB, type, target.getName());
       }
     }
-    ownSignatureTypes(type).stream()
-        .filter(Spring::isResponseEntity)
-        .forEach(target -> Found.add(sink, SERVICE_WEB, type, target.getName()));
+    if (!Spring.usesHttpClient(type)) {
+      ownSignatureTypes(type).stream()
+          .filter(Spring::isResponseEntity)
+          .forEach(target -> Found.add(sink, SERVICE_WEB, type, target.getName()));
+    }
   }
 
   private static Set<JavaClass> ownSignatureTypes(JavaClass type) {
