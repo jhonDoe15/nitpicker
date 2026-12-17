@@ -54,7 +54,8 @@ function firstRun(
       sparse: isSparseWorktree(sharedHead.root),
     };
   }
-  const { cone, note } = gradleHeadCone(repositoryRoot, posixFolder(relativeProjectPath), build);
+  const head = { repositoryRoot, commitSha: snapshot.commitSha };
+  const { cone, note } = gradleHeadCone(head, posixFolder(relativeProjectPath), build);
   if (note !== undefined) {
     snapshot.warn(note);
   }

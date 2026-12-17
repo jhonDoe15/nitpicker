@@ -1,8 +1,9 @@
-import { symlinkSync, writeFileSync } from 'node:fs';
+import { rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
-import { type HeadBuild, gradleHeadCone } from './head-cone.mts';
+import { commitOf } from '../../../../core/diff/git/repository/base-ref.mts';
+import { type HeadBuild, type HeadCommit, gradleHeadCone } from './head-cone.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -21,9 +22,13 @@ const CONTAINED_BUILD = [
 const JAVA: HeadBuild = { preset: 'java', buildTool: undefined };
 const LEDGER = 'apps/ledger';
 
+function headOf({ root }: { readonly root: string }): HeadCommit {
+  return { repositoryRoot: root, commitSha: commitOf(root, 'HEAD') ?? '' };
+}
+
 function coneOf(files: Readonly<Record<string, string>>, folder = LEDGER, build = JAVA): unknown {
   const repository = createGitRepository(files);
-  return gradleHeadCone(repository.root, folder, build);
+  return gradleHeadCone(headOf(repository), folder, build);
 }
 
 function linkedConeOf(link: string, target: string): unknown {
@@ -34,7 +39,7 @@ function linkedConeOf(link: string, target: string): unknown {
   });
   symlinkSync(target, path.join(repository.root, LEDGER, link));
   commit(repository.root, 'link');
-  return gradleHeadCone(repository.root, LEDGER, JAVA);
+  return gradleHeadCone(headOf(repository), LEDGER, JAVA);
 }
 
 function noteFor(script: string, reason = 'reads'): string {
@@ -84,6 +89,21 @@ describe('gradleHeadCone', () => {
     expect(coneOf({ ...mavenWrapped, 'apps/ledger/gradlew': '' })).toEqual({ cone: LEDGER });
   });
 
+  it('picks the build from the head commit, not from uncommitted build files', () => {
+    const repository = createGitRepository({
+      'apps/ledger/settings.gradle': "rootProject.name = 'ledger'\n",
+      'apps/ledger/pom.xml': '<project/>\n',
+      'apps/ledger/mvnw': '',
+    });
+    const head = headOf(repository);
+    rmSync(path.join(repository.root, LEDGER, 'mvnw'));
+    writeFileSync(path.join(repository.root, LEDGER, 'gradlew'), '');
+
+    expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({});
+    commit(repository.root, 'gradle wrapper');
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({ cone: LEDGER });
+  });
+
   it.each([
     ['a parent folder in a path', "apply from: '../../gradle/common.gradle'"],
     ['a root project file outside the build', 'from(rootProject.file("../catalog.toml"))'],
@@ -105,7 +125,9 @@ describe('gradleHeadCone', () => {
       "apply from: '../versions.gradle'\n",
     );
 
-    expect(gradleHeadCone(repository.root, LEDGER, JAVA)).toEqual({ note: noteFor('api.gradle') });
+    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
+      note: noteFor('api.gradle'),
+    });
   });
 
   it('keeps the full checkout, with a note, for a tracked link to a path outside the folder', () => {

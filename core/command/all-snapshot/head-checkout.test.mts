@@ -126,6 +126,27 @@ describe('the head checkout of an --all snapshot', () => {
     expect(sharedFolderSeen).toEqual([true]);
     expect(stderr).toBe('');
   });
+
+  it('keeps the full checkout for a Gradle-shaped folder whose configured preset is not java', async () => {
+    const { sharedFolderSeen } = await snapshotOf({
+      ...LEDGER_SETTINGS,
+      'ledger/gradlew': '',
+      'ledger/nitpicker.config.json': '{ "preset": "typescript" }\n',
+    });
+
+    expect(sharedFolderSeen).toEqual([true]);
+  });
+
+  it('keeps the full checkout for a Gradle-shaped folder configured to build with Maven', async () => {
+    const { sharedFolderSeen } = await snapshotOf({
+      ...LEDGER_SETTINGS,
+      'ledger/pom.xml': '<project/>\n',
+      'ledger/gradlew': '',
+      'ledger/nitpicker.config.json': '{ "preset": "java", "java": { "buildTool": "maven" } }\n',
+    });
+
+    expect(sharedFolderSeen).toEqual([true]);
+  });
 });
 
 function stoppedReport(messages: readonly string[]): QualitySnapshot {
