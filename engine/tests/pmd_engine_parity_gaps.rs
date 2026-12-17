@@ -218,3 +218,16 @@ fn linked_source_folder_is_walked() {
     assert_eq!(found, vec![row("demo/Left.java", "Calls", 2, "call"), row("demo/more/Right.java", "Calls", 2, "call")]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn annotation_values_do_not_count_toward_duplicate_literals() {
+    let source = r#"class Bindings {
+    @Names({"owner", "periodDays", "periodDays"}) String a;
+    @Names(value = {"owner", "periodDays", "periodDays"}) String b;
+    String[] keys = {"owner", "owner", "owner", "owner"};
+}"#;
+    assert_eq!(coded(&[("Bindings.java", source)], &["AvoidDuplicateLiterals"]), vec![
+        row("Bindings.java", "AvoidDuplicateLiterals", 4,
+         "The String literal \"owner\" appears 4 times in this file; the first occurrence is on line 4"),
+    ]);
+}
