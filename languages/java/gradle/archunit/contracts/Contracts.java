@@ -56,7 +56,9 @@ final class Contracts {
     String kind = InfrastructureTypes.kindOf(leaked, roles);
     boolean handler = takesRequestFirst(method) || isOutboundClient(method.getOwner());
     boolean webEntry = handler && InfrastructureTypes.TRANSPORT.equals(kind);
-    if (kind == null || webEntry || coveredElsewhere(face, kind, method.getOwner(), leaked)) {
+    boolean clientEntity = (Spring.isResponseEntity(leaked) || leaked.getName().equals("org.springframework.http.HttpEntity"))
+        && Spring.usesHttpClient(method.getOwner());
+    if (kind == null || webEntry || clientEntity || coveredElsewhere(face, kind, method.getOwner(), leaked)) {
       return;
     }
     JavaClass type = method.getOwner();
