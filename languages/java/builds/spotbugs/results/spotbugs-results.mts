@@ -161,7 +161,7 @@ function placePartsOf(finding: EngineSpotbugsFinding, placed: Placed): PlacePart
     throw new Error(`the engine wrote a ${finding.rule} finding nitpicker cannot place: ${place}`);
   }
   const body = place.slice(colon + 1);
-  const at = placesByName(placed) ? body.lastIndexOf('@') : -1;
+  const at = body.lastIndexOf('@');
   const [qualified = '', written] = (at === -1 ? body : body.slice(0, at)).split('|');
   const kind = place.slice(0, colon);
   return { kind, qualified, written, level, place, priority, owner: ownerOf(kind, qualified) };
