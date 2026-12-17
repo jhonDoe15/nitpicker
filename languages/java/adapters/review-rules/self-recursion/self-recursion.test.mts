@@ -80,6 +80,22 @@ describe('SelfRecursion in Java', () => {
     expect(findings.map(({ location }) => location.line)).toEqual([5]);
   });
 
+  it('reports a package-qualified static call to its own class', () => {
+    const findings = java(`  static int parseFrom(int n) { return n == 0 ? 0 : shop.Walker.parseFrom(n - 1); }`);
+
+    expect(findings.map(({ location }) => location.line)).toEqual([3]);
+  });
+
+  it('keeps reporting typed calls inside an anonymous class body', () => {
+    const findings = java(`  int size(Walker other) {
+    return new Sizer(Walker.class) {
+      int size(Walker inner) { return other.size(inner); }
+    }.size(this);
+  }`);
+
+    expect(findings.map(({ location }) => location.line)).toEqual([5]);
+  });
+
   it('allows a nested class to call a same-named static method of its enclosing class', () => {
     expect(
       java(`  static native int parseFrom(int n);
