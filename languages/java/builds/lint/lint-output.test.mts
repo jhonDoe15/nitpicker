@@ -98,6 +98,67 @@ describe('lintedWarnings', () => {
     ]);
   });
 
+  it('keeps one copy of a warning javac repeats in each annotation processing round', () => {
+    const staged = stagedTree({ 'src/A.java': 'package demo;\nclass A extends Old {}\n' });
+    const extendsOld = block(staged, {
+      file: 'src/A.java',
+      line: 2,
+      source: 'class A extends Old { void f() { old(); old(); } }',
+      caret: '                ^',
+      rule: 'deprecation',
+    });
+    const firstCall = block(staged, {
+      file: 'src/A.java',
+      line: 2,
+      source: 'class A extends Old { void f() { old(); old(); } }',
+      caret: '                                 ^',
+      rule: 'deprecation',
+    });
+    const secondCall = block(staged, {
+      file: 'src/A.java',
+      line: 2,
+      source: 'class A extends Old { void f() { old(); old(); } }',
+      caret: '                                        ^',
+      rule: 'deprecation',
+    });
+    const log = [
+      ...extendsOld,
+      ...extendsOld,
+      ...firstCall,
+      ...secondCall,
+      ...extendsOld,
+      'round 3 of the processor',
+      '5 warnings',
+      '',
+    ];
+
+    expect(lintedWarnings(log.join('\n'), { staged, from: '', to: '' }).split('\n')).toEqual([
+      ...block('', {
+        file: 'src/A.java',
+        line: 2,
+        source: extendsOld[1] ?? '',
+        caret: extendsOld[2] ?? '',
+        rule: 'deprecation',
+      }),
+      ...block('', {
+        file: 'src/A.java',
+        line: 2,
+        source: firstCall[1] ?? '',
+        caret: firstCall[2] ?? '',
+        rule: 'deprecation',
+      }),
+      ...block('', {
+        file: 'src/A.java',
+        line: 2,
+        source: secondCall[1] ?? '',
+        caret: secondCall[2] ?? '',
+        rule: 'deprecation',
+      }),
+      '5 warnings',
+      '',
+    ]);
+  });
+
   it('treats a fully qualified lombok annotation as Lombok without an import', () => {
     const staged = stagedTree({ 'src/A.java': 'package demo;\n@lombok.Builder\nclass A {}\n' });
     const log = block(staged, {

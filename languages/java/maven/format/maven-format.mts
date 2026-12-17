@@ -3,7 +3,11 @@ import path from 'node:path';
 import { JAVA_FORMATTERS } from '../../adapters/style/jvm-formatters.mts';
 import { skipWithoutJdk, sourceLevel, toolJava } from '../errorprone/maven-jdk.mts';
 import { FORMAT_SKIPPED } from '../../adapters/reporting/skips/skipped-tools.mts';
-import { FORMAT_ERRORS, unreadFormatLines } from '../../adapters/reporting/format-findings.mts';
+import {
+  FORMAT_ERRORS,
+  FORMAT_FILES,
+  unreadFormatLines,
+} from '../../adapters/reporting/format-findings.mts';
 import { runJava } from '../programs/java-command.mts';
 import { JAVAC_EXPORTS, javaFiles } from '../maven-lint.mts';
 import { callUntyped } from '../../adapters/typed/java-values.mts';
@@ -19,6 +23,7 @@ export function runFormat(options: FormatOptions): void {
   const module = mavenModuleOf(options['module']);
   const report = path.join(options.reportDir, 'format.txt');
   writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), '');
+  writeFileSync(path.join(options.reportDir, FORMAT_FILES), '0');
   const roots = [...textsOf(module['sourceRoots']), ...textsOf(module['testSourceRoots'])];
   const files = textsOf(javaFiles(roots));
   const formatter: unknown = fieldOf(JAVA_FORMATTERS, options.javaStyle ?? 'google');
@@ -33,6 +38,7 @@ export function runFormat(options: FormatOptions): void {
     () => {
       const result = runFormatter(options, { formatter, files });
       writeFileSync(report, textOf(fieldOf(result, 'stdout')));
+      writeFileSync(path.join(options.reportDir, FORMAT_FILES), String(files.length));
       const unread = unreadFormatLines(textOf(fieldOf(result, 'stderr')), files);
       writeFileSync(path.join(options.reportDir, FORMAT_ERRORS), (unread ?? []).join('\n'));
     },

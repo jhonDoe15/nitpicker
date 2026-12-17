@@ -6,7 +6,8 @@ import {
   renderRuleFilterSection as renderSnapshotRuleFilterSection,
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
-import { withNamedTemporaryWorktree } from '../diff/git/repository/worktree.mts';
+import { headReport } from './all-snapshot/head-checkout.mts';
+import type { HeadBuild } from '../../languages/java/catalog/discovery/head-cone.mts';
 import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
@@ -65,6 +66,7 @@ type SnapshotCli = {
   readonly setupErrors: readonly object[];
   readonly additionalToolErrors?: readonly unknown[];
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
+  readonly build: HeadBuild;
 };
 
 type SnapshotReport = QualitySnapshot;
@@ -113,7 +115,7 @@ export function runSnapshotCli(cli: SnapshotCli): number {
   );
   const sharedHead =
     cli.sharedHeadWorktree?.commitSha === capturedSha ? cli.sharedHeadWorktree : undefined;
-  function inSnapshot(worktreeRoot: string): SnapshotReport {
+  function inSnapshot(worktreeRoot: string, head: SharedWorktree | undefined): SnapshotReport {
     return runInSnapshotWorktree(
       {
         snapshotRoot: path.join(worktreeRoot, relativeProjectPath),
@@ -122,15 +124,15 @@ export function runSnapshotCli(cli: SnapshotCli): number {
         headPolicy,
         scope,
         setupErrors,
-        sharedHead,
+        sharedHead: head,
       },
       { ...analyzerRunOptions({ outputRoot, runTasks }), labels: cli.labels, resume },
     );
   }
-  const report =
-    sharedHead === undefined
-      ? withNamedTemporaryWorktree(repositoryRoot, snapshot, inSnapshot)
-      : inSnapshot(sharedHead.root);
+  const report = headReport(
+    { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
+    inSnapshot,
+  );
   addToolErrors(report, cli.additionalToolErrors ?? []);
   Object.assign(
     report.summary,

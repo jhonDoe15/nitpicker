@@ -8,6 +8,26 @@ use crate::java::bytecode::code::opcodes::{ATHROW, GOTO, IRETURN, JSR, RET, RETU
 /// (`Some(true)`) or never does (`Some(false)`); `None` follows both ways. A method with `ret` (old subroutines)
 /// is taken as reached everywhere, as its jumps back are not in the node list.
 pub fn reach(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>) -> Vec<bool> {
+    reach_from(flow, decided, true)
+}
+
+/// The nodes only a `catch` (or `finally`) handler reaches: those the entry reaches through a handler but not along
+/// jumps and fall-through alone. A `finally` body that also runs on the normal path keeps its inline copy there.
+/// A loop that starts inside the handler runs per item of its own, so its nodes are not taken as handled only.
+pub fn handled_only(flow: &MethodFlow) -> Vec<bool> {
+    let plain = reach_from(flow, &|_| None, false);
+    let mut only: Vec<bool> =
+        reach_from(flow, &|_| None, true).into_iter().zip(plain).map(|(all, plain)| all && !plain).collect();
+    for index in 0..flow.len() {
+        let back = flow.jump(index).filter(|target| *target <= index && only.get(*target).copied().unwrap_or(false));
+        if let Some(start) = back {
+            only[start..=index].iter_mut().for_each(|node| *node = false);
+        }
+    }
+    only
+}
+
+fn reach_from(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>, handlers: bool) -> Vec<bool> {
     let blocks = flow.def().code.as_ref().map_or(&[][..], |code| &code.try_catch[..]);
     let mut reached = vec![false; flow.len()];
     let mut stack = vec![0];
@@ -17,7 +37,9 @@ pub fn reach(flow: &MethodFlow, decided: &dyn Fn(usize) -> Option<bool>) -> Vec<
         }
         reached[index] = true;
         let covers = |block: &&TryCatch| (block.start as usize..block.end as usize).contains(&index);
-        stack.extend(blocks.iter().filter(covers).map(|block| block.handler as usize));
+        if handlers {
+            stack.extend(blocks.iter().filter(covers).map(|block| block.handler as usize));
+        }
         let Some(insn) = flow.insn(index) else {
             stack.push(index + 1);
             continue;

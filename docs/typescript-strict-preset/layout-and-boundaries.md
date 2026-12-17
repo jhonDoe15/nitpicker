@@ -168,7 +168,9 @@ Part of the [TypeScript strict preset guide](../typescript-strict-preset.md).
 - `nitpicker/no-process-access-outside-composition-root`: environment variables (`process.env`,
   `import.meta.env`, `Deno.env`) are read only in the composition root, parsed once with a zod
   schema, and the typed config is passed down. `process.exit` is called only in the composition
-  root or a main guard. However `process` is reached, it counts: `import { env }` from
+  root or a main guard. Tests and runner setup files may set individual variables with a plain
+  assignment like `process.env.PORT = '80'`. Reads and compound assignments still count.
+  However `process` is reached, it counts: `import { env }` from
   `node:process`, a namespace, default or `require` import, `const { env, exit } = process`, a
   `const` alias and `globalThis.process`. Entry scripts listed in `layout.entryPoints` and config
   files (`*.config.*`, `.*rc.*`) are exempt. In a React project `import.meta.env` is allowed

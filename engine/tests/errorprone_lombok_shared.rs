@@ -9,6 +9,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// Counts the engine runs of this process: tests run at once and several ask for the same Lombok version.
+static RUNS: AtomicUsize = AtomicUsize::new(0);
 
 type Row = (String, String, u64, u64);
 
@@ -18,7 +22,8 @@ const HAND_BACK: &str = "_HandBack";
 fn rows(version: &str) -> BTreeMap<Row, String> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures");
     let source = fixtures.join("errorprone-lombok-shared");
-    let out = std::env::temp_dir().join(format!("nitpicker-engine-lombok-shared-{version}-{}.json", std::process::id()));
+    let run = RUNS.fetch_add(1, Ordering::Relaxed);
+    let out = std::env::temp_dir().join(format!("nitpicker-engine-lombok-shared-{version}-{}-{run}.json", std::process::id()));
     let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"))
         .arg(&source)
         .args(["--format", "legacy", "--rules", "_ErrorProne", "--lombok", "--lombok-version", version, "--out"])

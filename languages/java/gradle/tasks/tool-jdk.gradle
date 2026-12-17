@@ -52,5 +52,6 @@ tasks.withType(Checkstyle).configureEach { task ->
 tasks.matching { it.name == 'nitpickerFormat' }.configureEach { task ->
     skipWithoutLauncher(task, 'The formatter', formatterJdk, 'format-skipped.txt') { directory ->
         new File(directory, 'format.txt').text = ''
+        new File(directory, 'format-files.txt').text = '0'
     }
 }

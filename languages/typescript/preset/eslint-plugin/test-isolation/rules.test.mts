@@ -242,6 +242,27 @@ describe('no-uncollected-tests in a workspace', () => {
     expect(collectedIn(relative)).toBe(false);
   });
 
+  it('follows runtime imports from a collected entry, including cycles', () => {
+    workspaceFile(
+      'test/index.test.ts',
+      "import '../src/direct.js'; import type { T } from '../src/types.js';",
+    );
+    workspaceFile('src/direct.ts', "import './nested.js';");
+    workspaceFile('src/nested.ts', "import './direct.js'; test('nested', () => {});");
+    workspaceFile('src/types.ts', "export type T = string; test('types', () => {});");
+    workspaceFile('src/orphan.ts', "import './nested.js'; test('orphan', () => {});");
+    const collected = (file: string) =>
+      isCollected({
+        filename: path.join(workspace, 'src', file),
+        cwd: workspace,
+        options: [{ runner: 'node' }],
+      });
+    expect(collected('direct.ts')).toBe(true);
+    expect(collected('nested.ts')).toBe(true);
+    expect(collected('types.ts')).toBe(false);
+    expect(collected('orphan.ts')).toBe(false);
+  });
+
   it('matches runner globs against the path from the repository root too', () => {
     workspaceFile('test/fixtures-package/package.json', '{}');
     const outside = path.join(workspace, 'test/fixtures-package');

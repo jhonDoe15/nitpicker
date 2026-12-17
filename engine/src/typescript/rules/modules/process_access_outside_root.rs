@@ -20,6 +20,7 @@ const EXIT_MESSAGE: &str = "process.exit stops the whole process from inside lib
 static BUNDLER_REPLACED_VARIABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:NODE_ENV|(?:NEXT_PUBLIC|EXPO_PUBLIC|REACT_APP)_[A-Za-z0-9_]+)$").expect("pattern"));
 
 struct Options {
+    test_setup: bool,
     allow_import_meta_env: bool,
     allow_bundler_env: bool,
 }
@@ -78,6 +79,21 @@ impl<'a> State<'_, 'a, '_> {
         expression_id(outer.object) == access_id && property_text(above.kind()).is_some_and(|variable| BUNDLER_REPLACED_VARIABLE.is_match(&variable))
     }
 
+    fn is_test_write(&self, id: NodeId) -> bool {
+        if !self.options.test_setup {
+            return false;
+        }
+        let top = wrapper_top(self.context, id);
+        let above = parent(self.context, top);
+        let Some(variable) = member(above.kind()) else { return false };
+        if expression_id(variable.object) != top {
+            return false;
+        }
+        let target = wrapper_top(self.context, above.id());
+        matches!(parent(self.context, target).kind(), AstKind::AssignmentExpression(write)
+            if write.operator == oxc_syntax::operator::AssignmentOperator::Assign && write.left.span() == self.context.semantic.nodes().kind(target).span())
+    }
+
     /// `isEnvAccess`.
     fn is_env_access(&self, kind: AstKind<'a>, owner_is_process: bool) -> bool {
         let Some(access) = member(kind) else { return false };
@@ -89,7 +105,7 @@ impl<'a> State<'_, 'a, '_> {
         if !(import_meta || is_named(object, "Deno") || owner_is_process) {
             return false;
         }
-        if import_meta && self.options.allow_import_meta_env {
+        if (import_meta && self.options.allow_import_meta_env) || (owner_is_process && self.is_test_write(access.id)) {
             return false;
         }
         !(self.options.allow_bundler_env && is_named(object, "process") && self.is_bundler_replaced(access.id))
@@ -118,7 +134,7 @@ impl<'a> State<'_, 'a, '_> {
 
     fn check_member_binding(&mut self, member: &str, site: Span, reads: Option<Vec<NodeId>>) {
         let spans: Vec<Span> = match reads {
-            Some(reads) => reads.into_iter().map(|read| self.context.semantic.nodes().kind(read).span()).collect(),
+            Some(reads) => reads.into_iter().filter(|read| member != "env" || !self.is_test_write(*read)).map(|read| self.context.semantic.nodes().kind(read).span()).collect(),
             None => vec![site],
         };
         let reported: Vec<Span> = spans.into_iter().filter(|span| member == "env" || !self.inside_main_guard(*span)).collect();
@@ -194,7 +210,7 @@ pub fn check(context: &mut Context) {
         return;
     }
     let setting = |name: &str| context.setting(&format!("{RULE}.{name}")) == Some("true");
-    let options = Options { allow_import_meta_env: setting("allow-import-meta-env"), allow_bundler_env: setting("allow-bundler-env") };
+    let options = Options { test_setup: setting("test-setup"), allow_import_meta_env: setting("allow-import-meta-env"), allow_bundler_env: setting("allow-bundler-env") };
     let guards = view
         .nodes()
         .filter(|node| node.is("IfStatement") && node.node("test").is_some_and(mentions_entry_point))

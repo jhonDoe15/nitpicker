@@ -36,7 +36,7 @@ fn expected(ctx: &Ctx, message: u32) -> Option<usize> {
     ctx.is_expression(*rhs).then(|| text_value(ctx, *rhs)).flatten().map(|text| placeholders(&text))
 }
 
-fn logger_call(ctx: &Ctx, call: u32) -> bool {
+pub(super) fn logger_call(ctx: &Ctx, call: u32) -> bool {
     let name = ctx.method_name(call);
     ctx.qualifier(call).is_some_and(|on| {
         (ctx.type_is(on, "org.slf4j.Logger") && SLF4J.contains(&name.as_str()))
