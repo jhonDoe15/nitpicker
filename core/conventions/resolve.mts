@@ -229,6 +229,16 @@ function detectedConventions(
   });
 }
 
+function votedConventions(
+  detected: DetectedConventions,
+  definitions: readonly ConventionDefinition[],
+): { votedConventions?: string[] } {
+  const voted = definitions
+    .filter(({ id }) => detected[id]?.source === 'majority')
+    .map(({ id }) => id);
+  return voted.length === 0 ? {} : { votedConventions: voted };
+}
+
 function followConventions({
   config,
   projectRoot,
@@ -266,6 +276,7 @@ function followConventions({
     return {
       ...headPolicy,
       ...(Object.keys(conventions).length === 0 ? {} : { conventions }),
+      ...votedConventions(detected, context.definitions),
       ...(Object.keys(config.conventions ?? {}).length === 0
         ? {}
         : { conventionPins: config.conventions }),
