@@ -81,25 +81,27 @@ def processFailure = { String name, int exit, String log ->
 
 // The heap ceiling of the JDK_JAVA_OPTIONS nitpicker gives every tool JVM (its share per tool slot, from
 // languages/java/maven/parallel/slots/tool-slots.mts), as a size for a Gradle worker's maxHeapSize: Gradle
-// starts its own workers (Checkstyle's) with -Xmx512m, which overrides that share. The last -Xmx or
-// -XX:MaxRAMPercentage counts, as in the JVM; null when the options set neither.
+// starts its own workers (Checkstyle's) with -Xmx512m, which overrides that share. As in the JVM, an -Xmx
+// wins over -XX:MaxRAMPercentage in any order, and the last of each counts; null when the options set neither.
 def toolHeapSize = { String options, long memory ->
     def flags = options.trim().split(/\s+/)
-    def ceiling = flags.findAll { it.startsWith('-Xmx') || it.startsWith('-XX:MaxRAMPercentage=') }
-    if (ceiling.isEmpty()) {
+    def heap = flags.findAll { it.startsWith('-Xmx') }
+    if (!heap.isEmpty()) {
+        return heap.last().substring('-Xmx'.length())
+    }
+    def percentages = flags.findAll { it.startsWith('-XX:MaxRAMPercentage=') }
+    if (percentages.isEmpty()) {
         return null
     }
-    def flag = ceiling.last()
-    if (flag.startsWith('-Xmx')) {
-        return flag.substring('-Xmx'.length())
-    }
-    def percent = flag.substring('-XX:MaxRAMPercentage='.length()) as double
+    def percent = percentages.last().substring('-XX:MaxRAMPercentage='.length()) as double
     "${(long) (memory * percent / 100 / (1024 * 1024))}m".toString()
 }
-// The memory the JVM sizes MaxRAMPercentage from: the machine's, or the container's limit.
+// The memory the JVM sizes MaxRAMPercentage from: the machine's, or the container's limit, at most the
+// JVM's default MaxRAM of 128 GB.
 def machineMemory = {
-    java.lang.management.ManagementFactory.platformMBeanServer.getAttribute(
-        new javax.management.ObjectName('java.lang:type=OperatingSystem'), 'TotalPhysicalMemorySize') as long
+    Math.min(java.lang.management.ManagementFactory.platformMBeanServer.getAttribute(
+        new javax.management.ObjectName('java.lang:type=OperatingSystem'), 'TotalPhysicalMemorySize') as long,
+        128L * 1024 * 1024 * 1024)
 }
 
 def runProcess = { String name, List<String> command, File directory ->
@@ -1083,21 +1085,21 @@ allprojects {
                         first = [process: process, output: [process.consumeProcessOutputStream(System.out),
                             process.consumeProcessErrorStream(System.err)]]
                     }
-                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return.
+                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return. It
+                    // stays known until then, so a wait that throws still leaves it to the catch below to stop.
                     def firstDone = { boolean stop ->
-                        def running = first
-                        first = null
-                        if (running == null) {
+                        if (first == null) {
                             return
                         }
-                        if (stop && running.process.isAlive()) {
-                            running.process.destroy()
-                            if (!running.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                                running.process.destroyForcibly()
+                        if (stop && first.process.isAlive()) {
+                            first.process.destroy()
+                            if (!first.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                                first.process.destroyForcibly()
                             }
                         }
-                        running.process.waitFor()
-                        running.output*.join()
+                        first.process.waitFor()
+                        first.output*.join()
+                        first = null
                     }
                     def engineArguments = []
                     if (enginePlan != null) {
@@ -1143,15 +1145,19 @@ allprojects {
                             spotbugs(spotbugsArguments(engineArguments))
                             return
                         }
-                        startFirst(spotbugsArguments(engineArguments))
-                        java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
                         // The engine writes its report before it ends, so an engine that ended without one failed.
-                        def engineFailed = !engine.isAlive() && !engineSarif.exists()
-                        if (engineFailed && first.process.isAlive()) {
-                            taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
-                                'so SpotBugs runs again with nothing left out')
+                        def engineFailed = { !engine.isAlive() && !engineSarif.exists() }
+                        // An engine that already failed leaves nothing for a first run: only the full run below.
+                        if (!engineFailed()) {
+                            startFirst(spotbugsArguments(engineArguments))
+                            java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
+                            def stop = engineFailed()
+                            if (stop && first.process.isAlive()) {
+                                taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
+                                    'so SpotBugs runs again with nothing left out')
+                            }
+                            firstDone(stop)
                         }
-                        firstDone(engineFailed)
                         engineFinished()
                         if (!engineSarif.exists()) {
                             // The engine failed while SpotBugs ran with its omitted detectors and exclude

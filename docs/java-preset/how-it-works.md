@@ -161,15 +161,16 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   (a heap the user already set there is kept), and `-XX:GCTimeRatio=4`, so each JVM collects
   before it grows its heap toward that ceiling. Gradle starts its Checkstyle workers with a 512 MB
   heap of its own, so the Checkstyle tasks get the same share as their `maxHeapSize` (the `-Xmx`
-  or `-XX:MaxRAMPercentage` in `JDK_JAVA_OPTIONS`, as a size); a `maxHeapSize` the build sets
-  stays. When memory allows fewer slots than there are
+  in `JDK_JAVA_OPTIONS`, or without one its `-XX:MaxRAMPercentage` as a size: an `-Xmx` wins, as in
+  the JVM); a `maxHeapSize` the build sets stays. When memory allows fewer slots than there are
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
 - **SpotBugs beside the engine.** SpotBugs starts while nitpicker's engine still checks the
   patterns it has rebuilt, with those patterns left out. When the engine fails, the task stops that
   SpotBugs JVM at once, drops any report it began, and runs SpotBugs again with nothing left out;
-  the two JVMs never run at the same time. When the engine succeeds, nothing changes.
+  the two JVMs never run at the same time. An engine that failed before SpotBugs starts leaves only
+  the full run. When the engine succeeds, nothing changes.
 - **Isolated Projects.** When the build's `gradle.properties` or the one in the Gradle user home
   turns Isolated Projects on (`org.gradle.isolated-projects`, or its earlier name
   `org.gradle.unsafe.isolated-projects`), nitpicker turns it off for its own run with the same
