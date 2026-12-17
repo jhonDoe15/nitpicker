@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
-import { createProject } from '../../test-support/oxlint-project.mts';
+import { fieldOf } from '../../../../../../shared/values/readers.mts';
+import { spawnJsonAsync } from '../../oxlint-process.mts';
+import { createProject, lintProject } from '../../test-support/oxlint-project.mts';
 import {
   removedAfterAll,
   reportedLines,
@@ -36,7 +38,10 @@ const RULE_NAMES = [
   'no-conditional-in-test',
   'no-identical-title',
   'valid-expect',
+  'no-focused-tests',
 ];
+
+const FOCUSED = "describe.only('suite', () => {\n  it('focused', { only: true }, () => {});\n});\n";
 
 const STUB_MESSAGE = 'from the engine';
 
@@ -55,6 +60,7 @@ function policyOf({ name, pluginPackage, validExpect }: Runner): string {
     `      '${name}/no-conditional-in-test': 'error',`,
     `      '${name}/no-identical-title': 'error',`,
     `      '${name}/valid-expect': ${validExpect},`,
+    `      '${name}/no-focused-tests': 'error',`,
     '    },',
     '  },',
     '];',
@@ -73,6 +79,7 @@ function projectOf(runner: Runner): string {
     'src/structure.test.ts': fixture('structure.test.ts'),
     'src/expects.test.ts': fixture('expects.test.ts'),
     [`src/${runner.unparsedFile}`]: fixture(runner.unparsedFile),
+    'src/focused.test.ts': FOCUSED,
   });
   removedAfterAll(root);
   return root;
@@ -111,6 +118,22 @@ describe.each(RUNNERS)('$name plugin rules handed to the engine', (runner) => {
       expect([...rules].filter((ruleId) => !found.has(ruleId))).toEqual([]);
     },
   );
+
+  it.skipIf(findEngine(process.env) === undefined)('stage no JavaScript plugin', async () => {
+    const plugins: unknown[] = [];
+    await lintProject({
+      root,
+      patterns: ['src/**/*.ts'],
+      spawnReport: (argumentList, run) => {
+        const config = argumentList[argumentList.indexOf('--config') + 1];
+        const text: unknown = JSON.parse(readFileSync(String(config), 'utf8'));
+        plugins.push(...[fieldOf(text, 'jsPlugins') ?? []].flat());
+        return spawnJsonAsync(argumentList, run);
+      },
+    });
+
+    expect(plugins).toEqual([]);
+  });
 
   it.skipIf(process.platform === 'win32')(
     'report only the engine rows on the files the engine read, and run the rules on the rest',
