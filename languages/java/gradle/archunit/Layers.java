@@ -92,8 +92,13 @@ final class Layers {
   }
 
   private static void repositoryDependsOnService(JavaClass type, Roles roles, Set<Found> sink) {
-    for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
-      JavaClass target = dependency.getTargetClass();
+    Set<JavaClass> targets = heldTypes(type);
+    type.getMethodCallsFromSelf().stream()
+        .filter(call -> call.getTarget().resolveMember()
+            .map(method -> !method.getModifiers().contains(JavaModifier.STATIC))
+            .orElse(true))
+        .forEach(call -> targets.add(call.getTargetOwner()));
+    for (JavaClass target : targets) {
       if (roles.isService(target) && !Spring.owner(target).equals(Spring.owner(type))) {
         Found.add(sink, REPOSITORY_SERVICE, type, target.getName());
       }
