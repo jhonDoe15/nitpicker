@@ -4,6 +4,10 @@ import type { Rule } from 'eslint';
 import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
 import { replayedByEngine } from '../../../../eslint-plugin/replay/engine-replay.mts';
 import { isReactXRuleOnEngine } from '../../../../eslint-plugin/engine/engine-requests.mts';
+import {
+  PLAIN_REPLAY,
+  withReplayDecoration,
+} from '../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 
 type Conditions = readonly (readonly [string, string])[];
 type ReactLine = 'from-19' | 'before-19' | 'unread';
@@ -80,7 +84,7 @@ export function reactXRuleSource(ruleId: string, rule: Rule.RuleModule): Rule.Ru
   if (!gatedRules.has(ruleId)) {
     return replayedByEngine(ruleId, rule);
   }
-  return {
+  const gated: Rule.RuleModule = {
     ...rule,
     create(context) {
       const line = reactLine(settingsVersion(context.settings));
@@ -90,4 +94,10 @@ export function reactXRuleSource(ruleId: string, rule: Rule.RuleModule): Rule.Ru
         : rule.create(context);
     },
   };
+  return withReplayDecoration(gated, ({ options, settings }) => {
+    const line = reactLine(settingsVersion(settings));
+    return line !== 'unread' && noSafeDefaults(options)
+      ? { ...PLAIN_REPLAY, react19: line === 'from-19' }
+      : undefined;
+  });
 }
