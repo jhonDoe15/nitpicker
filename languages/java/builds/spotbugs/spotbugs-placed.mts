@@ -98,6 +98,10 @@ export const PLACED: Readonly<Record<string, Placed>> = {
     text: 'Inefficient use of keySet iterator instead of entrySet iterator',
     levels: { 2: NOTE },
   },
+  SBSC_USE_STRINGBUFFER_CONCATENATION: {
+    text: 'Method concatenates strings using + in a loop',
+    levels: { 2: NOTE },
+  },
   SF_SWITCH_FALLTHROUGH: {
     text: 'Switch statement found where one case falls through to the next case',
     levels: { 1: NOTE, 2: NOTE },
