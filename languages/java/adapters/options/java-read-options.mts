@@ -14,6 +14,7 @@ export function readOptions(policy: JavaPolicy = {}): Readonly<Record<string, un
     testSeconds: policy.testSeconds,
     testConsoleAllow: policy.testConsoleAllow,
     javaStyle: policy.javaStyle,
+    javaStyleVoted: policy.javaStyleVoted === true,
     featureLayout: policy.layout,
     baselineRoot: policy.baselineRoot,
     baselineMovesFile: policy.baselineMovesFile,

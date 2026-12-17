@@ -40,6 +40,7 @@ export type JavaPolicy = {
   readonly testSeconds?: unknown;
   readonly testConsoleAllow?: unknown;
   readonly javaStyle?: unknown;
+  readonly javaStyleVoted?: unknown;
   readonly baselineMovesFile?: unknown;
   readonly analyzeGeneratedSources?: unknown;
   readonly [field: string]: unknown;
