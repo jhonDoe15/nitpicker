@@ -948,6 +948,10 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   constructor reference or class literal in the file, which the file creates exactly once, in a static final field
   of the class itself or of a private static class nested in it (a lazy holder). Everything else keeps the finding
   (`engine/tests/errorprone_thread_local_usage.rs`).
+- `MockitoDoSetup` (#4162): `doReturn`/`doThrow`/`doAnswer` followed by `.when(...)` is not reported when the stubbed
+  object is a spy declared with `@Spy`, `@SpyBean` or `@MockitoSpyBean` (including inherited fields), or created with
+  `Mockito.spy(...)` (including inline). Plain mocks (`@Mock`, `@MockBean`, `@MockitoBean`, `Mockito.mock(...)`) stay
+  reported.
 
 ## Checks spared in annotated classes
 

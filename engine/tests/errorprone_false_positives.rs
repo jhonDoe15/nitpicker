@@ -3,9 +3,12 @@
 //! docs/java-preset/error-prone-and-nullaway.md).
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn lines(check: &str, files: &[(&str, &str)], flags: &[&str]) -> Vec<u64> {
-    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{check}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let root: PathBuf = std::env::temp_dir().join(format!("nitpicker-ep-false-positives-{}-{id}-{check}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     for (name, source) in files {
         let path = root.join(name);
@@ -353,3 +356,93 @@ class T {
 fn reference_equality_skips_types_whose_whole_hierarchy_compares_identities() {
     assert_eq!(lines("ReferenceEquality", &[("e/T.java", EQUALITY)], &["--lombok"]), vec![16, 17, 18, 22, 26]);
 }
+
+const MOCKITO_STUBS: &str = "package org.mockito;
+
+import org.mockito.stubbing.OngoingStubbing;
+import org.mockito.stubbing.Stubber;
+
+public class Mockito {
+  public static <T> T mock(Class<T> type) { return null; }
+  public static <T> T spy(T object) { return object; }
+  public static Stubber doReturn(Object value) { return null; }
+  public static <T> OngoingStubbing<T> when(T call) { return null; }
+}
+";
+
+const MOCKITO_STUBBER: &str = "package org.mockito.stubbing;
+
+public interface Stubber {
+  <T> T when(T mock);
+}
+";
+
+const MOCKITO_ONGOING: &str = "package org.mockito.stubbing;
+
+public interface OngoingStubbing<T> {
+  OngoingStubbing<T> thenReturn(T value);
+}
+";
+
+const SPY_SETUP: &str = "package e;
+
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+class BaseSpyTest {
+  static class WorkCalendar { boolean isPaused() { return false; } }
+  @SpyBean WorkCalendar inheritedSpy;
+}
+
+class SpySetupTest extends BaseSpyTest {
+  @Spy WorkCalendar spyField;
+  @SpyBean WorkCalendar spyBean;
+  @MockitoSpyBean WorkCalendar mockitoSpyBean;
+  @Mock WorkCalendar plainMock;
+  @MockBean WorkCalendar mockBean;
+  @MockitoBean WorkCalendar mockitoBean;
+
+  void spiesSkipped() {
+    doReturn(false).when(spyField).isPaused();
+    doReturn(false).when(spyBean).isPaused();
+    doReturn(false).when(mockitoSpyBean).isPaused();
+    doReturn(false).when(inheritedSpy).isPaused();
+    WorkCalendar localSpy = spy(new WorkCalendar());
+    doReturn(false).when(localSpy).isPaused();
+    doReturn(false).when(spy(new WorkCalendar())).isPaused();
+  }
+
+  void mocksReported() {
+    doReturn(false).when(plainMock).isPaused();
+    doReturn(false).when(mockBean).isPaused();
+    doReturn(false).when(mockitoBean).isPaused();
+    WorkCalendar localMock = mock(WorkCalendar.class);
+    doReturn(false).when(localMock).isPaused();
+  }
+}
+";
+
+#[test]
+fn mockito_do_setup_skips_spies() {
+    let files = [
+        ("org/mockito/Mockito.java", MOCKITO_STUBS),
+        ("org/mockito/stubbing/Stubber.java", MOCKITO_STUBBER),
+        ("org/mockito/stubbing/OngoingStubbing.java", MOCKITO_ONGOING),
+        ("org/mockito/Mock.java", "package org.mockito; public @interface Mock {}"),
+        ("org/mockito/Spy.java", "package org.mockito; public @interface Spy {}"),
+        ("org/springframework/boot/test/mock/mockito/MockBean.java", "package org.springframework.boot.test.mock.mockito; public @interface MockBean {}"),
+        ("org/springframework/boot/test/mock/mockito/SpyBean.java", "package org.springframework.boot.test.mock.mockito; public @interface SpyBean {}"),
+        ("org/springframework/test/context/bean/override/mockito/MockitoBean.java", "package org.springframework.test.context.bean.override.mockito; public @interface MockitoBean {}"),
+        ("org/springframework/test/context/bean/override/mockito/MockitoSpyBean.java", "package org.springframework.test.context.bean.override.mockito; public @interface MockitoSpyBean {}"),
+        ("e/SpySetupTest.java", SPY_SETUP),
+    ];
+    assert_eq!(lines("MockitoDoSetup", &files, &[]), vec![37, 38, 39, 41]);
+}
+

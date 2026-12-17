@@ -63,13 +63,27 @@ pub fn mock_illegal_throws(context: &Context, node: Node) {
 
 const DO_NAMES: [(&str, &str); 3] = [("doAnswer", "thenAnswer"), ("doReturn", "thenReturn"), ("doThrow", "thenThrow")];
 
+const SPY_ANNOTATIONS: [&str; 3] = [
+    "org.mockito.Spy",
+    "org.springframework.boot.test.mock.mockito.SpyBean",
+    "org.springframework.test.context.bean.override.mockito.MockitoSpyBean",
+];
+
+fn is_spy_call(context: &Context, mut node: Node) -> bool {
+    while matches!(node.kind(), "parenthesized_expression" | "cast_expression") {
+        let Some(inner) = node.child_by_field_name("value").or_else(|| node.named_child(0)) else { break };
+        node = inner;
+    }
+    node.kind() == "method_invocation" && static_on_class(context, node, "org.mockito.Mockito", &["spy"])
+}
+
 /// Variables Mockito knows as spies, or whose mock has a method stubbed to throw: they are left alone.
 fn spies<'t>(context: &Context<'t>) -> Vec<Node<'t>> {
     let mut found = Vec::new();
     let mut add = |node: Node<'t>| found.push(node);
     walk(context.file.tree.root_node(), |part| match part.kind() {
         "variable_declarator" | "resource" => {
-            if part.child_by_field_name("value").is_some_and(|value| value.kind() == "method_invocation" && static_on_class(context, value, "org.mockito.Mockito", &["spy"])) {
+            if part.child_by_field_name("value").is_some_and(|value| is_spy_call(context, value)) {
                 add(part);
             }
         }
@@ -89,7 +103,7 @@ fn spies<'t>(context: &Context<'t>) -> Vec<Node<'t>> {
             }
         }
         "assignment_expression" => {
-            let spied = part.child_by_field_name("right").is_some_and(|value| value.kind() == "method_invocation" && static_on_class(context, value, "org.mockito.Mockito", &["spy"]));
+            let spied = part.child_by_field_name("right").is_some_and(|value| is_spy_call(context, value));
             if let (true, Some(left)) = (spied, part.child_by_field_name("left")) {
                 add(left);
             }
@@ -111,8 +125,11 @@ fn same_spy(context: &Context, spies: &[Node], mock: Node) -> bool {
     })
 }
 
-/// The variable the name stands for is declared with `@Spy`.
+/// The variable the name stands for is declared with `@Spy`, `@SpyBean`, or `@MockitoSpyBean`.
 fn annotated_spy(context: &Context, mock: Node) -> bool {
+    if super::lookup::field_of(context, mock).is_some_and(|(_, field)| field.annotations.iter().any(|name| SPY_ANNOTATIONS.contains(&name.as_str()))) {
+        return true;
+    }
     let Some(wanted) = reference_key(context, mock) else { return false };
     let mut found = false;
     walk(context.file.tree.root_node(), |part| {
@@ -122,7 +139,9 @@ fn annotated_spy(context: &Context, mock: Node) -> bool {
             _ => None,
         };
         if let Some(holder) = holder.filter(|_| !found) {
-            let spy = annotations_of(holder).into_iter().any(|annotation| annotation_class(context, annotation).is_some_and(|class| class == "org.mockito.Spy"));
+            let spy = annotations_of(holder)
+                .into_iter()
+                .any(|annotation| annotation_class(context, annotation).is_some_and(|class| SPY_ANNOTATIONS.contains(&class.as_str())));
             found = spy && declared_key(context, part).is_some_and(|declared| declared == wanted);
         }
     });
@@ -143,7 +162,9 @@ pub fn mockito_do_setup(context: &Context, node: Node) {
     }
     let Some(mock) = arguments(when_call).first().copied() else { return };
     let Some(mocked) = parent(when_call).filter(|up| up.kind() == "method_invocation" && up.child_by_field_name("object") == Some(when_call)) else { return };
-    if matches!(mock.kind(), "identifier" | "field_access") && (same_spy(context, &spies(context), mock) || annotated_spy(context, mock)) {
+    if is_spy_call(context, mock)
+        || (matches!(mock.kind(), "identifier" | "field_access") && (same_spy(context, &spies(context), mock) || annotated_spy(context, mock)))
+    {
         return;
     }
     let Some(resolved) = context.resolver.resolve_call(mocked) else { return };
