@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,13 +7,19 @@ import { listNativeRules } from './plan/rule-listing.mts';
 import { listedFiles } from './plan/listed-files.mts';
 import { readLayout } from '../../preset/head-policy.mts';
 import { END_TO_END_ROOT } from '../../preset/layout/end-to-end.mts';
-import { parsedTsconfig } from '../../preset/modules/tsconfig-files.mts';
 import { isInvokedModule } from '../typed/static-checks.mts';
 import { incompatiblePackageMessage } from '../lint-engine/compatibility/incompatible-package.mts';
 import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { omitted } from '../../../../shared/config.mts';
-import { configResolver } from './plan/configs/config-resolver.mts';
-import { hasDecoratorNode } from './plan/decorated-files.mts';
+import { configResolver, SharedResolverRefused } from './plan/configs/config-resolver.mts';
+import {
+  type MetadataProjects,
+  hasDecoratorNode,
+  metadataProjects,
+  metadataRulesOf,
+} from './plan/decorated-files.mts';
+import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
+import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -39,23 +46,43 @@ type Plan = {
   readonly noInlineConfig: string[];
   readonly typedPluginRules: Set<string>;
   readonly ruleMessages: Record<string, unknown>;
-  readonly metadataProjects: Map<string, boolean>;
+  readonly metadataProjects: MetadataProjects;
   readonly derived: WeakMap<object, Derived>;
 };
 
-const readTsconfig: (configFile: string) => { readonly options: Settings } = parsedTsconfig;
-const DECORATOR_METADATA_RULES = ['@typescript-eslint/consistent-type-imports'];
 const wrapperConfigPath = fileURLToPath(
   checkoutModuleUrl(new URL('../eslint-wrapper.config.mjs', import.meta.url)),
 );
 
+type TextSink = { readonly write: (text: string) => unknown };
+
 if (isInvokedModule(import.meta.url)) {
-  const [projectRoot = '', ...patterns] = process.argv.slice(2);
+  process.exitCode = await planned(process.argv.slice(2), process);
+}
+
+/** Plans one package in a host that serves several packages: its configuration modules are evaluated afresh. */
+export async function hostedRun(
+  args: readonly string[],
+  output: { readonly stdout: TextSink; readonly stderr: TextSink },
+): Promise<number> {
+  process.env[FRESH_MODULES_VARIABLE] = randomUUID();
+  return planned(args, output);
+}
+
+async function planned(
+  args: readonly string[],
+  output: { readonly stdout: TextSink; readonly stderr: TextSink },
+): Promise<number> {
+  const [projectRoot = '', ...patterns] = args;
   try {
-    process.stdout.write(`${JSON.stringify(await lintPlan(projectRoot, patterns))}\n`);
+    output.stdout.write(`${JSON.stringify(await lintPlan(projectRoot, patterns))}\n`);
+    return 0;
   } catch (error) {
-    process.stderr.write(`oxlint planning failed: ${planningFailure(error)}\n`);
-    process.exitCode = 2;
+    if (error instanceof SharedResolverRefused) {
+      return RUN_ALONE_STATUS;
+    }
+    output.stderr.write(`oxlint planning failed: ${planningFailure(error)}\n`);
+    return 2;
   }
 }
 
@@ -69,7 +96,9 @@ function planningFailure(error: unknown): string {
 async function lintPlan(root: string, globs: readonly string[]) {
   const [nativeRules, plan] = await Promise.all([
     listNativeRules(process.env),
-    filePlan(root, globs, () => configResolver(root, wrapperConfigPath)),
+    filePlan(root, globs, () =>
+      configResolver(root, wrapperConfigPath, process.env[FRESH_MODULES_VARIABLE]),
+    ),
   ]);
   return { ...plan, nativeRules };
 }
@@ -111,7 +140,7 @@ async function plannedFiles(
     noInlineConfig: [],
     typedPluginRules: new Set(),
     ruleMessages: {},
-    metadataProjects: new Map(),
+    metadataProjects: metadataProjects(),
     derived: new WeakMap(),
   };
   for (const file of files) {
@@ -243,44 +272,6 @@ function typedRulesOf(config: unknown, rules: Settings) {
         'requiresTypeChecking',
       ) === true,
   );
-}
-
-function projectFilesOf(parserOptions: unknown) {
-  const project = fieldOf(parserOptions, 'project');
-  const tsconfigRootDir = fieldOf(parserOptions, 'tsconfigRootDir');
-  if (typeof tsconfigRootDir !== 'string') {
-    return [];
-  }
-  const projects: readonly unknown[] = project === true ? ['tsconfig.json'] : [project].flat();
-  return projects
-    .filter((name) => typeof name === 'string')
-    .map((name) => path.resolve(tsconfigRootDir, name));
-}
-
-function emitsDecoratorMetadata(projects: Map<string, boolean>, configFile: string) {
-  const known = projects.get(configFile);
-  if (known !== undefined) {
-    return known;
-  }
-  const { options } = readTsconfig(configFile);
-  const emits =
-    options['experimentalDecorators'] === true && options['emitDecoratorMetadata'] === true;
-  projects.set(configFile, emits);
-  return emits;
-}
-
-function metadataRulesOf(projects: Map<string, boolean>, config: unknown, enabled: Settings) {
-  const configured = DECORATOR_METADATA_RULES.filter((ruleId) => ruleId in enabled);
-  const configFiles = projectFilesOf(
-    fieldOf(fieldOf(config, 'languageOptions'), 'parserOptions') ?? {},
-  );
-  if (
-    configured.length === 0 ||
-    !configFiles.some((file) => emitsDecoratorMetadata(projects, file))
-  ) {
-    return [];
-  }
-  return configured;
 }
 
 function addRuleMessages(ruleMessages: Record<string, unknown>, config: unknown, rules: Settings) {
