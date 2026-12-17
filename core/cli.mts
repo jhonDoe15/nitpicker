@@ -42,7 +42,7 @@ import { checkCommandOf } from './command/checks/check-cli.mts';
 import { runScoped } from './projects/run/refusal.mts';
 import { noProjectAdvice } from './projects/plan/suggested-projects.mts';
 import { redirectToBundledTypeScriptApi } from '../languages/typescript/typescript-api/api-selection.mts';
-import { fieldOf, listOf, numberOr, textOf } from '../shared/values/readers.mts';
+import { fieldOf, listOf, numberOr, optionalText, textOf } from '../shared/values/readers.mts';
 import {
   type ComparisonCli,
   type ConfiguredCli,
@@ -236,6 +236,7 @@ function runSnapshot(cli: ConfiguredCli, run: ConfiguredRun): unknown {
     scope: run.scope,
     additionalToolErrors: fixToolErrors,
     sharedHeadWorktree: cli.sharedHeadWorktree,
+    build: { preset: config.preset, buildTool: optionalText(fieldOf(config.java, 'buildTool')) },
   });
 }
 

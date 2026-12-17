@@ -7,11 +7,16 @@ import {
 import { isCompositionRootFile } from '../boundaries/composition-root-files.mts';
 import { mentionsEntryPoint } from '../modules/no-process-globals-outside-main-guard.mts';
 import { ancestorsOf } from '../typed/node-views.mts';
+import { allowsTestWrites } from '../modules/entry/test-environment-writes.mts';
 
 type Node = TSESTree.Node;
 type MessageId = 'envOutsideRoot' | 'exitOutsideRoot';
 type Options = readonly [Readonly<Record<string, unknown>>?];
-type EnvOptions = { readonly allowImportMetaEnv: boolean; readonly allowBundlerEnv: boolean };
+type EnvOptions = {
+  readonly testSetup: boolean;
+  readonly allowImportMetaEnv: boolean;
+  readonly allowBundlerEnv: boolean;
+};
 type Member = {
   readonly node: Node;
   readonly member: string | undefined;
@@ -67,6 +72,25 @@ function envReader(
   return ownerIsProcess ? PROCESS : undefined;
 }
 
+function isTestWrite(node: Node, options: EnvOptions): boolean {
+  const top = wrapperTop(node);
+  const variable = top.parent;
+  if (
+    !options.testSetup ||
+    variable?.type !== AST_NODE_TYPES.MemberExpression ||
+    variable.object !== top
+  ) {
+    return false;
+  }
+  const target = wrapperTop(variable);
+  const write = target.parent;
+  return (
+    write?.type === AST_NODE_TYPES.AssignmentExpression &&
+    write.operator === '=' &&
+    write.left === target
+  );
+}
+
 function isEnvAccess(
   node: TSESTree.MemberExpression,
   options: EnvOptions,
@@ -74,6 +98,9 @@ function isEnvAccess(
 ): boolean {
   const reader = propertyText(node) === 'env' ? envReader(node.object, ownerIsProcess) : undefined;
   if (reader === undefined || (reader === 'import.meta' && options.allowImportMetaEnv)) {
+    return false;
+  }
+  if (ownerIsProcess && isTestWrite(node, options)) {
     return false;
   }
   return !(options.allowBundlerEnv && isPlainProcess(node.object) && isBundlerReplaced(node));
@@ -140,7 +167,9 @@ function checkMemberBindings(state: State, declaration: Node, members: readonly 
   for (const { node, member, local } of members) {
     const reads: readonly Node[] =
       local === undefined ? [node] : readsOf(state.context, declaration, local);
-    for (const read of reads.filter((site) => member === 'env' || !insideMainGuard(site))) {
+    for (const read of reads.filter((site) =>
+      member === 'env' ? !isTestWrite(site, state.options) : !insideMainGuard(site),
+    )) {
       const messageId: MessageId = member === 'env' ? ENV_MESSAGE : EXIT_MESSAGE;
       state.context.report({ node: read, messageId });
     }
@@ -230,6 +259,7 @@ export const rule: TSESLint.RuleModule<MessageId, Options> = {
       return {};
     }
     const options: EnvOptions = {
+      testSetup: allowsTestWrites(context.filename, context.cwd),
       allowImportMetaEnv: context.options[0]?.['allowImportMetaEnv'] === true,
       allowBundlerEnv: context.options[0]?.['allowBundlerEnv'] === true,
     };

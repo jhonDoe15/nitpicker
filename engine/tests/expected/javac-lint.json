@@ -255,6 +255,8 @@
 ["raw/p/ClassArguments.java", 6, "rawtypes", "found raw type: List"],
 ["raw/p/ClassArguments.java", 7, "rawtypes", "found raw type: List"],
 ["raw/p/ClassArguments.java", 10, "rawtypes", "found raw type: List"],
+["raw/p/D.java", 4, "rawtypes", "found raw type: D"],
+["raw/p/D.java", 4, "unchecked", "unchecked conversion"],
 ["raw/p/Inner.java", 17, "rawtypes", "found raw type: Inner.Item"],
 ["raw/p/Inner.java", 21, "rawtypes", "found raw type: Holder.Deep"],
 ["raw/p/Inner.java", 25, "rawtypes", "found raw type: Inner"],

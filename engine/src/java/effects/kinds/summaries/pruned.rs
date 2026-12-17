@@ -81,12 +81,12 @@ impl Summaries {
     ) -> Option<Option<Sum>> {
         let sites = program.summary_sites.get()?.clone();
         let positions =
-            self.positions.get_or_init(|| sites.iter().enumerate().map(|(at, (key, _))| (key.clone(), at)).collect());
-        let (_, calls) = &sites[*positions.get(key)?];
+            self.positions.get_or_init(|| sites.iter().enumerate().map(|(at, (key, ..))| (key.clone(), at)).collect());
+        let (_, calls, spared) = &sites[*positions.get(key)?];
         let reached = reach(callee, &|index| literals::decide(callee, index, fixed));
         let outer = self.cut.replace(false);
         let mut sum = Sum::default();
-        for call in calls {
+        for (call, _) in calls.iter().zip(spared).filter(|(_, spared)| !**spared) {
             let inside = call.flow.id == callee.id;
             if inside && !reached.get(call.index).copied().unwrap_or(true) {
                 self.cut.set(true);

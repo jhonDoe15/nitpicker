@@ -57,6 +57,7 @@ export type PlanProject = {
   readonly origin?: unknown;
   readonly overlay: ProjectOverlay | undefined;
   readonly preset: string;
+  readonly javaBuildTool?: string;
   readonly sharedFiles: readonly string[];
   readonly toolchainRoot?: string;
   readonly derivedSourceRoots?: readonly string[];

@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GRADLE_DIRECTORY, readPinnedTools } from '../catalog/java-build.mts';
 import { runFormat } from './format/maven-format.mts';
-import { FORMAT_ERRORS } from '../adapters/reporting/format-findings.mts';
+import { FORMAT_ERRORS, FORMAT_FILES } from '../adapters/reporting/format-findings.mts';
 import { javaFiles, writeCheckstyleSetup } from './maven-lint.mts';
 import { toolDependencies } from './maven-tools.mts';
 
@@ -290,6 +290,13 @@ describe('runFormat', () => {
     expect(readFileSync(path.join(reportDir, FORMAT_ERRORS), 'utf8')).toBe(
       `${source}:2:1: error: bad`,
     );
+  });
+
+  it('records how many Java files the format check read', () => {
+    const { reportDir, module } = formatProject('exit 0');
+    runFormat({ module, reportDir, tools: TOOLS, javaStyle: 'palantir' });
+
+    expect(readFileSync(path.join(reportDir, FORMAT_FILES), 'utf8')).toBe('1');
   });
 
   function formatArguments(javaStyle: string | undefined): string[] {

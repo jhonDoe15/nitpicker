@@ -19,6 +19,7 @@ import type { Reading } from './declarations/formatter-values.mts';
 import { declaredInPom, pomProperties } from './declarations/maven-formatter-declarations.mts';
 import { parsedXml } from './declarations/parsed-xml.mts';
 import { gradleValue } from './declarations/value-references.mts';
+import { outsideBuildDeclarations } from './declarations/outside-build-declarations.mts';
 import {
   declaresSpringJavaFormat,
   SPRING_JAVA_FORMAT,
@@ -27,7 +28,7 @@ import { appendAll } from '../../../../shared/lists/items.mjs';
 import type { Optional } from '../typed/optional.mts';
 import type { ConventionSource } from '../../../../core/conventions/typed/convention-types.mts';
 
-export type Declared = FormatterEntry & { aosp: boolean };
+export type Declared = FormatterEntry & { aosp: boolean; outside?: string };
 type Declaration = Declared & { file: string };
 type DeclaredFile = { entries: FormatterEntry[]; notes: string[]; failure?: string | undefined };
 type Context = {
@@ -197,6 +198,18 @@ function pluralityDeclaration(
   };
 }
 
+function outsideDeclaration(
+  source: ConventionSource,
+  votes: Readonly<Record<string, number>>,
+): Declared | undefined {
+  const found = outsideBuildDeclarations(source);
+  const declared = pluralityDeclaration(found, { notes: [], votes });
+  const where = found.find(({ formatter }) => formatter === declared?.formatter)?.file;
+  return declared === undefined || where === undefined
+    ? undefined
+    : { ...declared, outside: where };
+}
+
 function readingContext(source: ConventionSource, files: BuildFile[]): Context {
   const poms = files.filter(({ kind }) => kind === 'xml');
   const roots = poms.flatMap(({ text }) => {
@@ -228,7 +241,8 @@ export function declaredJavaFormatter(
     return declaration === undefined ? [] : [declaration];
   });
   return {
-    declared: pluralityDeclaration(declarations, { notes, votes }),
+    declared:
+      pluralityDeclaration(declarations, { notes, votes }) ?? outsideDeclaration(source, votes),
     notes: [
       ...notes,
       ...results

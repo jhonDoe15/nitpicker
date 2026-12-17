@@ -7,16 +7,19 @@ of every module and printed as a PMD rule, so it runs the same on Gradle and Mav
 recursive call.
 
 - **Direct recursion:** a call `name(...)` or `this.name(...)` inside the body of a method or function called
-  `name` with the same number of arguments.
+  `name` with the same number of arguments. For Java overloads of equal arity, a unique exact match on
+  parameter types or simple string, decimal integer and boolean literals identifies the target.
+  Java calls resolve within the declaring class. A static qualifier must match that class, including
+  any enclosing types named in the call. For example, `Walker.Proto.parseFrom(n)` can recurse inside
+  `Walker.Proto`, while the same call in `Walker` delegates to the nested class.
 - **Mutual recursion:** two or more functions of one file that call each other (`isEven` and `isOdd`). The cycle is
   reported once, on the call of the function declared first.
 - **Allowed forms, not reported:** a retry or poll written as a loop over attempt numbers; a tree walk (directories,
   AST, JSON) written as a loop over a worklist (`Deque`, `ArrayDeque`) that each step adds the node's children to; flat
   data handled with a stream (`map`, `flatMap`) or, in Kotlin, `map`, `flatMap` or `fold`.
-- **Not reported:** an overload that delegates to another overload with a different number of arguments, a name that
-  two methods of the file share with the same number of arguments (the call cannot be told apart without types), a
-  call on another receiver (`child.walk()`), a call on a call result, an array element or a cast (`inner().find(id)`,
-  `kids[i].walk()`, `((Node) o).walk()`), a call on a variable that is not declared with the class's type inside that class, a call inside a
+- **Not reported:** an overload that delegates to another overload with a different number of arguments, an ambiguous
+  overload, a call on another receiver (`child.walk()`), a call on a call result, an array element or a cast (
+  `inner().find(id)`, `kids[i].walk()`, `((Node) o).walk()`), a call on a variable that is not declared with the class's type inside that class, a call inside a
   callback handed to `schedule`, `scheduleAtFixedRate`, `addListener`, `subscribe` and the like, test sources, and a
   method whose body has no condition, loop, `try` or `throw`, which Error Prone `InfiniteRecursion` already reports.
 

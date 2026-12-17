@@ -190,7 +190,7 @@ describe('readSpringArchFindings messages', () => {
     ],
     [
       violation('spring-test-placement', 'com.shop.orders.FlowTest'),
-      'Test FlowTest with new and mocks, or run it as an integration test: name it FlowIT (Failsafe runs *IT on Maven) or put it in an integration test source set. Both keep its package, so package-private classes stay visible; a package named integration or it also counts.',
+      'Run FlowTest as an integration test. Move it to an integration test source set or rename it FlowIT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.',
     ],
     [
       violation('spring-no-dirties-context', 'com.shop.orders.FlowTest'),
@@ -379,6 +379,35 @@ describe('readSpringArchFindings findings', () => {
     ]);
   });
 
+  it.each(['src/test/java', 'src/main/java', 'custom'])(
+    'keeps the placement finding without evidence of a separate test source set in %s',
+    (root) => {
+      const file = `${root}/jobs/SweepJobTest.java`;
+      const findings = read([violation('spring-test-placement', 'jobs.SweepJobTest')], () => file);
+
+      expect(findings.map((finding) => finding.path)).toEqual([file]);
+    },
+  );
+
+  it.each([
+    'jobs/src/acceptanceTest/java/jobs/SweepJobTest.java',
+    'src/integrationTest/kotlin/jobs/SweepJobTest.kt',
+    'src/systemTest/groovy/jobs/SweepJobTest.groovy',
+    'src/it/java/jobs/SweepJobTest.java',
+    'src/e2e/java/jobs/SweepJobTest.java',
+    String.raw`src\smoke\java\jobs\SweepJobTest.java`,
+  ])('keeps only the dirties-context check in %s', (file) => {
+    const findings = read(
+      [
+        violation('spring-test-placement', 'jobs.SweepJobTest'),
+        violation('spring-no-dirties-context', 'jobs.SweepJobTest'),
+      ],
+      () => file,
+    );
+
+    expect(findings.map((finding) => finding.rule)).toEqual(['spring-no-dirties-context']);
+  });
+
   it('leaves the layout and test placement of a demonstration module alone, and its other rules', () => {
     const reportRoot = temporaryRoot('nitpicker-spring-arch-demo-');
     const violations = [
@@ -405,6 +434,52 @@ describe('readSpringArchFindings findings', () => {
       'spring-layout',
       'spring-test-placement',
       'spring-controller-repository',
+    ]);
+  });
+
+  it('reports a layer package once, on its first file, and keeps each package and root class apart', () => {
+    const findings = read([
+      violation('spring-layout', 'com.shop.model.Order', 'model'),
+      violation('spring-layout', 'com.shop.model.Customer', 'model'),
+      violation('spring-layout', 'com.shop.model.items.Item', 'model'),
+      violation('spring-layout', 'com.shop.model.Address', 'model'),
+      violation('spring-layout', 'com.shop.service.OrderService', 'service'),
+      violation('spring-layout', 'com.shop.Helper'),
+      violation('spring-layout', 'com.shop.Other'),
+    ]);
+
+    expect(findings.map(({ path: file, identity, symbol }) => [file, identity, symbol])).toEqual([
+      ['src/com.shop.model.Address.java', 'model', 'Address'],
+      ['src/com.shop.service.OrderService.java', 'service', 'OrderService'],
+      ['src/com.shop.Helper.java', 'Helper', 'Helper'],
+      ['src/com.shop.Other.java', 'Other', 'Other'],
+    ]);
+    expect(findings[0]?.allowedForm).toBe(
+      'Move the 4 classes under com.shop.model (Address, Customer, Order and 1 more) into the feature packages they belong to, com.shop.<feature>, each holding that feature\'s controller, service and repository together (pure utilities go to com.shop.shared); "model" is a layer package.',
+    );
+    expect(findings[1]?.allowedForm).toContain(
+      'Put OrderService in the feature package it belongs to',
+    );
+  });
+
+  it('counts a layer package without excepted or unresolved classes, and same-named classes apart', () => {
+    const excepted = (rule: string, file: string | undefined) =>
+      rule === 'archunit/spring-layout' && file === 'src/com.shop.model.Address.java';
+    const findings = read(
+      [
+        violation('spring-layout', 'com.shop.model.Address', 'model'),
+        violation('spring-layout', 'com.shop.model.a.Item', 'model'),
+        violation('spring-layout', 'com.shop.model.b.Item', 'model'),
+        violation('spring-layout', 'com.shop.model.AGone', 'model'),
+      ],
+      (className) => (className.endsWith('Gone') ? undefined : `src/${className}.java`),
+      excepted,
+    );
+
+    expect(
+      findings.map(({ path: file, allowedForm }) => [file, allowedForm.split(') ')[0]]),
+    ).toEqual([
+      ['src/com.shop.model.a.Item.java', 'Move the 2 classes under com.shop.model (Item, Item'],
     ]);
   });
 
