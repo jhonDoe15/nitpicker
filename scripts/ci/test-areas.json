@@ -162,8 +162,8 @@
       "file": "languages/typescript/adapters/eslint-wrapper.config.mts",
       "kind": "repo-files",
       "calls": [
-        "import(pathToFileURL(checkoutModulePath(extraPolicyPath)).href)",
-        "import(pathToFileURL(checkoutModulePath(policyConfigPath)).href )"
+        "import(configModuleUrl(checkoutModulePath(extraPolicyPath), process.env))",
+        "import(configModuleUrl(checkoutModulePath(policyConfigPath), process.env) )"
       ],
       "loads": ["languages/typescript/preset/**", "languages/javascript/preset/**", "!**/*.test.*"],
       "reason": "Loads the policy config named by environment variables: a preset config of this repository (eslint-runner, policy-lint), or a test's temporary policy."
@@ -177,7 +177,7 @@
     {
       "file": "languages/typescript/adapters/lint-engine/project-loader.mts",
       "kind": "project-files",
-      "calls": ["import(url)"],
+      "calls": ["import(configModuleUrl(file, environment))"],
       "reason": "Loads the checked project's ESLint config file (project-layer.mts); in tests, a config the test writes."
     },
     {
@@ -190,7 +190,7 @@
     {
       "file": "languages/typescript/adapters/oxlint/plan/configs/config-resolver.mts",
       "kind": "repo-files",
-      "calls": ["import(pathToFileURL(configPath).href)"],
+      "calls": ["import(configModuleUrl(configPath, { [FRESH_MODULES_VARIABLE]: fresh }) )"],
       "loads": ["languages/typescript/adapters/eslint-wrapper.config.m?s"],
       "reason": "Loads its config path argument: the ESLint wrapper config of this repository in production (oxlint-plan.mts), a test's own temporary config in tests."
     },
