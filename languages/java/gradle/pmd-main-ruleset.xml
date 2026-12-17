@@ -22,6 +22,8 @@
   </rule>
   <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>
+  <!-- Memory measurement tests call gc() for a stable baseline, so the rule runs on main sources only. -->
+  <rule ref="category/java/errorprone.xml/DoNotCallGarbageCollectionExplicitly"/>
   <!-- Abstract test base classes stop the runner from instantiating them, so the rule runs on main sources only. -->
   <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
     <properties>

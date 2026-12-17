@@ -35,11 +35,13 @@ describe('the PMD rulesets', () => {
     ).toEqual([]);
   });
 
-  it.each(['SystemPrintln', 'AvoidDuplicateLiterals', 'AbstractClassWithoutAbstractMethod'])(
-    'runs %s on main sources only',
-    (rule) => {
-      expect(namedIn(generated('pmd-ruleset'), EXCLUDED, rule)).toEqual([rule]);
-      expect(namedIn(generated('pmd-main-ruleset'), REFERENCED, rule)).toEqual([rule]);
-    },
-  );
+  it.each([
+    'SystemPrintln',
+    'AvoidDuplicateLiterals',
+    'AbstractClassWithoutAbstractMethod',
+    'DoNotCallGarbageCollectionExplicitly',
+  ])('runs %s on main sources only', (rule) => {
+    expect(namedIn(generated('pmd-ruleset'), EXCLUDED, rule)).toEqual([rule]);
+    expect(namedIn(generated('pmd-main-ruleset'), REFERENCED, rule)).toEqual([rule]);
+  });
 });
