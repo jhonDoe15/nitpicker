@@ -129,4 +129,20 @@ class WeakAssertionTest {
     assertThat(items).isEqualTo(slice).isNotNull(); // violation: WeakAssertionInTest
     assertThat(items).isNotNull().isEqualTo(slice); // violation: WeakAssertionInTest
   }
+
+  @Test
+  void guardsFollowedByExactAssertions() {
+    assertNotNull(items);
+    assertFalse(items.isEmpty());
+    String first = items.get(0);
+    assertNotNull(first);
+    assertEquals("a", first);
+    assertEquals(2, items.size());
+  }
+
+  @Test
+  void guardsFollowedOnlyByWeakChecks() {
+    assertNotNull(items); // violation: WeakAssertionInTest
+    assertTrue(items.size() >= 1); // violation: WeakAssertionInTest
+  }
 }
