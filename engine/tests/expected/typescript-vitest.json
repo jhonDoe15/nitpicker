@@ -135,6 +135,447 @@
   12
  ],
  [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  1,
+  1,
+  "Test has no assertions",
+  1,
+  8
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  10,
+  1,
+  "Test has no assertions",
+  10,
+  5
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  12,
+  1,
+  "Test has no assertions",
+  12,
+  3
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  13,
+  1,
+  "Test has no assertions",
+  13,
+  3
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  14,
+  1,
+  "Test has no assertions",
+  14,
+  3
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  15,
+  1,
+  "Test has no assertions",
+  15,
+  3
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  16,
+  1,
+  "Test has no assertions",
+  16,
+  19
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  17,
+  1,
+  "Test has no assertions",
+  17,
+  20
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  2,
+  1,
+  "Test has no assertions",
+  2,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  20,
+  1,
+  "Test has no assertions",
+  20,
+  15
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  21,
+  1,
+  "Test has no assertions",
+  21,
+  13
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  22,
+  1,
+  "Test has no assertions",
+  22,
+  11
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  24,
+  1,
+  "Test has no assertions",
+  24,
+  20
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  25,
+  1,
+  "Test has no assertions",
+  25,
+  18
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  26,
+  1,
+  "Test has no assertions",
+  26,
+  13
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  28,
+  1,
+  "Test has no assertions",
+  28,
+  11
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  33,
+  3,
+  "Test has no assertions",
+  33,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  36,
+  3,
+  "Test has no assertions",
+  36,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  4,
+  1,
+  "Test has no assertions",
+  4,
+  4
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  6,
+  1,
+  "Test has no assertions",
+  6,
+  8
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  7,
+  2,
+  "Test has no assertions",
+  7,
+  9
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/expect-expect",
+  9,
+  1,
+  "Test has no assertions",
+  9,
+  3
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  1,
+  4,
+  "Focused tests are not allowed",
+  1,
+  8
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  11,
+  17,
+  "Focused tests are not allowed",
+  11,
+  23
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  14,
+  23,
+  "Focused tests are not allowed",
+  14,
+  27
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  15,
+  12,
+  "Focused tests are not allowed",
+  15,
+  16
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  16,
+  15,
+  "Focused tests are not allowed",
+  16,
+  19
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  17,
+  6,
+  "Focused tests are not allowed",
+  17,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  2,
+  6,
+  "Focused tests are not allowed",
+  2,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  20,
+  11,
+  "Focused tests are not allowed",
+  20,
+  15
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  21,
+  6,
+  "Focused tests are not allowed",
+  21,
+  12
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  22,
+  7,
+  "Focused tests are not allowed",
+  22,
+  11
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  24,
+  16,
+  "Focused tests are not allowed",
+  24,
+  20
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  25,
+  14,
+  "Focused tests are not allowed",
+  25,
+  18
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  26,
+  9,
+  "Focused tests are not allowed",
+  26,
+  13
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  3,
+  10,
+  "Focused tests are not allowed",
+  3,
+  14
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  33,
+  6,
+  "Focused tests are not allowed",
+  33,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  35,
+  10,
+  "Focused tests are not allowed",
+  35,
+  14
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  36,
+  6,
+  "Focused tests are not allowed",
+  36,
+  10
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  6,
+  4,
+  "Focused tests are not allowed",
+  6,
+  8
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  7,
+  5,
+  "Focused tests are not allowed",
+  7,
+  9
+ ],
+ [
+  "focused-globals.test.ts",
+  "vitest/no-focused-tests",
+  9,
+  11,
+  "Focused tests are not allowed",
+  9,
+  15
+ ],
+ [
+  "focused-imports.test.ts",
+  "vitest/expect-expect",
+  3,
+  1,
+  "Test has no assertions",
+  3,
+  10
+ ],
+ [
+  "focused-imports.test.ts",
+  "vitest/expect-expect",
+  4,
+  1,
+  "Test has no assertions",
+  4,
+  5
+ ],
+ [
+  "focused-imports.test.ts",
+  "vitest/expect-expect",
+  6,
+  1,
+  "Test has no assertions",
+  6,
+  11
+ ],
+ [
+  "focused-imports.test.ts",
+  "vitest/no-focused-tests",
+  3,
+  6,
+  "Focused tests are not allowed",
+  3,
+  10
+ ],
+ [
+  "focused-imports.test.ts",
+  "vitest/no-focused-tests",
+  4,
+  13,
+  "Focused tests are not allowed",
+  4,
+  17
+ ],
+ [
+  "focused-require.test.ts",
+  "vitest/expect-expect",
+  2,
+  1,
+  "Test has no assertions",
+  2,
+  8
+ ],
+ [
+  "focused-require.test.ts",
+  "vitest/no-focused-tests",
+  2,
+  4,
+  "Focused tests are not allowed",
+  2,
+  8
+ ],
+ [
   "scopes.test.ts",
   "vitest/expect-expect",
   12,
