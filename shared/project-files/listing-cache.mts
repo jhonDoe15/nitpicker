@@ -235,10 +235,32 @@ function remembered(top: string, current: Stamped | undefined): TreeListing | un
   return current.tree;
 }
 
+const checkedWhileFrozen: { tops: Set<string> | undefined } = { tops: undefined };
+
+/**
+ * Runs `read` with each repository listing checked once, at its first lookup inside `read`, and
+ * reused for every later lookup. For a phase that only reads a tree nothing writes to any more,
+ * such as reading tool reports after the build exited: a file written during `read` is not seen.
+ */
+export function withFrozenListings<T>(read: () => T): T {
+  const outer = checkedWhileFrozen.tops;
+  checkedWhileFrozen.tops = outer ?? new Set();
+  try {
+    return read();
+  } finally {
+    checkedWhileFrozen.tops = outer;
+  }
+}
+
 export function cachedTree(top: string, sources: TreeSources): TreeListing | undefined {
+  const seeded = seededTree(top);
+  if (seeded !== undefined) {
+    return seeded;
+  }
+  if (checkedWhileFrozen.tops?.has(top) === true) {
+    return trees.get(top)?.tree;
+  }
+  checkedWhileFrozen.tops?.add(top);
   const store = listingStoreIn(process.env[STORED_LISTINGS_VARIABLE]);
-  return (
-    seededTree(top) ??
-    remembered(top, currentListing(top, { previous: trees.get(top), sources, store }))
-  );
+  return remembered(top, currentListing(top, { previous: trees.get(top), sources, store }));
 }
