@@ -1,5 +1,6 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
 import { hasFields } from '../../../preset/eslint-config/runner/node-test-plugin.mts';
+import type { ReplayDecorations } from '../run/replay/decorations/replayed-rules.mts';
 
 type Span = { readonly offset: number; readonly length: number };
 
@@ -33,6 +34,7 @@ export type PlanGroup = {
   readonly settings?: unknown;
   readonly programRules?: readonly string[];
   readonly replayRules?: readonly string[];
+  readonly replayDecorations?: ReplayDecorations;
 };
 
 export type ListedRule = {
@@ -80,6 +82,7 @@ export type Translation = {
   readonly plugins: readonly BridgedPlugin[];
   readonly typeAwareRules: ReadonlySet<string>;
   readonly replayed: ReadonlyMap<string, readonly string[]>;
+  readonly replayDecorations?: ReadonlyMap<string, ReplayDecorations>;
 };
 
 export type Naming = {
