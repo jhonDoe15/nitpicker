@@ -334,6 +334,6 @@ fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
 
 #[test]
 fn library_checks_need_a_condition_or_a_throwing_matcher() {
-    let expected = ["LibraryTest.java:33", "LibraryTest.java:37", "LibraryTest.java:41", "LibraryTest.java:45", "LibraryTest.java:49"];
+    let expected = [34, 38, 42, 46, 50, 62, 66, 70, 78].map(|line| format!("LibraryTest.java:{line}"));
     assert_eq!(lines("library-checks", "UnitTestShouldIncludeAssert"), expected);
 }

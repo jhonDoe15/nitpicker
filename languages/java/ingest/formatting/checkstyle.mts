@@ -68,15 +68,12 @@ function fileFindings(file: XmlElement, options: CheckstyleOptions): JavaFinding
     const detail = nonEmpty(error.attrs['message'], source);
     const parseError = JAVADOC_PARSE_ERROR.test(detail);
     const rule = parseError ? JAVADOC_PARSE : source;
-    const message = parseError
-      ? `${detail} Check the Javadoc markup. Escape literal < and > as &lt; and &gt; or use {@code ...}.`
-      : detail;
     return {
       tool: options.tool ?? CHECKSTYLE,
       rule,
       path: filePath,
-      identity: unique(hashIdentity(CHECKSTYLE, [rule, message.replace(LINE_NUMBER, 'line')])),
-      message,
+      identity: unique(hashIdentity(CHECKSTYLE, [rule, detail.replace(LINE_NUMBER, 'line')])),
+      message: detail,
       classification: ENFORCEABLE_SEVERITIES.has(error.attrs['severity'] ?? ERROR)
         ? 'enforceable'
         : 'descriptive',

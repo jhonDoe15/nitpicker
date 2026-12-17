@@ -432,10 +432,19 @@ null,
 [
 "no-comments/01.ts",
 "nitpicker/no-comments",
-42,
+80,
 1,
-"This doc comment's description is 6 lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
-49,
+"This doc comment's description is 11 lines (limit 10). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+92,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+114,
+1,
+"This doc comment's description is 21 lines (limit 20). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+136,
 4
 ],
 [
@@ -495,15 +504,15 @@ null,
 [
 "no-comments/01.ts",
 "nitpicker/no-comments",
-80,
+138,
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
-80,
+138,
 16,
 null,
 [
-1445,
-1461,
+2226,
+2242,
 ""
 ]
 ],
@@ -7334,7 +7343,52 @@ null,
 80,
 1,
 "JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
-80,
+92,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+94,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+110,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+94,
+1,
+"Write the JSDoc tag as `@param {Type} name`.",
+110,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+94,
+1,
+"Write the JSDoc tag as `@returns {Type}`.",
+110,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+114,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+136,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+138,
+1,
+"JSDoc holds types only: remove the description text and put the intent in a descriptive identifier or a named function.",
+138,
 16
 ],
 [
@@ -13990,10 +14044,19 @@ null,
 [
 "no-comments/01.ts",
 "nitpicker/no-comments",
-42,
+80,
 1,
-"This doc comment's description is 6 lines (limit 5). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
-49,
+"This doc comment's description is 11 lines (limit 10). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+92,
+4
+],
+[
+"no-comments/01.ts",
+"nitpicker/no-comments",
+114,
+1,
+"This doc comment's description is 21 lines (limit 20). Keep the non-obvious point, a unit, a limit or an edge case, and put the rest in names and types.",
+136,
 4
 ],
 [
@@ -14044,15 +14107,15 @@ null,
 [
 "no-comments/01.ts",
 "nitpicker/no-comments",
-80,
+138,
 1,
 "Doc comments are allowed only on exported declarations and the members of exported types. Remove this one and put the intent in code: a descriptive identifier, a named function, or a type.",
-80,
+138,
 16,
 null,
 [
-1445,
-1461,
+2226,
+2242,
 ""
 ]
 ],

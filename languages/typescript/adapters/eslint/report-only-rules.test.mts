@@ -47,6 +47,21 @@ describe('report-only ESLint rules', () => {
   });
 });
 
+describe('long doc comment findings', () => {
+  const long = "This doc comment's description is 11 lines (limit 10). Keep the point.";
+
+  it('classifies the length finding of no-comments as descriptive', () => {
+    expect(classificationOf('nitpicker/no-comments', long)).toBe('descriptive');
+  });
+
+  it('keeps the other no-comments findings enforceable', () => {
+    expect(classificationOf('nitpicker/no-comments', 'This doc comment only restates id.')).toBe(
+      'enforceable',
+    );
+    expect(classificationOf('nitpicker/no-comments', 'Remove the comment.')).toBe('enforceable');
+  });
+});
+
 describe('ESLint results for a file that does not parse', () => {
   it('notes the file once and keeps the findings of the other files', () => {
     const broken = path.join(root, 'src/strings.js');

@@ -1363,16 +1363,29 @@ let $scope := function($n) {
                                              or self::MethodCall or self::ArrayAccess]
       satisfies ($exprKey($d, $exprKey) = $keys)
     },
-    $notReassigned := function($base, $weak, $later, $enclosing) {
-      $base = ''
-      or empty($enclosing//AssignmentExpression
-                 [*[1][self::VariableAccess[@Name = $base]]]
-                 [. >> $weak][. << $later])
+    $subjectKeys := function($subject) {
+      for $d in $subject/descendant-or-self::*[self::VariableAccess or self::FieldAccess or self::ArrayAccess]
+      return ($exprKey($d, $exprKey),
+              if ($d[self::FieldAccess][*[1][self::ThisExpression]]) then concat('v:', $d/@Name) else ())
     },
-    $derivedFrom := function($keys, $base, $weak, $enclosing) {
+    $notReassigned := function($base, $subKeys, $weak, $later, $enclosing) {
+      empty($enclosing//AssignmentExpression
+              [*[1][($base != '' and self::VariableAccess[@Name = $base])
+                    or (some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k)]]
+              [. >> $weak][. << $later])
+    },
+    $blockers := function($n) {
+      $n/ancestor::*[self::IfStatement or self::CatchClause or self::ForStatement or self::WhileStatement
+                     or self::DoStatement or self::SwitchStatement or self::SwitchExpression
+                     or self::SwitchArrowBranch or self::SwitchFallthroughBranch
+                     or self::AnonymousClassDeclaration or self::LocalClassStatement
+                     or self::LambdaExpression[not(parent::ArgumentList/parent::MethodCall[@MethodName = 'assertAll'])]
+                     or self::Block[parent::TryStatement[CatchClause]]]
+    },
+    $derivedFrom := function($keys, $base, $subKeys, $weak, $enclosing) {
       (for $decl in $enclosing//LocalVariableDeclaration/VariableDeclarator
                       [. >> $weak][*[2]]
-                      [$notReassigned($base, $weak, ., $enclosing)]
+                      [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
                       [$usesKey(*[2], $keys)]
                       [let $d := ., $v := $d/VariableId/@Name
                        return empty($enclosing//AssignmentExpression
@@ -1380,7 +1393,7 @@ let $scope := function($n) {
        return concat('v:', $decl/VariableId/@Name),
        for $fe in $enclosing//ForeachStatement
                     [. >> $weak]
-                    [$notReassigned($base, $weak, ., $enclosing)]
+                    [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
                     [$usesKey(*[2], $keys)]
        return concat('v:', $fe/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name))
     },
@@ -1474,18 +1487,16 @@ let $scope := function($n) {
       let $enclosing := $scope($weak),
           $subject := $guardSubject($weak),
           $k0 := $exprKey($subject, $exprKey),
-          $base := $baseVar($subject, $baseVar)
-      return $k0 != '' and not(starts-with($k0, 'm:.'))
-        and (let $hop1 := $derivedFrom($k0, $base, $weak, $enclosing),
+          $base := $baseVar($subject, $baseVar),
+          $subKeys := $subjectKeys($subject)
+      return $k0 != '' and not(starts-with($k0, 'm:'))
+        and (let $hop1 := $derivedFrom($k0, $base, $subKeys, $weak, $enclosing),
                  $keys1 := ($k0, $hop1),
-                 $hop2 := if (exists($hop1)) then $derivedFrom($keys1, $base, $weak, $enclosing) else (),
+                 $hop2 := if (exists($hop1)) then $derivedFrom($keys1, $base, $subKeys, $weak, $enclosing) else (),
                  $keys := ($keys1, $hop2)
              return exists($weak/ancestor::Block[1]//MethodCall[. >> $weak]
-                      [$notReassigned($base, $weak, ., $enclosing)]
-                      [empty(ancestor::*[self::IfStatement or self::CatchClause]
-                             except $weak/ancestor::*[self::IfStatement or self::CatchClause])]
-                      [empty(ancestor::LambdaExpression[LambdaParameterList//VariableId/@Name = $base]
-                             except $weak/ancestor::LambdaExpression)]
+                      [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
+                      [empty($blockers(.) except $blockers($weak))]
                       [$exactAssertionOn(., $keys, $enclosing)]))
     }
 return

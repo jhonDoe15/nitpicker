@@ -55,7 +55,12 @@ class WeakGuards {
     Optional<String> find();
   }
 
+  static class Holder {
+    Result value;
+  }
+
   private Service service;
+  private Result fr;
 
   void acceptedGuards() {
     Result r = service.run();
@@ -101,10 +106,6 @@ class WeakGuards {
     assertNotNull(body);
     String state = body.state();
     assertEquals("done", state);
-
-    Response resp2 = service.fetch();
-    assertNotNull(resp2.getBody());
-    assertEquals("done", resp2.getBody().state());
 
     List<Item> items = service.list();
     assertFalse(items.isEmpty());
@@ -204,5 +205,90 @@ class WeakGuards {
     String state = derivedReassigned.state();
     state = "override";
     assertEquals("override", state);
+  }
+
+  void reportedScopeGuards(boolean flag, int mode, List<Item> source) {
+    Result inFor = service.run();
+    assertNotNull(inFor);
+    for (int i = 0; i < 2; i++) {
+      assertEquals(3, inFor.count());
+    }
+
+    Result inWhile = service.run();
+    assertNotNull(inWhile);
+    while (flag) {
+      assertEquals(3, inWhile.count());
+      flag = false;
+    }
+
+    Result inDo = service.run();
+    assertNotNull(inDo);
+    do {
+      assertEquals(3, inDo.count());
+    } while (flag);
+
+    Result inSwitch = service.run();
+    assertNotNull(inSwitch);
+    switch (mode) {
+      case 1:
+        assertEquals(3, inSwitch.count());
+        break;
+      default:
+        break;
+    }
+
+    Result inArrow = service.run();
+    assertNotNull(inArrow);
+    switch (mode) {
+      case 1 -> assertEquals(3, inArrow.count());
+      default -> { }
+    }
+
+    Result inLambda = service.run();
+    assertNotNull(inLambda);
+    Runnable later = () -> assertEquals(3, inLambda.count());
+
+    Result inAnonymous = service.run();
+    assertNotNull(inAnonymous);
+    Runnable anonymous = new Runnable() {
+      public void run() {
+        assertEquals(3, inAnonymous.count());
+      }
+    };
+
+    Result inLocalClass = service.run();
+    assertNotNull(inLocalClass);
+    class Checker {
+      void check() {
+        assertEquals(3, inLocalClass.count());
+      }
+    }
+
+    Result inGuardedTry = service.run();
+    assertNotNull(inGuardedTry);
+    try {
+      assertEquals(3, inGuardedTry.count());
+    } catch (IllegalStateException e) {
+      throw e;
+    }
+
+    Result twoCalls = service.run();
+    assertNotNull(service.run());
+    assertEquals(3, service.run().count());
+
+    Response resp2 = service.fetch();
+    assertNotNull(resp2.getBody());
+    assertEquals("done", resp2.getBody().state());
+
+    fr = service.run();
+    assertNotNull(this.fr);
+    this.fr = service.run();
+    assertEquals(3, this.fr.count());
+
+    Holder h = new Holder();
+    h.value = service.run();
+    assertNotNull(h.value);
+    h.value = service.run();
+    assertEquals(3, h.value.count());
   }
 }
