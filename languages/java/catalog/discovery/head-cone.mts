@@ -2,8 +2,8 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
 import { fieldOf, optionalText } from '../../../../shared/values/readers.mts';
-import { detectJavaBuild } from '../java-build.mts';
-import { hasGradleSettings } from './included-builds.mts';
+import { describeBuildFiles } from '../java-build.mts';
+import { GRADLE_SETTINGS } from './included-builds.mts';
 
 /** A sparse head checkout of `cone` is safe; `note` says why a build needs the full checkout. */
 export type HeadCone = { readonly cone?: string | undefined; readonly note?: string | undefined };
@@ -12,6 +12,8 @@ export type HeadBuild = {
   readonly preset: string | undefined;
   readonly buildTool: string | undefined;
 };
+/** The repository and the commit its head checkout holds. */
+export type HeadCommit = { readonly repositoryRoot: string; readonly commitSha: string };
 
 const BUILD_SCRIPTS = [':(glob)**/*.gradle', ':(glob)**/*.gradle.kts'];
 const FOLDER_WITHOUT_PATTERN_ESCAPES = /^[\w@+-][\w.@+-]*(?:\/[\w@+-][\w.@+-]*)*$/u;
@@ -75,11 +77,31 @@ function scriptReaching(buildRoot: string): string | undefined {
   });
 }
 
-function isGradleJavaBuild(buildRoot: string, { preset, buildTool }: HeadBuild): boolean {
+function filesAtHead({ repositoryRoot, commitSha }: HeadCommit, folder: string): Set<string> {
+  const listed = runGit(repositoryRoot, [
+    'ls-tree',
+    '-z',
+    '--name-only',
+    commitSha,
+    '--',
+    `${folder}/`,
+  ]);
+  return new Set(
+    listed
+      .split('\0')
+      .filter(Boolean)
+      .map((file) => path.posix.basename(file)),
+  );
+}
+
+function isGradleJavaBuildAtHead(head: HeadCommit, folder: string, build: HeadBuild): boolean {
+  if (build.preset !== 'java') {
+    return false;
+  }
+  const files = filesAtHead(head, folder);
   return (
-    preset === 'java' &&
-    hasGradleSettings(buildRoot) &&
-    detectJavaBuild(buildRoot, buildTool) === 'gradle'
+    GRADLE_SETTINGS.some((name) => files.has(name)) &&
+    (build.buildTool ?? describeBuildFiles(files).tool) === 'gradle'
   );
 }
 
@@ -91,17 +113,19 @@ function fullCheckout(folder: string, file: string, reason: string): HeadCone {
 
 /**
  * Picks the head cone of `folder` (POSIX, from the repository root): only a java preset built with
- * Gradle from its own settings file, where Gradle stops looking upward. A script that names `..`,
- * a parent folder, `includeFlat`, or an unresolvable `includeBuild` or `apply from`, or a tracked
- * link leaving the folder, keeps the full checkout with a note; other builds keep it silently.
+ * Gradle from its own settings file, both as the head commit holds them, where Gradle stops
+ * looking upward. A script that names `..`, a parent folder, `includeFlat`, or an unresolvable
+ * `includeBuild` or `apply from`, or a tracked link leaving the folder, keeps the full checkout
+ * with a note; other builds keep it silently.
  */
-export function gradleHeadCone(repositoryRoot: string, folder: string, build: HeadBuild): HeadCone {
+export function gradleHeadCone(head: HeadCommit, folder: string, build: HeadBuild): HeadCone {
+  const { repositoryRoot } = head;
   const buildRoot = path.resolve(repositoryRoot, folder);
   if (
     folder === '.' ||
     !FOLDER_WITHOUT_PATTERN_ESCAPES.test(folder) ||
     !buildRoot.startsWith(`${repositoryRoot}${path.sep}`) ||
-    !isGradleJavaBuild(buildRoot, build)
+    !isGradleJavaBuildAtHead(head, folder, build)
   ) {
     return {};
   }

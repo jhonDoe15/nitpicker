@@ -31,7 +31,7 @@ function coneOf(folders: readonly string[], all = true, builds: readonly Build[]
   const repository = createGitRepository(REPOSITORY);
   const output = captureOutput();
   const cone = sharedCone(
-    repository.root,
+    { repositoryRoot: repository.root, commitSha: repository.baseSha },
     folders.map((folder, index) =>
       sharer(repository.root, folder, builds[index] ?? { preset: 'java' }),
     ),
