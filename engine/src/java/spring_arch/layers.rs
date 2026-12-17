@@ -12,7 +12,13 @@ const SERVICE_WEB: &str = "spring-service-web";
 const CONTROLLER_CONTROLLER: &str = "spring-controller-controller";
 const REPOSITORY_SERVICE: &str = "spring-repository-service";
 const CLASS_LITERAL: &str = "java.lang.Class";
-const RESPONSE_ENTITY: &str = "org.springframework.http.ResponseEntity";
+const REACTIVE_CLIENT: &str = "org.springframework.web.reactive.function.client.";
+const HTTP_CLIENTS: &[&str] = &[
+    "org.springframework.web.reactive.function.client.WebClient",
+    "org.springframework.web.client.RestClient",
+    "org.springframework.web.client.RestTemplate",
+];
+pub(super) const RESPONSE_ENTITY: &str = "org.springframework.http.ResponseEntity";
 const HANDLER_ANNOTATIONS: &[&str] = &["org.springframework.web.bind.annotation.RequestMapping", "org.springframework.web.bind.annotation.ModelAttribute"];
 
 const CONTROLLER: &str = "org.springframework.stereotype.Controller";
@@ -97,8 +103,16 @@ impl Roles {
     }
 
     pub fn is_web_layer(&self, classes: &Classes, name: &str) -> bool {
-        self.is_controller(classes, name) || classes.meta_annotated(name, ADVICE) || WEB_PACKAGES.iter().any(|package| name.starts_with(package))
+        self.is_controller(classes, name) || classes.meta_annotated(name, ADVICE)
+            || (!name.starts_with(REACTIVE_CLIENT) && WEB_PACKAGES.iter().any(|package| name.starts_with(package)))
     }
+}
+
+pub(super) fn uses_http_client(class: &CompiledClass) -> bool {
+    class.references.iter().any(|target| {
+        let outer = target.split_once('$').map_or(target.as_str(), |(outer, _)| outer);
+        HTTP_CLIENTS.contains(&outer)
+    })
 }
 
 pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
@@ -123,7 +137,7 @@ pub fn check(classes: &Classes, roles: &Roles, sink: &mut Vec<Found>) {
                     add(sink, classes, SERVICE_WEB, name, target);
                 }
             }
-            if own_signature_types(classes, name, class).iter().any(|found| found == RESPONSE_ENTITY) {
+            if !uses_http_client(class) && own_signature_types(classes, name, class).iter().any(|found| found == RESPONSE_ENTITY) {
                 add(sink, classes, SERVICE_WEB, name, RESPONSE_ENTITY);
             }
         }
