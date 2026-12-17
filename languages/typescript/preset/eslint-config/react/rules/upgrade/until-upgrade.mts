@@ -3,6 +3,11 @@ import { fieldOf, fieldsOf } from '../../../../../../../shared/values/readers.mt
 import { majorOf } from '../../../../dependency-versions/detected-version.mts';
 import { upgradeNote } from '../../../../dependency-versions/upgrade-note.mts';
 import { withHintText, withReportFilter } from '../../../typed/rule-views.mts';
+import {
+  type Decorate,
+  replayDecorationOf,
+  withReplayDecoration,
+} from '../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 
 const REACT_PACKAGE = 'react';
 const UPGRADE_MESSAGE_SUFFIX = 'UntilUpgrade';
@@ -36,6 +41,23 @@ function raisedSettings(cache: WeakMap<Settings, Settings>, settings: Settings, 
   return raised;
 }
 
+function upgradeDecoration(rule: Rule.RuleModule, from: number, note: string): Decorate {
+  const cache = new WeakMap<Settings, Settings>();
+  return ({ options, settings }) => {
+    const major = settingsMajor(settings);
+    if (major === undefined || major >= from) {
+      return replayDecorationOf(rule, { options, settings });
+    }
+    const decoration = replayDecorationOf(rule, {
+      options,
+      settings: raisedSettings(cache, settings, from),
+    });
+    return decoration === undefined
+      ? undefined
+      : { ...decoration, suffixes: [...decoration.suffixes, note] };
+  };
+}
+
 function notedMessages(messages: Messages, note: string): Messages {
   return Object.fromEntries(
     Object.entries(messages).map(([id, text]) => [
@@ -59,7 +81,7 @@ export function untilReactUpgrade(rule: Rule.RuleModule, from: number): Rule.Rul
   const messages = rule.meta?.messages ?? {};
   const cache = new WeakMap<Settings, Settings>();
   const noted = withReportFilter(rule, () => (descriptor) => notedDescriptor(descriptor, note));
-  return {
+  const gated: Rule.RuleModule = {
     ...rule,
     meta: { ...rule.meta, messages: { ...messages, ...notedMessages(messages, note) } },
     create(context) {
@@ -71,4 +93,5 @@ export function untilReactUpgrade(rule: Rule.RuleModule, from: number): Rule.Rul
       return noted.create(createContext(context, { settings: { value: settings } }));
     },
   };
+  return withReplayDecoration(gated, upgradeDecoration(rule, from, note));
 }
