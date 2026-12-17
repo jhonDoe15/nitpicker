@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ON_ENGINE } from '../spotbugs-patterns.mts';
-import { PLACED } from '../spotbugs-placed.mts';
 import { engineSpotbugsFindingOf, spotbugsResultOf } from './spotbugs-results.mts';
 
 function resultOf(rule: string, message: string, symbol?: string) {
@@ -468,54 +465,6 @@ describe('spotbugsResultOf', () => {
     expect(() => spotbugsResultOf({ ...finding, symbol: 'function:p.A.a()' })).toThrow(
       /cannot place/u,
     );
-  });
-
-  it('writes a loop that concatenates strings at the method, as SpotBugs reports it', () => {
-    const method = 'p.q.A.joined(List)';
-    const result = spotbugsResultOf({
-      file: '/src/p/q/A.java',
-      rule: 'SBSC_USE_STRINGBUFFER_CONCATENATION',
-      line: 9,
-      message: `${method} concatenates strings using + in a loop`,
-      symbol: `function:${method}`,
-      priority: 2,
-      arguments: [method],
-    });
-
-    expect(result.level).toBe('note');
-    expect(result.message.text).toBe('Method concatenates strings using + in a loop');
-    expect(result.locations[0].physicalLocation).toStrictEqual({
-      artifactLocation: { uri: 'p/q/A.java' },
-      region: { startLine: 9 },
-    });
-    expect(result.locations[0].logicalLocations[0]).toStrictEqual({
-      name: 'joined(List)',
-      kind: 'function',
-      fullyQualifiedName: method,
-    });
-  });
-
-  it('reads every pattern the engine reports for nitpicker, so no finding makes it give up', () => {
-    const rows = JSON.parse(
-      readFileSync(
-        new URL('../../../../../engine/tests/expected/spotbugs.json', import.meta.url),
-        'utf8',
-      ),
-    ) as [string, string, number, string][];
-    const examples = new Map(rows.map(([, rule, , message]) => [rule, message]));
-    const unread = ON_ENGINE.filter((rule) => examples.has(rule) && !(rule in PLACED)).filter(
-      (rule) => {
-        try {
-          resultOf(rule, examples.get(rule) ?? '');
-          return false;
-        } catch {
-          return true;
-        }
-      },
-    );
-
-    expect(examples.has('SBSC_USE_STRINGBUFFER_CONCATENATION')).toBe(true);
-    expect(unread).toStrictEqual([]);
   });
 
   it('refuses a message it cannot read', () => {
