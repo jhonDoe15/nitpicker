@@ -5,7 +5,7 @@ use crate::typescript::rules::test_runtime::production_runtime::is_runtime_impor
 use crate::typescript::rules::test_runtime::runner_apis::{Apis, module_mocks};
 use crate::typescript::rules::testing_library::nodes::string_literal;
 use regex::Regex;
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 const RULE: &str = "no-mocking-subject-under-test";
@@ -43,7 +43,7 @@ fn module_name(source: &str) -> String {
 pub fn check(context: &mut Context) {
     let Some((view, _)) = context.estree else { return };
     let mut apis = Apis::new();
-    let mut imported: HashSet<String> = HashSet::new();
+    let mut imported = BTreeSet::new();
     let mut mocks: Vec<(u32, u32, String)> = Vec::new();
     for node in view.nodes() {
         apis.observe(node);
@@ -55,8 +55,18 @@ pub fn check(context: &mut Context) {
         }
     }
     let subject = test_subject_name(context.file.path);
-    for (start, end, source) in mocks.into_iter().filter(|(_, _, source)| imported.contains(source) && module_name(source) == subject) {
+    for (start, end, source) in mocks.into_iter().filter(|(_, _, source)| imported.contains(source)) {
         let message = format!("Do not mock the production subject {source}.");
-        context.report_when(RULE, start, Some(end), message, vec![(CONDITION.into(), source)]);
+        let named_subject = module_name(&source) == subject;
+        let mut conditions = vec![(CONDITION.into(), source.clone())];
+        if !named_subject {
+            conditions.extend(
+                imported
+                    .iter()
+                    .filter(|other| **other != source)
+                    .map(|other| ("other-import-is-not-production".into(), other.clone())),
+            );
+        }
+        context.report_when(RULE, start, Some(end), message, conditions);
     }
 }

@@ -45,6 +45,9 @@ linted alike. What changes with it:
   for spies. Their messages name the call of the project's runner instead of `vi.*`, and so do the
   messages of the other test rules (`before` instead of `beforeAll` on `node:test` and Mocha, a
   `for...of` loop of `it` calls instead of `it.each`).
+- `nitpicker/no-mocking-subject-under-test` reports a mock of a runtime production import when
+  the module matches the test filename or is the test's only runtime production import. With
+  several production imports, collaborators with names different from the test may be mocked.
 - `tsconfig.quality.json` and `tsconfig.stryker.json` list `vitest/globals` in `types` only for a
   Vitest project. A Jest project gets `jest` when `@types/jest` is installed, a Mocha project gets
   `mocha` when `@types/mocha` is installed, and `node:test` needs only `node`.
