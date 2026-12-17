@@ -28,7 +28,7 @@ pub fn printable(value: &str) -> String {
 pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
     let threshold = ctx.property("maxDuplicateLiterals").and_then(|value| value.trim().parse().ok()).unwrap_or(4);
     let minimum = 2 + ctx.property("minimumLength").and_then(|value| value.trim().parse().ok()).unwrap_or(3);
-    let skip_annotations = ctx.property_flag("skipAnnotations", false);
+    let skip_annotations = ctx.property_flag("skipAnnotations", true);
     let exceptions = ctx.property_list("exceptionList", &[]);
     let mut seen: HashMap<String, Vec<u32>> = HashMap::new();
     for &literal in ctx.all("StringLiteral") {
