@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { JavaFinding } from '../../adapters/typed/java-values.mts';
+import { listedNames, type JavaFinding } from '../../adapters/typed/java-values.mts';
 
 const UNMUTATED_FILE = 'unmutated-failures.txt';
 const SKIPPED_FILE = 'skipped-tests.txt';
@@ -52,18 +52,12 @@ export function unmutatedFailures(output: unknown): UnmutatedTest[] {
   return [...new Map(tests.map((test) => [test.label, test])).values()];
 }
 
-function namedSome(names: readonly string[]): string {
-  const shown = names.slice(0, LISTED_TESTS);
-  const rest = names.length - shown.length;
-  return rest > 0 ? `${shown.join(', ')} and ${String(rest)} more` : shown.join(', ');
-}
-
 export function unmutatedSummary(tests: readonly UnmutatedTest[]): string {
   const classes = [...new Set(tests.map(({ testClass }) => simpleName(testClass)))];
   const where =
     classes.length === 1
       ? `in ${String(classes[0])}`
-      : `in ${String(classes.length)} test classes (${namedSome(classes)})`;
+      : `in ${String(classes.length)} test classes (${listedNames(classes, LISTED_TESTS)})`;
   const [noun, verb] = tests.length === 1 ? ['test', 'it passes'] : ['tests', 'they pass'];
   return (
     `${String(tests.length)} ${noun} ${where} did not pass without mutation under PIT; ` +
@@ -88,7 +82,10 @@ function skippedNotice(
   tests: readonly UnmutatedTest[],
   { moduleDir, part }: SkippedPlace,
 ): JavaFinding {
-  const named = namedSome(tests.map(({ label }) => label));
+  const named = listedNames(
+    tests.map(({ label }) => label),
+    LISTED_TESTS,
+  );
   return {
     tool: 'pit',
     rule: SKIPPED_RULE,

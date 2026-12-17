@@ -105,3 +105,9 @@ export function javaPolicyOf(value: unknown): JavaPolicy {
     logLabel: optionalText(fields['logLabel']),
   };
 }
+
+export function listedNames(names: readonly string[], limit: number): string {
+  const shown = names.slice(0, limit);
+  const rest = names.length - shown.length;
+  return rest > 0 ? `${shown.join(', ')} and ${String(rest)} more` : shown.join(', ');
+}

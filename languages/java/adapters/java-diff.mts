@@ -102,14 +102,11 @@ export function collectJavaReport(
     readSource,
   });
   const report: unknown = parseAnalyzerReportKeepingValid({ findings: columns }, preset);
-  const parsed = findingsOf(fieldOf(report, 'findings'));
+  const raw = withoutGeneratedSources(findingsOf(fieldOf(report, 'findings')), projectRoot);
   const policed = callUntyped(
     applyFindingPolicy,
     withoutFollowedImports(
-      withProjectSourceRules(
-        collapseGeneratedFloods(findingsOf(withoutGeneratedSources(parsed, projectRoot))),
-        projectRoot,
-      ),
+      withProjectSourceRules(collapseGeneratedFloods(findingsOf(raw), projectRoot), projectRoot),
       options.policy?.conventions,
       readSource,
     ),
