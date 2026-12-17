@@ -28,7 +28,11 @@ import {
   reportedSources,
   type GeneratedPlan,
 } from './processors/spotbugs-generated.mts';
-import { EXCLUDE_FILE, spotbugsArgumentsFor } from './detectors/spotbugs-detectors.mts';
+import {
+  EXCLUDE_FILE,
+  spotbugsArgumentsFor,
+  spotbugsDroppedArguments,
+} from './detectors/spotbugs-detectors.mts';
 import { spotbugsArgumentsLeft, spotbugsLeft } from './detectors/spotbugs-plan.mts';
 import { ON_ENGINE } from './spotbugs-patterns.mts';
 import { javaReport } from '../../../../shared/engine/report/engine-report.mts';
@@ -48,6 +52,7 @@ export type SpotbugsEnginePlan = EngineInputs & {
 
 export const SPOTBUGS_ENGINE_SARIF = 'spotbugs-engine.sarif';
 export const SPOTBUGS_ENGINE_ARGUMENTS = 'spotbugs-engine-arguments.txt';
+export const SPOTBUGS_FALLBACK_ARGUMENTS = 'spotbugs-fallback-arguments.txt';
 const SOURCES_FILE = 'spotbugs-engine-sources.txt';
 const CLASSPATH_FILE = 'spotbugs-engine-classpath.txt';
 const CLASSES_FILE = 'spotbugs-engine-classes.txt';
@@ -196,7 +201,7 @@ function failed(plan: SpotbugsEnginePlan, error: unknown, log: EngineHooks['log'
     `nitpicker: the engine did not run its SpotBugs patterns, SpotBugs runs them: ${reason}\n`,
   );
   withoutSpotbugsEngineReport(plan.reportDir);
-  return [];
+  return spotbugsDroppedArguments(plan.reportDir);
 }
 
 function reported(
@@ -234,7 +239,7 @@ export function spotbugsOnEngine(
     });
     return reported(plan, { patterns, collect }, hooks.log)
       ? spotbugsArgumentsLeft(plan.reportDir, patterns, environment)
-      : [];
+      : spotbugsDroppedArguments(plan.reportDir);
   } catch (error) {
     return failed(plan, error, hooks.log);
   }
@@ -242,14 +247,14 @@ export function spotbugsOnEngine(
 
 /**
  * The engine's SpotBugs patterns running next to SpotBugs. `arguments` are the ones the sequential
- * run would give SpotBugs (omitted detectors and an exclude filter), so it can start at once;
- * `finish` waits for the engine and returns false when it failed, so SpotBugs has to run again
- * without them. When `alone` is true nothing is left for SpotBugs: the
- * caller starts it only if `finish` returns false, with no added arguments.
+ * run would give SpotBugs, so it can start at once; `finish` waits for the engine and returns false
+ * when it failed, so SpotBugs runs again with `fallback`, the deliberate drops alone. When `alone`
+ * is true, nothing is left for SpotBugs but that rerun; an engine that cannot start is alone.
  */
 export type SpotbugsEngineStart = {
   readonly arguments: readonly string[];
   readonly alone: boolean;
+  readonly fallback: readonly string[];
   finish(): boolean;
 };
 
@@ -273,10 +278,15 @@ export function startSpotbugsOnEngine(
     return {
       arguments: added,
       alone: !spotbugsLeft(patterns, environment),
+      fallback: spotbugsDroppedArguments(plan.reportDir),
       finish: () => reported(plan, { patterns, collect }, hooks.log),
     };
   } catch (error) {
-    failed(plan, error, hooks.log);
-    return undefined;
+    return {
+      arguments: [],
+      alone: true,
+      fallback: failed(plan, error, hooks.log),
+      finish: () => false,
+    };
   }
 }
