@@ -24,7 +24,6 @@ function collectedByRunner(context: CollectionContext): boolean {
   );
 }
 
-// Scan once per project and runner, only when a real file misses the runner patterns.
 const importedTests = perLayout((layout) => {
   const cache = new Map<string, ReadonlySet<string>>();
   return (context: CollectionContext): ReadonlySet<string> => {
@@ -59,11 +58,13 @@ function runtimeImports(entries: string[], files: ReadonlySet<string>): Readonly
   return reached;
 }
 
-export function isCollected(context: CollectionContext): boolean {
+export function isCollected(context: CollectionContext, followImports = true): boolean {
   return (
     collectedByRunner(context) ||
     (runnerOf(context) === 'vitest' && TYPE_TEST_NAME.test(context.filename)) ||
-    (existsSync(context.filename) && importedTests()(context).has(path.resolve(context.filename)))
+    (followImports &&
+      existsSync(context.filename) &&
+      importedTests()(context).has(path.resolve(context.filename)))
   );
 }
 
