@@ -11,6 +11,7 @@ import { sharedConfigFiles } from '../../configuration/layers/shared-files.mts';
 import { isInside as untypedIsInside } from '../discovery/repository-files.mts';
 import { containedPath as untypedContainedPath } from '../../../shared/paths/contained-path.mts';
 import { derivedSourceRoots } from './layout/derived-roots.mts';
+import { configuredJavaBuildTool } from '../../../languages/java/catalog/discovery/head-cone.mts';
 
 const presetToDeclare: (
   config: NitpickerConfig,
@@ -259,6 +260,7 @@ export function describeProject(entry: ProjectEntry, context: PlanContext): Plan
     repoPath: path.posix.normalize(path.posix.join(prefix, folder)),
     origin: entry.origin,
     overlay,
+    ...configuredJavaBuildTool(loaded.config),
     ...plannedSettings(entry, { prefix, absolute, repositoryRoot }, { overlay, loaded, derived }),
   };
 }

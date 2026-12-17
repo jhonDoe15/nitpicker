@@ -101,7 +101,7 @@ export function withSharedHead(
 
 /**
  * The cone of a shared head is the union of the sharers' folders, and only when every sharer is a
- * Gradle build that stays inside its own folder; otherwise the shared head is a full checkout. Only
+ * java-preset Gradle build that stays inside its own folder; otherwise the shared head is a full checkout. Only
  * `--all` snapshots use it, because only the snapshot runs again in a full checkout when a tool
  * misses a file.
  */
@@ -113,7 +113,9 @@ export function sharedCone(
   if (!options.all) {
     return undefined;
   }
-  const cones = sharers.map(({ repoPath }) => gradleHeadCone(repositoryRoot, repoPath));
+  const cones = sharers.map(({ repoPath, preset, javaBuildTool }) =>
+    gradleHeadCone(repositoryRoot, repoPath, { preset, buildTool: javaBuildTool }),
+  );
   for (const { note } of cones) {
     if (note !== undefined) {
       stderr.write(`nitpicker: ${note}\n`);

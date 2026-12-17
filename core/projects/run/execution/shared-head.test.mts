@@ -14,23 +14,27 @@ const REPOSITORY = {
   'web/package.json': '{}\n',
 };
 
-function sharer(root: string, repoPath: string): PlanProject {
+type Build = Pick<PlanProject, 'preset' | 'javaBuildTool'>;
+
+function sharer(root: string, repoPath: string, build: Build): PlanProject {
   return {
     path: repoPath,
     repoPath,
     absolute: path.join(root, repoPath),
     overlay: undefined,
-    preset: 'java',
     sharedFiles: [],
+    ...build,
   };
 }
 
-function coneOf(folders: readonly string[], all = true) {
+function coneOf(folders: readonly string[], all = true, builds: readonly Build[] = []) {
   const repository = createGitRepository(REPOSITORY);
   const output = captureOutput();
   const cone = sharedCone(
     repository.root,
-    folders.map((folder) => sharer(repository.root, folder)),
+    folders.map((folder, index) =>
+      sharer(repository.root, folder, builds[index] ?? { preset: 'java' }),
+    ),
     { options: { all }, stderr: output.stderr },
   );
   return { cone, stderr: output.stderrText };
@@ -46,6 +50,19 @@ describe('the cone of a shared head checkout', () => {
 
   it('is a full checkout when one sharer is not a Gradle build', () => {
     expect(coneOf(['services/orders', 'web'])).toEqual({ cone: undefined, stderr: '' });
+  });
+
+  it('is a full checkout when one sharer is not a java preset or is built with Maven', () => {
+    const both = ['services/orders', 'services/billing'];
+    const java = { preset: 'java' };
+
+    expect(coneOf(both, true, [java, { preset: 'kotlin' }]).cone).toBeUndefined();
+    expect(
+      coneOf(both, true, [java, { preset: 'java', javaBuildTool: 'maven' }]).cone,
+    ).toBeUndefined();
+    expect(coneOf(both, true, [java, { preset: 'java', javaBuildTool: 'gradle' }]).cone).toEqual(
+      both,
+    );
   });
 
   it('is a full checkout, with a note, when one sharer reads outside its folder', () => {

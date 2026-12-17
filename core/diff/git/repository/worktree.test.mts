@@ -34,20 +34,22 @@ const withNamedTemporaryWorktree: <Result>(
   operation: (root: string) => Result,
 ) => Result = withNamedWorktreeJs;
 const runGit: (repositoryRoot: string, args: readonly string[]) => string = runGitJs;
-type FsRemoval = { readonly rmSync: typeof rmSync };
+type FsRemoval = { readonly rmSync: typeof rmSync; readonly writeFileSync: typeof writeFileSync };
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<FsRemoval>();
-  return { ...actual, rmSync: vi.fn(actual.rmSync) };
+  return { ...actual, rmSync: vi.fn(actual.rmSync), writeFileSync: vi.fn(actual.writeFileSync) };
 });
 
 const { createGitRepository } = useGitFixtures();
-const { rmSync: actualRmSync } = await vi.importActual<FsRemoval>('node:fs');
+const { rmSync: actualRmSync, writeFileSync: actualWriteFileSync } =
+  await vi.importActual<FsRemoval>('node:fs');
 const leftovers: string[] = [];
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.mocked(rmSync).mockImplementation(actualRmSync);
+  vi.mocked(writeFileSync).mockImplementation(actualWriteFileSync);
   for (const leftover of leftovers.splice(0)) {
     actualRmSync(leftover, { recursive: true, force: true });
   }
@@ -231,6 +233,45 @@ describe('sparse head checkout', () => {
     ]);
     expect(runGit(worktree.worktreeRoot, ['status', '--porcelain'])).toBe('');
     worktree.remove();
+  });
+
+  it('checks out the sibling folders inside a cone folder that also lists one of its subfolders', () => {
+    const repository = createGitRepository({
+      ...SPLIT_REPOSITORY,
+      'services/orders/web/index.txt': 'page\n',
+    });
+
+    const worktree = addTemporaryWorktree(repository.root, {
+      commitSha: repository.baseSha,
+      directoryName: 'head',
+      cone: ['services/orders/api', 'services/orders'],
+    });
+
+    expect(
+      ['services/orders/web/index.txt', 'services/orders/api/src/Order.java'].map((file) =>
+        existsSync(path.join(worktree.worktreeRoot, file)),
+      ),
+    ).toEqual([true, true]);
+    worktree.remove();
+  });
+
+  it('unregisters the worktree and deletes its folder when the sparse checkout fails', () => {
+    const repository = createGitRepository(SPLIT_REPOSITORY);
+    vi.mocked(writeFileSync).mockImplementation((file, data, options) => {
+      if (String(file).endsWith('sparse-checkout')) {
+        throw new Error('EACCES: permission denied');
+      }
+      actualWriteFileSync(file, data, options);
+    });
+
+    expect(() =>
+      addTemporaryWorktree(repository.root, {
+        commitSha: repository.baseSha,
+        directoryName: 'head',
+        cone: ['services/orders'],
+      }),
+    ).toThrow('EACCES: permission denied');
+    expect(registeredWorktrees(repository.root)).toEqual([`worktree ${repository.root}`]);
   });
 
   it('checks out everything without a cone and tells a full checkout from a sparse one', () => {

@@ -7,6 +7,7 @@ import {
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
 import { headReport } from './all-snapshot/head-checkout.mts';
+import type { HeadBuild } from '../../languages/java/catalog/discovery/head-cone.mts';
 import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
@@ -65,6 +66,7 @@ type SnapshotCli = {
   readonly setupErrors: readonly object[];
   readonly additionalToolErrors?: readonly unknown[];
   readonly sharedHeadWorktree?: SharedWorktree | undefined;
+  readonly build: HeadBuild;
 };
 
 type SnapshotReport = QualitySnapshot;
@@ -128,7 +130,7 @@ export function runSnapshotCli(cli: SnapshotCli): number {
     );
   }
   const report = headReport(
-    { repositoryRoot, relativeProjectPath, snapshot, sharedHead },
+    { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build: cli.build },
     inSnapshot,
   );
   addToolErrors(report, cli.additionalToolErrors ?? []);

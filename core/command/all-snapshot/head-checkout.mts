@@ -3,7 +3,10 @@ import {
   isSparseWorktree,
   withNamedTemporaryWorktree,
 } from '../../diff/git/repository/worktree.mts';
-import { gradleHeadCone } from '../../../languages/java/catalog/discovery/head-cone.mts';
+import {
+  type HeadBuild,
+  gradleHeadCone,
+} from '../../../languages/java/catalog/discovery/head-cone.mts';
 import type { SharedWorktree } from '../../diff/comparison/snapshots/run-types.mts';
 import type { QualitySnapshot } from '../../snapshot/run-snapshot.mts';
 import { fieldOf, textOf } from '../../../shared/values/readers.mts';
@@ -17,6 +20,7 @@ type HeadCheckout = {
     readonly warn: (message: string) => void;
   };
   readonly sharedHead: SharedWorktree | undefined;
+  readonly build: HeadBuild;
 };
 type InSnapshot = (worktreeRoot: string, head: SharedWorktree | undefined) => QualitySnapshot;
 type CheckedOutReport = { readonly report: QualitySnapshot; readonly sparse: boolean };
@@ -41,7 +45,7 @@ function posixFolder(relativeProjectPath: string): string {
 }
 
 function firstRun(
-  { repositoryRoot, relativeProjectPath, snapshot, sharedHead }: HeadCheckout,
+  { repositoryRoot, relativeProjectPath, snapshot, sharedHead, build }: HeadCheckout,
   inSnapshot: InSnapshot,
 ): CheckedOutReport {
   if (sharedHead !== undefined) {
@@ -50,7 +54,7 @@ function firstRun(
       sparse: isSparseWorktree(sharedHead.root),
     };
   }
-  const { cone, note } = gradleHeadCone(repositoryRoot, posixFolder(relativeProjectPath));
+  const { cone, note } = gradleHeadCone(repositoryRoot, posixFolder(relativeProjectPath), build);
   if (note !== undefined) {
     snapshot.warn(note);
   }

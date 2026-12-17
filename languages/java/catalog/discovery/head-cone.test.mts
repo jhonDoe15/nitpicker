@@ -1,8 +1,8 @@
-import { writeFileSync } from 'node:fs';
+import { symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
-import { gradleHeadCone } from './head-cone.mts';
+import { commit, useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { type HeadBuild, gradleHeadCone } from './head-cone.mts';
 
 const { createGitRepository } = useGitFixtures();
 
@@ -18,13 +18,27 @@ const CONTAINED_BUILD = [
   'into("$rootDir/build/dist")',
 ].join('\n');
 
-function coneOf(files: Readonly<Record<string, string>>, folder = 'apps/ledger'): unknown {
+const JAVA: HeadBuild = { preset: 'java', buildTool: undefined };
+const LEDGER = 'apps/ledger';
+
+function coneOf(files: Readonly<Record<string, string>>, folder = LEDGER, build = JAVA): unknown {
   const repository = createGitRepository(files);
-  return gradleHeadCone(repository.root, folder);
+  return gradleHeadCone(repository.root, folder, build);
 }
 
-function noteFor(script: string): string {
-  return `the head checkout of apps/ledger is a full checkout because apps/ledger/${script} reads a path outside apps/ledger`;
+function linkedConeOf(link: string, target: string): unknown {
+  const repository = createGitRepository({
+    'apps/ledger/settings.gradle': "include 'api'\n",
+    'apps/ledger/api/src/Ledger.java': 'class Ledger {}\n',
+    'apps/shared/src/Money.java': 'class Money {}\n',
+  });
+  symlinkSync(target, path.join(repository.root, LEDGER, link));
+  commit(repository.root, 'link');
+  return gradleHeadCone(repository.root, LEDGER, JAVA);
+}
+
+function noteFor(script: string, reason = 'reads'): string {
+  return `the head checkout of apps/ledger is a full checkout because apps/ledger/${script} ${reason} a path outside apps/ledger`;
 }
 
 describe('gradleHeadCone', () => {
@@ -46,6 +60,30 @@ describe('gradleHeadCone', () => {
     expect(coneOf({ 'apps/ledger books/settings.gradle': '' }, 'apps/ledger books')).toEqual({});
   });
 
+  it('keeps the full checkout for a project with a settings file whose preset is not java', () => {
+    const web = {
+      'apps/ledger/settings.gradle': "rootProject.name = 'ledger'\n",
+      'apps/ledger/tsconfig.json': '{ "extends": "../configs/tsconfig.base.json" }\n',
+    };
+
+    expect(coneOf(web, LEDGER, { preset: 'typescript', buildTool: undefined })).toEqual({});
+    expect(coneOf(web, LEDGER, { preset: undefined, buildTool: undefined })).toEqual({});
+    expect(coneOf(web)).toEqual({ cone: LEDGER });
+  });
+
+  it('keeps the full checkout for a folder with a settings file that nitpicker builds with Maven', () => {
+    const settings = { 'apps/ledger/settings.gradle': "rootProject.name = 'ledger'\n" };
+    const mavenWrapped = {
+      ...settings,
+      'apps/ledger/pom.xml': '<project/>\n',
+      'apps/ledger/mvnw': '',
+    };
+
+    expect(coneOf(mavenWrapped)).toEqual({});
+    expect(coneOf(settings, LEDGER, { preset: 'java', buildTool: 'maven' })).toEqual({});
+    expect(coneOf({ ...mavenWrapped, 'apps/ledger/gradlew': '' })).toEqual({ cone: LEDGER });
+  });
+
   it.each([
     ['a parent folder in a path', "apply from: '../../gradle/common.gradle'"],
     ['a root project file outside the build', 'from(rootProject.file("../catalog.toml"))'],
@@ -53,6 +91,7 @@ describe('gradleHeadCone', () => {
     ['an included build the scan cannot resolve', 'includeBuild(sharedBuildFolder)'],
     ['a script the scan cannot resolve', 'apply from: commonScript'],
     ['the parent of the root folder', 'def common = rootDir.parentFile'],
+    ['the parent of the settings folder', 'apply from: "$settingsDir.parent/common.gradle"'],
   ])('keeps the full checkout with a note when the settings name %s', (_shape, line) => {
     expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({
       note: noteFor('settings.gradle.kts'),
@@ -66,6 +105,19 @@ describe('gradleHeadCone', () => {
       "apply from: '../versions.gradle'\n",
     );
 
-    expect(gradleHeadCone(repository.root, 'apps/ledger')).toEqual({ note: noteFor('api.gradle') });
+    expect(gradleHeadCone(repository.root, LEDGER, JAVA)).toEqual({ note: noteFor('api.gradle') });
+  });
+
+  it('keeps the full checkout, with a note, for a tracked link to a path outside the folder', () => {
+    expect(linkedConeOf('api/src/money', '../../../shared/src')).toEqual({
+      note: noteFor('api/src/money', 'links to'),
+    });
+    expect(linkedConeOf('money', '/opt/shared/src')).toEqual({
+      note: noteFor('money', 'links to'),
+    });
+  });
+
+  it('keeps the cone for a tracked link that stays inside the folder', () => {
+    expect(linkedConeOf('api/src/money', '../../../ledger/api/src')).toEqual({ cone: LEDGER });
   });
 });
