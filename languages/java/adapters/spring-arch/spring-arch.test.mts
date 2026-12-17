@@ -408,6 +408,52 @@ describe('readSpringArchFindings findings', () => {
     ]);
   });
 
+  it('reports a layer package once, on its first file, and keeps each package and root class apart', () => {
+    const findings = read([
+      violation('spring-layout', 'com.shop.model.Order', 'model'),
+      violation('spring-layout', 'com.shop.model.Customer', 'model'),
+      violation('spring-layout', 'com.shop.model.items.Item', 'model'),
+      violation('spring-layout', 'com.shop.model.Address', 'model'),
+      violation('spring-layout', 'com.shop.service.OrderService', 'service'),
+      violation('spring-layout', 'com.shop.Helper'),
+      violation('spring-layout', 'com.shop.Other'),
+    ]);
+
+    expect(findings.map(({ path: file, identity, symbol }) => [file, identity, symbol])).toEqual([
+      ['src/com.shop.model.Address.java', 'model', 'Address'],
+      ['src/com.shop.service.OrderService.java', 'service', 'OrderService'],
+      ['src/com.shop.Helper.java', 'Helper', 'Helper'],
+      ['src/com.shop.Other.java', 'Other', 'Other'],
+    ]);
+    expect(findings[0]?.allowedForm).toBe(
+      'Move the 4 classes under com.shop.model (Address, Customer, Order and 1 more) into the feature packages they belong to, com.shop.<feature>, each holding that feature\'s controller, service and repository together (pure utilities go to com.shop.shared); "model" is a layer package.',
+    );
+    expect(findings[1]?.allowedForm).toContain(
+      'Put OrderService in the feature package it belongs to',
+    );
+  });
+
+  it('counts a layer package without excepted or unresolved classes, and same-named classes apart', () => {
+    const excepted = (rule: string, file: string | undefined) =>
+      rule === 'archunit/spring-layout' && file === 'src/com.shop.model.Address.java';
+    const findings = read(
+      [
+        violation('spring-layout', 'com.shop.model.Address', 'model'),
+        violation('spring-layout', 'com.shop.model.a.Item', 'model'),
+        violation('spring-layout', 'com.shop.model.b.Item', 'model'),
+        violation('spring-layout', 'com.shop.model.AGone', 'model'),
+      ],
+      (className) => (className.endsWith('Gone') ? undefined : `src/${className}.java`),
+      excepted,
+    );
+
+    expect(
+      findings.map(({ path: file, allowedForm }) => [file, allowedForm.split(') ')[0]]),
+    ).toEqual([
+      ['src/com.shop.model.a.Item.java', 'Move the 2 classes under com.shop.model (Item, Item'],
+    ]);
+  });
+
   it('asks the resolver for the file name the class was compiled from, or none', () => {
     const asked: unknown[] = [];
     read(
