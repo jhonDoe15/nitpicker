@@ -10,6 +10,7 @@ import {
   type Translation,
   planOf,
 } from './plan/oxlint-shapes.mts';
+import { FOCUSED_TESTS, needsFocusPlugin } from './plan/focused-tests.mts';
 import { withEngineLint } from './run/engine-pass.mts';
 import { type NodeReplay, replayHook, withNodeReplay } from './run/replay/replay-pass.mts';
 import { withTypedCoverage } from './plan/typed-groups.mts';
@@ -161,6 +162,7 @@ async function lintUntilAccepted({
   ...run
 }: Omit<AttemptContext, 'native' | 'bridgedRules' | 'residualRuns'>): Promise<Accepted> {
   const bridgedRules = new Set([...PARITY_BRIDGED_RULES, ...OXLINT_REJECTED_DEFAULT_RULES]);
+  if (needsFocusPlugin(plan, run.projectRoot)) bridgedRules.add(FOCUSED_TESTS);
   const context: AttemptContext = {
     plan,
     environment,
