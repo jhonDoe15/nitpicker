@@ -7,16 +7,14 @@ export type HeadCone = { readonly cone?: string | undefined; readonly note?: str
 
 const SETTINGS_FILES = ['settings.gradle', 'settings.gradle.kts'];
 const BUILD_SCRIPTS = [':(glob)**/*.gradle', ':(glob)**/*.gradle.kts'];
-// Folder names that need no escaping in a cone pattern file; anything else keeps the full checkout.
-const PLAIN_FOLDER = /^[\w@+-][\w.@+-]*(?:\/[\w@+-][\w.@+-]*)*$/u;
+const FOLDER_WITHOUT_PATTERN_ESCAPES = /^[\w@+-][\w.@+-]*(?:\/[\w@+-][\w.@+-]*)*$/u;
 const LITERAL_ARGUMENT = String.raw`(?![\s"'(]|(?:rootProject\.)?file\s*\(\s*["'])`;
-// Shapes of a Gradle script that read outside its build folder, or a path the scan cannot resolve.
-const REACHES_OUT = [
+const READS_OUTSIDE_OR_UNRESOLVED = [
   /(?:^|[^\w.])\.\.(?:[/\\"']|$)/mu,
   /\bincludeFlat\b/u,
   /\b(?:parentFile|getParentFile|rootDir\.parent|projectDir\.parent)\b/u,
-  new RegExp(String.raw`\bincludeBuild\b\s*\(?\s*${LITERAL_ARGUMENT}`, 'u'),
-  new RegExp(String.raw`\bapply\b\s*\(?\s*from\s*[:=]\s*${LITERAL_ARGUMENT}`, 'u'),
+  new RegExp(String.raw`\bincludeBuild\b\s*(?:\(\s*)?${LITERAL_ARGUMENT}`, 'u'),
+  new RegExp(String.raw`\bapply\b\s*(?:\(\s*)?from\s*[:=]\s*${LITERAL_ARGUMENT}`, 'u'),
 ];
 
 function scriptsOf(buildRoot: string): string[] {
@@ -39,25 +37,26 @@ function textOfFile(file: string): string {
 }
 
 /**
- * Picks the sparse cone for the head checkout of the Gradle build in `folder`, a POSIX path from
- * the repository root. Only a build with its own settings file gets a cone, since Gradle stops
- * looking upward there; Maven builds, other presets and the repository root keep the full checkout.
- * A build script that names `..`, a parent folder, `includeFlat`, or an `includeBuild` or
- * `apply from` the scan cannot resolve keeps the full checkout too, with a note, because the build
- * would read a file the sparse checkout leaves out.
+ * Picks the head cone of the Gradle build in `folder` (POSIX, from the repository root). Only a build
+ * with its own settings file gets one, since Gradle stops looking upward there. A build script that
+ * names `..`, a parent folder, `includeFlat`, or an `includeBuild` or `apply from` the scan cannot
+ * resolve keeps the full checkout, with a note; so do Maven builds and the repository root, silently.
  */
 export function gradleHeadCone(repositoryRoot: string, folder: string): HeadCone {
-  const buildRoot = path.join(repositoryRoot, ...folder.split('/'));
+  const buildRoot = path.resolve(repositoryRoot, folder);
   if (
     folder === '.' ||
-    !PLAIN_FOLDER.test(folder) ||
-    !SETTINGS_FILES.some((name) => existsSync(path.join(buildRoot, name)))
+    !FOLDER_WITHOUT_PATTERN_ESCAPES.test(folder) ||
+    !buildRoot.startsWith(`${repositoryRoot}${path.sep}`)
   ) {
+    return {};
+  }
+  if (!SETTINGS_FILES.some((name) => existsSync(path.join(buildRoot, name)))) {
     return {};
   }
   const reaching = scriptsOf(buildRoot).find((script) => {
     const text = textOfFile(path.join(buildRoot, script));
-    return REACHES_OUT.some((shape) => shape.test(text));
+    return READS_OUTSIDE_OR_UNRESOLVED.some((shape) => shape.test(text));
   });
   return reaching === undefined
     ? { cone: folder }

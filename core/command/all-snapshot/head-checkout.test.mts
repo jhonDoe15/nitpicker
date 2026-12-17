@@ -1,23 +1,26 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runCli as nitpickerCli } from '../cli.mts';
-import { captureOutput } from '../diff/reporting/test-support/output-capture.mts';
-import { useCliFixtures } from './test-support/cli-harness.mts';
-import type { FixtureAnalyzer } from './test-support/fixture-types.mts';
-import { runTasksInProcess } from '../diff/execution/test-support/in-process-analyzers.mts';
-import { fieldOf, listOf, textOf } from '../../shared/values/readers.mts';
+import { runCli as nitpickerCli } from '../../cli.mts';
+import { captureOutput } from '../../diff/reporting/test-support/output-capture.mts';
+import { useCliFixtures } from '../test-support/cli-harness.mts';
+import type { FixtureAnalyzer } from '../test-support/fixture-types.mts';
+import { runTasksInProcess } from '../../diff/execution/test-support/in-process-analyzers.mts';
+import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
 
 const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli);
 
-// Stops like a Gradle build whose settings read a missing file, unless shared/ is checked out.
-const READS_SHARED_FOLDER = [
+const STOPS_WITHOUT_SHARED_FOLDER = [
   "const needed = require('node:path').join(process.argv[1], '..', 'shared', 'versions.txt');",
   "if (!require('node:fs').existsSync(needed)) {",
   "  process.stderr.write(`Could not read script '${needed}' as it does not exist.\\n`);",
   '  process.exit(2);',
   '}',
   'process.stdout.write(\'{"findings":[]}\\n\');',
+].join('\n');
+const FAILS_TO_COMPILE = [
+  "process.stderr.write('src/main/java/Ledger.java:3: error: package ledger.money does not exist\\n');",
+  'process.exit(2);',
 ].join('\n');
 const FINDS_NOTHING = 'process.stdout.write(\'{"findings":[]}\\n\');';
 const SHARED_FILES = {
@@ -41,7 +44,10 @@ function probe(script: string): FixtureAnalyzer {
   };
 }
 
-async function snapshotOf(files: Readonly<Record<string, string>>, script = READS_SHARED_FOLDER) {
+async function snapshotOf(
+  files: Readonly<Record<string, string>>,
+  script = STOPS_WITHOUT_SHARED_FOLDER,
+) {
   const repository = createRepository({ ...SHARED_FILES, ...files });
   const output = captureOutput();
   const sharedFolderSeen: boolean[] = [];
@@ -68,7 +74,7 @@ describe('the head checkout of an --all snapshot', () => {
     });
 
     expect(sharedFolderSeen).toEqual([false, true]);
-    expect(stderr).toContain(
+    expect(stderr).toBe(
       'nitpicker: a tool stopped on a missing path in the sparse head checkout of ledger; ran it again in a full checkout\n',
     );
     expect(exitCode).toBe(0);
@@ -85,13 +91,23 @@ describe('the head checkout of an --all snapshot', () => {
     expect(exitCode).toBe(0);
   });
 
+  it('keeps the sparse run when the only missing thing is a package the code does not have', async () => {
+    const { exitCode, sharedFolderSeen } = await snapshotOf(
+      { 'ledger/settings.gradle': "rootProject.name = 'ledger'\n" },
+      FAILS_TO_COMPILE,
+    );
+
+    expect(sharedFolderSeen).toEqual([false]);
+    expect(exitCode).toBe(2);
+  });
+
   it('checks the head out in full, with a note, when the settings read a file outside the build', async () => {
     const { exitCode, sharedFolderSeen, stderr } = await snapshotOf({
       'ledger/settings.gradle': "apply from: '../shared/versions.gradle'\n",
     });
 
     expect(sharedFolderSeen).toEqual([true]);
-    expect(stderr).toContain(
+    expect(stderr).toBe(
       'nitpicker: the head checkout of ledger is a full checkout because ledger/settings.gradle reads a path outside ledger\n',
     );
     expect(exitCode).toBe(0);

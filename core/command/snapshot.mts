@@ -6,8 +6,7 @@ import {
   renderRuleFilterSection as renderSnapshotRuleFilterSection,
 } from '../snapshot/reporters.mts';
 import { analyzerRunOptions, selectAnalyzers } from '../diff/execution/run-analyzers.mts';
-import { isSparseWorktree, withNamedTemporaryWorktree } from '../diff/git/repository/worktree.mts';
-import { gradleHeadCone } from '../../languages/java/catalog/discovery/head-cone.mts';
+import { headReport } from './all-snapshot/head-checkout.mts';
 import { removeSnapshotDependencies } from '../../languages/typescript/adapters/static-checks/dependencies.mts';
 import { prepareShared } from '../diff/comparison/snapshots/dependencies.mts';
 import type { SharedWorktree } from '../diff/comparison/snapshots/run-types.mts';
@@ -143,77 +142,6 @@ export function runSnapshotCli(cli: SnapshotCli): number {
   );
   writeAndFinish(report, { outputRoot, relativeProjectPath, repositoryRoot, resume });
   return writeSnapshotOutcome(cli, report, outputRoot);
-}
-
-type HeadCheckout = {
-  readonly repositoryRoot: string;
-  readonly relativeProjectPath: string;
-  readonly snapshot: {
-    readonly commitSha: string;
-    readonly directoryName: string;
-    readonly warn: (message: string) => void;
-  };
-  readonly sharedHead: SharedWorktree | undefined;
-};
-type InSnapshot = (worktreeRoot: string, head: SharedWorktree | undefined) => SnapshotReport;
-type CheckedOutReport = { readonly report: SnapshotReport; readonly sparse: boolean };
-
-const MISSING_FILE =
-  /\b(?:does not exist|doesn't exist|No such file or directory|(?:FileNotFound|NoSuchFile)Exception)\b/u;
-const NAMES_PATH = /[/\\]/u;
-const COMPILER_ERROR = /: error: /u;
-
-// A tool that stopped on a path it could not find; a compiler error about a missing package is
-// the code's own.
-function missesFile(report: SnapshotReport): boolean {
-  return report.toolErrors.some((error) =>
-    textOf(fieldOf(error, 'message'))
-      .split('\n')
-      .some(
-        (line) => MISSING_FILE.test(line) && NAMES_PATH.test(line) && !COMPILER_ERROR.test(line),
-      ),
-  );
-}
-
-function sparseRun(
-  { repositoryRoot, relativeProjectPath, snapshot, sharedHead }: HeadCheckout,
-  inSnapshot: InSnapshot,
-): CheckedOutReport {
-  if (sharedHead !== undefined) {
-    return {
-      report: inSnapshot(sharedHead.root, sharedHead),
-      sparse: isSparseWorktree(sharedHead.root),
-    };
-  }
-  const folder = relativeProjectPath.split(path.sep).join('/');
-  const { cone, note } = gradleHeadCone(repositoryRoot, folder);
-  if (note !== undefined) {
-    snapshot.warn(note);
-  }
-  const request = { ...snapshot, cone: cone === undefined ? undefined : [cone] };
-  return withNamedTemporaryWorktree(repositoryRoot, request, (root) => ({
-    report: inSnapshot(root, undefined),
-    sparse: cone !== undefined,
-  }));
-}
-
-/**
- * Runs the analyzers in the head checkout, sparse when the build allows it, and once more in a
- * full checkout when a tool stopped on a missing path, since the sparse checkout may have left out
- * a file the build reads.
- */
-function headReport(checkout: HeadCheckout, inSnapshot: InSnapshot): SnapshotReport {
-  const { report, sparse } = sparseRun(checkout, inSnapshot);
-  if (!(sparse && missesFile(report))) {
-    return report;
-  }
-  const folder = checkout.relativeProjectPath.split(path.sep).join('/');
-  checkout.snapshot.warn(
-    `a tool stopped on a missing path in the sparse head checkout of ${folder}; ran it again in a full checkout`,
-  );
-  return withNamedTemporaryWorktree(checkout.repositoryRoot, checkout.snapshot, (root) =>
-    inSnapshot(root, undefined),
-  );
 }
 
 function capturedRun(cli: SnapshotCli, selectedAnalyzers: readonly unknown[]) {
