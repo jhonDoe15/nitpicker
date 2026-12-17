@@ -79,6 +79,31 @@ def processFailure = { String name, int exit, String log ->
     "${name} exited with ${exit}${killed}${text.isEmpty() ? ', and its log is empty' : ': ' + text}".toString()
 }
 
+// The heap ceiling of the JDK_JAVA_OPTIONS nitpicker gives every tool JVM (its share per tool slot, from
+// languages/java/maven/parallel/slots/tool-slots.mts), as a size for a Gradle worker's maxHeapSize: Gradle
+// starts its own workers (Checkstyle's) with -Xmx512m, which overrides that share. As in the JVM, an -Xmx
+// wins over -XX:MaxRAMPercentage in any order, and the last of each counts; null when the options set neither.
+def toolHeapSize = { String options, long memory ->
+    def flags = options.trim().split(/\s+/)
+    def heap = flags.findAll { it.startsWith('-Xmx') }
+    if (!heap.isEmpty()) {
+        return heap.last().substring('-Xmx'.length())
+    }
+    def percentages = flags.findAll { it.startsWith('-XX:MaxRAMPercentage=') }
+    if (percentages.isEmpty()) {
+        return null
+    }
+    def percent = percentages.last().substring('-XX:MaxRAMPercentage='.length()) as double
+    "${(long) (memory * percent / 100 / (1024 * 1024))}m".toString()
+}
+// The memory the JVM sizes MaxRAMPercentage from: the machine's, or the container's limit, at most the
+// JVM's default MaxRAM of 128 GB.
+def machineMemory = {
+    Math.min(java.lang.management.ManagementFactory.platformMBeanServer.getAttribute(
+        new javax.management.ObjectName('java.lang:type=OperatingSystem'), 'TotalPhysicalMemorySize') as long,
+        128L * 1024 * 1024 * 1024)
+}
+
 def runProcess = { String name, List<String> command, File directory ->
     def process = new ProcessBuilder(command).directory(directory).redirectErrorStream(true).start()
     def log = process.inputStream.getText('UTF-8')
@@ -682,6 +707,9 @@ allprojects {
                     exclude { element -> isGeneratedRoot(project, element.file) }
                 }
                 maxWarnings = Integer.MAX_VALUE
+                // The tool-slot heap every other tool JVM gets; a heap the project sets itself stays.
+                maxHeapSize.convention(providers.environmentVariable('JDK_JAVA_OPTIONS')
+                    .map { toolHeapSize(it, machineMemory()) })
                 outputs.doNotCacheIf('its report names files by absolute path, and the guard rules are written while it runs') { true }
                 dependsOn writeCheckstyleConfig
                 checkstyleClasspath = configurations.nitpickerCheckstyle
@@ -1007,8 +1035,15 @@ allprojects {
                     jarsFailure = unresolved
                 }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
-                def java = launcher.executablePath.asFile.absolutePath
+                // The JVM options JavaExec adds to every JVM it starts, for the SpotBugs JVM started below
+                // without it.
+                def locale = Locale.default
+                def javaExecDefaults = ["-Dfile.encoding=${java.nio.charset.Charset.defaultCharset().name()}",
+                    "-Duser.country=${locale.country}", "-Duser.language=${locale.language}",
+                    "-Duser.variant=${locale.variant}"]*.toString()
+                def spotbugsJava = launcher.executablePath.asFile.absolutePath
                 def projectDirectory = projectDir
+                def taskLogger = task.logger
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
@@ -1025,7 +1060,7 @@ allprojects {
                             throw jarsFailure
                         }
                         exec.javaexec { spec ->
-                            spec.executable = java
+                            spec.executable = spotbugsJava
                             spec.classpath(classpath)
                             spec.mainClass.set('edu.umd.cs.findbugs.FindBugs2')
                             spec.systemProperties(spotbugsProperties)
@@ -1033,6 +1068,38 @@ allprojects {
                             spec.ignoreExitValue = true
                             spec.workingDir = projectDirectory
                         }
+                    }
+                    // The SpotBugs run beside the engine is started without exec, the way exec would start
+                    // it, so that it can be stopped: when the engine fails first, its report is replaced anyway.
+                    def first = null
+                    def startFirst = { List<String> arguments ->
+                        if (jarsFailure != null) {
+                            throw jarsFailure
+                        }
+                        def process = new ProcessBuilder([spotbugsJava] + javaExecDefaults +
+                            spotbugsProperties.collect { name, value -> "-D${name}=${value}".toString() } +
+                            ['-cp', classpath*.absolutePath.join(File.pathSeparator),
+                             'edu.umd.cs.findbugs.FindBugs2'] +
+                            arguments).directory(projectDirectory).start()
+                        process.outputStream.close()
+                        first = [process: process, output: [process.consumeProcessOutputStream(System.out),
+                            process.consumeProcessErrorStream(System.err)]]
+                    }
+                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return. It
+                    // stays known until then, so a wait that throws still leaves it to the catch below to stop.
+                    def firstDone = { boolean stop ->
+                        if (first == null) {
+                            return
+                        }
+                        if (stop && first.process.isAlive()) {
+                            first.process.destroy()
+                            if (!first.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                                first.process.destroyForcibly()
+                            }
+                        }
+                        first.process.waitFor()
+                        first.output*.join()
+                        first = null
                     }
                     def engineArguments = []
                     if (enginePlan != null) {
@@ -1074,16 +1141,34 @@ allprojects {
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
                         }
-                        spotbugs(spotbugsArguments(engineArguments))
-                        def beside = engine != null
+                        if (engine == null) {
+                            spotbugs(spotbugsArguments(engineArguments))
+                            return
+                        }
+                        // The engine writes its report before it ends, so an engine that ended without one failed.
+                        def engineFailed = { !engine.isAlive() && !engineSarif.exists() }
+                        // An engine that already failed leaves nothing for a first run: only the full run below.
+                        if (!engineFailed()) {
+                            startFirst(spotbugsArguments(engineArguments))
+                            java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
+                            def stop = engineFailed()
+                            if (stop && first.process.isAlive()) {
+                                taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
+                                    'so SpotBugs runs again with nothing left out')
+                            }
+                            firstDone(stop)
+                        }
                         engineFinished()
-                        if (beside && !engineSarif.exists()) {
+                        if (!engineSarif.exists()) {
                             // The engine failed while SpotBugs ran with its omitted detectors and exclude
                             // filter (failing removes that filter, so the first run may even have failed to
-                            // start): SpotBugs runs again with nothing left out and its report replaces the first.
+                            // start): SpotBugs runs again with nothing left out. A stopped first run may have
+                            // left part of a report, so none is kept for the full run to replace.
+                            sarif.delete()
                             spotbugs(spotbugsArguments([]))
                         }
                     } catch (Throwable stopped) {
+                        firstDone(true)
                         engineFinished()
                         throw stopped
                     }
