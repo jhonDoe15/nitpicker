@@ -1,5 +1,6 @@
 //! The @vitest/eslint-plugin 1.6.27 rules (MIT) the preset enables whose oxlint ports report differently, ported:
-//! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect. The same five rules
+//! expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title, valid-expect and no-focused-tests
+//! (`focused`, whose oxlint port takes no options and reports other calls). The same five parity rules
 //! of eslint-plugin-jest 29.17.0 (MIT) run on the same walk with the jest call parser (`Dialect::Jest`), and so do four
 //! jest rules whose oxlint ports word their messages differently (`jest_tests`). One walk with
 //! ESLint's enter and exit order serves all of them, and four more jest rules that oxlint words differently too:
@@ -14,6 +15,7 @@ mod calls;
 mod conditional;
 mod expect_expect;
 mod floating;
+mod focused;
 mod jest_calls;
 mod jest_tests;
 mod standalone;
@@ -34,12 +36,13 @@ use serde_json::Value as Json;
 use titles::IdenticalTitle;
 use valid_expect::ValidExpect;
 
-pub const RULES: [&str; 5] = [
+pub const RULES: [&str; 6] = [
     "vitest/expect-expect",
     "vitest/no-conditional-expect",
     "vitest/no-conditional-in-test",
     "vitest/no-identical-title",
     "vitest/valid-expect",
+    "vitest/no-focused-tests",
 ];
 
 /// The five parity rules in the order of `RULES`, then the jest-only rules of `jest_tests`.
@@ -182,6 +185,7 @@ struct Walk<'c, 's, 'a, 'v> {
     jest_calls: Option<JestCalls>,
     standalone: Option<Standalone>,
     floating: Option<FloatingPromise>,
+    focused: bool,
 }
 
 impl<'v> Walk<'_, '_, '_, 'v> {
@@ -214,6 +218,9 @@ impl<'v> Walk<'_, '_, '_, 'v> {
                 }
                 if let Some(rule) = &mut self.floating {
                     rule.call(node, &mut self.calls);
+                }
+                if self.focused {
+                    focused::call(node, &mut self.calls, self.found);
                 }
             }
             "BlockStatement" => {
@@ -326,10 +333,11 @@ fn run(context: &mut Context, runner: Runner) {
         jest_calls: JestCalls::new(&jest_only),
         standalone: jest_only.contains(&standalone::RULE).then(Standalone::default),
         floating: jest_only.contains(&floating::RULE).then(FloatingPromise::default),
+        focused: !jest && given(rules[5]).is_some(),
     };
     let commented = jest_only.contains(&jest_tests::COMMENTED);
     let parity_idle = walk.expect_expect.is_none() && walk.conditional.is_none() && !walk.in_test && walk.jest_in_test.is_none();
-    if parity_idle && walk.titles.is_none() && walk.valid.is_none() && jest_only.is_empty() {
+    if parity_idle && walk.titles.is_none() && walk.valid.is_none() && jest_only.is_empty() && !walk.focused {
         return;
     }
     walk.visit(view.program());
