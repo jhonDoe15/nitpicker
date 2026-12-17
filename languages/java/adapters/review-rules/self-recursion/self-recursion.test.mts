@@ -81,7 +81,9 @@ describe('SelfRecursion in Java', () => {
   });
 
   it('reports a package-qualified static call to its own class', () => {
-    const findings = java(`  static int parseFrom(int n) { return n == 0 ? 0 : shop.Walker.parseFrom(n - 1); }`);
+    const findings = java(
+      `  static int parseFrom(int n) { return n == 0 ? 0 : shop.Walker.parseFrom(n - 1); }`,
+    );
 
     expect(findings.map(({ location }) => location.line)).toEqual([3]);
   });
