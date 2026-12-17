@@ -87,13 +87,15 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
-  fields allowed) for main sources only. `ConstantName` checks constants of primitive, `String`,
-  boxed, `BigDecimal`, `BigInteger` and `Duration` type; a `static final` reference to an object
-  such as `mapper` keeps its camel-case name. `VisibilityModifier` allows protected fields of a
-  `@MappedSuperclass`, and fields without an access modifier in a class annotated with Lombok's
-  `@Value` or `@FieldDefaults(level = AccessLevel.PRIVATE)`, which Lombok makes private. These
-  scopes are `SuppressionXpathSingleFilter` modules inside the
-  generated config, not inline suppressions. The messages are rewritten to name the allowed form.
+  fields allowed) for main sources only; and `rules/checkstyle-test.xml` (letting `TypeName` accept
+  lowerCamel names on JUnit `@Nested` inner classes) for test sources only. `ConstantName` checks
+  constants of primitive, `String`, boxed, `BigDecimal`, `BigInteger` and `Duration` type; a
+  `static final` reference to an object such as `mapper` keeps its camel-case name.
+  `VisibilityModifier` allows protected fields of a `@MappedSuperclass`, and fields without an
+  access modifier in a class annotated with Lombok's `@Value` or
+  `@FieldDefaults(level = AccessLevel.PRIVATE)`, which Lombok makes private. These scopes are
+  `SuppressionXpathSingleFilter` modules inside the generated config, not inline suppressions. The
+  messages are rewritten to name the allowed form.
 - **javac lint.** The `nitpickerLint` task writes `guards-plan.json` (the main sources, the
   compile class path, the processor path, the compiler, its release, source, target, encoding and
   arguments, the classes directory and the generated-sources directory, and the same for the test

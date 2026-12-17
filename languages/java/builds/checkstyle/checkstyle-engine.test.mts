@@ -125,11 +125,16 @@ function engineWriting(findings: readonly object[], syntaxErrorFiles: readonly s
 describe('checkstyleShare', () => {
   it('gives the engine the whole configuration a Java run writes for main and test sources', () => {
     const main = [...ALL, 'checkstyle-main.xml'];
+    const test = [...ALL, 'checkstyle-test.xml'];
     expect(checkstyleShare(covered(ALL), GOOGLE_CHECKS, ALL)).toEqual({
       engine: covered(ALL),
       checkstyle: undefined,
     });
     expect(checkstyleShare(covered(main), GOOGLE_CHECKS, main)?.checkstyle).toBeUndefined();
+    expect(checkstyleShare(covered(test), GOOGLE_CHECKS, test)).toEqual({
+      engine: covered(test),
+      checkstyle: undefined,
+    });
   });
 
   for (const [label, indentation, left] of SPLITS) {
@@ -224,12 +229,30 @@ describe('checkstyleOnEngine', () => {
 
   it('keeps the main-only checks for main sources', () => {
     const { plan, environment, sources } = setup(['checkstyle-all.xml', 'checkstyle-main.xml']);
-    const { run } = engineWriting([
+    const { calls, run } = engineWriting([
       { file: sources[0], rule: MAGIC_NUMBER, line: 2, column: 9, message: 'magic' },
     ]);
     expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(calls[0]).not.toContain('--test-only');
     const xml = readFileSync(plan.engineReport, 'utf8');
     expect(ingestCheckstyle(xml, { root: path.dirname(plan.files) }).findings).toHaveLength(1);
+  });
+
+  it('passes --test-only to the engine for test sources', () => {
+    const { plan, environment } = setup(['checkstyle-all.xml', 'checkstyle-test.xml']);
+    const { calls, run } = engineWriting([]);
+    expect(checkstyleOnEngine(plan, environment, { run })).toEqual([]);
+    expect(calls).toEqual([
+      [
+        '--rules',
+        'Checkstyle',
+        '--files',
+        `${plan.engineReport}.files.txt`,
+        '--out',
+        `${plan.engineReport}.json`,
+        '--test-only',
+      ],
+    ]);
   });
 
   it('skips module descriptors like Checkstyle, sends files that are not UTF-8 or hold lone carriage returns to the engine', () => {

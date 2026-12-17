@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<modules>
+    <module name="SuppressionXpathSingleFilter">
+      <property name="checks" value="TypeNameCheck"/>
+      <property name="query" value="//OBJBLOCK/CLASS_DEF[./MODIFIERS/ANNOTATION[./IDENT[@text = 'Nested'] or ./DOT/IDENT[last()][@text = 'Nested']]]/IDENT[matches(@text, '^[a-z][a-zA-Z0-9]*$')]"/>
+    </module>
+</modules>
