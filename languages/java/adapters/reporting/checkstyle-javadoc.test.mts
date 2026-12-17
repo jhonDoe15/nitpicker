@@ -28,3 +28,39 @@ describe('Javadoc layout', () => {
     expect([finding(3), finding(7)].flatMap(review)).toEqual([finding(7)]);
   });
 });
+
+describe('Javadoc summaries', () => {
+  const forbidden = { ...finding(1, 'SummaryJavadoc'), message: 'Forbidden summary fragment.' };
+
+  it.each([
+    'orderId',
+    'jOOQ',
+    'order_id',
+    'app.name',
+    'app-name',
+    '{@code name}',
+    '{@link example}',
+    '{@summary orderId here.}',
+  ])('allows %s as the first word', (word) => {
+    const review = reviewJavadoc(() => `/**\n * ${word} of the order.\n */\nclass Example {}`);
+    expect(review(forbidden)).toEqual([]);
+  });
+
+  it.each(['returns the orderId.', 'gzip level.', 'lowercase.'])(
+    'names the lowercase start of %s',
+    (text) => {
+      const review = reviewJavadoc(() => `/** ${text} */ class Example {}`);
+      expect(review(forbidden)[0]?.message).toContain('starts with a lowercase letter');
+    },
+  );
+
+  it('keeps other forbidden fragments and missing periods', () => {
+    const review = reviewJavadoc(() => '/** This method returns a value. */\n/** orderId */');
+    const period = {
+      ...forbidden,
+      location: { line: 2 },
+      message: 'First sentence of Javadoc is missing an ending period.',
+    };
+    expect([forbidden, period].flatMap(review)).toEqual([forbidden, period]);
+  });
+});
