@@ -305,10 +305,12 @@ fn borrowed_factories_come_from_the_project() {
 
 /// An AssertJ assertion chain is judged as a whole: one genuine exact link (`hasSize(2)`, `containsExactly`,
 /// `isEqualTo` against a literal, constant, parameter or checked local) rescues weak links anywhere in the chain
-/// (#4257). Chains with only weak or descriptive links, or whose only equality link compares against a computed,
-/// unchecked value, still report.
+/// (#4257). A weak value guard (`assertNotNull`, `isNotNull`, `isNotEmpty`, `size() > 0`, `notNullValue()`, etc.)
+/// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
+/// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
+/// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
 #[test]
-fn weak_assertion_judges_whole_assertj_chains() {
+fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
     assert_eq!(
         locations_of("WeakAssertionInTest", "weak-assertions"),
         [
@@ -327,7 +329,20 @@ fn weak_assertion_judges_whole_assertj_chains() {
             "WeakChains.java:68",
             "WeakChains.java:69",
             "WeakChains.java:70",
+            "WeakGuards.java:151",
+            "WeakGuards.java:155",
+            "WeakGuards.java:159",
+            "WeakGuards.java:163",
+            "WeakGuards.java:164",
+            "WeakGuards.java:167",
+            "WeakGuards.java:172",
+            "WeakGuards.java:176",
+            "WeakGuards.java:182",
+            "WeakGuards.java:185",
+            "WeakGuards.java:191",
+            "WeakGuards.java:195",
+            "WeakGuards.java:199",
+            "WeakGuards.java:203",
         ]
     );
 }
-
