@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commit, useGitFixtures } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { commitOf } from '../../../../core/diff/git/repository/base-ref.mts';
+import { captureWorkingTree } from '../../../../core/diff/git/repository/git.mts';
 import { type HeadBuild, type HeadCommit, gradleHeadCone } from './head-cone.mts';
 
 const { createGitRepository } = useGitFixtures();
@@ -112,21 +113,37 @@ describe('gradleHeadCone', () => {
     ['a script the scan cannot resolve', 'apply from: commonScript'],
     ['the parent of the root folder', 'def common = rootDir.parentFile'],
     ['the parent of the settings folder', 'apply from: "$settingsDir.parent/common.gradle"'],
+    ['the parent of a root path', 'val common = rootDir.toPath().parent.resolve("common")'],
+    ['the parent of an absolute root', 'def common = new File(rootDir.absoluteFile.parent, "c")'],
+    ['a sibling of the root path', 'val common = rootDir.toPath().resolveSibling("common")'],
   ])('keeps the full checkout with a note when the settings name %s', (_shape, line) => {
     expect(coneOf({ 'apps/ledger/settings.gradle.kts': `${line}\n` })).toEqual({
       note: noteFor('settings.gradle.kts'),
     });
   });
 
-  it('scans the build scripts of subprojects, untracked ones included', () => {
+  it('scans the build scripts of subprojects as the captured head commit holds them', () => {
     const repository = createGitRepository({ 'apps/ledger/settings.gradle': "include 'api'\n" });
+    const head = headOf(repository);
     writeFileSync(
       path.join(repository.root, 'apps', 'ledger', 'api.gradle'),
       "apply from: '../versions.gradle'\n",
     );
 
-    expect(gradleHeadCone(headOf(repository), LEDGER, JAVA)).toEqual({
-      note: noteFor('api.gradle'),
+    expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({ cone: LEDGER });
+    const captured = { ...head, commitSha: captureWorkingTree(repository.root, head.commitSha) };
+    expect(gradleHeadCone(captured, LEDGER, JAVA)).toEqual({ note: noteFor('api.gradle') });
+  });
+
+  it('keeps the full checkout for an untracked link the captured head commit holds', () => {
+    const repository = createGitRepository({ 'apps/ledger/settings.gradle': "include 'api'\n" });
+    const head = headOf(repository);
+    symlinkSync('../shared/src', path.join(repository.root, LEDGER, 'linked'));
+
+    expect(gradleHeadCone(head, LEDGER, JAVA)).toEqual({ cone: LEDGER });
+    const captured = { ...head, commitSha: captureWorkingTree(repository.root, head.commitSha) };
+    expect(gradleHeadCone(captured, LEDGER, JAVA)).toEqual({
+      note: noteFor('linked', 'links to'),
     });
   });
 
