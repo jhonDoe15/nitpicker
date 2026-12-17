@@ -15,6 +15,7 @@ import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.
 import { reportsUnder } from '../../../builds/host/session/test-support/report-parity.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
 // Error Prone, the javac lint and SpotBugs hand their work to Gradle workers, so the tool tasks of one
 // project run at once. One Gradle worker runs them one after another, as before: the reports and
@@ -207,12 +208,11 @@ function spotbugsRules(file: string): string[] {
   if (text === undefined) {
     return ['no report'];
   }
-  const report = JSON.parse(text) as {
-    runs?: { tool?: { driver?: { name?: string } }; results?: { ruleId?: string }[] }[];
-  };
-  const run = report.runs?.[0];
-  return run?.tool?.driver?.name === 'SpotBugs'
-    ? (run.results ?? []).map(({ ruleId }) => ruleId ?? '').sort()
+  const run = listOf(fieldOf(parseJson(text), 'runs'))[0];
+  return fieldOf(fieldOf(fieldOf(run, 'tool'), 'driver'), 'name') === 'SpotBugs'
+    ? listOf(fieldOf(run, 'results'))
+        .map((result) => textOf(fieldOf(result, 'ruleId')))
+        .sort()
     : ['not a SpotBugs report'];
 }
 
@@ -327,7 +327,7 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
   );
 
   it(
-    'stop the first SpotBugs run once the engine has failed and keep only the full run\'s report',
+    "stop the first SpotBugs run once the engine has failed and keep only the full run's report",
     () => {
       const root = projectWith(CONCURRENT);
       const report = path.join(root, 'build/nitpicker/spotbugs.sarif');
@@ -342,7 +342,9 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       const output = failed.stdout + failed.stderr;
 
       expect([alone.status, failed.status], output).toEqual([0, 0]);
-      expect(output.match(/nitpicker stopped the first SpotBugs run: the engine failed/gu)).toHaveLength(1);
+      expect(
+        output.match(/nitpicker stopped the first SpotBugs run: the engine failed/gu),
+      ).toHaveLength(1);
       expect(spotbugsRules(report)).toEqual(aloneRules);
     },
     PROBE_TIMEOUT_MS,
