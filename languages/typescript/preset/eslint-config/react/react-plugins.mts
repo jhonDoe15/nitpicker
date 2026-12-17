@@ -25,6 +25,7 @@ import { outsideKeyAttributes } from './rules/purity-outside-keys.mts';
 import { outsideRecords } from './rules/filters/records/list-records.mts';
 import { stringsByPlatform } from './rules/filters/string-operands.mts';
 import { withHookExemptions } from './rules/filters/hooks/hook-exemptions.mts';
+import { keepingDecoration } from '../../eslint-plugin/replay/decorations/replay-decoration.mts';
 
 type Node = MemberExpression['object'];
 type Program = Parameters<NonNullable<Rule.RuleListener['Program']>>[0];
@@ -63,10 +64,7 @@ const accessibilityRulePrefix = 'jsx-a11y-x';
 
 function typeChecked(rule: Rule.RuleModule): Rule.RuleModule {
   const docs = { ...rule.meta?.docs, requiresTypeChecking: true };
-  return {
-    ...rule,
-    meta: { ...rule.meta, docs },
-  };
+  return keepingDecoration({ ...rule, meta: { ...rule.meta, docs } }, () => rule);
 }
 
 function hintedRules(prefix: string, rules: unknown, hints: Hints): RuleTable {
@@ -262,11 +260,9 @@ function testingLibraryRule(name: string, hint: string): Rule.RuleModule {
   const replayed = replayedByEngine(ruleId, upstream);
   const rule = withoutFixes(withHint(replayed, hint));
   const inTestFiles = testFilesOnly(rule);
-  return {
-    ...rule,
-    create: (context) =>
-      engineCovers(ruleId, context) ? rule.create(context) : inTestFiles(context),
-  };
+  const create: Rule.RuleModule['create'] = (context) =>
+    engineCovers(ruleId, context) ? rule.create(context) : inTestFiles(context);
+  return keepingDecoration({ ...rule, create }, () => rule);
 }
 
 const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
@@ -279,12 +275,16 @@ const testingLibraryRules = perPolicy((): Record<string, Rule.RuleModule> =>
 );
 
 function currentTestingLibraryRule(name: string): Rule.RuleModule {
-  return {
-    get meta() {
-      return { ...ruleNamed(testingLibraryRules(), name).meta };
+  const current = (): Rule.RuleModule => ruleNamed(testingLibraryRules(), name);
+  return keepingDecoration(
+    {
+      get meta() {
+        return { ...current().meta };
+      },
+      create: (context) => current().create(context),
     },
-    create: (context) => ruleNamed(testingLibraryRules(), name).create(context),
-  };
+    current,
+  );
 }
 
 const TESTING_LIBRARY_RULE_NAMES = Object.keys(

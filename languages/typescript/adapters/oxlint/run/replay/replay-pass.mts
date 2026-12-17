@@ -5,6 +5,7 @@ import type { NodeReplay } from './node-replay.mts';
 
 export { type NodeReplay, withNodeReplay } from './node-replay.mts';
 import { replayedMessages } from './replayed-messages.mts';
+import { decoratedRows } from './decorations/decorated-rows.mts';
 
 export type ReplayHook = (results: readonly LintResult[], files: readonly string[]) => LintResult[];
 
@@ -24,7 +25,7 @@ export function replayHook({
   replay,
 }: {
   readonly stage: string;
-  readonly translation: Pick<Translation, 'replayed' | 'ruleNames'>;
+  readonly translation: Pick<Translation, 'replayed' | 'ruleNames' | 'replayDecorations'>;
   readonly naming: Pick<Naming, 'messageIdOf'>;
   readonly replay: NodeReplay | undefined;
 }): ReplayHook | undefined {
@@ -44,9 +45,12 @@ export function replayHook({
       if (!full.startsWith(root + path.sep)) {
         return [];
       }
-      const rows = (replay.rows.get(file) ?? []).filter(
-        ({ rule, conditions }) => rules.has(rule) && replay.conditionsHold(rule, conditions, full),
-      );
+      const rows = decoratedRows(replay, {
+        rows: replay.rows.get(file) ?? [],
+        rules,
+        decorations: translation.replayDecorations?.get(file),
+        filename: full,
+      });
       const reported = (byFile.get(file) ?? []).flatMap(({ messages }) => messages);
       if (rows.length === 0) {
         return [];

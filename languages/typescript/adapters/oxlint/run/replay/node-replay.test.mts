@@ -107,7 +107,7 @@ describe('rules Node replays', () => {
     }
   });
 
-  it('take the engine rows of regexp, test-runner, formatjs and ESLint core rules, but not of rules a host wrapper changes', () => {
+  it('take the rows of unwrapped rules, and of wrapped rules only where the group records how they are worded', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'nitpicker-node-replay-'));
     try {
       const found = { file: 'a.ts', line: 1, column: 1 };
@@ -137,12 +137,23 @@ describe('rules Node replays', () => {
         NODE_TEST,
         MOCHA,
         FORMATJS,
+        OTHER,
         PLAIN,
       ]);
       expect(groups.map(({ files, replayRules }) => [files, replayRules])).toEqual([
         [['a.ts'], [REGEXP, CORE, VITEST, JEST, NODE_TEST, MOCHA, FORMATJS, PLAIN]],
         [['b.ts', 'c.ts'], undefined],
       ]);
+      const decorated = planOf(Object.fromEntries(rules.map((rule) => [rule, 'error'])));
+      const withDecoration = {
+        ...decorated,
+        groups: decorated.groups.map((group) => ({
+          ...group,
+          replayDecorations: { [OTHER]: { suffixes: [' Hint.'] } },
+        })),
+      };
+
+      expect(withNodeReplay(withDecoration, replay).groups[0]?.replayRules).toContain(OTHER);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -240,6 +251,45 @@ describe('the replay hook', () => {
     expect(replayHook({ stage: '.', translation: none, naming, replay: replayOf() })).toBe(
       undefined,
     );
+  });
+
+  it('words and keeps rows as the wrapped module would report them', () => {
+    const stage = mkdtempSync(path.join(tmpdir(), 'nitpicker-replay-hook-'));
+    try {
+      writeFileSync(path.join(stage, 'a.ts'), 'foo();\nbar();\nbaz();\n');
+      const react = [['react-major-at-least', '19']] as const;
+      const rows = [
+        { ...row, rule: OTHER, message: 'Found it' },
+        { ...row, rule: OTHER, line: 2, message: 'Only on 19', conditions: react },
+        { ...row, rule: REGEXP, line: 3, message: 'kept', conditions: react },
+      ];
+      const translation = {
+        replayed: new Map([['a.ts', [OTHER, REGEXP]]]),
+        ruleNames: new Map<string, string>(),
+        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [' Fix it.', ' Later.'] } }]]),
+      };
+      const before19 = {
+        ...translation,
+        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [], react19: false } }]]),
+      };
+      const from19 = {
+        ...translation,
+        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [], react19: true } }]]),
+      };
+      const conditionsHold = (_rule: string, conditions: unknown): boolean =>
+        conditions === undefined;
+      const replay = replayOf({ rows: new Map([['a.ts', rows]]), conditionsHold });
+      const messages = (given: typeof translation) =>
+        replayHook({ stage, translation: given, naming, replay })?.([], ['a.ts'])[0]?.messages.map(
+          ({ message }) => message,
+        );
+
+      expect(messages(translation)).toEqual(['Found it. Fix it. Later.']);
+      expect(messages(before19)).toEqual(['Found it']);
+      expect(messages(from19)).toEqual(['Found it', 'Only on 19']);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
   });
 
   it('adds rows for staged files only and leaves the other results alone', () => {

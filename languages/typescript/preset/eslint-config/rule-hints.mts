@@ -1,4 +1,9 @@
 import type { Rule } from 'eslint';
+import {
+  hintedDecoration,
+  keepingDecoration,
+  withReplayDecoration,
+} from '../eslint-plugin/replay/decorations/replay-decoration.mts';
 
 export type ReportFilter = (
   context: Rule.RuleContext,
@@ -41,10 +46,13 @@ export function withReportFilter(rule: Rule.RuleModule, filterFor: ReportFilter)
 
 export function withHint(rule: Rule.RuleModule, hint: string): Rule.RuleModule {
   const hinted = withReportFilter(rule, () => (descriptor) => hintedDescriptor(descriptor, hint));
-  return {
-    ...hinted,
-    meta: { ...rule.meta, messages: hintedMessages(rule.meta?.messages ?? {}, hint) },
-  };
+  return withReplayDecoration(
+    {
+      ...hinted,
+      meta: { ...rule.meta, messages: hintedMessages(rule.meta?.messages ?? {}, hint) },
+    },
+    hintedDecoration(rule, hint),
+  );
 }
 
 const closingPunctuation = /[.!?:;]$/u;
@@ -86,5 +94,8 @@ export function withoutFixes(rule: Rule.RuleModule): Rule.RuleModule {
     rule,
     () => (descriptor) => omit(descriptor, ['fix', 'suggest']),
   );
-  return { ...unfixed, meta: omit(rule.meta ?? {}, ['fixable', 'hasSuggestions']) };
+  return keepingDecoration(
+    { ...unfixed, meta: omit(rule.meta ?? {}, ['fixable', 'hasSuggestions']) },
+    () => rule,
+  );
 }
