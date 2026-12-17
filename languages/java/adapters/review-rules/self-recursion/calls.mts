@@ -1,4 +1,5 @@
-import { frameAt, splitTopLevel } from '../max-value-sums/source/source-file.mts';
+import { frameAt } from '../max-value-sums/source/source-file.mts';
+import { callTarget } from './overloads.mts';
 import type { Frame, SourceFile, Span } from '../max-value-sums/sum-types.mts';
 
 export type Call = {
@@ -40,18 +41,8 @@ const DEFERRING = new Set([
   'setTimeout',
 ]);
 
-function arityOf(source: SourceFile, open: number): number {
-  const close = source.partner[open] ?? open;
-  return splitTopLevel(source, { from: open + 1, to: close }).length;
-}
-
 function framesByName(source: SourceFile): Map<string, Frame[]> {
   return Map.groupBy(source.frames, ({ name }) => name);
-}
-
-function unambiguous(frames: readonly Frame[], arity: number): Frame | undefined {
-  const matching = frames.filter(({ params }) => params.length === arity);
-  return matching.length === 1 ? matching[0] : undefined;
 }
 
 function isDeferred(source: SourceFile, index: number): boolean {
@@ -137,16 +128,35 @@ function elementSources(source: SourceFile, index: number, receiver: string): st
   return loop >= 0 ? [...found, tokens[loop + 2]?.text ?? ''] : found;
 }
 
-function sameClassReceiver(source: SourceFile, index: number): boolean {
+function qualifiedOwner(source: SourceFile, index: number, classes: readonly OwnClass[]): boolean {
+  let at = index - 2;
+  for (const owner of classes) {
+    if (source.tokens[at]?.text !== owner.name) {
+      return false;
+    }
+    if (source.tokens[at - 1]?.text !== '.') {
+      return true;
+    }
+    at -= 2;
+  }
+  return false;
+}
+
+function sameClassReceiver(source: SourceFile, index: number, caller: Frame): boolean {
   const receiver = source.tokens[index - 2];
   if (receiver?.kind !== 'identifier') {
     return false;
   }
-  const classes = enclosingClasses(source, index);
-  if (classes.some(({ name }) => name === receiver.text)) {
-    return true;
+  const classes = enclosingClasses(source, caller.open);
+  const qualified = source.tokens[index - QUALIFIER_END]?.text === '.';
+  if (source.kotlin && (qualified || classes.some(({ name }) => name === receiver.text))) {
+    return !qualified;
   }
-  return classes.some(
+  if (qualified || classes[0]?.name === receiver.text) {
+    return qualifiedOwner(source, index, classes);
+  }
+  const owners = source.kotlin ? classes : classes.slice(0, 1);
+  return owners.some(
     ({ name, scope }) =>
       declaredAs(source, receiver.text, name, scope) ||
       elementSources(source, index, receiver.text).some((collection) =>
@@ -155,7 +165,7 @@ function sameClassReceiver(source: SourceFile, index: number): boolean {
   );
 }
 
-function ownCall(source: SourceFile, index: number): boolean {
+function ownCall(source: SourceFile, index: number, caller: Frame): boolean {
   const { tokens } = source;
   const before = tokens[index - 1]?.text;
   const receiver = tokens[index - 2]?.text;
@@ -165,7 +175,7 @@ function ownCall(source: SourceFile, index: number): boolean {
   if (receiver === 'this') {
     return tokens[index - QUALIFIER_END]?.text !== '.';
   }
-  return tokens[index - QUALIFIER_END]?.text !== '.' && sameClassReceiver(source, index);
+  return sameClassReceiver(source, index, caller);
 }
 
 function isPlain(source: SourceFile, index: number, caller: Frame): boolean {
@@ -186,14 +196,21 @@ export function callsOf(source: SourceFile): Call[] {
       source.tokens[open]?.text !== '(' ||
       opens.has(open) ||
       NOT_CALLEES.has(previous) ||
-      !ownCall(source, index) ||
       isDeferred(source, index)
     ) {
       return [];
     }
-    const target = unambiguous(frames, arityOf(source, open));
     const caller = frameAt(source, index);
-    return target === undefined || caller === undefined
+    if (caller === undefined || !ownCall(source, index, caller)) {
+      return [];
+    }
+    const local = source.kotlin
+      ? frames
+      : frames.filter(
+          ({ open: declaration }) => source.opener[declaration] === source.opener[caller.open],
+        );
+    const target = callTarget(source, caller, local, open);
+    return target === undefined
       ? []
       : [
           {
