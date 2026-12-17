@@ -1,5 +1,5 @@
-import { isQueryBuilderCallback } from './query-builder.mts';
-import { isAmbientNamespace } from './ambient.mts';
+import { isQueryBuilderCallback } from './query-builders/query-builder.mts';
+import { isAmbientNamespace } from './ambient/ambient.mts';
 import type TypeScript from 'typescript';
 import { isFieldRecord } from '../typed/engine.mts';
 import { readLayout } from '../../../preset/head-policy.mts';

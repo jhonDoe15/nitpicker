@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { keptNeedles } from './test-support/reports.mts';
+import { keptNeedles } from '../test-support/reports.mts';
 
 const RULE = '@typescript-eslint/no-misused-promises';
 
