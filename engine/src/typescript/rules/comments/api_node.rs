@@ -6,6 +6,7 @@ use oxc_ast::Comment;
 use std::collections::HashMap;
 
 const EXPORTS: [&str; 2] = ["ExportNamedDeclaration", "ExportDefaultDeclaration"];
+const TYPE_DECLARATIONS: [&str; 4] = ["ClassDeclaration", "TSInterfaceDeclaration", "TSTypeAliasDeclaration", "TSEnumDeclaration"];
 const MEMBERS: [&str; 2] = ["TSPropertySignature", "TSMethodSignature"];
 
 /// Where the first token after `end` starts, skipping white space and the other comments.
@@ -73,4 +74,8 @@ pub fn declared_name(node: Node) -> Option<String> {
         [declarator] => declarator.node("id").filter(|id| id.is("Identifier")).and_then(|id| id.name()).map(|name| name.into_owned()),
         _ => None,
     }
+}
+
+pub fn is_type_declaration(node: Node) -> bool {
+    EXPORTS.contains(&node.kind()) && node.node("declaration").is_some_and(|declaration| TYPE_DECLARATIONS.contains(&declaration.kind()))
 }
