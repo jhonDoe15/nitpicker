@@ -1,13 +1,14 @@
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import path from 'node:path';
 import { moduleMocks } from '../../runner-apis/module-mocks.mts';
-import { createRunnerApis, runnerApiVisitors } from '../../runner-apis/runner-apis.mts';
+import { createRunnerApis, propertyName, runnerApiVisitors } from '../../runner-apis/runner-apis.mts';
 import { readLayout } from '../../typed/policy-views.mts';
 
 const EXPLICIT_INFRASTRUCTURE_SEAM = /(?:^|[/.-])(?:fixtures?|infrastructure|seams?)(?:[/.-]|$)/;
 const SCRIPT_EXTENSION = /\.[cm]?[jt]sx?$/u;
 const TEST_SUFFIX = /\.(?:test|spec|e2e-spec|e2e|unit|integration)$/u;
 const NAME_SEPARATORS = /[-_.]/gu;
+const MODULE_LOADERS = new Set(['require', 'importActual', 'requireActual']);
 
 function comparable(name: string): string {
   return name.replace(NAME_SEPARATORS, '').toLowerCase();
@@ -44,6 +45,24 @@ export function isProductionModule(filename: string, source: string): boolean {
   return projectRelative !== undefined && !readLayout().isTestFile(projectRelative);
 }
 
+function loadedModule(node: TSESTree.CallExpression): string | undefined | null {
+  const callee = node.callee;
+  const name =
+    callee.type === AST_NODE_TYPES.Identifier
+      ? callee.name
+      : callee.type === AST_NODE_TYPES.MemberExpression
+        ? propertyName(callee)
+        : undefined;
+  if (name === undefined || !MODULE_LOADERS.has(name)) {
+    return undefined;
+  }
+  return literalSource(node.arguments[0]);
+}
+
+function literalSource(node: TSESTree.Node | undefined): string | null {
+  return node?.type === AST_NODE_TYPES.Literal && typeof node.value === 'string' ? node.value : null;
+}
+
 export const rule: TSESLint.RuleModule<'mockedSubject'> = {
   meta: {
     type: 'problem',
@@ -59,6 +78,7 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
     const filename = context.filename.replaceAll('\\', '/');
     const subject = testSubjectName(filename);
     const productionImports = new Set<string>();
+    const loaded: (string | null)[] = [];
     const mocks: { readonly node: TSESTree.CallExpression; readonly source: string }[] = [];
     const apis = createRunnerApis();
     const apiVisitors = runnerApiVisitors(apis);
@@ -77,7 +97,14 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
           productionImports.add(source);
         }
       },
+      ImportExpression(node) {
+        loaded.push(literalSource(node.source));
+      },
       CallExpression(node) {
+        const module = loadedModule(node);
+        if (module !== undefined) {
+          loaded.push(module);
+        }
         for (const { name } of moduleMocks(apis, node)) {
           if (name !== undefined) {
             mocks.push({ node, source: name });
@@ -86,9 +113,11 @@ export const rule: TSESLint.RuleModule<'mockedSubject'> = {
       },
       'Program:exit'() {
         for (const mock of mocks) {
+          const namedSubject = moduleName(mock.source) === subject;
+          const loadsSubjectAnotherWay = loaded.some((module) => module !== mock.source);
           if (
             productionImports.has(mock.source) &&
-            (moduleName(mock.source) === subject || productionImports.size === 1)
+            (namedSubject || (productionImports.size === 1 && !loadsSubjectAnotherWay))
           ) {
             context.report({
               node: mock.node,
