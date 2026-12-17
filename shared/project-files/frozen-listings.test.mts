@@ -93,13 +93,18 @@ describe('a frozen listing', () => {
     expect(sources.relist).not.toHaveBeenCalled();
   });
 
-  it('answers no listing again without listing the tree when the first lookup found none', () => {
+  it('lists the tree again after a first lookup that found none, then keeps what it found', () => {
     const top = agedTop();
     const sources = sourcesOf(undefined);
+    sources.load.mockReturnValueOnce(undefined).mockReturnValue(LISTING);
 
-    const trees = withFrozenListings(() => [cachedTree(top, sources), cachedTree(top, sources)]);
+    const trees = withFrozenListings(() => [
+      cachedTree(top, sources),
+      cachedTree(top, sources),
+      cachedTree(top, sources),
+    ]);
 
-    expect(trees).toEqual([undefined, undefined]);
-    expect(sources.load).toHaveBeenCalledTimes(1);
+    expect(trees.map((tree) => tree?.files)).toEqual([undefined, LISTING.files, LISTING.files]);
+    expect(sources.load).toHaveBeenCalledTimes(2);
   });
 });

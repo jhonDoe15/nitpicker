@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { effectsOnEngine, effectsRequest } from './effects-engine.mts';
+import { effectsOnEngine, effectsRequest, startEffectsOnEngine } from './effects-engine.mts';
 
 const projectWith = useTempProjects('nitpicker-effects-engine-');
 
@@ -51,6 +51,18 @@ function unavailableTexts(modules: readonly { readonly output: string }[]): unkn
 
 function failedFlags(modules: readonly { readonly output: string }[]): unknown[] {
   return modules.map(({ output }) => fieldOf(parseJson(readFileSync(output, 'utf8')), 'failed'));
+}
+
+/** A stand-in engine binary that writes an empty report for each module of its request. */
+function writeEngineScript(binary: string): void {
+  const script = [
+    `#!${process.execPath}`,
+    "const { readFileSync, writeFileSync } = require('node:fs');",
+    'const request = JSON.parse(readFileSync(process.argv[3], "utf8"));',
+    'for (const { output } of request.modules) writeFileSync(output, "{}\\n");',
+  ].join('\n');
+  writeFileSync(binary, script);
+  chmodSync(binary, 0o755);
 }
 
 describe('effectsRequest', () => {
@@ -139,14 +151,7 @@ describe('effectsOnEngine', () => {
 
   it('starts the engine binary itself when no runner is given', () => {
     const { modules, context } = setup();
-    const script = [
-      `#!${process.execPath}`,
-      "const { readFileSync, writeFileSync } = require('node:fs');",
-      'const request = JSON.parse(readFileSync(process.argv[3], "utf8"));',
-      'for (const { output } of request.modules) writeFileSync(output, "{}\\n");',
-    ].join('\n');
-    writeFileSync(context.environment.NITPICKER_ENGINE, script);
-    chmodSync(context.environment.NITPICKER_ENGINE, 0o755);
+    writeEngineScript(context.environment.NITPICKER_ENGINE);
 
     effectsOnEngine(modules, context);
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
@@ -204,6 +209,81 @@ describe('effectsOnEngine', () => {
     effectsOnEngine(modules, context, { run: partial });
     expect(unavailableTexts(modules).every((text) => String(text).includes('engine failed'))).toBe(
       true,
+    );
+  });
+});
+
+describe('startEffectsOnEngine', () => {
+  function detached(calls: Call[]) {
+    const handles: number[] = [];
+    const launch = (
+      argumentList: readonly string[],
+      options: { readonly environment: unknown },
+    ) => {
+      calls.push({ argumentList, environment: options.environment });
+      return () => {
+        handles.push(handles.length);
+        return writing([])(argumentList, options);
+      };
+    };
+    return { launch, handles };
+  }
+
+  it('starts the engine at once and leaves the reports to the join, which waits only once', () => {
+    const { modules, context } = setup();
+    const calls: Call[] = [];
+    const { launch, handles } = detached(calls);
+
+    const join = startEffectsOnEngine(modules, context, { launch });
+    const beforeJoin = {
+      started: calls.length,
+      written: modules.map(({ output }) => existsSync(output)),
+    };
+    join();
+    join();
+
+    expect(beforeJoin).toEqual({ started: 1, written: [false, false] });
+    expect(handles).toEqual([0]);
+    expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
+    expect(existsSync(calls[0]?.argumentList[1] ?? '')).toBe(false);
+  });
+
+  it('starts the engine binary itself in the background when no hook is given', () => {
+    const { modules, context } = setup();
+    writeEngineScript(context.environment.NITPICKER_ENGINE);
+
+    startEffectsOnEngine(modules, context)();
+
+    expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
+  });
+
+  it('reports every module as failed when the engine cannot be started', () => {
+    const { modules, context } = setup();
+    const launch = () => {
+      throw new Error('spawn EAGAIN');
+    };
+
+    startEffectsOnEngine(modules, context, { launch })();
+
+    expect(unavailableTexts(modules)).toEqual([
+      'The effects rules did not run: the engine failed: spawn EAGAIN',
+      'The effects rules did not run: the engine failed: spawn EAGAIN',
+    ]);
+    expect(failedFlags(modules)).toEqual([true, true]);
+  });
+
+  it('reports every module as failed when the detached engine did not finish in time', () => {
+    const { modules, context } = setup();
+    const late = () => (): EngineRun => ({
+      status: undefined,
+      stdout: '',
+      stderr: 'the engine did not finish',
+    });
+
+    startEffectsOnEngine(modules, context, { launch: late })();
+
+    expect(unavailableTexts(modules)[0]).toBe(
+      'The effects rules did not run: the engine failed: the engine did not finish',
     );
   });
 });

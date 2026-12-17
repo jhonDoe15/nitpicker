@@ -36,7 +36,7 @@ import {
   type KotlinNodes,
   type ReportProject,
 } from './typed/project-wide-views.mts';
-import { jvmReuseAhead } from './reuse-ahead/reuse-ahead.mts';
+import { jvmReuseAhead, reviewRulesAhead } from './reuse-ahead/reuse-ahead.mts';
 
 const JDEPS_REPORT = 'jdeps.txt';
 const JDEPS_CLASSES = 'jdeps-classes.txt';
@@ -234,7 +234,7 @@ export function reportModuleProjects(
   }));
 }
 
-function reviewRuleFindings(
+export function reviewRuleFindings(
   projectRoot: string,
   options: Pick<WideRun, 'projects' | 'kotlin' | 'policy'>,
 ): JavaFinding[] {
@@ -288,7 +288,8 @@ export function projectWideReport(
     ...testOnlyFindings(projectRoot, { projects }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
-  const afterReuse = reviewRuleFindings(projectRoot, { projects, kotlin, policy });
+  const review = { projects, kotlin, policy };
+  const afterReuse = reviewRulesAhead(projectRoot, review, reviewRuleFindings);
   const reuse = jvmReuseAhead(projectRoot, {
     projects,
     kotlin,

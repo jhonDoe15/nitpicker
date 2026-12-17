@@ -294,8 +294,7 @@ impl<'a> Resolver<'a> {
             if let Some(owner) = class_at(self.scope, node, inner).filter(|_| !header) {
                 for ancestor in self.index.lineage(&owner).iter() {
                     let nested = format!("{ancestor}.{name}");
-                    let hidden = *ancestor != owner && self.index.get(&nested).is_some_and(|info| info.flags & super::model::flag::PRIVATE != 0);
-                    if self.index.has(&nested) && !hidden {
+                    if self.index.has(&nested) && !self.not_inherited(ancestor, &owner, &nested) {
                         return Some(nested);
                     }
                 }
@@ -369,10 +368,27 @@ impl<'a> Resolver<'a> {
     /// The member class a path of names leads to from a class; each step also looks in the supertypes.
     fn member_class(&self, mut name: String, path: &[&str]) -> String {
         for segment in path {
-            let nested = self.index.lineage(&name).iter().map(|ancestor| format!("{ancestor}.{segment}")).find(|candidate| self.index.has(candidate));
+            let nested = self
+                .index
+                .lineage(&name)
+                .iter()
+                .map(|ancestor| (ancestor, format!("{ancestor}.{segment}")))
+                .find(|(ancestor, candidate)| self.index.has(candidate) && !self.not_inherited(ancestor, &name, candidate))
+                .map(|(_, candidate)| candidate);
             name = nested.unwrap_or(format!("{name}.{segment}"));
         }
         name
+    }
+
+    /// Whether the member class `nested` of a supertype `ancestor` of `owner` is left out of what `owner` inherits: a
+    /// private one, or a package-private one of another package than this file's. `java.util.LinkedHashMap.Entry` is
+    /// such a class, so `Entry` in a `LinkedHashMap` subclass elsewhere is `java.util.Map.Entry`. Members of an
+    /// interface are public even when the source does not say so.
+    fn not_inherited(&self, ancestor: &str, owner: &str, nested: &str) -> bool {
+        use super::model::flag;
+        let Some(info) = self.index.get(nested).filter(|_| ancestor != owner) else { return false };
+        let open = info.flags & (flag::PUBLIC | flag::PROTECTED) != 0 || self.index.get(ancestor).is_some_and(|outer| outer.is_interface);
+        info.flags & flag::PRIVATE != 0 || (!open && info.package != self.scope.package)
     }
 
     /// The bound of a type parameter. Several bounds become one class type named `A&B`.
