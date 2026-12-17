@@ -85,10 +85,14 @@ class WeakAssertionTest {
   void assertsTheValue() {
     assertEquals(List.of("a", "b"), items);
     assertThat(items).isNotNull().containsExactly("a", "b");
+    assertThat(items).containsExactly("a", "b").isNotNull();
+    assertThat(items).hasSize(2).isNotNull();
     assertThat(items).isNotEmpty().hasSize(2);
+    assertThat(items).hasSize(2).isNotEmpty();
     assertThat(items).hasSize(2);
     assertThat(items).hasSizeGreaterThan(1);
     assertThat(items.size()).isEqualTo(2);
+    assertThat(items.size()).isEqualTo(2).isPositive();
     assertThat(items.size()).isGreaterThan(1);
     assertThat(items, hasSize(2));
     assertThat(items, equalTo(List.of("a", "b")));
@@ -116,5 +120,29 @@ class WeakAssertionTest {
     verify(idle, never()).send(any(), anyInt());
     verify(idle, times(0)).send(anyString(), anyInt());
     then(idle).should(never()).send(any(), anyInt());
+  }
+
+  @Test
+  void chainsWithoutExactLink() {
+    List<String> slice = items.subList(0, 1);
+    assertThat(items).isNotNull().isNotEmpty(); // violation: WeakAssertionInTest
+    assertThat(items).isEqualTo(slice).isNotNull(); // violation: WeakAssertionInTest
+    assertThat(items).isNotNull().isEqualTo(slice); // violation: WeakAssertionInTest
+  }
+
+  @Test
+  void guardsFollowedByExactAssertions() {
+    assertNotNull(items);
+    assertFalse(items.isEmpty());
+    String first = items.get(0);
+    assertNotNull(first);
+    assertEquals("a", first);
+    assertEquals(2, items.size());
+  }
+
+  @Test
+  void guardsFollowedOnlyByWeakChecks() {
+    assertNotNull(items); // violation: WeakAssertionInTest
+    assertTrue(items.size() >= 1); // violation: WeakAssertionInTest
   }
 }
