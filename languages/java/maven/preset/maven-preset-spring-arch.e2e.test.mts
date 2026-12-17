@@ -30,15 +30,12 @@ import {
 const DDD_ONLY_FIXTURE = path.join(SPRING_ARCH_FIXTURE, '..', 'ddd-only-project');
 const SPRING_LAYOUT_FINDINGS = [
   'src/main/java/shop/Helper.java Helper',
-  'src/main/java/shop/adapter/in/web/PaymentController.java PaymentController|adapter',
-  'src/main/java/shop/adapter/out/persistence/PaymentJpaAdapter.java PaymentJpaAdapter|adapter',
-  'src/main/java/shop/application/port/in/PayUseCase.java PayUseCase|application',
-  'src/main/java/shop/application/port/out/PaymentStore.java PaymentStore|application',
-  'src/main/java/shop/application/service/PayService.java PayService|application',
-  'src/main/java/shop/domain/model/Payment.java Payment|domain',
-  'src/main/java/shop/exception/OrderNotFound.java OrderNotFound|exception',
-  'src/main/java/shop/service/Legacy.java Legacy|service',
-  'src/main/java/shop/util/Strings.java Strings|util',
+  'src/main/java/shop/adapter/in/web/PaymentController.java adapter',
+  'src/main/java/shop/application/port/in/PayUseCase.java application',
+  'src/main/java/shop/domain/model/Payment.java domain',
+  'src/main/java/shop/exception/OrderNotFound.java exception',
+  'src/main/java/shop/service/Legacy.java service',
+  'src/main/java/shop/util/Strings.java util',
 ];
 const SPRING_TEST_PLACEMENT_FINDINGS = [
   'src/test/java/shop/OrderFlowTest.java',

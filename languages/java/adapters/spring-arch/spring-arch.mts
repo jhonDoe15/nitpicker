@@ -4,6 +4,12 @@ import { createIdentityCounter } from '../../../../shared/ingest/report-records.
 import { exceptionHint as hintFor } from '../../../../shared/rules/exceptions.mts';
 import { isIntegrationTest } from '../test-times/integration-tests.mts';
 import { fieldOf, listOf, textOf } from '../../../../shared/values/readers.mts';
+import {
+  isLayerPackage,
+  type LayerPackage,
+  layerPackageMessage,
+  layerPackages,
+} from './layer-packages.mts';
 import { CONTRACT_RULE, contractEntry, keepsContract, simpleName } from './contract-types.mts';
 import type {
   ArchEntry,
@@ -133,6 +139,16 @@ function targetOf(detail: string, root: string): ArchTarget {
   return { packageName, rootPackage: `${root}.${segment}` };
 }
 
+function layerPackageEntry({ first, classes }: LayerPackage, root: string): ArchEntry {
+  const layer = first.detail;
+  const single = describeEntry(first, root);
+  return {
+    key: layer,
+    symbol: single.symbol,
+    message: classes.length === 1 ? single.message : layerPackageMessage(layer, classes, root),
+  };
+}
+
 function describeEntry({ rule, className, detail }: ArchViolation, root: string): ArchEntry {
   if (rule === CONTRACT_RULE) {
     return contractEntry(className, detail);
@@ -223,14 +239,27 @@ export function readSpringArchFindings(reportRoot: string, options: ArchOptions)
   const root = typeof rootValue === 'string' ? rootValue : '';
   const violations = listOf(fieldOf(report, 'violations')).map(violationOf);
   const shown = shownDependencies(violations, resolvePath, isExcepted);
+  const layers = layerPackages(violations, (violation) => {
+    const kept = violationPath(resolvePath, violation);
+    return kept === undefined ||
+      !isKept(violation, kept, { ...options, shown }) ||
+      isExcepted(`${TOOL}/${violation.rule}`, kept)
+      ? undefined
+      : kept;
+  });
   const counters = new Map<string | undefined, (identity: string) => string>();
   return violations.flatMap((violation) => {
     const { rule } = violation;
     const filePath = violationPath(resolvePath, violation);
-    const entry = describeEntry(violation, root);
     if (filePath === undefined || !isKept(violation, filePath, { ...options, shown })) {
       return [];
     }
+    const layer = isLayerPackage(violation) ? layers.get(violation.detail) : undefined;
+    if (layer !== undefined && layer.first !== violation) {
+      return [];
+    }
+    const entry =
+      layer === undefined ? describeEntry(violation, root) : layerPackageEntry(layer, root);
     const unique = counters.get(filePath) ?? newCounter();
     counters.set(filePath, unique);
     return [
