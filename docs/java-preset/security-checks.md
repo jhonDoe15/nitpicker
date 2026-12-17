@@ -81,8 +81,21 @@ that find-sec-bugs cannot see is constant (an `in (?, ?)` list joined from `nCop
 two literals) is still reported when no PMD finding covers it; bind a collection as `in (:ids)` or
 choose the column from a fixed set. Identity ignores the counters of lambdas and anonymous classes
 (`lambda$run$3` is `lambda$run`), so an unrelated new lambda does not re-report old findings.
-`IMPROPER_UNICODE` is reported at low priority, and `CRLF_INJECTION_LOGS` is reported for a log
-line built from a tainted value. Not detected: a view or response body
+`IMPROPER_UNICODE` is reported at low priority. `CRLF_INJECTION_LOGS` (log forging) fails the run when the
+logged value comes from outside the program: find-sec-bugs traced it from a request, or the logged statement
+names a value nitpicker finds in the source: a parameter bound from the request or a message
+(`@RequestParam`, `@RequestHeader`, `@RequestBody`, `@PathVariable`, `@Payload`, JAX-RS, Micronaut and Quarkus
+parameters and the like), a text parameter of a request handler (`@GetMapping` and the other mappings) or of a
+`@KafkaListener`, `@RabbitListener`, `@JmsListener` or similar method, a lambda parameter of a functional
+`Consumer` or `Function` bean, a request, record or message object the method receives (`HttpServletRequest`,
+`ConsumerRecord`, a messaging `Message`), a local assigned from one of those, or a parameter that a method of
+the same file passes one of those to. That check makes up for taint find-sec-bugs loses on string
+concatenation, on getters of a request body and on `jakarta.servlet` reads. Numbers, dates and broker headers
+(`KafkaHeaders.*`) do not count. Other log arguments (internal ids, configuration values, columns) are not
+reported, so a request value that reaches a log call through a class in another file is missed. When every
+logging configuration of the project writes JSON (Logstash or ECS encoders, Log4j 2 JSON layouts, or Spring
+Boot `logging.structured.format.console` outside a profile), the findings stay as notes that say so, since
+the encoder escapes line breaks. Not detected: a view or response body
 written from input in a `@ResponseBody` string, a value stored in a field and used later, and
 taint that leaves the analyzed classes through a library call.
 

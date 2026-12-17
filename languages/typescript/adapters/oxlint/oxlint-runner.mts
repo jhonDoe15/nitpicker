@@ -21,7 +21,7 @@ import { withTreeFile } from './stage/tree-file.mts';
 import { type LintTiming, type StageRun, lintConfigs, settledBeside } from './run/stage-lint.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { seedRepositoryTree } from '../../../../shared/project-files/project-files.mts';
-import { oxlintBinary, spawnJson } from './oxlint-process.mts';
+import { hostedJson, oxlintBinary, spawnJson } from './oxlint-process.mts';
 import type { Environment } from '../../../../shared/processes/environment.mts';
 import {
   messageIdResolver,
@@ -81,7 +81,7 @@ type StagedLint = {
 
 export async function lintWithOxlint(request: StagedLint): Promise<LintResult[]> {
   const { options, environment, projectConfigPath } = request;
-  const plan = planFor(options, environment);
+  const plan = await planFor(options, environment);
   const files = plan.groups.flatMap((group) => group.files);
   const { root, stage } = createStage(options.projectRoot, projectConfigPath);
   trackTemporaryPath(root);
@@ -144,9 +144,9 @@ async function lintStage({
   }));
 }
 
-function planFor(options: LintEngineOptions, environment: Environment): OxlintPlan {
+async function planFor(options: LintEngineOptions, environment: Environment): Promise<OxlintPlan> {
   return planOf(
-    spawnJson([PLAN_PATH, options.projectRoot, ...options.patterns], {
+    await hostedJson([PLAN_PATH, options.projectRoot, ...options.patterns], {
       cwd: options.projectRoot,
       env: environment,
       context: 'oxlint planning',

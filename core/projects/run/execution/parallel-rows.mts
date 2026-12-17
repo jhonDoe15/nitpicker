@@ -8,6 +8,7 @@ import { startMemoryBroker } from '../../../diff/execution/memory/memory-broker.
 import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/node-heap.mts';
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
+import { startRunHosts } from './run-hosts/run-hosts.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
@@ -165,6 +166,15 @@ async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<Pr
   return { ...row, outcome };
 }
 
+async function allRowsRun(rows: readonly ProjectRow[], pool: Pool): Promise<readonly ProjectRow[]> {
+  const settled = await Promise.allSettled(rows.map((row, index) => runInPool(row, index, pool)));
+  const failed = settled.find((result) => result.status === 'rejected');
+  if (failed !== undefined) {
+    throw rejection(failed.reason);
+  }
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}
+
 async function runRowsInParallel(
   rows: readonly ProjectRow[],
   context: RunContext,
@@ -176,6 +186,7 @@ async function runRowsInParallel(
   const typedServer = await startTypedServer(context.cli.environment, {
     memory: broker.resident,
   });
+  const runHosts = await startRunHosts(context.cli.environment);
   const pool: Pool = {
     context,
     acquire: (row) => semaphore.acquire(capacity.weightOf(row)),
@@ -187,20 +198,17 @@ async function runRowsInParallel(
         ...colorEnvironment(context.cli),
         ...broker.environment,
         ...typedServer.environment,
+        ...runHosts.environment,
         ...importScansEnvironment(resultsRoot),
       },
       progress: context.cli.progress,
     }),
   };
   try {
-    const settled = await Promise.allSettled(rows.map((row, index) => runInPool(row, index, pool)));
-    const failed = settled.find((result) => result.status === 'rejected');
-    if (failed !== undefined) {
-      throw rejection(failed.reason);
-    }
-    return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+    return await allRowsRun(rows, pool);
   } finally {
     await pool.workers.close();
+    await runHosts.close();
     await typedServer.close();
     await broker.close();
     await rm(resultsRoot, { recursive: true, force: true });
