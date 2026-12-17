@@ -945,7 +945,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   whole body is `try` statements with a `catch`, where no `catch` or `finally` throws or awaits
   outside a nested `try` with its own `catch`, and no `return` inside the `try` hands back a promise
   without `await` (that rejection would skip the `catch`). The function may be declared in the same
-  file, imported, a method of the class, or written inline as `void (async () => { ... })()`.
+  file, imported, a method reached through a named property such as `this.send` or `client['send']`,
+  or written inline as `void (async () => { ... })()`.
   Node.js exits on an unhandled rejection by default, so `void report(id)` on a call that can reject,
   on a method known only through an interface, or on a promise variable is reported. A
   detached-work runner the project already has (a queue, a supervisor) that handles rejections in a
