@@ -7,6 +7,8 @@ import { byText } from '../../../../shared/text-order/by-text.mts';
 
 const REMOVAL_RETRIES = 10;
 const REMOVAL_RETRY_DELAY_MS = 100;
+const WORKTREE = 'worktree';
+const DETACH = '--detach';
 
 export const TEMPORARY_WORKTREE_PREFIX = 'nitpicker-diff-';
 
@@ -20,10 +22,6 @@ type Worktree = {
   readonly remove: () => string | undefined;
 };
 
-/**
- * `cone` lists repository-relative POSIX folders; when given, only they and the files beside their
- * parents are checked out.
- */
 type WorktreeRequest = {
   readonly commitSha: string;
   readonly directoryName: string;
@@ -40,10 +38,10 @@ function attempt<T>(operation: () => T): Attempt<T> {
 
 function unregisterWorktree(repositoryRoot: string, worktreeRoot: string): void {
   const removed = attempt(() =>
-    runGit(repositoryRoot, ['worktree', 'remove', '--force', worktreeRoot]),
+    runGit(repositoryRoot, [WORKTREE, 'remove', '--force', worktreeRoot]),
   );
   if (!removed.ok) {
-    runGit(repositoryRoot, ['worktree', 'prune']);
+    runGit(repositoryRoot, [WORKTREE, 'prune']);
   }
 }
 
@@ -56,7 +54,7 @@ function removeWorktree(
   }: { readonly worktreeRoot: string; readonly temporaryRoot: string; readonly created: boolean },
 ): unknown {
   const removed: Attempt<unknown> = created
-    ? attempt(() => runGit(repositoryRoot, ['worktree', 'remove', '--force', worktreeRoot]))
+    ? attempt(() => runGit(repositoryRoot, [WORKTREE, 'remove', '--force', worktreeRoot]))
     : { ok: true, value: undefined };
   const deleted = attempt(() => {
     rmSync(temporaryRoot, {
@@ -116,8 +114,7 @@ function parentsOf(folder: string): string[] {
   return parts.slice(0, -1).map((_part, index) => parts.slice(0, index + 1).join('/'));
 }
 
-// The pattern file `git sparse-checkout set --cone` would write: a parent keeps only its own files.
-function conePatterns(cone: readonly string[]): string {
+function sparseCheckoutConePatterns(cone: readonly string[]): string {
   const leaves = new Set(
     cone.filter((folder) => !cone.some((other) => folder.startsWith(`${other}/`))),
   );
@@ -130,58 +127,58 @@ function conePatterns(cone: readonly string[]): string {
   return ['/*', '!/*/', ...lines, ''].join('\n');
 }
 
-// The sparse settings go on the checkout command line, not in config: `git sparse-checkout set`
-// would turn on extensions.worktreeConfig in the user's repository. The skip-worktree bits the
-// checkout leaves in the worktree's own index keep later status, diff and ls-files calls clean
-// without the setting.
-function checkOut(
-  repositoryRoot: string,
-  {
-    commitSha,
-    worktreeRoot,
-    cone,
-  }: Omit<WorktreeRequest, 'directoryName'> & { worktreeRoot: string },
-): void {
-  if (cone === undefined || cone.length === 0) {
-    runGit(repositoryRoot, ['worktree', 'add', '--detach', worktreeRoot, commitSha]);
-    return;
-  }
-  runGit(repositoryRoot, ['worktree', 'add', '--no-checkout', '--detach', worktreeRoot, commitSha]);
+function checkOutCone(
+  worktreeRoot: string,
+  { commitSha, cone }: { readonly commitSha: string; readonly cone: readonly string[] },
+): string {
   const patterns = sparsePatternsFile(worktreeRoot);
   mkdirSync(path.dirname(patterns), { recursive: true });
-  writeFileSync(patterns, conePatterns(cone));
+  writeFileSync(patterns, sparseCheckoutConePatterns(cone));
   runGit(worktreeRoot, [
     '-c',
     'core.sparseCheckout=true',
     '-c',
     'core.sparseCheckoutCone=true',
     'checkout',
-    '--detach',
+    DETACH,
     commitSha,
   ]);
+  return worktreeRoot;
 }
 
 function addWorktree(
   repositoryRoot: string,
-  { commitSha, directoryName, cone }: WorktreeRequest,
+  { commitSha, directoryName, cone = [] }: WorktreeRequest,
 ): Worktree {
   const temporaryRoot = mkdtempSync(path.join(realTemporaryDirectory(), TEMPORARY_WORKTREE_PREFIX));
   const worktreeRoot = path.join(temporaryRoot, directoryName);
-  const added = attempt(() => {
-    checkOut(repositoryRoot, { commitSha, worktreeRoot, cone });
+  const sparse = cone.length > 0;
+  const registered = attempt(() => {
+    const checkout = sparse ? ['--no-checkout'] : [];
+    runGit(repositoryRoot, [WORKTREE, 'add', ...checkout, DETACH, worktreeRoot, commitSha]);
     return worktreeRoot;
   });
+  const added =
+    registered.ok && sparse
+      ? attempt(() => checkOutCone(worktreeRoot, { commitSha, cone }))
+      : registered;
   function remove(): string | undefined {
     const cleanupError = removeWorktree(repositoryRoot, {
       worktreeRoot,
       temporaryRoot,
-      created: existsSync(path.join(worktreeRoot, '.git')),
+      created: registered.ok,
     });
     return cleanupError === undefined ? undefined : leftoverWarning(temporaryRoot, cleanupError);
   }
   return { added, worktreeRoot, temporaryRoot, remove };
 }
 
+/**
+ * With a `cone` of repository-relative folders, checks out only them and the files beside their
+ * parents. The sparse settings go on the checkout command line, since `git sparse-checkout set`
+ * would turn on extensions.worktreeConfig in the user's repository; the skip-worktree bits left in
+ * the worktree's own index keep its later status, diff and ls-files calls clean.
+ */
 export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRequest): Worktree {
   const worktree = addWorktree(repositoryRoot, request);
   if (!worktree.added.ok) {
