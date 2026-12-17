@@ -32,7 +32,8 @@ rules are skipped and the rest still runs). Its direct sub-packages are features
 pure utilities. Every root sub-package that is not `shared` and not a layer name counts as a
 feature, including technical ones such as `config` or `security`: their sub-packages are internal
 to them. Layer names cover the layered and the hexagonal (ports and adapters) layouts, so such an
-app gets one `spring-layout` finding per class, naming the feature package to use, and no
+app gets one `spring-layout` finding per layer package (on its first file, naming how many of its
+classes to move and the feature package to use), one per stray class in the root package, and no
 `spring-feature-boundary` finding for its normal port edges. The layout mirrors the TypeScript one: `features/<f>/` with an `index.ts` becomes
 `<root>.<feature>` whose top-level classes are the feature's public face, and `shared` is the
 TypeScript `shared/` folder.

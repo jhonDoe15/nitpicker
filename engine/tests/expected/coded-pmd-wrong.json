@@ -1,5 +1,8 @@
 [
 ["c/StaticLabel.java", "MissingOverride", 10, 19, "The method 'label()' is missing an @Override annotation."],
+["g/Suppressions.java", "AvoidDuplicateLiterals", 7, 31, "The String literal \"PMD.UnusedLocalVariable\" appears 10 times in this file; the first occurrence is on line 7"],
+["g/Suppressions.java", "AvoidDuplicateLiterals", 10, 23, "The String literal \"unused\" appears 9 times in this file; the first occurrence is on line 10"],
+["h/Constants.java", "AvoidDuplicateLiterals", 3, 30, "The String literal \"PMD.UnusedLocalVariable\" appears 4 times in this file; the first occurrence is on line 3"],
 ["j/Overrides.java", "UnusedFormalParameter", 57, 20, "Avoid unused method parameters such as 'values'."],
 ["m/Subsignatures.java", "UnusedFormalParameter", 30, 19, "Avoid unused method parameters such as 'q'."],
 ["o/StaticKind.java", "UnnecessaryImport", 3, 1, "Unused static import 'n.Outer.*'"]
