@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Nitpicker's PMD rules for main sources only: API design rules and the class-load effect rule
      that, like their TypeScript counterparts, leave test code alone, the inline resource rule,
-     SystemPrintln (printing to the standard streams is a production concern), and the security
+     SystemPrintln (printing to the standard streams is a production concern), AvoidDuplicateLiterals
+     (in tests a repeated value is the fixture the assertion reads, as in the other presets), and the security
      category, since a test encrypts with a fixed key and IV to check known output.
      Gradle and Maven reference this file from a generated ruleset that excludes the test source
      roots. docs/java-preset.md lists the rules and why each exists. -->
@@ -20,3 +21,4 @@
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
+  <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>
