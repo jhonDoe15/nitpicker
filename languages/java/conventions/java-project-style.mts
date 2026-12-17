@@ -23,9 +23,14 @@ import {
   JAVA_INDENTATION_ID,
   JAVA_LINE_LENGTH_ID,
 } from '../catalog/conventions/java-conventions.mts';
-import { SKIP_JAVADOC, SKIP_REFLOW } from './build-style/java-formatter-options.mts';
+import { formatterNote } from './formatter-notes.mts';
+import type { Current } from './formatter-notes.mts';
 import { declaredToolNotices } from '../adapters/tool-config/declared/declared-choices.mts';
-import { unclearFormatterVote, widthWithoutFormatter } from './no-formatter.mts';
+import {
+  unclearFormatterVote,
+  votedFormatterNote,
+  widthWithoutFormatter,
+} from './no-formatter.mts';
 
 type Choice = { choice: unknown; from: string };
 type DetectedEntry = {
@@ -36,13 +41,18 @@ type DetectedEntry = {
   files: number;
 };
 type Detected = Record<string, DetectedEntry>;
-type Origin = { formatter: string; aosp: boolean; declared: boolean; hard?: string };
+type Origin = {
+  formatter: string;
+  aosp: boolean;
+  declared: boolean;
+  hard?: string;
+  outside?: string | undefined;
+};
 type Contradiction = {
   id: string;
   choice: string;
   entry: DetectedEntry;
 };
-type Current = { current?: Declared | undefined };
 type StyleSource = { config: NitpickerConfig; source: ConventionSource };
 
 const configError: (message: string, anchor: undefined) => Error = untypedConfigError;
@@ -87,7 +97,12 @@ function formatterOrigin(entry: DetectedEntry, declared: Declared | undefined): 
   }
   return declared === undefined
     ? { formatter: textOf(entry.choice), aosp: false, declared: false }
-    : { ...declared, declared: true, hard: DECLARED_FORMATTER };
+    : {
+        ...declared,
+        declared: true,
+        hard:
+          declared.outside === undefined ? DECLARED_FORMATTER : `declared in ${declared.outside}`,
+      };
 }
 
 function formatterName({ formatter, aosp }: Origin): string {
@@ -151,13 +166,17 @@ function formatterChoices(origin: Origin, detected: Detected): Record<string, Ch
         .map(([id, choice]) => [id, { choice, from: formatterName(origin) }]),
     );
   }
-  if (origin.hard === undefined) {
+  if (origin.hard === undefined || origin.outside !== undefined) {
     return withoutFormatter(conflict);
   }
   throw contradictionError(origin, conflict);
 }
 
 const FROM_BUILD_FILE = 'your build file';
+
+function declarationSource({ outside }: Declared): string {
+  return outside ?? FROM_BUILD_FILE;
+}
 
 function declaredDetails(declared: Declared): Record<string, Choice> {
   return {
@@ -229,39 +248,17 @@ function derivedChoices(
     ...(declared === undefined
       ? {}
       : {
-          [JAVA_FORMATTER]: { choice: declared.formatter, from: FROM_BUILD_FILE },
+          [JAVA_FORMATTER]: { choice: declared.formatter, from: declarationSource(declared) },
           ...(declared.formatter === 'none' ? {} : declaredDetails(declared)),
         }),
     ...formatterChoices(origin, detected),
   };
   const formatter = choices[JAVA_FORMATTER]?.choice ?? entry.choice;
+  declaration.voted =
+    choices[JAVA_FORMATTER] === undefined && entry.source === 'majority' && formatter !== 'none'
+      ? votedFormatterNote(entry)
+      : undefined;
   return formatter === 'none' ? { ...noFormatterWidth(detected), ...choices } : choices;
-}
-
-function javadocNote({ formatter, options }: { formatter: string; options: string[] }): string {
-  if (options.includes(SKIP_JAVADOC)) {
-    return 'Javadoc left as written';
-  }
-  return formatter === 'palantir'
-    ? 'Javadoc formatting (formatJavadoc) is not checked: the palantir-java-format command line cannot format it'
-    : 'Javadoc formatted';
-}
-
-function formatterNote(id: string, declared: Declared | undefined): string | undefined {
-  if (id !== JAVA_FORMATTER || declared === undefined) {
-    return undefined;
-  }
-  const { version, options } = declared;
-  const parts = [
-    ...(version === undefined ? [] : [`version ${version}`]),
-    ...(options === undefined
-      ? []
-      : [
-          javadocNote({ formatter: declared.formatter, options }),
-          options.includes(SKIP_REFLOW) ? 'long strings not reflowed' : 'long strings reflowed',
-        ]),
-  ];
-  return parts.length === 0 ? undefined : parts.join(', ');
 }
 
 export function javaProjectStyle({ config, source }: StyleSource): {
@@ -276,7 +273,7 @@ export function javaProjectStyle({ config, source }: StyleSource): {
   return {
     unused: {},
     project: checkstyleChoices(source, config.tools ?? {}, notes),
-    note: (id) => formatterNote(id, declaration.current),
+    note: (id) => formatterNote(id, declaration),
     derive: (detected) => derivedChoices(detectedOf(detected), { source, notes, declaration }),
     summary: () => [...notes, ...toolNotices(config, source)],
   };

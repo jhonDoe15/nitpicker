@@ -53,3 +53,18 @@ export function widthWithoutFormatter(files: number): Choice {
     from: `nitpicker's default with no formatter: no clear width in ${String(files)} measured files; ${PIN_WIDTH}`,
   };
 }
+
+/**
+ * A formatter that only the files' vote chose: how many sampled files voted at all, and that the run drops its
+ * check when most checked files fail it.
+ */
+export function votedFormatterNote({
+  counts,
+  files,
+}: {
+  counts: Readonly<Record<string, number>>;
+  files: number;
+}): string {
+  const votes = Object.values(counts).reduce((total, count) => total + count, 0);
+  return `of ${String(files)} sampled Java files, ${String(votes)} had wrapped code to vote on; its format check is dropped if most files fail it`;
+}

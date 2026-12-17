@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { lazyStartupFacts, readJavaFindings } from '../adapters/reporting/java-reports.mts';
+import { withoutRefutedFormat } from '../adapters/reporting/format-findings.mts';
 import { readProjectDuplicateFindings } from '../adapters/kotlin/kotlin-duplicates.mts';
 import { retargetSentence } from '../../../shared/messages/exception-sentence.mts';
 import { inModule } from './paths/module-path.mts';
@@ -165,6 +166,17 @@ export function isProjectRoot(projectRoot: string, moduleDirs: readonly string[]
   );
 }
 
+function withReactorFormat(
+  findings: readonly JavaFinding[],
+  moduleDirs: readonly string[],
+  options: ReportOptions,
+): JavaFinding[] {
+  const modules = moduleDirs.map((dir) => ({
+    reportRoot: path.join(dir, options.reportDirectory),
+  }));
+  return findingsOf(withoutRefutedFormat([() => findings], { modules, options }));
+}
+
 export function readModuleReport(
   projectRoot: string,
   moduleDirs: readonly string[],
@@ -184,6 +196,7 @@ export function readModuleReport(
     return readModule(moduleDir, {
       ...options,
       projectWide: false,
+      reactorFormat: true,
       modulePath: prefix,
       reactorRoot: projectRoot,
       startupFacts,
@@ -203,7 +216,7 @@ export function readModuleReport(
   );
   return {
     findings: [
-      ...moduleFindings,
+      ...withReactorFormat(moduleFindings, moduleDirs, options),
       ...findingsOf(duplicates),
       ...findingsOf(fieldOf(wide, 'findings')),
     ],
