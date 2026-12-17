@@ -1,5 +1,5 @@
-import { typescriptApi } from '../../typed/typescript-program.mts';
-import { ancestorsOf, type Report } from './report-nodes.mts';
+import { typescriptApi } from '../../../typed/typescript-program.mts';
+import { ancestorsOf, type Report } from '../report-nodes.mts';
 
 const ts = typescriptApi();
 
