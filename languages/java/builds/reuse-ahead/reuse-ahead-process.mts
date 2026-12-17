@@ -22,7 +22,6 @@ function writeWhole(file: string, value: unknown): void {
   renameSync(partial, file);
 }
 
-/** The part the request's `part` field names: the reuse facts or the source-only review rules. */
 function computePart(request: string): unknown {
   const review = reviewInputsOf(request);
   if (review === undefined) {

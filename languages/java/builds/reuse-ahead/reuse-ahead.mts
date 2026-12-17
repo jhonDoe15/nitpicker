@@ -150,11 +150,6 @@ function readResult(folder: string, request: string): unknown {
   return fieldOf(result, 'part');
 }
 
-/**
- * The result of the ahead run started for exactly `request`, once it passed and its sources are
- * unchanged; undefined otherwise. Runs of the same part for other inputs are stopped, since
- * nothing will take them; runs of the other parts keep going.
- */
 function takeAhead(request: string): unknown {
   const run = started.take(request);
   stopReuseAhead(partOf(request));

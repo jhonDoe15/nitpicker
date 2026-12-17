@@ -50,10 +50,6 @@ export function hasManySources(
   return Array.from({ length: enough }, () => sources.next()).every((step) => step.done !== true);
 }
 
-/**
- * Starts the ahead runs for a project with enough sources to be worth a process: the reuse facts,
- * and with `review` the source-only review rules too (`reviewRulesAhead` takes them).
- */
 function startFor(
   projectRoot: string,
   projects: readonly unknown[],

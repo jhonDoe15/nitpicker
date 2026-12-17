@@ -36,7 +36,6 @@ type WideInputs = {
 /** The inputs of the source-only review rules, as a review request carries them. */
 export type ReviewInputs = WideInputs & { readonly projectRoot: string };
 
-/** Which part of the project-wide report an ahead run computes; the request's `part` field. */
 const REUSE_PART = 'reuse';
 const REVIEW_PART = 'review';
 
@@ -94,28 +93,39 @@ function isPlainObject(value: object): boolean {
   return prototype === Object.prototype || prototype === null;
 }
 
-/**
- * Whether `value` reads back from JSON as itself: no function, Set, Map, class instance,
- * non-finite number or undefined array entry, which JSON would turn into something else.
- */
-function survivesJson(value: unknown, inArray = false): boolean {
+type Pending = { readonly value: unknown; readonly inArray: boolean };
+
+function readsBackAlone({ value, inArray }: Pending): boolean {
   if (value === undefined) {
     return !inArray;
-  }
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
-    return true;
   }
   if (typeof value === 'number') {
     return Number.isFinite(value);
   }
-  if (Array.isArray(value)) {
-    return value.every((entry) => survivesJson(entry, true));
+  if (typeof value === 'object' && value !== null) {
+    return Array.isArray(value) || isPlainObject(value);
   }
-  return (
-    typeof value === 'object' &&
-    isPlainObject(value) &&
-    Object.values(value).every((entry) => survivesJson(entry))
-  );
+  return value === null || typeof value === 'string' || typeof value === 'boolean';
+}
+
+function partsOf(value: unknown): Pending[] {
+  if (Array.isArray(value)) {
+    return value.map((entry: unknown) => ({ value: entry, inArray: true }));
+  }
+  return typeof value === 'object' && value !== null
+    ? Object.values(value).map((entry: unknown) => ({ value: entry, inArray: false }))
+    : [];
+}
+
+function survivesJson(value: unknown): boolean {
+  const pending: Pending[] = [{ value, inArray: false }];
+  for (const next of pending) {
+    if (!readsBackAlone(next)) {
+      return false;
+    }
+    pending.push(...partsOf(next.value));
+  }
+  return true;
 }
 
 /**

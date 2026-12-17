@@ -111,11 +111,6 @@ function skippedSet(reportRoot: unknown): ReadonlySet<unknown> {
   return files instanceof Set ? files : new Set();
 }
 
-/**
- * A module's findings read in two steps: the tool reports now, and the merge of its effects
- * report in the returned finish, so the effects engine can still run while other modules and the
- * project-wide report are read.
- */
 type ModuleFinish = () => Findings;
 
 function readModuleFindings(
@@ -216,7 +211,6 @@ function moduleContextFindings(projectRoot: string, module: unknown, all: Module
   };
 }
 
-/** Waits for the effects engine when the caller started it beside this read (`awaitEffects`). */
 function awaitEffectsOf(options: Options): void {
   const awaitEffects = options['awaitEffects'];
   if (typeof awaitEffects === 'function') {
@@ -254,6 +248,20 @@ function wideReport(projectRoot: string, run: ModuleRun, reportBase: string): Ja
   };
 }
 
+function moduleRunOf(
+  projectRoot: string,
+  { manifest, modules, options }: Pick<ModuleRun, 'manifest' | 'modules' | 'options'>,
+): ModuleRun {
+  const nullFacts = lazyNullFacts(
+    { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
+    textsOf(options['neverReturns']),
+  );
+  const startup = moduleStartupFacts(projectRoot, options, [
+    ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
+  ]);
+  return { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
+}
+
 export function readJavaFindings(projectRoot: string, options: Options = {}): JavaReadout {
   const reportBase = textOf(options['reportBase']);
   const preset = textOf(options['preset'] ?? 'java');
@@ -263,14 +271,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   if (preset === KOTLIN && options['requireKotlin'] !== false) {
     requireKotlinManifest(manifest);
   }
-  const nullFacts = lazyNullFacts(
-    { projectRoot, sourceRoots: textsOf(fieldOf(manifest, SOURCE_ROOTS)) },
-    textsOf(options['neverReturns']),
-  );
-  const startup = moduleStartupFacts(projectRoot, options, [
-    ...new Set(listsOf(manifest, SOURCE_ROOTS, 'kotlinSourceRoots')),
-  ]);
-  const run = { manifest, modules, options, nullFacts, startup, ...reportRun(projectRoot) };
+  const run = moduleRunOf(projectRoot, { manifest, modules, options });
   const moduleFinishes = modules
     .filter((module) => !isEmptyModule(projectRoot, module))
     .map((module) => moduleContextFindings(projectRoot, module, run));

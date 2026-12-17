@@ -92,7 +92,6 @@ const NO_ENGINE =
 
 /** Waits for an effects run started earlier and leaves every module's `effects.json` written. */
 export type EffectsJoin = () => void;
-/** `launch` replaces how the engine starts (tests); `run` makes the start block until it ends. */
 type LaunchHooks = {
   readonly run?: EngineHooks['run'] | undefined;
   readonly launch?: EngineHooks['launch'] | undefined;
@@ -149,14 +148,10 @@ function launched(modules: readonly EffectsModuleRun[], call: Call): EffectsJoin
 }
 
 /**
- * Starts the effects rules of every module of a build in one engine process, each class file read
- * once, and returns the join that leaves each module's `effects.json` written. The engine runs
- * detached under the tool ceiling unless `hooks` makes it block (`engineLaunch`), so a caller can
- * do other work and join only where it reads the reports; the join waits once and is idempotent.
- * `javaHome` is the JDK whose classes the engine looks up when a module's class path lacks them.
- * When the engine is off, has no binary for the platform, cannot read that JDK's classes or fails,
- * every module gets an `unavailable` report saying why, so the rules show as not run rather than
- * silently passing. The engine writes only those reports.
+ * Starts one engine process for the effects rules of every module, detached unless `hooks.run`
+ * blocks, and returns the idempotent join that leaves each module's `effects.json` written: the
+ * engine's report, or an `unavailable` one saying why it did not run (engine off, no binary, a JDK
+ * it cannot read, a failure), so the rules never silently pass. It writes nothing else.
  */
 export function startEffectsOnEngine(
   modules: readonly EffectsModuleRun[],
