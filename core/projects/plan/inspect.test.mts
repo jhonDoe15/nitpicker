@@ -29,6 +29,16 @@ describe('inspectRepository', () => {
     expect(plan({ 'package.json': MANIFEST, 'src/a.ts': 'export {};\n' })).toBeUndefined();
   });
 
+  it('carries the configured Java build tool of a project that sets one', () => {
+    const found = planned({
+      'nitpicker.config.json': JSON.stringify({ projects: ['books', 'ledger'] }),
+      'books/nitpicker.config.json': '{"preset":"java","java":{"buildTool":"maven"}}',
+      'ledger/nitpicker.config.json': '{"preset":"java"}',
+    });
+
+    expect(found.projects.map(({ javaBuildTool }) => javaBuildTool)).toEqual(['maven', undefined]);
+  });
+
   it('lists the projects of the config and gives each its preset and shared files', () => {
     const found = planned({
       'base.json': '{"exclude":["gen/**"]}',
