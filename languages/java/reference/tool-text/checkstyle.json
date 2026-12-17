@@ -81,6 +81,7 @@
     "JavadocMissingWhitespaceAfterAsterisk": { "category": "javadoc" },
     "JavadocPackage": { "category": "javadoc" },
     "JavadocParagraph": { "category": "javadoc" },
+    "JavadocParse": { "category": "javadoc" },
     "JavadocStyle": { "category": "javadoc" },
     "JavadocTagContinuationIndentation": { "category": "javadoc" },
     "JavadocType": { "category": "javadoc" },

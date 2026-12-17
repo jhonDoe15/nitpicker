@@ -461,6 +461,7 @@ vitest/no-conditional-expect	eslint/vitest/no-conditional-expect	Disallow condit
 vitest/no-conditional-in-test	eslint/vitest/no-conditional-in-test	Disallow conditional tests.
 vitest/no-identical-title	eslint/vitest/no-identical-title	Disallow identical titles.
 vitest/valid-expect	eslint/vitest/valid-expect	Enforce valid `expect()` usage.
+vitest/no-focused-tests	eslint/vitest/no-focused-tests	Disallow focused tests.
 jest/expect-expect	own	Enforce assertion to be made in a test body
 jest/no-conditional-expect	own	Disallow calling `expect` conditionally
 jest/no-conditional-in-test	own	Disallow conditional logic in tests

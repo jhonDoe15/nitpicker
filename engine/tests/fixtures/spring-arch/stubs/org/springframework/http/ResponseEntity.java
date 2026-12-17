@@ -1,3 +1,3 @@
 package org.springframework.http;
 
-public class ResponseEntity<T> {}
+public class ResponseEntity<T> extends HttpEntity<T> {}

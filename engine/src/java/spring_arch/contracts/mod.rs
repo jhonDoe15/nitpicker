@@ -5,7 +5,7 @@
 mod infrastructure;
 mod methods;
 
-use super::layers::Roles;
+use super::layers::{Roles, RESPONSE_ENTITY, uses_http_client};
 use super::signature::{self, JType};
 use super::world::{self, ACC_STATIC};
 use super::{add, is_generated, layout, package_of, Classes, Found, CONFIGURATION};
@@ -18,7 +18,6 @@ const SERVICE: &str = "service";
 const CONTROLLER: &str = "controller";
 const FEATURE: &str = "feature";
 const PACKAGE: &str = "package";
-const RESPONSE_ENTITY: &str = "org.springframework.http.ResponseEntity";
 const RESOURCE_ANNOTATIONS: &[&str] = &["jakarta.ws.rs.Path", "javax.ws.rs.Path", "io.micronaut.http.annotation.Controller"];
 const CLIENT_SUFFIX: &str = "Client";
 const INFRASTRUCTURE_NAMES: &[&str] = &[
@@ -49,7 +48,9 @@ impl Contracts<'_> {
         let Some(kind) = infrastructure::kind_of(self.classes, self.roles, leaked) else { return };
         let owner = self.classes.owner(name);
         let handler = self.takes_request_first(method) || simple_name(self.classes, owner).ends_with(CLIENT_SUFFIX);
-        if (handler && kind == TRANSPORT) || self.covered_elsewhere(face, kind, owner, leaked) {
+        let client_entity = matches!(leaked, RESPONSE_ENTITY | "org.springframework.http.HttpEntity")
+            && self.classes.class(name).is_some_and(uses_http_client);
+        if client_entity || (handler && kind == TRANSPORT) || self.covered_elsewhere(face, kind, owner, leaked) {
             return;
         }
         let label = if name == owner { method.name.clone() } else { format!("{}.{}", simple_name(self.classes, name), method.name) };

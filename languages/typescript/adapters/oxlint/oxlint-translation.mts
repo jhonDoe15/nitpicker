@@ -59,6 +59,7 @@ export const PARITY_BRIDGED_RULES = new Set([
   'vitest/expect-expect',
   'vitest/no-conditional-expect',
   'vitest/no-conditional-in-test',
+  'vitest/no-focused-tests',
   'vitest/no-identical-title',
   'vitest/valid-expect',
 ]);

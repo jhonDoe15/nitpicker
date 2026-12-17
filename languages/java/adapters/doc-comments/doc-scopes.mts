@@ -37,6 +37,61 @@ const NAME_AT_END = new RegExp(
 const ANGLES = /->|[<>]/gu;
 const ANGLE_DEPTH: Readonly<Record<string, number>> = { '<': 1, '>': -1 };
 const SPACE = /\S/gu;
+const ASTERISK_ONLY = /^\*+$/u;
+const ASTERISK_EDGE = /^\*{2,}([^*\n]*)\*{2,}$/u;
+const BANNER_TITLE_MAX_WORDS = 5;
+
+function isShortBannerTitle(text: string): boolean {
+  const trimmed = text.trim();
+  const words = trimmed === '' ? [] : trimmed.split(/\s+/u);
+  return (
+    words.length > 0 &&
+    words.length <= BANNER_TITLE_MAX_WORDS &&
+    !trimmed.includes('@') &&
+    !trimmed.includes('.')
+  );
+}
+
+function isSingleLineBanner(trimmed: string): boolean {
+  if (ASTERISK_ONLY.test(trimmed)) {
+    return true;
+  }
+  const match = ASTERISK_EDGE.exec(trimmed);
+  if (match === null) {
+    return false;
+  }
+  const middle = match[1] ?? '';
+  const spaced = /^\s/u.test(middle) && /\s$/u.test(middle);
+  const thick = trimmed.startsWith('***') && trimmed.endsWith('***');
+  return (spaced || thick) && isShortBannerTitle(middle);
+}
+
+export function isAsteriskBanner(body: string): boolean {
+  if (!body.includes('\n')) {
+    return isSingleLineBanner(body.trim());
+  }
+  const lines = body
+    .split('\n')
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^\*(?!\*)\s*/u, '')
+        .trim(),
+    )
+    .filter((line) => line !== '');
+  if (lines.length === 1) {
+    return isSingleLineBanner(lines[0] ?? '');
+  }
+  if (lines.length > 1 && lines.every((line) => ASTERISK_ONLY.test(line))) {
+    return true;
+  }
+  return (
+    lines.length === 3 &&
+    ASTERISK_ONLY.test(lines[0] ?? '') &&
+    ASTERISK_ONLY.test(lines[2] ?? '') &&
+    isShortBannerTitle(lines[1] ?? '')
+  );
+}
 
 export function matchesFrom(
   text: string,
@@ -215,5 +270,6 @@ function docComment({ text, marker, line, declared, chain }: DocCommentInput): D
       declared.parameters === undefined ? qualified : `${qualified}(${declared.parameters})`,
     lines: descriptionLines(text, options),
     detailed: tagsHaveContent(text, options),
+    ...(declared.kind === undefined ? {} : { kind: declared.kind }),
   };
 }

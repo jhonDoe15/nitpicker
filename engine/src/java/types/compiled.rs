@@ -31,6 +31,7 @@ pub struct Access {
 /// its instruction (0 until `code` sets it).
 #[derive(Clone, Debug)]
 pub struct Call {
+    pub is_static: bool,
     pub owner: String,
     pub name: String,
     pub descriptor: String,
@@ -266,10 +267,10 @@ impl<'a> Pool<'a> {
         Some((self.class(class)?, self.text(name)?))
     }
     /// A method reference of a class or an interface.
-    fn call(&self, index: u16) -> Option<Call> {
+    fn call(&self, index: u16, is_static: bool) -> Option<Call> {
         let Constant::Call(class, pair) = *self.0.get(index as usize)? else { return None };
         let Constant::Pair(name, descriptor) = *self.0.get(pair as usize)? else { return None };
-        Some(Call { owner: self.class(class)?, name: self.text(name)?, descriptor: self.text(descriptor)?, line: 0 })
+        Some(Call { is_static, owner: self.class(class)?, name: self.text(name)?, descriptor: self.text(descriptor)?, line: 0 })
     }
 }
 
@@ -605,7 +606,7 @@ fn code(reader: &mut Reader, pool: &Pool, method: &mut CompiledMethod, refs: &mu
             method.opaque = true;
         } else if (0xb6..=0xb9).contains(&opcode) {
             let index = u16::from_be_bytes([*bytes.get(pc + 1)?, *bytes.get(pc + 2)?]);
-            method.calls.extend(pool.call(index).map(|call| Call { line: line_at(&lines, pc), ..call }));
+            method.calls.extend(pool.call(index, opcode == 0xb8).map(|call| Call { line: line_at(&lines, pc), ..call }));
         }
         pc += width(bytes, pc)?;
     }

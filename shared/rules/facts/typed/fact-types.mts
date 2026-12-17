@@ -62,6 +62,7 @@ export type FactDocComment = {
   readonly qualifier?: string | undefined;
   readonly lines: readonly string[];
   readonly detailed?: true | false;
+  readonly kind?: 'type' | 'member' | undefined;
 };
 
 export type FactUnit = {

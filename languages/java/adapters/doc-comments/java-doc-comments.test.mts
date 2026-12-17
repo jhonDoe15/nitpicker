@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { javaDocComments as untypedJavaDocComments } from './java-doc-comments.mts';
 
-const javaDocComments: (
-  source: string,
-) => { line: number; qualifier: string; lines: unknown; detailed: unknown }[] =
-  untypedJavaDocComments;
+const javaDocComments: (source: string) => {
+  line: number;
+  qualifier: string;
+  lines: unknown;
+  detailed: unknown;
+  kind?: string | undefined;
+}[] = untypedJavaDocComments;
 
 function declared(source: string) {
   return javaDocComments(source).map(({ line, qualifier }) => [line, qualifier]);
@@ -68,6 +71,11 @@ describe('javaDocComments', () => {
       [35, 'Orders.Marker'],
       [36, 'Orders.Marker.value()'],
     ]);
+    expect(
+      javaDocComments(ORDERS)
+        .filter(({ kind }) => kind === 'type')
+        .map(({ qualifier }) => qualifier),
+    ).toEqual(['Orders', 'Orders.State', 'Orders.Point', 'Orders.Marker']);
   });
 
   it.each([
@@ -87,8 +95,78 @@ describe('javaDocComments', () => {
       'a return in a body',
       'class A {\n  int a() {\n    /** The value. */\n    return 1;\n  }\n}\n',
     ],
+    [
+      'a banner comment starting with three or more asterisks',
+      'class A {\n  /******** Lists ********/\n  public void push() {}\n  /*** Section ***/\n  public void pop() {}\n  /***/\n  public void peek() {}\n}\n',
+    ],
+    [
+      'a single-line or boxed asterisk banner inside /** */',
+      [
+        'class A {',
+        '  /** *** Lists *** */',
+        '  public void push() {}',
+        '  /** ** Section ** */',
+        '  public void pop() {}',
+        '  /** ***Lists*** */',
+        '  public void clear() {}',
+        '  /** ***** */',
+        '  public void reset() {}',
+        '  /**',
+        '   * ********',
+        '   * Lists',
+        '   * ********',
+        '   */',
+        '  public void size() {}',
+        '  /**',
+        '   * ********',
+        '   * ********',
+        '   */',
+        '  public void empty() {}',
+        '  /**',
+        '   * *** Lists ***',
+        '   */',
+        '  public void first() {}',
+        '}',
+      ].join('\n'),
+    ],
   ])('skips %s', (_case, source) => {
     expect(declared(source)).toEqual([]);
+  });
+
+  it('keeps real /** ... */ docs even when they contain bold or asterisk text', () => {
+    const source = [
+      'class A {',
+      '  /** Lists. */',
+      '  public void lists() {}',
+      '  /** **Note** */',
+      '  public void note() {}',
+      '  /** ** Not a short title because it has too many words here ** */',
+      '  public void longTitle() {}',
+      '  /** ** Sentence. ** */',
+      '  public void sentence() {}',
+      '  /** ** @see A ** */',
+      '  public void tagged() {}',
+      '  /** **   ** */',
+      '  public void blankMiddle() {}',
+      '  /**',
+      '   * ********',
+      '   * Line one.',
+      '   * Line two.',
+      '   * ********',
+      '   */',
+      '  public void multi() {}',
+      '}',
+    ].join('\n');
+
+    expect(declared(source)).toEqual([
+      [2, 'A.lists()'],
+      [4, 'A.note()'],
+      [6, 'A.longTitle()'],
+      [8, 'A.sentence()'],
+      [10, 'A.tagged()'],
+      [12, 'A.blankMiddle()'],
+      [14, 'A.multi()'],
+    ]);
   });
 
   it('reads non-ASCII names, type-use annotations and array parameters, and survives stray @s', () => {
@@ -208,6 +286,72 @@ describe('javaDocComments', () => {
       'one()',
       '```',
     ]);
+  });
+
+  it('marks HTML list items in <ul>/<ol> and standalone <li> as bullets without swallowing unclosed lists', () => {
+    const source = [
+      'class A {',
+      '  /**',
+      '   * Returns the effective limit.',
+      '   * <ul>',
+      '   *   <li>null input: default limit</li>',
+      '   *   <li>negative:',
+      '   *       rejected</li>',
+      '   *   <li>- already bulleted</li>',
+      '   * </ul>',
+      '   * <ol><li>first</li><li>second</li></ol> After list.',
+      '   */',
+      '  int limit(Integer requested) { return 0; }',
+      '  /**',
+      '   * Unclosed list:',
+      '   * <ul>',
+      '   *   <li>one case',
+      '   * Plain line after.',
+      '   * @param x the input',
+      '   */',
+      '  int other(int x) { return x; }',
+      '}',
+    ].join('\n');
+
+    expect(javaDocComments(source).map(({ lines, detailed }) => [lines, detailed])).toEqual([
+      [
+        [
+          'Returns the effective limit.',
+          '- null input: default limit',
+          '- negative:',
+          '- rejected',
+          '- already bulleted',
+          '- first',
+          '- second',
+          'After list.',
+        ],
+        false,
+      ],
+      [['Unclosed list:', '- one case', 'Plain line after.'], true],
+    ]);
+  });
+
+  it('ignores list tags inside {@code} and {@literal} and opens a list only when it is closed later', () => {
+    const prose = Array.from({ length: 12 }, (_, i) => `   * Prose ${String(i + 1)}.`);
+    const source = [
+      'class A {',
+      '  /**',
+      '   * Closes with {@code </ul>} then {@code <ul>}',
+      ...prose,
+      '   */',
+      '  int quoted() { return 0; }',
+      '  /**',
+      '   * Closes with </ul> then opens <ul>',
+      ...prose,
+      '   */',
+      '  int stray() { return 0; }',
+      '}',
+    ].join('\n');
+
+    const comments = javaDocComments(source).map(({ lines }) => lines);
+
+    expect(comments.map((lines) => lines.length)).toEqual([13, 14]);
+    expect(comments.flat().filter((line) => line.startsWith('- '))).toEqual([]);
   });
 
   it('reads a Markdown doc comment of /// lines, but not a //// banner', () => {

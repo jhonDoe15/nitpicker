@@ -28,8 +28,9 @@ describe('Javadoc parse errors', () => {
     ]);
     const { findings } = ingestCheckstyle(xml, { root: '/work/app' });
     expect(findings.map((finding) => [finding.rule, finding.location?.line])).toEqual([
-      [`${CHECKS}.javadoc.AtclauseOrderCheck`, 3],
+      ['JavadocParse', 3],
     ]);
+    expect(findings[0]?.message).toBe(PARSE_ERROR.replaceAll('&apos;', "'"));
   });
 
   it('keeps one parse error for each unparsable comment of a file', () => {
@@ -48,9 +49,11 @@ describe('Javadoc parse errors', () => {
       row(12, 'Wrong order of tags.', 'AtclauseOrderCheck'),
     ]);
     expect(
-      ingestCheckstyle(xml, { root: '/work/app' }).findings.map(
-        (finding) => finding.location?.line,
-      ),
-    ).toEqual([3, 12, 12]);
+      ingestCheckstyle(xml, { root: '/work/app' }).findings.map((finding) => finding.rule),
+    ).toEqual([
+      'JavadocParse',
+      `${CHECKS}.javadoc.SummaryJavadocCheck`,
+      `${CHECKS}.javadoc.AtclauseOrderCheck`,
+    ]);
   });
 });
