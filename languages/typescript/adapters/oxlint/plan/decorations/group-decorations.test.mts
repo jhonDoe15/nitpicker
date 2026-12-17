@@ -3,9 +3,14 @@ import { withReplayDecoration } from '../../../../preset/eslint-plugin/replay/de
 import { replayDecorationsOf } from './group-decorations.mts';
 
 const hinted = withReplayDecoration({}, ({ options, settings }) =>
-  options.length === 0 ? { suffixes: [String(settings['hint'])] } : undefined,
+  options.length === 0
+    ? { suffixes: [String(settings['hint'])], holds: 'no-conditions' as const }
+    : undefined,
 );
-const own = withReplayDecoration({}, () => ({ suffixes: ['own'] }));
+const own = withReplayDecoration({}, () => ({
+  suffixes: ['own'],
+  holds: 'no-conditions' as const,
+}));
 
 describe('replay decorations of a config', () => {
   const definitions: Readonly<Record<string, unknown>> = {
@@ -25,7 +30,7 @@ describe('replay decorations of a config', () => {
     };
 
     expect(replayDecorationsOf(rules, { settings: { hint: ' Hint.' }, definition })).toEqual({
-      'react-x/purity': { suffixes: [' Hint.'] },
+      'react-x/purity': { suffixes: [' Hint.'], holds: 'no-conditions' },
     });
   });
 

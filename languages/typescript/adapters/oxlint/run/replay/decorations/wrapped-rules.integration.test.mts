@@ -115,24 +115,25 @@ async function staged(
   return plugins;
 }
 
+function notedLines(lines: readonly string[]): number {
+  return lines.filter((line) => line.includes(upgradeNote('react', 19))).length;
+}
+
 describe('wrapped third-party rules the engine runs', () => {
   it.skipIf(findEngine(process.env) === undefined)(
     'are replayed in Node with the hints and notes of their modules, as the plugin host reports them',
     async () => {
       const engine = String(findEngine(process.env));
-      const notes: number[] = [];
-      for (const root of [older, newer]) {
-        const [fromEngine, fromRules] = await Promise.all([
-          reported(root, engine),
-          reported(root, 'off'),
-        ]);
+      const [olderEngine, olderRules, newerEngine, newerRules] = await Promise.all([
+        reported(older, engine),
+        reported(older, 'off'),
+        reported(newer, engine),
+        reported(newer, 'off'),
+      ]);
 
-        expect(fromEngine).toEqual(fromRules);
-        expect(fromEngine.length).toBeGreaterThan(6);
-        notes.push(fromEngine.filter((line) => line.includes(upgradeNote('react', 19))).length);
-      }
-
-      expect(notes).toEqual([1, 0]);
+      expect([olderEngine, newerEngine]).toEqual([olderRules, newerRules]);
+      expect(Math.min(olderEngine.length, newerEngine.length)).toBeGreaterThan(6);
+      expect([notedLines(olderEngine), notedLines(newerEngine)]).toEqual([1, 0]);
     },
   );
 
