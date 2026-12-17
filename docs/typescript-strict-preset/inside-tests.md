@@ -613,7 +613,9 @@ counts code of another workspace package.
   runner's own test files, the same set the gate reads (Vitest's `include` plus `*.test-d.*` and
   `*.spec-d.*` type tests, Jest's `testMatch`/`testRegex`, Mocha's spec, which is
   `test/*.{js,cjs,mjs}` and not recursive by default, and the `node --test` patterns, where a
-  `*.spec.*` name is not a default). Rename or move the file as the message says. The structure check reports the same rule on the
+  `*.spec.*` name is not a default). A collected test can also load suites through direct or
+  transitive runtime imports. Type-only imports do not run a suite. Rename or move an uncollected
+  file as the message says. The structure check reports the same rule on the
   `package.json` of a workspace package (npm, yarn or pnpm workspaces) that has test files but no
   `test` script, when the root test config does not include it either: a root Vitest config's
   `test.projects` (read as literals; a glob or a path to the package or its config counts), its
