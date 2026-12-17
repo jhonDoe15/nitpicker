@@ -14,6 +14,7 @@ export function usesProjectConfig(precedence: readonly string[] | undefined): bo
 const HEAD_CHECKOUT_FACTS = [
   'conventions',
   'conventionPins',
+  'votedConventions',
   'generatedFiles',
   'playwrightFiles',
   'frameworks',

@@ -30,6 +30,15 @@ formatter). It comes, in this order, from:
    `**/*Test.java` around the plugin does not hide it. Within a file palantir wins when both are
    named; across files the most common declaration wins, and a tie goes to the formatter more Java
    files follow, then to palantir as within a file.
+   When no build file names a formatter, one the project runs outside the build counts as declared
+   too: a `.pre-commit-config.yaml` hook (`pretty-format-java`, with `--aosp` or `--palantir`, or a
+   local hook that calls either formatter), a CI file (`.github/workflows/*.yml`, `.gitlab-ci.yml`,
+   `Jenkinsfile`, `.circleci/config.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`), a git
+   hook script under `.githooks/`, `.git-hooks/` or `.husky/`, or an IntelliJ plugin turned on in a
+   checked-in `.idea/google-java-format.xml` (its `AOSP` style reads as 4 spaces) or
+   `.idea/palantir-java-format.xml`. Lines that start with `#` or `//` are skipped, and the printed
+   line names the file, for example `(from .pre-commit-config.yaml)`. A pinned width that this
+   formatter would contradict turns it off (`none`) instead of failing the run.
 3. The Java files, when the build names nothing: each file votes from a call the formatter wrapped
    after `(`, never from its longest line, and a file with no such call votes for nothing. Two spaces
    or four spaces wrapped at 100 vote `google`, four spaces wrapped at 120 `palantir`, and block
@@ -38,7 +47,14 @@ formatter). It comes, in this order, from:
    formatter rewrote votes for it in 94% or more of its voting files, while hand-written code gives
    any formatter little more than half, and the margin leaves room for vendored or generated
    tab-indented files, which vote `none`. With weaker or no evidence no formatter runs (`none`), and
-   the run prints the vote counts and how to pin `java.formatter` to check one. A project without
+   the run prints the vote counts and how to pin `java.formatter` to check one. A formatter the vote
+   chose prints how many of the sampled Java files had wrapped code to vote on, and the run then checks
+   the vote against the format check itself: when more than half of the Java files it checks (summed
+   over all modules) are not formatted with that formatter, the code does not follow it, so the format
+   findings are dropped and one descriptive `unconfirmed-formatter` finding says so, with the counts.
+   `--fix --all` does the same before it writes: when the voted formatter would change more than half
+   of the Java files, it rewrites none and its note says why. A declared or pinned formatter is never
+   dropped this way. The width the voted formatter set stays. A project without
    Java files keeps the default and prints nothing. An IntelliJ project with four spaces and 120
    columns looks like palantir-java-format to the measure; pin `java.formatter` to `none` for it.
 

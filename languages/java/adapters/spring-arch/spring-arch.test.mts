@@ -190,7 +190,7 @@ describe('readSpringArchFindings messages', () => {
     ],
     [
       violation('spring-test-placement', 'com.shop.orders.FlowTest'),
-      'Test FlowTest with new and mocks, or run it as an integration test: name it FlowIT (Failsafe runs *IT on Maven) or put it in an integration test source set. Both keep its package, so package-private classes stay visible; a package named integration or it also counts.',
+      'Run FlowTest as an integration test. Move it to an integration test source set or rename it FlowIT for Maven Failsafe. Both options preserve package-private access. A package named integration, it or e2e also counts.',
     ],
     [
       violation('spring-no-dirties-context', 'com.shop.orders.FlowTest'),
@@ -377,6 +377,35 @@ describe('readSpringArchFindings findings', () => {
       'src/com.shop.orders.OrderControllerTest.java',
       'src/com.shop.iterators.IteratorTest.java',
     ]);
+  });
+
+  it.each(['src/test/java', 'src/main/java', 'custom'])(
+    'keeps the placement finding without evidence of a separate test source set in %s',
+    (root) => {
+      const file = `${root}/jobs/SweepJobTest.java`;
+      const findings = read([violation('spring-test-placement', 'jobs.SweepJobTest')], () => file);
+
+      expect(findings.map((finding) => finding.path)).toEqual([file]);
+    },
+  );
+
+  it.each([
+    'jobs/src/acceptanceTest/java/jobs/SweepJobTest.java',
+    'src/integrationTest/kotlin/jobs/SweepJobTest.kt',
+    'src/systemTest/groovy/jobs/SweepJobTest.groovy',
+    'src/it/java/jobs/SweepJobTest.java',
+    'src/e2e/java/jobs/SweepJobTest.java',
+    String.raw`src\smoke\java\jobs\SweepJobTest.java`,
+  ])('keeps only the dirties-context check in %s', (file) => {
+    const findings = read(
+      [
+        violation('spring-test-placement', 'jobs.SweepJobTest'),
+        violation('spring-no-dirties-context', 'jobs.SweepJobTest'),
+      ],
+      () => file,
+    );
+
+    expect(findings.map((finding) => finding.rule)).toEqual(['spring-no-dirties-context']);
   });
 
   it('leaves the layout and test placement of a demonstration module alone, and its other rules', () => {

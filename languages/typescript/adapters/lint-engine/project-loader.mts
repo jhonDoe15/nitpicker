@@ -1,6 +1,8 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { configModuleUrl } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
+import type { Environment } from '../../../../shared/processes/environment.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import type { FlatEntry } from './typed/flat-config.mts';
 
@@ -54,9 +56,11 @@ function checkedEntries(label: string, entries: readonly FlatEntry[]): readonly 
   return entries;
 }
 
-export async function projectEntries(file: string): Promise<FlatEntry[]> {
+export async function projectEntries(file: string, environment: Environment): Promise<FlatEntry[]> {
   const label = `ESLint config ${path.basename(file)}`;
-  const exported = await described(`${label} could not be loaded`, () => loadedConfig(file));
+  const exported = await described(`${label} could not be loaded`, () =>
+    loadedConfig(file, environment),
+  );
   if (typeof exported !== 'object' || exported === null) {
     throw new TypeError(`${label} must export a flat config array or object`);
   }
@@ -74,10 +78,10 @@ function eslintConfigModule(): { defineConfig: (config: object) => FlatEntry[] }
   return load('eslint/config');
 }
 
-async function loadedConfig(file: string): Promise<unknown> {
+async function loadedConfig(file: string, environment: Environment): Promise<unknown> {
   const url = pathToFileURL(file).href;
   if (!TYPESCRIPT_CONFIG.test(file)) {
-    const loaded: unknown = await import(url);
+    const loaded: unknown = await import(configModuleUrl(file, environment));
     return fieldOf(loaded, 'default');
   }
   const loaded = await typescriptLoader(file).import(url);
