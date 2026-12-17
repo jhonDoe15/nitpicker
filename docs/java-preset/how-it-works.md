@@ -159,7 +159,10 @@ gradle -I languages/java/gradle/nitpicker.init.gradle nitpickerJava   (per snaps
   that sets no heap of its own (PMD, SpotBugs, Error Prone, the structure program)
   gets `-XX:MaxRAMPercentage` of 75% divided by the tool slots, through `JDK_JAVA_OPTIONS`
   (a heap the user already set there is kept), and `-XX:GCTimeRatio=4`, so each JVM collects
-  before it grows its heap toward that ceiling. When memory allows fewer slots than there are
+  before it grows its heap toward that ceiling. Gradle starts its Checkstyle workers with a 512 MB
+  heap of its own, so the Checkstyle tasks get the same share as their `maxHeapSize` (the `-Xmx`
+  or `-XX:MaxRAMPercentage` in `JDK_JAVA_OPTIONS`, as a size); a `maxHeapSize` the build sets
+  stays. When memory allows fewer slots than there are
   CPUs, `--max-workers` drops to the slot count (or to the build's own lower
   `org.gradle.workers.max`). When the daemon or a JVM runs out of memory, the tool error names
   the machine's memory and the number of tool JVMs.
