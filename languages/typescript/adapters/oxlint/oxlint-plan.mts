@@ -3,6 +3,7 @@ import { globSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
+import { FOCUSED_TESTS, focusedTestSetting } from './plan/focused-tests.mts';
 import { listNativeRules } from './plan/rule-listing.mts';
 import { listedFiles } from './plan/listed-files.mts';
 import { readLayout } from '../../preset/head-policy.mts';
@@ -176,7 +177,7 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   if (known !== undefined) {
     return known;
   }
-  const rules = enabledRules(fieldOf(config, 'rules'));
+  const rules = enabledRules(config);
   const metadataRules = metadataRulesOf(plan.metadataProjects, config, rules);
   const plain: GroupSettings = {
     rules,
@@ -215,11 +216,16 @@ function candidateFiles(root: string, globs: readonly string[]) {
   );
 }
 
-function enabledRules(rules: unknown = {}): Settings {
+function enabledRules(config: unknown): Settings {
+  const rules = fieldsOf(fieldOf(config, 'rules'));
   return Object.fromEntries(
-    Object.entries(fieldsOf(rules))
+    Object.entries(rules)
       .filter(([, setting]) => severityOf(setting) !== 0)
-      .sort(([left], [right]) => left.localeCompare(right)),
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([id, setting]) => [
+        id,
+        id === FOCUSED_TESTS ? focusedTestSetting(setting, ruleDefinition(config, id)) : setting,
+      ]),
   );
 }
 
