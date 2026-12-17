@@ -16,7 +16,19 @@
       "file": "src/main/java/com/acme/Orders.java",
       "line": 30,
       "name": "reconcile",
-      "lines": ["One.", "Two.", "Three.", "Four.", "Five.", "Six."]
+      "lines": [
+        "One.",
+        "Two.",
+        "Three.",
+        "Four.",
+        "Five.",
+        "Six.",
+        "Seven.",
+        "Eight.",
+        "Nine.",
+        "Ten.",
+        "Eleven."
+      ]
     },
     {
       "file": "app/legacy.py",

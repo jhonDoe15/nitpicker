@@ -6,6 +6,7 @@ import {
   declarationStartWith,
   docEntries,
   headerUntil,
+  isAsteriskBanner,
   lineAt,
   lineStarts,
   matchesFrom,
@@ -114,7 +115,11 @@ function docOf(token: string): DocPart | undefined {
   if (isMarkdownLine(token)) {
     return { kind: 'markdown', text: token.slice(MARKDOWN_MARKER.length) };
   }
-  const javadoc = token.startsWith(`${BLOCK_OPEN}*`) && !token.startsWith(`${BLOCK_OPEN}*/`);
+  const javadoc =
+    token.startsWith(`${BLOCK_OPEN}*`) &&
+    !token.startsWith(`${BLOCK_OPEN}*/`) &&
+    !token.startsWith(`${BLOCK_OPEN}**`) &&
+    !isAsteriskBanner(token.slice(BLOCK_OPEN.length + 1, -BLOCK_CLOSE.length));
   return javadoc
     ? { kind: 'javadoc', text: token.slice(BLOCK_OPEN.length, -BLOCK_CLOSE.length) }
     : undefined;
@@ -213,7 +218,9 @@ function typeDeclaration(code: string, at: number): Declared | undefined {
   const match = new RegExp(TYPE.source, 'uy');
   match.lastIndex = at;
   const found = match.exec(code);
-  return found === null || RESERVED.has(found[3] ?? '') ? undefined : { name: found[3] };
+  return found === null || RESERVED.has(found[3] ?? '')
+    ? undefined
+    : { name: found[3], kind: 'type' };
 }
 
 function memberKind(header: Header, scope: Scope): string | undefined {
