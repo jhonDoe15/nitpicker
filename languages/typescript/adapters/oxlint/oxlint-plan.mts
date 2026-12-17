@@ -20,6 +20,8 @@ import {
 } from './plan/decorated-files.mts';
 import { RUN_ALONE_STATUS } from '../../../../shared/processes/run-hosts/run-host-client.mts';
 import { FRESH_MODULES_VARIABLE } from '../../../../shared/processes/run-hosts/fresh-modules.mts';
+import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
+import type { ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -28,6 +30,7 @@ type GroupSettings = {
   readonly globals: Readonly<Record<string, string>>;
   readonly settings: unknown;
   readonly programRules?: readonly string[];
+  readonly replayDecorations?: ReplayDecorations;
 };
 
 type Group = GroupSettings & { readonly files: string[] };
@@ -178,11 +181,14 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   }
   const rules = enabledRules(fieldOf(config, 'rules'));
   const metadataRules = metadataRulesOf(plan.metadataProjects, config, rules);
-  const plain: GroupSettings = {
-    rules,
-    globals: sortedGlobals(fieldOf(fieldOf(config, 'languageOptions'), 'globals')),
-    settings: fieldOf(config, 'settings') ?? {},
-  };
+  const plain: GroupSettings = withReplayDecorations(
+    {
+      rules,
+      globals: sortedGlobals(fieldOf(fieldOf(config, 'languageOptions'), 'globals')),
+      settings: fieldOf(config, 'settings') ?? {},
+    },
+    (ruleId) => ruleDefinition(config, ruleId),
+  );
   for (const ruleId of typedRulesOf(config, rules)) {
     plan.typedPluginRules.add(ruleId);
   }
