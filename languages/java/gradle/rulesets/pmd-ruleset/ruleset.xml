@@ -576,6 +576,10 @@ self::MethodCall[@MethodName = 'next'][parent::DoStatement]
      [*[2][self::ReturnStatement or self::ThrowStatement or self::ContinueStatement or self::BreakStatement
            or self::Block/*[last()][self::ReturnStatement or self::ThrowStatement or self::ContinueStatement
                                     or self::BreakStatement]]])]
+| self::MethodCall[parent::ArgumentList/parent::MethodCall
+    [@MethodName = ('assertTrue', 'assertFalse', 'assertEquals', 'assertNotEquals')
+     or (@MethodName = 'assertThat' and
+         (ArgumentList/@Size > 1 or parent::MethodCall[@MethodName = ('isTrue', 'isFalse', 'isEqualTo', 'isNotEqualTo')]))]]
 ]]></value>
       </property>
     </properties>

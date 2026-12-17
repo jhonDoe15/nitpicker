@@ -326,3 +326,8 @@ fn close_resource_skips_only_locals_the_method_provably_does_not_own() {
         .collect();
     assert_eq!(lines("close-resource", "CloseResource"), expected);
 }
+
+#[test]
+fn result_set_navigation_must_be_checked_by_the_assertion_itself() {
+    assert_eq!(lines("result-set", "CheckResultSet"), ["Rows.java:13", "Rows.java:14", "Rows.java:15", "Rows.java:16", "Rows.java:17"]);
+}
