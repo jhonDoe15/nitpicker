@@ -1,3 +1,4 @@
+import { withoutLocalAutoScans } from '../../spring/configuration/component-scans.mts';
 import { FIXED_SLEEP_RULE } from '../../../catalog/rules/review-rule-names.mts';
 import { readFileSync } from 'node:fs';
 import { sourceTextReader } from '../function-locator.mts';
@@ -182,7 +183,10 @@ function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
     ),
     { projectRoot, roots: callUntyped(springRoots, context), readText: sourceText },
   );
-  return callUntyped(withoutSpringCoveredReads, constrained);
+  return withoutLocalAutoScans(
+    findingsOf(callUntyped(withoutSpringCoveredReads, constrained)),
+    sourceText,
+  );
 }
 
 function withProjectFilters(findings: unknown, context: SarifContext): unknown {
