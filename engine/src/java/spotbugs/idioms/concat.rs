@@ -5,7 +5,9 @@
 //! - From Java 9 on it writes one `invokedynamic`, with each constant folded into its recipe, so only a
 //!   concatenation of variables alone is reported (`s += x`, `s = s + i`).
 //! A local that is not the first operand (`s = x + s`, `s = "[" + s + "]"`), a field and `s.concat(x)` are never
-//! reported. One finding per method at priority 2: the first concatenation in code order for the new form, the
+//! reported. A chain written out by hand, `s = new StringBuilder(s).append(x).toString()` or
+//! `s = new StringBuilder().append(s).append(x).toString()` (or `StringBuffer`), is what javac writes before Java 9
+//! and is reported in every release, constants or not, when the local is what it starts with. One finding per method at priority 2: the first concatenation in code order for the new form, the
 //! last one for the `StringBuilder` form. The release is `--release`, else `--source`, else the JDK's.
 use super::super::observed::observed;
 use super::super::{Context, place};
@@ -76,6 +78,9 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
     if left.kind() != "identifier" || !matches!(context.resolver.binding(left, context.text(left)), Some(Binding::Local(Some(kind))) if is_string(Some(kind.clone()))) {
         return false;
     }
+    if !compound && written_out(context, right, context.text(left)) {
+        return true;
+    }
     let mut parts = Vec::new();
     operands(context, right, &mut parts);
     if compound {
@@ -83,6 +88,37 @@ fn appends<'a>(context: &Context<'a>, node: Node<'a>, indy: bool) -> bool {
     }
     let first_is_local = parts.first().is_some_and(|first| first.kind() == "identifier" && context.text(*first) == context.text(left) && (compound || context.resolver.binding(*first, context.text(*first)).is_some_and(|bound| matches!(bound, Binding::Local(_)))));
     parts.len() >= 2 && first_is_local && !(indy && parts.iter().any(|part| constant(context, *part)))
+}
+
+/// `new StringBuilder(name).append(..)...toString()` or `new StringBuilder().append(name).append(..)...toString()`,
+/// also with `StringBuffer`: a builder chain that starts with the local and appends something to it.
+fn written_out(context: &Context, right: Node, name: &str) -> bool {
+    fn arguments(node: Node) -> Vec<Node> {
+        node.child_by_field_name("arguments").map(crate::engine::source::named_children).unwrap_or_default()
+    }
+    let call = unwrap(right);
+    let named = |call: Node, wanted: &str| call.kind() == "method_invocation" && call.child_by_field_name("name").is_some_and(|called| context.text(called) == wanted);
+    if !named(call, "toString") || !arguments(call).is_empty() {
+        return false;
+    }
+    let mut appended = Vec::new();
+    let mut at = call.child_by_field_name("object").map(unwrap);
+    while let Some(inner) = at.filter(|inner| named(*inner, "append")) {
+        let [argument] = arguments(inner)[..] else { return false };
+        appended.push(unwrap(argument));
+        at = inner.child_by_field_name("object").map(unwrap);
+    }
+    let Some(creation) = at.filter(|creation| creation.kind() == "object_creation_expression") else { return false };
+    let builder = matches!(context.resolver.type_of(creation).map(|kind| kind.erased()), Some(Type::Class(class, _)) if class == "java.lang.StringBuilder" || class == "java.lang.StringBuffer");
+    appended.reverse();
+    let seed = arguments(creation);
+    let local = |node: Node| node.kind() == "identifier" && context.text(node) == name;
+    let starts = match seed[..] {
+        [seed] => local(unwrap(seed)) && !appended.is_empty(),
+        [] => appended.first().is_some_and(|first| local(*first)) && appended.len() >= 2,
+        _ => false,
+    };
+    builder && starts
 }
 
 pub fn check<'a>(context: &Context<'a>, methods: &[Compiled<'a>]) {
