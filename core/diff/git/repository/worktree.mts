@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from './command.mts';
+import { coneBreaksLinks, parentsOf } from './cone-links.mts';
 import { realTemporaryDirectory } from '../../../tooling/temporary-files.mts';
 import { firstErrorLine } from '../../../../shared/messages/error-chain.mts';
 import { byText } from '../../../../shared/text-order/by-text.mts';
@@ -109,11 +110,6 @@ export function isSparseWorktree(worktreeRoot: string): boolean {
   return found.ok && found.value;
 }
 
-function parentsOf(folder: string): string[] {
-  const parts = folder.split('/');
-  return parts.slice(0, -1).map((_part, index) => parts.slice(0, index + 1).join('/'));
-}
-
 function sparseCheckoutConePatterns(cone: readonly string[]): string {
   const leaves = new Set(
     cone.filter((folder) => !cone.some((other) => folder.startsWith(`${other}/`))),
@@ -128,6 +124,7 @@ function sparseCheckoutConePatterns(cone: readonly string[]): string {
 }
 
 function checkOutCone(
+  repositoryRoot: string,
   worktreeRoot: string,
   { commitSha, cone }: { readonly commitSha: string; readonly cone: readonly string[] },
 ): string {
@@ -143,6 +140,10 @@ function checkOutCone(
     DETACH,
     commitSha,
   ]);
+  if (coneBreaksLinks(worktreeRoot, { commitSha, cone })) {
+    unregisterWorktree(repositoryRoot, worktreeRoot);
+    runGit(repositoryRoot, [WORKTREE, 'add', DETACH, worktreeRoot, commitSha]);
+  }
   return worktreeRoot;
 }
 
@@ -160,7 +161,7 @@ function addWorktree(
   });
   const added =
     registered.ok && sparse
-      ? attempt(() => checkOutCone(worktreeRoot, { commitSha, cone }))
+      ? attempt(() => checkOutCone(repositoryRoot, worktreeRoot, { commitSha, cone }))
       : registered;
   function remove(): string | undefined {
     const cleanupError = removeWorktree(repositoryRoot, {
@@ -175,9 +176,10 @@ function addWorktree(
 
 /**
  * With a `cone` of repository-relative folders, checks out only them and the files beside their
- * parents. The sparse settings go on the checkout command line, since `git sparse-checkout set`
- * would turn on extensions.worktreeConfig in the user's repository; the skip-worktree bits left in
- * the worktree's own index keep its later status, diff and ls-files calls clean.
+ * parents, with the sparse settings on the command line (`git sparse-checkout set` would turn on
+ * extensions.worktreeConfig in the user's repository). A link in the checked-out cone that points
+ * out of it, or at a file the cone left out, redoes the worktree as a full checkout, so no caller
+ * depends on the cone being predicted right.
  */
 export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRequest): Worktree {
   const worktree = addWorktree(repositoryRoot, request);
