@@ -10,7 +10,7 @@ import {
   startReuseAhead,
   stopReuseAhead,
 } from './reuse-ahead.mts';
-import { RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
+import { REQUEST_FILE, RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
 import { reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
 import { startGradleReuse } from './reuse-start.mts';
 import {
@@ -104,7 +104,7 @@ describe('the review rules computed ahead in a child process', () => {
   it('computes in-process, never an empty list, when the child fails', () => {
     const root = walkerProject();
     startReuseAhead(reviewRequest(root, inputsWith()) ?? '', (folder) => {
-      writeFileSync(path.join(folder, 'request.json'), '{');
+      writeFileSync(path.join(folder, REQUEST_FILE), '{');
       return launchReuseProcess(folder);
     });
     const calls: Inputs[] = [];
@@ -186,6 +186,7 @@ describe('policy options that do not survive JSON', () => {
     ['a function', { exclude: [() => 'x'] }],
     ['a missing array entry', { exclude: [undefined] }],
     ['a number JSON cannot hold', { neverReturns: [Number.NaN] }],
+    ['a class instance', { exclude: [new Date(0)] }],
   ])('keep %s in-process, as given', (_name, policy) => {
     const root = walkerProject();
     const calls: Inputs[] = [];
@@ -202,9 +203,14 @@ describe('policy options that do not survive JSON', () => {
   it('carry plain values and leave out the options the review rules do not read', () => {
     const root = walkerProject();
     const policy = { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'], layout: () => 'x' };
+    const bare = Object.assign(Object.create(null) as object, { depth: 2, parent: null });
+    const projects = [{ ...PROJECTS[0], bare }];
 
-    expect(JSON.parse(reviewRequest(root, inputsWith(policy)) ?? '{}')).toMatchObject({
+    expect(JSON.parse(reviewRequest(root, { projects, kotlin: true, policy }) ?? '{}')).toEqual({
       part: 'review',
+      projectRoot: root,
+      kotlin: true,
+      projects: [{ ...PROJECTS[0], bare: { depth: 2, parent: null } }],
       policy: { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'] },
     });
   });

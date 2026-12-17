@@ -53,6 +53,18 @@ function failedFlags(modules: readonly { readonly output: string }[]): unknown[]
   return modules.map(({ output }) => fieldOf(parseJson(readFileSync(output, 'utf8')), 'failed'));
 }
 
+/** A stand-in engine binary that writes an empty report for each module of its request. */
+function writeEngineScript(binary: string): void {
+  const script = [
+    `#!${process.execPath}`,
+    "const { readFileSync, writeFileSync } = require('node:fs');",
+    'const request = JSON.parse(readFileSync(process.argv[3], "utf8"));',
+    'for (const { output } of request.modules) writeFileSync(output, "{}\\n");',
+  ].join('\n');
+  writeFileSync(binary, script);
+  chmodSync(binary, 0o755);
+}
+
 describe('effectsRequest', () => {
   it('turns the input lines of a module into one engine module each', () => {
     const request = effectsRequest([
@@ -139,14 +151,7 @@ describe('effectsOnEngine', () => {
 
   it('starts the engine binary itself when no runner is given', () => {
     const { modules, context } = setup();
-    const script = [
-      `#!${process.execPath}`,
-      "const { readFileSync, writeFileSync } = require('node:fs');",
-      'const request = JSON.parse(readFileSync(process.argv[3], "utf8"));',
-      'for (const { output } of request.modules) writeFileSync(output, "{}\\n");',
-    ].join('\n');
-    writeFileSync(context.environment.NITPICKER_ENGINE, script);
-    chmodSync(context.environment.NITPICKER_ENGINE, 0o755);
+    writeEngineScript(context.environment.NITPICKER_ENGINE);
 
     effectsOnEngine(modules, context);
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
@@ -241,6 +246,15 @@ describe('startEffectsOnEngine', () => {
     expect(handles).toEqual([0]);
     expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
     expect(existsSync(calls[0]?.argumentList[1] ?? '')).toBe(false);
+  });
+
+  it('starts the engine binary itself in the background when no hook is given', () => {
+    const { modules, context } = setup();
+    writeEngineScript(context.environment.NITPICKER_ENGINE);
+
+    startEffectsOnEngine(modules, context)();
+
+    expect(modules.map(({ output }) => readFileSync(output, 'utf8'))).toEqual(['{}\n', '{}\n']);
   });
 
   it('reports every module as failed when the engine cannot be started', () => {

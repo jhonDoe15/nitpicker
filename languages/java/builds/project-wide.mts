@@ -234,7 +234,6 @@ export function reportModuleProjects(
   }));
 }
 
-/** The rule families that read only sources and policy, so an ahead run can compute them. */
 export function reviewRuleFindings(
   projectRoot: string,
   options: Pick<WideRun, 'projects' | 'kotlin' | 'policy'>,
@@ -289,11 +288,8 @@ export function projectWideReport(
     ...testOnlyFindings(projectRoot, { projects }),
     ...testRuntimeFindings(projectRoot, { projects }),
   ];
-  const afterReuse = reviewRulesAhead(
-    projectRoot,
-    { projects, kotlin, policy },
-    reviewRuleFindings,
-  );
+  const review = { projects, kotlin, policy };
+  const afterReuse = reviewRulesAhead(projectRoot, review, reviewRuleFindings);
   const reuse = jvmReuseAhead(projectRoot, {
     projects,
     kotlin,

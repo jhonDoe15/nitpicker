@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,21 +45,6 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, rmSync: fsMock.rmSync, statSync: fsMock.statSync };
 });
 
-const readMock = vi.hoisted((): { failure: Error | undefined } => ({ failure: undefined }));
-
-vi.mock('../reporting/java-reports.mts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../reporting/java-reports.mts')>();
-  return {
-    ...actual,
-    readJavaFindings: (...args: Parameters<typeof actual.readJavaFindings>) => {
-      if (readMock.failure !== undefined) {
-        throw readMock.failure;
-      }
-      return actual.readJavaFindings(...args);
-    },
-  };
-});
-
 import { buildFindings } from './build-findings.mts';
 import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
 import { ageTree } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
@@ -67,7 +53,7 @@ import {
   projectWithReports,
   removeTemporaryReportProjects,
 } from '../reporting/__tests__/java-report-project.mts';
-import { reportBaseOf } from '../test-support/report-base.mts';
+import { reportBaseOf, rootReports } from '../test-support/report-base.mts';
 import {
   fieldOf,
   fieldsOf,
@@ -139,7 +125,6 @@ function failReportRemoval(code: string, message: string): void {
 }
 
 afterEach(() => {
-  readMock.failure = undefined;
   fsMock.rmSync.mockReset();
   if (fsMock.actualRmSync !== undefined) {
     fsMock.rmSync.mockImplementation(fsMock.actualRmSync);
@@ -274,8 +259,11 @@ function writeEffectsModuleReport(projectRoot: string, reportBase: string, javaH
   );
 }
 
-function buildBesideEngine() {
+function buildBesideEngine({ checkstyle = true }: { readonly checkstyle?: boolean } = {}) {
   const projectRoot = projectWithReports();
+  if (!checkstyle) {
+    rmSync(path.join(rootReports(projectRoot), 'checkstyle.xml'));
+  }
   writeFileSync(path.join(projectRoot, 'settings.gradle'), '');
   const engine = slowEngine();
   const listedAtExit: string[][] = [];
@@ -298,15 +286,14 @@ describe('buildFindings with the effects engine beside the report read', () => {
 
     const rules = run().findings.map(({ rule }) => rule);
 
-    expect(rules).toContain('effects-degraded');
+    expect(rules.filter((rule) => rule.startsWith('effects'))).toEqual(['effects-degraded']);
     expect(projectFilePaths(projectRoot)).toEqual(listedAtExit[0]);
   });
 
   it('waits for the engine before it passes on a read that failed', () => {
-    const { engine, run } = buildBesideEngine();
-    readMock.failure = new Error('the read broke');
+    const { engine, run } = buildBesideEngine({ checkstyle: false });
 
-    expect(run).toThrow('the read broke');
+    expect(run).toThrow(/^The java preset found no Checkstyle report for project :$/u);
     expect(existsSync(engine.done)).toBe(true);
   });
 });
