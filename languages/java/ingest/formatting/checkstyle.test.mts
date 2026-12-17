@@ -30,8 +30,7 @@ describe('Javadoc parse errors', () => {
     expect(findings.map((finding) => [finding.rule, finding.location?.line])).toEqual([
       ['JavadocParse', 3],
     ]);
-    expect(findings[0]?.message).toContain('Escape literal < and >');
-    expect(findings[0]?.message).toContain('{@code');
+    expect(findings[0]?.message).toBe(PARSE_ERROR.replaceAll('&apos;', "'"));
   });
 
   it('keeps one parse error for each unparsable comment of a file', () => {
