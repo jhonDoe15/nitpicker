@@ -1,6 +1,6 @@
 import type TypeScript from 'typescript';
-import { typescriptApi } from '../../typed/typescript-program.mts';
-import { type Report, ancestorsOf, callTaking, unwrapped } from './report-nodes.mts';
+import { typescriptApi } from '../../../typed/typescript-program.mts';
+import { type Report, ancestorsOf, callTaking, unwrapped } from '../report-nodes.mts';
 
 const ts = typescriptApi();
 
