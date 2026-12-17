@@ -1,4 +1,4 @@
-//! The five @vitest/eslint-plugin rules the engine ports against what the plugin reports with the options nitpicker's
+//! The six @vitest/eslint-plugin rules the engine ports against what the plugin reports with the options nitpicker's
 //! preset gives them. The expected rows come from
 //! `parity/typescript-vitest-expected.mts tests/fixtures/typescript-vitest <out>`.
 use std::path::Path;
@@ -6,12 +6,13 @@ use std::process::Command;
 
 type Row = Vec<serde_json::Value>;
 
-const OPTIONS: [(&str, &str); 5] = [
+const OPTIONS: [(&str, &str); 6] = [
     ("vitest/expect-expect", r#"[{"assertFunctionNames":["expect","assert","expectTypeOf","assertType"]}]"#),
     ("vitest/no-conditional-expect", "[]"),
     ("vitest/no-conditional-in-test", "[]"),
     ("vitest/no-identical-title", "[]"),
     ("vitest/valid-expect", r#"[{"maxArgs":2}]"#),
+    ("vitest/no-focused-tests", r#"[{"fixable":true}]"#),
 ];
 
 fn sorted(mut rows: Vec<Row>) -> Vec<Row> {

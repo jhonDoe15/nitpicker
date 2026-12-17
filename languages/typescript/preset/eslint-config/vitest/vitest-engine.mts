@@ -13,6 +13,7 @@ export const ENGINE_VITEST_RULES: ReadonlySet<string> = new Set([
   'vitest/no-conditional-in-test',
   'vitest/no-identical-title',
   'vitest/valid-expect',
+  'vitest/no-focused-tests',
 ]);
 
 const VITEST = runnerEngine({
@@ -24,6 +25,7 @@ const VITEST = runnerEngine({
       { assertFunctionNames: isNameList, additionalTestBlockFunctions: isStringList },
     ],
     ['vitest/no-conditional-expect', { expectAssertions: isBoolean }],
+    ['vitest/no-focused-tests', { fixable: isBoolean }],
     [
       'vitest/valid-expect',
       {
