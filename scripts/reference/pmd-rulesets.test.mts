@@ -5,7 +5,7 @@ import { pmdRulesetSources } from './pmd-rulesets.mjs';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const EXCLUDED = /<exclude name="(\w+)"\/>/gu;
-const REFERENCED = /<rule ref="category\/java\/\w+\.xml\/(\w+)"\/>/gu;
+const REFERENCED = /<rule ref="category\/java\/\w+\.xml\/(\w+)"\/?>/gu;
 
 function generated(name: string): string {
   return readFileSync(path.join(REPOSITORY_ROOT, `languages/java/gradle/${name}.xml`), 'utf8');
@@ -35,8 +35,11 @@ describe('the PMD rulesets', () => {
     ).toEqual([]);
   });
 
-  it.each(['SystemPrintln', 'AvoidDuplicateLiterals'])('runs %s on main sources only', (rule) => {
-    expect(namedIn(generated('pmd-ruleset'), EXCLUDED, rule)).toEqual([rule]);
-    expect(namedIn(generated('pmd-main-ruleset'), REFERENCED, rule)).toEqual([rule]);
-  });
+  it.each(['SystemPrintln', 'AvoidDuplicateLiterals', 'AbstractClassWithoutAbstractMethod'])(
+    'runs %s on main sources only',
+    (rule) => {
+      expect(namedIn(generated('pmd-ruleset'), EXCLUDED, rule)).toEqual([rule]);
+      expect(namedIn(generated('pmd-main-ruleset'), REFERENCED, rule)).toEqual([rule]);
+    },
+  );
 });

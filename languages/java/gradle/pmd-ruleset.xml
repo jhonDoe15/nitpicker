@@ -359,6 +359,7 @@ return .[empty(*[1][not(self::ArgumentList or self::ThisExpression)])]
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml">
+    <!-- Runs on main sources only (pmd-main-ruleset.xml): an abstract test base class stops the runner from instantiating it. -->
     <exclude name="AbstractClassWithoutAbstractMethod"/>
     <!-- Runs on main sources only (pmd-main-ruleset.xml): a test writes addresses as input data. -->
     <exclude name="AvoidUsingHardCodedIP"/>
@@ -500,12 +501,6 @@ return .[$name != '']
       <property name="violationSuppressXPath"
                 value="self::SwitchStatement[not(*/SwitchLabel/*[self::TypePattern or self::RecordPattern
                        or self::NullLiteral])] | self::*[*/SwitchLabel[@Default = true()][NullLiteral]]"/>
-    </properties>
-  </rule>
-  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
-    <properties>
-      <property name="violationSuppressXPath"
-                value="./ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass')]"/>
     </properties>
   </rule>
   <rule ref="category/java/bestpractices.xml/UnitTestShouldUseTestAnnotation">

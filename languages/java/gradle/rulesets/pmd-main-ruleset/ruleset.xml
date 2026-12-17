@@ -22,3 +22,10 @@
   </rule>
   <rule ref="category/java/bestpractices.xml/SystemPrintln"/>
   <rule ref="category/java/errorprone.xml/AvoidDuplicateLiterals"/>
+  <!-- Abstract test base classes stop the runner from instantiating them, so the rule runs on main sources only. -->
+  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">
+    <properties>
+      <property name="violationSuppressXPath"
+                value="./ModifierList/Annotation[pmd-java:typeIs('jakarta.persistence.MappedSuperclass') or pmd-java:typeIs('javax.persistence.MappedSuperclass')]"/>
+    </properties>
+  </rule>

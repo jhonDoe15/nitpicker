@@ -124,4 +124,21 @@ describe("the shipped PMD ruleset under a project's ruleset", () => {
       ].join('\n'),
     );
   });
+
+  it('keeps AbstractClassWithoutAbstractMethod on main sources with its @MappedSuperclass suppression', () => {
+    const layers = layer([
+      '  <rule ref="category/java/bestpractices.xml"/>',
+      '  <rule ref="category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod">',
+      '    <priority>2</priority>',
+      '  </rule>',
+    ]);
+
+    expect(references(layers.project ?? '')).not.toContain(
+      'category/java/bestpractices.xml/AbstractClassWithoutAbstractMethod',
+    );
+    expect(layers.replaced).toEqual([]);
+    expect(excludes(layers.main ?? '')).toEqual(['AbstractClassWithoutAbstractMethod']);
+    expect(layers.main).toContain('jakarta.persistence.MappedSuperclass');
+    expect(layers.main).toContain('javax.persistence.MappedSuperclass');
+  });
 });
