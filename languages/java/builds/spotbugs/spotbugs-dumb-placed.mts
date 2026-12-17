@@ -224,6 +224,10 @@ export const DUMB_PLACED: Readonly<Record<string, Placed>> = {
     text: 'Method invokes inefficient new String(String) constructor',
     levels: { 2: NOTE },
   },
+  SBSC_USE_STRINGBUFFER_CONCATENATION: {
+    text: 'Method concatenates strings using + in a loop',
+    levels: { 2: NOTE },
+  },
   DM_STRING_VOID_CTOR: {
     text: 'Method invokes inefficient new String() constructor',
     levels: { 2: NOTE },
