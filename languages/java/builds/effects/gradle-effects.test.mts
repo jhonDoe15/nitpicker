@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../shared/test-support/temp-projects.mts';
 import type { EngineRun } from '../../../../shared/engine/engine-run.mts';
 import { fieldOf, listOf, parseJson, textOf } from '../../../../shared/values/readers.mts';
-import { EFFECTS_ENGINE_REQUEST, finishGradleEffects } from './gradle-effects.mts';
+import {
+  EFFECTS_ENGINE_REQUEST,
+  finishGradleEffects,
+  startGradleEffects,
+} from './gradle-effects.mts';
 
 const projectWith = useTempProjects('nitpicker-gradle-effects-');
 
@@ -146,5 +150,45 @@ describe('finishGradleEffects', () => {
       `The effects rules did not run: its Gradle request could not be read: ENOENT: no such file or directory, open '${missing}'`,
     );
     expect(existsSync(path.join(roots[0] ?? '', EFFECTS_ENGINE_REQUEST))).toBe(false);
+  });
+});
+
+describe('startGradleEffects', () => {
+  it('starts one engine per JDK at once and leaves the reports and the cleanup to the join', () => {
+    const { roots, environment } = setup();
+    const started: Started[] = [];
+    const run = engine(started);
+    const launch = (argumentList: readonly string[]) => {
+      started.push({ modules: [], jdk: 'launched' });
+      return () => run(argumentList);
+    };
+
+    const join = startGradleEffects(roots.slice(0, 3), { environment, launch });
+    const beforeJoin = {
+      launched: started.length,
+      requests: roots
+        .slice(0, 3)
+        .map((root) => existsSync(path.join(root, EFFECTS_ENGINE_REQUEST))),
+      reports: roots.slice(0, 3).map((root) => existsSync(path.join(root, 'effects.json'))),
+    };
+    join();
+
+    expect(beforeJoin).toEqual({
+      launched: 2,
+      requests: [true, true, true],
+      reports: [false, false, false],
+    });
+    expect(
+      roots
+        .slice(0, 3)
+        .map((root) => [
+          readFileSync(path.join(root, 'effects.json'), 'utf8'),
+          existsSync(path.join(root, EFFECTS_ENGINE_REQUEST)),
+        ]),
+    ).toEqual([
+      ['{"engine":true}\n', false],
+      ['{"engine":true}\n', false],
+      ['{"engine":true}\n', false],
+    ]);
   });
 });

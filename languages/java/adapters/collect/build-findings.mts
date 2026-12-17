@@ -31,7 +31,8 @@ import {
   skippedModuleFindings,
 } from '../gradle-wrapper/partial/failed-tool-tasks.mts';
 import { checkedModules, isWholeBuild } from './checked-modules.mts';
-import { finishGradleEffects } from '../../builds/effects/gradle-effects.mts';
+import { startGradleEffects } from '../../builds/effects/gradle-effects.mts';
+import type { EffectsJoin } from '../../builds/effects/effects-engine.mts';
 import { withReportBase } from './report-base/report-base.mts';
 import { errorPronePlanNotes } from '../errorprone/plans/plan-notes.mts';
 import { withFrozenListings } from '../../../../shared/project-files/listing-cache.mts';
@@ -154,14 +155,25 @@ function testsFailuresOrStopped(
   }
 }
 
-function finishEffects(
+/**
+ * Runs `read` with the build's effects engine started beside it. `read` joins the engine where
+ * it merges the effects reports; the join here also covers a read that throws or never joins,
+ * so no engine outlives the report folder it writes into.
+ */
+function withEffectsBeside<T>(
   modules: readonly { readonly reportRoot: string }[],
   options: JavaRunOptions,
-): void {
-  finishGradleEffects(
+  read: (awaitEffects: EffectsJoin) => T,
+): T {
+  const awaitEffects = startGradleEffects(
     modules.map((module) => module.reportRoot),
     { environment: options.environment ?? {} },
   );
+  try {
+    return read(awaitEffects);
+  } finally {
+    awaitEffects();
+  }
 }
 
 type FinishedGradle = {
@@ -174,11 +186,32 @@ type FinishedGradle = {
 function reportsAfterGradleExited(
   projectRoot: string,
   options: JavaRunOptions,
-  { reportBase, kotlinRun, failedTools, testsFailures }: FinishedGradle,
+  finished: FinishedGradle,
 ): JavaReport {
+  const { reportBase, failedTools } = finished;
   const preset = options.policy?.preset ?? 'java';
   const report = checkedModules(failedTools, { reportBase, preset, projectRoot });
-  finishEffects(report.modules, options);
+  return withEffectsBeside(report.modules, options, (awaitEffects) =>
+    reportsBesideEffects(projectRoot, options, { ...finished, report, awaitEffects }),
+  );
+}
+
+function reportsBesideEffects(
+  projectRoot: string,
+  options: JavaRunOptions,
+  {
+    reportBase,
+    kotlinRun,
+    failedTools,
+    testsFailures,
+    report,
+    awaitEffects,
+  }: FinishedGradle & {
+    readonly report: ReturnType<typeof checkedModules>;
+    readonly awaitEffects: EffectsJoin;
+  },
+): JavaReport {
+  const preset = options.policy?.preset ?? 'java';
   startGradleReuse(projectRoot, report, options.policy);
   const duplicates = {
     reportRoot: reportBase,
@@ -197,6 +230,7 @@ function reportsAfterGradleExited(
     reportBase,
     report,
     completeBuild: isWholeBuild(report, failedTools, projectRoot),
+    awaitEffects,
   });
   const design = gradleDesignFindings({ projectRoot, report, options, reportBase });
   return {
