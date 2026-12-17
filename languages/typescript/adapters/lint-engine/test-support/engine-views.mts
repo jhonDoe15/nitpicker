@@ -26,7 +26,10 @@ export const layeredPolicy: (
   environment: Environment,
 ) => Promise<FlatEntry[]> = untypedLayeredPolicy;
 
-export const projectEntries: (file: string) => Promise<FlatEntry[]> = untypedProjectEntries;
+export const projectEntries: (
+  file: string,
+  environment: Readonly<Record<string, string | undefined>>,
+) => Promise<FlatEntry[]> = untypedProjectEntries;
 
 export { resolveHeadPolicy, withHeadCheckoutFacts } from '../../../preset/head-policy.mts';
 
