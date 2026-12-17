@@ -203,7 +203,8 @@ describe('policy options that do not survive JSON', () => {
   it('carry plain values and leave out the options the review rules do not read', () => {
     const root = walkerProject();
     const policy = { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'], layout: () => 'x' };
-    const bare = Object.assign(Object.create(null) as object, { depth: 2, parent: null });
+    const bare = { depth: 2, parent: null };
+    Reflect.setPrototypeOf(bare, null);
     const projects = [{ ...PROJECTS[0], bare }];
 
     expect(JSON.parse(reviewRequest(root, { projects, kotlin: true, policy }) ?? '{}')).toEqual({

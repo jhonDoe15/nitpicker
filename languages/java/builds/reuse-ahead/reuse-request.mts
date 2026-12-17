@@ -123,7 +123,9 @@ function survivesJson(value: unknown): boolean {
     if (!readsBackAlone(next)) {
       return false;
     }
-    pending.push(...partsOf(next.value));
+    for (const part of partsOf(next.value)) {
+      pending.push(part);
+    }
   }
   return true;
 }
