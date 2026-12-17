@@ -120,7 +120,7 @@ function docOf(token: string): DocPart | undefined {
     : undefined;
 }
 
-function readTokens(source: string): { code: string; docs: Doc[] } {
+export function readJavaDocTokens(source: string): { code: string; docs: Doc[] } {
   const docs: Doc[] = [];
   const code = source.replaceAll(TOKENS, (token: string, index: number) => {
     const last = docs.at(-1);
@@ -257,7 +257,7 @@ function declarationAt(code: string, from: number, scope: Scope): Declared | und
 }
 
 export function javaDocCommentEntries(source: string): DocEntry[] {
-  const { code, docs } = readTokens(source);
+  const { code, docs } = readJavaDocTokens(source);
   const context = { pairs: bracePairs(code), types: typeBodies(code) };
   const starts = lineStarts(source);
   return docs.flatMap((doc) =>
