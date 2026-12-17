@@ -16,6 +16,8 @@ const MIB = 1024 * 1024;
 // One Gradle run of the fixture.
 const RUN_TIMEOUT_MS = 180_000;
 const SLOT_PERCENT = 12.5;
+// The JVM sizes MaxRAMPercentage from at most its default MaxRAM.
+const DEFAULT_MAX_RAM = 128 * 1024 * MIB;
 const HEAP_FILE = 'build/checkstyle-heap.txt';
 const PRINT_HEAP = `
 tasks.register('printCheckstyleHeap') {
@@ -66,17 +68,28 @@ describe.skipIf(!enabled)('the heap of the Checkstyle tasks in a Gradle run', ()
   it(
     'is the tool-slot share of memory that JDK_JAVA_OPTIONS gives the other tool JVMs',
     () => {
-      const share = Math.floor((machineMemory() * SLOT_PERCENT) / 100 / MIB);
+      const memory = Math.min(machineMemory(), DEFAULT_MAX_RAM);
+      const share = Math.floor((memory * SLOT_PERCENT) / 100 / MIB);
 
-      expect(
-        checkstyleHeap(`-Xmx700m -XX:MaxRAMPercentage=${String(SLOT_PERCENT)} -XX:GCTimeRatio=4`),
-      ).toBe(`${String(share)}m`);
+      expect(checkstyleHeap(`-XX:MaxRAMPercentage=${String(SLOT_PERCENT)} -XX:GCTimeRatio=4`)).toBe(
+        `${String(share)}m`,
+      );
     },
     RUN_TIMEOUT_MS,
   );
 
   it(
-    'is the heap the user set in JDK_JAVA_OPTIONS, the last ceiling counting as in the JVM',
+    'is the heap the user set in JDK_JAVA_OPTIONS, which wins over MaxRAMPercentage as in the JVM',
+    () => {
+      expect(
+        checkstyleHeap(`-Xmx700m -XX:MaxRAMPercentage=${String(SLOT_PERCENT)} -XX:GCTimeRatio=4`),
+      ).toBe('700m');
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    'is the heap the user set in JDK_JAVA_OPTIONS also when MaxRAMPercentage comes first',
     () => {
       expect(checkstyleHeap('-XX:MaxRAMPercentage=50.0 -Xmx700m -XX:GCTimeRatio=4')).toBe('700m');
     },
