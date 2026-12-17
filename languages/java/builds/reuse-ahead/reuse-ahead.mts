@@ -5,7 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readReusePart, withSharedUsage } from '../../adapters/reuse/jvm-reuse-facts.mts';
 import type { ReusePart } from '../../adapters/reuse/jvm-reuse-types.mts';
-import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
+import {
+  findingsOf,
+  type JavaFinding,
+  type JavaPolicy,
+} from '../../adapters/typed/java-values.mts';
 import { checkoutModuleUrl } from '../../../../shared/paths/checkout-module.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import {
@@ -17,15 +21,28 @@ import {
   reusePartOf,
 } from './reuse-files.mts';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
-import { requestOf, reuseRequest, sourceStamps } from './reuse-request.mts';
+import {
+  partOf,
+  requestOf,
+  reuseRequest,
+  reviewPolicy,
+  reviewRequest,
+  sourceStamps,
+} from './reuse-request.mts';
 
 type Launch = (folder: string) => ChildProcess;
 type Started = {
   readonly folder: string;
   readonly child: ChildProcess;
   readonly since: number;
+  readonly part: string;
 };
-type Settled = { readonly part: ReusePart | undefined; readonly failure?: unknown };
+type Settled = { readonly part: unknown; readonly failure?: unknown };
+type ReviewOptions<Project> = {
+  readonly projects: readonly Project[];
+  readonly kotlin: boolean;
+  readonly policy: JavaPolicy;
+};
 type WideOptions = {
   readonly projects: readonly unknown[];
   readonly kotlin: boolean;
@@ -48,10 +65,12 @@ function startedRuns() {
       runs.delete(request);
       return run;
     },
-    takeAll(): Started[] {
-      const all = [...runs.values()];
-      runs.clear();
-      return all;
+    takeAll(part?: string): Started[] {
+      const taken = [...runs].filter(([, run]) => part === undefined || run.part === part);
+      for (const [request] of taken) {
+        runs.delete(request);
+      }
+      return taken.map(([, run]) => run);
     },
   };
 }
@@ -73,7 +92,7 @@ export function startReuseAhead(request: string, launch: Launch = launchReusePro
   const child = launch(folder);
   child.on('error', () => undefined);
   child.unref();
-  started.add(request, { folder, child, since: Date.now() });
+  started.add(request, { folder, child, since: Date.now(), part: partOf(request) });
 }
 
 function stop({ folder, child }: Started): void {
@@ -83,8 +102,9 @@ function stop({ folder, child }: Started): void {
   removeQuietly(folder);
 }
 
-export function stopReuseAhead(): void {
-  for (const run of started.takeAll()) {
+/** Stops the ahead runs of one part, or of every part when none is named. */
+export function stopReuseAhead(part?: string): void {
+  for (const run of started.takeAll(part)) {
     stop(run);
   }
 }
@@ -121,18 +141,23 @@ function awaitStatus(run: Started): boolean {
   return existsSync(status) && fieldOf(JSON.parse(readFileSync(status, 'utf8')), 'passed') === true;
 }
 
-function readResult(folder: string, request: string): ReusePart | undefined {
+function readResult(folder: string, request: string): unknown {
   const result: unknown = JSON.parse(readFileSync(path.join(folder, RESULT_FILE), 'utf8'));
   const stamps = JSON.stringify(fieldOf(result, 'stamps'));
   if (stamps !== JSON.stringify(sourceStamps(request))) {
     return undefined;
   }
-  return reusePartOf(fieldOf(result, 'part'));
+  return fieldOf(result, 'part');
 }
 
-export function takeReuseAhead(request: string): ReusePart | undefined {
+/**
+ * The result of the ahead run started for exactly `request`, once it passed and its sources are
+ * unchanged; undefined otherwise. Runs of the same part for other inputs are stopped, since
+ * nothing will take them; runs of the other parts keep going.
+ */
+function takeAhead(request: string): unknown {
   const run = started.take(request);
-  stopReuseAhead();
+  stopReuseAhead(partOf(request));
   if (run === undefined) {
     return undefined;
   }
@@ -141,6 +166,10 @@ export function takeReuseAhead(request: string): ReusePart | undefined {
   } finally {
     stop(run);
   }
+}
+
+export function takeReuseAhead(request: string): ReusePart | undefined {
+  return reusePartOf(takeAhead(request));
 }
 
 function settled(run: Started, request: string): Settled {
@@ -167,4 +196,31 @@ export function jvmReuseAhead(
   const request = reuseRequest(projectRoot, options);
   const part = takeReuseAhead(request) ?? computeReusePart(request);
   return withSharedUsage(storedPart(part) ?? part, options);
+}
+
+/** What an ahead run of the review part writes as its result part. */
+export function reviewPart(findings: readonly JavaFinding[]): { findings: readonly JavaFinding[] } {
+  return { findings };
+}
+
+function reviewFindingsOf(part: unknown): JavaFinding[] | undefined {
+  const findings = fieldOf(part, 'findings');
+  return Array.isArray(findings) ? findingsOf(findings) : undefined;
+}
+
+/**
+ * The source-only review rules of the project-wide report: taken from the ahead run started for
+ * these exact inputs (`startGradleReuse`), or computed here by `compute` when that run is missing,
+ * failed, late past its silence limit, stale or cannot carry the inputs. Both get the same
+ * `reviewPolicy` subset of the policy.
+ */
+export function reviewRulesAhead<Project>(
+  projectRoot: string,
+  { projects, kotlin, policy }: ReviewOptions<Project>,
+  compute: (projectRoot: string, options: ReviewOptions<Project>) => JavaFinding[],
+): JavaFinding[] {
+  const inputs = { projects, kotlin, policy: reviewPolicy(policy) };
+  const request = reviewRequest(projectRoot, inputs);
+  const ahead = request === undefined ? undefined : reviewFindingsOf(takeAhead(request));
+  return ahead ?? compute(projectRoot, inputs);
 }
