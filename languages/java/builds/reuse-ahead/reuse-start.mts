@@ -10,7 +10,7 @@ import { fieldOf, listOf, textsOf } from '../../../../shared/values/readers.mts'
 import { isProjectRoot, moduleProjectOf } from '../java-modules.mts';
 import { reportModuleProjects } from '../project-wide.mts';
 import { startReuseAhead } from './reuse-ahead.mts';
-import { reuseRequest } from './reuse-request.mts';
+import { reuseRequest, reviewRequest } from './reuse-request.mts';
 
 const KOTLIN = 'kotlin';
 const JVM_SOURCE = /\.(?:java|kts?)$/u;
@@ -50,14 +50,21 @@ export function hasManySources(
   return Array.from({ length: enough }, () => sources.next()).every((step) => step.done !== true);
 }
 
-function startFor(projectRoot: string, projects: readonly unknown[], policy: JavaPolicy): void {
+function startFor(
+  projectRoot: string,
+  projects: readonly unknown[],
+  { policy, review }: { readonly policy: JavaPolicy; readonly review: boolean },
+): void {
   if (!hasManySources(projectRoot, projects)) {
     return;
   }
   const options = readOptions(policy);
-  startReuseAhead(
-    reuseRequest(projectRoot, { projects, kotlin: options['preset'] === KOTLIN, policy: options }),
-  );
+  const inputs = { projects, kotlin: options['preset'] === KOTLIN, policy: options };
+  startReuseAhead(reuseRequest(projectRoot, inputs));
+  const request = review ? reviewRequest(projectRoot, inputs) : undefined;
+  if (request !== undefined) {
+    startReuseAhead(request);
+  }
 }
 
 function plannedManifest(module: MavenModule): Readonly<Record<string, unknown>> {
@@ -95,7 +102,7 @@ export function startMavenReuse(
   modules: readonly MavenModule[],
   policy: JavaPolicy = {},
 ): void {
-  startFor(projectRoot, mavenProjects(projectRoot, modules), policy);
+  startFor(projectRoot, mavenProjects(projectRoot, modules), { policy, review: false });
 }
 
 export function startGradleReuse(
@@ -104,5 +111,6 @@ export function startGradleReuse(
   policy: JavaPolicy = {},
 ): void {
   const modules = listOf(fieldOf(report, 'modules'));
-  startFor(projectRoot, listOf(callUntyped(reportModuleProjects, modules, 'root')), policy);
+  const projects = listOf(callUntyped(reportModuleProjects, modules, 'root'));
+  startFor(projectRoot, projects, { policy, review: true });
 }
