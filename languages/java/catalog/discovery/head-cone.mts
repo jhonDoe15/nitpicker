@@ -1,11 +1,11 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from '../../../../core/diff/git/repository/command.mts';
+import { hasGradleSettings } from './included-builds.mts';
 
 /** A sparse head checkout of `cone` is safe; `note` says why a build needs the full checkout. */
 export type HeadCone = { readonly cone?: string | undefined; readonly note?: string | undefined };
 
-const SETTINGS_FILES = ['settings.gradle', 'settings.gradle.kts'];
 const BUILD_SCRIPTS = [':(glob)**/*.gradle', ':(glob)**/*.gradle.kts'];
 const FOLDER_WITHOUT_PATTERN_ESCAPES = /^[\w@+-][\w.@+-]*(?:\/[\w@+-][\w.@+-]*)*$/u;
 const LITERAL_ARGUMENT = String.raw`(?![\s"'(]|(?:rootProject\.)?file\s*\(\s*["'])`;
@@ -51,7 +51,7 @@ export function gradleHeadCone(repositoryRoot: string, folder: string): HeadCone
   ) {
     return {};
   }
-  if (!SETTINGS_FILES.some((name) => existsSync(path.join(buildRoot, name)))) {
+  if (!hasGradleSettings(buildRoot)) {
     return {};
   }
   const reaching = scriptsOf(buildRoot).find((script) => {
