@@ -45,9 +45,6 @@ linted alike. What changes with it:
   for spies. Their messages name the call of the project's runner instead of `vi.*`, and so do the
   messages of the other test rules (`before` instead of `beforeAll` on `node:test` and Mocha, a
   `for...of` loop of `it` calls instead of `it.each`).
-- `nitpicker/no-mocking-subject-under-test` reports a mock of a runtime production import when
-  the module matches the test filename or is the test's only runtime production import. With
-  several production imports, collaborators with names different from the test may be mocked.
 - `tsconfig.quality.json` and `tsconfig.stryker.json` list `vitest/globals` in `types` only for a
   Vitest project. A Jest project gets `jest` when `@types/jest` is installed, a Mocha project gets
   `mocha` when `@types/mocha` is installed, and `node:test` needs only `node`.
@@ -638,6 +635,11 @@ counts code of another workspace package.
   leave them out.
 - `nitpicker/no-internal-module-mocks` also reports `vi.spyOn(namespace, ...)` on a namespace import
   (`import * as domain`) of production code.
+- `nitpicker/no-mocking-subject-under-test`: mocking a collaborator is allowed when the test
+  imports at least two runtime production modules or loads the subject another way (dynamic
+  `import()`, `require`, `vi.importActual`, `jest.requireActual`); when it statically imports only
+  one, mocking that module is reported whatever its name. A mock of a module named like the test
+  file is always reported.
 - `nitpicker/no-production-imports-in-setup-files`: a setup file may not import production code (a
   setup file runs before every test file, so calls made there would count as covered). The setup
   files come from the runner's own config: Vitest's or Vite's `setupFiles` and `globalSetup`, Jest's
