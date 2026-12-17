@@ -51,6 +51,9 @@ function project(files: readonly string[]): string {
 }
 
 const ADVICE: Record<string, string> = {
+  'dep-ann': 'Add @Deprecated to the declaration with the @deprecated Javadoc tag.',
+  strictfp: 'Remove the redundant strictfp modifier.',
+  synchronization: 'Synchronize on a dedicated lock object instead of a value-based instance.',
   rawtypes: 'Add the type arguments, as in List<String>.',
   unchecked:
     'Use a typed API, a checked conversion or a generic method instead of the unchecked operation.',
@@ -161,6 +164,33 @@ function withoutRoute(findings: unknown): object[] {
 }
 
 describe('readLintFindings', () => {
+  it('keeps default javac warnings with category-specific advice', () => {
+    const file = 'src/main/java/demo/Default.java';
+    const root = project([file]);
+    const reports = path.join(root, 'build/nitpicker');
+    writeFileSync(
+      path.join(reports, 'javac-lint.txt'),
+      [
+        `${file}:4: warning: [dep-ann] deprecated item is not annotated with @Deprecated`,
+        `${file}:7: warning: [strictfp] strictfp is not required`,
+        `${file}:9: warning: [synchronization] attempt to synchronize on a value-based class`,
+      ].join('\r\n'),
+    );
+    expect(readLintFindings(reports, { projectRoot: root })).toEqual([
+      lintFinding('dep-ann', [
+        'Default.java',
+        4,
+        'deprecated item is not annotated with @Deprecated',
+      ]),
+      lintFinding('strictfp', ['Default.java', 7, 'strictfp is not required']),
+      lintFinding('synchronization', [
+        'Default.java',
+        9,
+        'attempt to synchronize on a value-based class',
+      ]),
+    ]);
+  });
+
   const files = ['src/main/java/demo/Raw.java', 'src/main/java/demo/Old.java'];
 
   it('turns each project warning into an enforceable javac finding that names the form', () => {

@@ -4,8 +4,8 @@ import java.util.List;
 import org.springframework.web.client.RestOperations;
 
 /**
- * I/O a `catch` reaches is I/O of the loop, like I/O in the `try` or in a `finally`: the exception can be the usual
- * path. Under a lock, a remote call in a `catch` still holds the lock.
+ * I/O only a `catch` reaches is the failure path, not I/O of the loop; I/O in the `try` or in a `finally` is. Under
+ * a lock, a remote call in a `catch` still holds the lock, and a loop inside a `catch` repeats its own I/O.
  */
 public class Handlers {
     private final NoteRepository notes;
@@ -79,7 +79,26 @@ public class Handlers {
                 check(note);
             } catch (IllegalStateException failure) {
                 notes.save(note);
+            }
+        }
+    }
+
+    public void streamInHandler(List<Note> all) {
+        for (Note note : all) {
+            try {
+                check(note);
+            } catch (IllegalStateException failure) {
                 all.forEach(other -> notes.findById(other.id));
+            }
+        }
+    }
+
+    public void loopInHandler(List<Note> all) {
+        try {
+            check(all.get(0));
+        } catch (IllegalStateException failure) {
+            for (Note other : all) {
+                notes.findById(other.id);
             }
         }
     }

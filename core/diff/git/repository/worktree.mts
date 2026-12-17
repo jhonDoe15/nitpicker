@@ -1,11 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGit } from './command.mts';
+import { coneBreaksLinks, parentsOf } from './cone-links.mts';
 import { realTemporaryDirectory } from '../../../tooling/temporary-files.mts';
 import { firstErrorLine } from '../../../../shared/messages/error-chain.mts';
+import { byText } from '../../../../shared/text-order/by-text.mts';
 
 const REMOVAL_RETRIES = 10;
 const REMOVAL_RETRY_DELAY_MS = 100;
+const WORKTREE = 'worktree';
+const DETACH = '--detach';
 
 export const TEMPORARY_WORKTREE_PREFIX = 'nitpicker-diff-';
 
@@ -19,7 +23,11 @@ type Worktree = {
   readonly remove: () => string | undefined;
 };
 
-type WorktreeRequest = { readonly commitSha: string; readonly directoryName: string };
+type WorktreeRequest = {
+  readonly commitSha: string;
+  readonly directoryName: string;
+  readonly cone?: readonly string[] | undefined;
+};
 
 function attempt<T>(operation: () => T): Attempt<T> {
   try {
@@ -31,10 +39,10 @@ function attempt<T>(operation: () => T): Attempt<T> {
 
 function unregisterWorktree(repositoryRoot: string, worktreeRoot: string): void {
   const removed = attempt(() =>
-    runGit(repositoryRoot, ['worktree', 'remove', '--force', worktreeRoot]),
+    runGit(repositoryRoot, [WORKTREE, 'remove', '--force', worktreeRoot]),
   );
   if (!removed.ok) {
-    runGit(repositoryRoot, ['worktree', 'prune']);
+    runGit(repositoryRoot, [WORKTREE, 'prune']);
   }
 }
 
@@ -47,7 +55,7 @@ function removeWorktree(
   }: { readonly worktreeRoot: string; readonly temporaryRoot: string; readonly created: boolean },
 ): unknown {
   const removed: Attempt<unknown> = created
-    ? attempt(() => runGit(repositoryRoot, ['worktree', 'remove', '--force', worktreeRoot]))
+    ? attempt(() => runGit(repositoryRoot, [WORKTREE, 'remove', '--force', worktreeRoot]))
     : { ok: true, value: undefined };
   const deleted = attempt(() => {
     rmSync(temporaryRoot, {
@@ -90,31 +98,91 @@ export function withTemporaryWorktree<T>(
   );
 }
 
+function sparsePatternsFile(worktreeRoot: string): string {
+  const pointer = readFileSync(path.join(worktreeRoot, '.git'), 'utf8');
+  const gitDirectory = path.resolve(worktreeRoot, pointer.replace(/^gitdir:/u, '').trim());
+  return path.join(gitDirectory, 'info', 'sparse-checkout');
+}
+
+/** True when `worktreeRoot` was added with a cone, so files outside it are missing on purpose. */
+export function isSparseWorktree(worktreeRoot: string): boolean {
+  const found = attempt(() => existsSync(sparsePatternsFile(worktreeRoot)));
+  return found.ok && found.value;
+}
+
+function sparseCheckoutConePatterns(cone: readonly string[]): string {
+  const leaves = new Set(
+    cone.filter((folder) => !cone.some((other) => folder.startsWith(`${other}/`))),
+  );
+  const folders = [...new Set([...leaves].flatMap((leaf) => [...parentsOf(leaf), leaf]))];
+  const lines = folders
+    .toSorted(byText)
+    .flatMap((folder) =>
+      leaves.has(folder) ? [`/${folder}/`] : [`/${folder}/`, `!/${folder}/*/`],
+    );
+  return ['/*', '!/*/', ...lines, ''].join('\n');
+}
+
+function checkOutCone(
+  repositoryRoot: string,
+  worktreeRoot: string,
+  { commitSha, cone }: { readonly commitSha: string; readonly cone: readonly string[] },
+): string {
+  const patterns = sparsePatternsFile(worktreeRoot);
+  mkdirSync(path.dirname(patterns), { recursive: true });
+  writeFileSync(patterns, sparseCheckoutConePatterns(cone));
+  runGit(worktreeRoot, [
+    '-c',
+    'core.sparseCheckout=true',
+    '-c',
+    'core.sparseCheckoutCone=true',
+    'checkout',
+    DETACH,
+    commitSha,
+  ]);
+  if (coneBreaksLinks(worktreeRoot, { commitSha, cone })) {
+    unregisterWorktree(repositoryRoot, worktreeRoot);
+    runGit(repositoryRoot, [WORKTREE, 'add', DETACH, worktreeRoot, commitSha]);
+  }
+  return worktreeRoot;
+}
+
 function addWorktree(
   repositoryRoot: string,
-  { commitSha, directoryName }: WorktreeRequest,
+  { commitSha, directoryName, cone = [] }: WorktreeRequest,
 ): Worktree {
   const temporaryRoot = mkdtempSync(path.join(realTemporaryDirectory(), TEMPORARY_WORKTREE_PREFIX));
   const worktreeRoot = path.join(temporaryRoot, directoryName);
-  const added = attempt(() =>
-    runGit(repositoryRoot, ['worktree', 'add', '--detach', worktreeRoot, commitSha]),
-  );
+  const sparse = cone.length > 0;
+  const registered = attempt(() => {
+    const checkout = sparse ? ['--no-checkout'] : [];
+    runGit(repositoryRoot, [WORKTREE, 'add', ...checkout, DETACH, worktreeRoot, commitSha]);
+    return worktreeRoot;
+  });
+  const added =
+    registered.ok && sparse
+      ? attempt(() => checkOutCone(repositoryRoot, worktreeRoot, { commitSha, cone }))
+      : registered;
   function remove(): string | undefined {
     const cleanupError = removeWorktree(repositoryRoot, {
       worktreeRoot,
       temporaryRoot,
-      created: added.ok,
+      created: registered.ok,
     });
     return cleanupError === undefined ? undefined : leftoverWarning(temporaryRoot, cleanupError);
   }
   return { added, worktreeRoot, temporaryRoot, remove };
 }
 
-export function addTemporaryWorktree(
-  repositoryRoot: string,
-  { commitSha, directoryName }: WorktreeRequest,
-): Worktree {
-  const worktree = addWorktree(repositoryRoot, { commitSha, directoryName });
+/**
+ * With a `cone` of repository-relative folders, checks out only them and the files beside their
+ * parents, with the sparse settings on the command line (`git sparse-checkout set` would turn on
+ * extensions.worktreeConfig in the user's repository). A link in the checked-out cone that points
+ * out of it, or at a file the cone left out, redoes the worktree as a full checkout, so no caller
+ * depends on the cone being predicted right.
+ */
+export function addTemporaryWorktree(repositoryRoot: string, request: WorktreeRequest): Worktree {
+  const worktree = addWorktree(repositoryRoot, request);
   if (!worktree.added.ok) {
     worktree.remove();
     throw worktree.added.error;
@@ -125,13 +193,12 @@ export function addTemporaryWorktree(
 export function withNamedTemporaryWorktree<T>(
   repositoryRoot: string,
   {
-    commitSha,
-    directoryName,
     warn,
+    ...request
   }: WorktreeRequest & { readonly warn: ((message: string) => void) | undefined },
   operation: (worktreeRoot: string) => T,
 ): T {
-  const worktree = addWorktree(repositoryRoot, { commitSha, directoryName });
+  const worktree = addWorktree(repositoryRoot, request);
   const outcome = worktree.added.ok
     ? attempt(() => operation(worktree.worktreeRoot))
     : worktree.added;

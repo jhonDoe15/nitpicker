@@ -2,6 +2,7 @@
 //! conditionally, in loops, after an early return, outside components and hooks, and `useEffectEvent` functions
 //! that leave the component. It runs on ESLint's code path analysis, as the plugin's own copy of it does.
 mod effect_events;
+pub mod exemptions;
 mod names;
 mod paths;
 mod reports;

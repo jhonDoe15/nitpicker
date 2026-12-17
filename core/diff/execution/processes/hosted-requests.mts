@@ -34,6 +34,8 @@ export type AnalyzerHost = {
   readonly process: HostProcess;
   readonly statusDescriptor: number;
   readonly stderrDescriptor: number;
+  /** Above this resident size the host answers its task, asks not to be given more and stops. */
+  readonly retireResidentBytes?: number;
 };
 
 const HOSTED_RUN_EXPORT = 'hostedRun';
@@ -102,8 +104,10 @@ function reportFailure(descriptor: number, error: unknown): void {
   writeSync(descriptor, `${text}\n`);
 }
 
-function writeStatus(descriptor: number, status: number): void {
-  writeSync(descriptor, `${JSON.stringify({ status })}\n`);
+const RETIRE_RESIDENT_BYTES = 1.5 * 1024 * 1024 * 1024;
+
+function writeStatus(descriptor: number, status: number, retire: boolean): void {
+  writeSync(descriptor, `${JSON.stringify(retire ? { status, retire } : { status })}\n`);
 }
 
 async function hostedRunOf(script: string): Promise<HostedRun> {
@@ -158,8 +162,14 @@ export async function serveRequests(
   host: AnalyzerHost,
 ): Promise<void> {
   for await (const line of createInterface({ input })) {
-    if (line.trim() !== '') {
-      writeStatus(host.statusDescriptor, await runRequest(requestOf(line), host));
+    if (line.trim() === '') {
+      continue;
+    }
+    const status = await runRequest(requestOf(line), host);
+    const retire = process.memoryUsage.rss() > (host.retireResidentBytes ?? RETIRE_RESIDENT_BYTES);
+    writeStatus(host.statusDescriptor, status, retire);
+    if (retire) {
+      return;
     }
   }
 }

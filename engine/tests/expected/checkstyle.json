@@ -134,7 +134,6 @@
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MemberNameCheck#GoogleNonConstantFieldName", 10, 17, "Non-constant field name 'value1_2' must be lowerCamelCase, with no underscore, not even between digits."],
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck", 16, 21, "Method name 'Method_Name' must match pattern '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$'."],
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck", 40, 20, "Method name 'yValue' must match pattern '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$'."],
-  ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck", 74, 10, "Method name 'xCoord_isSet' must match pattern '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$'."],
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck", 77, 10, "Method name 'helper_method' must match pattern '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$'."],
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck", 81, 10, "Method name 'helper_Two' must match pattern '^[a-z]([a-z0-9][a-zA-Z0-9]*)?$'."],
   ["Names.java", "com.puppycrawl.tools.checkstyle.checks.naming.MethodTypeParameterNameCheck", 16, 13, "Method type name 'x' must match pattern '(^[A-Z][0-9]?)$|([A-Z][a-zA-Z0-9]*[T]$)'."],

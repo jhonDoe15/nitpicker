@@ -1,11 +1,25 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 type RemoveSync = typeof import('node:fs').rmSync;
-type FsMock = { rmSync: Mock<RemoveSync>; actualRmSync: RemoveSync | undefined };
+type StatSync = typeof import('node:fs').statSync;
+type FsMock = {
+  rmSync: Mock<RemoveSync>;
+  actualRmSync: RemoveSync | undefined;
+  statSync: Mock<StatSync>;
+};
 
 const OUT_OF_MEMORY = new RegExp(
   [
@@ -20,18 +34,29 @@ const OUT_OF_MEMORY = new RegExp(
 const fsMock = vi.hoisted((): FsMock => ({
   rmSync: vi.fn<RemoveSync>(),
   actualRmSync: undefined,
+  statSync: vi.fn<StatSync>(),
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   fsMock.actualRmSync = actual.rmSync;
   fsMock.rmSync.mockImplementation(actual.rmSync);
-  return { ...actual, rmSync: fsMock.rmSync };
+  fsMock.statSync.mockImplementation(actual.statSync);
+  return { ...actual, rmSync: fsMock.rmSync, statSync: fsMock.statSync };
 });
 
 import { buildFindings } from './build-findings.mts';
+import { fixtureGit } from '../../../../core/diff/git/test-support/git-repository.mts';
+import { ageTree } from '../../../../core/diff/git/test-support/projects/project-fixtures.mts';
+import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
+import {
+  projectWithReports,
+  removeTemporaryReportProjects,
+} from '../reporting/__tests__/java-report-project.mts';
+import { reportBaseOf, rootReports } from '../test-support/report-base.mts';
 import {
   fieldOf,
+  fieldsOf,
   messageOf,
   parseJson,
   textOf,
@@ -107,6 +132,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) {
     fsMock.actualRmSync?.(root, { recursive: true, force: true });
   }
+  removeTemporaryReportProjects();
 });
 
 describe('buildFindings report cleanup', () => {
@@ -145,5 +171,129 @@ describe('buildFindings report cleanup', () => {
     });
 
     expect(report.findings).toEqual([]);
+  });
+});
+
+const SOURCE_FOLDER = 'src/main/java/demo';
+const STATS_TO_SEE_AND_RELIST_ONE_FOLDER = 2;
+
+function statsAfterGradle(): {
+  readonly folder: string;
+  readonly calls: readonly Parameters<StatSync>[];
+} {
+  const root = projectWithReports();
+  writeFileSync(path.join(root, 'settings.gradle'), '');
+  writeFileSync(path.join(root, '.gitignore'), 'gradle-reports/\n');
+  fixtureGit(root, ['init', '-q']);
+  ageTree(root);
+  projectFilePaths(root);
+  const exited = { calls: 0 };
+  buildFindings(root, {
+    gradle: 'gradle',
+    spawn: (_command, _args, options) => {
+      cpSync(reportBaseOf(root), reportDirFrom(options), { recursive: true });
+      writeFileSync(path.join(root, SOURCE_FOLDER, 'Generated.java'), '');
+      exited.calls = fsMock.statSync.mock.calls.length;
+      return spawnReturn({ status: 0 });
+    },
+  });
+  const calls = fsMock.statSync.mock.calls.slice(exited.calls);
+  return { folder: path.join(root, ...SOURCE_FOLDER.split('/')), calls };
+}
+
+describe('buildFindings project listing', () => {
+  it('checks the folder Gradle wrote to once for the whole report read', () => {
+    const { folder, calls } = statsAfterGradle();
+    const folderStats = calls.filter(([file]) => file === folder);
+
+    expect(folderStats).toHaveLength(STATS_TO_SEE_AND_RELIST_ONE_FOLDER);
+  });
+});
+
+const ENGINE_DONE = 'engine-done';
+const ENGINE_PAUSE_MS = 400;
+
+/** A stand-in engine binary that takes a while, then writes each module's report and a marker. */
+function slowEngine(): {
+  readonly binary: string;
+  readonly javaHome: string;
+  readonly done: string;
+} {
+  const home = mkdtempSync(path.join(tmpdir(), 'nitpicker-slow-engine-'));
+  roots.push(home);
+  const binary = path.join(home, 'nitpicker-engine');
+  const done = path.join(home, ENGINE_DONE);
+  writeFileSync(
+    binary,
+    [
+      `#!${process.execPath}`,
+      "const { readFileSync, writeFileSync } = require('node:fs');",
+      `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${String(ENGINE_PAUSE_MS)});`,
+      "const request = JSON.parse(readFileSync(process.argv[3], 'utf8'));",
+      'const degraded = { oversizedMethods: 0, timeBudgetExceeded: true };',
+      'for (const { output } of request.modules) {',
+      '  writeFileSync(output, JSON.stringify({ classes: 1, degraded }));',
+      '}',
+      `writeFileSync(${JSON.stringify(done)}, '');`,
+    ].join('\n'),
+  );
+  chmodSync(binary, 0o755);
+  mkdirSync(path.join(home, 'jdk', 'jmods'), { recursive: true });
+  return { binary, javaHome: path.join(home, 'jdk'), done };
+}
+
+/** The reports of `projectWithReports`, with the effects rules left to the engine as Gradle does. */
+function writeEffectsModuleReport(projectRoot: string, reportBase: string, javaHome: string): void {
+  cpSync(reportBaseOf(projectRoot), reportBase, { recursive: true });
+  const moduleRoot = path.join(reportBase, 'root');
+  const manifest = path.join(moduleRoot, 'manifest.json');
+  const input = path.join(moduleRoot, 'effects-engine-input.txt');
+  writeFileSync(
+    manifest,
+    JSON.stringify({ ...fieldsOf(parseJson(readFileSync(manifest, 'utf8'))), effects: true }),
+  );
+  writeFileSync(input, `main ${moduleRoot}/classes\n`);
+  writeFileSync(
+    path.join(moduleRoot, 'effects-engine.json'),
+    JSON.stringify({ input, output: path.join(moduleRoot, 'effects.json'), javaHome }),
+  );
+}
+
+function buildBesideEngine({ checkstyle = true }: { readonly checkstyle?: boolean } = {}) {
+  const projectRoot = projectWithReports();
+  if (!checkstyle) {
+    rmSync(path.join(rootReports(projectRoot), 'checkstyle.xml'));
+  }
+  writeFileSync(path.join(projectRoot, 'settings.gradle'), '');
+  const engine = slowEngine();
+  const listedAtExit: string[][] = [];
+  const run = () =>
+    buildFindings(projectRoot, {
+      gradle: 'gradle',
+      environment: { NITPICKER_ENGINE: engine.binary },
+      spawn: (_command, _args, options) => {
+        writeEffectsModuleReport(projectRoot, reportDirFrom(options), engine.javaHome);
+        listedAtExit.push(projectFilePaths(projectRoot));
+        return spawnReturn({ status: 0 });
+      },
+    });
+  return { projectRoot, engine, listedAtExit, run };
+}
+
+describe('buildFindings with the effects engine beside the report read', () => {
+  it('merges the effects reports, a run out of time included, and writes nothing into the project', () => {
+    const { projectRoot, listedAtExit, run } = buildBesideEngine();
+
+    const rules = run().findings.map(({ rule }) => rule);
+
+    expect(rules.filter((rule) => rule.startsWith('effects'))).toEqual(['effects-degraded']);
+    expect(projectFilePaths(projectRoot)).toEqual(listedAtExit[0]);
+  });
+
+  it('waits for the engine before it passes on a read that failed', () => {
+    const { engine, run } = buildBesideEngine({ checkstyle: false });
+
+    expect(run).toThrow(/^The java preset found no Checkstyle report for project :$/u);
+    expect(existsSync(engine.done)).toBe(true);
   });
 });

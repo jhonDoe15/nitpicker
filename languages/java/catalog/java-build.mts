@@ -68,7 +68,11 @@ export type JavaBuildDescription = {
 };
 
 export function describeJavaBuild(projectRoot: string): JavaBuildDescription {
-  const present = presentBuildFiles(projectRoot);
+  return describeBuildFiles(presentBuildFiles(projectRoot));
+}
+
+/** The build nitpicker picks from the names of the build files a project folder holds. */
+export function describeBuildFiles(present: ReadonlySet<string>): JavaBuildDescription {
   const hasGradle = GRADLE_BUILD_FILES.some((name) => present.has(name));
   if (!present.has('pom.xml')) {
     return { tool: GRADLE, both: false };

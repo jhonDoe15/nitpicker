@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import type { Rule } from 'eslint';
 import { withReportFilter } from '../../../../typed/rule-views.mts';
+import { keepingDecoration } from '../../../../../eslint-plugin/replay/decorations/replay-decoration.mts';
 import { nodesOutsideNestedFunctions } from '../../../../../eslint-plugin/rules/react/react-effects.mts';
 import { ancestorsOf, isNode } from '../../../../../eslint-plugin/rules/typed/node-views.mts';
 
@@ -193,10 +194,12 @@ function isExempt(context: Rule.RuleContext, descriptor: Rule.ReportDescriptor):
 }
 
 /** `react-hooks/rules-of-hooks` without its reports on Storybook render and decorator functions, Playwright fixture
- * `use` callbacks, static hook methods of a class, and hooks behind a `process.env.NODE_ENV` build-time guard. */
+ * `use` callbacks, static hook methods of a class, and hooks behind a `process.env.NODE_ENV` build-time guard. The
+ * engine marks the same reports with a condition no replay holds, so its rows need no syntax tree here. */
 export function withHookExemptions(rule: Rule.RuleModule): Rule.RuleModule {
-  return withReportFilter(
+  const exempting = withReportFilter(
     rule,
     (context) => (descriptor) => (isExempt(context, descriptor) ? undefined : descriptor),
   );
+  return keepingDecoration(exempting, () => rule);
 }
