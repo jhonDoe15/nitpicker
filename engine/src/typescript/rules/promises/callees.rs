@@ -18,7 +18,14 @@ fn function_of(table: &NodeTable, declaration: u32) -> Option<u32> {
 fn implementations(types: &mut Types, callee: &str) -> Vec<String> {
     let Some((index, _, path)) = parse_handle(callee) else { return Vec::new() };
     let Some(table) = types.table_of(path) else { return Vec::new() };
-    let named = if table.kind(index) == k::PROPERTY_ACCESS_EXPRESSION { table.child(index, "name").unwrap_or(index) } else { index };
+    let named = match table.kind(index) {
+        k::PROPERTY_ACCESS_EXPRESSION => table.child(index, "name"),
+        k::ELEMENT_ACCESS_EXPRESSION => table
+            .child(index, "argumentExpression")
+            .filter(|key| matches!(table.kind(*key), k::STRING_LITERAL | k::NO_SUBSTITUTION_TEMPLATE_LITERAL)),
+        _ => None,
+    }
+    .unwrap_or(index);
     let mut found = Vec::new();
     for declaration in types.declarations_at(&table.handle(named, path)) {
         let Some((at, _, file)) = parse_handle(&declaration) else { continue };

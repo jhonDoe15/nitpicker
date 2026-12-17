@@ -22,6 +22,14 @@ final class Spring {
     return type.isAnnotatedWith(ENTITY) || type.isAnnotatedWith(LEGACY_ENTITY);
   }
 
+  static boolean usesHttpClient(JavaClass type) {
+    return type.getDirectDependenciesFromSelf().stream()
+        .map(dependency -> owner(dependency.getTargetClass()).getName())
+        .anyMatch(name -> name.equals("org.springframework.web.reactive.function.client.WebClient")
+            || name.equals("org.springframework.web.client.RestClient")
+            || name.equals("org.springframework.web.client.RestTemplate"));
+  }
+
   static boolean isResponseEntity(JavaClass type) {
     return type.getName().equals(RESPONSE_ENTITY);
   }

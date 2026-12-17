@@ -27,7 +27,7 @@ export default [
 const SOURCES = {
   'src/orders.ts': '/** Gets the order id. */\nexport function getOrderId() { return 1; }\n',
   'src/rounding.ts':
-    '/**\n * One.\n * Two.\n * Three.\n * Four.\n * Five.\n * Six.\n */\nexport const rounding = 1;\n',
+    '/**\n * One.\n * Two.\n * Three.\n * Four.\n * Five.\n * Six.\n * Seven.\n * Eight.\n * Nine.\n * Ten.\n * Eleven.\n */\nexport const rounding = 1;\n',
   'src/panel.tsx':
     "export const Panel = () => <div style={{ color: '#336699', background: 'red' }} />;\n",
   'src/tooltip.test.ts':
@@ -52,7 +52,7 @@ const EXPECTED = {
     finding('nitpicker/no-comments', noComments, 'restatingDocComment', { name: 'getOrderId' }),
   ],
   'src/rounding.ts': [
-    finding('nitpicker/no-comments', noComments, 'longDocComment', { lines: 6, limit: 5 }),
+    finding('nitpicker/no-comments', noComments, 'longDocComment', { lines: 11, limit: 10 }),
   ],
   'src/panel.tsx': ['#336699', 'red'].map((color) =>
     finding('nitpicker/react-no-hardcoded-colors', noHardcodedColors, 'hardcodedColor', { color }),

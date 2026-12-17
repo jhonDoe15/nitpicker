@@ -6,6 +6,7 @@ import {
   declarationStartWith,
   docEntries,
   headerUntil,
+  isAsteriskBanner,
   matchesFrom,
   nameAtEnd,
   nameIndex,
@@ -187,10 +188,10 @@ function typeDeclaration(code: string, at: number, keyword: string): Declared | 
   if (keyword === COMPANION) {
     COMPANION_OBJECT.lastIndex = at;
     const name = COMPANION_OBJECT.test(code) ? wordAt(code, COMPANION_OBJECT.lastIndex) : undefined;
-    return { name: name === undefined ? 'Companion' : unquoted(name) };
+    return { name: name === undefined ? 'Companion' : unquoted(name), kind: 'type' };
   }
   const name = wordAt(code, skipSpace(code, at + keyword.length));
-  return name === undefined ? undefined : { name: unquoted(name) };
+  return name === undefined ? undefined : { name: unquoted(name), kind: 'type' };
 }
 
 function receiverOf(text: string): string | undefined {
@@ -262,7 +263,10 @@ export function kotlinDocCommentEntries(source: string): DocEntry[] {
   const { types, constructors } = typeDeclarations(code);
   const context = { pairs: bracePairs(code), types };
   return scanned.comments
-    .filter(({ kind }) => kind === 'doc')
+    .filter(
+      ({ kind, start, text }) =>
+        kind === 'doc' && !source.startsWith('/***', start) && !isAsteriskBanner(text.slice(1)),
+    )
     .flatMap((doc) =>
       docEntries(context, doc, {
         find: (scope) => declarationAt(code, doc.end, scope),

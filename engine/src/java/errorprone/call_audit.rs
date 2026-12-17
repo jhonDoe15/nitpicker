@@ -143,7 +143,7 @@ mod tests {
     use super::*;
 
     fn call(owner: &str, name: &str, descriptor: &str) -> Call {
-        Call { owner: owner.into(), name: name.into(), descriptor: descriptor.into(), line: 5 }
+        Call { is_static: false, owner: owner.into(), name: name.into(), descriptor: descriptor.into(), line: 5 }
     }
     fn string() -> Type {
         Type::class("java.lang.String")
