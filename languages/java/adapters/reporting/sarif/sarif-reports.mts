@@ -42,6 +42,7 @@ import { readPmdReport } from './engine/pmd-engine-findings.mts';
 import { readSpotbugsReport } from './engine/spotbugs-engine-findings.mts';
 import { withoutLineReferences } from '../../../../../shared/ingest/line-references.mts';
 import { withoutClassesWithoutSource } from './spotbugs-sources.mts';
+import { withTracedLogForging } from '../../security/log-forging/log-forging.mts';
 import { withInitCyclesGrouped } from './init-cycles.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { callUntyped, findingsOf, type JavaFinding } from '../../typed/java-values.mts';
@@ -235,8 +236,9 @@ export function sarifFindings(context: SarifContext): unknown[] {
   );
   const filtered: unknown =
     typeof spotbugsFilter === 'function' ? callUntyped(spotbugsFilter, withSources) : withSources;
-  const secured = withSecurityMessages(
-    withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd),
+  const secured = withTracedLogForging(
+    withSecurityMessages(withoutDuplicateSites(isSarifLog(filtered) ? filtered : EMPTY_SARIF, pmd)),
+    { projectRoot, resourceRoots: logResourceRoots(context['manifest']) },
   );
   return [
     ...listOf(withProjectFilters(pmdFindings(pmd, context), context)),
@@ -247,6 +249,14 @@ export function sarifFindings(context: SarifContext): unknown[] {
     ...pmdLogRuleCrashes(context.reportRoot, projectRoot),
     ...ingestSarif(fieldsOf(secured), { tool: 'spotbugs' }).findings,
   ];
+}
+
+function logResourceRoots(manifest: unknown): string[] {
+  const declared = textsOf(fieldOf(manifest, 'resourceRoots'));
+  const beside = textsOf(fieldOf(manifest, 'sourceRoots')).map((root) =>
+    root.replace(/[\\/](?:java|kotlin)[\\/]?$/u, '/resources'),
+  );
+  return [...new Set([...declared, ...beside, 'src/main/resources'])];
 }
 
 function spotbugsSubject(result: SarifResult): string | undefined {
