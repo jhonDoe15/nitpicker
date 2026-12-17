@@ -1,0 +1,233 @@
+//! A call to a method that never returns normally ends the path for the null-pointer patterns, as it does in
+//! SpotBugs 4.9.8: a dereference after `if (x == null) fail(...)` is not reported when `fail` only throws. The
+//! expected lines are what SpotBugs 4.9.8 reports on the same sources, compiled.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn unique(case: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("nitpicker-spotbugs-halting-{case}-{}", std::process::id()))
+}
+
+fn write(dir: &Path, files: &[(&str, &str)]) {
+    let _ = std::fs::remove_dir_all(dir);
+    for (name, source) in files {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        std::fs::write(path, source).expect("write");
+    }
+}
+
+/// The null-pointer findings of the engine on the files, with the library classes on the class path.
+fn lines(case: &str, files: &[(&str, &str)], classes: Option<&Path>) -> Vec<(String, String, u64)> {
+    let dir = unique(case);
+    write(&dir, files);
+    let out = dir.join("out.json");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine"));
+    command.arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out);
+    if let Some(classes) = classes {
+        command.arg("--classpath").arg(classes);
+    }
+    assert!(command.status().expect("engine runs").success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut found: Vec<(String, String, u64)> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"].as_str().is_some_and(|rule| rule.starts_with("NP_")))
+        .map(|finding| {
+            let file = finding["file"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_string();
+            (file, finding["rule"].as_str().unwrap_or_default().to_string(), finding["line"].as_u64().expect("line"))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+fn some_path(file: &str, line: u64) -> (String, String, u64) {
+    (file.to_string(), "NP_NULL_ON_SOME_PATH".to_string(), line)
+}
+
+const GUARDS: &str = "package demo;
+
+public class Guards {
+    static void fail(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    static void failAgain(String why) {
+        fail(why);
+    }
+
+    void refuse(String why) {
+        throw new IllegalStateException(why);
+    }
+
+    static void warn(String why) {
+        if (why.isEmpty()) {
+            throw new IllegalStateException();
+        }
+    }
+}
+";
+
+const USES: &str = "package demo;
+
+public class Uses extends Guards {
+    public String title;
+
+    private static void stop(String why) {
+        throw new IllegalArgumentException(why);
+    }
+
+    public static void here(Uses page) {
+        if (page == null) {
+            stop(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public static void other(Uses page) {
+        if (page == null) {
+            Guards.fail(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public static void twice(Uses page) {
+        if (page == null) {
+            failAgain(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public void inherited(Uses page) {
+        if (page == null) {
+            refuse(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public static void sometimes(Uses page) {
+        if (page == null) {
+            warn(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    static int size(String text) {
+        return text.length();
+    }
+
+    public static int handed(String text) {
+        if (text == null) {
+            fail(\"missing\");
+        }
+        return size(text);
+    }
+
+    public static int handedAnyway(String text) {
+        if (text == null) {
+            System.out.println(\"missing\");
+        }
+        return size(text);
+    }
+}
+
+class Loud extends Guards {
+    @Override
+    void refuse(String why) {
+        System.out.println(why);
+    }
+}
+";
+
+#[test]
+fn a_call_to_a_method_of_the_run_that_only_throws_ends_the_path() {
+    let found = lines("run", &[("demo/Guards.java", GUARDS), ("demo/Uses.java", USES)], None);
+    assert_eq!(found, vec![some_path("Uses.java", 42), ("Uses.java".to_string(), "NP_NULL_PARAM_DEREF".to_string(), 60)]);
+}
+
+const BASE: &str = "package kit;
+
+public class Base {
+    protected static void halt(Object body) {
+        throw new IllegalStateException(\"halted\");
+    }
+
+    protected void stop(String why) {
+        throw new IllegalArgumentException(why);
+    }
+
+    protected static void maybe(Object body) {
+        if (body == null) {
+            throw new IllegalStateException(\"none\");
+        }
+    }
+}
+";
+
+const SHAPED: &str = "package kit;
+
+public abstract class Shaped {
+    public void bend(String name) {
+        throw new IllegalStateException(name);
+    }
+}
+";
+
+const PAGES: &str = "package demo;
+
+public class Pages extends kit.Base {
+    public String title;
+
+    public static void show(Pages page) {
+        if (page == null) {
+            halt(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public void edit(Pages page) {
+        if (page == null) {
+            stop(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public static void soft(Pages page) {
+        if (page == null) {
+            maybe(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+
+    public static void bent(kit.Shaped shaped, Pages page) {
+        if (page == null) {
+            shaped.bend(\"missing\");
+        }
+        System.out.println(page.title);
+    }
+}
+";
+
+/// A library compiled from the sources, as a class folder.
+fn library(files: &[(&str, &str)]) -> PathBuf {
+    let sources = unique("library-sources");
+    write(&sources, files);
+    let classes = unique("library-classes");
+    let javac = Path::new(&std::env::var("JAVA_HOME").expect("JAVA_HOME")).join("bin").join("javac");
+    let listed: Vec<PathBuf> = files.iter().map(|(name, _)| sources.join(name)).collect();
+    let compiled = Command::new(javac).arg("-d").arg(&classes).args(&listed).env_remove("JAVA_TOOL_OPTIONS").status();
+    assert!(compiled.expect("javac runs").success());
+    let _ = std::fs::remove_dir_all(&sources);
+    classes
+}
+
+#[test]
+fn a_call_to_a_library_method_whose_code_never_returns_ends_the_path() {
+    let classes = library(&[("kit/Base.java", BASE), ("kit/Shaped.java", SHAPED)]);
+    let found = lines("library", &[("demo/Pages.java", PAGES)], Some(&classes));
+    let _ = std::fs::remove_dir_all(&classes);
+    assert_eq!(found, vec![some_path("Pages.java", 24), some_path("Pages.java", 31)]);
+}

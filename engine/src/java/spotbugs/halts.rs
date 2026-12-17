@@ -1,0 +1,115 @@
+//! Calls that never come back normally. SpotBugs ends a path at a call to a method that cannot return (its every
+//! way throws, or never ends), so what follows the call on that path is not reached: a dereference after
+//! `if (x == null) fail("...")` is not a dereference of null when `fail` only throws. SpotBugs 4.9.8 does so for a
+//! method of the same class, of another class of the run, inherited from a library class, and for a method that
+//! only calls such a method; it judges the method the call names and not its overrides, except that no method of
+//! an abstract class or an interface counts (such a body is a default for subclasses to replace).
+//!
+//! The null-pointer patterns build their flow graphs (`nulls::effects::Unit`) with `Context::guards`, so all of them
+//! agree on where a path ends. Other detectors keep such calls as returning: on library stubs whose methods throw
+//! until a framework rewrites them at load time, SpotBugs reports dead stores and redundant checks before them that
+//! are noise. A method of a library is known by its class file (`Detail::halts`); one of the run by its body,
+//! through `Elsewhere` when another file declares it. Only calls made as statements are asked about: a call whose
+//! result is used is taken to return.
+use super::Context;
+use crate::engine::source::{children, parent};
+use crate::java::flow::cfg::{self, Cfg, Exit, Guard};
+use crate::java::types::expr::Call;
+use crate::java::types::model::{Method, flag};
+use tree_sitter::Node;
+
+/// How many methods may be worked out inside each other before the innermost is taken to return.
+const DEEPEST: usize = 16;
+
+pub type Key = (String, String, String);
+
+pub fn key(call: &Call) -> Key {
+    (call.declaring.clone(), call.method.name.clone(), format!("{:?}", call.method.parameters))
+}
+
+/// The parameters of a member: those of the record for its compact constructor.
+pub fn parameters<'a>(class: Node<'a>, member: Node<'a>) -> Option<Node<'a>> {
+    match member.kind() {
+        "compact_constructor_declaration" => class.child_by_field_name("parameters"),
+        _ => member.child_by_field_name("parameters"),
+    }
+}
+
+/// The declaration of a method or constructor in the body of a class of the file.
+pub fn declaration<'a>(context: &Context<'a>, class: Node<'a>, method: &Method) -> Option<Node<'a>> {
+    let body = class.child_by_field_name("body")?;
+    let mut members = children(body);
+    members.extend(children(body).into_iter().filter(|part| part.kind() == "enum_body_declarations").flat_map(children));
+    members.into_iter().find(|member| {
+        let named = match member.kind() {
+            "method_declaration" => member.child_by_field_name("name").is_some_and(|name| context.text(name) == method.name),
+            "constructor_declaration" | "compact_constructor_declaration" => method.name == "<init>",
+            _ => false,
+        };
+        named && context.resolver.parameters(parameters(class, *member)).0 == method.parameters
+    })
+}
+
+/// Whether a path through the graph leaves it normally: falls out of its end or reaches a `return`. An exception a
+/// block may throw reaches the handlers around it.
+fn returns(graph: &Cfg) -> bool {
+    let mut seen = vec![false; graph.blocks.len()];
+    let mut todo = vec![0];
+    while let Some(at) = todo.pop() {
+        if seen.get(at).is_none_or(|known| *known) {
+            continue;
+        }
+        seen[at] = true;
+        let block = &graph.blocks[at];
+        match &block.exit {
+            Exit::End => {}
+            Exit::Jump(to) => todo.push(*to),
+            Exit::Branch(_, holds, fails) => todo.extend([*holds, *fails]),
+            Exit::Any(targets) => todo.extend(targets),
+        }
+        todo.extend(block.catches.iter().flatten().map(|catch| catch.block));
+    }
+    seen.get(graph.end).is_some_and(|reached| *reached) || graph.returns.iter().any(|at| seen[*at])
+}
+
+impl<'a> Context<'a> {
+    /// What a call does after it returns, for the flow graphs of the detectors: nothing, or it never returns.
+    pub fn guards(&self, call: Node) -> Vec<Guard> {
+        if self.halts(call) { vec![Guard::Always] } else { Vec::new() }
+    }
+
+    /// Whether a call made as a statement never comes back normally.
+    pub fn halts(&self, call: Node) -> bool {
+        if call.kind() != "method_invocation" || !parent(call).is_some_and(|above| above.kind() == "expression_statement") {
+            return false;
+        }
+        self.resolver.resolve_call(call).is_some_and(|resolved| self.halting(&resolved))
+    }
+
+    /// Whether the method a call names never returns normally.
+    pub fn halting(&self, call: &Call) -> bool {
+        let index = self.resolver.index;
+        if call.method.is_abstract || index.get(&call.declaring).is_none_or(|info| info.is_interface || info.flags & flag::ABSTRACT != 0) {
+            return false;
+        }
+        if call.method.detail.halts {
+            return true;
+        }
+        let Some(class) = self.classes.get(&call.declaring) else {
+            return self.elsewhere.halts(self.project, call).unwrap_or(false);
+        };
+        let wanted = key(call);
+        if let Some(known) = self.halting.borrow().get(&wanted) {
+            return *known;
+        }
+        let body = declaration(self, *class, &call.method).and_then(|declared| declared.child_by_field_name("body"));
+        let Some(body) = body.filter(|_| self.proving.borrow().len() < DEEPEST && !self.proving.borrow().contains(&wanted)) else {
+            return false;
+        };
+        self.proving.borrow_mut().push(wanted.clone());
+        let found = !returns(&cfg::build(self.file, body, &|node| self.guards(node)));
+        self.proving.borrow_mut().pop();
+        self.halting.borrow_mut().insert(wanted, found);
+        found
+    }
+}

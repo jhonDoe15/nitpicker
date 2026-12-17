@@ -19,6 +19,7 @@ mod dumb;
 mod equality;
 mod expose;
 mod fields;
+pub mod halts;
 mod handlers;
 mod held;
 mod idioms;
@@ -95,6 +96,9 @@ pub struct Context<'a> {
     pub serial: RefCell<Vec<serial::Pending>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
+    /// Whether each method of the file asked about never returns normally, and those being worked out (`halts`).
+    halting: RefCell<HashMap<halts::Key, bool>>,
+    proving: RefCell<Vec<halts::Key>>,
 }
 
 impl<'a> Context<'a> {
@@ -129,6 +133,8 @@ impl<'a> Context<'a> {
             field_stores: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
+            halting: RefCell::default(),
+            proving: RefCell::default(),
         };
         (context, declared)
     }
