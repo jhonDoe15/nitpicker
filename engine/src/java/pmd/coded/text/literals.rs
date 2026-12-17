@@ -1,6 +1,7 @@
 //! Rules about repeated and hard coded string literals.
 use super::grouped;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
+use crate::java::pmd::coded::logging::log_message;
 use std::collections::{HashMap, HashSet};
 
 /// PMD's `StringUtil.escapeJava` inside double quotes.
@@ -38,10 +39,26 @@ fn declarative_literals(ctx: &Ctx) -> HashSet<u32> {
     literals
 }
 
+fn exclude_log_messages(ctx: &Ctx, literals: &mut HashSet<u32>) {
+    let mut pending = Vec::<u32>::new();
+    for &call in ctx.all("MethodCall") {
+        let Some(message) = log_message(ctx, call) else { continue };
+        pending.push(message);
+        while let Some(part) = pending.pop() {
+            match ctx.name(part) {
+                "StringLiteral" => { literals.insert(part); }
+                "InfixExpression" if ctx.text(part, "Operator") == "+" => pending.extend_from_slice(ctx.kids(part)),
+                _ => {}
+            }
+        }
+    }
+}
+
 pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
     let threshold = ctx.property("maxDuplicateLiterals").and_then(|value| value.trim().parse().ok()).unwrap_or(4);
     let minimum = 2 + ctx.property("minimumLength").and_then(|value| value.trim().parse().ok()).unwrap_or(3);
-    let excluded = declarative_literals(ctx);
+    let mut excluded = declarative_literals(ctx);
+    exclude_log_messages(ctx, &mut excluded);
     let exceptions = ctx.property_list("exceptionList", &[]);
     let mut seen: HashMap<String, Vec<u32>> = HashMap::new();
     for &literal in ctx.all("StringLiteral") {

@@ -247,3 +247,27 @@ fn enum_arguments_do_not_count_toward_duplicate_literals() {
             "The String literal \"box\" appears 4 times in this file; the first occurrence is on line 3"),
     ]);
 }
+
+#[test]
+fn only_message_fragments_are_excluded_from_duplicate_literals() {
+    let source = r#"class Export {
+    void run(org.slf4j.Logger audit, int id) {
+        audit.info("export " + id + ", took " + id, "data");
+        audit.warn("export " + id + ", took " + id, "data");
+        audit.info("export " + id + ", took " + id);
+        audit.warn("export " + id + ", took " + id);
+        log.info("done");
+        log.warn("done");
+        log.info("done");
+        log.warn("done");
+        audit.info("export " + lookup("data"));
+        other.info("data");
+    }
+}"#;
+    let logger = "package org.slf4j; public interface Logger { void info(String s, Object... args); void warn(String s, Object... args); }";
+    let files = [("Export.java", source), ("org/slf4j/Logger.java", logger)];
+    assert_eq!(coded(&files, &["AvoidDuplicateLiterals"]), vec![
+        row("Export.java", "AvoidDuplicateLiterals", 3,
+            "The String literal \"data\" appears 4 times in this file; the first occurrence is on line 3"),
+    ]);
+}
