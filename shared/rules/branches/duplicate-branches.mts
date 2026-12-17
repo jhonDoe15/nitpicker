@@ -71,7 +71,15 @@ function armName(arm: Arm): string {
   return `\`${arm.condition.text ?? 'its condition'}\` (${line})`;
 }
 
+function needsSeparateLabel(arm: Arm): boolean {
+  return (
+    arm.isDefault === true ||
+    arm.conditions?.some((label) => label.children.some((part) => part.literal === 'null')) === true
+  );
+}
+
 function duplicateText(
+  file: string,
   group: BranchGroup,
   arms: readonly Arm[],
 ): { readonly subject: string; readonly fix: string } {
@@ -90,7 +98,10 @@ function duplicateText(
   if (group.kind === 'switch') {
     return {
       subject: `The cases on lines ${listNames(arms.map(({ start }) => String(start)))} have the same body`,
-      fix: 'Merge their labels into one case, or change the case that was meant to differ.',
+      fix:
+        file.endsWith('.java') && arms.some(needsSeparateLabel)
+          ? 'Check whether these cases should behave alike and change any that should differ.'
+          : 'Merge their labels into one case, or change the case that was meant to differ.',
     };
   }
   return {
@@ -134,7 +145,7 @@ function groupFindings(
         finding({
           identity: `${group.kind}:${digest(armKey).slice(0, SHORT_KEY)}`,
           line: arms[1]?.start,
-          values: duplicateText(group, arms),
+          values: duplicateText(unit.file, group, arms),
           classification: 'enforceable',
         }),
       );

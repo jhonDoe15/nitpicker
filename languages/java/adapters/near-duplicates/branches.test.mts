@@ -52,6 +52,24 @@ describe('duplicate-branch on Java', () => {
     ]);
   });
 
+  it.each(['default', 'case null, default', 'case null'])('avoids a label merge with %s', (label) => {
+    const text = inClass(
+      '  int price(String size) {',
+      '    return switch (size) {',
+      '      case "XL" -> 40;',
+      '      case "M" -> 20;',
+      `      ${label} -> 20;`,
+      ...(label === 'case null' ? ['      default -> 30;'] : []),
+      '    };',
+      '  }',
+    );
+
+    expect(branches(text)).toEqual([
+      '6 enforceable: The cases on lines 5 and 6 have the same body. ' +
+        'Check whether these cases should behave alike and change any that should differ.',
+    ]);
+  });
+
   it('leaves a two-arm if/else and a ternary to Error Prone DuplicateBranches', () => {
     const text = inClass(
       '  int same(int n, boolean flag) {',
