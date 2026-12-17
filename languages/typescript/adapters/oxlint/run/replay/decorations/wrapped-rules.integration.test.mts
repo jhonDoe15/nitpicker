@@ -6,6 +6,10 @@ import { fieldOf } from '../../../../../../../shared/values/readers.mts';
 import { createProject, lintProject, presetModule } from '../../../test-support/oxlint-project.mts';
 import { removedAfterAll, reportedLines } from '../../../test-support/engine-stub.mts';
 import { upgradeNote } from '../../../../../preset/dependency-versions/upgrade-note.mts';
+import {
+  exemptHookCases,
+  keptHookCases,
+} from '../../../../../preset/eslint-config/react/rules/filters/hooks/test-support/hook-cases.mts';
 
 const policy = (version: string) =>
   [
@@ -58,19 +62,49 @@ function projectOn(version: string): string {
 const older = projectOn('18.2.0');
 const newer = projectOn('19.1.0');
 
-async function reported(root: string, engine: string): Promise<string[]> {
+const hooksPolicy = [
+  `import tseslint from ${JSON.stringify(import.meta.resolve('typescript-eslint'))};`,
+  `import { reactPlugins } from ${presetModule('eslint-config/react/react-plugins.mjs')};`,
+  'export default [{',
+  "  files: ['**/*.{ts,tsx}'],",
+  '  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },',
+  "  plugins: { 'react-hooks': reactPlugins['react-hooks'] },",
+  "  rules: { 'react-hooks/rules-of-hooks': 'error' },",
+  '}];',
+].join('\n');
+
+const hookCases = [...exemptHookCases, ...keptHookCases];
+const hooks = createProject('nitpicker-hook-exemptions-', {
+  'policy.mjs': hooksPolicy,
+  'package.json': JSON.stringify({ name: 'app' }),
+  ...Object.fromEntries(
+    hookCases.map(([, file, code], index) => [`case-${String(index)}/${file}`, code]),
+  ),
+});
+removedAfterAll(hooks);
+
+const HOOK_PATTERNS = ['case-*/**/*.{ts,tsx}'];
+
+async function reported(
+  root: string,
+  engine: string,
+  patterns: readonly string[] = ['src/**/*.tsx'],
+): Promise<string[]> {
   const lines = await reportedLines(
-    { root, patterns: ['src/**/*.tsx'], engine, environment: process.env },
+    { root, patterns, engine, environment: process.env },
     (file, { ruleId, line, column, message }) => [file, line, column, ruleId, message].join(' | '),
   );
   return lines.sort();
 }
 
-async function staged(root: string): Promise<unknown[]> {
+async function staged(
+  root: string,
+  patterns: readonly string[] = ['src/**/*.tsx'],
+): Promise<unknown[]> {
   const plugins: unknown[] = [];
   await lintProject({
     root,
-    patterns: ['src/**/*.tsx'],
+    patterns,
     spawnReport: (argumentList, run) => {
       const config = argumentList[argumentList.indexOf('--config') + 1];
       const text: unknown = JSON.parse(readFileSync(String(config), 'utf8'));
@@ -106,4 +140,19 @@ describe('wrapped third-party rules the engine runs', () => {
     expect(await staged(older)).toEqual([]);
     expect(await staged(newer)).toEqual([]);
   });
+
+  it.skipIf(findEngine(process.env) === undefined)(
+    'keep the preset exemptions of rules-of-hooks without the plugin host',
+    async () => {
+      const engine = String(findEngine(process.env));
+      const [fromEngine, fromRules] = await Promise.all([
+        reported(hooks, engine, HOOK_PATTERNS),
+        reported(hooks, 'off', HOOK_PATTERNS),
+      ]);
+
+      expect(fromEngine).toEqual(fromRules);
+      expect(fromEngine.length).toBeGreaterThanOrEqual(keptHookCases.length);
+      expect(await staged(hooks, HOOK_PATTERNS)).toEqual([]);
+    },
+  );
 });
