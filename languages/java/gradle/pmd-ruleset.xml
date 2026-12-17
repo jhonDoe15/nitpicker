@@ -549,17 +549,23 @@ return .[$name != '']
       and (some $type in ($classes/ModifierList/Annotation[@SimpleName = 'ExtendWith']//ClassLiteral/ClassType,
                           $classes/ClassBody/FieldDeclaration[ModifierList/Annotation/@SimpleName = 'RegisterExtension']/ClassType)
            satisfies $callback($type))]
-| .[.//MethodCall[@MethodName = ('until', 'untilAsserted')]
+| .[.//MethodCall[@MethodName = 'until']
       [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
       [ArgumentList/MethodReference
-       or (@MethodName = 'untilAsserted' and ArgumentList/LambdaExpression/Block//(MethodCall | ThrowStatement))
        or ArgumentList/LambdaExpression/*[last()]
           [if (self::Block) then ReturnStatement/*[@CompileTimeConstant = false()]
            else @CompileTimeConstant = false()]]]
+| .[.//MethodCall[@MethodName = 'untilAsserted']
+      [*[1][pmd-java:typeIs('org.awaitility.core.ConditionFactory')]]
+      [ArgumentList/MethodReference
+       or ArgumentList/LambdaExpression//(ThrowStatement
+          | MethodCall[*[1][self::ArgumentList or self::ThisExpression]
+                       or matches(@MethodName, '^((assert|verify|check|fail|expect).*|then)$')])]]
 | .[.//MethodCall[@MethodName = 'expect']
       [*[1][pmd-java:typeIs('org.springframework.test.web.client.MockRestServiceServer')]]
       [ArgumentList/MethodCall[last()]/(self::MethodCall | MethodCall)
-        [pmd-java:matchesSig('org.springframework.test.web.client.match.MockRestRequestMatchers#_(_*)')]]]
+        [pmd-java:matchesSig('org.springframework.test.web.client.match.MockRestRequestMatchers#_(_*)')]
+        [not(@MethodName = 'anything')]]]
 | .[.//AssertStatement]
 | .[let $test := .,
         $methods := ancestor::ClassBody[1]/MethodDeclaration except $test,

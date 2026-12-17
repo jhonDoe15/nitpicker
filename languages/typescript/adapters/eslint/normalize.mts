@@ -22,7 +22,7 @@ import {
 } from './typed/engine.mts';
 import { routedEslintFields, withoutFatalDirectives } from '../hints/eslint-hints.mts';
 import { nonRuleDiagnosticId } from './messages/non-rule-diagnostics.mts';
-import { carriesUpgradeNote } from '../../preset/dependency-versions/upgrade-note.mts';
+import { isReportOnly } from './report-only.mts';
 import { withoutSupersededMessages } from '../lint-engine/overlapping-reports.mts';
 import {
   type RatchetPlan,
@@ -61,16 +61,6 @@ type MessageContext = {
 };
 
 const ts = typescriptApi();
-
-const REPORT_ONLY_RULES = new Set([
-  'nitpicker/no-presence-truthiness',
-  'nitpicker/no-empty-every-signal',
-  'nitpicker/promise-wait-deadline',
-  'nitpicker/no-check-then-write',
-  'nitpicker/no-sequential-independent-reads',
-  'nitpicker/no-early-wait-on-started-work',
-  'nitpicker/react-no-hydration-mismatch',
-]);
 
 export function normalizeEslintResults({
   value,
@@ -197,10 +187,7 @@ function normalizeMessage({
       sourceFile,
     }),
     location: { line: positions.line, column: positions.column },
-    classification:
-      REPORT_ONLY_RULES.has(ruleId) || carriesUpgradeNote(ruleId, messageText)
-        ? 'descriptive'
-        : 'enforceable',
+    classification: isReportOnly(ruleId, messageText) ? 'descriptive' : 'enforceable',
   };
   if (symbol !== undefined) {
     finding.symbol = symbol;

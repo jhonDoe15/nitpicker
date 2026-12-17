@@ -77,4 +77,62 @@ export interface Box {
 export default class DefaultThing {}
 /** Many. */
 export const a = 1, b = 2;
+/**
+ * Point 1.
+ * Point 2.
+ * Point 3.
+ * Point 4.
+ * Point 5.
+ * Point 6.
+ * Point 7.
+ * Point 8.
+ * Point 9.
+ * Point 10.
+ * Point 11.
+ */
+export function longMember(): void {}
+/**
+ * Intro.
+ * - Item 1.
+ * - Item 2.
+ * - Item 3.
+ * - Item 4.
+ * - Item 5.
+ * - Item 6.
+ * - Item 7.
+ * - Item 8.
+ * - Item 9.
+ * - Item 10.
+ * - Item 11.
+ * - Item 12.
+ * @param id the id
+ * @returns the thing
+ */
+export function listed(id: string): string {
+  return id;
+}
+/**
+ * Detail 1.
+ * Detail 2.
+ * Detail 3.
+ * Detail 4.
+ * Detail 5.
+ * Detail 6.
+ * Detail 7.
+ * Detail 8.
+ * Detail 9.
+ * Detail 10.
+ * Detail 11.
+ * Detail 12.
+ * Detail 13.
+ * Detail 14.
+ * Detail 15.
+ * Detail 16.
+ * Detail 17.
+ * Detail 18.
+ * Detail 19.
+ * Detail 20.
+ * Detail 21.
+ */
+export interface HugeType {}
 /** trailing */
