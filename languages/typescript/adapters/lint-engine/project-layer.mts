@@ -69,20 +69,23 @@ export async function layeredPolicy(
   const layer = parsedLayer(environment[PROJECT_LAYER_VARIABLE]);
   const policy = policyEntries.filter((entry) => entry['name'] !== RULE_EXCEPTION_ENTRY);
   const exceptions = policyEntries.filter((entry) => entry['name'] === RULE_EXCEPTION_ENTRY);
-  const ordered = layer === undefined ? policy : await withProjectLayer(policy, layer);
+  const ordered = layer === undefined ? policy : await withProjectLayer(policy, layer, environment);
   checkExceptionRules(ordered, exceptions);
   return [...ordered, ...exceptions];
 }
 
-async function layerEntries(file: string): Promise<FlatEntry[]> {
-  return (await projectEntries(file)).map((entry) => withoutBasePath(entry, path.dirname(file)));
+async function layerEntries(file: string, environment: Environment): Promise<FlatEntry[]> {
+  return (await projectEntries(file, environment)).map((entry) =>
+    withoutBasePath(entry, path.dirname(file)),
+  );
 }
 
 async function withProjectLayer(
   policy: readonly FlatEntry[],
   layer: ProjectLayer,
+  environment: Environment,
 ): Promise<FlatEntry[]> {
-  const project = await layerEntries(layer.config);
+  const project = await layerEntries(layer.config, environment);
   const owned = ownedPolicy(policy);
   const applied = project.flatMap((entry) => appliedEntry(entry, owned, layer));
   return layer.nitpickerFirst
