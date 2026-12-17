@@ -76,8 +76,15 @@ The maintainers decided in #3900 that a rule is hardened against false positives
 differs from the original tool's:
 
 - **A Javadoc parse error is reported once.** Checkstyle reports a comment its Javadoc parser rejects once for
-  every check that reads the parsed comment (up to ten rules at the same line). `ingestCheckstyle` keeps one row
-  per file, line and message, preferring a check from the Javadoc package, so the comment gives one finding.
+  every check that reads the parsed comment (up to ten rules at the same line). `ingestCheckstyle` turns these
+  into one `JavadocParse` finding per file and line, carrying Checkstyle's own detail text. The advice on fixing
+  it comes from the rule catalog.
+- **Layout checks skip detached doc comments.** A doc comment that is not attached to a declaration is not
+  checked by the Javadoc layout checks. This covers a license header before the `package` line, the earlier of two
+  consecutive doc comments, and a comment at the end of a file. A `package-info.java` comment, and a comment
+  separated from its declaration only by `//` lines, are still checked.
+- **Identifier-shaped first words in SummaryJavadoc.** A summary whose first word looks like an identifier is
+  not reported by `SummaryJavadoc`, where Checkstyle would flag it.
 - **Own-line braces in four-space code.** google_checks sets the `Indentation` check's `braceAdjustment` to 2 for
   its two-space layout. When an unformatted project is indented with four spaces, nitpicker scales the offsets to
   4 and sets `braceAdjustment` to 0, so a brace on its own line (`if (x)` then `{` below it) is expected at the

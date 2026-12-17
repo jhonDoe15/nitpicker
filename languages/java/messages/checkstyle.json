@@ -130,6 +130,10 @@
     "fix": "Separate paragraphs with an empty Javadoc line and start each following one with <p> glued to its first word, as in <p>Text.",
     "mayBeIntended": false
   },
+  "JavadocParse": {
+    "fix": "Escape a literal < or > in the Javadoc as &lt; or &gt;, or wrap the text in {@code ...}.",
+    "mayBeIntended": false
+  },
   "JavadocTagContinuationIndentation": {
     "fix": null,
     "mayBeIntended": false,
