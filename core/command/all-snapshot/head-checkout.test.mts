@@ -7,6 +7,9 @@ import { useCliFixtures } from '../test-support/cli-harness.mts';
 import type { FixtureAnalyzer } from '../test-support/fixture-types.mts';
 import { runTasksInProcess } from '../../diff/execution/test-support/in-process-analyzers.mts';
 import { fieldOf, listOf, textOf } from '../../../shared/values/readers.mts';
+import { addTemporaryWorktree } from '../../diff/git/repository/worktree.mts';
+import type { QualitySnapshot } from '../../snapshot/run-snapshot.mts';
+import { headReport } from './head-checkout.mts';
 
 const { createRepository, makeOutputRoot, runCli } = useCliFixtures(nitpickerCli);
 
@@ -23,6 +26,9 @@ const FAILS_TO_COMPILE = [
   'process.exit(2);',
 ].join('\n');
 const FINDS_NOTHING = 'process.stdout.write(\'{"findings":[]}\\n\');';
+const MISSING_LINE = 'Could not read script gradle/absent.gradle as it does not exist.';
+const ALWAYS_MISSING = `process.stderr.write('${MISSING_LINE}\\n'); process.exit(2);`;
+const LEDGER_SETTINGS = { 'ledger/settings.gradle': "rootProject.name = 'ledger'\n" };
 const SHARED_FILES = {
   'shared/versions.txt': '1\n',
   'ledger/src/main/java/Ledger.java': 'class Ledger {}\n',
@@ -69,9 +75,7 @@ async function snapshotOf(
 
 describe('the head checkout of an --all snapshot', () => {
   it('runs once more in a full checkout when a tool stops on a path the sparse checkout left out', async () => {
-    const { exitCode, sharedFolderSeen, stderr } = await snapshotOf({
-      'ledger/settings.gradle': "rootProject.name = 'ledger'\n",
-    });
+    const { exitCode, sharedFolderSeen, stderr } = await snapshotOf(LEDGER_SETTINGS);
 
     expect(sharedFolderSeen).toEqual([false, true]);
     expect(stderr).toBe(
@@ -81,10 +85,7 @@ describe('the head checkout of an --all snapshot', () => {
   });
 
   it('keeps the sparse run when no tool misses a path', async () => {
-    const { exitCode, sharedFolderSeen, stderr } = await snapshotOf(
-      { 'ledger/settings.gradle': "rootProject.name = 'ledger'\n" },
-      FINDS_NOTHING,
-    );
+    const { exitCode, sharedFolderSeen, stderr } = await snapshotOf(LEDGER_SETTINGS, FINDS_NOTHING);
 
     expect(sharedFolderSeen).toEqual([false]);
     expect(stderr).toBe('');
@@ -92,10 +93,7 @@ describe('the head checkout of an --all snapshot', () => {
   });
 
   it('keeps the sparse run when the only missing thing is a package the code does not have', async () => {
-    const { exitCode, sharedFolderSeen } = await snapshotOf(
-      { 'ledger/settings.gradle': "rootProject.name = 'ledger'\n" },
-      FAILS_TO_COMPILE,
-    );
+    const { exitCode, sharedFolderSeen } = await snapshotOf(LEDGER_SETTINGS, FAILS_TO_COMPILE);
 
     expect(sharedFolderSeen).toEqual([false]);
     expect(exitCode).toBe(2);
@@ -117,5 +115,77 @@ describe('the head checkout of an --all snapshot', () => {
     const { sharedFolderSeen } = await snapshotOf({ 'ledger/pom.xml': '<project/>\n' });
 
     expect(sharedFolderSeen).toEqual([true]);
+  });
+
+  it('keeps the full checkout, and runs once, for a folder with a settings file built with Maven', async () => {
+    const { sharedFolderSeen, stderr } = await snapshotOf(
+      { ...LEDGER_SETTINGS, 'ledger/pom.xml': '<project/>\n', 'ledger/mvnw': '' },
+      ALWAYS_MISSING,
+    );
+
+    expect(sharedFolderSeen).toEqual([true]);
+    expect(stderr).toBe('');
+  });
+});
+
+function stoppedReport(messages: readonly string[]): QualitySnapshot {
+  return {
+    summary: {
+      tools: [],
+      exclusions: [],
+      elapsedMs: 0,
+      overallStatus: 'pass',
+      enforceableFindings: 0,
+    },
+    findings: [],
+    toolErrors: messages.map((message) => ({ tool: 'checkout-probe', message })),
+    notes: [],
+  };
+}
+
+function sharedHeadRuns(cone: readonly string[]) {
+  const repository = createRepository({ ...SHARED_FILES, ...LEDGER_SETTINGS });
+  const { baseSha: commitSha } = repository;
+  const shared = addTemporaryWorktree(repository.root, { commitSha, directoryName: 'head', cone });
+  const runs: { readonly shared: boolean; readonly sharedFolder: boolean }[] = [];
+  const warnings: string[] = [];
+  headReport(
+    {
+      repositoryRoot: repository.root,
+      relativeProjectPath: 'ledger',
+      snapshot: { commitSha, directoryName: 'head', warn: (message) => warnings.push(message) },
+      sharedHead: { root: shared.worktreeRoot, commitSha, lockPath: shared.temporaryRoot },
+      build: { preset: 'java', buildTool: undefined },
+    },
+    (root, head) => {
+      runs.push({
+        shared: head !== undefined,
+        sharedFolder: existsSync(path.join(root, 'shared')),
+      });
+      return stoppedReport(runs.length === 1 ? [MISSING_LINE] : []);
+    },
+  );
+  shared.remove();
+  return { runs, warnings };
+}
+
+describe('the shared head checkout of an --all snapshot', () => {
+  it('runs a sharer once more in its own full checkout when a tool misses a path in the sparse head', () => {
+    expect(sharedHeadRuns(['ledger'])).toEqual({
+      runs: [
+        { shared: true, sharedFolder: false },
+        { shared: false, sharedFolder: true },
+      ],
+      warnings: [
+        'a tool stopped on a missing path in the sparse head checkout of ledger; ran it again in a full checkout',
+      ],
+    });
+  });
+
+  it('keeps the one run in a full shared head even when a tool misses a path', () => {
+    expect(sharedHeadRuns([])).toEqual({
+      runs: [{ shared: true, sharedFolder: true }],
+      warnings: [],
+    });
   });
 });
