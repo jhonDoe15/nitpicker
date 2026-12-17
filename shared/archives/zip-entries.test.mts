@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readZip, type Zip } from './zip-entries.mts';
+import { centralDirectory, readZip, type Zip } from './zip-entries.mts';
 import { zipOf } from '../test-support/archives/zip-writer.mts';
 
 const roots: string[] = [];
@@ -163,5 +163,33 @@ describe('readZip', () => {
       new Error('demo/lib/Util.class uses zip compression method 9'),
     );
     expect(jar.text('META-INF/MANIFEST.MF')).toBe(FILES['META-INF/MANIFEST.MF']);
+  });
+
+  it('reads a central directory that starts before the end window', () => {
+    const entries = Object.fromEntries(
+      Array.from({ length: 3000 }, (_, index) => [`demo/deep/Class${String(index)}.class`, 'x']),
+    );
+    const big = 'b'.repeat(MAX_COMMENT + MAX_TRAILING);
+    const jar = readZip(written(zipOf({ 'big.bin': big, ...entries, 'last.txt': 'end' })));
+
+    expect(jar.names.size).toBe(3002);
+    expect(jar.text('last.txt')).toBe('end');
+    expect(jar.text('big.bin')).toBe(big);
+  });
+});
+
+describe('centralDirectory', () => {
+  it('changes with an entry whose content changes but whose size does not', () => {
+    const before = centralDirectory(written(zipOf({ 'dep/A.class': 'x' })));
+    const after = centralDirectory(written(zipOf({ 'dep/A.class': 'y' })));
+
+    expect([before.kind, after.kind]).toEqual(['directory', 'directory']);
+    expect(
+      before.kind === 'directory' && after.kind === 'directory' && before.bytes.equals(after.bytes),
+    ).toBe(false);
+  });
+
+  it('says a file that is not an archive is unreadable', () => {
+    expect(centralDirectory(written(Buffer.from('plain text'))).kind).toBe('unreadable');
   });
 });

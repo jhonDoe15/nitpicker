@@ -15,7 +15,9 @@ import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { fieldOf } from '../../../../shared/values/readers.mts';
 import { type LintPlan } from '../typed/lint-plan.mts';
 import { inheritedLombokConfigs, lombokConfigs } from './lint-staging.mts';
+import { centralDirectory } from '../../../../shared/archives/zip-entries.mts';
 
+const DIGEST = 'sha256';
 const lombokJars: (plan: LintPlan) => string[] = lombokPath;
 
 export const LINT_CACHE = 'javac-lint.txt';
@@ -54,7 +56,17 @@ function insideRoot(root: string, entry: string): boolean {
 }
 
 function fileDigest(file: string): string {
-  return createHash('sha256').update(readFileSync(file)).digest('hex');
+  return createHash(DIGEST).update(readFileSync(file)).digest('hex');
+}
+
+function pathEntryDigest(file: string): string {
+  const directory = centralDirectory(file);
+  return directory.kind !== 'directory'
+    ? fileDigest(file)
+    : createHash(DIGEST)
+        .update(`zip ${String(statSync(file).size)}\0`)
+        .update(directory.bytes)
+        .digest('hex');
 }
 
 function directoryDigest(directory: string): string {
@@ -66,7 +78,7 @@ function directoryDigest(directory: string): string {
     .reduce(
       (hash, file) =>
         hash.update(`${posix(path.relative(directory, file))}\0`).update(readFileSync(file)),
-      createHash('sha256'),
+      createHash(DIGEST),
     )
     .digest('hex');
 }
@@ -76,7 +88,7 @@ function entryDigest(root: string, entry: string): string {
   if (!existsSync(entry)) {
     return `${name} missing`;
   }
-  return `${name} ${statSync(entry).isDirectory() ? directoryDigest(entry) : fileDigest(entry)}`;
+  return `${name} ${statSync(entry).isDirectory() ? directoryDigest(entry) : pathEntryDigest(entry)}`;
 }
 
 function digests(root: string, entries: readonly string[]): string[] {
@@ -97,7 +109,7 @@ export function lintFingerprint(plan: LintPlan): string {
     lombokConfigs: digests(plan.root, lombokConfigs({ root: plan.root, sources })),
     inheritedLombokConfigs: inheritedLombokConfigs(plan.root).map((config) => fileDigest(config)),
   };
-  return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
+  return createHash(DIGEST).update(JSON.stringify(inputs)).digest('hex');
 }
 
 function ownerKey({ name, sourceFile }: Summary): string {
