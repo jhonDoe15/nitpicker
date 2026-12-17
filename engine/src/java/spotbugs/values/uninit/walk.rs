@@ -127,7 +127,9 @@ impl<'c, 'a> Walk<'c, 'a> {
             return;
         }
         let kind = node.kind();
-        if kind == "lambda_expression" || kind == "class_body" || TYPE_DECLARATIONS.contains(&kind) || kind.ends_with("comment") {
+        // An annotation is no code: `@Label(title = "x")` names an element of the annotation, not the field `title`.
+        let annotation = matches!(kind, "annotation" | "marker_annotation");
+        if annotation || kind == "lambda_expression" || kind == "class_body" || TYPE_DECLARATIONS.contains(&kind) || kind.ends_with("comment") {
             return;
         }
         match kind {
