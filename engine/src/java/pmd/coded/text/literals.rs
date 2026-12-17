@@ -1,7 +1,8 @@
 //! Rules about repeated and hard coded string literals.
 use super::grouped;
 use crate::java::pmd::coded::ctx::{Ctx, Hit};
-use std::collections::HashMap;
+use crate::java::pmd::coded::logging::log_message;
+use std::collections::{HashMap, HashSet};
 
 /// PMD's `StringUtil.escapeJava` inside double quotes.
 pub fn printable(value: &str) -> String {
@@ -25,20 +26,49 @@ pub fn printable(value: &str) -> String {
     out
 }
 
+fn declarative_literals(ctx: &Ctx) -> HashSet<u32> {
+    let mut literals = HashSet::new();
+    if ctx.property_flag("skipAnnotations", true) {
+        for &annotation in ctx.all("Annotation") {
+            literals.extend(ctx.below(annotation).filter(|&node| ctx.is(node, "StringLiteral")));
+        }
+    }
+    for &constant in ctx.all("EnumConstant") {
+        literals.extend(ctx.arguments(constant).into_iter().filter(|&node| ctx.is(node, "StringLiteral")));
+    }
+    literals
+}
+
+fn exclude_log_messages(ctx: &Ctx, literals: &mut HashSet<u32>) {
+    let mut pending = Vec::<u32>::new();
+    for &call in ctx.all("MethodCall") {
+        let Some(message) = log_message(ctx, call) else { continue };
+        pending.push(message);
+        while let Some(part) = pending.pop() {
+            match ctx.name(part) {
+                "StringLiteral" => { literals.insert(part); }
+                "InfixExpression" if ctx.text(part, "Operator") == "+" => pending.extend_from_slice(ctx.kids(part)),
+                _ => {}
+            }
+        }
+    }
+}
+
 pub fn avoid_duplicate_literals(ctx: &Ctx, out: &mut Vec<Hit>) {
     let threshold = ctx.property("maxDuplicateLiterals").and_then(|value| value.trim().parse().ok()).unwrap_or(4);
     let minimum = 2 + ctx.property("minimumLength").and_then(|value| value.trim().parse().ok()).unwrap_or(3);
-    let skip_annotations = ctx.property_flag("skipAnnotations", false);
+    let mut excluded = declarative_literals(ctx);
+    exclude_log_messages(ctx, &mut excluded);
     let exceptions = ctx.property_list("exceptionList", &[]);
     let mut seen: HashMap<String, Vec<u32>> = HashMap::new();
     for &literal in ctx.all("StringLiteral") {
         let image = ctx.text(literal, "Image");
         let length = image.encode_utf16().count();
-        if length < minimum {
+        if length < minimum || excluded.contains(&literal) {
             continue;
         }
         let inner: String = image.chars().skip(1).take(image.chars().count().saturating_sub(2)).collect();
-        if exceptions.contains(&inner) || (skip_annotations && ctx.enclosing(literal, &["Annotation"]).is_some()) {
+        if exceptions.contains(&inner) {
             continue;
         }
         seen.entry(image).or_default().push(literal);

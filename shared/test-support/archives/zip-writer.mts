@@ -1,4 +1,4 @@
-import { deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync } from 'node:zlib';
 
 const U16 = 2;
 const U32 = 4;
@@ -64,7 +64,7 @@ function localEntry({
       [U16, 0],
       [U16, method],
       [U32, 0],
-      [U32, 0],
+      [U32, crc32(data)],
       [U32, stored.length],
       [U32, data.length],
       [U16, nameBytes.length],
@@ -101,7 +101,7 @@ function directoryEntry(
       [U16, 0],
       [U16, method],
       [U32, 0],
-      [U32, 0],
+      [U32, crc32(data)],
       [U32, wideSizes ? WIDE32 : stored.length],
       [U32, wideSizes ? WIDE32 : data.length],
       [U16, nameBytes.length],

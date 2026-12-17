@@ -82,7 +82,17 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     }
     for name in names {
         let text = file.text_of(name);
-        if abbreviated(text) {
+        if node.kind() == "field_declaration" && constant_style(text) {
+            continue;
+        }
+        let words = if node.kind() == "interface_declaration" {
+            text.strip_suffix("MXBean")
+                .or_else(|| text.strip_suffix("MBean"))
+                .unwrap_or(text)
+        } else {
+            text
+        };
+        if abbreviated(words) {
             let message = format!(
                 "Abbreviation in name '{text}' must contain no more than '1' consecutive capital letters."
             );
@@ -95,13 +105,25 @@ pub fn check(file: &SourceFile, node: Node, report: &mut Report) {
     }
 }
 
+fn constant_style(name: &str) -> bool {
+    name.contains('_')
+        && name.chars().all(|c| c.is_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
 fn abbreviated(name: &str) -> bool {
-    let mut run = 0;
-    for c in name.chars() {
-        run = if c.is_uppercase() { run + 1 } else { 0 };
-        if run > 1 {
-            return true;
+    let mut chars = name.chars();
+    let mut previous = None;
+    while let Some(c) = chars.next() {
+        if c.is_uppercase() && previous.is_some_and(char::is_uppercase) {
+            let mut rest = chars.clone();
+            let article = previous == Some('A')
+                && rest.next().is_some_and(char::is_lowercase)
+                && rest.next().is_some_and(char::is_lowercase);
+            if !article {
+                return true;
+            }
         }
+        previous = Some(c);
     }
     false
 }
