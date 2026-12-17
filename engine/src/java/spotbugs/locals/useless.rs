@@ -4,17 +4,23 @@
 //!   method only ever changes: each use is a call on it whose result is thrown away, or (arrays) a store into an
 //!   element. The finding sits on the line of the `new`. A variable that is read, returned, passed on, aliased,
 //!   used by a lambda or a `synchronized` block, or never used at all is not reported, and nor are the
-//!   thread-safe and atomic classes, `StringBuffer` and arrays of `Object`.
+//!   thread-safe and atomic classes, `StringBuffer` and arrays of `Object`. An object of a class of the run counts
+//!   too when its constructor has no side effect and each use is a call whose result is thrown away to a method
+//!   that changes nothing but the object, a store into one of its fields, or a change to what a field holds; at
+//!   least one use has to change it. Whether the methods do is known only for the whole run, so those findings
+//!   wait (`returns::Wait::Useless`). The body of a lambda is a method of its own here, as it is to SpotBugs:
+//!   an object made there and only changed is reported (UC_USELESS_OBJECT only).
 //! - UC_USELESS_OBJECT_STACK: the same objects made and changed in one statement, `new ArrayList<String>().add(x);`.
 //! - UC_USELESS_VOID_METHOD: a `void` method that holds nothing but such objects and the calls changing them
 //!   (arguments without calls), with the conditions and counting loops around them, on the line of the closing
 //!   brace. Only the plain collections and `StringBuilder`, for
 //!   which SpotBugs gives medium priority; for arrays, `LinkedList` and methods with nothing but unused values it
 //!   gives other priorities that are not learned yet, so the engine does not report those methods.
-use super::super::{Context, names, place};
+use super::super::{Context, names, place, returns};
 use super::nested;
 use crate::engine::source::{ancestor, children, named_children, parent, walk};
 use crate::java::types::expr::Binding;
+use crate::engine::finding::Finding;
 use crate::java::types::model::Type;
 use tree_sitter::Node;
 
@@ -69,30 +75,9 @@ pub fn member<'a>(context: &Context<'a>, member: Node<'a>) {
     }
     let Some(body) = member.child_by_field_name("body") else { return };
     let Some(label) = names::around(context, body) else { return };
-    let mut declarations = Vec::new();
+    let useless = unit(context, member, body, &label);
     let mut stack = Vec::new();
-    let mut declared: Vec<String> = Vec::new();
-    collect(context, member, body, &mut declarations, &mut stack, &mut declared);
-    let mut useless = Vec::new();
-    for (name, value) in declarations {
-        if declared.iter().filter(|other| **other == name).count() != 1 {
-            continue;
-        }
-        if let Some(found) = judge(context, body, name, value) {
-            useless.push(found);
-        }
-    }
-    for found in &useless {
-        context.report_listed(
-            OBJECT,
-            found.value,
-            context.line(found.value),
-            format!("Useless object stored in variable {} of method {label}", found.name),
-            place::function(&label),
-            2,
-            vec![found.name.clone(), label.clone()],
-        );
-    }
+    collect(context, member, body, &mut Vec::new(), &mut stack, &mut Vec::new());
     for call in stack {
         context.report_listed(
             STACK,
@@ -114,6 +99,123 @@ pub fn member<'a>(context: &Context<'a>, member: Node<'a>) {
             2,
             vec![label.clone()],
         );
+    }
+    for lambda in lambdas(member, body) {
+        let Some(inner) = lambda.child_by_field_name("body").filter(|inner| inner.kind() == "block") else { continue };
+        let Some(label) = names::around(context, inner) else { continue };
+        unit(context, lambda, inner, &label);
+    }
+}
+
+/// The lambdas with a block body in a body, not those of a class declared inside it.
+fn lambdas<'a>(root: Node<'a>, node: Node<'a>) -> Vec<Node<'a>> {
+    if node.id() != root.id() && nested(node) {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for part in children(node) {
+        if part.kind() == "lambda_expression" {
+            found.push(part);
+        }
+        found.extend(lambdas(root, part));
+    }
+    found
+}
+
+/// Reports the useless objects of a method or lambda body and returns those of followed classes.
+fn unit<'a>(context: &Context<'a>, root: Node<'a>, body: Node<'a>, label: &str) -> Vec<Useless<'a>> {
+    let mut declarations = Vec::new();
+    let mut declared: Vec<String> = Vec::new();
+    collect(context, root, body, &mut declarations, &mut Vec::new(), &mut declared);
+    let mut useless = Vec::new();
+    for (name, value) in declarations {
+        if declared.iter().filter(|other| **other == name).count() != 1 {
+            continue;
+        }
+        if made_of_run(context, value) {
+            if let Some((wait, finding)) = own(context, body, &name, value, label) {
+                context.useless.borrow_mut().push((wait, finding));
+            }
+        } else if let Some(found) = judge(context, body, name, value) {
+            useless.push(found);
+        }
+    }
+    for found in &useless {
+        context.report_listed(
+            OBJECT,
+            found.value,
+            context.line(found.value),
+            format!("Useless object stored in variable {} of method {label}", found.name),
+            place::function(label),
+            2,
+            vec![found.name.clone(), label.to_string()],
+        );
+    }
+    useless
+}
+
+/// `new T(...)` of a class of the run, without a body of its own.
+fn made_of_run(context: &Context, value: Node) -> bool {
+    if value.kind() != "object_creation_expression" || value.child_by_field_name("object").is_some() || children(value).iter().any(|part| part.kind() == "class_body") {
+        return false;
+    }
+    matches!(context.resolver.type_of(value), Some(Type::Class(name, _)) if context.resolver.index.from_source(&name))
+}
+
+/// The finding on a variable set to a new object of a class of the run, with what it waits for: each use is a call
+/// on it whose result is dropped, a store into a field of it, or a change to what a field holds.
+fn own<'a>(context: &Context<'a>, body: Node<'a>, name: &str, value: Node<'a>, label: &str) -> Option<(returns::Wait, Finding)> {
+    let made = returns::key_of(&context.resolver.resolve_constructor(value)?);
+    let mut calls = Vec::new();
+    let mut changed = false;
+    let mut ok = true;
+    walk(body, |part| {
+        if !ok || part.kind() != "identifier" || context.text(part) != name || part.start_byte() <= value.start_byte() {
+            return;
+        }
+        if !matches!(context.resolver.binding(part, name), Some(Binding::Local(_))) {
+            return;
+        }
+        if ancestor(part, &["lambda_expression", "class_body"]).is_some_and(|inner| inner.start_byte() > body.start_byte()) {
+            ok = false;
+            return;
+        }
+        match own_use(context, part) {
+            Some(Some(call)) => calls.push(call),
+            Some(None) => changed = true,
+            None => ok = false,
+        }
+    });
+    if !ok || (calls.is_empty() && !changed) {
+        return None;
+    }
+    let message = format!("Useless object stored in variable {name} of method {label}");
+    let finding = context.finding_listed(OBJECT, value, context.line(value), message, place::function(label), vec![name.to_string(), label.to_string()])?;
+    Some((returns::Wait::Useless { made, calls, changed }, Finding { priority: Some(2), ..finding }))
+}
+
+/// A use of a variable holding an object of the run: `Some(Some(key))` for a call on it whose result is dropped,
+/// `Some(None)` for a store into one of its fields or a change to what a field holds, `None` for anything else.
+fn own_use(context: &Context, part: Node) -> Option<Option<returns::Key>> {
+    let holder = parent(part)?;
+    let statement = |node: Node| parent(node).is_some_and(|outer| outer.kind() == "expression_statement");
+    let on = |call: Node, object: Node| call.child_by_field_name("object").is_some_and(|inner| inner.id() == object.id());
+    match holder.kind() {
+        "method_invocation" if on(holder, part) && statement(holder) && calm(holder) => {
+            let call = context.resolver.resolve_call(holder)?;
+            context.resolver.index.from_source(&call.declaring).then(|| Some(returns::key_of(&call)))
+        }
+        "field_access" if on(holder, part) => {
+            let outer = parent(holder)?;
+            let changes = match outer.kind() {
+                "assignment_expression" => outer.child_by_field_name("left").is_some_and(|left| left.id() == holder.id()),
+                "update_expression" => true,
+                "method_invocation" => on(outer, holder) && calm(outer) && mutates(context, outer),
+                _ => false,
+            };
+            (changes && statement(outer)).then_some(None)
+        }
+        _ => None,
     }
 }
 
@@ -140,7 +242,7 @@ fn collect<'a>(
             let local = parent(node).filter(|holder| holder.kind() == "local_variable_declaration");
             let direct = local.and_then(parent).is_some_and(|holder| holder.kind() == "block");
             if let (Some(name), Some(value), true) = (name, node.child_by_field_name("value"), direct) {
-                if tracked_value(context, local.unwrap_or(node), value) {
+                if tracked_value(context, local.unwrap_or(node), value) || made_of_run(context, value) {
                     declarations.push((context.text(name).to_string(), value));
                 }
             }

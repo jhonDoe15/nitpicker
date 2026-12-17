@@ -96,6 +96,8 @@ pub struct Context<'a> {
     pub serial: RefCell<Vec<serial::Pending>>,
     /// SE_COMPARATOR_SHOULD_BE_SERIALIZABLE findings waiting for the classes the whole run knows.
     pub comparators: RefCell<Vec<(Finding, Vec<String>)>>,
+    /// UC_USELESS_OBJECT findings on objects of classes of the run, waiting for what their methods do (`locals`).
+    pub useless: RefCell<Vec<(returns::Wait, Finding)>>,
     /// Whether each method of the file asked about never returns normally, and those being worked out (`halts`).
     halting: RefCell<HashMap<halts::Key, bool>>,
     proving: RefCell<Vec<halts::Key>>,
@@ -133,6 +135,7 @@ impl<'a> Context<'a> {
             field_stores: std::cell::OnceCell::new(),
             serial: RefCell::new(Vec::new()),
             comparators: RefCell::new(Vec::new()),
+            useless: RefCell::new(Vec::new()),
             halting: RefCell::default(),
             proving: RefCell::default(),
         };
@@ -315,6 +318,9 @@ impl FileRule for SpotBugs {
         if under_any(&file.path, &crate::engine::settings::paths("--spotbugs-context-roots")) {
             self.effects.note(returns::summaries(&context, false));
             self.effects.note_quiet(returns::summaries(&context, true));
+            if context.wants(&[locals::USELESS]) {
+                self.effects.note_selfish(returns::selfish_summaries(&context));
+            }
             return;
         }
         let audited = crate::engine::settings::paths("--spotbugs-audit-classes");
@@ -345,6 +351,11 @@ impl FileRule for SpotBugs {
         cookies::cookies(&context, &declared);
         xml::xml(&context, &declared);
         inconsistent::gather(&context, &self.sync);
+        if context.wants(&[locals::USELESS]) {
+            self.effects.note(returns::summaries(&context, false));
+            self.effects.note_selfish(returns::selfish_summaries(&context));
+            self.effects.wait(context.useless.take());
+        }
         self.known.note(calls::gather(&context), known::gather(&context), context.waiting.take());
         if context.wants(attributes::PATTERNS) {
             let names = self.attributes.names(&project.index, &project.sources);
