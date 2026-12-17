@@ -159,3 +159,73 @@ public class V {
         ]
     );
 }
+
+fn annotation(package: &str, name: &str) -> (String, String) {
+    let path = format!("{}/{name}.java", package.replace('.', "/"));
+    let source = format!(
+        "package {package};\n\n@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)\npublic @interface {name} {{\n    String value() default \"\";\n}}\n"
+    );
+    (path, source)
+}
+
+/// SpotBugs takes a field as read by a framework when it carries Gson's `@SerializedName`, a JPA or Spring injection
+/// annotation, or one whose simple name starts with `Inject`; the other annotations of the same libraries and a
+/// look-alike `SerializedName` of another package do not count.
+#[test]
+fn fields_a_framework_reads_are_not_reported_as_unread() {
+    let dir = std::env::temp_dir().join(format!("nitpicker-spotbugs-tail-unread-framework-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut files = vec![
+        annotation("com.google.gson.annotations", "SerializedName"),
+        annotation("com.google.gson.annotations", "Expose"),
+        annotation("javax.persistence", "Column"),
+        annotation("org.springframework.beans.factory.annotation", "Value"),
+        annotation("other", "Injected"),
+        annotation("other", "SerializedName"),
+    ];
+    files.push((
+        "p/Payload.java".to_string(),
+        "package p;
+
+public class Payload {
+    @com.google.gson.annotations.SerializedName(\"n\") private String named;
+    @com.google.gson.annotations.Expose private String exposed;
+    @javax.persistence.Column private String column;
+    @org.springframework.beans.factory.annotation.Value private String value;
+    @other.Injected private String injected;
+    @other.SerializedName private String lookalike;
+    private String bare;
+
+    public Payload(String v) {
+        named = v;
+        exposed = v;
+        column = v;
+        value = v;
+        injected = v;
+        lookalike = v;
+        bare = v;
+    }
+}
+"
+        .to_string(),
+    ));
+    for (name, source) in &files {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        std::fs::write(path, source).expect("write");
+    }
+    let out = dir.join("out.json");
+    let status = Command::new(env!("CARGO_BIN_EXE_nitpicker-engine")).arg(&dir).args(["--rules", "_SpotBugs", "--out"]).arg(&out).status().expect("engine runs");
+    assert!(status.success());
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).expect("report")).expect("json");
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut lines: Vec<u64> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|finding| finding["rule"].as_str() == Some("URF_UNREAD_FIELD"))
+        .map(|finding| finding["line"].as_u64().expect("line"))
+        .collect();
+    lines.sort_unstable();
+    assert_eq!(lines, vec![14, 18, 19]);
+}
