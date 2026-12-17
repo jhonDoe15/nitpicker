@@ -21,7 +21,7 @@ import { readJavaStructureFindings } from '../metrics/java-structure.mts';
 import { testRunFindings } from '../test-runs/test-run-findings.mts';
 import { readClassLimitFindings } from '../size/class-limits.mts';
 import { modulesUnitLocator, sourceTextReader } from './function-locator.mts';
-import { checkstyleFindings, formatFindings } from './format-findings.mts';
+import { checkstyleFindings, formatFindings, withoutRefutedFormat } from './format-findings.mts';
 import { withoutMainMethodFindings } from './entry-point/main-method.mts';
 import { readDocCommentFindings } from '../doc-comments/doc-comment-findings.mts';
 import { sarifFindings } from './sarif/sarif-reports.mts';
@@ -275,7 +275,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
     .map((module) => moduleContextFindings(projectRoot, module, run));
   const wide = wideReport(projectRoot, run, reportBase);
   awaitEffectsOf(options);
-  const moduleFindings = moduleFinishes.flatMap((finish) => finish());
+  const moduleFindings = withoutRefutedFormat(moduleFinishes, run);
   const findings: unknown = callUntyped(
     applyRuleMessages,
     [

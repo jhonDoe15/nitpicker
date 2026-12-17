@@ -47,7 +47,7 @@ describe('the Java formatter and line length', () => {
       },
       printed:
         HEADER +
-        '  Java formatter: palantir-java-format (used by 10 of 10 measured files)\n' +
+        '  Java formatter: palantir-java-format, of 10 sampled Java files, 10 had wrapped code to vote on; its format check is dropped if most files fail it (used by 10 of 10 measured files)\n' +
         '  Java indentation: 4 spaces (from palantir-java-format)\n' +
         '  Java line length: 120 columns (from palantir-java-format)\n',
     });
