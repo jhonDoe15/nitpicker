@@ -1,5 +1,6 @@
 import static java.time.Duration.ofSeconds;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 
 import java.util.Queue;
@@ -56,6 +57,26 @@ public class LibraryTest {
 
     @Test public void dynamicBlock() {
         await().until(() -> { return queue.isEmpty(); });
+    }
+
+    @Test public void retriesPlainCall() {
+        await().untilAsserted(() -> queue.isEmpty());
+    }
+
+    @Test public void retriesPrint() {
+        await().untilAsserted(() -> System.out.println("x"));
+    }
+
+    @Test public void retriesPrintBlock() {
+        await().untilAsserted(() -> { System.out.println("x"); });
+    }
+
+    @Test public void retriesThrow() {
+        await().untilAsserted(() -> { throw new IllegalStateException(); });
+    }
+
+    @Test public void matchesAnything() {
+        server.expect(anything());
     }
 
     private void requireEmpty() {

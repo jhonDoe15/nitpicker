@@ -334,7 +334,8 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   like production code. A test with no assertion at all is still
   `pmd/UnitTestShouldIncludeAssert`. An assertion inside a lambda of the test counts (a transaction or
   context callback, `dynamicTest(name, () -> assertEquals(...))` in a `@TestFactory`), and so does a snapshot
-  call (`toMatchSnapshot`, `matchesSnapshot`). A test is also taken as verified when it calls a method on an
+  call (`toMatchSnapshot`, `matchesSnapshot`). An Awaitility condition and a Spring `MockRestServiceServer`
+  `expect(...)` with a request matcher count as assertions too. A test is also taken as verified when it calls a method on an
   unannotated parameter and its class registers an extension (`@ExtendWith` or a `@RegisterExtension` field,
   other than Mockito's and Spring's) that implements `AfterEachCallback` or `AfterTestExecutionCallback`:
   a recorder that such an extension injects and compares after the test, as in golden-file suites. An
