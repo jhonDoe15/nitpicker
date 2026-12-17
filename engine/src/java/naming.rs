@@ -109,7 +109,7 @@ fn google_test_format() -> &'static Regex {
 
 fn test_method_format() -> &'static Regex {
     static FORMAT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    FORMAT.get_or_init(|| Regex::new("^[a-z][a-z0-9][a-zA-Z0-9]*(?:_[a-zA-Z0-9]+)*$").expect("format"))
+    FORMAT.get_or_init(|| Regex::new("^[a-z][a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*$").expect("format"))
 }
 
 fn parameter_names<'t>(_: &SourceFile, node: Node<'t>, out: &mut Vec<Node<'t>>) {
