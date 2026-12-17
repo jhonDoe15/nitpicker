@@ -201,6 +201,21 @@ function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
   return node;
 }
 
+// The rule ids of a SpotBugs SARIF report, sorted, or the file's state when it is not one.
+function spotbugsRules(file: string): string[] {
+  const text = readOptional(file);
+  if (text === undefined) {
+    return ['no report'];
+  }
+  const report = JSON.parse(text) as {
+    runs?: { tool?: { driver?: { name?: string } }; results?: { ruleId?: string }[] }[];
+  };
+  const run = report.runs?.[0];
+  return run?.tool?.driver?.name === 'SpotBugs'
+    ? (run.results ?? []).map(({ ruleId }) => ruleId ?? '').sort()
+    : ['not a SpotBugs report'];
+}
+
 function readOptional(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
@@ -307,6 +322,28 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
       expect(readOptional(path.join(left, 'build/resolved-error-prone.txt'))).toBe('resolved');
       expect(existsSync(path.join(reports(left), 'errorprone.json'))).toBe(true);
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    'stop the first SpotBugs run once the engine has failed and keep only the full run\'s report',
+    () => {
+      const root = projectWith(CONCURRENT);
+      const report = path.join(root, 'build/nitpicker/spotbugs.sarif');
+      const alone = runGradle(root, ['nitpickerSpotbugs'], { NITPICKER_ENGINE: 'off' });
+      const aloneRules = spotbugsRules(report);
+      // The fake engine leaves every pattern to SpotBugs and ends without its report: it failed.
+      const failed = runGradle(root, [
+        '--info',
+        `-Pnitpicker.node=${fakeEngineNode(root, 'leaves')}`,
+        'nitpickerSpotbugs',
+      ]);
+      const output = failed.stdout + failed.stderr;
+
+      expect([alone.status, failed.status], output).toEqual([0, 0]);
+      expect(output.match(/nitpicker stopped the first SpotBugs run: the engine failed/gu)).toHaveLength(1);
+      expect(spotbugsRules(report)).toEqual(aloneRules);
     },
     PROBE_TIMEOUT_MS,
   );

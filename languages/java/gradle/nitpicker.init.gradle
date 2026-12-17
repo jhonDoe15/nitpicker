@@ -1033,8 +1033,15 @@ allprojects {
                     jarsFailure = unresolved
                 }
                 def exclude = new File(initScriptDir, 'security/exclude.xml').absolutePath
-                def java = launcher.executablePath.asFile.absolutePath
+                // The JVM options JavaExec adds to every JVM it starts, for the SpotBugs JVM started below
+                // without it.
+                def locale = Locale.default
+                def javaExecDefaults = ["-Dfile.encoding=${java.nio.charset.Charset.defaultCharset().name()}",
+                    "-Duser.country=${locale.country}", "-Duser.language=${locale.language}",
+                    "-Duser.variant=${locale.variant}"]*.toString()
+                def spotbugsJava = launcher.executablePath.asFile.absolutePath
                 def projectDirectory = projectDir
+                def taskLogger = task.logger
                 // The engine, GeneratedClasses and SpotBugs run on a Gradle worker, so the project's other tool
                 // tasks run meanwhile.
                 toolHost.inWorker(task) { ExecOperations exec ->
@@ -1051,7 +1058,7 @@ allprojects {
                             throw jarsFailure
                         }
                         exec.javaexec { spec ->
-                            spec.executable = java
+                            spec.executable = spotbugsJava
                             spec.classpath(classpath)
                             spec.mainClass.set('edu.umd.cs.findbugs.FindBugs2')
                             spec.systemProperties(spotbugsProperties)
@@ -1059,6 +1066,38 @@ allprojects {
                             spec.ignoreExitValue = true
                             spec.workingDir = projectDirectory
                         }
+                    }
+                    // The SpotBugs run beside the engine is started without exec, the way exec would start
+                    // it, so that it can be stopped: when the engine fails first, its report is replaced anyway.
+                    def first = null
+                    def startFirst = { List<String> arguments ->
+                        if (jarsFailure != null) {
+                            throw jarsFailure
+                        }
+                        def process = new ProcessBuilder([spotbugsJava] + javaExecDefaults +
+                            spotbugsProperties.collect { name, value -> "-D${name}=${value}".toString() } +
+                            ['-cp', classpath*.absolutePath.join(File.pathSeparator),
+                             'edu.umd.cs.findbugs.FindBugs2'] +
+                            arguments).directory(projectDirectory).start()
+                        process.outputStream.close()
+                        first = [process: process, output: [process.consumeProcessOutputStream(System.out),
+                            process.consumeProcessErrorStream(System.err)]]
+                    }
+                    // Waits for the first run to end, after stopping it when stop is true; it is gone on return.
+                    def firstDone = { boolean stop ->
+                        def running = first
+                        first = null
+                        if (running == null) {
+                            return
+                        }
+                        if (stop && running.process.isAlive()) {
+                            running.process.destroy()
+                            if (!running.process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                                running.process.destroyForcibly()
+                            }
+                        }
+                        running.process.waitFor()
+                        running.output*.join()
                     }
                     def engineArguments = []
                     if (enginePlan != null) {
@@ -1100,16 +1139,30 @@ allprojects {
                                 (loaded.isEmpty() ? [] : ['-auxclasspathFromFile', auxiliaryFile.absolutePath]) +
                                 analyzed
                         }
-                        spotbugs(spotbugsArguments(engineArguments))
-                        def beside = engine != null
+                        if (engine == null) {
+                            spotbugs(spotbugsArguments(engineArguments))
+                            return
+                        }
+                        startFirst(spotbugsArguments(engineArguments))
+                        java.util.concurrent.CompletableFuture.anyOf(first.process.onExit(), engine.onExit()).get()
+                        // The engine writes its report before it ends, so an engine that ended without one failed.
+                        def engineFailed = !engine.isAlive() && !engineSarif.exists()
+                        if (engineFailed && first.process.isAlive()) {
+                            taskLogger.info('nitpicker stopped the first SpotBugs run: the engine failed, ' +
+                                'so SpotBugs runs again with nothing left out')
+                        }
+                        firstDone(engineFailed)
                         engineFinished()
-                        if (beside && !engineSarif.exists()) {
+                        if (!engineSarif.exists()) {
                             // The engine failed while SpotBugs ran with its omitted detectors and exclude
                             // filter (failing removes that filter, so the first run may even have failed to
-                            // start): SpotBugs runs again with nothing left out and its report replaces the first.
+                            // start): SpotBugs runs again with nothing left out. A stopped first run may have
+                            // left part of a report, so none is kept for the full run to replace.
+                            sarif.delete()
                             spotbugs(spotbugsArguments([]))
                         }
                     } catch (Throwable stopped) {
+                        firstDone(true)
                         engineFinished()
                         throw stopped
                     }
