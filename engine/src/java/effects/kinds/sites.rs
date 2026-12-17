@@ -1,21 +1,32 @@
 //! The call sites the rounds of the summaries go over: those of every method with code that the view summarises
-//! itself. They do not depend on the classifier, so every summary of a view walks the methods once.
+//! itself. They do not depend on the classifier, so every summary of a view walks the methods once. Each site says
+//! whether the loop rule spares it (`flow::spared`): only a `catch` reaches it, or it is in a function object kept
+//! for later.
 use super::summaries::Call;
 use crate::java::bytecode::pool::Member;
 use crate::java::effects::classes::index::ACC_PUBLIC;
 use crate::java::effects::flow::lambdas::Use;
 use crate::java::effects::flow::method::MethodFlow;
 use crate::java::effects::flow::program::{self, Program};
+use crate::java::effects::flow::reach::handled_only;
+use crate::java::effects::flow::spared::{deferred, handler_made};
 use crate::java::effects::flow::walk::{Ctx, Visitor, Walker};
 use crate::java::effects::memo::Memo;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
 const ASYNC: &str = "Lorg/springframework/scheduling/annotation/Async;";
 
 struct Sites<'a> {
+    program: &'a Program,
     once: &'a Memo<'a>,
     found: Vec<Call>,
+    spared: Vec<bool>,
+    /// The bodies of function objects kept for later, and the nodes that make one, by flow id.
+    later: HashSet<usize>,
+    made_later: HashSet<(usize, usize)>,
+    handled: HashMap<usize, Vec<bool>>,
 }
 
 impl Visitor for Sites<'_> {
@@ -25,11 +36,22 @@ impl Visitor for Sites<'_> {
 
     fn reference(&mut self, flow: &Rc<MethodFlow>, index: usize, target: &Arc<Member>, _ctx: Ctx) {
         if !self.once.guarded(flow, index) {
+            let handled = self.handled.entry(flow.id).or_insert_with(|| handled_only(flow));
+            let only_handled = handled.get(index).copied().unwrap_or(false);
+            let later = self.later.contains(&flow.id) || self.made_later.contains(&(flow.id, index));
+            self.spared.push(only_handled || later);
             self.found.push(Call { flow: flow.clone(), index, target: target.clone() });
         }
     }
 
     fn skips(&mut self, flow: &Rc<MethodFlow>, lambda: &Use) -> bool {
+        let handled = self.handled.entry(flow.id).or_insert_with(|| handled_only(flow));
+        let made_in_handler =
+            handled.get(lambda.index).copied().unwrap_or(false) && handler_made(self.program, flow, lambda);
+        if made_in_handler || self.later.contains(&flow.id) || deferred(self.program, flow, lambda) {
+            self.later.extend(lambda.bodies.iter().map(|body| body.id));
+            self.made_later.insert((flow.id, lambda.index));
+        }
         self.once.once(flow, lambda)
     }
 }
@@ -45,8 +67,8 @@ fn detached(flow: &MethodFlow) -> bool {
     on_method || (method.access & ACC_PUBLIC != 0 && on_class)
 }
 
-/// Each method with code, by key, and its call sites.
-pub type CallSites = Vec<(String, Vec<Call>)>;
+/// Each method with code, by key, its call sites, and whether the loop rule spares each.
+pub type CallSites = Vec<(String, Vec<Call>, Vec<bool>)>;
 
 /// The call sites in the order the rounds visit them, with the key of the method.
 pub fn sites(program: &Program) -> CallSites {
@@ -54,11 +76,14 @@ pub fn sites(program: &Program) -> CallSites {
     let once = Memo::new(program);
     let mut sites = Vec::new();
     for flow in program.summarised() {
-        let mut visitor = Sites { once: &once, found: Vec::new() };
+        let (later, made_later, handled) = (HashSet::new(), HashSet::new(), HashMap::new());
+        let mut visitor =
+            Sites { program, once: &once, found: Vec::new(), spared: Vec::new(), later, made_later, handled };
         if !detached(&flow) {
             walker.walk(&flow, Ctx::NONE, &mut visitor);
         }
-        sites.push((program::key(flow.owner_name(), &flow.def().name, &flow.def().desc), visitor.found));
+        let key = program::key(flow.owner_name(), &flow.def().name, &flow.def().desc);
+        sites.push((key, visitor.found, visitor.spared));
     }
     sites
 }

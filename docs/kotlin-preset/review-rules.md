@@ -857,12 +857,16 @@ guessed at.
   Presence: `assertNotNull(x)` (also `assertNotNull(x, "msg")`, and qualified as `Assertions.assertNotNull(x)`) whose result is unused (an infix matcher chained on the same line, `x.shouldNotBeNull() shouldBe 3`, uses it),
   `assertTrue(x != null)`, `assertFalse(x == null)`, Kotest `x.shouldNotBeNull()` and `x shouldNotBe null`, which Kotlin smart-casts, so
   they are not reported when the same expression `x` is used again later in the test; AssertJ
-  `assertThat(x).isNotNull()` as the last call, always. Non-empty: `assertTrue(c.isNotEmpty())`,
+  `assertThat(x).isNotNull()` as the last call, unless a later line of the test pins `x` exactly (see below). Non-empty: `assertTrue(c.isNotEmpty())`,
   `isNotBlank()`, `assertFalse(c.isEmpty())`, `assertTrue(c.size > 0)` (`>= 1`, `!= 0`, `0 < c.size`,
   `length`, `count()`), `assertNotEquals(0, c.size)`, Kotest `shouldNotBeEmpty()`, `shouldNotBeBlank()`,
   `shouldHaveAtLeastSize(1)`, `c.size shouldBeGreaterThan 0`, `c shouldNotBe emptyList()`, and AssertJ
   `isNotEmpty()`, `isNotBlank()`, `hasSizeGreaterThan(0)`, `hasSizeGreaterThanOrEqualTo(1)`,
-  `assertThat(c.size).isPositive()` as the last call. Called only: MockK `verify`, `coVerify` (also
+  `assertThat(c.size).isPositive()` as the last call. A non-empty check or AssertJ `isNotNull()` is not reported when a
+  later statement of the test (a chain split over lines counts as one) pins the same variable exactly (`assertEquals`,
+  `assertSame`, `assertThat(x)...isEqualTo`, `containsExactly`, `hasSize`, `isEmpty`, `shouldBe`, `shouldContainExactly`,
+  `shouldHaveSize` and the like); a guard followed only by another weak check, by `assertNull`, by an
+  `assertTrue(... && ...)`, or by a check that names the variable only inside a string is still reported. Called only: MockK `verify`, `coVerify` (also
   `verifyAll` and `verifyOrder`) with a verified call whose arguments are all `any()`, `any<T>()`,
   `ofType<T>()` or `allAny()`, each such call that the block holds directly (not inside another call's arguments), and mockito-kotlin `verify(m).f(any())`,
   `verify(m, times(n))` and `then(m).should().f(any())` with only `any*` matchers. Not reported:

@@ -66,10 +66,25 @@ impl Program {
         let terminals = Origins::new(flow).identity(value).terminals;
         let fixed = |at: &u32| {
             let at = *at as usize;
-            let view = flow.call(at).is_some_and(|call| VIEWS.contains(&&*call.name));
+            let view = flow.call(at).is_some_and(|call| VIEWS.contains(&&*call.name)) || self.entry_taken(flow, at);
             self.fixed_field(flow, at) || (view && depth < 6 && self.fixed_source(flow, flow.receiver(at), depth + 1))
         };
         !terminals.is_empty() && terminals.items().iter().all(fixed)
+    }
+
+    /// Whether the node is `next()` on an iterator over the `entrySet()` of a map: the entry of a fixed map is fixed
+    /// too, while the element of a fixed list (a list of lists) is not.
+    fn entry_taken(&self, flow: &MethodFlow, at: usize) -> bool {
+        let Some(call) = flow.call(at).filter(|call| &*call.name == "next") else { return false };
+        let origins = Origins::new(flow);
+        let over_entries = |made: &u32| {
+            let made = *made as usize;
+            let iterator = flow.call(made).is_some_and(|call| &*call.name == "iterator");
+            let entries = |source: &u32| flow.call(*source as usize).is_some_and(|call| &*call.name == "entrySet");
+            iterator && origins.identity(flow.receiver(made)).terminals.items().iter().any(entries)
+        };
+        self.index.is_subtype(&call.owner, "java/util/Iterator")
+            && origins.identity(flow.receiver(at)).terminals.items().iter().any(over_entries)
     }
 
     /// Whether the node reads a `static final` field of a project class that its initializer sets to a literal list.
