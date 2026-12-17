@@ -1,0 +1,246 @@
+import { ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { JavaFinding, JavaPolicy } from '../../adapters/typed/java-values.mts';
+import { reviewRuleFindings } from '../project-wide.mts';
+import {
+  launchReuseProcess,
+  reviewRulesAhead,
+  startReuseAhead,
+  stopReuseAhead,
+} from './reuse-ahead.mts';
+import { REQUEST_FILE, RESULT_FILE, SILENCE_LIMIT_MS, STATUS_FILE } from './reuse-files.mts';
+import { reuseRequest, reviewRequest, sourceStamps } from './reuse-request.mts';
+import { startGradleReuse } from './reuse-start.mts';
+import {
+  createReuseProjects,
+  JAVA_ROOT,
+} from '../../adapters/reuse/test-support/reuse-projects.mts';
+
+const { project } = createReuseProjects();
+
+const TEST_ROOT = 'src/test/java';
+const WALKER_FILE = `${JAVA_ROOT}/shop/Walker.java`;
+const WALKER = `package shop;
+
+class Walker {
+  int total(Node node) {
+    if (node == null) { return 0; }
+    return node.value + total(node.next);
+  }
+}
+`;
+const PROJECTS = [
+  {
+    reportRoot: '',
+    qualifier: '',
+    sourceRoots: [JAVA_ROOT],
+    kotlinSourceRoots: [],
+    testSourceRoots: [TEST_ROOT],
+    kotlinTestSourceRoots: [],
+    kotlinExcludedFiles: [],
+    resourceRoots: [],
+  },
+];
+
+type Inputs = {
+  readonly projects: readonly unknown[];
+  readonly kotlin: boolean;
+  readonly policy: JavaPolicy;
+};
+
+function walkerProject(): string {
+  return project({
+    [WALKER_FILE]: WALKER,
+    [`${TEST_ROOT}/shop/WalkerTest.java`]: 'package shop;\nclass WalkerTest {}\n',
+  });
+}
+
+function inputsWith(policy: JavaPolicy = {}): Inputs {
+  return { projects: PROJECTS, kotlin: false, policy };
+}
+
+/** `reviewRuleFindings` that records each in-process call. */
+function inProcess(calls: Inputs[]) {
+  return (root: string, options: Inputs): JavaFinding[] => {
+    calls.push(options);
+    return reviewRuleFindings(root, { ...options, projects: PROJECTS });
+  };
+}
+
+function rules(findings: readonly JavaFinding[]): string[] {
+  return findings.map(({ rule }) => rule).toSorted();
+}
+
+/** A child that already exited, leaving `result` and a passed status behind in its folder. */
+function finishedWith(result: (folder: string) => unknown) {
+  return (folder: string): ChildProcess => {
+    writeFileSync(path.join(folder, RESULT_FILE), JSON.stringify(result(folder)));
+    writeFileSync(path.join(folder, STATUS_FILE), JSON.stringify({ passed: true }));
+    return Object.assign(new ChildProcess(), { exitCode: 0 });
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  stopReuseAhead();
+});
+
+describe('the review rules computed ahead in a child process', () => {
+  it('takes the child result for the same inputs, equal to the in-process findings', () => {
+    const root = walkerProject();
+    const request = reviewRequest(root, inputsWith());
+    startReuseAhead(request ?? '');
+    const calls: Inputs[] = [];
+
+    const ahead = reviewRulesAhead(root, inputsWith(), inProcess(calls));
+
+    expect(calls).toEqual([]);
+    expect(ahead).toEqual(reviewRuleFindings(root, { ...inputsWith(), projects: PROJECTS }));
+    expect(rules(ahead)).toEqual(['SelfRecursion']);
+  });
+
+  it('computes in-process, never an empty list, when the child fails', () => {
+    const root = walkerProject();
+    startReuseAhead(reviewRequest(root, inputsWith()) ?? '', (folder) => {
+      writeFileSync(path.join(folder, REQUEST_FILE), '{');
+      return launchReuseProcess(folder);
+    });
+    const calls: Inputs[] = [];
+
+    expect(rules(reviewRulesAhead(root, inputsWith(), inProcess(calls)))).toEqual([
+      'SelfRecursion',
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('computes in-process when the child result has no findings list', () => {
+    const root = walkerProject();
+    const request = reviewRequest(root, inputsWith()) ?? '';
+    startReuseAhead(
+      request,
+      finishedWith(() => ({ stamps: sourceStamps(request), part: {} })),
+    );
+    const calls: Inputs[] = [];
+
+    expect(rules(reviewRulesAhead(root, inputsWith(), inProcess(calls)))).toEqual([
+      'SelfRecursion',
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('computes in-process when the child went silent past its limit', () => {
+    const root = walkerProject();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    startReuseAhead(reviewRequest(root, inputsWith()) ?? '', () =>
+      Object.assign(new ChildProcess(), { exitCode: null }),
+    );
+    vi.setSystemTime(Date.now() + SILENCE_LIMIT_MS + 1);
+    const calls: Inputs[] = [];
+
+    expect(rules(reviewRulesAhead(root, inputsWith(), inProcess(calls)))).toEqual([
+      'SelfRecursion',
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('drops a child result once a test source changed after the child read it', () => {
+    const root = walkerProject();
+    const request = reviewRequest(root, inputsWith()) ?? '';
+    startReuseAhead(
+      request,
+      finishedWith(() => ({ stamps: sourceStamps(request), part: { findings: [] } })),
+    );
+    writeFileSync(path.join(root, TEST_ROOT, 'shop/WalkerTest.java'), 'class Changed {}\n');
+    const calls: Inputs[] = [];
+
+    reviewRulesAhead(root, inputsWith(), inProcess(calls));
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it('keeps the reuse run going when it takes the review run', () => {
+    const root = walkerProject();
+    const reuse = reuseRequest(root, inputsWith());
+    const folders: string[] = [];
+    startReuseAhead(reuse, (folder) => {
+      folders.push(folder);
+      return Object.assign(new ChildProcess(), { exitCode: null });
+    });
+    startReuseAhead(
+      reviewRequest(root, inputsWith()) ?? '',
+      finishedWith(() => ({})),
+    );
+
+    reviewRulesAhead(root, inputsWith(), inProcess([]));
+
+    expect(existsSync(folders[0] ?? '')).toBe(true);
+  });
+});
+
+describe('policy options that do not survive JSON', () => {
+  it.each([
+    ['a Set', { exclude: new Set(['x']) }],
+    ['a Map', { neverReturns: new Map([['a', 'b']]) }],
+    ['a function', { exclude: [() => 'x'] }],
+    ['a missing array entry', { exclude: [undefined] }],
+    ['a number JSON cannot hold', { neverReturns: [Number.NaN] }],
+    ['a class instance', { exclude: [new Date(0)] }],
+  ])('keep %s in-process, as given', (_name, policy) => {
+    const root = walkerProject();
+    const calls: Inputs[] = [];
+    const given = { ...inputsWith(), policy };
+
+    expect(reviewRequest(root, given)).toBeUndefined();
+    reviewRulesAhead(root, given, (_root, options) => {
+      calls.push(options);
+      return [];
+    });
+    expect(calls.map(({ policy: used }) => used)).toEqual([policy]);
+  });
+
+  it('carry plain values and leave out the options the review rules do not read', () => {
+    const root = walkerProject();
+    const policy = { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'], layout: () => 'x' };
+    const bare = { depth: 2, parent: null };
+    Reflect.setPrototypeOf(bare, null);
+    const projects = [{ ...PROJECTS[0], bare }];
+
+    expect(JSON.parse(reviewRequest(root, { projects, kotlin: true, policy }) ?? '{}')).toEqual({
+      part: 'review',
+      projectRoot: root,
+      kotlin: true,
+      projects: [{ ...PROJECTS[0], bare: { depth: 2, parent: null } }],
+      policy: { exclude: ['gen/**'], neverReturns: ['shop.Exit.now'] },
+    });
+  });
+});
+
+describe('starting the review child from a Gradle report', () => {
+  it('starts it beside the reuse child for a large project', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 50 }, (_, index) => [
+        `${JAVA_ROOT}/shop/Walker${String(index)}.java`,
+        WALKER.replace('class Walker', `class Walker${String(index)}`),
+      ]),
+    );
+    const root = project(files);
+    mkdirSync(path.join(root, TEST_ROOT), { recursive: true });
+    const report = {
+      modules: [{ key: 'root', dir: '', reportRoot: '', manifest: { sourceRoots: [JAVA_ROOT] } }],
+    };
+    const projects = [{ ...PROJECTS[0], testSourceRoots: [] }];
+    const calls: Inputs[] = [];
+
+    startGradleReuse(root, report);
+
+    const findings = reviewRulesAhead(
+      root,
+      { projects, kotlin: false, policy: { neverReturns: [] } },
+      inProcess(calls),
+    );
+    expect(calls).toEqual([]);
+    expect(findings).toHaveLength(50);
+  });
+});

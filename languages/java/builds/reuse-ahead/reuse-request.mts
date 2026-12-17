@@ -33,6 +33,11 @@ type WideInputs = {
   readonly kotlin: boolean;
   readonly policy: JavaPolicy;
 };
+/** The inputs of the source-only review rules, as a review request carries them. */
+export type ReviewInputs = WideInputs & { readonly projectRoot: string };
+
+const REUSE_PART = 'reuse';
+const REVIEW_PART = 'review';
 
 const pathInside: (root: string, file: string) => string = untypedPathInside;
 
@@ -66,11 +71,101 @@ export function reuseRequest(
   { projects, kotlin, policy }: WideInputs,
 ): string {
   return JSON.stringify({
+    part: REUSE_PART,
     projectRoot,
     kotlin,
     projects: projects.map((project) => reuseProject(project, kotlin)),
     policy: reusePolicy(policy),
   });
+}
+
+/**
+ * The only policy options the review rules read (`mainSourceTexts` and its siblings). The
+ * in-process run gets the same subset, so a rule that starts reading another option sees it
+ * missing in both runs rather than only in the ahead one.
+ */
+export function reviewPolicy(policy: JavaPolicy): JavaPolicy {
+  return { exclude: policy.exclude, neverReturns: policy['neverReturns'] };
+}
+
+function isPlainObject(value: object): boolean {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+type Pending = { readonly value: unknown; readonly inArray: boolean };
+
+function readsBackAlone({ value, inArray }: Pending): boolean {
+  if (value === undefined) {
+    return !inArray;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Array.isArray(value) || isPlainObject(value);
+  }
+  return value === null || typeof value === 'string' || typeof value === 'boolean';
+}
+
+function partsOf(value: unknown): Pending[] {
+  if (Array.isArray(value)) {
+    return value.map((entry: unknown) => ({ value: entry, inArray: true }));
+  }
+  return typeof value === 'object' && value !== null
+    ? Object.values(value).map((entry: unknown) => ({ value: entry, inArray: false }))
+    : [];
+}
+
+function survivesJson(value: unknown): boolean {
+  const pending: Pending[] = [{ value, inArray: false }];
+  for (const next of pending) {
+    if (!readsBackAlone(next)) {
+      return false;
+    }
+    for (const part of partsOf(next.value)) {
+      pending.push(part);
+    }
+  }
+  return true;
+}
+
+/**
+ * The request for the review rules computed ahead: the same request as the reuse part, with
+ * `part` set to review and the projects kept whole, since some rules read test roots. Undefined
+ * when an input would not survive JSON, so the caller computes in-process with the real values.
+ */
+export function reviewRequest(
+  projectRoot: string,
+  { projects, kotlin, policy }: WideInputs,
+): string | undefined {
+  const request = {
+    part: REVIEW_PART,
+    projectRoot,
+    kotlin,
+    projects,
+    policy: reviewPolicy(policy),
+  };
+  return survivesJson(request) ? JSON.stringify(request) : undefined;
+}
+
+/** The inputs of a review request, or undefined for a request of another part. */
+export function reviewInputsOf(request: string): ReviewInputs | undefined {
+  const parsed: unknown = JSON.parse(request);
+  if (fieldOf(parsed, 'part') !== REVIEW_PART) {
+    return undefined;
+  }
+  return {
+    projectRoot: textOf(fieldOf(parsed, 'projectRoot')),
+    kotlin: fieldOf(parsed, 'kotlin') === true,
+    projects: listOf(fieldOf(parsed, 'projects')),
+    policy: fieldsOf(fieldOf(parsed, 'policy')),
+  };
+}
+
+/** The part a request computes, which keys which runs replace each other. */
+export function partOf(request: string): string {
+  return reviewInputsOf(request) === undefined ? REUSE_PART : REVIEW_PART;
 }
 
 export function requestOf(request: string): ReuseRequest {
@@ -84,14 +179,32 @@ export function requestOf(request: string): ReuseRequest {
   };
 }
 
-export function sourceStamps(request: string): Record<string, string> {
-  const { projectRoot, projects, kotlin, policy } = requestOf(request);
+function sourceFiles(
+  projectRoot: string,
+  { projects, kotlin, policy }: WideInputs,
+  test: boolean,
+): string[] {
   const found: unknown = callUntyped(untypedProjectSourceFiles, projectRoot, {
     projects,
     kotlin,
     exclude: textsOf(policy.exclude),
+    test,
   });
-  const files = found instanceof Map ? [...found.keys()].map(textOf) : [];
+  return found instanceof Map ? [...found.keys()].map(textOf) : [];
+}
+
+/**
+ * A hash of each source an ahead run read, to drop a result whose sources changed after it ran:
+ * the main sources, and for the review part the test sources too.
+ */
+export function sourceStamps(request: string): Record<string, string> {
+  const review = reviewInputsOf(request);
+  const inputs = review ?? requestOf(request);
+  const { projectRoot } = inputs;
+  const files = [
+    ...sourceFiles(projectRoot, inputs, false),
+    ...(review === undefined ? [] : sourceFiles(projectRoot, inputs, true)),
+  ];
   return Object.fromEntries(
     files.map((file) => [
       file,

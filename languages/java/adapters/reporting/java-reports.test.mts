@@ -408,6 +408,40 @@ describe('readJavaFindings: Spring configuration', () => {
   });
 });
 
+describe('readJavaFindings with the effects engine running beside it', () => {
+  const DEGRADED = JSON.stringify({
+    classes: 1,
+    degraded: { oversizedMethods: 0, timeBudgetExceeded: true },
+  });
+
+  function effectsProject(): { root: string; report: string } {
+    const root = projectWithReports();
+    writeFileSync(
+      path.join(rootReports(root), 'manifest.json'),
+      JSON.stringify({ sourceRoots: ['src/main/java'], effects: true }),
+    );
+    return { root, report: path.join(rootReports(root), 'effects.json') };
+  }
+
+  it('merges a report written at the join as if the engine had finished before the read', () => {
+    const serial = effectsProject();
+    writeFileSync(serial.report, DEGRADED);
+    const beside = effectsProject();
+    const joins: number[] = [];
+    function awaitEffects(): void {
+      joins.push(joins.length);
+      writeFileSync(beside.report, DEGRADED);
+    }
+
+    const before = readJavaFindings(serial.root).findings;
+    const after = readJavaFindings(beside.root, { awaitEffects }).findings;
+
+    expect(after).toEqual(before);
+    expect(joins).toEqual([0]);
+    expect(after.filter(({ rule }) => rule === 'effects-degraded')).toHaveLength(1);
+  });
+});
+
 describe('ingestFormatCheck', () => {
   it('reports each listed file once with a path-independent identity', () => {
     const { findings } = ingestFormatCheck(
