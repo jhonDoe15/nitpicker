@@ -1,10 +1,13 @@
-export type ReplaySettings = Readonly<Record<string, unknown>>;
+type ReplaySettings = Readonly<Record<string, unknown>>;
 
-/** What a wrapped rule does to the engine's replayed rows: the hints it appends to each message, in order, and, for
- * rules whose rows carry a React version condition, the React line the rows are held against. */
+/** Which rows with conditions a replay keeps: none, or those that hold on React 19 or on an older React line. */
+export type ReplayHolds = 'no-conditions' | 'react-19' | 'react-before-19';
+
+/** What a wrapped rule does to the engine's replayed rows: the hints it appends to each message, in order, and which
+ * rows with conditions it keeps. */
 export type ReplayDecoration = {
   readonly suffixes: readonly string[];
-  readonly react19?: boolean;
+  readonly holds: ReplayHolds;
 };
 
 export type ReplayGiven = {
@@ -30,7 +33,7 @@ function registry(): WeakMap<object, Decorate> {
   return created;
 }
 
-export const PLAIN_REPLAY: ReplayDecoration = { suffixes: [] };
+export const PLAIN_REPLAY: ReplayDecoration = { suffixes: [], holds: 'no-conditions' };
 
 /** Records how a rule module's reports of replayed engine rows can be given without running the module: Node then
  * replays those rows for it. A module with no record is left to its JavaScript implementation. The record is kept

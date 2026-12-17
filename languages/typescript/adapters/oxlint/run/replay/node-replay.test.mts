@@ -6,6 +6,7 @@ import { translatePlan } from '../../oxlint-translation.mts';
 import type { OxlintPlan } from '../../plan/oxlint-shapes.mts';
 import { type NodeReplay, withNodeReplay, writtenReplay } from './node-replay.mts';
 import { replayHook } from './replay-pass.mts';
+import type { ReplayHolds } from '../../../../preset/eslint-plugin/replay/decorations/replay-decoration.mts';
 
 const PLAIN = 'nitpicker/no-silent-catch';
 const TYPED = 'nitpicker/no-mutating-method-in-domain';
@@ -19,6 +20,9 @@ const MOCHA = 'mocha/valid-title';
 const CYPRESS = 'cypress/no-pause';
 const PLAYWRIGHT = 'playwright/no-page-pause';
 const FORMATJS = 'formatjs/no-offset';
+const HOLDS_NONE: ReplayHolds = 'no-conditions';
+const HOLDS_19: ReplayHolds = 'react-19';
+const HOLDS_BEFORE_19: ReplayHolds = 'react-before-19';
 
 function replayOf(overrides: Partial<NodeReplay> = {}): NodeReplay {
   return {
@@ -149,7 +153,7 @@ describe('rules Node replays', () => {
         ...decorated,
         groups: decorated.groups.map((group) => ({
           ...group,
-          replayDecorations: { [OTHER]: { suffixes: [' Hint.'] } },
+          replayDecorations: { [OTHER]: { suffixes: [' Hint.'], holds: 'no-conditions' as const } },
         })),
       };
 
@@ -266,20 +270,24 @@ describe('the replay hook', () => {
       const translation = {
         replayed: new Map([['a.ts', [OTHER, REGEXP]]]),
         ruleNames: new Map<string, string>(),
-        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [' Fix it.', ' Later.'] } }]]),
+        replayDecorations: new Map([
+          ['a.ts', { [OTHER]: { suffixes: [' Fix it.', ' Later.'], holds: HOLDS_NONE } }],
+        ]),
       };
       const before19 = {
         ...translation,
-        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [], react19: false } }]]),
+        replayDecorations: new Map([
+          ['a.ts', { [OTHER]: { suffixes: [], holds: HOLDS_BEFORE_19 } }],
+        ]),
       };
       const from19 = {
         ...translation,
-        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [], react19: true } }]]),
+        replayDecorations: new Map([['a.ts', { [OTHER]: { suffixes: [], holds: HOLDS_19 } }]]),
       };
       const conditionsHold = (_rule: string, conditions: unknown): boolean =>
         conditions === undefined;
       const replay = replayOf({ rows: new Map([['a.ts', rows]]), conditionsHold });
-      const messages = (given: typeof translation) =>
+      const messages = (given: Parameters<typeof replayHook>[0]['translation']) =>
         replayHook({ stage, translation: given, naming, replay })?.([], ['a.ts'])[0]?.messages.map(
           ({ message }) => message,
         );

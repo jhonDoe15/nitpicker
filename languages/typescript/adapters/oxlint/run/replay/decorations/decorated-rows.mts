@@ -1,6 +1,9 @@
 import type { EngineFinding } from '../../../../../../../shared/engine/engine-rows.mts';
 import { withHintText } from '../../../../../preset/eslint-config/rule-hints.mts';
-import type { ReplayDecoration } from '../../../../../preset/eslint-plugin/replay/decorations/replay-decoration.mts';
+import type {
+  ReplayDecoration,
+  ReplayHolds,
+} from '../../../../../preset/eslint-plugin/replay/decorations/replay-decoration.mts';
 import type { NodeReplay } from '../node-replay.mts';
 import type { ReplayDecorations } from './replayed-rules.mts';
 
@@ -8,7 +11,8 @@ type Conditions = EngineFinding['conditions'];
 
 const REACT_19 = 'react-major-at-least';
 
-function reactHolds(react19: boolean, conditions: Conditions): boolean {
+function reactHolds(holds: ReplayHolds, conditions: Conditions): boolean {
+  const react19 = holds === 'react-19';
   return (conditions ?? []).every(
     ([kind, value]) => kind === REACT_19 && value === '19' && react19,
   );
@@ -26,9 +30,9 @@ function holds(
     readonly filename: string;
   },
 ): boolean {
-  return decoration?.react19 === undefined
+  return decoration === undefined || decoration.holds === 'no-conditions'
     ? replay.conditionsHold(finding.rule, finding.conditions, filename)
-    : reactHolds(decoration.react19, finding.conditions);
+    : reactHolds(decoration.holds, finding.conditions);
 }
 
 /**
@@ -52,7 +56,8 @@ export function decoratedRows(
 ): EngineFinding[] {
   return rows.flatMap((finding) => {
     const decoration = decorations?.[finding.rule];
-    if (!rules.has(finding.rule) || !holds(replay, { finding, decoration, filename })) {
+    const kept = rules.has(finding.rule) && holds(replay, { finding, decoration, filename });
+    if (!kept) {
       return [];
     }
     const suffixes = decoration?.suffixes ?? [];

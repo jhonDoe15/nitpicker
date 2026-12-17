@@ -13,7 +13,7 @@ import { fieldOf, fieldsOf } from '../../../../shared/values/readers.mts';
 import { omitted } from '../../../../shared/config.mts';
 import { configResolver } from './plan/configs/config-resolver.mts';
 import { hasDecoratorNode } from './plan/decorated-files.mts';
-import { replayDecorationsOf } from './plan/decorations/group-decorations.mts';
+import { withReplayDecorations } from './plan/decorations/group-decorations.mts';
 import type { ReplayDecorations } from './run/replay/decorations/replayed-rules.mts';
 
 type Settings = Readonly<Record<string, unknown>>;
@@ -152,15 +152,14 @@ function derivedConfig(plan: Plan, config: unknown): Derived {
   }
   const rules = enabledRules(fieldOf(config, 'rules'));
   const metadataRules = metadataRulesOf(plan.metadataProjects, config, rules);
-  const settings = fieldOf(config, 'settings') ?? {};
-  const definition = (ruleId: string): unknown => ruleDefinition(config, ruleId);
-  const replayDecorations = replayDecorationsOf(rules, { settings, definition });
-  const plain: GroupSettings = {
-    rules,
-    globals: sortedGlobals(fieldOf(fieldOf(config, 'languageOptions'), 'globals')),
-    settings,
-    ...(replayDecorations === undefined ? {} : { replayDecorations }),
-  };
+  const plain: GroupSettings = withReplayDecorations(
+    {
+      rules,
+      globals: sortedGlobals(fieldOf(fieldOf(config, 'languageOptions'), 'globals')),
+      settings: fieldOf(config, 'settings') ?? {},
+    },
+    (ruleId) => ruleDefinition(config, ruleId),
+  );
   for (const ruleId of typedRulesOf(config, rules)) {
     plan.typedPluginRules.add(ruleId);
   }

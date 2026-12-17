@@ -27,9 +27,11 @@ describe('replay decorations', () => {
     expect(replayDecorationOf(replayed, none)).toEqual(PLAIN_REPLAY);
     expect(replayDecorationOf(withoutFixes(withHint(replayed, ' One.')), none)).toEqual({
       suffixes: [' One.'],
+      holds: 'no-conditions',
     });
     expect(replayDecorationOf(withHint(withHint(replayed, ' One.'), ' Two.'), none)).toEqual({
       suffixes: [' One.', ' Two.'],
+      holds: 'no-conditions',
     });
   });
 
@@ -50,9 +52,11 @@ describe('replay decorations', () => {
   it('give the preset hint of a jsx-a11y and a react-x rule the engine runs', () => {
     expect(decorationOf('jsx-a11y', 'click-events-have-key-events')).toEqual({
       suffixes: [accessibilityHints['click-events-have-key-events']],
+      holds: 'no-conditions',
     });
     expect(decorationOf('react-x', 'no-array-index-key')).toEqual({
       suffixes: [reactXHints['no-array-index-key']],
+      holds: 'no-conditions',
     });
   });
 
@@ -61,9 +65,11 @@ describe('replay decorations', () => {
 
     expect(decorationOf('react-x', 'no-forward-ref', older)).toEqual({
       suffixes: [reactXHints['no-forward-ref'], upgradeNote('react', 19)],
+      holds: 'no-conditions',
     });
     expect(decorationOf('react-x', 'no-forward-ref')).toEqual({
       suffixes: [reactXHints['no-forward-ref']],
+      holds: 'no-conditions',
     });
   });
 
@@ -72,11 +78,11 @@ describe('replay decorations', () => {
 
     expect(decorationOf('react-x', 'no-unstable-context-value', given('18.3.1'))).toEqual({
       suffixes: [reactXHints['no-unstable-context-value']],
-      react19: false,
+      holds: 'react-before-19',
     });
     expect(decorationOf('react-x', 'no-unstable-context-value', given('19.1.0'))).toEqual({
       suffixes: [reactXHints['no-unstable-context-value']],
-      react19: true,
+      holds: 'react-19',
     });
     expect(decorationOf('react-x', 'no-unstable-context-value', given(19))).toBe(undefined);
     expect(
@@ -90,7 +96,10 @@ describe('replay decorations', () => {
   it('leave react-hooks rules with options or effect hook settings to the plugin', () => {
     const hint = ' An exception fits only when a dependency is deliberately left out.';
 
-    expect(decorationOf('react-hooks', 'exhaustive-deps')).toEqual({ suffixes: [hint] });
+    expect(decorationOf('react-hooks', 'exhaustive-deps')).toEqual({
+      suffixes: [hint],
+      holds: 'no-conditions',
+    });
     expect(decorationOf('react-hooks', 'exhaustive-deps', { options: [{}], settings: {} })).toBe(
       undefined,
     );
