@@ -189,12 +189,21 @@ function isCatchingFunction(
   );
 }
 
+function calleeSymbolNode(callee: TypeScript.Node): TypeScript.Node {
+  if (ts.isPropertyAccessExpression(callee)) {
+    return callee.name;
+  }
+  if (ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression)) {
+    return callee.argumentExpression;
+  }
+  return callee;
+}
+
 function calleeDeclarations(
   checker: TypeScript.TypeChecker,
   callee: TypeScript.Node,
 ): readonly TypeScript.Declaration[] {
-  const named = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-  const symbol = checker.getSymbolAtLocation(named);
+  const symbol = checker.getSymbolAtLocation(calleeSymbolNode(callee));
   const target =
     symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
       ? checker.getAliasedSymbol(symbol)

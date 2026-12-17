@@ -945,7 +945,8 @@ return;`), and a symbol lookup of the node's name whose answer is only checked w
   whole body is `try` statements with a `catch`, where no `catch` or `finally` throws or awaits
   outside a nested `try` with its own `catch`, and no `return` inside the `try` hands back a promise
   without `await` (that rejection would skip the `catch`). The function may be declared in the same
-  file, imported, a method of the class, or written inline as `void (async () => { ... })()`.
+  file, imported, a method reached through a named property such as `this.send` or `client['send']`,
+  or written inline as `void (async () => { ... })()`.
   Node.js exits on an unhandled rejection by default, so `void report(id)` on a call that can reject,
   on a method known only through an interface, or on a promise variable is reported. A
   detached-work runner the project already has (a queue, a supervisor) that handles rejections in a
@@ -3282,9 +3283,10 @@ Button`). `@param`, `@returns` and other tag lines are not part of the descripti
   says more, so a comment with one is not reported as restating; a tag with only a name or a
   type (`@param {string} id`, `@returns {string}`) is not text. Write the
   unit, the limit, the edge case or the reason (`/** Price in cents, rounded down. */`). A
-  description longer than 5 lines, tag lines, blank lines and code examples not counted (a fenced
-  ` ``` ` or `~~~` block, or the body of an `@example` tag; a fence that is never closed counts as prose), is reported too; bullets and
-  other prose count: keep the non-obvious point and move the rest into names and types. Both
+  description longer than 10 lines for a member or 20 lines for a type, lists, tag lines, blank
+  lines and code examples not counted (a fenced ` ``` ` or `~~~` block, or the body of an `@example`
+  tag; a fence that is never closed counts as prose), is reported too: keep the non-obvious point
+  and move the rest into names and types. Both
   checks are skipped in the JavaScript preset's JSDoc mode, which already bans JSDoc prose, and a
   doc comment that is needed as written gets an exception for the rule.
 - The "no limit" integer overflow that the Java, Kotlin and Go presets report (`Integer.MAX_VALUE` plus an offset

@@ -128,6 +128,11 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
   ],
   invalid: [
     {
+      filename: '/repo/src/main/checkout.test.ts',
+      code: "import { type Order } from './order'; import { run } from './worker'; import { vi } from 'vitest'; vi.mock('./worker');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './worker' } }],
+    },
+    {
       filename: '/repo/src/main/post-view.test.ts',
       code: "import { PostView } from './post-view'; import { PostList } from './post-list'; vi.mock('./post-view');",
       errors: [{ messageId: 'mockedSubject', data: { source: './post-view' } }],

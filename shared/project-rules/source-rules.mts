@@ -101,7 +101,7 @@ export function docCommentRule(ids: { readonly docCommentContent: string }): Rul
     id: ids.docCommentContent,
     check: 'coding-standards',
     limit:
-      'a doc comment or docstring that only restates its declaration name (a tag or section with text, such as `@param id the account` or `Args:`, says more), or a description longer than 5 lines, tags, sections and code examples not counted (a Go `Deprecated:` paragraph or code block says more; TypeScript and JavaScript report it as `nitpicker/no-comments`)',
+      'a doc comment or docstring that only restates its declaration name (a tag or section with text, such as `@param id the account` or `Args:`, says more), or a description longer than 10 lines for members or 20 for types, lists, tags, sections and code examples not counted, reported as descriptive (a Go `Deprecated:` paragraph or code block says more; TypeScript and JavaScript report it as `nitpicker/no-comments`)',
   };
 }
 

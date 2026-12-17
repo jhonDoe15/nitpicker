@@ -27,10 +27,17 @@ const docCommentProblem: (input: {
   readonly name: string | undefined;
   readonly lines: readonly string[];
   readonly detailed: boolean;
+  readonly kind?: 'type' | 'member';
 }) => Problem | undefined = untypedDocCommentProblem;
 
 const MEMBER_TYPES = new Set<string>(['TSPropertySignature', 'TSMethodSignature']);
 const EXPORT_DECLARATIONS = new Set<string>(['ExportNamedDeclaration', 'ExportDefaultDeclaration']);
+const TYPE_DECLARATIONS = new Set<string>([
+  'ClassDeclaration',
+  'TSInterfaceDeclaration',
+  'TSTypeAliasDeclaration',
+  'TSEnumDeclaration',
+]);
 const JSDOC = { blockTag: /^@[A-Za-z][\w-]*(?=[\s{]|$)/u, marker: /^\s*\*+/u };
 function keyName(key: TSESTree.Node | undefined): string | undefined {
   if (hasKind(key, 'Identifier')) {
@@ -66,6 +73,18 @@ function declaredName(node: TSESTree.Node): string | undefined {
     : undefined;
 }
 
+function declarationKind(node: TSESTree.Node): 'type' | 'member' {
+  const declaration =
+    hasKind(node, 'ExportNamedDeclaration') || hasKind(node, 'ExportDefaultDeclaration')
+      ? node.declaration
+      : undefined;
+  return declaration !== undefined &&
+    declaration !== null &&
+    TYPE_DECLARATIONS.has(declaration.type)
+    ? 'type'
+    : 'member';
+}
+
 export function docCommentContentReports(
   comment: TSESTree.Comment,
   node: TSESTree.Node,
@@ -74,6 +93,7 @@ export function docCommentContentReports(
     name: declaredName(node),
     lines: descriptionLines(comment.value, JSDOC),
     detailed: tagsHaveContent(comment.value, JSDOC),
+    kind: declarationKind(node),
   });
   if (problem === undefined) {
     return [];

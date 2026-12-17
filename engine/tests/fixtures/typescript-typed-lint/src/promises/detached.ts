@@ -28,3 +28,29 @@ export function settle(client: QueryClient, local: { invalidateQueries(): Promis
   void client.fetchQuery({ queryKey: ['a'] });
   void local.invalidateQueries();
 }
+
+export class Reports {
+  async send() {
+    try {
+      await report('send');
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async sendRaw() {
+    await report('raw');
+  }
+
+  start() {
+    void this.send();
+    void this.sendRaw();
+  }
+}
+
+export function startReports(reports: Reports) {
+  void reports.send();
+  void reports.sendRaw();
+  void reports['send']();
+  void reports['sendRaw']();
+}
