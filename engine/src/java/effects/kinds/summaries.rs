@@ -10,7 +10,8 @@
 //! summary only the paths of up to `n` calls, as if it were still growing.
 //!
 //! In the pruning view (`Summaries::pruning`, for the loop rule only) a call that passes a literal its target tests
-//! sees the target without the branch the test skips (`pruned`). Every other rule reads the plain view.
+//! sees the target without the branch the test skips (`pruned`), and the sites the loop rule spares (`sites`) are left
+//! out. Every other rule reads the plain view.
 mod pruned;
 mod resolve;
 #[cfg(test)]
@@ -202,7 +203,7 @@ impl Summaries {
     pub fn compute(&self, program: &Program) {
         let sites = program.summary_sites.get_or_init(|| Rc::new(sites(program))).clone();
         let mut seen: Vec<Vec<Vec<Read>>> =
-            sites.iter().map(|(_, calls)| calls.iter().map(|_| Vec::new()).collect()).collect();
+            sites.iter().map(|(_, calls, _)| calls.iter().map(|_| Vec::new()).collect()).collect();
         let mut changed = true;
         for round in 0..ROUNDS {
             if !changed && !self.held.get() {
@@ -213,9 +214,9 @@ impl Summaries {
             self.depth.set(Some(round + 1));
             self.memo.borrow_mut().clear();
             self.pruned.borrow_mut().clear();
-            for ((key, calls), seen) in sites.iter().zip(&mut seen) {
-                for (call, seen) in calls.iter().zip(seen) {
-                    if round > 0 && self.unchanged(program, seen) {
+            for ((key, calls, spared), seen) in sites.iter().zip(&mut seen) {
+                for ((call, spared), seen) in calls.iter().zip(spared).zip(seen) {
+                    if (self.pruning && *spared) || (round > 0 && self.unchanged(program, seen)) {
                         continue;
                     }
                     *self.trace.borrow_mut() = Some(Trace::default());

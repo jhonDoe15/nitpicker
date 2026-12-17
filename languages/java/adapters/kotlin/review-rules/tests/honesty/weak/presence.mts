@@ -6,7 +6,9 @@ import { trimmedEnd } from '../../discovery/text-scan.mts';
 import {
   argumentCalls,
   ASSERT_ROOT,
+  assertedSubject,
   dotReceiver,
+  exactlyCheckedLater,
   isLast,
   receiverStart,
   reportOffset,
@@ -76,7 +78,12 @@ function shouldNotBeNull(scanned: TestScanned, call: LaterCall): boolean {
 
 function assertJNotNull(scanned: TestScanned, call: LaterCall): boolean {
   const receiver = call.name === 'isNotNull' ? dotReceiver(scanned, call.offset) : undefined;
-  return receiver !== undefined && ASSERT_ROOT.test(receiver.text) && isLast(scanned, call.close);
+  return (
+    receiver !== undefined &&
+    ASSERT_ROOT.test(receiver.text) &&
+    isLast(scanned, call.close) &&
+    !exactlyCheckedLater(scanned, call.later, assertedSubject(receiver.text))
+  );
 }
 
 function infixNotNull(

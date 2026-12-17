@@ -2,7 +2,12 @@ import path from 'node:path';
 import { commitOf } from '../../../diff/git/repository/base-ref.mts';
 import { captureWorkingTree } from '../../../diff/git/repository/git.mts';
 import { addTemporaryWorktree } from '../../../diff/git/repository/worktree.mts';
-import type { PlanProject, ProjectRow } from '../../project-types.mts';
+import {
+  type HeadCommit,
+  gradleHeadCone,
+} from '../../../../languages/java/catalog/discovery/head-cone.mts';
+import type { CliOptions } from '../../../cli-context.mts';
+import type { MonorepoCli, PlanProject, ProjectRow } from '../../project-types.mts';
 import type { RunContext, SharedBase } from './project-rows.mts';
 
 type Rows = readonly ProjectRow[] | Promise<readonly ProjectRow[]>;
@@ -15,13 +20,12 @@ type Checkout = {
   readonly repositoryRoot: string;
   readonly commitSha: string;
   readonly directoryName: string;
+  readonly cone?: readonly string[] | undefined;
 };
 
 const captured: (repositoryRoot: string, headSha: string) => string = captureWorkingTree;
-const addWorktree: (
-  repositoryRoot: string,
-  request: { readonly commitSha: string; readonly directoryName: string },
-) => Added = addTemporaryWorktree;
+const addWorktree: (repositoryRoot: string, request: Omit<Checkout, 'repositoryRoot'>) => Added =
+  addTemporaryWorktree;
 
 async function releasedWhenSettled(
   pending: Promise<readonly ProjectRow[]>,
@@ -43,11 +47,11 @@ function releasedAfter(rows: Rows, release: () => void): Rows {
 }
 
 export function sharedCheckout(
-  { repositoryRoot, commitSha, directoryName }: Checkout,
+  { repositoryRoot, ...request }: Checkout,
   context: RunContext,
   run: (added: Added) => Rows,
 ): Rows {
-  const added = addWorktree(repositoryRoot, { commitSha, directoryName });
+  const added = addWorktree(repositoryRoot, request);
   function release(): void {
     const warning = added.remove();
     if (warning !== undefined) {
@@ -90,7 +94,36 @@ export function withSharedHead(
     return run(context);
   }
   const commitSha = captured(repositoryRoot, headSha);
-  return sharedCheckout({ repositoryRoot, commitSha, directoryName: 'head' }, context, (added) =>
-    run({ ...context, sharedHead: sharedWorktreeOf(added, commitSha, sharers) }),
+  const cone = sharedCone({ repositoryRoot, commitSha }, sharers, context.cli);
+  return sharedCheckout(
+    { repositoryRoot, commitSha, directoryName: 'head', cone },
+    context,
+    (added) => run({ ...context, sharedHead: sharedWorktreeOf(added, commitSha, sharers) }),
   );
+}
+
+/**
+ * The cone of a shared head is the union of the sharers' folders, and only when every sharer is a
+ * java-preset Gradle build that stays inside its own folder; otherwise the shared head is a full checkout. Only
+ * `--all` snapshots use it, because only the snapshot runs again in a full checkout when a tool
+ * misses a file.
+ */
+export function sharedCone(
+  head: HeadCommit,
+  sharers: readonly PlanProject[],
+  { options, stderr }: Pick<MonorepoCli, 'stderr'> & { readonly options: Pick<CliOptions, 'all'> },
+): string[] | undefined {
+  if (!options.all) {
+    return undefined;
+  }
+  const cones = sharers.map(({ repoPath, preset, javaBuildTool }) =>
+    gradleHeadCone(head, repoPath, { preset, buildTool: javaBuildTool }),
+  );
+  for (const { note } of cones) {
+    if (note !== undefined) {
+      stderr.write(`nitpicker: ${note}\n`);
+    }
+  }
+  const folders = cones.flatMap(({ cone }) => (cone === undefined ? [] : [cone]));
+  return folders.length === sharers.length ? folders : undefined;
 }

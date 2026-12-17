@@ -77,8 +77,9 @@ requests start fewer CI runs, and every change still passes the same checks.
   more into nested batches that land one after another, each its own pull request.
 - **New work.** Before starting an issue, check whether it belongs to an open coordinator issue, and
   add a new issue to the coordinator issue it fits. An issue that fits no batch can still ship alone.
-- **CI.** Run the focused local checks for each commit, then push the batch and add `run-ci` once.
-  Fix what CI reports in one more push rather than one push per failure.
+- **CI.** Run the focused local checks for each commit, then push the batch. A pull request into
+  `integration` merges without a CI run of its own; the run on `integration` after the merge checks
+  it, and what it reports is fixed forward there in one more push rather than one push per failure.
 
 ## Running the checks
 

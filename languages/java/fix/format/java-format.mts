@@ -113,3 +113,46 @@ export function javaFormat({
     });
   };
 }
+
+const LINE_BREAK = /\r\n?/gu;
+
+function sourceText(text: string | Uint8Array): string {
+  return typeof text === 'string' ? text : Buffer.from(text).toString('utf8');
+}
+
+function sameText(formatted: string | undefined, source: string | Uint8Array): boolean {
+  return (
+    formatted?.replaceAll(LINE_BREAK, '\n') === sourceText(source).replaceAll(LINE_BREAK, '\n')
+  );
+}
+
+type SourceFormat = (sources: ReadonlyMap<string, string | Uint8Array>) => Formatted;
+
+/**
+ * A Java format for a formatter that only the files' vote chose: when it would change more than half of the
+ * files, the code does not follow it, so nothing is rewritten and `notes` says why.
+ */
+export function unlessRefuted(
+  format: SourceFormat,
+  label: string,
+): { readonly format: SourceFormat; readonly notes: () => readonly string[] } {
+  const notes: string[] = [];
+  function checked(sources: ReadonlyMap<string, string | Uint8Array>): Formatted {
+    const result = format(sources);
+    const changed = [...sources].filter(
+      ([name, text]) =>
+        !(result.unformattable.includes(name) || sameText(result.formatted.get(name), text)),
+    ).length;
+    if (changed * 2 <= sources.size) {
+      return result;
+    }
+    notes.push(
+      `${label} was chosen from the files' layout, not from the build, but would change ${String(changed)} of ${String(sources.size)} Java files, so the project does not follow it and Java files were not rewritten: pin "conventions.java.formatter" to format them anyway`,
+    );
+    return {
+      formatted: new Map([...sources].map(([name, text]) => [name, sourceText(text)])),
+      unformattable: [],
+    };
+  }
+  return { format: checked, notes: () => [...notes] };
+}

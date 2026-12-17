@@ -15,6 +15,7 @@ import { INIT_SCRIPT as INIT_SCRIPT_UNTYPED } from '../../../catalog/java-build.
 import { reportsUnder } from '../../../builds/host/session/test-support/report-parity.mts';
 import { collectJavaFindings } from '../../java-diff.mts';
 import { GRADLE_STEP_TIMEOUT_MS } from '../../test-support/gradle-e2e.mts';
+import { fieldOf, listOf, parseJson, textOf } from '../../../../../shared/values/readers.mts';
 
 // Error Prone, the javac lint and SpotBugs hand their work to Gradle workers, so the tool tasks of one
 // project run at once. One Gradle worker runs them one after another, as before: the reports and
@@ -64,6 +65,7 @@ tasks.register('failingWork') { task ->
     }
 }
 `;
+const SPOTBUGS_RUN_END = /The following classes needed for analysis were missing/gu;
 const TOOL_TASKS = ['nitpickerErrorProne', 'nitpickerLint', 'nitpickerSpotbugs'];
 const TOOL_REPORTS = ['errorprone.json', 'javac-lint.txt', 'spotbugs.sarif'];
 // The tool tasks that hand their work to a worker.
@@ -104,8 +106,10 @@ dependencies.components.withModule('com.google.errorprone:error_prone_core') {
 repositories.configureEach { content { excludeModule('com.github.spotbugs', 'spotbugs') } }
 `;
 // Stands in for nitpicker's engine step of Error Prone and SpotBugs: it answers every check and pattern,
-// or leaves them all to the tools. The other rule writers run as usual.
+// leaves them all to the tools, or fails once the SpotBugs run beside it is running (seen in the process
+// list by its report path). The other rule writers run as usual.
 const FAKE_ENGINE = `
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const [mode, kind, planFile] = process.argv.slice(2);
@@ -122,6 +126,14 @@ if (kind === 'spotbugs-engine') {
   } else {
     writeFileSync(path.join(plan.reportDir, 'spotbugs-engine-arguments.txt'), '');
     process.stdout.write('beside\\n');
+  }
+  const deadline = Date.now() + 60_000;
+  const besideRunning = () =>
+    execFileSync('ps', ['-ww', '-eo', 'args'], { encoding: 'utf8' })
+      .split('\\n')
+      .some((line) => line.includes('FindBugs2') && line.includes(plan.reportDir));
+  while (mode === 'fails' && Date.now() < deadline && !besideRunning()) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 `;
@@ -182,7 +194,7 @@ function runGradle(
 }
 
 // The node command nitpicker's Gradle tasks start, with the Error Prone and SpotBugs engine steps faked.
-function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
+function fakeEngineNode(root: string, mode: 'answers' | 'leaves' | 'fails'): string {
   const script = path.join(root, 'fake-engine.mjs');
   const node = path.join(root, `fake-node-${mode}.sh`);
   writeFileSync(script, FAKE_ENGINE);
@@ -199,6 +211,20 @@ function fakeEngineNode(root: string, mode: 'answers' | 'leaves'): string {
   );
   chmodSync(node, 0o755);
   return node;
+}
+
+// The rule ids of a SpotBugs SARIF report, sorted, or the file's state when it is not one.
+function spotbugsRules(file: string): string[] {
+  const text = readOptional(file);
+  if (text === undefined) {
+    return ['no report'];
+  }
+  const run = listOf(fieldOf(parseJson(text), 'runs'))[0];
+  return fieldOf(fieldOf(fieldOf(run, 'tool'), 'driver'), 'name') === 'SpotBugs'
+    ? listOf(fieldOf(run, 'results'))
+        .map((result) => textOf(fieldOf(result, 'ruleId')))
+        .sort()
+    : ['not a SpotBugs report'];
 }
 
 function readOptional(file: string): string | undefined {
@@ -307,6 +333,33 @@ describe.skipIf(!enabled)('the tool tasks of one Gradle project on Gradle worker
       expect(leftOutput).toMatch(/^\s*> Could not find com\.github\.spotbugs:spotbugs:[\d.]+\.$/mu);
       expect(readOptional(path.join(left, 'build/resolved-error-prone.txt'))).toBe('resolved');
       expect(existsSync(path.join(reports(left), 'errorprone.json'))).toBe(true);
+    },
+    PROBE_TIMEOUT_MS,
+  );
+
+  it(
+    "stop the first SpotBugs run once the engine has failed and keep only the full run's report",
+    () => {
+      const root = projectWith(CONCURRENT);
+      const report = path.join(root, 'build/nitpicker/spotbugs.sarif');
+      const alone = runGradle(root, ['nitpickerSpotbugs'], { NITPICKER_ENGINE: 'off' });
+      const aloneRules = spotbugsRules(report);
+      // The fake engine leaves every pattern to SpotBugs and, once the first SpotBugs run is running, ends
+      // without its report: it failed.
+      const failed = runGradle(root, [
+        '--info',
+        `-Pnitpicker.node=${fakeEngineNode(root, 'fails')}`,
+        'nitpickerSpotbugs',
+      ]);
+      const output = failed.stdout + failed.stderr;
+
+      expect([alone.status, failed.status], output).toEqual([0, 0]);
+      expect(
+        output.match(/nitpicker stopped the first SpotBugs run: the engine failed/gu),
+      ).toHaveLength(1);
+      // SpotBugs lists the classes it missed when its analysis ends: only the full run gets there.
+      expect(output.match(SPOTBUGS_RUN_END)).toHaveLength(1);
+      expect(spotbugsRules(report)).toEqual(aloneRules);
     },
     PROBE_TIMEOUT_MS,
   );

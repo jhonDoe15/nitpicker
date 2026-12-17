@@ -39,6 +39,7 @@ const projectRelative: (uri: string, roots: readonly string[]) => string | undef
   untypedProjectRelative;
 
 export const FORMAT_ERRORS = 'format-errors.txt';
+export { FORMAT_FILES, withoutRefutedFormat } from './skips/refuted-formatter.mts';
 const FORMATTER_ERROR = /^(?<file>.+):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/u;
 const JVM_NOTE = /^(?:NOTE: )?Picked up /u;
 const CARET = /^\s*\^\s*$/u;

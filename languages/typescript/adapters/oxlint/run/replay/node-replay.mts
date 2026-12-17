@@ -4,6 +4,7 @@ import {
 } from '../../../../../../shared/engine/engine-rows.mts';
 import { handBackKey, writeReplay } from '../../../../preset/eslint-plugin/replay/replay-file.mts';
 import type { OxlintPlan, PlanGroup } from '../../plan/oxlint-shapes.mts';
+import { isNodeReplayed, isOwnRule } from './decorations/replayed-rules.mts';
 
 type Conditions = EngineFinding['conditions'];
 
@@ -24,32 +25,11 @@ type Sections = {
   readonly typedRule: readonly string[];
 };
 
-const OWN_RULE_PREFIX = 'nitpicker/';
-const UNWRAPPED_RULE_PREFIXES = [
-  OWN_RULE_PREFIX,
-  'regexp/',
-  'vitest/',
-  'jest/',
-  'node-test/',
-  'mocha/',
-  'cypress/',
-  'playwright/',
-  'formatjs/',
-];
-
-function isCoreRule(ruleId: string): boolean {
-  return !ruleId.includes('/');
-}
-
-function isNodeReplayed(ruleId: string): boolean {
-  return isCoreRule(ruleId) || UNWRAPPED_RULE_PREFIXES.some((prefix) => ruleId.startsWith(prefix));
-}
-
 function hostConditions(
   conditionsHold: NodeReplay['conditionsHold'],
 ): NodeReplay['conditionsHold'] {
   return (ruleId, conditions, filename) =>
-    ruleId.startsWith(OWN_RULE_PREFIX)
+    isOwnRule(ruleId)
       ? conditionsHold(ruleId, conditions, filename)
       : (conditions ?? []).length === 0;
 }
@@ -77,7 +57,7 @@ export function writtenReplay(
   writeReplay(file, { ...sections, handBack, finding: answers.map(replayRow) });
   const rows = new Map<string, EngineFinding[]>();
   const asked = new Set(sections.rule);
-  for (const finding of answers.filter(({ rule }) => asked.has(rule) && isNodeReplayed(rule))) {
+  for (const finding of answers.filter(({ rule }) => asked.has(rule))) {
     const group = rows.get(finding.file) ?? [];
     group.push(finding);
     rows.set(finding.file, group);
@@ -120,7 +100,7 @@ function replayable(plan: OxlintPlan, group: PlanGroup, replay: NodeReplay): str
   const program = new Set(group.programRules ?? []);
   return Object.keys(group.rules).filter(
     (ruleId) =>
-      isNodeReplayed(ruleId) &&
+      isNodeReplayed(ruleId, group.replayDecorations) &&
       !typed.has(ruleId) &&
       !program.has(ruleId) &&
       coveredFiles(replay, ruleId) !== undefined,

@@ -133,3 +133,55 @@ export function isLast(scanned: TestScanned, close: number): boolean {
   const next = scanned.code[skipSpace(scanned.code, close + 1)];
   return next !== '.' && next !== '?';
 }
+
+const EXACT_CHECK = new RegExp(
+  [
+    String.raw`(?<![\w.])assert(?:Equals|Same|ArrayEquals|ContentEquals|IterableEquals)\s*[(<]`,
+    String.raw`\s(?:shouldBe|shouldContainExactly\w*|shouldContainOnly|shouldHaveSize)\s`,
+    String.raw`\.(?:shouldBeEmpty|shouldContainExactly\w*|shouldHaveSize)\s*\(`,
+    String.raw`(?<![\w.])assertTrue\s*\((?!.*(?:&&|\|\|)).*(?:==|\.equals\()`,
+  ].join('|'),
+  'u',
+);
+const EXACT_CHAINED =
+  /(?<![\w.])assertThat\w*\s*[(<].*\.(?:isEqualTo|isEqualByComparingTo|isEqualToIgnoringCase|isSameAs|containsExactly\w*|containsOnly|hasSize|isEmpty|hasValue)\s*\(/su;
+const STRING = /"(?:[^"\\]|\\.)*"/gu;
+const ROOT_NAME = /^[A-Za-z_]\w*/u;
+const ASSERTED = /^(?:\w+\.)*assertThat\w*\s*(?:<[^<>]*>)?\s*\((.+)\)$/su;
+
+export function assertedSubject(receiver: string): string | undefined {
+  return ASSERTED.exec(receiver)?.[1];
+}
+
+export function rootName(expression: string): string | undefined {
+  return ROOT_NAME.exec(expression.replace(/^[\s!]+/u, ''))?.[0];
+}
+
+export function exactlyCheckedLater(
+  scanned: TestScanned,
+  later: Span,
+  expression: string | undefined,
+): boolean {
+  const root = expression === undefined ? undefined : rootName(expression);
+  if (root === undefined) {
+    return false;
+  }
+  const uses = new RegExp(String.raw`(?<![\w.])${escapeRegExp(root)}(?!\w)`, 'u');
+  return statements(scanned.code.slice(later.start, later.end)).some((statement) => {
+    const code = statement.replace(STRING, '""');
+    return (EXACT_CHECK.test(code) || EXACT_CHAINED.test(code)) && uses.test(code);
+  });
+}
+
+function statements(code: string): string[] {
+  const joined: string[] = [];
+  for (const line of code.split('\n')) {
+    const last = joined.length - 1;
+    if (last >= 0 && /^\s*(?:\.|\?\.)/u.test(line)) {
+      joined[last] = `${joined[last]} ${line.trim()}`;
+    } else {
+      joined.push(line);
+    }
+  }
+  return joined;
+}

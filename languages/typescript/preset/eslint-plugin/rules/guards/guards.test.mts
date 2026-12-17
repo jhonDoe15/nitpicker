@@ -128,6 +128,9 @@ tester.run('no-module-level-mutable-state', noModuleLevelMutableState, {
 
 tester.run('no-process-access-outside-composition-root', noProcessAccess, {
   valid: [
+    { filename: '/repo/src/setupTests.ts', code: 'process.env.PORT = "80";' },
+    { filename: '/repo/src/app.test.ts', code: 'process.env["PORT"] = "80";' },
+    { filename: '/repo/src/vitest.setup.ts', code: 'const { env } = process; env.PORT = "80";' },
     { filename: '/repo/src/main/composition-root.ts', code: 'const port = process.env["PORT"];' },
     { filename: '/repo/src/main/server.ts', code: 'process.exit(1);' },
     { filename: adapter, code: 'export function f(env) { return env.PORT; }' },
@@ -151,6 +154,21 @@ tester.run('no-process-access-outside-composition-root', noProcessAccess, {
     },
   ],
   invalid: [
+    {
+      filename: adapter,
+      code: 'process.env.PORT = "80";',
+      errors: [{ messageId: 'envOutsideRoot' }],
+    },
+    {
+      filename: '/repo/src/setupTests.ts',
+      code: 'process.env.PORT = process.env.DEFAULT; process.env.PORT ??= "80"; process.env = {}; process.exit();',
+      errors: [
+        { messageId: 'envOutsideRoot', column: 20 },
+        { messageId: 'envOutsideRoot' },
+        { messageId: 'envOutsideRoot' },
+        { messageId: 'exitOutsideRoot' },
+      ],
+    },
     {
       filename: adapter,
       code: 'export const url = process.env["API_URL"];',

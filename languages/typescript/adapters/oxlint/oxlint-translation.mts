@@ -214,6 +214,13 @@ export function translatePlan(
         replayRules.length === 0 ? [] : files.map((file) => [file, replayRules] as const),
       ),
     ),
+    replayDecorations: new Map(
+      plan.groups.flatMap(({ files, replayRules = [], replayDecorations }) =>
+        replayRules.length === 0 || replayDecorations === undefined
+          ? []
+          : files.map((file) => [file, replayDecorations] as const),
+      ),
+    ),
   };
 }
 
