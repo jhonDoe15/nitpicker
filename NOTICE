@@ -171,8 +171,8 @@ Copyright (c) 2022 - PRESENT Verité Mugabo  Makuza
 Licensed under the MIT License; a copy is in engine/licenses/vitest-eslint-plugin-MIT.txt.
 
   The rules in engine/src/typescript/rules/vitest/ are ports of the @vitest/eslint-plugin 1.6.27 rules
-  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title and valid-expect, with their
-  messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
+  expect-expect, no-conditional-expect, no-conditional-in-test, no-identical-title, valid-expect and
+  no-focused-tests, with their messages, and of its parsing of test API calls; engine/src/typescript/rules/vitest/calls/chains.txt is the
   plugin's list of valid call chains.
 
 eslint-plugin-jest (https://github.com/jest-community/eslint-plugin-jest)

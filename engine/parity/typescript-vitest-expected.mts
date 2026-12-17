@@ -1,4 +1,4 @@
-// Writes what @vitest/eslint-plugin reports for the files of a folder with the five rules the engine ports, given the
+// Writes what @vitest/eslint-plugin reports for the files of a folder with the six rules the engine ports, given the
 // options nitpicker's preset gives them, for comparison with `nitpicker-engine typescript-lint` on the same files.
 // Usage: node engine/parity/typescript-vitest-expected.mts <fixture folder> <out.json>
 // Rows are [file, rule, line, column, message, endLine, endColumn] with ESLint's one-based columns in UTF-16 units.
@@ -14,6 +14,7 @@ const VITEST_OPTIONS: Record<string, unknown[]> = {
   'vitest/no-conditional-in-test': [],
   'vitest/no-identical-title': [],
   'vitest/valid-expect': [{ maxArgs: 2 }],
+  'vitest/no-focused-tests': [{ fixable: true }],
 };
 
 const [folder, out] = process.argv.slice(2);
