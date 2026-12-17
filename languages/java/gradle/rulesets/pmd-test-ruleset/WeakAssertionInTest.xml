@@ -4,6 +4,53 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
+let $names := function($n) {
+      $n/descendant-or-self::VariableAccess/@Name
+      | $n/descendant-or-self::FieldAccess[*[1][self::ThisExpression]]/@Name },
+    $message := function($a) {
+      exists($a/self::StringLiteral | $a/self::LambdaExpression
+             | $a/self::InfixExpression[@Operator = '+'][descendant::StringLiteral]) },
+    $args := function($call) {
+      let $all := $call/ArgumentList/*,
+          $base := if ($call/@MethodName = ('assertTrue', 'assertFalse', 'assertNull', 'assertNotNull'))
+                   then 1 else 2
+      return if (count($all) <= $base) then $all else $all[not($message(.))] },
+    $subjects := function($weak) {
+      $names($args($weak[@MethodName = ('assertNotNull', 'assertTrue', 'assertFalse', 'assertNotEquals')])
+             | $weak[@MethodName = 'assertThat']/ArgumentList/*[position() < last()][not($message(.))]
+             | $weak[not(@MethodName = ('assertNotNull', 'assertTrue', 'assertFalse', 'assertNotEquals', 'assertThat'))]
+                 /*[1]/descendant-or-self::MethodCall[@MethodName = 'assertThat'][1]/ArgumentList/*[1]) },
+    $equality := function($n) {
+      exists($n/self::InfixExpression[@Operator = '==']
+             | $n/self::MethodCall[@MethodName = ('equals', 'equalsIgnoreCase', 'contentEquals')]) },
+    $exact := function($call) {
+      $call[@MethodName = ('assertEquals', 'assertArrayEquals', 'assertIterableEquals', 'assertLinesMatch',
+                           'assertSame')]
+      or $call[@MethodName = 'assertTrue'][some $a in ArgumentList/* satisfies $equality($a)]
+      or $call[@MethodName = ('isEqualTo', 'isEqualByComparingTo', 'isEqualToIgnoringCase', 'isSameAs',
+                              'containsExactly', 'containsExactlyInAnyOrder', 'containsExactlyElementsOf',
+                              'containsExactlyInAnyOrderElementsOf', 'containsExactlyEntriesOf', 'containsOnly',
+                              'hasSize', 'isEmpty', 'hasValue', 'hasToString')]
+                [*[1][self::MethodCall]]
+      or $call[@MethodName = 'isTrue'][*[1]/descendant-or-self::MethodCall[@MethodName = 'assertThat'][1]
+                                       [some $a in ArgumentList/* satisfies $equality($a)]]
+      or $call[@MethodName = 'assertThat']
+          [ArgumentList[@Size >= 2]/*[last()][self::MethodCall]
+            [@MethodName = ('equalTo', 'sameInstance', 'equalToIgnoringCase')
+             or (@MethodName = ('contains', 'containsInAnyOrder', 'hasSize', 'arrayContaining',
+                                'arrayContainingInAnyOrder') and not(ArgumentList/MethodCall))
+             or (@MethodName = 'is' and ArgumentList/*[1][not(self::MethodCall)
+                   or self::MethodCall[@MethodName = ('equalTo', 'sameInstance')]])]] },
+    $confirmed := function($weak) {
+      let $subject := $subjects($weak),
+          $block := $weak/ancestor::Block[1]
+      return exists($subject)
+        and (some $later in $block//MethodCall[. >> $weak][not(ancestor::MethodCall[. is $weak])]
+               [not(ancestor::LambdaExpression[ancestor::Block[. is $block]]
+                      [LambdaParameterList//VariableId/@Name = $subject])]
+             satisfies ($exact($later)
+                        and $names($args($later) | $later/*[1][not(self::ArgumentList)]) = $subject)) }
+return
 (
   //MethodCall[@MethodName = 'assertNotNull']
     [pmd-java:matchesSig('org.junit.Assert#assertNotNull(_*)')
@@ -80,6 +127,7 @@
         [not(ArgumentList/MethodCall[@MethodName = ('never', 'atMost', 'atMostOnce')]
              or ArgumentList/MethodCall[@MethodName = 'times'][ArgumentList/NumericLiteral[@ValueAsInt = 0]])]]
 )
+  [not($confirmed(.))]
 ]]></value>
       </property>
     </properties>
