@@ -190,3 +190,19 @@ fn optional_as_field_or_parameter_leaves_injection_points_alone() {
     let expected = ["Wiring.java:13", "Wiring.java:16", "Wiring.java:23", "Wiring.java:35", "Wiring.java:42"];
     assert_eq!(lines("injection-points", "OptionalAsFieldOrParameter"), expected);
 }
+
+/// A library's `@AutoConfiguration` that scans only its own package or packages below it is a packaging choice and
+/// is not reported (#4164). Still reported: a scan that reaches a parent or sibling package, one that names
+/// `basePackageClasses` or a package through a constant, and any `@ComponentScan` of an application's `@Configuration`.
+#[test]
+fn spring_no_component_scan_leaves_library_auto_configuration_alone() {
+    let expected = [
+        "AppConfig.java:7",
+        "LibAutoConfig.java:22",
+        "LibAutoConfig.java:27",
+        "LibAutoConfig.java:32",
+        "LibAutoConfig.java:37",
+        "LibAutoConfig.java:42",
+    ];
+    assert_eq!(lines("component-scans", "SpringNoComponentScan"), expected);
+}
