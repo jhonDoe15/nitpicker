@@ -33,6 +33,13 @@ function baseConfig(): Record<string, unknown> {
   return { compilerOptions: { paths: { '#shared/*': ['./shared/*'] } } };
 }
 
+function writtenPaths(text: string, project: string): Record<string, string[]> {
+  const written = JSON.parse(withSelfPackagePaths(text, project)) as {
+    compilerOptions: { paths: Record<string, string[]> };
+  };
+  return written.compilerOptions.paths;
+}
+
 const EXPORTS = {
   name: '@scope/node',
   exports: {
@@ -75,6 +82,32 @@ describe('self package paths', () => {
       '@scope/node': ['./src/index.ts'],
       '@scope/node/alpha': ['./src/alpha.ts'],
       '@scope/node/package.json': ['./package.json'],
+    });
+  });
+
+  it('resolves inherited paths against the base URL when the config sets one', () => {
+    const project = workspace(EXPORTS);
+    const root = path.dirname(path.dirname(project));
+    writeFileSync(
+      path.join(root, 'tsconfig.base.json'),
+      JSON.stringify({ compilerOptions: { baseUrl: 'src', paths: { '@lib/*': ['lib/*'] } } }),
+    );
+    const text = JSON.stringify({ extends: '../../tsconfig.base.json' });
+
+    expect(writtenPaths(text, project)['@lib/*']).toEqual([path.join(root, 'src', 'lib/*')]);
+  });
+
+  it('reads a string export, nested conditions and arrays', () => {
+    const exports = {
+      '.': [{ node: { types: './src/node.ts' } }, './src/index.ts'],
+      './util': null,
+    };
+
+    expect(selfPackagePaths(workspace({ name: '@scope/node', exports }))).toEqual({
+      '@scope/node': ['./src/node.ts'],
+    });
+    expect(selfPackagePaths(workspace({ name: '@scope/node', exports: 'src/main.ts' }))).toEqual({
+      '@scope/node': ['./src/main.ts'],
     });
   });
 
