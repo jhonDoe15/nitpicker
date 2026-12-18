@@ -11,10 +11,72 @@ use tree_sitter::Node;
 
 const NAME: &str = "ReturnValueIgnored";
 const VOID: Type = Type::Primitive("void");
+const THROW_ASSERTIONS: [&str; 12] = [
+    "assertThrows",
+    "assertThrowsExactly",
+    "assertThatThrownBy",
+    "assertThatCode",
+    "isThrownBy",
+    "catchThrowable",
+    "catchThrowableOfType",
+    "catchException",
+    "catchRuntimeException",
+    "catchIllegalArgumentException",
+    "catchIllegalStateException",
+    "expectThrows",
+];
 
 fn call_named<'t>(context: &Context, node: Option<Node<'t>>, wanted: &str) -> Option<Node<'t>> {
     let node = node.filter(|node| node.kind() == "method_invocation")?;
     node.child_by_field_name("name").filter(|name| context.text(*name) == wanted).map(|_| node)
+}
+
+/// Any call or method reference lexically inside a lambda or anonymous class passed to an exception-expecting
+/// assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`, etc., or a throwing callback type other than
+/// `assertDoesNotThrow` / `assertThatCode(...).doesNotThrowAnyException()`), including calls inside nested lambdas or
+/// followed by cleanup/`return null`.
+fn inside_throw_assertion(context: &Context, node: Node) -> bool {
+    let mut at = Some(node);
+    while let Some(current) = at {
+        if matches!(current.kind(), "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration") {
+            break;
+        }
+        let expr = match current.kind() {
+            "lambda_expression" | "method_reference" => Some(current),
+            "class_body" => parent(current).filter(|up| up.kind() == "object_creation_expression"),
+            _ => None,
+        };
+        if let Some(mut arg) = expr {
+            let target_node = arg;
+            while let Some(up) = parent(arg).filter(|up| matches!(up.kind(), "parenthesized_expression" | "cast_expression")) {
+                arg = up;
+            }
+            let call = parent(arg)
+                .filter(|up| up.kind() == "argument_list")
+                .and_then(parent)
+                .filter(|up| up.kind() == "method_invocation");
+            let call_name = call.and_then(|call| call.child_by_field_name("name")).map(|name| context.text(name));
+            let does_not_throw = call_name == Some("assertDoesNotThrow")
+                || (call_name == Some("assertThatCode")
+                    && call.is_some_and(|call| {
+                        parent(call).is_some_and(|up| {
+                            up.kind() == "method_invocation"
+                                && up.child_by_field_name("object").is_some_and(|object| object.id() == call.id())
+                                && up.child_by_field_name("name").is_some_and(|name| context.text(name) == "doesNotThrowAnyException")
+                        })
+                    }));
+            if !does_not_throw {
+                if call_name.is_some_and(|name| THROW_ASSERTIONS.contains(&name)) {
+                    return true;
+                }
+                if context.resolver.type_of(target_node).is_some_and(|kind| throwing_type(context, &kind.name())) {
+                    return true;
+                }
+            }
+        }
+        at = parent(current);
+    }
+    false
 }
 
 /// `then(mock).should().m(...)`: BDDMockito's form of `verify(mock).m(...)`, which records a call, not a value.
@@ -77,7 +139,7 @@ fn call(context: &Context, node: Node) {
     if !expected(index, &receiver, &resolved.declaring, &declaring.package, method, &context.resolver.scope.package) {
         return;
     }
-    if mocking(context, node) || exception_testing(context, node) || bdd_verification(context, node) {
+    if mocking(context, node) || exception_testing(context, node) || inside_throw_assertion(context, node) || bdd_verification(context, node) {
         return;
     }
     if place.id() == node.id() && (probe(node, &resolved.declaring) || lazy_load(context, node, name)) {
@@ -94,7 +156,11 @@ fn new_class(context: &Context, node: Node) {
     }
     let Some(created) = node.child_by_field_name("type") else { return };
     let Some(kind) = context.resolver.type_node(created).filter(|kind| matches!(kind, Type::Class(..))) else { return };
-    if !context.resolver.index.is_subtype(&kind.name(), "com.google.inject.Module") || mocking(context, node) || exception_testing(context, node) {
+    if !context.resolver.index.is_subtype(&kind.name(), "com.google.inject.Module")
+        || mocking(context, node)
+        || exception_testing(context, node)
+        || inside_throw_assertion(context, node)
+    {
         return;
     }
     let start = children(node).into_iter().find(|part| part.kind() == "new").map_or(node.start_byte(), |word| word.start_byte());
@@ -116,7 +182,7 @@ fn reference(context: &Context, node: Node) {
     let index = context.resolver.index;
     let Some(target) = context.resolver.type_of(node) else { return };
     let Some((_, function)) = index.functional_method(&target.name()) else { return };
-    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, node) {
+    if function.returns != VOID || throwing_type(context, &target.name()) || mocking(context, node) || inside_throw_assertion(context, node) {
         return;
     }
     let name = if constructor { "<init>" } else { context.text(last) };

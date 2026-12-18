@@ -704,3 +704,102 @@ fn direct_invocation_on_mock_skips_calls_inside_answer_callbacks() {
     ];
     assert_eq!(lines("DirectInvocationOnMock", &files, &[]), vec![49, 50, 51]);
 }
+
+const THROW_ASSERTION_ASSERTJ: &str = "package org.assertj.core.api;
+
+public class Assertions {
+  public static ThrowableAssert assertThatThrownBy(ThrowableAssert.ThrowingCallable callable) { return null; }
+  public static ThrowableAssert assertThatCode(ThrowableAssert.ThrowingCallable callable) { return null; }
+}
+";
+
+const THROW_ASSERTION_ASSERTJ_TYPE: &str = "package org.assertj.core.api;
+
+public class ThrowableAssert {
+  @FunctionalInterface
+  public interface ThrowingCallable {
+    void call() throws Throwable;
+  }
+  public ThrowableAssert hasMessageContaining(String value) { return this; }
+  public void doesNotThrowAnyException() {}
+}
+";
+
+const THROW_ASSERTION_JUNIT: &str = "package org.junit.jupiter.api;
+
+import org.junit.jupiter.api.function.Executable;
+
+public class Assertions {
+  public static <T extends Throwable> T assertThrows(Class<T> type, Executable executable) { return null; }
+  public static void assertDoesNotThrow(Executable executable) {}
+}
+";
+
+const THROW_ASSERTION_TEST: &str = "package e;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Function;
+import org.junit.jupiter.api.function.Executable;
+
+class ThrowAssertionTest {
+  interface Reader { Iterator<String> iterate(); }
+  interface Store { <T> T readWith(Function<Reader, T> fn); }
+  void noop() {}
+
+  void skipped(Store store, List<String> list) {
+    assertThatThrownBy(() -> store.readWith(r -> {
+      var it = r.iterate();
+      it.hasNext();
+      return null;
+    })).hasMessageContaining(\"required\");
+    assertThrows(IllegalStateException.class, () -> {
+      list.size();
+      noop();
+    });
+    assertThatCode(() -> store.readWith(r -> {
+      r.iterate().hasNext();
+      return null;
+    })).hasMessageContaining(\"required\");
+    assertThrows(IllegalStateException.class, new Executable() {
+      @Override public void execute() {
+        list.size();
+        noop();
+      }
+    });
+  }
+
+  void reported(Store store, List<String> list) {
+    store.readWith(r -> {
+      var it = r.iterate();
+      it.hasNext();
+      return null;
+    });
+    list.size();
+    assertDoesNotThrow(() -> {
+      list.size();
+      noop();
+    });
+    assertThatCode(() -> {
+      list.size();
+      noop();
+    }).doesNotThrowAnyException();
+  }
+}
+";
+
+#[test]
+fn return_value_ignored_skips_calls_in_throw_assertion_lambdas() {
+    let files = [
+        ("org/assertj/core/api/Assertions.java", THROW_ASSERTION_ASSERTJ),
+        ("org/assertj/core/api/ThrowableAssert.java", THROW_ASSERTION_ASSERTJ_TYPE),
+        ("org/junit/jupiter/api/Assertions.java", THROW_ASSERTION_JUNIT),
+        ("org/junit/jupiter/api/function/Executable.java", "package org.junit.jupiter.api.function; @FunctionalInterface public interface Executable { void execute() throws Throwable; }"),
+        ("e/ThrowAssertionTest.java", THROW_ASSERTION_TEST),
+    ];
+    assert_eq!(lines("ReturnValueIgnored", &files, &[]), vec![42, 45, 47, 51]);
+}

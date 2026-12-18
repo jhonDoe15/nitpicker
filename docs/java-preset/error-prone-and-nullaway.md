@@ -879,11 +879,14 @@ whose fixtures are in `engine/tests/fixtures/errorprone-concurrency` and are tes
   running, a loop over items keeps working through them. Flag loops are ranked here rather than skipped, as #4050
   asks, while `pmd/SwallowedInterrupt` skips them per #4069 when another method of the class writes the value that ends the loop and the catch stays in it. Error Prone findings
   carry no severity of their own, so this ranking lives in the message.
-- `ReturnValueIgnored` (#3890): a dropped call is not reported when it is BDDMockito's verification
+- `ReturnValueIgnored` (#3890, #4216): a dropped call is not reported when it is BDDMockito's verification
   (`then(mock).should().m(...)`, like `verify`), the one expression statement of a `try` block that has a `catch`
   and otherwise only `return`, `break`, `continue` or `throw` (a probe such as `type.getDeclaredConstructor()` run
-  for what it throws; not a call on a `String`, a stream or an `Optional`), or `owner.getItems().size();` where the
-  getter of another object returns a collection or a map, which loads a lazy collection.
+  for what it throws; not a call on a `String`, a stream or an `Optional`), `owner.getItems().size();` where the
+  getter of another object returns a collection or a map (which loads a lazy collection), or lexically inside a lambda
+  or anonymous class passed to an exception-expecting assertion (`assertThrows`, `assertThatThrownBy`, `assertThatCode`
+  when not chained to `doesNotThrowAnyException()`, and similar, including nested lambdas). Dropped results outside
+  such assertions (including non-final statements in `assertDoesNotThrow`) stay reported.
 - `ExplicitArrayForVarargs` (#3888): not reported where the unrolled call would not compile or would mean another
   call: an element whose own type is wider than a `byte`, `short`, `char` or `float` parameter (`1` for a `byte`,
   `1.0` for a `float`), a sized array of a primitive or of one element (`new int[16]`, `new Item[1]`), a lone
