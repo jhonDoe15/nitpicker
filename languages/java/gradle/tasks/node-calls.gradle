@@ -1,7 +1,8 @@
 // Serves the Node helper calls of a build (write-rules, tool-commands, gradle-guards, host-job) from
 // long-lived Node processes of languages/java/builds/host/calls/node-calls.mts, so a build pays Node's
 // start and the helpers' imports once per process instead of once per call. A process runs one call
-// at a time, with the call's environment and its own stderr; a call that finds every process busy
+// at a time, with the build's environment as it is now (a daemon's processes keep the one they started
+// with) plus the call's own, and its own stderr; a call that finds every process busy
 // starts another one. A call whose process dies fails alone, and the next call gets a new process.
 // Without the server script, with -Pnitpicker.nodeCalls=false or NITPICKER_NODE_CALLS_OFF=1, or when no
 // process starts, run gives null and the caller starts a process of its own, as before. With
@@ -171,8 +172,10 @@ gradle.ext.nitpickerNodeCalls = [
             return null
         }
         def id = UUID.randomUUID().toString()
+        def variables = new HashMap<String, String>(System.getenv())
+        environment.each { key, value -> variables[key.toString()] = value?.toString() }
         def request = [id: id, url: script.toPath().toUri().toString(), name: name, arguments: arguments,
-            environment: environment.collectEntries { key, value -> [key.toString(), value?.toString()] }] +
+            environment: variables, replaceEnvironment: true] +
             (stderr == null ? [:] : [stderr: stderr.absolutePath])
         for (int attempt = 0; attempt < 2; attempt++) {
             def server
