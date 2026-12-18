@@ -214,4 +214,28 @@ describe('designTypesOnEngine', () => {
       designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
     ).toBe(undefined);
   });
+
+  it('gives nothing when the engine writes an unreadable result', () => {
+    const { root, environment } = engineSetup();
+    const run: EngineStart = (argumentList) => {
+      writeFileSync(String(argumentList[2]), '{not json');
+      return { status: 0, stdout: '', stderr: '' };
+    };
+
+    expect(
+      designTypesOnEngine({ projectRoot: root, files: ['A.java'], environment }, { run }),
+    ).toBe(undefined);
+  });
+
+  it('starts no engine by itself when it is off', () => {
+    const { root } = engineSetup();
+
+    expect(
+      designTypesOnEngine({
+        projectRoot: root,
+        files: ['A.java'],
+        environment: { NITPICKER_ENGINE: 'off' },
+      }),
+    ).toBe(undefined);
+  });
 });
