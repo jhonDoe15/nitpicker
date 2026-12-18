@@ -100,6 +100,7 @@ function rulesetsToRun(options: PmdOptions, files: { aux: string; dirs: string[]
   const { module, configs, reportDir, tools, environment } = options;
   const { rulesets, project, overlaid } = pmdRulesets(options);
   if (environment === undefined) {
+    withoutEngineReports(reportDir);
     return pmdSafeRulesets(rulesets, reportDir);
   }
   const main = handWrittenRoots(module, module.sourceRoots, configs);

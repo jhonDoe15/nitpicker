@@ -165,4 +165,56 @@ class Poller implements Runnable {
 
     private void write() throws IOException {
     }
+
+    void sendFromFarBack() throws InterruptedException {
+        for (int attempt = -1000; attempt < 10; attempt++) {
+            try {
+                write();
+                return;
+            } catch (IOException e) {
+                Thread.sleep(2000);
+            }
+        }
+    }
+
+    void sendElevenTimes() throws InterruptedException {
+        for (int attempt = 0; attempt <= 10; attempt++) {
+            try {
+                write();
+                return;
+            } catch (IOException e) {
+                Thread.sleep(2000);
+            }
+        }
+    }
+
+    void sendTenTimes() throws InterruptedException {
+        for (int attempt = 0; attempt < 10; attempt++) {
+            try {
+                write();
+                return;
+            } catch (IOException e) {
+                Thread.sleep(2000);
+            }
+        }
+    }
+}
+
+class LockedPoller implements Runnable {
+    private volatile boolean stopped;
+    private final java.util.concurrent.locks.ReentrantLock held = new java.util.concurrent.locks.ReentrantLock();
+
+    @Override
+    public void run() {
+        while (!stopped) {
+            held.lock();
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                held.unlock();
+            }
+        }
+    }
 }
