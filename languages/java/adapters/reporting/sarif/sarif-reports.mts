@@ -33,6 +33,7 @@ import { withInverseOneToOneAdvice } from '../../jpa/inverse-one-to-one.mts';
 import { withoutMysqlSequenceIds } from '../../jpa/sequence-ids.mts';
 import { withoutSpringCoveredReads } from '../../spring/configuration/covered-reads.mts';
 import { withPmdLevels } from './pmd-levels.mts';
+import { withGenericPackagesOnce } from './generic-packages.mts';
 import { withRenderedPlaceholders } from '../../../messages/pmd-placeholders/pmd-placeholders.mts';
 import { withoutRuntimeCryptoKeys } from './crypto-keys/crypto-key-filter.mts';
 import { cutOffSarifReport } from './processing/cut-off-report.mts';
@@ -166,7 +167,11 @@ function pmdFindings(raw: SarifLog, context: SarifContext): unknown {
   });
   const pmd = withOneAliasRule(
     withLockEvidence(
-      withPrintedRules(withLoadEffectSubjects(withPmdLevels(prepared), { projectRoot })),
+      withPrintedRules(
+        withLoadEffectSubjects(withGenericPackagesOnce(withPmdLevels(prepared), sourceText), {
+          projectRoot,
+        }),
+      ),
       { projectRoot },
     ),
   );

@@ -119,7 +119,7 @@ public final class KotlinPsi {
         Path file = source.getKey();
         boolean test = source.getValue();
         String relative = projectDir.relativize(file.toAbsolutePath().normalize()).toString().replace('\\', '/');
-        String text = normalized(Files.readString(file, StandardCharsets.UTF_8));
+        String text = normalized(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
         sources.add(new Parsed(parse(factory, file, text, relative, test), text, relative, test));
       }
       Set<String> nothing = Throwing.nothingFunctions(

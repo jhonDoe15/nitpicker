@@ -96,7 +96,7 @@ function grouped(results: readonly SarifResult[]): SarifResult[] {
   });
 }
 
-function fingerprintsOf(result: SarifResult): Record<string, unknown> {
+export function fingerprintsOf(result: SarifResult): Record<string, unknown> {
   const fingerprints = result['partialFingerprints'];
   return typeof fingerprints === 'object' && fingerprints !== null ? { ...fingerprints } : {};
 }
