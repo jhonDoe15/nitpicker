@@ -1,8 +1,10 @@
+import { compareText } from '../../../../shared/paths/path-order.mts';
+import { listedUpTo } from '../../../../shared/text-order/listed-up-to.mts';
 import { simpleName } from './contract-types.mts';
 import type { ArchViolation } from './spring-arch-types.mts';
 
-const LAYOUT = 'spring-layout';
 const NAMED_CLASSES = 3;
+const LAYOUT = 'spring-layout';
 
 export type LayerPackage = {
   readonly first: ArchViolation;
@@ -12,13 +14,6 @@ export type LayerPackage = {
 
 export function isLayerPackage({ rule, detail }: ArchViolation): boolean {
   return rule === LAYOUT && detail !== '';
-}
-
-function compareText(left: string, right: string): number {
-  if (left === right) {
-    return 0;
-  }
-  return left < right ? -1 : 1;
 }
 
 export function layerPackages(
@@ -50,18 +45,12 @@ export function layerPackages(
   return layers;
 }
 
-function namedClasses(classes: readonly string[]): string {
-  const named = classes.slice(0, NAMED_CLASSES).join(', ');
-  const more = classes.length - NAMED_CLASSES;
-  return more > 0 ? `${named} and ${String(more)} more` : named;
-}
-
 export function layerPackageMessage(
   layer: string,
   classes: readonly string[],
   root: string,
 ): string {
-  const moved = `Move the ${String(classes.length)} classes under ${root}.${layer} (${namedClasses(classes)})`;
+  const moved = `Move the ${String(classes.length)} classes under ${root}.${layer} (${listedUpTo(classes, NAMED_CLASSES)})`;
   const target = `into the feature packages they belong to, ${root}.<feature>`;
   const feature = "each holding that feature's controller, service and repository together";
   return `${moved} ${target}, ${feature} (pure utilities go to ${root}.shared); "${layer}" is a layer package.`;

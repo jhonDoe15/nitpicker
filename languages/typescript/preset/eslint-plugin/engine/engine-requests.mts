@@ -1,7 +1,7 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
 import { TYPED_REACT_X_RULES } from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
-import { isTypedFunctionalRule } from '../type-identity/functional-engine.mts';
+import { isTypedFunctionalRule, optionsOf } from '../type-identity/functional-engine.mts';
 
 export {
   ENGINE_REGEXP_RULES,
@@ -122,10 +122,6 @@ export function isTypedOnEngine(ruleId: string): boolean {
     isTypedFunctionalRule(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
-}
-
-function optionsOf(setting: unknown): readonly unknown[] {
-  return Array.isArray(setting) ? setting.slice(1) : [];
 }
 
 function factsOf(ruleId: string): FileFacts | undefined {

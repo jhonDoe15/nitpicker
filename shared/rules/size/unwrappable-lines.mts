@@ -32,22 +32,28 @@ export function isGeneratedText(text: string): boolean {
   return hasGeneratorMarker(text) || hasGeneratorHeader(text);
 }
 
+function nextBlockState(line: string, inBlock: boolean): boolean | undefined {
+  const opened = !inBlock && line.startsWith(BLOCK_START);
+  if (!inBlock && !opened) {
+    return line === '' || LINE_COMMENT.test(line) ? false : undefined;
+  }
+  const rest = opened ? line.slice(BLOCK_START.length) : line;
+  const end = rest.indexOf(BLOCK_END);
+  if (end !== -1 && rest.slice(end + BLOCK_END.length).trim() !== '') {
+    return undefined;
+  }
+  return end === -1;
+}
+
 export function leadingCommentLines(lines: readonly string[]): number {
   let inBlock = false;
   let count = 0;
   for (const raw of lines) {
-    const line = raw.trim();
-    const opened = !inBlock && line.startsWith(BLOCK_START);
-    if (inBlock || opened) {
-      const rest = opened ? line.slice(BLOCK_START.length) : line;
-      const end = rest.indexOf(BLOCK_END);
-      if (end !== -1 && rest.slice(end + BLOCK_END.length).trim() !== '') {
-        return count;
-      }
-      inBlock = end === -1;
-    } else if (line !== '' && !LINE_COMMENT.test(line)) {
+    const next = nextBlockState(raw.trim(), inBlock);
+    if (next === undefined) {
       return count;
     }
+    inBlock = next;
     count += 1;
   }
   return count;

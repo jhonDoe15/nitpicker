@@ -42,7 +42,7 @@ type SettingParts = {
   readonly options: readonly unknown[];
 };
 
-function settingParts(setting: unknown): SettingParts {
+export function settingParts(setting: unknown): SettingParts {
   const [severity, ...options] = Array.isArray(setting) ? listOf(setting) : [setting];
   return { severity, options };
 }

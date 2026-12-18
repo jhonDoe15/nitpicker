@@ -1,6 +1,6 @@
 import { isStringList } from '../../../../../shared/config.mts';
-import { fieldOf, listOf } from '../../../../../shared/values/readers.mts';
-import type { Group } from '../test-runner-engine/runner-engine.mts';
+import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { settingParts, type Group } from '../test-runner-engine/runner-engine.mts';
 import { i18nRuleIds } from './i18n-rules.mts';
 
 /** The eslint-plugin-formatjs rules the engine runs, with the preset's wrapper (`formatjs/mod.rs`). */
@@ -31,13 +31,6 @@ const OPTION_CHECKS: ReadonlyMap<string, OptionCheck> = new Map([
   ['formatjs/enforce-placeholders', ([given]) => hasOnly(given, 'ignoreList', isStringList)],
   ['formatjs/no-complex-selectors', ([given]) => hasOnly(given, 'limit', isWholeNumber)],
 ]);
-
-type SettingParts = { readonly severity: unknown; readonly options: readonly unknown[] };
-
-function settingParts(setting: unknown): SettingParts {
-  const [severity, ...options] = Array.isArray(setting) ? listOf(setting) : [setting];
-  return { severity, options };
-}
 
 function supportsOptions(ruleId: string, options: readonly unknown[]): boolean {
   if (options.length === 0) {
