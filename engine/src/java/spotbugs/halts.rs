@@ -1,7 +1,7 @@
 //! Calls that never come back normally. SpotBugs ends a path at a call to a method that always throws, so what
 //! follows the call on that path is not reached: a dereference after `if (x == null) fail("...")` is not a dereference
-//! of null when `fail` only throws. A method that never ends without throwing (a loop with no way out) does not end
-//! the path, and nor does one that may either loop or throw. SpotBugs 4.9.8 does so for a method of the same class,
+//! of null when `fail` only throws. A method that only loops (no way out and no throw) does not end the path; one
+//! with no way to return that may either loop or throw does. SpotBugs 4.9.8 does so for a method of the same class,
 //! of another class of the run, inherited from a library class, and for a method that only calls such a method. A
 //! call that may run an override counts only when every override in a class of the run below the receiver's type
 //! always throws too: one that returns keeps the path going, while one in a class beside the receiver's type does
