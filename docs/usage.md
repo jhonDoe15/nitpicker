@@ -1231,6 +1231,9 @@ A full run always runs its head.
 - `NITPICKER_TOOL_HOSTS_TRACE`: a file the run appends one line to for each tool job
   (`hosted <tool>`, `fallback <tool>`, `relative <tool>`, or `off <reason>`), for finding out which
   jobs ran in a shared JVM.
+- `NITPICKER_PROCESS_LOG`: a file every Node process of the run appends one JSON line to when it
+  exits: its script, package, CPU time, wall time and peak memory. `npm run process-log:summary -- <file>`
+  sums the file by script. See [the process log](internals.md#process-log).
 
 See [typescript-single-command.md](typescript-single-command.md) for the full model, and
 [a stale or shared cache](troubleshooting.md#a-stale-or-shared-cache) when a cached result looks wrong.

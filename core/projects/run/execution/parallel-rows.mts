@@ -9,6 +9,7 @@ import { admissionMemoryMegabytes } from '../../../../shared/processes/memory/no
 import { projectFilePaths } from '../../../../shared/project-files/project-files.mts';
 import { startTypedServer } from '../../../../shared/engine/typed-server/typed-server.mts';
 import { startRunHosts } from './run-hosts/run-hosts.mts';
+import { withProcessPackage } from '../../../../shared/processes/process-log/process-log.mts';
 import { importScansEnvironment } from '../../../../shared/engine/import-scans/import-scans-folder.mts';
 import { projectHeading } from '../../report/console.mts';
 import { outcomeOf } from '../../report/outcome.mts';
@@ -93,12 +94,16 @@ function colorEnvironment(cli: MonorepoCli): NodeJS.ProcessEnv {
   return terminal && !decided ? { ...environment, FORCE_COLOR: '1' } : environment;
 }
 
-function jobOf(context: RunContext, run: SelectedRun, resultFile: string): ProjectJob {
+function jobOf(
+  context: RunContext,
+  run: SelectedRun,
+  { label, resultFile }: { readonly label: string; readonly resultFile: string },
+): ProjectJob {
   const { cli } = context;
   return {
     input: {
       arguments_: cli.arguments_,
-      environment: cli.environment,
+      environment: withProcessPackage(cli.environment, label),
       interactive: cli.interactive,
       workingDirectory: cli.workingDirectory,
     },
@@ -157,7 +162,10 @@ async function runInPool(row: ProjectRow, index: number, pool: Pool): Promise<Pr
   }
   const finished = await launchPooled(pool, row, {
     label: row.project.path,
-    job: jobOf(context, run, path.join(pool.resultsRoot, `${String(index)}.json`)),
+    job: jobOf(context, run, {
+      label: row.project.path,
+      resultFile: path.join(pool.resultsRoot, `${String(index)}.json`),
+    }),
   });
   const outcome = outcomeOfFinished(row, run, finished);
   ordered(index, () => {
