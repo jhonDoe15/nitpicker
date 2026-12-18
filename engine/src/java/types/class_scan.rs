@@ -5,10 +5,11 @@ use super::super::guards::GUARDED_BY;
 use super::super::model::ClassInfo;
 use super::super::super_wildcards::{self, Placed};
 use super::super::wildcard_names::ClassFileNames;
+use super::entries::Stored;
 use super::{Marked, Origin, Slot, TypeIndex, archive_key, jdk_class, mentions_guard, mentions_marks, read_bytes};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 const UNSAFE_WILDCARD: &str = "UnsafeWildcard";
 
@@ -28,8 +29,7 @@ pub(super) struct ClassScan {
 
 /// A class file to read, and which parts look at it.
 struct Entry<'a> {
-    origin: &'a Origin,
-    cell: Option<&'a OnceLock<Option<ClassInfo>>>,
+    stored: &'a Stored,
     marks: bool,
     guards: bool,
 }
@@ -37,7 +37,6 @@ struct Entry<'a> {
 #[derive(Default)]
 struct Found<'a> {
     marked: Vec<&'a ClassInfo>,
-    versioned: Vec<ClassInfo>,
     guarded: Vec<&'a ClassInfo>,
     placed: Vec<Option<Placed>>,
 }
@@ -45,7 +44,6 @@ struct Found<'a> {
 impl<'a> Found<'a> {
     fn merge(mut self, other: Found<'a>) -> Found<'a> {
         self.marked.extend(other.marked);
-        self.versioned.extend(other.versioned);
         self.guarded.extend(other.guarded);
         self.placed.extend(other.placed);
         self
@@ -94,26 +92,36 @@ fn add_guarded(class: &ClassInfo, found: &mut HashSet<String>) {
     found.extend(methods.map(|method| method.name.clone()));
 }
 
+/// Reads a class file for what the scan wants of it. What a class file holds is kept with it, so a process that
+/// answers several requests reads each class file of an entry once for all of them; see `entries`.
 fn visit<'a>(entry: &Entry<'a>, wildcards: bool, found: &mut Found<'a>) {
-    let Some(bytes) = read_bytes(entry.origin) else { return };
-    if wildcards {
-        found.placed.extend(super_wildcards::class_file_placed(&bytes));
+    let stored = entry.stored;
+    let known = (stored.mentions.get().is_some() || !(entry.marks || entry.guards)) && (stored.placed.get().is_some() || !wildcards);
+    let bytes = if known { None } else { read_bytes(&stored.origin) };
+    if !known && bytes.is_none() {
+        return;
     }
-    let marks = entry.marks && mentions_marks(&bytes);
-    let guards = entry.guards && mentions_guard(&bytes);
-    match entry.cell {
-        Some(cell) if marks || guards => {
-            if let Some(class) = cell.get_or_init(|| classfile::parse(&bytes)).as_ref() {
-                if marks {
-                    found.marked.push(class);
-                }
-                if guards {
-                    found.guarded.push(class);
-                }
-            }
+    if wildcards {
+        let placed = stored.placed.get_or_init(|| bytes.as_deref().map(super_wildcards::class_file_placed).unwrap_or_default());
+        found.placed.extend(placed.iter().cloned());
+    }
+    let (mentions_marks, mentions_guard) = match bytes.as_deref() {
+        Some(bytes) if entry.marks || entry.guards => *stored.mentions.get_or_init(|| (mentions_marks(bytes), mentions_guard(bytes))),
+        _ => stored.mentions.get().copied().unwrap_or_default(),
+    };
+    let marks = entry.marks && mentions_marks;
+    let guards = entry.guards && mentions_guard;
+    if !(marks || guards) {
+        return;
+    }
+    let parse = || bytes.as_deref().map(classfile::parse).unwrap_or_else(|| read_bytes(&stored.origin).and_then(|bytes| classfile::parse(&bytes)));
+    if let Some(class) = stored.parsed.get_or_init(parse).as_ref() {
+        if marks {
+            found.marked.push(class);
         }
-        None if marks => found.versioned.extend(classfile::parse(&bytes)),
-        _ => {}
+        if guards {
+            found.guarded.push(class);
+        }
     }
 }
 
@@ -158,24 +166,24 @@ impl TypeIndex {
                         add_guarded(class, &mut scan.guarded);
                     }
                 }
-                Slot::Later(origin, cell) => {
-                    let (marks, guards) = (!from_jdk(origin), guards && !jdk_class(name));
-                    let entry = Entry { origin, cell: Some(cell), marks, guards };
+                Slot::Later(stored) => {
+                    let (marks, guards) = (!from_jdk(&stored.origin), guards && !jdk_class(name));
+                    let entry = Entry { stored, marks, guards };
                     if wildcards || entry.marks || entry.guards {
                         entries.push(entry);
                     }
                 }
             }
         }
-        entries.extend(self.versioned.iter().map(|origin| Entry { origin, cell: None, marks: true, guards: false }));
+        entries.extend(self.versioned.iter().map(|stored| Entry { stored, marks: true, guards: false }));
         scan.read = entries.len();
-        let groups = grouped(entries, |entry| entry.origin);
+        let groups = grouped(entries, |entry| &entry.stored.origin);
         let read = |group: &Vec<Entry<'a>>| read_group(group, wildcards);
         let found = match parallel {
             true => groups.par_iter().map(read).reduce(Found::default, Found::merge),
             false => groups.iter().map(read).fold(Found::default(), Found::merge),
         };
-        for class in found.marked.into_iter().chain(&found.versioned) {
+        for class in found.marked {
             scan.marked.add(class);
         }
         for class in found.guarded {
