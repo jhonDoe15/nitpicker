@@ -20,6 +20,7 @@ export type Policy = {
     readonly entryPoints?: readonly string[];
     readonly colocatedTests?: true;
   };
+  readonly playwrightFiles?: readonly string[];
   readonly frameworks?: {
     readonly defaultExports: readonly string[];
     readonly entryPoints: readonly string[];

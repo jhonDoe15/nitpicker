@@ -118,6 +118,9 @@ tester.run('no-unhandled-void-promise', rule, {
     typed(
       `class Reports { ${catching('await report(id);').replace('async function', 'async')}\n  start() { void this.send('a'); } }\nexport { Reports };`,
     ),
+    typed(
+      `class Reports { ${catching('await report(id);').replace('async function', 'async')}\n  start() { void this['send']('a'); } }\nexport { Reports };`,
+    ),
     typed('export function start() { void count(); }'),
     typed("export function start() { void report('a').catch((error) => logger.error(error)); }"),
     typed("export function start() { void report('a').then(() => count(), logger.error); }"),
@@ -164,6 +167,10 @@ tester.run('no-unhandled-void-promise', rule, {
       'let send = async (id: string) => { try { await report(id); } catch (error) { logger.error(error); } };\nsend = async (id: string) => { await report(id); };\nexport function start() { void send("a"); }',
       { invalid: true },
     ),
+    typed(
+      "class Reports { async send() { await report('a'); } start() { void this['send'](); } }",
+      { invalid: true },
+    ),
     typed("export function start() { void report('a'); }", { invalid: true }),
     typed("import { sendRaw } from './jobs';\nexport function start() { void sendRaw('a'); }", {
       invalid: true,
@@ -172,7 +179,19 @@ tester.run('no-unhandled-void-promise', rule, {
       "import { runDetached } from './jobs';\nexport function start() { void runDetached(() => report('a')); }",
       { invalid: true },
     ),
+    typed(
+      'declare const dynamic: Function;\nexport function start() { void (dynamic() as Promise<void>); }',
+      { invalid: true },
+    ),
     typed('export function start(job: Promise<void>) { void job; }', { invalid: true }),
+    typed(
+      "import { QueryClient } from '@tanstack/query-core';\nexport function start(client: QueryClient) { const pick = () => client.invalidateQueries; void pick()(); }",
+      { invalid: true },
+    ),
+    typed(
+      'declare const job: (() => Promise<void>) | ((id?: number) => Promise<void>);\nexport function start() { void job(); }',
+      { invalid: true },
+    ),
     typed('export function start(job: Promise<void> | undefined) { void job; }', { invalid: true }),
     typed("export function start() { void Promise.all([report('a')]); }", { invalid: true }),
     typed("export function start() { void report('a').then(() => count()); }", { invalid: true }),

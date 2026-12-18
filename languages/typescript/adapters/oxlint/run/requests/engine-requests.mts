@@ -71,21 +71,22 @@ export async function engineRequests(load: () => Promise<unknown>): Promise<Engi
 
 type OnEngine = (entry: readonly [string, unknown]) => boolean;
 
-/** The rules of a plugin that every group gives in a form the engine runs: the engine runs those, the plugin
- * the rest. */
 function namespaceRulesOnEngine(
   groups: readonly PlanGroup[],
   prefix: string,
   isOnEngine: OnEngine,
 ): string[] {
-  const entries = groups.flatMap((group) => Object.entries(group.rules));
-  const named = entries.filter(([ruleId]) => ruleId.startsWith(prefix));
-  const javascript = new Set(named.filter((entry) => !isOnEngine(entry)).map(([ruleId]) => ruleId));
-  return [...new Set(named.map(([ruleId]) => ruleId))].filter((id) => !javascript.has(id));
+  const everywhere = new Map<string, boolean>();
+  const entries = groups.flatMap((group) =>
+    Object.entries(group.rules).filter(([ruleId]) => ruleId.startsWith(prefix)),
+  );
+  for (const entry of entries) {
+    everywhere.set(entry[0], (everywhere.get(entry[0]) ?? true) && isOnEngine(entry));
+  }
+  return [...everywhere].filter(([, onEngine]) => onEngine).map(([ruleId]) => ruleId);
 }
 
-/** The regexp rules every group gives in a form the engine runs. */
-export function regexpRulesOnEngine(
+function regexpRulesOnEngine(
   groups: readonly PlanGroup[],
   { isRegexpRuleOnEngine }: EngineRequests,
 ): string[] {
@@ -106,8 +107,7 @@ export function functionalRulesOnEngine(
   return tuned ? onEngine.filter((ruleId) => !TYPE_RATING_RULES.has(ruleId)) : onEngine;
 }
 
-/** The jsx-a11y rules the engine runs in every group that gives them: the preset's options, no plugin settings. */
-export function jsxA11yRulesOnEngine(
+function jsxA11yRulesOnEngine(
   groups: readonly PlanGroup[],
   { isJsxA11yRuleOnEngine }: EngineRequests,
 ): string[] {
@@ -132,11 +132,7 @@ function isBrowserTestRule(ruleId: string): boolean {
   return BROWSER_TEST_NAMESPACES.some((namespace) => ruleId.startsWith(namespace));
 }
 
-/**
- * The Cypress and Playwright rules the engine runs for every group that enables them: a group that gives a rule
- * options, or gives the Playwright plugin settings (aliases, messages), leaves that rule to the plugin everywhere.
- */
-export function browserTestRulesOnEngine(
+function browserTestRulesOnEngine(
   groups: readonly PlanGroup[],
   { isBrowserTestRuleOnEngine }: EngineRequests,
 ): string[] {

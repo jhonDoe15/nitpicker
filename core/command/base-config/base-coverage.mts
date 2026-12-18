@@ -16,6 +16,8 @@ import type {
   LayoutConfig,
 } from './base-config-views.mts';
 
+const COMPILER_KEY = 'compiler';
+
 type MutableConfig = { -readonly [K in keyof PolicyConfig]: PolicyConfig[K] };
 
 const UNSET_ROOTS = { sourceRoots, testRoots: executedTestRoots };
@@ -157,13 +159,13 @@ function withHeadAnalysisSettings(
 }
 
 function withHeadCompiler(baseConfig: PolicyConfig, headConfig: PolicyConfig): PolicyConfig {
-  const compiler = fieldOf(fieldOf(headConfig.tools, 'typescript'), 'compiler');
+  const compiler = fieldOf(fieldOf(headConfig.tools, 'typescript'), COMPILER_KEY);
   const baseTypeScript = fieldOf(baseConfig.tools, 'typescript');
-  if (fieldOf(baseTypeScript, 'compiler') === compiler) {
+  if (fieldOf(baseTypeScript, COMPILER_KEY) === compiler) {
     return baseConfig;
   }
   const typescript = Object.fromEntries(
-    Object.entries(objectOf(baseTypeScript) ?? {}).filter(([key]) => key !== 'compiler'),
+    Object.entries(objectOf(baseTypeScript) ?? {}).filter(([key]) => key !== COMPILER_KEY),
   );
   const tools = {
     ...baseConfig.tools,

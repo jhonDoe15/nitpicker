@@ -1,7 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { withTracedLogForging } from './log-forging.mts';
 
@@ -16,22 +14,10 @@ const SOURCE = [
   '    }',
   '}',
 ].join('\n');
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+const projectWith = useTempProjects('nitpicker-log-forging-');
 
 function project(files: Record<string, string>): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'nitpicker-log-forging-'));
-  roots.push(root);
-  for (const [file, text] of Object.entries({ [FILE]: SOURCE, ...files })) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  }
-  return root;
+  return projectWith({ [FILE]: SOURCE, ...files });
 }
 
 function result(line: number, level: string, ruleId = 'CRLF_INJECTION_LOGS'): SarifResult {
@@ -146,6 +132,69 @@ describe('withTracedLogForging', () => {
     );
 
     expect(traced[0]?.[1]).toBe('note');
+  });
+
+  it('keeps a note without a name or a readable file out, and a result without a level as a warning', () => {
+    const bare: SarifResult = { ruleId: 'CRLF_INJECTION_LOGS' };
+    const located = (uri: string, name: string, region?: unknown): SarifResult => ({
+      ruleId: 'CRLF_INJECTION_LOGS',
+      level: 'note',
+      locations: [
+        {
+          physicalLocation: { artifactLocation: { uri }, region },
+          logicalLocations: [{ fullyQualifiedName: name }],
+        },
+      ],
+    });
+    const log: SarifLog = {
+      runs: [
+        {},
+        {
+          results: [
+            bare,
+            located(FILE, 'find'),
+            located(FILE, 'lab.Api.'),
+            located('src/main/java/lab/Missing.java', 'lab.Api.find(String)', { startLine: 4 }),
+            located(FILE, 'lab.Api$Inner.find(String)', 4),
+            { ruleId: 'CRLF_INJECTION_LOGS', level: 'note', message: { text: 'x' } },
+          ],
+        },
+      ],
+    };
+
+    const traced = withTracedLogForging(log, {
+      projectRoot: project({ 'src/main/resources/logback.xml': '' }),
+      resourceRoots: ['src/main/resources'],
+    });
+
+    expect(traced.runs?.[0]).toEqual({ results: [] });
+    expect(traced.runs?.[1]?.results).toEqual([
+      { ruleId: 'CRLF_INJECTION_LOGS', level: 'warning' },
+    ]);
+  });
+
+  it('adds the JSON note to a result without a message', () => {
+    const root = project({
+      'src/main/resources/application.yml':
+        'logging:\n  structured:\n    format:\n      console: ecs\n',
+    });
+    const log: SarifLog = { runs: [{ results: [{ ruleId: 'CRLF_INJECTION_LOGS' }] }] };
+
+    const traced = withTracedLogForging(log, {
+      projectRoot: root,
+      resourceRoots: ['src/main/resources'],
+    });
+
+    expect(traced.runs?.[0]?.results?.[0]?.message?.text).toBe(
+      ' This project writes log events through a JSON encoder, which escapes line breaks, so a forged line only' +
+        ' shows in an appender that writes plain text.',
+    );
+  });
+
+  it('reads a log that has no runs as it is', () => {
+    const empty: SarifLog = {};
+
+    expect(withTracedLogForging(empty, { projectRoot: '/missing', resourceRoots: [] })).toBe(empty);
   });
 
   it('leaves a log without the pattern as it is', () => {

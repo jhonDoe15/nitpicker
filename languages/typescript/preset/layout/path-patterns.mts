@@ -6,6 +6,7 @@ import {
   underRoot,
 } from './source-root/root-paths.mts';
 import { rootScopedGlobs, sourceRootGlobs } from '../test-runner/test-files/test-file-patterns.mts';
+import { SOURCE_TEST_DIRECTORIES, TEST_NAME_SUFFIXES } from './test-names/test-names.mts';
 import type {
   FilePatterns,
   FilePatternsInput,
@@ -15,8 +16,6 @@ import type {
 } from './layout-types.mts';
 
 const TEST_SUPPORT_DIRECTORY = 'test-support';
-export const TEST_NAME_SUFFIXES = ['test', 'spec', 'e2e-spec'];
-export const SOURCE_TEST_DIRECTORIES = ['__tests__', '__mocks__'];
 
 export function filePatterns({
   sourceRoots,

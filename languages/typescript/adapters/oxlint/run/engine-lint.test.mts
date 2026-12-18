@@ -114,6 +114,20 @@ describe.skipIf(process.platform === 'win32')('the engine lint pass', () => {
     expect(engineArguments.slice(project + 2, -2)).toEqual(expected);
   });
 
+  it('gives the typed rules queued behind the run shared typed server more time than the pass allows', async () => {
+    const pass = enginePass(path.join(root, 'tsconfig.json'));
+    const { coverage } = await withEngineLint(
+      {
+        ...pass,
+        timeoutMs: 1,
+        environment: { ...pass.environment, NITPICKER_TYPED_SERVER: '/tmp/nitpicker-typed.sock' },
+      },
+      (engine) => Promise.resolve(engine),
+    );
+
+    expect(coverage.rules).toEqual(new Set([TYPED_RULE]));
+  });
+
   it('hands the engine a TypeScript 7 copy of a config with removed options and removes it after', async () => {
     const legacy = createProject('nitpicker-engine-lint-legacy-', {
       'tsconfig.json': JSON.stringify({

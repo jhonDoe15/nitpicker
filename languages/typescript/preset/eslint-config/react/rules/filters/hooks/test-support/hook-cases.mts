@@ -67,6 +67,17 @@ export const exemptHookCases: readonly (readonly [string, string, string])[] = [
   ],
 ];
 
+const notBuildGuards = [
+  'process.env.OTHER',
+  'process.env[NODE_ENV]',
+  'process[env].NODE_ENV',
+  'process.stage.NODE_ENV',
+  'config.env.NODE_ENV',
+  'env.NODE_ENV',
+  "process.env['NODE_ENV']",
+  'NODE_ENV',
+];
+
 /** Hooks rules-of-hooks still reports, next to the exempt ones: name, file name, code. */
 export const keptHookCases: readonly (readonly [string, string, string])[] = [
   [
@@ -122,4 +133,19 @@ export const keptHookCases: readonly (readonly [string, string, string])[] = [
     "import { use } from 'react'; export const test = base.extend({ page: async " +
       '({ page }, next) => { use(page); await next(page); } });',
   ],
+  [
+    'a render function under a string key in a story file',
+    STORY,
+    "export const Story = { 'render': () => { useState(0); return null; } };",
+  ],
+  [
+    'a static method under a computed key',
+    SOURCE,
+    "export class Store { static ['use']() { useEffect(() => undefined, []); } }",
+  ],
+  ...notBuildGuards.map((guard): readonly [string, string, string] => [
+    `a hook behind ${guard}`,
+    SOURCE,
+    `export function useThing() { if (${guard} === 'production') { useDebugValue('x'); } }`,
+  ]),
 ];

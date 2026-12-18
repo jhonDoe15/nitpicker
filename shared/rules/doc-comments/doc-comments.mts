@@ -17,8 +17,9 @@ const SUFFIXES = [
 ];
 const MIN_STEM_LENGTH = 3;
 const CODE_FENCE = /^(?:```|~~~)/u;
-const EXAMPLE_TAG = /^@example(?![\w-])/u;
-const BLOCK_TAG = /^@[A-Za-z][\w-]*(?=[\s{]|$)/u;
+const TAG_SECTION = /^@(?:example|param|arg|argument|returns?|throws|exception)(?![\w-])/iu;
+const BLOCK_TAG = /^@[A-Za-z][\w-]*(?=[\s{[]|$)/u;
+const BULLET_LINE = /^(?:[-*+•]|\d+[.)])\s/u;
 const INLINE_TAG = /\{@\w+\b\s*((?:[^\s}][^}]*)?)\}/gu;
 const NAMED_TAGS = new Set([
   'param',
@@ -42,7 +43,8 @@ const METADATA_TAGS = new Set([
 const NAME_WORD = /^(?:\[[^\]]*\]|\S+)/u;
 const HAS_WORD = /\w/u;
 
-const MAX_DESCRIPTION_LINES = 5;
+const MAX_DESCRIPTION_LINES = 10;
+const MAX_TYPE_DESCRIPTION_LINES = 20;
 
 export type DocCommentProblem =
   { kind: 'restating'; name: string } | { kind: 'long'; lines: number; limit: number };
@@ -157,8 +159,8 @@ function codeExampleState(state: Reading, raw: string, isFence: boolean): Readin
     return { ...state, code: true };
   }
   const tag = BLOCK_TAG.test(line);
-  const example = EXAMPLE_TAG.test(line) || (state.example && !tag);
-  return { fenced: false, example, code: example || tag };
+  const example = TAG_SECTION.test(line) || (state.example && !tag);
+  return { fenced: false, example, code: example || tag || BULLET_LINE.test(line) };
 }
 
 function proseLines(lines: readonly string[]): string[] {
@@ -185,18 +187,19 @@ export function docCommentProblem({
   name,
   lines,
   detailed = false,
+  kind,
 }: {
   name: string | undefined;
   lines: readonly string[];
   detailed?: true | false;
+  kind?: 'type' | 'member' | undefined;
 }): DocCommentProblem | undefined {
   if (name !== undefined && !detailed && restatesName(lines, name)) {
     return { kind: 'restating', name };
   }
   const counted = proseLines(lines).length;
-  return counted > MAX_DESCRIPTION_LINES
-    ? { kind: 'long', lines: counted, limit: MAX_DESCRIPTION_LINES }
-    : undefined;
+  const limit = kind === 'type' ? MAX_TYPE_DESCRIPTION_LINES : MAX_DESCRIPTION_LINES;
+  return counted > limit ? { kind: 'long', lines: counted, limit } : undefined;
 }
 
 function findingOf(
@@ -215,7 +218,7 @@ function findingOf(
       ...problem,
       exception: exceptionText(rule, comment.file),
     }),
-    classification: 'enforceable',
+    classification: restating ? 'enforceable' : 'descriptive',
     symbol: comment.name,
     location: { line: comment.line },
   };

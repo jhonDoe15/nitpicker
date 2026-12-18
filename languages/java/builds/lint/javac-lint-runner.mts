@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeQuietly } from '../cleanup/remove-quietly.mts';
 import { hostedToolSpawn } from '../host/client/host-tools.mts';
-import { engineLint } from './engine/engine-lint.mts';
+import { engineLint, type EngineLintHooks } from './engine/engine-lint.mts';
 import { argumentFileToken } from './javac-options.mts';
 import { TEST_CATEGORIES, lintArguments } from './lint-arguments.mts';
 import {
@@ -18,9 +18,24 @@ import { callUntyped } from '../../adapters/typed/java-values.mts';
 import { type LintPlan, lintPlanOf } from '../typed/lint-plan.mts';
 import { fieldOf, fieldsOf, textOf, textsOf } from '../../../../shared/values/readers.mts';
 
-type LintRun = { readonly reportDir: string; readonly baselineRoot?: string | undefined };
+type LintRun = {
+  readonly reportDir: string;
+  readonly baselineRoot?: string | undefined;
+  readonly engine: EngineLintHooks;
+};
 type LintFiles = { readonly report: string; readonly failure: string };
-type SourceSet = { readonly baselineRoot: string | undefined; readonly files: LintFiles };
+type SourceSet = {
+  readonly baselineRoot: string | undefined;
+  readonly files: LintFiles;
+  readonly engine: EngineLintHooks;
+};
+type Changed = {
+  readonly sources: readonly string[];
+  readonly kept: string;
+  readonly modular: boolean;
+  readonly failure: string;
+  readonly engine: EngineLintHooks;
+};
 type Compiled = { readonly code: unknown; readonly log: string };
 type Compile = {
   readonly plan: LintPlan;
@@ -168,10 +183,15 @@ function reusedWarnings(
   };
 }
 
-function lintSourceSet(plan: LintPlan, { baselineRoot, files }: SourceSet): void {
-  clearReports(plan, files);
-  const { moduleInfo, all } = lintedSources(plan);
-  const fingerprint = textOf(lintFingerprint(plan));
+function reuseOf(
+  plan: LintPlan,
+  {
+    baselineRoot,
+    all,
+    moduleInfo,
+    fingerprint,
+  }: Reused & { readonly moduleInfo: string | undefined },
+): { sources: string[]; kept: string } {
   const { unchanged, kept } =
     moduleInfo === undefined
       ? reusedWarnings(plan, { baselineRoot, all, fingerprint })
@@ -180,29 +200,46 @@ function lintSourceSet(plan: LintPlan, { baselineRoot, files }: SourceSet): void
     ...all.filter((file) => !unchanged.has(file)),
     ...(moduleInfo === undefined ? [] : [moduleInfo]),
   ];
-  const reports = { plan, output: files.report, fingerprint };
-  if (sources.length === 0) {
-    writeReports(reports, kept);
-    return;
-  }
-  const engine = moduleInfo === undefined ? engineLint(plan, sources) : undefined;
-  if (engine?.handed.length === 0) {
-    writeReports(reports, kept + engine.warnings);
-    return;
-  }
-  const modular = moduleInfo !== undefined;
-  const narrowed =
-    engine === undefined ? undefined : lintSources(plan, { sources: engine.handed, modular });
-  if (narrowed?.code === 0) {
-    writeReports(reports, kept + (engine?.warnings ?? '') + narrowed.log);
-    return;
+  return { sources, kept };
+}
+
+function lintChanged(
+  reports: Reports,
+  { sources, kept, modular, failure, engine: hooks }: Changed,
+): void {
+  const { plan } = reports;
+  const engine = modular ? undefined : engineLint(plan, sources, hooks);
+  if (engine !== undefined) {
+    if (engine.handed.length === 0) {
+      writeReports(reports, kept + engine.warnings);
+      return;
+    }
+    const narrowed = lintSources(plan, { sources: engine.handed, modular });
+    if (narrowed.code === 0) {
+      writeReports(reports, kept + engine.warnings + narrowed.log);
+      return;
+    }
   }
   const result = lintSources(plan, { sources, modular });
   if (result.code === 0) {
     writeReports(reports, kept + result.log);
   } else {
-    writeFileSync(files.failure, result.log);
+    writeFileSync(failure, result.log);
   }
+}
+
+function lintSourceSet(plan: LintPlan, { baselineRoot, files, engine }: SourceSet): void {
+  clearReports(plan, files);
+  const { moduleInfo, all } = lintedSources(plan);
+  const fingerprint = textOf(lintFingerprint(plan));
+  const { sources, kept } = reuseOf(plan, { baselineRoot, all, moduleInfo, fingerprint });
+  const reports = { plan, output: files.report, fingerprint };
+  if (sources.length === 0) {
+    writeReports(reports, kept);
+    return;
+  }
+  const modular = moduleInfo !== undefined;
+  lintChanged(reports, { sources, kept, modular, failure: files.failure, engine });
 }
 
 function testPlan(planValue: unknown): LintPlan {
@@ -216,7 +253,10 @@ function testPlan(planValue: unknown): LintPlan {
   });
 }
 
-export function runJavacLint(planValue: unknown, { reportDir, baselineRoot }: LintRun): void {
+export function runJavacLint(
+  planValue: unknown,
+  { reportDir, baselineRoot, engine }: LintRun,
+): void {
   const main = {
     report: path.join(reportDir, MAIN_REPORT),
     failure: path.join(reportDir, MAIN_FAILURE),
@@ -225,11 +265,11 @@ export function runJavacLint(planValue: unknown, { reportDir, baselineRoot }: Li
     report: path.join(reportDir, TEST_REPORT),
     failure: path.join(reportDir, TEST_FAILURE),
   };
-  lintSourceSet(lintPlanOf(planValue), { baselineRoot, files: main });
+  lintSourceSet(lintPlanOf(planValue), { baselineRoot, files: main, engine });
   const tests = testPlan(planValue);
   if (fieldOf(planValue, 'test') === undefined) {
     clearReports(tests, test);
     return;
   }
-  lintSourceSet(tests, { baselineRoot, files: test });
+  lintSourceSet(tests, { baselineRoot, files: test, engine });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EFFECTS_RULE_NAMES } from '../../../catalog/rules/effects-rule-names.mts';
-import { EFFECTS_MESSAGES } from '../effects-messages.mts';
+import { EFFECTS_MESSAGES, callPath } from '../effects-messages.mts';
 
 describe('the effects rule names', () => {
   it('has a message for exactly the effects rules of the catalog', () => {
@@ -105,5 +105,14 @@ describe('the messages of the soft-delete filter rule', () => {
         '`SecurityFilterChain` opens on purpose (login, health) goes in `exceptions` for `effects/HandlerWithoutAuth`.',
       ].join(' '),
     );
+  });
+});
+
+describe('callPath', () => {
+  it('chains the helper calls', () => {
+    expect(callPath(['A.a()', 'B.b()', 'C.c()'])).toBe(
+      'calls `A.a()`, which calls `B.b()`, which calls `C.c()`',
+    );
+    expect(callPath(['Repo.find()'])).toBe('calls `Repo.find()`');
   });
 });

@@ -26,6 +26,10 @@ export function usedLocally(
   return (positions.get(name) ?? []).some((index) => index < member.start || index >= member.end);
 }
 
+const PARENTHESIS_DEPTH = new Map([
+  ['(', 1],
+  [')', -1],
+]);
 const MODIFIERS = new Set([
   'public',
   'protected',
@@ -39,45 +43,65 @@ const MODIFIERS = new Set([
 
 function nameAt(tokens: readonly Token[], at: number): number {
   let index = at + 1;
-  while (tokens[index + 1]?.text === '.' && tokens[index + 2] !== undefined) {
+  for (const [offset, token] of tokens.slice(at + 2).entries()) {
+    const position = at + 2 + offset;
+    if (position !== index + 1) {
+      continue;
+    }
+    if (token.text !== '.' || tokens[position + 1] === undefined) {
+      break;
+    }
     index += 2;
   }
   return index;
 }
 
 function annotationEnd(tokens: readonly Token[], at: number): number {
-  let index = nameAt(tokens, at) + 1;
+  const index = nameAt(tokens, at) + 1;
   if (tokens[index]?.text !== '(') {
     return index;
   }
   let depth = 0;
-  for (; index < tokens.length; index += 1) {
-    depth += tokens[index]?.text === '(' ? 1 : tokens[index]?.text === ')' ? -1 : 0;
+  for (const [offset, token] of tokens.slice(index).entries()) {
+    depth += PARENTHESIS_DEPTH.get(token.text) ?? 0;
     if (depth === 0) {
-      return index + 1;
+      return index + offset + 1;
     }
   }
-  return index;
+  return tokens.length;
 }
 
 function annotatesType(tokens: readonly Token[], at: number): boolean {
-  let index = annotationEnd(tokens, at);
-  while (tokens[index]?.text === '@' || MODIFIERS.has(tokens[index]?.text ?? '')) {
-    index = tokens[index]?.text === '@' ? annotationEnd(tokens, index) : index + 1;
+  const start = annotationEnd(tokens, at);
+  let index = start;
+  for (const [offset, token] of tokens.slice(start).entries()) {
+    if (start + offset < index) {
+      continue;
+    }
+    if (token.text === '@') {
+      index = annotationEnd(tokens, index);
+    } else if (MODIFIERS.has(token.text)) {
+      index += 1;
+    } else {
+      break;
+    }
   }
-  return TYPE_KEYWORDS.has(tokens[index]?.text ?? '');
+  return TYPE_KEYWORDS.has(textAt(tokens, index));
 }
 
-function annotationName(tokens: readonly Token[], at: number): string | undefined {
-  return tokens[nameAt(tokens, at)]?.text;
+function annotationName(tokens: readonly Token[], at: number): string {
+  return textAt(tokens, nameAt(tokens, at));
 }
 
-function hasDiscoveryAnnotation(tokens: readonly Token[], { start, end }: FoundMember['member']) {
-  for (let index = start; index < end; index += 1) {
+function hasDiscoveryAnnotation(
+  tokens: readonly Token[],
+  { start, end }: FoundMember['member'],
+): boolean {
+  for (const [offset, token] of tokens.slice(start, end).entries()) {
     if (
-      tokens[index]?.text === '@' &&
-      DISCOVERED_BY.has(annotationName(tokens, index) ?? '') &&
-      annotatesType(tokens, index)
+      token.text === '@' &&
+      DISCOVERED_BY.has(annotationName(tokens, start + offset)) &&
+      annotatesType(tokens, start + offset)
     ) {
       return true;
     }

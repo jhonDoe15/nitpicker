@@ -1,5 +1,6 @@
 import { viewOf, type Finding } from '../source-facts/finding-view.mts';
 import path from 'node:path';
+import { never } from '../../../../../shared/values/no-ops/no-ops.mts';
 import { lazyStartupFacts, type StartupFacts } from './startup-only.mts';
 
 const WRITE_RULES: Readonly<Record<string, readonly string[]>> = {
@@ -19,20 +20,20 @@ function isStateFinding(finding: Finding): boolean {
   return isListed(WRITE_RULES, finding) || isListed(FIELD_RULES, finding);
 }
 
+function columnOf(finding: Finding): number | undefined {
+  const column = finding.location?.column;
+  return typeof column === 'number' && column > 0 ? column : undefined;
+}
+
 function writtenAtStartup(finding: Finding, facts: StartupFacts): boolean {
   const line = finding.location?.line;
-  const column = finding.location?.column;
   if (typeof finding.path !== 'string' || typeof line !== 'number') {
     return false;
   }
   return isListed(WRITE_RULES, finding)
     ? facts.atStartup(finding.path, line)
     : isListed(FIELD_RULES, finding) &&
-        facts.mutatedOnlyAtStartup(
-          finding.path,
-          line,
-          typeof column === 'number' && column > 0 ? column : undefined,
-        );
+        facts.mutatedOnlyAtStartup(finding.path, line, columnOf(finding));
 }
 
 /**
@@ -51,10 +52,6 @@ export function withoutStartupOnlyState(
   }
   const facts = startup();
   return findings.filter((finding) => !writtenAtStartup(viewOf(finding), facts));
-}
-
-function never(): boolean {
-  return false;
 }
 
 const NOTHING_AT_STARTUP: StartupFacts = { atStartup: never, mutatedOnlyAtStartup: never };

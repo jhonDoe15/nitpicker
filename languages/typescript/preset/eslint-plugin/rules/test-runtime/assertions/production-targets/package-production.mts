@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { ancestorDirectories as untypedAncestorDirectories } from '../../../../../../../../shared/filesystem.mts';
 import { resolveModuleSpecifier as untypedResolveModuleSpecifier } from '../../../../../modules/module-resolution.mts';
 import { readLayout } from '../../../typed/policy-views.mts';
 
@@ -7,6 +8,8 @@ const resolveModuleSpecifier: (
   written: string,
   containingFile: string,
 ) => { readonly kind: string; readonly path?: string | undefined } = untypedResolveModuleSpecifier;
+
+const ancestorDirectories: (directory: string) => string[] = untypedAncestorDirectories;
 
 const CODE_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
@@ -16,27 +19,24 @@ const TEST_SUPPORT_PATH = new RegExp(
   'u',
 );
 const MANIFEST = 'package.json';
-const packageRoots = new Map<string, string | undefined>();
 
-function packageRootOf(directory: string): string | undefined {
-  if (packageRoots.has(directory)) {
-    return packageRoots.get(directory);
-  }
-  const parent = path.dirname(directory);
-  const root = existsSync(path.join(directory, MANIFEST))
-    ? directory
-    : parent === directory
-      ? undefined
-      : packageRootOf(parent);
-  packageRoots.set(directory, root);
-  return root;
+function packageRootOf(start: string): string | undefined {
+  return ancestorDirectories(start).find((directory) => existsSync(path.join(directory, MANIFEST)));
+}
+
+function isInside(root: string, location: string): boolean {
+  const relative = path.relative(root, location);
+  return !(relative.startsWith('..') || path.isAbsolute(relative));
 }
 
 function outsideSourceRoots(root: string, relative: string): boolean {
   const present = readLayout()
     .sourceRoots.filter((sourceRoot) => sourceRoot !== '.')
-    .filter((sourceRoot) => existsSync(path.join(root, sourceRoot)));
-  return present.length > 0 && !present.some((sourceRoot) => relative.startsWith(`${sourceRoot}/`));
+    .map((sourceRoot) => ({ sourceRoot, location: path.resolve(root, sourceRoot) }))
+    .filter(({ location }) => isInside(root, location) && existsSync(location));
+  return (
+    present.length > 0 && !present.some(({ sourceRoot }) => relative.startsWith(`${sourceRoot}/`))
+  );
 }
 
 function isTestPart(relative: string): boolean {
@@ -51,7 +51,7 @@ function isTestPart(relative: string): boolean {
   );
 }
 
-export function isPackageProductionFile(file: string): boolean {
+function isPackageProductionFile(file: string): boolean {
   const normalized = file.replaceAll('\\', '/');
   if (
     !CODE_FILE.test(normalized) ||
@@ -65,7 +65,7 @@ export function isPackageProductionFile(file: string): boolean {
     return false;
   }
   const relative = path.relative(root, file).replaceAll('\\', '/');
-  return !relative.startsWith('..') && !outsideSourceRoots(root, relative) && !isTestPart(relative);
+  return !(relative.startsWith('..') || outsideSourceRoots(root, relative) || isTestPart(relative));
 }
 
 export function resolvesToPackageProduction(testFile: string, source: string): boolean {

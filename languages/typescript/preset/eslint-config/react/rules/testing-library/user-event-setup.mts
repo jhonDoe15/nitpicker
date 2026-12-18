@@ -36,7 +36,7 @@ function namespaceUserEvent(declaration: ImportDeclaration): string | undefined 
 const namespaceMembers = new Set(['userEvent', 'default']);
 
 function propertyName(property: MemberExpression['property']): string | undefined {
-  return 'name' in property ? property.name : undefined;
+  return property.type === 'Identifier' ? property.name : undefined;
 }
 
 function isUserEventReceiver(node: Node, locals: Locals): boolean {

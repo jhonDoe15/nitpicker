@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { writeFiles } from '../diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../diff/git/test-support/git-repository.mts';
 import { createJavaAnalyzer } from '../../languages/java/adapters/java-analyzer.mts';
-import { createPythonAnalyzers } from '../../languages/python/adapters/python-analyzer.mts';
+import {
+  PYTHON_ANALYZER_NAME,
+  createPythonAnalyzers,
+} from '../../languages/python/adapters/python-analyzer.mts';
 import { resolveHeadPolicy } from '../../languages/typescript/preset/head-policy.mts';
 import { configureAnalyzers } from './configure-analyzers.mts';
 import { validateConfig } from './validate.mts';
@@ -32,35 +35,36 @@ function edit(root: string, relative: string, contents: string): void {
   writeFileSync(path.join(root, relative), contents);
 }
 
-function pythonHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'python', ...config };
+function hashOf(
+  config: NitpickerConfig,
+  {
+    preset,
+    analyzers,
+    index,
+  }: { preset: string; analyzers: Parameters<typeof configureAnalyzers>[0]; index: number },
+): (root: string) => unknown {
+  const full = { preset, ...config };
   const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, resolveHeadPolicy(full)),
-    0,
+    configureAnalyzers(analyzers, full, { headPolicy: resolveHeadPolicy(full), environment: {} }),
+    index,
   );
   return (root: string) => configurationHashOf(analyzer, root);
+}
+
+function pythonHash(config: NitpickerConfig): (root: string) => unknown {
+  return hashOf(config, { preset: PYTHON_ANALYZER_NAME, analyzers: pythonAnalyzers(), index: 0 });
 }
 
 function mutationHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'python', ...config };
-  const analyzer = analyzerAt(
-    configureAnalyzers(pythonAnalyzers(), full, resolveHeadPolicy(full)),
-    1,
-  );
-  return (root: string) => configurationHashOf(analyzer, root);
+  return hashOf(config, { preset: PYTHON_ANALYZER_NAME, analyzers: pythonAnalyzers(), index: 1 });
 }
 
 function kotlinHash(config: NitpickerConfig): (root: string) => unknown {
-  const full = { preset: 'kotlin', ...config };
-  const analyzer = analyzerAt(
-    configureAnalyzers(
-      analyzersOf([createJavaAnalyzer({ kotlin: true })]),
-      full,
-      resolveHeadPolicy(full),
-    ),
-    0,
-  );
-  return (root: string) => configurationHashOf(analyzer, root);
+  return hashOf(config, {
+    preset: 'kotlin',
+    analyzers: analyzersOf([createJavaAnalyzer({ kotlin: true })]),
+    index: 0,
+  });
 }
 
 describe('the cache key of the Python analyzer', () => {

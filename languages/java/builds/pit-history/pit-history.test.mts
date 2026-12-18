@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { writeFiles as write } from '../../../../core/diff/git/test-support/fixture-files.mts';
 import { gradleStages } from '../../adapters/gradle-wrapper/gradle-stages.mts';
 import { defined } from '../test-support/defined.mts';
 import { INIT_SCRIPT } from '../../catalog/java-build.mts';
@@ -20,13 +21,6 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
   }
 });
-
-function write(root: string, files: Readonly<Record<string, string>>): void {
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    writeFileSync(path.join(root, file), text);
-  }
-}
 
 function snapshots(
   headFiles: Readonly<Record<string, string>> = BUILD,

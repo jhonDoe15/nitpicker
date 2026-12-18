@@ -173,6 +173,41 @@ describe.skipIf(process.platform === 'win32')('the Gradle daemon pre-start', () 
     expect(existsSync(path.join(stubCwd(plans), 'gradle.properties'))).toBe(true);
   });
 
+  it('starts a second stub for another project while the first one is kept', () => {
+    const plans: StubPlan[] = [];
+    const request = { environment: environmentFor(folder()), launch: recordingLaunch(plans) };
+
+    startGradleDaemon(gradleProject(), request);
+    startGradleDaemon(
+      gradleProject({ 'gradle.properties': `${JVM_ARGS}org.gradle.parallel=true\n` }),
+      request,
+    );
+
+    expect(plans.map((plan) => path.basename(plan.options.cwd))).toEqual([
+      expect.stringMatching(STUB_FOLDER),
+      expect.stringMatching(STUB_FOLDER),
+    ]);
+    expect(plans[0]?.options.cwd).not.toBe(plans[1]?.options.cwd);
+  });
+
+  it('leaves a stub that already exited alone and removes its build', async () => {
+    const finished = finishedChild();
+    const plans: StubPlan[] = [];
+    startGradleDaemon(gradleProject(), {
+      environment: environmentFor(folder()),
+      launch: (plan) => {
+        plans.push(plan);
+        return finished;
+      },
+    });
+    await once(finished, 'exit');
+
+    endStubs();
+
+    expect(finished.exitCode).toBe(0);
+    expect(existsSync(stubCwd(plans))).toBe(false);
+  });
+
   it.each([
     ['a configured Gradle', () => gradleProject(), { NITPICKER_GRADLE: '/opt/gradle/bin/gradle' }],
     ['a build without the wrapper', () => folder({ 'build.gradle': '' }), {}],

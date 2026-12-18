@@ -12,7 +12,7 @@ import type { Finding } from '../../../../../shared/values/findings.mts';
 import type { CrapEntry } from '../../../../../languages/typescript/adapters/quality-areas/typed/reporting.mts';
 import { normalizeCrap } from '../../../../../languages/typescript/adapters/quality-areas/reporting/tests.mts';
 
-const packageAnalyzers = configuredAnalyzers();
+const packageAnalyzers = configuredAnalyzers({});
 
 function isCrapEntry(value: unknown): value is CrapEntry {
   return typeof fieldOf(value, 'source') === 'string';
@@ -166,7 +166,8 @@ describe('CRAP reporting in the quality-area analyzers', () => {
     expect(DEFAULT_CRAP_SCORE_LIMIT).toBe(9);
     const [configured] = applyThresholds(
       packageAnalyzers.filter(({ name }) => name === 'crap'),
-      { crapLimit: 12 },
+      { thresholds: { crapLimit: 12 } },
+      {},
     );
     const invocation = configured?.createInvocation({
       projectRoot: '/project',

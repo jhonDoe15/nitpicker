@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Rule } from 'eslint';
 import { fieldOf, listOf } from '../../../../../../../shared/values/readers.mts';
 import { replayedByEngine } from '../../../../eslint-plugin/replay/engine-replay.mts';
-import { isReactXRuleOnEngine } from '../../../../eslint-plugin/engine/engine-requests.mts';
+import { isReactXRuleOnEngine } from '../react-x/react-x-engine.mts';
 import {
   PLAIN_REPLAY,
   withReplayDecoration,
@@ -33,16 +33,18 @@ function detectedReactVersion(): string {
   }
 }
 
+function isVersionOnly(own: unknown): boolean {
+  return (
+    typeof own === 'object' && own !== null && Object.keys(own).every((key) => key === 'version')
+  );
+}
+
 function settingsVersion(settings: Rule.RuleContext['settings']): string | undefined {
   const own: unknown = settings['react-x'];
   if (own === undefined) {
     return detectedReactVersion();
   }
-  if (
-    typeof own !== 'object' ||
-    own === null ||
-    Object.keys(own).some((key) => key !== 'version')
-  ) {
+  if (!isVersionOnly(own)) {
     return undefined;
   }
   const version = fieldOf(own, 'version');

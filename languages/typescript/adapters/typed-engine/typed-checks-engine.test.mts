@@ -142,6 +142,17 @@ describe('typed checks through the engine', () => {
     expect(argumentsOfLastCall()).toContain(tsrs);
   });
 
+  it('answers nothing, naming the missing TypeScript 7 compiler, when no tsrs is asked for', () => {
+    const outcome = runTypedChecks({
+      project: 'p.json',
+      checks: ['one'],
+      environment: { NITPICKER_ENGINE: stub, TSRS_BINARY: path.join(folder, 'no-tsrs') },
+      compilerRoots: { apiRoot: path.join(folder, 'no-api') },
+    });
+
+    expect(outcome).toEqual({ unavailable: 'no TypeScript 7 compiler' });
+  });
+
   it('names the missing tsrs compiler when the policy asks for tsrs', () => {
     const policy = path.join(folder, 'tsrs-policy.json');
     writeFileSync(policy, JSON.stringify({ tools: { typescript: { compiler: 'tsrs' } } }));

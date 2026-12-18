@@ -1,51 +1,20 @@
-import { backward, between, forward, frameAt, startsNewLine } from './source/source-file.mts';
+import { between, frameAt, startsNewLine } from './source/source-file.mts';
+import { spanBack, spanForward } from './spans.mts';
 import { accessorName, lookup, refAt, valueKind } from './values/values.mts';
 import { isComparison, joinsText, usedAsBound, usedLater } from './sinks.mts';
 import type {
   CarrierState,
   Context,
   FoundSum,
+  Frame,
   Operand,
   SourceFile,
   Span,
   Sum,
 } from './sum-types.mts';
+import { textAt } from '../../reuse/source/jvm-members.mts';
 import type { Token } from '../../reuse/jvm-reuse-types.mts';
 
-const DELIMITERS = new Set([
-  ',',
-  ';',
-  '{',
-  '}',
-  '(',
-  ')',
-  '[',
-  ']',
-  '=',
-  '&&',
-  '||',
-  '?',
-  ':',
-  '->',
-  '+=',
-  '-=',
-  '*=',
-  '/=',
-  '?:',
-  '!',
-  'return',
-  'val',
-  'var',
-  'in',
-  'until',
-  'downTo',
-  '..',
-  '..<',
-  'else',
-  'case',
-  'throw',
-  'is',
-]);
 const ADDITIVE = ['+', '-'];
 const FACTORS = ['+', '-', '*', '/', '%'];
 const CLAMPS = new Set([
@@ -58,35 +27,6 @@ const CLAMPS = new Set([
   'addExact',
   'multiplyExact',
 ]);
-
-function stopsAt(token: Token | undefined, extra: readonly string[]): boolean {
-  const text = token?.text ?? '';
-  return DELIMITERS.has(text) || isComparison(text) || extra.includes(text);
-}
-
-function spanBack(source: SourceFile, last: number, extra: readonly string[]): Span {
-  let from = last + 1;
-  for (const { index, start, group } of backward(source, last)) {
-    if (!group && stopsAt(source.tokens[index], extra)) {
-      break;
-    }
-    from = start;
-  }
-  return { from, to: last + 1 };
-}
-
-function spanForward(source: SourceFile, first: number, extra: readonly string[]): Span {
-  const { tokens } = source;
-  let to = first;
-  for (const { index, end, group } of forward(source, first)) {
-    const stops = stopsAt(tokens[index], extra) || (index > first && startsNewLine(tokens, index));
-    if (!group && stops) {
-      break;
-    }
-    to = end;
-  }
-  return { from: first, to };
-}
 
 function widened(source: SourceFile, { from, to }: Span): boolean {
   const texts = source.tokens.slice(from, to);
@@ -206,9 +146,36 @@ function reported(
   );
 }
 
-function simpleSum(state: CarrierState, source: SourceFile, index: number): Sum | undefined {
-  const frame = frameAt(source, index);
-  const operator = source.tokens[index]?.text ?? '';
+type Found = { readonly operand: Operand; readonly other: Span };
+
+function firstOperand(
+  state: CarrierState,
+  context: Context,
+  { left, right }: { left: Span; right: Span },
+): Found | undefined {
+  const onLeft = operandOf(state, context, left);
+  if (onLeft !== undefined) {
+    return { operand: onLeft, other: right };
+  }
+  const onRight = operandOf(state, context, right);
+  return onRight === undefined ? undefined : { operand: onRight, other: left };
+}
+
+function isSafeOperand(
+  state: CarrierState,
+  context: Context,
+  { operand, other, before }: Found & { before: number },
+): boolean {
+  return (
+    (operand.kind === 'int' && widened(context.source, other)) ||
+    guarded(state, context, { name: operand.name, before })
+  );
+}
+
+type Scope = { readonly source: SourceFile; readonly frame: Frame };
+
+function simpleSum(state: CarrierState, { source, frame }: Scope, index: number): Sum | undefined {
+  const operator = textAt(source.tokens, index);
   const additive = operator === '+';
   const context = { source, frame };
   const left = spanBack(source, index - 1, additive ? [] : ADDITIVE);
@@ -220,37 +187,39 @@ function simpleSum(state: CarrierState, source: SourceFile, index: number): Sum 
   if (additive && joinsText(source, whole)) {
     return undefined;
   }
-  const onLeft = operandOf(state, context, left);
-  const operand = onLeft ?? operandOf(state, context, right);
-  const safe =
-    operand === undefined ||
-    (operand.kind === 'int' && widened(source, onLeft === undefined ? left : right)) ||
-    guarded(state, context, { name: operand.name, before: whole.from });
-  return safe || !reported(source, { frame, expression: whole })
-    ? undefined
-    : { operand, text: `${text(source, left)} ${operator} ${text(source, right)}` };
+  const found = firstOperand(state, context, { left, right });
+  if (found === undefined || isSafeOperand(state, context, { ...found, before: whole.from })) {
+    return undefined;
+  }
+  return reported(source, { frame, expression: whole })
+    ? { operand: found.operand, text: `${text(source, left)} ${operator} ${text(source, right)}` }
+    : undefined;
 }
 
-function assignedSum(state: CarrierState, source: SourceFile, index: number): Sum | undefined {
-  const frame = frameAt(source, index);
+function assignedSum(
+  state: CarrierState,
+  { source, frame }: Scope,
+  index: number,
+): Sum | undefined {
   const context = { source, frame };
   const left = spanBack(source, index - 1, []);
   const right = spanForward(source, index + 1, []);
-  const operand = operandOf(state, context, left) ?? operandOf(state, context, right);
+  const found = firstOperand(state, context, { left, right });
   const target = source.tokens[index - 1];
-  const safe =
-    operand === undefined ||
+  if (
+    found === undefined ||
     joinsText(source, right) ||
     target === undefined ||
     target.kind !== 'identifier' ||
-    (operand.kind === 'int' && widened(source, right)) ||
-    guarded(state, context, { name: operand.name, before: left.from });
-  const used =
-    !safe && usedLater(source, { name: target.text, from: right.to, to: frame?.body.to ?? 0 });
+    isSafeOperand(state, context, { ...found, other: right, before: left.from })
+  ) {
+    return undefined;
+  }
+  const used = usedLater(source, { name: target.text, from: right.to, to: frame.body.to });
   return used
     ? {
-        operand,
-        text: `${text(source, left)} ${source.tokens[index]?.text ?? ''} ${text(source, right)}`,
+        operand: found.operand,
+        text: `${text(source, left)} ${textAt(source.tokens, index)} ${text(source, right)}`,
       }
     : undefined;
 }
@@ -276,12 +245,12 @@ function isBinary(source: SourceFile, index: number): boolean {
 export function findSums(state: CarrierState, source: SourceFile): FoundSum[] {
   const found: FoundSum[] = [];
   for (const [index, token] of source.tokens.entries()) {
-    const inFunction = frameAt(source, index) !== undefined;
+    const frame = frameAt(source, index);
     const binary = (token.text === '+' || token.text === '*') && isBinary(source, index);
     const compound = token.text === '+=' || token.text === '*=';
     const sum =
-      inFunction && (binary || compound)
-        ? (compound ? assignedSum : simpleSum)(state, source, index)
+      frame !== undefined && (binary || compound)
+        ? (compound ? assignedSum : simpleSum)(state, { source, frame }, index)
         : undefined;
     if (sum !== undefined) {
       found.push({ line: token.line, ...sum });

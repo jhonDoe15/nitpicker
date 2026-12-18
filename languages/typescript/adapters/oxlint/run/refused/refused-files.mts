@@ -12,11 +12,13 @@ function readSource(filename: string): string {
   return readFileSync(filename, 'utf8');
 }
 
-function sourceOf(filename: string, read: ReadSource): string | undefined {
+type Source = { readonly text: string } | { readonly unreadable: unknown };
+
+function sourceOf(filename: string, read: ReadSource): Source {
   try {
-    return read(filename);
-  } catch {
-    return undefined;
+    return { text: read(filename) };
+  } catch (error) {
+    return { unreadable: error };
   }
 }
 
@@ -24,11 +26,11 @@ type Parse = typeof parseForESLint;
 
 function parserRefuses(parse: Parse, filename: string, read: ReadSource): boolean {
   const source = sourceOf(filename, read);
-  if (source === undefined) {
+  if ('unreadable' in source) {
     return false;
   }
   try {
-    parse(source, { filePath: filename });
+    parse(source.text, { filePath: filename });
     return false;
   } catch {
     return true;

@@ -4,115 +4,401 @@
     <properties>
       <property name="xpath">
         <value><![CDATA[
-let $names := function($n) {
-      $n/descendant-or-self::VariableAccess/@Name
-      | $n/descendant-or-self::FieldAccess[*[1][self::ThisExpression]]/@Name },
-    $message := function($a) {
-      exists($a/self::StringLiteral | $a/self::LambdaExpression
-             | $a/self::InfixExpression[@Operator = '+'][descendant::StringLiteral]) },
-    $args := function($call) {
-      let $all := $call/ArgumentList/*,
-          $base := if ($call/@MethodName = ('assertTrue', 'assertFalse', 'assertNull', 'assertNotNull'))
-                   then 1 else 2
-      return if (count($all) <= $base) then $all else $all[not($message(.))] },
-    $subjects := function($weak) {
-      $names($args($weak[@MethodName = ('assertNotNull', 'assertTrue', 'assertFalse', 'assertNotEquals')])
-             | $weak[@MethodName = 'assertThat']/ArgumentList/*[position() < last()][not($message(.))]
-             | $weak[not(@MethodName = ('assertNotNull', 'assertTrue', 'assertFalse', 'assertNotEquals', 'assertThat'))]
-                 /*[1]/descendant-or-self::MethodCall[@MethodName = 'assertThat'][1]/ArgumentList/*[1]) },
-    $equality := function($n) {
-      exists($n/self::InfixExpression[@Operator = '==']
-             | $n/self::MethodCall[@MethodName = ('equals', 'equalsIgnoreCase', 'contentEquals')]) },
-    $exact := function($call) {
-      $call[@MethodName = ('assertEquals', 'assertArrayEquals', 'assertIterableEquals', 'assertLinesMatch',
-                           'assertSame')]
-      or $call[@MethodName = 'assertTrue'][some $a in ArgumentList/* satisfies $equality($a)]
-      or $call[@MethodName = ('isEqualTo', 'isEqualByComparingTo', 'isEqualToIgnoringCase', 'isSameAs',
-                              'containsExactly', 'containsExactlyInAnyOrder', 'containsExactlyElementsOf',
-                              'containsExactlyInAnyOrderElementsOf', 'containsExactlyEntriesOf', 'containsOnly',
-                              'hasSize', 'isEmpty', 'hasValue', 'hasToString')]
-                [*[1][self::MethodCall]]
-      or $call[@MethodName = 'isTrue'][*[1]/descendant-or-self::MethodCall[@MethodName = 'assertThat'][1]
-                                       [some $a in ArgumentList/* satisfies $equality($a)]]
-      or $call[@MethodName = 'assertThat']
-          [ArgumentList[@Size >= 2]/*[last()][self::MethodCall]
-            [@MethodName = ('equalTo', 'sameInstance', 'equalToIgnoringCase')
-             or (@MethodName = ('contains', 'containsInAnyOrder', 'hasSize', 'arrayContaining',
-                                'arrayContainingInAnyOrder') and not(ArgumentList/MethodCall))
-             or (@MethodName = 'is' and ArgumentList/*[1][not(self::MethodCall)
-                   or self::MethodCall[@MethodName = ('equalTo', 'sameInstance')]])]] },
-    $confirmed := function($weak) {
-      let $subject := $subjects($weak),
-          $block := $weak/ancestor::Block[1]
-      return exists($subject)
-        and (some $later in $block//MethodCall[. >> $weak][not(ancestor::MethodCall[. is $weak])]
-               [not(ancestor::LambdaExpression[ancestor::Block[. is $block]]
-                      [LambdaParameterList//VariableId/@Name = $subject])]
-             satisfies ($exact($later)
-                        and $names($args($later) | $later/*[1][not(self::ArgumentList)]) = $subject)) }
+let $scope := function($n) {
+      $n/ancestor::*[self::MethodDeclaration or self::ConstructorDeclaration or self::Initializer][1]
+    },
+    $assertChain := function($e, $self) {
+      if ($e[self::MethodCall][*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]])
+      then ($e, $self($e/*[1], $self))
+      else ()
+    },
+    $assertRoot := function($e, $self) {
+      if ($e[self::MethodCall][*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]])
+      then $self($e/*[1], $self)
+      else $e
+    },
+    $valueFactories := ('of', 'ofNullable', 'empty', 'valueOf', 'fromString', 'parse', 'asList',
+                        'singleton', 'singletonList', 'singletonMap', 'emptyList', 'emptySet', 'emptyMap',
+                        'entry', 'copyOf', 'unmodifiableList', 'unmodifiableSet', 'unmodifiableMap',
+                        'ofMillis', 'ofSeconds', 'ofMinutes', 'ofHours', 'ofDays', 'ofNanos',
+                        'ofEpochMilli', 'ofEpochSecond', 'from'),
+    $pinned := function($arg, $enclosing, $self) {
+      if (empty($arg)) then false()
+      else if ($arg[self::StringLiteral or self::NumericLiteral or self::BooleanLiteral
+                    or self::CharLiteral or self::NullLiteral or self::ClassLiteral]) then true()
+      else if ($arg[self::UnaryExpression]) then $self($arg/*[1], $enclosing, $self)
+      else if ($arg[self::CastExpression]) then $self($arg/*[last()], $enclosing, $self)
+      else if ($arg[self::InfixExpression]) then
+        every $part in $arg/* satisfies $self($part, $enclosing, $self)
+      else if ($arg[self::ArrayInitializer]) then
+        every $item in $arg/* satisfies $self($item, $enclosing, $self)
+      else if ($arg[self::ArrayAllocation]) then
+        (exists($arg/ArrayInitializer)
+         and (every $item in $arg/ArrayInitializer/* satisfies $self($item, $enclosing, $self)))
+        or (empty($arg/ArrayInitializer)
+            and (every $dim in $arg//ArrayDimExpr/* satisfies $self($dim, $enclosing, $self)))
+      else if ($arg[self::FieldAccess][*[1][self::TypeExpression]]) then true()
+      else if ($arg[self::FieldAccess][*[1][self::ThisExpression]]) then
+        let $name := $arg/@Name,
+            $field := ($arg/ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $name])[1]
+        return exists($field) and ((exists($field/*[2]) and $self($field/*[2], $enclosing, $self))
+                                   or ($field/parent::FieldDeclaration[@Static = true()] and $field/VariableId[@Final = true()]))
+      else if ($arg[self::ConstructorCall]) then
+        every $a in $arg/ArgumentList/* satisfies $self($a, $enclosing, $self)
+      else if ($arg[self::MethodCall][*[1][self::TypeExpression]][@MethodName = $valueFactories]) then
+        every $a in $arg/ArgumentList/* satisfies $self($a, $enclosing, $self)
+      else if ($arg[self::VariableAccess]) then
+        let $name := $arg/@Name,
+            $local := ($enclosing//LocalVariableDeclaration/VariableDeclarator[VariableId/@Name = $name][. << $arg])[last()],
+            $param := $enclosing/FormalParameters/FormalParameter[VariableId/@Name = $name],
+            $field := ($arg/ancestor::ClassBody[1]/FieldDeclaration/VariableDeclarator[VariableId/@Name = $name])[1]
+        return if (exists($local)) then
+          empty($enclosing//AssignmentExpression/*[1][self::VariableAccess[@Name = $name]][. >> $local][. << $arg])
+          and exists($local/*[2]) and $self($local/*[2], $enclosing, $self)
+        else if (exists($param)) then true()
+        else if (exists($field)) then
+          (exists($field/*[2]) and $self($field/*[2], $enclosing, $self))
+          or ($field/parent::FieldDeclaration[@Static = true()] and $field/VariableId[@Final = true()])
+        else
+          matches($name, '^[A-Z][A-Z0-9_]*$') or $arg[@CompileTimeConstant = true()]
+          or exists($arg[pmd-java:typeIs('java.lang.Enum')])
+      else false()
+    },
+    $weakBoolNames := ('isPresent', 'isEmpty', 'isBlank', 'isNotEmpty', 'isNotBlank',
+                       'isNonEmpty', 'hasNext', 'exists'),
+    $exactTrueExpr := function($expr, $self) {
+      if (empty($expr)) then false()
+      else if ($expr[self::InfixExpression[@Operator = '&&']]) then
+        some $part in $expr/* satisfies $self($part, $self)
+      else if ($expr[self::InfixExpression[@Operator = '||']]) then false()
+      else not($expr[self::InfixExpression[@Operator = ('>', '>=', '<', '<=', '!=')]])
+        and not($expr[self::MethodCall[@MethodName = $weakBoolNames]])
+        and not($expr[self::UnaryExpression[@Operator = '!']
+                  [MethodCall[@MethodName = ('isEmpty', 'isBlank')]]])
+        and not($expr[self::InfixExpression[@Operator = '=='][NullLiteral]])
+    },
+    $exactFalseExpr := function($expr) {
+      exists($expr)
+      and not($expr[self::InfixExpression])
+      and not($expr[self::MethodCall[@MethodName = ('isEmpty', 'isBlank', 'isPresent')]])
+    },
+    $exactAssertZeroArg := ('isNull', 'isEmpty', 'isBlank', 'isZero',
+                            'isNaN', 'isInfinite', 'hasNoCause'),
+    $exactAssertValueArg := ('isEqualTo', 'isEqualByComparingTo', 'isSameAs',
+                             'isEqualToIgnoringCase', 'isEqualToNormalizingWhitespace',
+                             'isEqualToIgnoringNewLines', 'isEqualToIgnoringGivenFields',
+                             'isEqualToComparingFieldByField',
+                             'isEqualToComparingFieldByFieldRecursively',
+                             'isEqualToComparingOnlyGivenFields', 'isCloseTo',
+                             'isEqualToWithPrecision', 'hasSize', 'hasLineCount'),
+    $exactAssertOther := ('containsExactly', 'containsExactlyInAnyOrder',
+                          'containsExactlyElementsOf', 'containsExactlyInAnyOrderElementsOf',
+                          'containsExactlyEntriesOf', 'containsOnly', 'containsOnlyOnce',
+                          'containsOnlyKeys', 'containsSequence', 'containsSubsequence',
+                          'contains', 'containsAll', 'containsEntry', 'containsKey',
+                          'containsValue', 'containsKeys', 'containsValues',
+                          'containsIgnoringCase', 'containsPattern', 'containsIgnoringWhitespaces',
+                          'containsOnlyDigits', 'startsWith', 'endsWith', 'matches',
+                          'isIn', 'isSubsetOf', 'hasValue', 'hasValueSatisfying',
+                          'hasFieldOrPropertyWithValue', 'returns',
+                          'hasMessage', 'hasMessageContaining', 'hasMessageStartingWith',
+                          'hasMessageEndingWith', 'hasMessageMatching',
+                          'hasRootCauseMessage', 'hasCauseInstanceOf', 'hasCauseExactlyInstanceOf',
+                          'isInstanceOf', 'isExactlyInstanceOf', 'isInstanceOfAny',
+                          'satisfies', 'satisfiesExactly', 'satisfiesExactlyInAnyOrder',
+                          'allSatisfy', 'anySatisfy', 'noneSatisfy',
+                          'allMatch', 'anyMatch', 'noneMatch',
+                          'hasOnlyElementsOfType', 'hasOnlyElementsOfTypes',
+                          'hasSizeBetween', 'hasSizeLessThan', 'hasSizeLessThanOrEqualTo',
+                          'isLessThan', 'isLessThanOrEqualTo', 'isBetween', 'isStrictlyBetween'),
+    $exactHamcrestMatchers := ('equalTo', 'equalToIgnoringCase', 'equalToCompressingWhiteSpace',
+                               'sameInstance', 'theInstance', 'hasSize', 'contains',
+                               'containsInAnyOrder', 'hasItem', 'hasItems', 'hasEntry',
+                               'hasKey', 'hasValue', 'hasProperty', 'startsWith', 'endsWith',
+                               'containsString', 'matchesPattern', 'matchesRegex', 'closeTo',
+                               'comparesEqualTo', 'empty', 'emptyString', 'emptyIterable',
+                               'emptyCollectionOf', 'emptyArray', 'nullValue', 'instanceOf',
+                               'allOf', 'both', 'hasToString', 'arrayContaining',
+                               'arrayContainingInAnyOrder'),
+    $isSizeExpr := function($e) {
+      exists($e[self::MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]]
+                or self::FieldAccess[@Name = 'length']])
+    },
+    $checkedVar := function($name, $enclosing) {
+      exists($enclosing//MethodCall
+        [(@MethodName = ('assertEquals', 'assertArrayEquals', 'assertIterableEquals', 'assertSame')
+          and (pmd-java:matchesSig('org.junit.Assert#assertEquals(_*)')
+               or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertEquals(_*)')
+               or pmd-java:matchesSig('org.testng.Assert#assertEquals(_*)')
+               or pmd-java:matchesSig('org.junit.Assert#assertSame(_*)')
+               or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertSame(_*)')
+               or pmd-java:matchesSig('org.testng.Assert#assertSame(_*)')
+               or pmd-java:matchesSig('org.junit.Assert#assertArrayEquals(_*)')
+               or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertArrayEquals(_*)')
+               or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertIterableEquals(_*)'))
+          and ArgumentList/VariableAccess[@Name = $name]
+          and (some $arg in ArgumentList/*[not(self::VariableAccess[@Name = $name])]
+               satisfies $pinned($arg, $enclosing, $pinned)))
+         or (not(parent::MethodCall) and *[1][pmd-java:typeIs('org.assertj.core.api.Assert')]
+             and $assertRoot(., $assertRoot)[self::MethodCall[starts-with(@MethodName, 'assertThat')]
+                   /ArgumentList/*[1][self::VariableAccess[@Name = $name]]]
+             and (some $link in $assertChain(., $assertChain)
+                  satisfies ($link[@MethodName = $exactAssertZeroArg]
+                             or $link[@MethodName = $exactAssertOther]
+                             or ($link[@MethodName = $exactAssertValueArg]
+                                 and $pinned($link/ArgumentList/*[1], $enclosing, $pinned)))))])
+    },
+    $weakAssertLink := function($link, $root) {
+      let $sizeSubject := $isSizeExpr($root[self::MethodCall[@MethodName = 'assertThat']]/ArgumentList/*[1])
+                          or exists($link/*[1][self::MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]]])
+      return exists($link[@MethodName = ('isNotNull', 'isNotEmpty', 'isNotBlank')])
+        or exists($link[@MethodName = 'hasSizeGreaterThan'][ArgumentList/NumericLiteral[@ValueAsInt = 0]])
+        or exists($link[@MethodName = 'hasSizeGreaterThanOrEqualTo'][ArgumentList/NumericLiteral[@ValueAsInt = 1]])
+        or ($sizeSubject
+            and exists($link[@MethodName = ('isPositive', 'isNotZero')
+                             or (@MethodName = ('isGreaterThan', 'isNotEqualTo') and ArgumentList/NumericLiteral[@ValueAsInt = 0])
+                             or (@MethodName = 'isGreaterThanOrEqualTo' and ArgumentList/NumericLiteral[@ValueAsInt = 1])]))
+    },
+    $exactAssertLink := function($link, $root, $enclosing) {
+      let $rootArg := $root[self::MethodCall[starts-with(@MethodName, 'assertThat')]]/ArgumentList/*[1],
+          $arg := $link/ArgumentList/*[1],
+          $pinnedOrChecked := $pinned($arg, $enclosing, $pinned)
+                              or (exists($arg[self::VariableAccess]) and $checkedVar($arg/@Name, $enclosing))
+      return exists($link[@MethodName = $exactAssertZeroArg])
+        or exists($link[@MethodName = $exactAssertOther])
+        or (exists($link[@MethodName = 'isTrue']) and $exactTrueExpr($rootArg, $exactTrueExpr))
+        or (exists($link[@MethodName = 'isFalse']) and $exactFalseExpr($rootArg))
+        or (exists($link[@MethodName = $exactAssertValueArg]) and $pinnedOrChecked)
+        or (exists($link[@MethodName = ('hasSizeGreaterThan', 'isGreaterThan')])
+            and not($link/ArgumentList/NumericLiteral[@ValueAsInt = 0]) and $pinnedOrChecked)
+        or (exists($link[@MethodName = ('hasSizeGreaterThanOrEqualTo', 'isGreaterThanOrEqualTo')])
+            and not($link/ArgumentList/NumericLiteral[@ValueAsInt = 1]) and $pinnedOrChecked)
+    },
+    $exprKey := function($n, $self) {
+      if (empty($n)) then ''
+      else if ($n[self::VariableAccess]) then concat('v:', $n/@Name)
+      else if ($n[self::ThisExpression]) then 'this'
+      else if ($n[self::TypeExpression]) then concat('t:', $n/ClassType/@SimpleName)
+      else if ($n[self::CastExpression]) then $self($n/*[last()], $self)
+      else if ($n[self::FieldAccess]) then
+        let $recv := $self($n/*[1], $self)
+        return if ($recv != '') then concat('f:', $recv, '.', $n/@Name) else ''
+      else if ($n[self::ArrayAccess]) then
+        let $arr := $self($n/*[1], $self),
+            $idx := $self($n/*[2], $self)
+        return if ($arr != '' and $idx != '') then concat('a:', $arr, '[', $idx, ']') else ''
+      else if ($n[self::StringLiteral]) then concat('s:', $n/@Image)
+      else if ($n[self::NumericLiteral]) then concat('n:', $n/@Image)
+      else if ($n[self::BooleanLiteral]) then concat('b:', $n/@Image)
+      else if ($n[self::MethodCall]) then
+        let $hasRecv := exists($n/*[1][not(self::ArgumentList)]),
+            $recv := if ($hasRecv) then $self($n/*[1], $self) else '',
+            $args := $n/ArgumentList/*,
+            $argKeys := for $a in $args return $self($a, $self)
+        return if (($hasRecv and $recv = '') or (some $k in $argKeys satisfies $k = '')) then ''
+               else concat('m:', $recv, '.', $n/@MethodName, concat('(', string-join($argKeys, ','), ')'))
+      else ''
+    },
+    $baseVar := function($n, $self) {
+      if (empty($n)) then ''
+      else if ($n[self::VariableAccess]) then string($n/@Name)
+      else if ($n[self::CastExpression]) then $self($n/*[last()], $self)
+      else if ($n[self::FieldAccess or self::ArrayAccess]) then $self($n/*[1], $self)
+      else if ($n[self::MethodCall][*[1][not(self::ArgumentList)]]) then $self($n/*[1], $self)
+      else ''
+    },
+    $usesKey := function($expr, $keys) {
+      some $d in $expr/descendant-or-self::*[self::VariableAccess or self::FieldAccess
+                                             or self::MethodCall or self::ArrayAccess]
+      satisfies ($exprKey($d, $exprKey) = $keys)
+    },
+    $subjectKeys := function($subject) {
+      for $d in $subject/descendant-or-self::*[self::VariableAccess or self::FieldAccess or self::ArrayAccess]
+      return ($exprKey($d, $exprKey),
+              if ($d[self::FieldAccess][*[1][self::ThisExpression]]) then concat('v:', $d/@Name) else ())
+    },
+    $notReassigned := function($base, $subKeys, $weak, $later, $enclosing) {
+      empty($enclosing//AssignmentExpression
+              [*[1][($base != '' and self::VariableAccess[@Name = $base])
+                    or (some $k in $subKeys satisfies $k != '' and $exprKey(., $exprKey) = $k)]]
+              [. >> $weak][. << $later])
+    },
+    $blockers := function($n) {
+      $n/ancestor::*[self::IfStatement or self::CatchClause or self::ForStatement or self::WhileStatement
+                     or self::DoStatement or self::SwitchStatement or self::SwitchExpression
+                     or self::SwitchArrowBranch or self::SwitchFallthroughBranch
+                     or self::AnonymousClassDeclaration or self::LocalClassStatement
+                     or self::LambdaExpression[not(parent::ArgumentList/parent::MethodCall[@MethodName = 'assertAll'])]
+                     or self::Block[parent::TryStatement[CatchClause]]]
+    },
+    $derivedFrom := function($keys, $base, $subKeys, $weak, $enclosing) {
+      (for $decl in $enclosing//LocalVariableDeclaration/VariableDeclarator
+                      [. >> $weak][*[2]]
+                      [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
+                      [$usesKey(*[2], $keys)]
+                      [let $d := ., $v := $d/VariableId/@Name
+                       return empty($enclosing//AssignmentExpression
+                                      [*[1][self::VariableAccess[@Name = $v]]][. >> $d])]
+       return concat('v:', $decl/VariableId/@Name),
+       for $fe in $enclosing//ForeachStatement
+                    [. >> $weak]
+                    [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
+                    [$usesKey(*[2], $keys)]
+       return concat('v:', $fe/LocalVariableDeclaration/VariableDeclarator/VariableId/@Name))
+    },
+    $guardSubject := function($weak) {
+      if ($weak[@MethodName = 'assertNotNull']) then
+        if ($weak[pmd-java:matchesSig('org.junit.Assert#assertNotNull(_*)')])
+        then $weak/ArgumentList/*[last()]
+        else $weak/ArgumentList/*[1]
+      else if ($weak[*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]) then
+        let $rootArg := $assertRoot($weak, $assertRoot)[self::MethodCall[starts-with(@MethodName, 'assertThat')]]/ArgumentList/*[1]
+        return if ($isSizeExpr($rootArg)) then $rootArg/*[1] else $rootArg
+      else if ($weak[@MethodName = 'assertThat']) then
+        $weak/ArgumentList/*[last() - 1]
+      else if ($weak[@MethodName = 'assertTrue']) then
+        ($weak/ArgumentList/InfixExpression/*[$isSizeExpr(.)])[1]/*[1]
+      else if ($weak[@MethodName = 'assertFalse']) then
+        ($weak/ArgumentList/MethodCall[@MethodName = ('isEmpty', 'isBlank')][ArgumentList[@Size = 0]])[1]/*[1]
+      else if ($weak[@MethodName = 'assertNotEquals']) then
+        ($weak/ArgumentList/*[$isSizeExpr(.)])[1]/*[1]
+      else ()
+    },
+    $exactAssertionOn := function($call, $keys, $enclosing) {
+      if ($call[@MethodName = ('assertEquals', 'assertArrayEquals', 'assertIterableEquals', 'assertLinesMatch', 'assertSame')]
+               [pmd-java:matchesSig('org.junit.Assert#assertEquals(_*)')
+                or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertEquals(_*)')
+                or pmd-java:matchesSig('org.testng.Assert#assertEquals(_*)')
+                or pmd-java:matchesSig('org.junit.Assert#assertArrayEquals(_*)')
+                or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertArrayEquals(_*)')
+                or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertIterableEquals(_*)')
+                or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertLinesMatch(_*)')
+                or pmd-java:matchesSig('org.junit.Assert#assertSame(_*)')
+                or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertSame(_*)')
+                or pmd-java:matchesSig('org.testng.Assert#assertSame(_*)')]) then
+        let $args := $call/ArgumentList/*,
+            $junit4Msg := $call[pmd-java:matchesSig('org.junit.Assert#_(_*)')]
+                          and count($args) >= 3
+                          and exists($args[1][self::StringLiteral or pmd-java:typeIs('java.lang.String')]),
+            $first := if ($junit4Msg) then $args[2] else $args[1],
+            $second := if ($junit4Msg) then $args[3] else $args[2],
+            $k1 := $exprKey($first, $exprKey),
+            $k2 := $exprKey($second, $exprKey)
+        return ($usesKey($first, $keys) or $usesKey($second, $keys))
+               and not($k1 != '' and $k1 = $k2)
+      else if ($call[@MethodName = 'assertNull']
+                    [pmd-java:matchesSig('org.junit.Assert#assertNull(_*)')
+                     or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertNull(_*)')
+                     or pmd-java:matchesSig('org.testng.Assert#assertNull(_*)')]) then
+        let $target := if ($call[pmd-java:matchesSig('org.junit.Assert#assertNull(_*)')])
+                       then $call/ArgumentList/*[last()]
+                       else $call/ArgumentList/*[1]
+        return $usesKey($target, $keys)
+      else if ($call[@MethodName = 'assertInstanceOf']
+                    [pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertInstanceOf(_*)')]) then
+        $usesKey($call/ArgumentList/*[2], $keys)
+      else if ($call[@MethodName = 'assertTrue']
+                    [pmd-java:matchesSig('org.junit.Assert#assertTrue(_*)')
+                     or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertTrue(_*)')
+                     or pmd-java:matchesSig('org.testng.Assert#assertTrue(_*)')]) then
+        let $cond := if ($call[pmd-java:matchesSig('org.junit.Assert#assertTrue(_*)')])
+                     then $call/ArgumentList/*[last()]
+                     else $call/ArgumentList/*[1]
+        return $usesKey($cond, $keys) and $exactTrueExpr($cond, $exactTrueExpr)
+      else if ($call[@MethodName = 'assertFalse']
+                    [pmd-java:matchesSig('org.junit.Assert#assertFalse(_*)')
+                     or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertFalse(_*)')
+                     or pmd-java:matchesSig('org.testng.Assert#assertFalse(_*)')]) then
+        let $cond := if ($call[pmd-java:matchesSig('org.junit.Assert#assertFalse(_*)')])
+                     then $call/ArgumentList/*[last()]
+                     else $call/ArgumentList/*[1]
+        return $usesKey($cond, $keys) and $exactFalseExpr($cond)
+      else if ($call[not(parent::MethodCall)][*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]) then
+        let $root := $assertRoot($call, $assertRoot),
+            $rootArg := $root[self::MethodCall[starts-with(@MethodName, 'assertThat')]]/ArgumentList/*[1],
+            $chain := $assertChain($call, $assertChain)
+        return $usesKey($rootArg, $keys)
+               and (some $link in $chain satisfies $exactAssertLink($link, $root, $enclosing))
+      else if ($call[@MethodName = 'assertThat']
+                    [pmd-java:matchesSig('org.hamcrest.MatcherAssert#assertThat(_*)')
+                     or pmd-java:matchesSig('org.junit.Assert#assertThat(_*)')]) then
+        let $subject := $call/ArgumentList/*[last() - 1],
+            $matcher := $call/ArgumentList/*[last()],
+            $unwrapped := $matcher/self::MethodCall[@MethodName = 'is']/ArgumentList/*[1]
+        return $usesKey($subject, $keys)
+               and (exists(($matcher | $unwrapped)/self::MethodCall[@MethodName = $exactHamcrestMatchers])
+                    or exists($matcher[self::MethodCall[@MethodName = 'is']]
+                                [ArgumentList/*[1][not(self::MethodCall
+                                  [@MethodName = ('notNullValue', 'not', 'greaterThan', 'greaterThanOrEqualTo')])]]))
+      else false()
+    },
+    $guardedByExact := function($weak) {
+      let $enclosing := $scope($weak),
+          $subject := $guardSubject($weak),
+          $k0 := $exprKey($subject, $exprKey),
+          $base := $baseVar($subject, $baseVar),
+          $subKeys := $subjectKeys($subject)
+      return $k0 != '' and not(starts-with($k0, 'm:'))
+        and (let $hop1 := $derivedFrom($k0, $base, $subKeys, $weak, $enclosing),
+                 $keys1 := ($k0, $hop1),
+                 $hop2 := if (exists($hop1)) then $derivedFrom($keys1, $base, $subKeys, $weak, $enclosing) else (),
+                 $keys := ($keys1, $hop2)
+             return exists($weak/ancestor::Block[1]//MethodCall[. >> $weak]
+                      [$notReassigned($base, $subKeys, $weak, ., $enclosing)]
+                      [empty($blockers(.) except $blockers($weak))]
+                      [$exactAssertionOn(., $keys, $enclosing)]))
+    }
 return
 (
-  //MethodCall[@MethodName = 'assertNotNull']
-    [pmd-java:matchesSig('org.junit.Assert#assertNotNull(_*)')
-     or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertNotNull(_*)')
-     or pmd-java:matchesSig('org.testng.Assert#assertNotNull(_*)')]
-  | //MethodCall[@MethodName = 'isNotNull'][not(parent::MethodCall)]
-      [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]
-  | //MethodCall[@MethodName = 'assertThat']
-      [pmd-java:matchesSig('org.hamcrest.MatcherAssert#assertThat(_*)')
-       or pmd-java:matchesSig('org.junit.Assert#assertThat(_*)')]
-      [let $matcher := ArgumentList/*[last()],
-           $unwrapped := $matcher/self::MethodCall[@MethodName = 'is']/ArgumentList/*[1]
-       return exists(($matcher | $unwrapped)/self::MethodCall
-         [@MethodName = 'notNullValue'
-          or (@MethodName = 'not' and ArgumentList/MethodCall[@MethodName = 'nullValue'])
-          or (@MethodName = 'not' and ArgumentList/MethodCall
-              [@MethodName = ('empty', 'emptyString', 'emptyArray', 'emptyIterable', 'emptyCollectionOf',
-                              'emptyIterableOf', 'isEmptyString', 'isEmptyOrNullString')])])]
-  | //MethodCall[@MethodName = 'assertTrue']
-      [pmd-java:matchesSig('org.junit.Assert#assertTrue(_*)')
-       or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertTrue(_*)')
-       or pmd-java:matchesSig('org.testng.Assert#assertTrue(_*)')]
-      [ArgumentList/InfixExpression
-        [let $left := *[1], $right := *[2],
-             $leftSize := exists($left[self::MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]]
-                                       or self::FieldAccess[@Name = 'length']]),
-             $rightSize := exists($right[self::MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]]
-                                         or self::FieldAccess[@Name = 'length']])
-         return ($leftSize and $right/self::NumericLiteral
-                 and ((@Operator = '>' and $right/@ValueAsInt = 0)
-                      or (@Operator = '>=' and $right/@ValueAsInt = 1)))
-             or ($rightSize and $left/self::NumericLiteral
-                 and ((@Operator = '<' and $left/@ValueAsInt = 0)
-                      or (@Operator = '<=' and $left/@ValueAsInt = 1)))]]
-  | //MethodCall[@MethodName = 'assertFalse']
-      [pmd-java:matchesSig('org.junit.Assert#assertFalse(_*)')
-       or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertFalse(_*)')
-       or pmd-java:matchesSig('org.testng.Assert#assertFalse(_*)')]
-      [ArgumentList/MethodCall[@MethodName = ('isEmpty', 'isBlank')][ArgumentList[@Size = 0]]]
-  | //MethodCall[@MethodName = 'assertNotEquals']
-      [pmd-java:matchesSig('org.junit.Assert#assertNotEquals(_*)')
-       or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertNotEquals(_*)')
-       or pmd-java:matchesSig('org.testng.Assert#assertNotEquals(_*)')]
-      [ArgumentList[NumericLiteral[@ValueAsInt = 0]]
-        [MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]] or FieldAccess[@Name = 'length']]]
-  | //MethodCall[@MethodName = ('isNotEmpty', 'isNotBlank')][not(parent::MethodCall)]
-      [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]
-  | //MethodCall[@MethodName = 'hasSizeGreaterThan'][not(parent::MethodCall)]
-      [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]
-      [ArgumentList/NumericLiteral[@ValueAsInt = 0]]
-  | //MethodCall[@MethodName = 'hasSizeGreaterThanOrEqualTo'][not(parent::MethodCall)]
-      [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]
-      [ArgumentList/NumericLiteral[@ValueAsInt = 1]]
-  | //MethodCall[@MethodName = ('isPositive', 'isNotZero', 'isGreaterThan', 'isGreaterThanOrEqualTo', 'isNotEqualTo')]
-      [not(parent::MethodCall)]
-      [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]
-           [self::MethodCall[@MethodName = 'assertThat']/ArgumentList/*[1]
-             [self::MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]]
-              or self::FieldAccess[@Name = 'length']]]]
-      [@MethodName = ('isPositive', 'isNotZero')
-       or (@MethodName = ('isGreaterThan', 'isNotEqualTo') and ArgumentList/NumericLiteral[@ValueAsInt = 0])
-       or (@MethodName = 'isGreaterThanOrEqualTo' and ArgumentList/NumericLiteral[@ValueAsInt = 1])]
+  (
+    //MethodCall[@MethodName = 'assertNotNull']
+      [pmd-java:matchesSig('org.junit.Assert#assertNotNull(_*)')
+       or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertNotNull(_*)')
+       or pmd-java:matchesSig('org.testng.Assert#assertNotNull(_*)')]
+    | //MethodCall[not(parent::MethodCall)]
+        [*[1][pmd-java:typeIs('org.assertj.core.api.Assert')]]
+        [let $chain := $assertChain(., $assertChain),
+             $root := $assertRoot(., $assertRoot),
+             $enclosing := $scope(.)
+         return (some $link in $chain satisfies $weakAssertLink($link, $root))
+                and not(some $link in $chain satisfies $exactAssertLink($link, $root, $enclosing))]
+    | //MethodCall[@MethodName = 'assertThat']
+        [pmd-java:matchesSig('org.hamcrest.MatcherAssert#assertThat(_*)')
+         or pmd-java:matchesSig('org.junit.Assert#assertThat(_*)')]
+        [let $matcher := ArgumentList/*[last()],
+             $unwrapped := $matcher/self::MethodCall[@MethodName = 'is']/ArgumentList/*[1]
+         return exists(($matcher | $unwrapped)/self::MethodCall
+           [@MethodName = 'notNullValue'
+            or (@MethodName = 'not' and ArgumentList/MethodCall[@MethodName = 'nullValue'])
+            or (@MethodName = 'not' and ArgumentList/MethodCall
+                [@MethodName = ('empty', 'emptyString', 'emptyArray', 'emptyIterable', 'emptyCollectionOf',
+                                'emptyIterableOf', 'isEmptyString', 'isEmptyOrNullString')])])]
+    | //MethodCall[@MethodName = 'assertTrue']
+        [pmd-java:matchesSig('org.junit.Assert#assertTrue(_*)')
+         or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertTrue(_*)')
+         or pmd-java:matchesSig('org.testng.Assert#assertTrue(_*)')]
+        [ArgumentList/InfixExpression
+          [let $left := *[1], $right := *[2],
+               $leftSize := $isSizeExpr($left),
+               $rightSize := $isSizeExpr($right)
+           return ($leftSize and $right/self::NumericLiteral
+                   and ((@Operator = '>' and $right/@ValueAsInt = 0)
+                        or (@Operator = '>=' and $right/@ValueAsInt = 1)))
+               or ($rightSize and $left/self::NumericLiteral
+                   and ((@Operator = '<' and $left/@ValueAsInt = 0)
+                        or (@Operator = '<=' and $left/@ValueAsInt = 1)))]]
+    | //MethodCall[@MethodName = 'assertFalse']
+        [pmd-java:matchesSig('org.junit.Assert#assertFalse(_*)')
+         or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertFalse(_*)')
+         or pmd-java:matchesSig('org.testng.Assert#assertFalse(_*)')]
+        [ArgumentList/MethodCall[@MethodName = ('isEmpty', 'isBlank')][ArgumentList[@Size = 0]]]
+    | //MethodCall[@MethodName = 'assertNotEquals']
+        [pmd-java:matchesSig('org.junit.Assert#assertNotEquals(_*)')
+         or pmd-java:matchesSig('org.junit.jupiter.api.Assertions#assertNotEquals(_*)')
+         or pmd-java:matchesSig('org.testng.Assert#assertNotEquals(_*)')]
+        [ArgumentList[NumericLiteral[@ValueAsInt = 0]]
+          [MethodCall[@MethodName = ('size', 'length')][ArgumentList[@Size = 0]] or FieldAccess[@Name = 'length']]]
+  )[not($guardedByExact(.))]
   | //MethodCall
       [ArgumentList[exists(*)]
         [not(*[not(self::MethodCall[@MethodName = ('any', 'anyString', 'anyInt', 'anyLong', 'anyDouble',
@@ -127,7 +413,6 @@ return
         [not(ArgumentList/MethodCall[@MethodName = ('never', 'atMost', 'atMostOnce')]
              or ArgumentList/MethodCall[@MethodName = 'times'][ArgumentList/NumericLiteral[@ValueAsInt = 0]])]]
 )
-  [not($confirmed(.))]
 ]]></value>
       </property>
     </properties>

@@ -1,8 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { workspaceSourceIn } from './workspace-sources.mts';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>();
+  return { ...original, realpathSync: vi.fn(original.realpathSync) };
+});
 
 const root = mkdtempSync(path.join(tmpdir(), 'nitpicker-workspace-sources-'));
 const project = path.join(root, 'packages/app');
@@ -45,4 +50,24 @@ describe('a module of another workspace package', () => {
       expect(isWorkspaceSource(source)).toBe(false);
     },
   );
+});
+
+describe('a project folder that does not exist', () => {
+  it('still tells the workspace packages next to it from its own files', () => {
+    const isWorkspaceSource = workspaceSourceIn(path.join(root, 'packages/gone'));
+
+    expect([isWorkspaceSource('../lib/src/uniq.ts'), isWorkspaceSource('src/a.ts')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('does not hide a failure that is not a missing file', () => {
+    const isWorkspaceSource = workspaceSourceIn(project);
+    vi.mocked(realpathSync).mockImplementationOnce(() => {
+      throw new Error('disk failure');
+    });
+
+    expect(() => isWorkspaceSource('../lib/src/uniq.ts')).toThrow('disk failure');
+  });
 });

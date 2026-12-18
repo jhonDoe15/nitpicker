@@ -14,8 +14,11 @@ const TEST_NAME =
 function realPathOf(file: string): string | undefined {
   try {
     return realpathSync(file);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error) {
+      return undefined;
+    }
+    throw error;
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { lazyStartupFacts } from './startup-only.mts';
@@ -36,8 +37,8 @@ function kept(files: Files, probes: readonly Probe[], roots: readonly string[] =
   writeFiles(root, Object.fromEntries(Object.entries(files).map(([f, t]) => [pathOf(f), t])));
   const findings = probes.map((probe) => findingOf(files, probe));
   const startup = lazyStartupFacts({ projectRoot: root, sourceRoots: roots });
-  return withoutStartupOnlyState(findings, startup).map(
-    (finding) => (finding as { marker: string }).marker,
+  return withoutStartupOnlyState(findings, startup).map((finding) =>
+    textOf(fieldOf(finding, 'marker')),
   );
 }
 

@@ -90,9 +90,7 @@ describe('the jest rules on the engine', () => {
     const engineRules = engineList(list);
 
     expect(engineRules).toHaveLength(11);
-    expect(jestRulesOnEngine([{ rules, settings }]).toSorted()).toEqual(
-      engineRules.toSorted(),
-    );
+    expect(jestRulesOnEngine([{ rules, settings }]).toSorted()).toEqual(engineRules.toSorted());
   });
 
   it('runs a node:test or mocha rule on the engine only with the global package it reads', () => {

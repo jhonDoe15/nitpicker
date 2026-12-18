@@ -51,6 +51,10 @@ describe('facts schema', () => {
       { docComments: [{ file: 'a', line: 1, name: 'f', lines: 'x' }] },
       'facts.docComments[0].lines',
     ],
+    [
+      { docComments: [{ file: 'a', line: 1, name: 'f', lines: [], kind: 'class' }] },
+      'facts.docComments[0].kind is "class"',
+    ],
     [{ packages: [{ root: 'a' }] }, 'facts.packages[0].published is missing'],
   ])('rejects %j', (facts, message) => {
     expect(() => validateFacts(facts)).toThrow(message);

@@ -2,7 +2,7 @@ import type TypeScript from 'typescript';
 import type { EslintMessage } from '../typed/engine.mts';
 import { findReportedNode } from '../syntax.mts';
 import { reportedPositions } from '../messages/message-positions.mts';
-import { parentOf, typescriptApi } from '../../typed/typescript-program.mts';
+import { chainOf, parentOf, typescriptApi } from '../../typed/typescript-program.mts';
 
 type Node = TypeScript.Node;
 
@@ -44,11 +44,7 @@ export function reportOf(
 }
 
 export function ancestorsOf(node: Node): Node[] {
-  const chain: Node[] = [];
-  for (let current = parentOf(node); current !== undefined; current = parentOf(current)) {
-    chain.push(current);
-  }
-  return chain;
+  return chainOf(parentOf(node), parentOf);
 }
 
 export function isFunctionNode(node: Node): node is TypeScript.FunctionLikeDeclaration {
@@ -69,17 +65,20 @@ export function enclosingFunction(node: Node): TypeScript.FunctionLikeDeclaratio
 }
 
 export function unwrapped(node: Node): Node {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isAsExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isTypeAssertionExpression(current)
-  ) {
-    current = current.expression;
+  const layers = [node];
+  for (const current of layers) {
+    if (!(
+      ts.isParenthesizedExpression(current) ||
+      ts.isAsExpression(current) ||
+      ts.isNonNullExpression(current) ||
+      ts.isSatisfiesExpression(current) ||
+      ts.isTypeAssertionExpression(current)
+    )) {
+      return current;
+    }
+    layers.push(current.expression);
   }
-  return current;
+  return node;
 }
 
 export function calleeName(call: TypeScript.CallExpression): string | undefined {
@@ -87,13 +86,18 @@ export function calleeName(call: TypeScript.CallExpression): string | undefined 
 }
 
 export function dottedName(node: Node): string | undefined {
-  const inner = unwrapped(node);
-  if (ts.isIdentifier(inner)) {
-    return inner.text;
-  }
-  if (ts.isPropertyAccessExpression(inner)) {
-    const object = dottedName(inner.expression);
-    return object === undefined ? undefined : `${object}.${inner.name.text}`;
+  const names: string[] = [];
+  const pending = [node];
+  for (const current of pending) {
+    const inner = unwrapped(current);
+    if (ts.isIdentifier(inner)) {
+      return [inner.text, ...names.reverse()].join('.');
+    }
+    if (!ts.isPropertyAccessExpression(inner)) {
+      return undefined;
+    }
+    names.push(inner.name.text);
+    pending.push(inner.expression);
   }
   return undefined;
 }
@@ -115,20 +119,28 @@ export function enclosingCall(node: Node): TypeScript.CallExpression | undefined
   return undefined;
 }
 
+function commentRangesAround(text: string, node: Node): TypeScript.CommentRange[] {
+  return [
+    ...(ts.getLeadingCommentRanges(text, node.pos) ?? []),
+    ...(ts.getTrailingCommentRanges(text, node.end) ?? []),
+  ];
+}
+
 export function commentTexts(sourceFile: TypeScript.SourceFile, node: Node): string[] {
   const { text } = sourceFile;
+  const start = node.getStart(sourceFile);
   const seen = new Map<number, string>();
-  const visit = (current: Node): void => {
-    for (const range of [
-      ...(ts.getLeadingCommentRanges(text, current.pos) ?? []),
-      ...(ts.getTrailingCommentRanges(text, current.end) ?? []),
-    ]) {
-      if (range.pos >= node.getStart(sourceFile) && range.end <= node.end) {
-        seen.set(range.pos, text.slice(range.pos, range.end));
-      }
+  const pending = [node];
+  for (const current of pending) {
+    const inside = commentRangesAround(text, current).filter(
+      (range) => range.pos >= start && range.end <= node.end,
+    );
+    for (const range of inside) {
+      seen.set(range.pos, text.slice(range.pos, range.end));
     }
-    current.getChildren(sourceFile).forEach(visit);
-  };
-  visit(node);
+    for (const child of current.getChildren(sourceFile)) {
+      pending.push(child);
+    }
+  }
   return [...seen.values()];
 }

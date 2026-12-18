@@ -38,7 +38,7 @@ describe.skipIf(!enabled)('the effects engine on compiled samples', () => {
     if (!engineOn) {
       return;
     }
-    run = runEngineOnSamples();
+    run = runEngineOnSamples(process.env);
   }, 120_000);
 
   afterAll(() => {

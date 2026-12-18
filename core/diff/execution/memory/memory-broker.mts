@@ -22,7 +22,7 @@ type Lease = {
   cancelled: boolean;
   release: Release | undefined;
   readonly withdraw: AbortController;
-  granting?: Promise<void>;
+  granting?: Promise<Admission>;
 };
 
 /** `resident` counts the memory held, or asked for, by processes that stay for the whole run. */
@@ -52,29 +52,29 @@ function endLease(lease: Lease | undefined): void {
   lease.release = undefined;
 }
 
+type Admission = { readonly kind: 'granted' | 'withdrawn' | 'cancelled' };
+
 async function admit(
   { socket, id, lease }: Request,
   ledger: Ledger,
   weight: number,
-): Promise<void> {
+): Promise<Admission> {
   let release: Release;
   try {
     release = await ledger.semaphore.acquire(
       Math.min(weight, admissible(ledger)),
       lease.withdraw.signal,
     );
-  } catch (error) {
-    if (lease.withdraw.signal.aborted) {
-      return;
-    }
-    throw error;
+  } catch {
+    return { kind: 'withdrawn' };
   }
   if (lease.cancelled || socket.destroyed) {
     release();
-    return;
+    return { kind: 'cancelled' };
   }
   lease.release = release;
   socket.write(`${JSON.stringify({ id })}\n`);
+  return { kind: 'granted' };
 }
 
 export type LeaseRequests = { readonly handle: (line: string) => void; readonly close: () => void };
@@ -121,22 +121,17 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-/**
- * Leases of a process that stays for the whole run. While one is held or asked for, every other
- * request is capped at the rest of the ledger: a request for the whole ledger would otherwise
- * wait for memory that is never given back.
- */
 function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Semaphore {
   return {
     async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
       resident.megabytes += weight;
       let held = true;
-      const giveBack = (): void => {
+      function giveBack(): void {
         if (held) {
           held = false;
           resident.megabytes -= weight;
         }
-      };
+      }
       try {
         const release = await ledger.semaphore.acquire(weight, signal);
         return () => {

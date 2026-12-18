@@ -302,3 +302,60 @@ fn borrowed_factories_come_from_the_project() {
     let shipped = lines_of("UnclosedInlineResource", "inline-resources");
     assert_eq!(shipped.iter().filter(|line| !configured.contains(line)).collect::<Vec<_>>(), [&76]);
 }
+
+/// An AssertJ assertion chain is judged as a whole: one genuine exact link (`hasSize(2)`, `containsExactly`,
+/// `isEqualTo` against a literal, constant, parameter or checked local) rescues weak links anywhere in the chain
+/// (#4257). A weak value guard (`assertNotNull`, `isNotNull`, `isNotEmpty`, `size() > 0`, `notNullValue()`, etc.)
+/// followed in the same test by an exact assertion on the same expression or a derived local is skipped (#4119).
+/// Chains with only weak/descriptive links or relative equality against computed unchecked values, and guards followed
+/// only by weak checks, message references, reassignments, conditional assertions or tautologies still report.
+#[test]
+fn weak_assertion_judges_whole_chains_and_skips_guarded_checks() {
+    assert_eq!(
+        locations_of("WeakAssertionInTest", "weak-assertions"),
+        [
+            "WeakChains.java:56",
+            "WeakChains.java:57",
+            "WeakChains.java:58",
+            "WeakChains.java:59",
+            "WeakChains.java:60",
+            "WeakChains.java:61",
+            "WeakChains.java:62",
+            "WeakChains.java:63",
+            "WeakChains.java:64",
+            "WeakChains.java:65",
+            "WeakChains.java:66",
+            "WeakChains.java:67",
+            "WeakChains.java:68",
+            "WeakChains.java:69",
+            "WeakChains.java:70",
+            "WeakGuards.java:152",
+            "WeakGuards.java:156",
+            "WeakGuards.java:160",
+            "WeakGuards.java:164",
+            "WeakGuards.java:165",
+            "WeakGuards.java:168",
+            "WeakGuards.java:173",
+            "WeakGuards.java:177",
+            "WeakGuards.java:183",
+            "WeakGuards.java:186",
+            "WeakGuards.java:192",
+            "WeakGuards.java:196",
+            "WeakGuards.java:200",
+            "WeakGuards.java:204",
+            "WeakGuards.java:212",
+            "WeakGuards.java:218",
+            "WeakGuards.java:225",
+            "WeakGuards.java:231",
+            "WeakGuards.java:241",
+            "WeakGuards.java:248",
+            "WeakGuards.java:252",
+            "WeakGuards.java:260",
+            "WeakGuards.java:268",
+            "WeakGuards.java:276",
+            "WeakGuards.java:280",
+            "WeakGuards.java:284",
+            "WeakGuards.java:290",
+        ]
+    );
+}

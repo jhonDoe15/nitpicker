@@ -32,22 +32,37 @@ export function isGeneratedText(text: string): boolean {
   return hasGeneratorMarker(text) || hasGeneratorHeader(text);
 }
 
+type BlockState = 'inside' | 'outside' | 'code';
+
+function plainLineState(line: string): BlockState {
+  return line === '' || LINE_COMMENT.test(line) ? 'outside' : 'code';
+}
+
+function blockLineState(rest: string): BlockState {
+  const end = rest.indexOf(BLOCK_END);
+  if (end === -1) {
+    return 'inside';
+  }
+  return rest.slice(end + BLOCK_END.length).trim() === '' ? 'outside' : 'code';
+}
+
+function nextBlockState(line: string, inBlock: boolean): BlockState {
+  const opened = !inBlock && line.startsWith(BLOCK_START);
+  if (!(inBlock || opened)) {
+    return plainLineState(line);
+  }
+  return blockLineState(opened ? line.slice(BLOCK_START.length) : line);
+}
+
 export function leadingCommentLines(lines: readonly string[]): number {
   let inBlock = false;
   let count = 0;
   for (const raw of lines) {
-    const line = raw.trim();
-    const opened = !inBlock && line.startsWith(BLOCK_START);
-    if (inBlock || opened) {
-      const rest = opened ? line.slice(BLOCK_START.length) : line;
-      const end = rest.indexOf(BLOCK_END);
-      if (end !== -1 && rest.slice(end + BLOCK_END.length).trim() !== '') {
-        return count;
-      }
-      inBlock = end === -1;
-    } else if (line !== '' && !LINE_COMMENT.test(line)) {
+    const next = nextBlockState(raw.trim(), inBlock);
+    if (next === 'code') {
       return count;
     }
+    inBlock = next === 'inside';
     count += 1;
   }
   return count;

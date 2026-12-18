@@ -1,6 +1,6 @@
 //! The test-code rules on what a test file takes from its surroundings, on their fixtures, against what the ESLint
 //! rules report there. Each rule runs on its own folder. Where the verdict depends on the project layout, the engine
-//! reports a candidate with the question for the caller, and every fixture candidate is one the caller keeps.
+//! reports a candidate with conditions the caller evaluates against the layout.
 use std::path::Path;
 use std::process::Command;
 

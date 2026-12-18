@@ -15,7 +15,7 @@ function row(line: number, message: string, check: string): string {
 }
 
 function parseError(source: string, line = 3): string {
-  return `<error line="${line}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
+  return `<error line="${String(line)}" severity="error" message="${PARSE_ERROR}" source="${CHECKS}.${source}"/>`;
 }
 
 describe('Javadoc parse errors', () => {
@@ -28,8 +28,9 @@ describe('Javadoc parse errors', () => {
     ]);
     const { findings } = ingestCheckstyle(xml, { root: '/work/app' });
     expect(findings.map((finding) => [finding.rule, finding.location?.line])).toEqual([
-      [`${CHECKS}.javadoc.AtclauseOrderCheck`, 3],
+      ['JavadocParse', 3],
     ]);
+    expect(findings[0]?.message).toBe(PARSE_ERROR.replaceAll('&apos;', "'"));
   });
 
   it('keeps one parse error for each unparsable comment of a file', () => {
@@ -41,6 +42,14 @@ describe('Javadoc parse errors', () => {
     expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
   });
 
+  it('counts the parse errors that name no line as one comment', () => {
+    const noLine = `<error severity="error" message="${PARSE_ERROR}" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const noMessage = `<error line="1" severity="error" source="${CHECKS}.javadoc.SummaryJavadocCheck"/>`;
+    const xml = report([noLine, noLine, noMessage]);
+
+    expect(ingestCheckstyle(xml, { root: '/work/app' }).findings).toHaveLength(2);
+  });
+
   it('still reports the findings of a comment that parses', () => {
     const xml = report([
       parseError('javadoc.SummaryJavadocCheck'),
@@ -48,9 +57,11 @@ describe('Javadoc parse errors', () => {
       row(12, 'Wrong order of tags.', 'AtclauseOrderCheck'),
     ]);
     expect(
-      ingestCheckstyle(xml, { root: '/work/app' }).findings.map(
-        (finding) => finding.location?.line,
-      ),
-    ).toEqual([3, 12, 12]);
+      ingestCheckstyle(xml, { root: '/work/app' }).findings.map((finding) => finding.rule),
+    ).toEqual([
+      'JavadocParse',
+      `${CHECKS}.javadoc.SummaryJavadocCheck`,
+      `${CHECKS}.javadoc.AtclauseOrderCheck`,
+    ]);
   });
 });

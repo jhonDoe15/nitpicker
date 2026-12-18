@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { runPermits } from '../../builds/classes/class-permits.mts';
+import type { EngineLintHooks } from '../../builds/lint/engine/engine-lint.mts';
 import { runJavacLint } from '../../builds/lint/javac-lint-runner.mts';
 
 const GUARDS_PLAN = 'guards-plan.json';
@@ -16,7 +17,10 @@ function guardsPlan(value: unknown): GuardsPlan {
 
 export function runGuardPlan(
   reportDir: string,
-  { baselineRoot }: { readonly baselineRoot: string | undefined },
+  {
+    baselineRoot,
+    engine,
+  }: { readonly baselineRoot: string | undefined; readonly engine: EngineLintHooks },
 ): void {
   const planFile = path.join(reportDir, GUARDS_PLAN);
   if (!existsSync(planFile)) {
@@ -26,16 +30,19 @@ export function runGuardPlan(
     JSON.parse(readFileSync(planFile, 'utf8'), (_, value: unknown) => value ?? undefined),
   );
   runPermits({ classDirectories: plan.classDirectories, reportDir });
-  runJavacLint(plan.lint, { reportDir, baselineRoot });
+  runJavacLint(plan.lint, { reportDir, baselineRoot, engine });
 }
 
-export function main([reportDir, baselineRoot]: readonly string[]): void {
+export function main([reportDir, baselineRoot]: readonly string[], engine: EngineLintHooks): void {
   if (reportDir === undefined) {
     throw new TypeError('gradle-guards needs <report dir> [<base project root>]');
   }
-  runGuardPlan(reportDir, { baselineRoot });
+  runGuardPlan(reportDir, { baselineRoot, engine });
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === import.meta.filename) {
-  main(process.argv.slice(2));
+  main(process.argv.slice(2), {
+    environment: process.env,
+    log: (text) => process.stderr.write(text),
+  });
 }

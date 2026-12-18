@@ -78,4 +78,21 @@ describe('SpringNoServiceLocator in Kotlin', () => {
       3,
     ]);
   });
+
+  it('reports only the interface of a configuration class that looks a bean up', () => {
+    const lookup = { line: 7, scope: 2, name: 'getBean', arguments: [], statement: false };
+    const configured = klass('Holder', {
+      line: 3,
+      supers: ['ApplicationContextAware'],
+      annotations: [{ name: 'Configuration', type: 'Configuration', arguments: [] }],
+    });
+    const imports = [
+      ...IMPORTS,
+      { path: 'org.springframework.context.annotation.Configuration', all: false },
+    ];
+
+    expect(
+      locatorLines({ imports, classes: [configured, companion], scopes, invocations: [lookup] }),
+    ).toEqual([3]);
+  });
 });

@@ -1,4 +1,5 @@
 import { fieldOf } from '../../../../../shared/values/readers.mts';
+import { ERROR_TYPED_TEXT } from '../../eslint-error-text/error-typed-text.mts';
 
 const UNSAFE_RULES = new Set([
   '@typescript-eslint/no-unsafe-member-access',
@@ -9,9 +10,6 @@ const UNSAFE_RULES = new Set([
 ]);
 
 const REDUNDANT_CONSTITUENTS = '@typescript-eslint/no-redundant-type-constituents';
-
-export const ERROR_TYPED_TEXT =
-  /could not be resolved|cannot be resolved|\berror`? typed?\b|of type `?error\b|of an `?error\b/u;
 
 const ERROR_CONSTITUENT_TEXT = /is an 'error' type that acts as 'any'/u;
 

@@ -31,37 +31,38 @@ export function laterChanges(
     for (const { order, set, change } of changes) {
       const key = names.at(-1);
       const later = order > index || (order === index && change.at > foreignKey.at);
-      if (key !== undefined && set === own && later) {
-        const next = applied(key, change);
-        if (next === undefined) {
-          return undefined;
-        }
-        names.push(next);
+      if (key === undefined || set !== own || !later) {
+        continue;
       }
+      const next = applied(key, change);
+      if (next === undefined) {
+        return undefined;
+      }
+      names.push(next);
     }
     return names;
   };
 }
 
+type KeyStep = (key: Key, change: SchemaChange) => Key | undefined;
+
+const KEY_STEPS: Readonly<Record<SchemaChange['kind'], KeyStep>> = {
+  'drop-table': () => undefined,
+  'drop-column': (key, change) => (key.columns.includes(change.name) ? undefined : key),
+  'drop-constraint': (key, change) =>
+    key.name !== undefined && key.name === change.name ? undefined : key,
+  'rename-table': (key, change) => ({ ...key, table: change.to }),
+  'rename-column': (key, change) => ({
+    ...key,
+    columns: key.columns.map((column) => (column === change.name ? change.to : column)),
+  }),
+  'rename-constraint': (key, change) =>
+    key.name === change.name ? { ...key, name: change.to } : key,
+};
+
 function applied(key: Key, change: SchemaChange): Key | undefined {
   if (change.table !== key.table) {
     return key;
   }
-  switch (change.kind) {
-    case 'drop-table':
-      return undefined;
-    case 'drop-column':
-      return key.columns.includes(change.name) ? undefined : key;
-    case 'drop-constraint':
-      return key.name !== undefined && key.name === change.name ? undefined : key;
-    case 'rename-table':
-      return { ...key, table: change.to };
-    case 'rename-column':
-      return {
-        ...key,
-        columns: key.columns.map((column) => (column === change.name ? change.to : column)),
-      };
-    case 'rename-constraint':
-      return key.name === change.name ? { ...key, name: change.to } : key;
-  }
+  return KEY_STEPS[change.kind](key, change);
 }

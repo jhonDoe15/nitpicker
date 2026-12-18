@@ -1,5 +1,6 @@
 import type { SarifLog, SarifResult } from '../../jpa/jpa-types.mts';
 import { stableName } from '../../security/security-advice.mts';
+import { chainOf } from '../../../../../shared/traversal.mts';
 
 const RULE = 'IC_INIT_CIRCULARITY';
 const BETWEEN = /between (\S+) and (\S+?)\.?$/u;
@@ -10,23 +11,28 @@ function isPair(pair: Pair | undefined): pair is Pair {
   return pair !== undefined;
 }
 
-function circularPairOf(result: SarifResult): Pair | undefined {
-  if (result.ruleId !== RULE) {
-    return undefined;
-  }
+function pairFromArguments(result: SarifResult): Pair | undefined {
   const [first, second] = (result.message?.arguments ?? []).filter(
     (value): value is string => typeof value === 'string',
   );
-  if (first !== undefined && second !== undefined) {
-    return [first, second];
-  }
+  return first !== undefined && second !== undefined ? [first, second] : undefined;
+}
+
+function pairFromText(result: SarifResult): Pair | undefined {
   const [, left, right] = BETWEEN.exec(result.message?.text ?? '') ?? [];
   return left === undefined || right === undefined ? undefined : [left, right];
 }
 
+function circularPairOf(result: SarifResult): Pair | undefined {
+  return result.ruleId === RULE ? (pairFromArguments(result) ?? pairFromText(result)) : undefined;
+}
+
 function rootOf(parents: ReadonlyMap<string, string>, name: string): string {
-  const parent = parents.get(name);
-  return parent === undefined || parent === name ? name : rootOf(parents, parent);
+  const chain = chainOf(name, (current) => {
+    const parent = parents.get(current);
+    return parent === current ? undefined : parent;
+  });
+  return chain.reduce((_, node) => node, name);
 }
 
 function sortedPairKey(pair: Pair): string {

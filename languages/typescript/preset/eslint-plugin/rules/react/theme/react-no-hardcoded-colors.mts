@@ -167,26 +167,37 @@ function isArtworkAttribute(attribute: TSESTree.JSXAttribute, name: string | und
   return ARTWORK_ATTRIBUTES.has(name ?? '') && /^[a-z]/u.test(tag) && inSvg;
 }
 
+function attributePosition(owner: TSESTree.JSXAttribute): Position {
+  const name = nameOf(owner.name);
+  return {
+    colorPosition: COLOR_PROPERTIES.has(name),
+    colorAttribute: COLOR_PROPERTIES.has(name),
+    style: STYLE_ATTRIBUTES.has(name),
+    skipped: NON_COLOR_ATTRIBUTES.test(name ?? '') || isArtworkAttribute(owner, name),
+  };
+}
+
+function propertyPosition(
+  sourceCode: SourceCode,
+  owner: TSESTree.Property,
+  child: TSESTree.Node,
+): Position {
+  const colorKey = owner.value === child && COLOR_PROPERTIES.has(camelCase(propertyKeyName(owner)));
+  return {
+    colorPosition: colorKey,
+    colorAttribute: false,
+    style: owner.value === child && isStyleObject(sourceCode, owner.parent),
+    skipped: owner.key === child && !owner.computed,
+  };
+}
+
 function positionOf(sourceCode: SourceCode, node: TSESTree.Node): Position {
   const { owner, child } = valueOwner(node);
   if (owner?.type === AST_NODE_TYPES.JSXAttribute) {
-    const name = nameOf(owner.name);
-    return {
-      colorPosition: COLOR_PROPERTIES.has(name),
-      colorAttribute: COLOR_PROPERTIES.has(name),
-      style: STYLE_ATTRIBUTES.has(name),
-      skipped: NON_COLOR_ATTRIBUTES.test(name ?? '') || isArtworkAttribute(owner, name),
-    };
+    return attributePosition(owner);
   }
   if (owner?.type === AST_NODE_TYPES.Property) {
-    const colorKey =
-      owner.value === child && COLOR_PROPERTIES.has(camelCase(propertyKeyName(owner)));
-    return {
-      colorPosition: colorKey,
-      colorAttribute: false,
-      style: owner.value === child && isStyleObject(sourceCode, owner.parent),
-      skipped: owner.key === child && !owner.computed,
-    };
+    return propertyPosition(sourceCode, owner, child);
   }
   return {
     colorPosition: false,

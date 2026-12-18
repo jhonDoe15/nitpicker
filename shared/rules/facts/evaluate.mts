@@ -45,7 +45,7 @@ import { decidedAhead, type DecidedAheadOptions } from '../../logic/sync/ahead/d
 import { solverAnswers } from './solver/engine-answers.mts';
 import type { ReuseModule } from './typed/reuse-module-types.mts';
 import type { DecidedUnit } from '../decided/typed/decided-types.mts';
-import type { BaselineSource, Facts } from './typed/fact-types.mts';
+import type { BaselineSource, Facts, FactUnit } from './typed/fact-types.mts';
 import type {
   EvaluatorInput,
   EvaluatorOptions,
@@ -69,8 +69,12 @@ function fixForOf(value: unknown): ((importer: string) => string | undefined) | 
   return isFixFor(value) ? value : undefined;
 }
 
-function namedUnits({ nearDuplicateUnits }: Facts): DecidedUnit[] {
-  return (nearDuplicateUnits ?? []).map((unit) => ({
+function unitsOf({ nearDuplicateUnits }: Facts): readonly FactUnit[] {
+  return [nearDuplicateUnits].flat().filter((unit) => unit !== undefined);
+}
+
+function namedUnits(facts: Facts): DecidedUnit[] {
+  return unitsOf(facts).map((unit) => ({
     ...unit,
     id: `${unit.file}#${unit.name}`,
   }));
@@ -101,18 +105,13 @@ const EVALUATORS: Readonly<Record<string, FactEvaluator>> = {
       acrossPackages: options.siblingCopiesAcrossPackages === true,
     }),
   'near-duplicate': ({ facts, context }) =>
-    nearDuplicateFindings(
-      facts.nearDuplicateUnits ?? [],
-      context,
-      proveSameLogicWith(solverAnswers()),
-    ),
+    nearDuplicateFindings(unitsOf(facts), context, proveSameLogicWith(solverAnswers())),
   'decided-condition': ({ facts, context, options }) =>
     decidedAhead(
       () => decidedConditionFindings(namedUnits(facts), context),
       decisionOptions(options),
     ),
-  'duplicate-branch': ({ facts, context }) =>
-    duplicateBranchFindings(facts.nearDuplicateUnits ?? [], context),
+  'duplicate-branch': ({ facts, context }) => duplicateBranchFindings(unitsOf(facts), context),
   'result-slip': ({ facts, context }) => resultSlipFindings(namedUnits(facts), context),
   'integer-slip': ({ facts, context }) => integerSlipFindings(namedUnits(facts), context),
   'shorter-condition': ({ facts, context, options }) =>

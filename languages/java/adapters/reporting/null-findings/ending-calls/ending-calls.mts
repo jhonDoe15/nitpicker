@@ -5,35 +5,23 @@ import {
   type JavaSource,
   type Member,
 } from '../../source-facts/java-model.mts';
-import {
-  PARENTHESES as PARENTHESES_UNTYPED,
-  balancedEnd as balancedEndUntyped,
-} from '../../../../../../shared/source-text/brackets/balanced.mts';
 import { escapeRegExp as escapeRegExpUntyped } from '../../../../../../shared/paths/glob.mts';
 import type { SourceIndex } from '../../source-facts/source-index.mts';
-import { classTable, type ClassTable, type Lineage, type Located } from './class-lineage.mts';
-import { statementPrefix } from '../../../../fix/recipes/shared/spans.mts';
-import { runsLambda, soleLocal } from './jdk-functions.mts';
-import { outsideOverloads, playOneCalls } from './play-one.mts';
 import {
-  branchEnds,
-  guardAt,
-  listLength,
-  owners,
-  parameterCount,
-  statements,
-  topLevel,
-} from './type-text.mts';
+  classTable,
+  type ClassTable,
+  type Lineage,
+  type Located,
+  type Resolved,
+} from './class-lineage.mts';
+import { PARENTHESES, balancedEnd, callShape, isClosedMember } from './call-shape.mts';
+import { ABSENT, LISTED, NOT_A_LOCAL, RETURNS } from './results/step-names.mts';
+import { runsLambda, soleLocal } from './jdk-functions.mts';
+import { playOneCalls } from './play-one.mts';
+import { branchEnds, guardAt, owners, statements, topLevel } from './type-text.mts';
 
-const PARENTHESES: readonly string[] = PARENTHESES_UNTYPED;
-const balancedEnd: (text: string, open: number, brackets: readonly string[]) => number =
-  balancedEndUntyped;
 const escapeRegExp: (value: string) => string = escapeRegExpUntyped;
 
-const FIXED = /\b(?:static|private|final)\b/u;
-const FINAL = /\bfinal\b/u;
-const CALL =
-  /^(?:((?:[A-Za-z_$][\w$]*\s*\.\s*)*[A-Za-z_$][\w$]*)\s*\.\s*)?([A-Za-z_$][\w$]*)\s*\(/u;
 const TYPE = String.raw`[A-Za-z_$][\w$.]*(?:\s*<[^;{}=]*>)?(?:\s*\[\s*\])*`;
 const LAMBDA = String.raw`\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*->\s*\{`;
 
@@ -61,17 +49,16 @@ type Facts = {
 type Call = { readonly name: string; readonly count: number };
 
 type Binding = 'listed' | 'unlisted' | 'absent';
-
 type Step = 'ends' | 'returns' | Next;
 type Next = { readonly place: At; readonly body: string; readonly member?: Member };
 
 function verdict(ends: boolean): Step {
-  return ends ? 'ends' : 'returns';
+  return ends ? 'ends' : RETURNS;
 }
 
 function bodyStep(place: At, body: string, member?: Member): Step {
   if (/\breturn\b/u.test(body)) {
-    return 'returns';
+    return RETURNS;
   }
   return member === undefined ? { place, body } : { place, body, member };
 }
@@ -89,29 +76,18 @@ function boundListed(facts: Facts, found: Lineage, name: string): Binding {
       classes.interfacesHave(step, name),
   );
   if (bound !== undefined) {
-    return isListed(facts, bound.name, name) ? 'listed' : 'unlisted';
+    return isListed(facts, bound.name, name) ? LISTED : 'unlisted';
   }
   if (found.outside.some((owner) => isListed(facts, owner, name))) {
-    return 'listed';
+    return LISTED;
   }
-  return found.ambiguous || found.outside.length > 0 ? 'unlisted' : 'absent';
+  return found.ambiguous || found.outside.length > 0 ? 'unlisted' : ABSENT;
 }
 
-function closedStep(facts: Facts, found: Located, { name, count }: Call): Step {
-  const { classes } = facts;
-  const member = declared(found.type, name)[0];
-  const lineage = classes.lineage(found);
-  const closed =
-    member !== undefined &&
-    classes.declarations(found, name) === 1 &&
-    (FIXED.test(member.header.slice(0, member.header.indexOf('('))) ||
-      FINAL.test(statementPrefix(found.source.clean, found.type.start))) &&
-    parameterCount(member.header) === count &&
-    !lineage.ambiguous &&
-    !classes.inherits(lineage, name) &&
-    !outsideOverloads(lineage.outside, name);
-  if (!closed) {
-    return 'returns';
+function closedStep(facts: Facts, found: Located, call: Call): Step {
+  const member = declared(found.type, call.name)[0];
+  if (member === undefined || !isClosedMember(facts.classes, found, { ...call, member })) {
+    return RETURNS;
   }
   const memo = facts.known.get(member);
   const place = { file: found.file, source: found.source, at: member.bodyStart + 1 };
@@ -124,16 +100,16 @@ function enclosingBound(facts: Facts, place: At, name: string): Binding {
   const bindings = facts.classes
     .at(place.file, place.source, place.at)
     .map((caller) => boundListed(facts, facts.classes.lineage(caller), name));
-  return bindings.find((binding) => binding !== 'absent') ?? 'absent';
+  return bindings.find((binding) => binding !== ABSENT) ?? ABSENT;
 }
 
 function unqualifiedStep(facts: Facts, place: At, call: Call): Step {
   const { classes } = facts;
   const site = classes.member(place.file, place.source, place.at);
   if (site === undefined) {
-    return 'returns';
+    return RETURNS;
   }
-  if (enclosingBound(facts, place, call.name) === 'listed') {
+  if (enclosingBound(facts, place, call.name) === LISTED) {
     return 'ends';
   }
   if (classes.declarations(site, call.name) > 0) {
@@ -152,7 +128,7 @@ function superStep(facts: Facts, place: At, name: string): Step {
   const found = caller === undefined ? undefined : facts.classes.lineage(caller);
   return verdict(
     found !== undefined &&
-      boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === 'listed',
+      boundListed(facts, { ...found, classes: found.classes.slice(1) }, name) === LISTED,
   );
 }
 
@@ -173,7 +149,7 @@ function lambdaStep(
       ? undefined
       : (declaration.exec(topLevel(clean.slice(method.bodyStart + 1, place.at))) ?? undefined);
   if (method === undefined || found === undefined) {
-    return 'not-a-local';
+    return NOT_A_LOCAL;
   }
   const start = method.bodyStart + 1 + found.index + found[0].length - 1;
   const lambda =
@@ -181,7 +157,30 @@ function lambdaStep(
     soleLocal(clean.slice(method.start, method.end), id);
   return lambda
     ? bodyStep({ ...place, at: start + 1 }, clean.slice(start + 1, closing(clean, start)))
-    : 'returns';
+    : RETURNS;
+}
+
+function resolvedStep(
+  facts: Facts,
+  place: At,
+  {
+    call,
+    target,
+    site,
+  }: { call: Call & { name: string }; target: Resolved; site: Located | undefined },
+): Step {
+  if ('found' in target) {
+    if (boundListed(facts, facts.classes.lineage(target.found), call.name) === LISTED) {
+      return 'ends';
+    }
+    return site === undefined ? RETURNS : closedStep(facts, target.found, call);
+  }
+  return verdict(
+    'outside' in target &&
+      target.outside.some(
+        (owner) => isListed(facts, owner, call.name) || facts.playEnds(owner, call.name, place),
+      ),
+  );
 }
 
 function qualifiedStep(facts: Facts, place: At, call: Call & { readonly receiver: string }): Step {
@@ -190,40 +189,23 @@ function qualifiedStep(facts: Facts, place: At, call: Call & { readonly receiver
   const site = classes.member(place.file, place.source, place.at);
   const lambda =
     site === undefined || receiver.includes('.')
-      ? 'not-a-local'
+      ? NOT_A_LOCAL
       : lambdaStep(facts, place, { site, variable: receiver, name });
-  if (lambda !== 'not-a-local') {
+  if (lambda !== NOT_A_LOCAL) {
     return lambda;
   }
   const from = classes.at(place.file, place.source, place.at)[0];
   const target =
     from === undefined ? { ambiguous: true as const } : classes.resolve(from, receiver);
-  if ('found' in target) {
-    if (boundListed(facts, classes.lineage(target.found), name) === 'listed') {
-      return 'ends';
-    }
-    return site === undefined ? 'returns' : closedStep(facts, target.found, call);
-  }
-  return verdict(
-    'outside' in target &&
-      target.outside.some(
-        (owner) => isListed(facts, owner, name) || facts.playEnds(owner, name, place),
-      ),
-  );
+  return resolvedStep(facts, place, { call, target, site });
 }
 
 function callStep(facts: Facts, place: At, statement: string): Step {
-  const call = CALL.exec(statement) ?? undefined;
-  const name = call?.[2];
-  if (call === undefined || name === undefined) {
-    return 'returns';
+  const shape = callShape(statement);
+  if (shape === undefined) {
+    return RETURNS;
   }
-  const close = balancedEnd(statement, call[0].length - 1, PARENTHESES);
-  if (close !== statement.length - 1) {
-    return 'returns';
-  }
-  const count = listLength(statement.slice(call[0].length, close), '([{', ')]}');
-  const receiver = call[1]?.replaceAll(/\s/gu, '');
+  const { name, count, receiver } = shape;
   if (receiver === 'super') {
     return superStep(facts, place, name);
   }
@@ -239,7 +221,7 @@ function lastStep(facts: Facts, { place, body }: Next): Step {
 
 function chainEnds(facts: Facts, first: Step): boolean {
   const chain = typeof first === 'object' ? [first] : [];
-  let last: 'ends' | 'returns' = typeof first === 'object' ? 'returns' : first;
+  let last: 'ends' | 'returns' = typeof first === 'object' ? RETURNS : first;
   for (const next of chain) {
     if (next.member !== undefined) {
       facts.known.set(next.member, false);

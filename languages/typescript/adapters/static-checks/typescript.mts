@@ -15,9 +15,14 @@ import {
 import type { StaticCheckOptions, TypecheckOptions } from './arguments.mts';
 import { type Finding, projectFile, hash, policyFile } from './shared.mts';
 import {
-  diagnosticFilter,
+  type DiagnosticFilter,
   isReportedDiagnostic,
 } from '../typecheck/reported/diagnostic-filter.mts';
+import { policyTestRunner } from '../../preset/test-runner/policy-runner.mts';
+import {
+  isUntypedRunnerGlobal,
+  missingRunnerTypes,
+} from '../../preset/test-runner/vocabulary/runner-types.mts';
 import {
   type LinkedPolicyFile,
   linkPolicyFile,
@@ -42,6 +47,21 @@ import {
 
 export { contextOnlyFiles } from '../typecheck/context-only/context-only-files.mts';
 export { isReportedDiagnostic } from '../typecheck/reported/diagnostic-filter.mts';
+
+function diagnosticFilter(
+  contextOnly: ReadonlySet<string>,
+  projectRoot: string,
+  layout: DiagnosticFilter['layout'],
+): DiagnosticFilter {
+  const runner = policyTestRunner(readHeadPolicy(), projectRoot);
+  const untyped = missingRunnerTypes(runner, projectRoot) !== undefined;
+  return {
+    layout,
+    contextOnly,
+    projectRoot,
+    isUntypedGlobal: (diagnostic) => untyped && isUntypedRunnerGlobal(diagnostic, runner),
+  };
+}
 
 const SCOPED_CONFIG = '.nitpicker-diff-typecheck-scoped.json';
 

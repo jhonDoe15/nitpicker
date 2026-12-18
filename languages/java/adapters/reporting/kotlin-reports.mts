@@ -28,7 +28,7 @@ import {
   readKotlinReviewFindings,
 } from '../kotlin/review-rules/review-findings.mts';
 import { withoutCoveredFindings } from '../kotlin/review-rules/finding/review-finding.mts';
-import { readKotlinNotes } from './kotlin-notes.mts';
+import { readKotlinNotes } from './kotlin-notes/kotlin-notes.mts';
 import { withoutTransactionAwareCacheWrites } from '../spring/transactions/transaction-aware.mts';
 import { springRoots } from '../spring/transactions/transaction-filters.mts';
 import { withoutTransactionalCallers } from '../spring/transactions/transactional-callers.mts';

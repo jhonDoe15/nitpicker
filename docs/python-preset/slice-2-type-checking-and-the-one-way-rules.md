@@ -127,7 +127,7 @@ through the real tools.
 | an `enum.Enum` / `StrEnum`                                       | a plain class of two string constants, or three `X_*`                        | `enum-string-constants`                                    |
 | fixing the code                                                  | `# type: ignore`, `# noqa`, `# pyright: ignore`, ...                         | `no-inline-suppression`                                    |
 | annotated code the checkers read                                 | `@no_type_check`, `if not TYPE_CHECKING:`, a stub beside                     | `no-type-check`, `not-type-checking`, `stub-beside-source` |
-| a docstring that says what the name cannot                       | a docstring that restates the name, or over 5 lines                          | `doc-comment-content` (top-level `exceptions`)             |
+| a docstring that says what the name cannot                       | a docstring that restates the name, or over 10 lines                         | `doc-comment-content` (top-level `exceptions`)             |
 | one plural input, a one-element list                             | optional `tag` beside optional `tags: list[...]`                             | `singular-and-plural-field`                                |
 | `match` or `if`/`elif` ending in `assert_never`                  | `x == E.A or x == E.B` over some members of an enum                          | `exhaustive-enum-predicate`                                |
 | calling (or importing) the target directly                       | a module-level function that only forwards to another                        | `forwarding-wrapper`                                       |

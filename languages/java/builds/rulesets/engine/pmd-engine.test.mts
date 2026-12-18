@@ -1,9 +1,16 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { useTempProjects } from '../../../../../shared/test-support/temp-projects.mts';
 import { parseJson } from '../../../../../shared/values/readers.mts';
-import { ENGINE_LOG, ENGINE_SARIF, enginePlanOf, pmdRulesetsWithEngine } from './pmd-engine.mts';
+import {
+  ENGINE_LOG,
+  ENGINE_SARIF,
+  THREAD_LOCAL_RULE,
+  enginePlanOf,
+  pmdRulesetsWithEngine,
+} from './pmd-engine.mts';
 import { engineWriting, type Started } from '../../test-support/engine-writing.mts';
 import {
   engineProjectSetup,
@@ -147,7 +154,7 @@ describe('pmdRulesetsWithEngine', () => {
     pmdRulesetsWithEngine({ ...plan, mainSources }, environment, {
       run: engineWriting(
         {
-          findings: [{ file, rule: 'ThreadLocalNeverRemoved', line: 4, column: 38, message: 'x' }],
+          findings: [{ file, rule: THREAD_LOCAL_RULE, line: 4, column: 38, message: 'x' }],
           syntaxErrorFiles: [],
         },
         started,
@@ -157,12 +164,32 @@ describe('pmdRulesetsWithEngine', () => {
 
     const argumentList = started[0]?.argumentList ?? [];
     expect(argumentList.slice(plan.sources.length, plan.sources.length + 4)).toEqual([
-      ...['--rules', '_XPath,ThreadLocalNeverRemoved'],
+      ...['--rules', `_XPath,${THREAD_LOCAL_RULE}`],
       ...['--main-roots', mainSources.join(path.delimiter)],
     ]);
     const sarif = parseJson(readFileSync(path.join(plan.reportDir, ENGINE_SARIF), 'utf8'));
-    expect(sarif).toMatchObject({
-      runs: [{ results: [{ ruleId: 'ThreadLocalNeverRemoved', level: 'warning' }] }],
+    expect(sarif).toEqual({
+      version: '2.1.0',
+      runs: [
+        {
+          tool: { driver: { name: 'PMD', rules: [] } },
+          results: [
+            {
+              ruleId: THREAD_LOCAL_RULE,
+              message: { text: 'x' },
+              level: 'warning',
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: pathToFileURL(file).href },
+                    region: { startLine: 4, startColumn: 38 },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
     });
   });
 

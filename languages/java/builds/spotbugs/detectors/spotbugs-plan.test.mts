@@ -175,8 +175,17 @@ describe('the detectors SpotBugs leaves out', () => {
     spotbugsArgumentsFor(reportDir, ['PA_PUBLIC_PRIMITIVE_ATTRIBUTE']);
     const filter = readFileSync(path.join(reportDir, EXCLUDE_FILE), 'utf8');
 
-    expect(filter).toContain('US_USELESS_SUPPRESSION_ON_FIELD');
-    expect(filter).toContain('US_USELESS_SUPPRESSION_ON_METHOD_PARAMETER');
+    expect(filter).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<FindBugsFilter>',
+        '  <Match>',
+        '    <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE,UUF_UNUSED_FIELD,UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD,US_USELESS_SUPPRESSION_ON_CLASS,US_USELESS_SUPPRESSION_ON_FIELD,US_USELESS_SUPPRESSION_ON_METHOD,US_USELESS_SUPPRESSION_ON_METHOD_PARAMETER,US_USELESS_SUPPRESSION_ON_PACKAGE"/>',
+        '  </Match>',
+        '</FindBugsFilter>',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('never runs the dropped detectors nor those whose every pattern the exclude filter drops', () => {

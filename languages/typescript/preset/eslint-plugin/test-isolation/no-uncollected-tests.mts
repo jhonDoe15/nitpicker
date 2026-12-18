@@ -43,16 +43,20 @@ const importedTests = perLayout((layout) => {
   };
 });
 
+function runtimeTargets(file: string, files: ReadonlySet<string>): string[] {
+  return moduleReferencesOf(file)
+    .filter(({ runtime }) => runtime)
+    .map(({ source }) => resolveModuleSpecifier(source, file).path)
+    .filter((target): target is string => target !== undefined)
+    .map((target) => path.normalize(target))
+    .filter((target) => files.has(target));
+}
+
 function runtimeImports(entries: string[], files: ReadonlySet<string>): ReadonlySet<string> {
   const reached = new Set(entries);
   for (const file of reached) {
-    for (const { source, runtime } of moduleReferencesOf(file)) {
-      if (runtime) {
-        const target = resolveModuleSpecifier(source, file).path;
-        if (target !== undefined && files.has(path.normalize(target))) {
-          reached.add(path.normalize(target));
-        }
-      }
+    for (const target of runtimeTargets(file, files)) {
+      reached.add(target);
     }
   }
   return reached;

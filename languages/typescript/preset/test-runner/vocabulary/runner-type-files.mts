@@ -25,21 +25,27 @@ function usesVitestGlobals(projectDirectory: string): boolean {
   return searched.flatMap(configsIn).some((file) => GLOBALS_ON.test(readFileSync(file, 'utf8')));
 }
 
-function installedVitestGlobals(projectDirectory: string): string | undefined {
+export type PackageFinder = (specifier: string, base: string) => string | undefined;
+
+function installedVitestGlobals(projectDirectory: string, find: PackageFinder): string | undefined {
   const from = pathToFileURL(path.join(projectDirectory, 'package.json')).href;
   try {
-    const manifest = findPackageJSON('vitest', from);
+    const manifest = find('vitest', from);
     const file =
       manifest === undefined ? undefined : path.join(path.dirname(manifest), 'globals.d.ts');
     return file !== undefined && existsSync(file) ? file : undefined;
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error) {
+      return undefined;
+    }
+    throw error;
   }
 }
 
 export function runnerTypeFiles(
   runner: string,
   { projectDirectory, extended }: { readonly projectDirectory: string; readonly extended: string },
+  find: PackageFinder = findPackageJSON,
 ): string[] {
   if (runner !== 'vitest' || !usesVitestGlobals(projectDirectory)) {
     return [];
@@ -48,7 +54,7 @@ export function runnerTypeFiles(
   if (options.types?.includes(VITEST_GLOBALS) === true) {
     return [];
   }
-  const file = installedVitestGlobals(projectDirectory);
+  const file = installedVitestGlobals(projectDirectory, find);
   return file === undefined
     ? []
     : [path.relative(projectDirectory, file).split(path.sep).join('/')];

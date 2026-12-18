@@ -1,6 +1,7 @@
 import type { FactProject, FileFacts } from './typed/rule-facts.mts';
 import { ENGINE_PLUGIN_RULES, PLUGIN_RULE_PREFIX } from './engine-rules.mts';
-import { isTypedFunctionalRule } from '../type-identity/functional-engine.mts';
+import { TYPED_REACT_X_RULES } from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
+import { isTypedFunctionalRule, optionsOf } from '../type-identity/functional-engine.mts';
 
 export {
   ENGINE_REGEXP_RULES,
@@ -9,13 +10,16 @@ export {
 } from '../../eslint-config/regexp/regexp-engine.mts';
 export {
   ENGINE_FUNCTIONAL_RULES,
-  ENGINE_TYPED_FUNCTIONAL_RULES,
   isFunctionalRuleOnEngine,
 } from '../type-identity/functional-engine.mts';
 export {
+  ENGINE_REACT_X_RULES,
+  isReactXRuleOnEngine,
+} from '../../eslint-config/react/rules/react-x/react-x-engine.mts';
+export {
   ENGINE_JSX_A11Y_RULES,
   isJsxA11yRuleOnEngine,
-} from '../../eslint-config/react/rules/accessibility-engine.mts';
+} from '../../eslint-config/react/rules/accessibility/accessibility-engine.mts';
 export {
   ENGINE_JEST_RULES,
   jestRulesOnEngine,
@@ -33,7 +37,6 @@ export {
 } from '../../eslint-config/vitest/vitest-engine.mts';
 export {
   browserTestSettings,
-  ENGINE_BROWSER_TEST_RULES,
   isBrowserTestRuleOnEngine,
 } from '../../eslint-config/test-honesty/browser-tests/browser-test-engine.mts';
 
@@ -55,41 +58,6 @@ export const ENGINE_TESTING_LIBRARY_RULES: ReadonlySet<string> = new Set([
   'testing-library/prefer-screen-queries',
   'testing-library/prefer-user-event',
   'testing-library/prefer-user-event-setup',
-]);
-
-const TYPED_REACT_X_RULES: ReadonlySet<string> = new Set([
-  'react-x/no-leaked-conditional-rendering',
-]);
-
-export const ENGINE_REACT_X_RULES: ReadonlySet<string> = new Set([
-  ...TYPED_REACT_X_RULES,
-  'react-dom/no-dangerously-set-innerhtml',
-  'react-dom/no-missing-button-type',
-  'react-dom/no-script-url',
-  'react-dom/no-unsafe-target-blank',
-  'react-hooks/exhaustive-deps',
-  'react-hooks/rules-of-hooks',
-  'react-web-api/no-leaked-event-listener',
-  'react-web-api/no-leaked-intersection-observer',
-  'react-web-api/no-leaked-interval',
-  'react-web-api/no-leaked-resize-observer',
-  'react-web-api/no-leaked-timeout',
-  'react-x/immutability',
-  'react-x/no-array-index-key',
-  'react-x/no-class-component',
-  'react-x/no-context-provider',
-  'react-x/no-create-ref',
-  'react-x/no-duplicate-key',
-  'react-x/no-forward-ref',
-  'react-x/no-missing-key',
-  'react-x/no-nested-component-definitions',
-  'react-x/no-nested-lazy-component-declarations',
-  'react-x/no-unstable-context-value',
-  'react-x/no-unstable-default-props',
-  'react-x/purity',
-  'react-x/refs',
-  'react-x/set-state-in-render',
-  'react-x/static-components',
 ]);
 
 export const ENGINE_FIX_RULES: ReadonlySet<string> = new Set([
@@ -131,10 +99,6 @@ export function fixesOnEngine(ruleId: string): boolean {
   return ENGINE_FIX_RULES.has(ruleId);
 }
 
-export function isReactXRuleOnEngine(ruleId: string): boolean {
-  return ENGINE_REACT_X_RULES.has(ruleId);
-}
-
 export function isTestingLibraryRuleOnEngine(ruleId: string): boolean {
   return ENGINE_TESTING_LIBRARY_RULES.has(ruleId);
 }
@@ -158,10 +122,6 @@ export function isTypedOnEngine(ruleId: string): boolean {
     isTypedFunctionalRule(ruleId) ||
     ENGINE_PLUGIN_RULES.get(pluginRuleName(ruleId) ?? '')?.needs === 'types'
   );
-}
-
-function optionsOf(setting: unknown): readonly unknown[] {
-  return Array.isArray(setting) ? setting.slice(1) : [];
 }
 
 function factsOf(ruleId: string): FileFacts | undefined {

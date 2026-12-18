@@ -125,8 +125,38 @@ ruleTester.run('no-mocking-subject-under-test', noMockingSubjectUnderTest, {
       filename: '/repo/src/main/task_worker.test.ts',
       code: "import { TaskWorker } from './task_worker'; import { WorkflowRunner } from './workflow_runner'; vi.mock('./workflow_runner');",
     },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { logger } from './logger'; vi.mock('./logger'); const { handle } = await import('./handler');",
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { logger } from './logger'; vi.mock('./logger'); const { handle } = require('./handler');",
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { handle } from './handler'; import { logger } from './logger'; vi.mock('./logger'); loader()('./other'); require(modulePath); require();",
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { logger } from './logger'; vi.mock('./logger'); const { handle } = await vi.importActual('./handler');",
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { logger } from './logger'; jest.mock('./logger'); const { handle } = jest.requireActual('./handler');",
+    },
   ],
   invalid: [
+    {
+      filename: '/repo/src/main/checkout.test.ts',
+      code: "import { type Order } from './order'; import { run } from './worker'; import { vi } from 'vitest'; vi.mock('./worker');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './worker' } }],
+    },
+    {
+      filename: '/repo/src/main/handler.test.ts',
+      code: "import { handle } from './handler'; vi.mock('./handler'); const { load } = require('./loader');",
+      errors: [{ messageId: 'mockedSubject', data: { source: './handler' } }],
+    },
     {
       filename: '/repo/src/main/post-view.test.ts',
       code: "import { PostView } from './post-view'; import { PostList } from './post-list'; vi.mock('./post-view');",
@@ -203,7 +233,7 @@ ruleTester.run(
       },
       {
         filename: testFile,
-        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig));',
+        code: 'const tsconfig = { compilerOptions: { noLib: true, types: [] } }; writeFileSync(file, JSON.stringify(tsconfig)); writeFileSync(file, JSON.stringify(readConfig()));',
       },
       {
         filename: testFile,

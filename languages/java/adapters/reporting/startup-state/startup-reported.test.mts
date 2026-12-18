@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fieldOf, textOf } from '../../../../../shared/values/readers.mts';
 import { writeFiles } from '../../../../../core/diff/git/test-support/fixture-files.mts';
 import { useGitFixtures } from '../../../../../core/diff/git/test-support/git-repository.mts';
 import { lazyStartupFacts } from './startup-only.mts';
@@ -50,7 +51,7 @@ function kept(files: Files, probes: readonly Probe[]): string[] {
   return withoutStartupOnlyState(
     findings,
     lazyStartupFacts({ projectRoot: root, sourceRoots }),
-  ).map((finding) => (finding as { marker: string }).marker);
+  ).map((finding) => textOf(fieldOf(finding, 'marker')));
 }
 
 /** A collection finding on the declaration of each named field of a file. */

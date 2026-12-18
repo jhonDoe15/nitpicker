@@ -1,3 +1,4 @@
+import { textAt } from '../../../reuse/source/jvm-members.mts';
 import { forward } from '../source/source-file.mts';
 import type {
   CarrierState,
@@ -66,10 +67,10 @@ export function refAt(source: SourceFile, index: number): Ref | undefined {
   const { tokens } = source;
   const { parts, at } = chainAt(tokens, index);
   const accessor = tokens[at]?.text === '(' && tokens[at + 1]?.text === ')';
-  if (parts.length === 0 || (!accessor && NOT_A_REFERENCE.has(tokens[at]?.text ?? ''))) {
+  if (parts.length === 0 || (!accessor && NOT_A_REFERENCE.has(textAt(tokens, at)))) {
     return undefined;
   }
-  const callee = parts.at(-1) ?? '';
+  const callee = parts.reduce((_, part) => part, '');
   return {
     name: accessor ? accessorName(callee) : callee,
     callee: accessor ? callee : '',

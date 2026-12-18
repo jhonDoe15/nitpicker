@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findEngine } from '../../../../../../shared/engine/engine-binary.mts';
 import { createProject } from '../../test-support/oxlint-project.mts';
-import { removedAfterAll, reportedLines } from '../../test-support/engine-stub.mts';
+import {
+  removedAfterAll,
+  reportedRows,
+  ruleOrParseError,
+} from '../../test-support/engine-stub.mts';
 import { forEachSelectors } from '../../../../preset/eslint-config/strict/strict-control-flow.mts';
 
 const FIXTURES = new URL(
@@ -65,14 +69,10 @@ const root = createProject('nitpicker-core-engine-', {
 removedAfterAll(root);
 
 async function reported(engine: string): Promise<string[]> {
-  const lines = await reportedLines(
+  return reportedRows(
     { root, patterns: ['src/**/*.ts'], engine, environment: process.env },
-    (file, { ruleId, line, column, endLine, endColumn, message }) =>
-      ruleId === undefined || CORE_RULES.has(ruleId)
-        ? [file, line, column, endLine, endColumn, ruleId, message].join(' | ')
-        : undefined,
+    ruleOrParseError(CORE_RULES),
   );
-  return lines.sort();
 }
 
 describe('ESLint core rules handed to the engine', () => {
@@ -85,8 +85,8 @@ describe('ESLint core rules handed to the engine', () => {
       ]);
 
       expect(fromEngine).toEqual(fromRules);
-      expect(fromEngine.filter((line) => line.includes('Unused eslint-disable'))).not.toEqual([]);
-      expect(fromEngine.filter((line) => line.startsWith('directives.ts'))).not.toEqual([]);
+      expect(fromEngine.filter((line) => line.includes('Unused eslint-disable'))).toHaveLength(1);
+      expect(fromEngine.filter((line) => line.startsWith('directives.ts'))).toHaveLength(3);
       expect(fromEngine.filter((line) => line.startsWith('codemod.ts'))).toHaveLength(2);
     },
   );

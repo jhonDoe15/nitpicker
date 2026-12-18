@@ -154,32 +154,29 @@ function measureNames(
     : { choice, source: 'majority', counts, files: sample.length };
 }
 
-function pluralityOf(
-  counts: Counts,
-  {
-    minVotes = 0,
-    minShare,
-    strictMajority,
-  }: {
-    readonly minVotes?: number;
-    readonly minShare?: number;
-    readonly strictMajority?: unknown;
-  },
-): string | undefined {
+type Thresholds = {
+  readonly minVotes?: number;
+  readonly minShare?: number;
+  readonly strictMajority?: unknown;
+};
+
+function meetsThresholds(
+  { top, votes }: { readonly top: number; readonly votes: number },
+  { minVotes = 0, minShare, strictMajority }: Thresholds,
+): boolean {
+  const majority = strictMajority !== true || top * 2 > votes;
+  const share = minShare === undefined || top >= minShare * votes;
+  return votes >= minVotes && majority && share;
+}
+
+function pluralityOf(counts: Counts, thresholds: Thresholds): string | undefined {
   const ranked = Object.entries(counts).sort(([, left], [, right]) => right - left);
   const [first, second] = ranked;
-  const votes = ranked.reduce((total, [, count]) => total + count, 0);
-  if (
-    first === undefined ||
-    first[1] === 0 ||
-    (second !== undefined && second[1] === first[1]) ||
-    votes < minVotes ||
-    (strictMajority === true && first[1] * 2 <= votes) ||
-    (minShare !== undefined && first[1] < minShare * votes)
-  ) {
+  if (first === undefined || first[1] === 0 || second?.[1] === first[1]) {
     return undefined;
   }
-  return first[0];
+  const votes = ranked.reduce((total, [, count]) => total + count, 0);
+  return meetsThresholds({ top: first[1], votes }, thresholds) ? first[0] : undefined;
 }
 
 function evenSample(files: readonly string[], limit: number): string[] {

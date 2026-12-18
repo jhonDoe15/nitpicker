@@ -77,7 +77,7 @@ function isEscapedDollar(literal: Literal, index: number): boolean {
 
 function templateEntries(literal: Literal): { text: string; offset: number }[] {
   return [...literal.text.matchAll(TEMPLATE_ENTRY)]
-    .filter(({ index }) => !isEscapedDollar(literal, index) && !isManuallyEscaped(literal, index))
+    .filter(({ index }) => !(isEscapedDollar(literal, index) || isManuallyEscaped(literal, index)))
     .map((match) => {
       if (match[1] !== undefined) {
         return { text: match[1], offset: literal.bodyStart + match.index };

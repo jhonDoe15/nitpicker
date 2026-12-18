@@ -102,6 +102,8 @@ function run(unparsed: string, jar = true, engine = true, entries = BUNDLED, sty
   return { ran, report: path.join(reportDir, 'checkstyle.xml'), sources };
 }
 
+const FILTER = 'SuppressionXpathSingleFilter';
+
 describe('runCheckstyle', () => {
   it('keeps the engine report and runs no Checkstyle when the engine reads every file', () => {
     const { ran, report, sources } = run('none');
@@ -131,8 +133,19 @@ describe('runCheckstyle', () => {
     ]);
     expect(ran.configs.map((config) => path.basename(config))).toEqual(['checkstyle-left.xml']);
     const left = readFileSync(String(ran.configs[0]), 'utf8');
-    expect(left).toContain('<module name="UnusedImports"/>');
-    expect(left).not.toContain('MethodName"><property');
+    expect([...left.matchAll(/<module name="([^"]+)"/gu)].map((match) => match[1])).toEqual([
+      'Checker',
+      'TreeWalker',
+      FILTER,
+      FILTER,
+      FILTER,
+      'UnusedImports',
+      FILTER,
+      FILTER,
+      FILTER,
+      FILTER,
+      FILTER,
+    ]);
     const engineFiles = fileElements(sources, []);
     expect(readFileSync(report, 'utf8')).toBe(
       CHECKSTYLE_REPORT.replace('</checkstyle>', `${engineFiles}\n</checkstyle>`),

@@ -472,7 +472,7 @@ getSnapshot, () => serverValue)` or state set in an effect. Not reported: a bran
   `jsx-a11y/mouse-events-have-key-events` is configured beyond the recommended default, which only
   checks `onMouseOver`/`onMouseOut`: `onMouseEnter` also needs `onFocus` and `onMouseLeave` also
   needs `onBlur`, so hover-only cards are caught. Each jsx-a11y message ends with the allowed form
-  where one exists (`accessibilityHints` in `eslint-config/react/rules/accessibility-rules.mjs`,
+  where one exists (`accessibilityHints` in `eslint-config/react/rules/accessibility/accessibility-rules.mjs`,
   for example "Give it visible text (`<button>Close</button>`) or `aria-label="Close"`; `title` is
   not a label.") and with the exception route.
 - **`null` for refs and contexts.** `null` stays banned, except as the argument and the type
@@ -655,7 +655,7 @@ way, after the same audit:
 - `react-no-effect-derived-state` leaves a setter alone that is fed a DOM measurement
   (`setWidth(ref.current.getBoundingClientRect().width)`, `offsetHeight`, `getComputedStyle`), or
   that runs after the effect started a request, timer or subscription (`startRequest(id);
-  setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter that mirrors a prop
+setReady(true)`, `setTimeout`, `fetch`, `subscribe`, `dispatch`, ...). A setter that mirrors a prop
   (`setCopy(value)`), resets state on a prop change, or copies storage with nothing else in the
   effect is still reported.
 - `react-no-effect-event-handling` leaves a prop callback alone when there is no event handler to

@@ -19,4 +19,10 @@ const mixed = '\${{ values.name }} \${owner}';
     const reports = [{ needle: "'Hello ${name}'" }, { needle: "'${{ values.name }} ${owner}'" }];
     expect(keptNeedles('src/workflow.ts', source, RULE, reports)).toHaveLength(2);
   });
+
+  it('keeps reports that are not on a string, and escaped template text', () => {
+    const source = 'const template = `\\${{ values.name }}`;\nconst other = 1;\n';
+    const reports = [{ needle: 'other' }, { needle: '`\\${{ values.name }}`' }];
+    expect(keptNeedles('src/workflow.ts', source, RULE, reports)).toStrictEqual(['other']);
+  });
 });

@@ -151,3 +151,123 @@ describe('sourceMethodName', () => {
     expect(sourceMethodName('lambda$new$2', 'Shapes')).toBe('Shapes');
   });
 });
+
+const LONG_CHAIN = [
+  'class Chain {',
+  '    public void run(@RequestParam String q) {',
+  '        String text = ""',
+  ...Array.from({ length: 14 }, () => '            + "a"'),
+  '            + q;',
+  '        log.info("t " + text);',
+  '    }',
+  '}',
+];
+
+const OPEN_CALL = [
+  'class Open {',
+  '    public void run(@RequestParam String q) {',
+  '        log.info(',
+  ...Array.from({ length: 14 }, () => '            "a",'),
+  '            q);',
+  '    }',
+  '}',
+];
+
+const EDGES: [string, string[], string, number, boolean][] = [
+  ['a call that continues beyond the statement window', LONG_CHAIN, 'run', 19, false],
+  ['a call that stays open beyond the statement window', OPEN_CALL, 'run', 3, false],
+  [
+    'a for loop without a variable and a parameter without a type',
+    [
+      'class A {',
+      ' void f(q) {',
+      ' for (: q) { log.info(q); }',
+      ' if (q != null) { log.info(q); }',
+      ' }',
+      '}',
+    ],
+    'f',
+    4,
+    false,
+  ],
+  [
+    'a call that passes more values than the method takes',
+    [
+      'class A {',
+      ' void f(@RequestParam String q) { g(q, q); }',
+      ' void g(String a) { log.info(a); }',
+      '}',
+    ],
+    'g',
+    3,
+    true,
+  ],
+  [
+    'an unterminated statement at the end of the file',
+    ['class A { void f(@RequestParam String q) {', ' log.info(q)'],
+    'f',
+    2,
+    true,
+  ],
+  [
+    'a statement of an unknown method',
+    ['class A {', ' void f(@RequestParam String q) { log.info(q); }', '}'],
+    'g',
+    2,
+    false,
+  ],
+  [
+    'a call whose parentheses never close',
+    ['class A {', ' void f(@RequestParam String q {', ' log.info(q);'],
+    'f',
+    3,
+    false,
+  ],
+  [
+    'a declaration without a body',
+    ['class A {', ' Foo foo(a);', ' void f(@RequestParam String q) { log.info(q); }', '}'],
+    'f',
+    3,
+    true,
+  ],
+  [
+    'a Kotlin expression body at the end of the file',
+    ['fun f(@RequestParam q: String) = log.info(q)'],
+    'f',
+    1,
+    true,
+  ],
+  [
+    'a Kotlin parameter without a name',
+    ['fun f(: String, @RequestParam q: String) {', ' log.info(q)', '}'],
+    'f',
+    2,
+    true,
+  ],
+  [
+    'a Java parameter without a name',
+    ['class A {', ' void f(@Foo, @RequestParam String q) {', ' log.info(q);', ' }', '}'],
+    'f',
+    3,
+    true,
+  ],
+  [
+    'a generic parameter and a lambda argument',
+    [
+      'class A {',
+      ' void f(Map<String, List<String>> m, @RequestParam String q) {',
+      ' m.forEach((k, v) -> log.info(q, k->v));',
+      ' }',
+      '}',
+    ],
+    'f',
+    3,
+    true,
+  ],
+];
+
+describe('logsInput on odd sources', () => {
+  it.each(EDGES)('reads %s', (_name, lines, method, line, expected) => {
+    expect(logsInput(sourceFacts(lines.join('\n')), method, line)).toBe(expected);
+  });
+});

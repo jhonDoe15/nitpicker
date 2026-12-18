@@ -249,19 +249,23 @@ describe('facts the engine rules get from the project', () => {
     ]);
   });
 
-  it('allows environment writes in tests and runner setup files', () => {
-    const directory = temporaryRoot('nitpicker-process-setup-');
-    writeFileSync(
-      path.join(directory, 'vitest.config.ts'),
-      "export default { test: { setupFiles: ['./src/init.ts'] } };",
-    );
-    const rules = { 'nitpicker/no-process-access-outside-composition-root': 'error' };
-    for (const file of ['src/setupTests.ts', 'src/init.ts', 'src/unit.test.ts']) {
-      expect(settingsOf(rules, path.join(directory, file), directory)).toContain(
-        'no-process-access-outside-composition-root.test-setup=true',
+  it.each(['src/setupTests.ts', 'src/init.ts', 'src/unit.test.ts'])(
+    'allows environment writes in %s',
+    (file) => {
+      const directory = temporaryRoot('nitpicker-process-setup-');
+      writeFileSync(
+        path.join(directory, 'vitest.config.ts'),
+        "export default { test: { setupFiles: ['./src/init.ts'] } };",
       );
-    }
-  });
+      const rules = { 'nitpicker/no-process-access-outside-composition-root': 'error' };
+      expect(settingsOf(rules, path.join(directory, file), directory)).toEqual([
+        'no-process-access-outside-composition-root.composition-root=false',
+        'no-process-access-outside-composition-root.test-setup=true',
+        'no-process-access-outside-composition-root.allow-import-meta-env=',
+        'no-process-access-outside-composition-root.allow-bundler-env=',
+      ]);
+    },
+  );
 
   it('tells the service-locator rule that a file matching its root pattern is a root', () => {
     const rules = {

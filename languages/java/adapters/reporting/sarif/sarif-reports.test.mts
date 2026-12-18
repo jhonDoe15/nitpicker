@@ -12,6 +12,7 @@ type Context = {
   readonly sourceRoots: readonly string[];
   readonly allSourceRoots: readonly string[];
   readonly manifest: object;
+  readonly spotbugsFilter?: unknown;
 };
 type PmdExtra = {
   readonly invocations?: unknown;
@@ -250,6 +251,26 @@ describe('sarifFindings', () => {
     );
 
     expect(sarifFindingsOf(context)).toEqual([]);
+  });
+
+  it('hands the SpotBugs log to a filter in the context and ignores a filter that is not a function', () => {
+    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+    const seen: unknown[] = [];
+    const filter = (log: unknown) => {
+      seen.push(log);
+      return log;
+    };
+
+    sarifFindingsOf({ ...base, spotbugsFilter: filter });
+    sarifFindingsOf({ ...base, spotbugsFilter: 'none' });
+
+    expect(seen).toHaveLength(1);
+  });
+
+  it('treats a filter result that is not a SARIF log as an empty log', () => {
+    const base = moduleReports({ 'pmd.sarif': '', 'spotbugs.sarif': '' });
+
+    expect(sarifFindingsOf({ ...base, spotbugsFilter: () => 'not a log' })).toEqual([]);
   });
 
   it('reads blank reports as empty logs and still rejects a truncated one', () => {
