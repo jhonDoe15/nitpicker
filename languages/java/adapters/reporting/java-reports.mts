@@ -1,3 +1,4 @@
+import { groupGenericPackages } from './packages/generic-packages.mts';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { buildViews } from '../kotlin/review-rules/build-view.mts';
@@ -271,7 +272,7 @@ export function readJavaFindings(projectRoot: string, options: Options = {}): Ja
   return {
     findings: callUntyped(
       withJavaCountRatchets,
-      withoutExcludedFiles(listOf(findings), modules),
+      groupGenericPackages(withoutExcludedFiles(listOf(findings), modules), projectRoot, options),
       locate,
     ),
     imports: wide.imports,
