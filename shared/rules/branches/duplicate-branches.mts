@@ -1,6 +1,7 @@
 import { branchKey } from './arm-keys.mts';
 import { branchGroups } from './arms.mts';
 import { guardSimplifications } from './guards/guard-merges.mts';
+import { unguardedRuns } from './guards/guarded-arms.mts';
 import { testsType } from './guards/type-tests.mts';
 import { sharedEnds } from './shared-ends.mts';
 import { escapingNames } from '../../near-duplicates/canonical/effects.mts';
@@ -45,12 +46,9 @@ function equalArms(group: BranchGroup): ArmClass[] {
   return [...classes].filter(([, arms]) => arms.length > 1);
 }
 
-function isAdjacentChain(group: BranchGroup, arms: readonly Arm[]): boolean {
-  const indexes = arms.map((arm) => group.arms.indexOf(arm));
-  return (
-    arms.every((arm) => arm.condition !== undefined) &&
-    indexes.every((index, position) => position === 0 || indexes[position - 1] === index - 1)
-  );
+function consecutive(group: BranchGroup, arms: readonly Arm[]): boolean {
+  const start = group.arms.findIndex((arm) => arm === arms[0]);
+  return arms.every((arm, offset) => group.arms[start + offset] === arm);
 }
 
 function isLeftToTool(file: string, group: BranchGroup, arms: readonly Arm[]): boolean {
@@ -60,7 +58,12 @@ function isLeftToTool(file: string, group: BranchGroup, arms: readonly Arm[]): b
   if (file.endsWith('.go')) {
     return group.node.value !== 'select';
   }
-  return file.endsWith('.py') && group.kind === 'if' && isAdjacentChain(group, arms);
+  return (
+    file.endsWith('.py') &&
+    group.kind === 'if' &&
+    arms.every((arm) => arm.condition !== undefined) &&
+    consecutive(group, arms)
+  );
 }
 
 function armName(arm: Arm): string {
@@ -106,7 +109,10 @@ function duplicateText(
   }
   return {
     subject: `The arms for ${listNames(arms.map(armName))} have the same body`,
-    fix: 'Merge them into one arm, or change the arm that was meant to differ.',
+    fix:
+      file.endsWith('.java') && !consecutive(group, arms)
+        ? 'Keep the conditions in order and extract the shared behavior, or change the arm that should differ.'
+        : 'Merge them into one arm, or change the arm that was meant to differ.',
   };
 }
 
@@ -139,7 +145,13 @@ function groupFindings(
 ): Finding[] {
   return branchGroups(unit.tree).flatMap((group) => {
     const equal = equalArms(group);
-    const duplicates = equal.filter(([, arms]) => !isLeftToTool(unit.file, group, arms));
+    const duplicates = equal
+      .filter(([, arms]) => !isLeftToTool(unit.file, group, arms))
+      .flatMap(([key, arms]) =>
+        unit.file.endsWith('.java') && group.kind === 'if'
+          ? unguardedRuns(group.arms, arms).map((run): ArmClass => [key, run])
+          : [[key, arms] as ArmClass],
+      );
     if (equal.length > 0) {
       return duplicates.map(([armKey, arms]) =>
         finding({
