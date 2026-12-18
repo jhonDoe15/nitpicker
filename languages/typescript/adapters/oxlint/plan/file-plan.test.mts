@@ -156,6 +156,18 @@ describe('planning oxlint groups from the ESLint configs', () => {
     });
   });
 
+  it('reads each tsconfig once for configs that share it', async () => {
+    const configs: Readonly<Record<string, unknown>> = {
+      'src/a.ts': { ...decorated },
+      'src/b.ts': { ...decorated },
+    };
+    const plan = await filePlan(root, ['src/[ab].ts'], () =>
+      Promise.resolve((file) => Promise.resolve(configs[file])),
+    );
+
+    expect(plan.groups.map((group) => group.files)).toEqual([['src/a.ts'], ['src/b.ts']]);
+  });
+
   it('resolves no config when no file matches', async () => {
     const plan = await filePlan(root, ['missing/*.ts'], () => {
       throw new Error('no file needs a config');
