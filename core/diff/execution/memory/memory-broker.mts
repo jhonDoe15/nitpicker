@@ -121,22 +121,17 @@ function serve(socket: Socket, ledger: Ledger): void {
   socket.on('close', requests.close);
 }
 
-/**
- * Leases of a process that stays for the whole run. While one is held or asked for, every other
- * request is capped at the rest of the ledger: a request for the whole ledger would otherwise
- * wait for memory that is never given back.
- */
 function residentSemaphore(ledger: Ledger, resident: { megabytes: number }): Semaphore {
   return {
     async acquire(weight: number, signal?: AbortSignal): Promise<Release> {
       resident.megabytes += weight;
       let held = true;
-      const giveBack = (): void => {
+      function giveBack(): void {
         if (held) {
           held = false;
           resident.megabytes -= weight;
         }
-      };
+      }
       try {
         const release = await ledger.semaphore.acquire(weight, signal);
         return () => {

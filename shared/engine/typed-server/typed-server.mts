@@ -103,13 +103,6 @@ function reservation(memory: Semaphore | undefined, compilerMegabytes: number): 
         );
 }
 
-/**
- * While its engine runs, the server holds a lease of its compiler's memory limit in `memory`,
- * the run's ledger, so steps that start later wait for it instead of stacking on top of it.
- * The lease never holds up a typed call: a call that waited on memory that the steps holding it
- * wait on in turn would never end. It takes at most half the ledger, so on a small machine the
- * steps still get the other half while the engine runs for the rest of the run.
- */
 function servedBy(binary: string, environment: Environment, options: TypedServerOptions): Served {
   const compilerMegabytes = options.memoryMegabytes ?? sharedCompilerLimitMegabytes();
   return {

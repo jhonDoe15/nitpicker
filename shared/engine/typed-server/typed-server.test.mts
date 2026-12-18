@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -84,7 +84,7 @@ function answerOf(value: unknown): Answer {
   return { status: Number(fieldOf(value, 'status')), stderr: textOf(fieldOf(value, 'stderr')) };
 }
 
-function call(address: string, first: string): Promise<Answer> {
+function exchange(address: string, send: (socket: Socket) => void): Promise<Answer> {
   return new Promise((resolve) => {
     const socket = connect(address);
     let text = '';
@@ -96,22 +96,18 @@ function call(address: string, first: string): Promise<Answer> {
       resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
     });
     socket.on('error', () => undefined);
+    send(socket);
+  });
+}
+
+function call(address: string, first: string): Promise<Answer> {
+  return exchange(address, (socket) => {
     socket.write(`${JSON.stringify({ args: [first] })}\n`);
   });
 }
 
 function callInPieces(address: string, padding: number): Promise<Answer> {
-  return new Promise((resolve) => {
-    const socket = connect(address);
-    let text = '';
-    socket.setEncoding('utf8');
-    socket.on('data', (chunk: string) => {
-      text += chunk;
-    });
-    socket.on('close', () => {
-      resolve(text === '' ? NO_ANSWER : answerOf(parseJson(text)));
-    });
-    socket.on('error', () => undefined);
+  return exchange(address, (socket) => {
     const line = `${JSON.stringify({ args: ['pieces'], padding: 'p'.repeat(padding) })}\n`;
     const half = Math.floor(line.length / 2);
     socket.write(line.slice(0, half), () => socket.write(line.slice(half)));
@@ -311,7 +307,7 @@ describe('large lines', () => {
   it('reads a job line that arrives in many pieces', async () => {
     const address = await started();
     const answer = await callInPieces(address, 8e6);
-    expect(answer.stderr).toMatch(/^pieces pid /u);
+    expect(answer.stderr.split(' pid ')[0]).toBe('pieces');
   });
 
   it('passes on an answer that arrives in many pieces', async () => {

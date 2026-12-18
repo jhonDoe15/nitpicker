@@ -164,7 +164,9 @@ function schemaFindings(
   const replay = laterChanges(migrations);
   return schemas.flatMap((entry) => {
     const order = migrations.indexOf(entry);
-    const fate: Fate = (foreignKey) => (order < 0 ? [foreignKey] : replay(order, foreignKey));
+    function fate(foreignKey: Parameters<Fate>[0]): ReturnType<Fate> {
+      return order < 0 ? [foreignKey] : replay(order, foreignKey);
+    }
     return fileFindings(entry, indexes, fate);
   });
 }

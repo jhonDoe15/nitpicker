@@ -31,7 +31,7 @@ const GENERATOR_HEADERS = [
   /^(?:AUTO-GENERATED FILE\.|Automatically generated file\.)\s+DO NOT MODIFY\.?$/u,
   new RegExp(
     String.raw`^[*\s]*(?:this (?:file )?is an? |this file (?:is|was|has been) )?` +
-      String.raw`auto-?generated(?: file)?\b[^\n]{0,40}?\bdo not (?:edit|modify)\b`,
+      String.raw`auto-?generated(?: file)?\b[^\n]{1,40}?\bdo not (?:edit|modify)\b`,
     'iu',
   ),
 ];

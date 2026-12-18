@@ -69,9 +69,9 @@ describe('leased fan-out', () => {
     );
     await settle();
     expect(started).toEqual([0, 1, 2]);
-    gates.forEach((each) => {
+    for (const each of gates) {
       each.open();
-    });
+    }
     await expect(Promise.all(works)).resolves.toEqual([0, 1, 2]);
   });
 

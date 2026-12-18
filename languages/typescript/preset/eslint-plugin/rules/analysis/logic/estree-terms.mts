@@ -1,4 +1,5 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { never } from '../../../../../../../shared/values/no-ops/no-ops.mts';
 import { foldTree, isNode, type SourceCode } from '../../typed/node-views.mts';
 import { term, withRange, type Term } from './term-views.mts';
 
@@ -252,10 +253,6 @@ function composite(node: Composite, children: Term[]): Term {
       return term('block', undefined, children);
     }
   }
-}
-
-function never(): boolean {
-  return false;
 }
 
 function made(node: TSESTree.Node, children: Term[], options: Made): Term {

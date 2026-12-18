@@ -14,7 +14,7 @@ export const ENGINE_TYPED_FUNCTIONAL_RULES: ReadonlyMap<string, readonly unknown
   ],
 ]);
 
-function optionsOf(setting: unknown): readonly unknown[] {
+export function optionsOf(setting: unknown): readonly unknown[] {
   return Array.isArray(setting) ? setting.slice(1) : [];
 }
 

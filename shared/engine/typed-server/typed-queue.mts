@@ -2,6 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { Socket } from 'node:net';
 import { type Environment, definedEntries } from '../../processes/environment.mts';
 import { valueOr } from '../../values/attempt/attempt.mts';
+import { noRelease } from '../../values/no-ops/no-ops.mts';
 import { fieldOf, parseJson } from '../../values/readers.mts';
 
 type Job = { readonly socket: Socket; readonly line: string };
@@ -29,10 +30,6 @@ export type Served = {
   readonly limitMs: number;
   readonly reserve?: (() => () => void) | undefined;
 };
-
-function noRelease(): void {
-  return undefined;
-}
 
 function answerLine(status: number, stderr: string): string {
   return JSON.stringify({ status, stderr });

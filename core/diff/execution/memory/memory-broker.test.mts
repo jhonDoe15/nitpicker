@@ -41,6 +41,14 @@ afterEach(async () => {
   }
 });
 
+async function markWhenGranted(
+  request: Promise<unknown>,
+  state: { granted: boolean },
+): Promise<void> {
+  await request;
+  state.granted = true;
+}
+
 describe('memory broker', () => {
   it('admits leases from several clients against one budget', async () => {
     const address = await broker(1000);
@@ -274,12 +282,10 @@ describe('resident leases', () => {
     const releaseWhole = await client.acquire(1000);
     const later = client.acquire(1);
     await settle();
-    let granted = false;
-    void later.then(() => {
-      granted = true;
-    });
+    const state = { granted: false };
+    void markWhenGranted(later, state);
     await settle();
-    expect(granted).toBe(false);
+    expect(state.granted).toBe(false);
 
     releaseWhole();
     (await later)();
@@ -301,12 +307,10 @@ describe('resident leases', () => {
     releaseResident?.();
     const releaseAll = await client.acquire(1000);
     const blocked = client.acquire(1);
-    let granted = false;
-    void blocked.then(() => {
-      granted = true;
-    });
+    const state = { granted: false };
+    void markWhenGranted(blocked, state);
     await settle();
-    expect(granted).toBe(false);
+    expect(state.granted).toBe(false);
     releaseAll();
     (await blocked)();
   });

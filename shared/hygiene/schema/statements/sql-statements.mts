@@ -30,6 +30,8 @@ const NAME_TOKENS = 5;
 const STATEMENT_VERBS = ['create', 'alter', 'drop'];
 const DOLLAR_BODY = /\$(\w*)\$[\s\S]*?\$\1\$/gu;
 
+const TABLE_WORD = 'table';
+
 function tokensOf(text: string, offset: number): Token[] {
   return [...text.matchAll(TOKEN)]
     .filter(([value]) => !SKIPPED.test(value))
@@ -103,11 +105,12 @@ function keyedColumns(part: readonly Token[]): ColumnName[] {
   return open < 0 ? [] : columnList(part, open);
 }
 
+type Owner = { readonly table: string | undefined; readonly name: string | undefined };
+
 function tableConstraint(
-  table: string | undefined,
+  { table, name }: Owner,
   part: readonly Token[],
   schema: SchemaFacts,
-  name: string | undefined,
 ): boolean {
   const [first] = part;
   if (first === undefined) {
@@ -132,7 +135,7 @@ function definitionFacts(
   const part = afterConstraint(rawPart);
   const name = part === rawPart ? undefined : rawPart[1]?.word;
   const [first] = part;
-  if (first === undefined || tableConstraint(table, part, schema, name)) {
+  if (first === undefined || tableConstraint({ table, name }, part, schema)) {
     return;
   }
   const rest = part.slice(1);
@@ -167,7 +170,9 @@ function alterTable(tokens: readonly Token[], start: number, schema: SchemaFacts
       const column = isWord(body[0], 'column') ? body.slice(skipped(body, 1, OPTIONAL)) : body;
       definitionFacts(name, column, schema);
     } else {
-      schema.changes?.push(...alteration(name, action));
+      for (const change of alteration(name, action)) {
+        schema.changes?.push(change);
+      }
     }
   }
   return end < 0 ? tokens.length : end;
@@ -218,17 +223,17 @@ function createIndex(tokens: readonly Token[], start: number, schema: SchemaFact
 
 function statementAt(tokens: readonly Token[], index: number, schema: SchemaFacts): number {
   const [first, second] = [tokens[index], tokens[index + 1]];
-  if (isWord(first, 'alter') && isWord(second, 'table')) {
+  if (isWord(first, 'alter') && isWord(second, TABLE_WORD)) {
     return alterTable(tokens, index + 2, schema);
   }
-  if (isWord(first, 'drop') && isWord(second, 'table')) {
+  if (isWord(first, 'drop') && isWord(second, TABLE_WORD)) {
     return dropTables(tokens, index + 2, schema);
   }
   if (!isWord(first, 'create')) {
     return index;
   }
   const kind = skipped(tokens, index + 1, TABLE_MODIFIERS);
-  if (isWord(tokens[kind], 'table')) {
+  if (isWord(tokens[kind], TABLE_WORD)) {
     return createTable(tokens, kind + 1, schema);
   }
   const indexed = skipped(tokens, index + 1, new Set([UNIQUE]));
