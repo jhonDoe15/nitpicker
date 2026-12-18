@@ -23,14 +23,19 @@ If the two disagree, this file wins: fix CONTRIBUTING.md in the same change.
   filter over facets, such as `lang: java` + `tool: error-prone` + `kind: false-positive` (see
   [Batching issues](CONTRIBUTING.md#batching-issues-into-pull-requests)), at most 10 issues at a
   time. A batch whose issues can all start now is started.
-- Impact labels rank the work:
-  - `impact: high`: a large measured saving on its own. Do these first.
-  - `impact: unblocks high`: small alone, but a high-impact issue needs it. Link that issue.
+- Impact labels say what an issue is worth on its own, never what it unblocks:
+  - `impact: high`: a large measured saving on its own.
   - `impact: medium`: saves some real time.
-  - `impact: small`: on hold and kept open. Don't start these.
-- Pick the next issue by its `score:` label, highest first. The score is impact x confidence / size,
-  so impact already leads it. Never start an `impact: small` issue while an issue with any other
-  impact label is available to start (#4472).
+  - `impact: small`: saves little or nothing on its own.
+- Every issue also carries one `size:` and one `confidence:` label, and work that needs another
+  issue done first is linked to it as blocked-by, not only named in a comment. These set the issue's
+  `score:` label: impact x confidence / size, with size growing for each open blocker, plus a share
+  of the score of every open issue it blocks (see
+  [Score labels](CONTRIBUTING.md#batching-issues-into-pull-requests)). The `issue-score` workflow
+  keeps every score label current; nobody sets one by hand.
+- Pick the next issue by its `score:` label, highest first. An `impact: small` issue that blocks no
+  open issue stays on hold: never start it while an issue with any other impact label is available
+  to start (#4472). One that blocks open work starts when its score puts it first.
 - Engine speed-ups and engine bugs become rules too, with an issue filed first.
 - Don't link issues in other projects' trackers from text in this repository.
 
