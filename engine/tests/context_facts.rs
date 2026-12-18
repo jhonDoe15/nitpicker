@@ -173,3 +173,11 @@ fn spring_bean_collection_state_places_helpers_and_stream_steps() {
 fn atomic_get_then_set_leaves_start_up_hooks_alone() {
     assert_eq!(lines("atomic-startup", "AtomicGetThenSet"), ["Reloader.java:34", "Reloader.java:58", "Reloader.java:66"]);
 }
+
+/// A private static collection that only class initialisation (a static initializer, or a private helper only it calls)
+/// or a start-up hook fills, and that every other use only reads, is not reported (#4066). Still reported: one a
+/// runtime method fills, one filled lazily on a request path, one handed to another method, and a public one.
+#[test]
+fn mutable_static_collection_leaves_start_up_fills_alone() {
+    assert_eq!(lines("static-fills", "MutableStaticCollection"), ["Lists.java:15", "Lists.java:16", "Lists.java:17", "Lists.java:52"]);
+}

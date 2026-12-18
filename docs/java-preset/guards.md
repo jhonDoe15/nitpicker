@@ -83,7 +83,9 @@ A Checkstyle rule prints as its check name, for example `checkstyle/MagicNumber`
   `@FunctionalInterface` (a `Callable`-like type whose lambdas may throw anything).
   `MutableStaticCollection` skips a private static concurrent collection used as a cache, a blocking queue included.
   It also skips a private static collection that only startup code changes and that every other use only
-  reads (see "Shared-state findings on startup-only state" in the tools and reports page).
+  reads (see "Shared-state findings on startup-only state" in the tools and reports page); on the engine,
+  class initialisation (a static initializer or a private helper only it calls) and start-up hooks count
+  in every run (`nitpicker:changedOnlyAt('startup')`).
 - **Checkstyle.** `rules/checkstyle-all.xml` (`ConstantName`) is added to the `google_checks.xml`
   rules for main and test sources; `rules/checkstyle-main.xml` (`MagicNumber` with `-1`, `0`, `1`
   and `2` allowed and `hashCode` and annotations ignored, `VisibilityModifier` with public final
